@@ -29,16 +29,12 @@
           {
             "name": "@effect/vitest",
             "importNames": ["effect", "layer"],
-            "message": "These use a fake clock and console. Use it.live with Effect.provide."
+            "message": "These replace the clock and console. Use it.live, and provide TestClock only to test time."
           },
           {
             "name": "effect/testing",
-            "importNames": ["TestClock", "TestConsole"],
-            "message": "Use the real clock and console."
-          },
-          {
-            "name": "effect/testing/TestClock",
-            "message": "Use the real clock."
+            "importNames": ["TestConsole"],
+            "message": "Use the real console."
           },
           {
             "name": "effect/testing/TestConsole",
@@ -64,7 +60,7 @@
       {
         "object": "it",
         "property": "effect",
-        "message": "This uses a fake clock and console. Use it.live."
+        "message": "This replaces the clock and console. Use it.live, and provide TestClock only to test time."
       },
       {
         "property": "fake",

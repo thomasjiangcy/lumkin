@@ -14,7 +14,13 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnosticSeverity": { "unstableApiUsage": "off" }
+        "diagnosticSeverity": {
+          "globalDate": "error",
+          "globalDateInEffect": "error",
+          "globalTimers": "error",
+          "globalTimersInEffect": "error",
+          "unstableApiUsage": "off"
+        }
       }
     ],
     "noUncheckedIndexedAccess": true,
