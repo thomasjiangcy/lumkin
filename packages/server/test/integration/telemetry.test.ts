@@ -7,9 +7,9 @@ import { ConfigProvider, Effect, FileSystem, Layer, Ref, Schema } from "effect";
 import { HttpClient, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { Database } from "./database.ts";
-import { Server } from "./server.ts";
-import { Telemetry } from "./telemetry.ts";
+import { Database } from "../../src/database.ts";
+import { Server } from "../../src/server.ts";
+import { Telemetry } from "../../src/telemetry.ts";
 
 const ItemHeader = Schema.fromJsonString(
   Schema.Struct({ type: Schema.optionalKey(Schema.String) }),

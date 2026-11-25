@@ -22,6 +22,29 @@
             "message": "Mocks, fakes, spies, and stubs are not allowed."
           },
           {
+            "name": "@effect/vitest",
+            "importNames": ["vi"],
+            "message": "Mocks, fakes, spies, and stubs are not allowed."
+          },
+          {
+            "name": "@effect/vitest",
+            "importNames": ["effect", "layer"],
+            "message": "These use a fake clock and console. Use it.live with Effect.provide."
+          },
+          {
+            "name": "effect/testing",
+            "importNames": ["TestClock", "TestConsole"],
+            "message": "Use the real clock and console."
+          },
+          {
+            "name": "effect/testing/TestClock",
+            "message": "Use the real clock."
+          },
+          {
+            "name": "effect/testing/TestConsole",
+            "message": "Use the real console."
+          },
+          {
             "name": "sinon",
             "message": "Mocks, fakes, spies, and stubs are not allowed."
           },
@@ -38,6 +61,11 @@
     ],
     "no-restricted-properties": [
       "error",
+      {
+        "object": "it",
+        "property": "effect",
+        "message": "This uses a fake clock and console. Use it.live."
+      },
       {
         "property": "fake",
         "message": "Mocks, fakes, spies, and stubs are not allowed."

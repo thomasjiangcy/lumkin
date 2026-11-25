@@ -1,11 +1,11 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { expect, it, layer } from "@effect/vitest";
+import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Exit, FileSystem, Layer, Scope } from "effect";
 import { HttpClient } from "effect/http";
 
-import { Database } from "./database.ts";
-import { Server } from "./server.ts";
+import { Database } from "../../src/database.ts";
+import { Server } from "../../src/server.ts";
 
 const TemporaryData = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -20,18 +20,16 @@ const TestServer = Server.pipe(
   Layer.provide(TemporaryData),
 );
 
-layer(TestServer)("server", (it) => {
-  it.effect("reports that it is healthy", () =>
-    Effect.gen(function* () {
-      const response = yield* HttpClient.get("/health");
+it.live("reports that it is healthy", () =>
+  Effect.gen(function* () {
+    const response = yield* HttpClient.get("/health");
 
-      expect(response.status).toBe(200);
-      expect(yield* response.json).toEqual({ status: "ok" });
-    }),
-  );
-});
+    expect(response.status).toBe(200);
+    expect(yield* response.json).toEqual({ status: "ok" });
+  }).pipe(Effect.provide(TestServer)),
+);
 
-it.effect("reports that it is unavailable when the database is closed", () =>
+it.live("reports that it is unavailable when the database is closed", () =>
   Effect.gen(function* () {
     const databaseScope = yield* Scope.make();
     const database = yield* Layer.buildWithScope(
