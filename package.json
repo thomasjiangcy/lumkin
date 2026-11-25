@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "dev": "pnpm --filter @lumkin/server dev",
-    "dev:sentry": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm dev",
+    "dev": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm --filter @lumkin/server dev",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint",
