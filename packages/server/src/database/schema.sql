@@ -22,3 +22,12 @@ CREATE TRIGGER events_never_change before update on events begin
 CREATE TRIGGER events_are_kept before delete on events begin
       select raise(abort, 'events are never deleted');
     end;
+
+CREATE TABLE inbox (
+      id integer primary key autoincrement,
+      conversation_id integer not null,
+      data text not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX inbox_by_conversation on inbox (conversation_id, id);
