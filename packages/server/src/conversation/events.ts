@@ -1,6 +1,9 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+/** Events up to this one belong to the same turn. The next input starts another. */
+export const turnFinished = "turn-finished";
+
 export const Event = Schema.Struct({
   id: Schema.Int,
   conversationId: Schema.Int,

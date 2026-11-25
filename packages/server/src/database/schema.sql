@@ -31,3 +31,9 @@ CREATE TABLE inbox (
     ) strict;
 
 CREATE INDEX inbox_by_conversation on inbox (conversation_id, id);
+
+CREATE TABLE claims (
+      id integer primary key autoincrement,
+      conversation_id integer not null unique,
+      expires_at integer not null
+    ) strict;
