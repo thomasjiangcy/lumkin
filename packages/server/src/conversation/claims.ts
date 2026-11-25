@@ -1,7 +1,7 @@
-import { Clock, Duration, Effect, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { turnFinished } from "./events.ts";
+import { ClaimLost, turnFinished } from "./events.ts";
 
 export const claimLasts = Duration.seconds(30);
 
@@ -52,4 +52,21 @@ export const releaseClaim = Effect.fn("claims.release")(function* (claim: Claim)
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`delete from claims where id = ${claim.id}`;
+});
+
+export const renewClaim = Effect.fn("claims.renew")(function* (claim: Claim) {
+  const sql = yield* SqlClient.SqlClient;
+  const { expiresAt } = yield* expiry;
+  const renew = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Claim,
+    execute: () => sql`
+      update claims set expires_at = ${expiresAt} where id = ${claim.id}
+      returning id, conversation_id as conversationId
+    `,
+  });
+
+  if (Option.isNone(yield* renew(undefined))) {
+    return yield* new ClaimLost({ conversationId: claim.conversationId });
+  }
 });

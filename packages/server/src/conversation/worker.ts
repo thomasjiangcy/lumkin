@@ -1,7 +1,7 @@
-import { Effect } from "effect";
+import { Cause, Duration, Effect, Exit, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Claim } from "./claims.ts";
+import { type Claim, claimConversation, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
 import { appendEvent, turnFinished } from "./events.ts";
 import { takeInputs, waitingInputs } from "./inbox.ts";
 
@@ -35,3 +35,31 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
     yield* finishTurn(claim);
   }
 });
+
+const keepRenewing = (claim: Claim) =>
+  Effect.forever(Effect.delay(renewClaim(claim), Duration.divideUnsafe(claimLasts, 3)));
+
+/** Returns whether there was anything to do. */
+const workOnce = <E, R>(step: Step<E, R>) =>
+  Effect.acquireUseRelease(
+    claimConversation(),
+    Option.match({
+      onNone: () => Effect.succeed(false),
+      onSome: (claim) =>
+        // A lost claim stops the step, because another worker may have started it again.
+        Effect.raceFirst(runIteration(claim, step), keepRenewing(claim)).pipe(Effect.as(true)),
+    }),
+    (claim, exit) =>
+      // After a failure the claim is left to expire, so that the step is not retried at once.
+      Option.isSome(claim) && (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause))
+        ? releaseClaim(claim.value)
+        : Effect.void,
+  );
+
+/** Never ends. Run it more than once to work on several conversations at a time. */
+export const work = <E, R>(step: Step<E, R>) =>
+  workOnce(step).pipe(
+    Effect.catchCause((cause) => Effect.as(Effect.logError("Work failed", cause), false)),
+    Effect.flatMap((worked) => (worked ? Effect.void : Effect.sleep(Duration.seconds(1)))),
+    Effect.forever,
+  );

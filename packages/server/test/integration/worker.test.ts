@@ -1,11 +1,23 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
+import {
+  ConfigProvider,
+  Deferred,
+  Duration,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Queue,
+} from "effect";
+import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
-import { type Claim, claimConversation } from "../../src/conversation/claims.ts";
+import { type Claim, claimConversation, claimLasts } from "../../src/conversation/claims.ts";
 import { appendEvent, readEvents, turnFinished } from "../../src/conversation/events.ts";
 import { addInput } from "../../src/conversation/inbox.ts";
-import { runIteration } from "../../src/conversation/worker.ts";
+import { runIteration, work } from "../../src/conversation/worker.ts";
 import { Database } from "../../src/database/database.ts";
 
 const NewDatabase = Effect.gen(function* () {
@@ -63,4 +75,129 @@ it.live("leaves the turn unfinished while there is more to do, or when a step fa
     expect(error).toBe("stopped");
     expect(yield* types).toEqual(["input"]);
   }).pipe(Effect.provide(NewDatabase)),
+);
+
+it.live("works on several conversations at a time", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const replied = yield* Deferred.make<void>();
+    const step = Effect.fnUntraced(function* (claim: Claim) {
+      if (claim.conversationId === 2) {
+        const outcome = yield* reply(claim);
+        yield* Deferred.succeed(replied, undefined);
+
+        return outcome;
+      }
+      yield* Deferred.succeed(started, undefined);
+      yield* Deferred.await(replied);
+
+      return yield* reply(claim);
+    });
+
+    yield* addInput({ conversationId: 1, data: null });
+    yield* Effect.forkScoped(Effect.all([work(step), work(step)], { concurrency: "unbounded" }));
+    yield* Deferred.await(started);
+    yield* addInput({ conversationId: 2, data: null });
+    yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
+
+    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+);
+
+it.live("releases the claim when it is stopped", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    yield* addInput({ conversationId: 1, data: null });
+    const worker = yield* Effect.forkChild(
+      work(() => Effect.andThen(Deferred.succeed(started, undefined), Effect.never)),
+    );
+    yield* Deferred.await(started);
+
+    yield* Fiber.interrupt(worker);
+
+    expect((yield* claim).conversationId).toBe(1);
+  }).pipe(Effect.provide(NewDatabase)),
+);
+
+it.live("keeps its claim during a long step", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const finish = yield* Deferred.make<void>();
+    yield* addInput({ conversationId: 1, data: null });
+    yield* Effect.forkScoped(
+      work((claim) =>
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+          Effect.andThen(reply(claim)),
+        ),
+      ),
+    );
+    yield* Deferred.await(started);
+
+    for (let n = 0; n < 10; n++) {
+      yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
+      expect(yield* claimConversation()).toEqual(Option.none());
+    }
+    yield* Deferred.succeed(finish, undefined);
+    yield* Effect.repeat(Effect.andThen(Effect.yieldNow, types), {
+      until: (all) => all.length === 3,
+    });
+
+    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+);
+
+it.live("stops a step whose claim is lost", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const started = yield* Deferred.make<void>();
+    const stopped = yield* Deferred.make<void>();
+    yield* addInput({ conversationId: 1, data: null });
+    yield* Effect.forkScoped(
+      work(() =>
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+        ),
+      ),
+    );
+    yield* Deferred.await(started);
+
+    // As if this worker had been frozen until its claim expired.
+    yield* sql`update claims set expires_at = 0`;
+    const other = yield* claim;
+    yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
+
+    yield* Deferred.await(stopped);
+    yield* appendEvent(other, { type: "reply", data: null });
+    expect(yield* types).toEqual(["input", "reply"]);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+);
+
+it.live("retries a failed step once its claim expires", () =>
+  Effect.gen(function* () {
+    const attempts = yield* Queue.unbounded<void>();
+    const step = (claim: Claim) =>
+      Effect.gen(function* () {
+        yield* Queue.offer(attempts, undefined);
+
+        return (yield* Queue.size(attempts)) === 1
+          ? yield* Effect.fail("failed")
+          : yield* reply(claim);
+      });
+    yield* addInput({ conversationId: 1, data: null });
+    yield* Effect.forkScoped(work(step));
+    yield* Effect.repeat(Effect.andThen(Effect.yieldNow, Queue.size(attempts)), {
+      until: (size) => size === 1,
+    });
+
+    yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
+    expect(yield* Queue.size(attempts)).toBe(1);
+
+    yield* TestClock.adjust(claimLasts);
+    yield* Effect.repeat(Effect.andThen(Effect.yieldNow, types), {
+      until: (all) => all.length === 3,
+    });
+    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
 );
