@@ -11,6 +11,12 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "noEmit": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": { "unstableApiUsage": "off" }
+      }
+    ],
     "noUncheckedIndexedAccess": true,
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,

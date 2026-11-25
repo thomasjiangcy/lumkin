@@ -5,6 +5,7 @@
     "correctness": "error"
   },
   "rules": {
+    "typescript/no-floating-promises": "error",
     "typescript/consistent-type-assertions": [
       "error",
       {

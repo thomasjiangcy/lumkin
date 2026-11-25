@@ -8,23 +8,25 @@
     "dev": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm --filter @lumkin/server dev",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
+    "lint": "oxlint --type-aware",
+    "lint:fix": "oxlint --type-aware --fix",
     "prepare": "lefthook install",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@commitlint/types": "21.2.3",
+    "@effect/tsgo": "0.73.4",
     "@effect/vitest": "4.1.5",
     "@types/node": "26.6.7",
     "lefthook": "2.2.2",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "sentry": "0.51.0",
+    "tsrs": "7.1.0-beta.tsrs4",
     "typescript": "7.0.2",
     "vitest": "5.1.1"
   },
