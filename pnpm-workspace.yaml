@@ -5,3 +5,10 @@ minimumReleaseAge: 0
 
 allowBuilds:
   lefthook: true
+
+# Only the Redis module needs this peer, and Lumkin does not use it.
+packageExtensions:
+  "@effect/platform-node":
+    peerDependenciesMeta:
+      redis:
+        optional: true

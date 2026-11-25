@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "dev": "pnpm --filter @lumkin/server dev",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint",
