@@ -11,7 +11,7 @@
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",
     "prepare": "lefthook install",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --reporter=default --reporter=./no-skipped-tests.ts",
     "test:watch": "vitest",
     "typecheck": "effect-tsgo tsrs --noEmit"
   },

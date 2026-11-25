@@ -31,5 +31,5 @@
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
-  "include": ["*.config.ts", "packages/**/*.ts"]
+  "include": ["*.ts", "packages/**/*.ts"]
 }
