@@ -4,8 +4,8 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { databaseWith } from "../../src/database.ts";
-import type { Migration } from "../../src/migrator.ts";
+import { databaseWith } from "../../src/database/database.ts";
+import type { Migration } from "../../src/database/migrator.ts";
 
 const Files = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 

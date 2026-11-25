@@ -5,9 +5,9 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { databaseWith } from "../../src/database.ts";
-import { migrations } from "../../src/migrations/index.ts";
-import type { Migration } from "../../src/migrator.ts";
+import { databaseWith } from "../../src/database/database.ts";
+import { migrations } from "../../src/database/migrations/index.ts";
+import type { Migration } from "../../src/database/migrator.ts";
 
 const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
   Effect.gen(function* () {
@@ -95,7 +95,7 @@ it.live("matches schema.sql", ({ expect }) =>
     const statements = (yield* schema).map(({ sql }) => `${sql.trim()};\n`);
 
     yield* Effect.promise(() =>
-      expect(statements.join("\n")).toMatchFileSnapshot("../../schema.sql"),
+      expect(statements.join("\n")).toMatchFileSnapshot("../../src/database/schema.sql"),
     );
   }).pipe(Effect.provide(inNewDatabase(migrations))),
 );

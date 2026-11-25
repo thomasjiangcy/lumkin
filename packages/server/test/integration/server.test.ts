@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Exit, FileSystem, Layer, Scope } from "effect";
 import { HttpClient } from "effect/http";
 
-import { Database } from "../../src/database.ts";
+import { Database } from "../../src/database/database.ts";
 import { Server } from "../../src/server.ts";
 
 const TemporaryData = Effect.gen(function* () {

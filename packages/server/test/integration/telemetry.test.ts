@@ -7,7 +7,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Ref, Schema } from "effect";
 import { HttpClient, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { Database } from "../../src/database.ts";
+import { Database } from "../../src/database/database.ts";
 import { Server } from "../../src/server.ts";
 import { Telemetry } from "../../src/telemetry.ts";
 
