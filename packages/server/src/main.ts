@@ -6,6 +6,7 @@ import { Config, Layer } from "effect";
 
 import { Database } from "./database.ts";
 import { Server } from "./server.ts";
+import { Telemetry } from "./telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
   // There is no login yet, so only this machine can reach the server.
@@ -13,4 +14,11 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
 });
 
-Server.pipe(Layer.provide(HttpServer), Layer.provide(Database), Layer.launch, NodeRuntime.runMain);
+// Later layers are released last, so telemetry still records everything else closing.
+Server.pipe(
+  Layer.provide(HttpServer),
+  Layer.provide(Database),
+  Layer.provide(Telemetry),
+  Layer.launch,
+  NodeRuntime.runMain,
+);
