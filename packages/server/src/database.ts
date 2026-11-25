@@ -4,6 +4,9 @@ import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { Config, Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { migrations } from "./migrations/index.ts";
+import { type Migration, migrate } from "./migrator.ts";
+
 const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(Config.withDefault(".lumkin"));
 
 const configure = Effect.gen(function* () {
@@ -15,14 +18,19 @@ const configure = Effect.gen(function* () {
   yield* sql`pragma recursive_triggers = on`;
 });
 
-export const Database = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const directory = yield* dataDirectory;
+export const databaseWith = (migrations: ReadonlyArray<Migration>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* dataDirectory;
 
-  yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
+    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
 
-  return Layer.effectDiscard(configure).pipe(
-    Layer.provideMerge(SqliteClient.layer({ filename: path.join(directory, "lumkin.db") })),
-  );
-}).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));
+    const prepare = Effect.andThen(configure, migrate(migrations, path.join(directory, "backups")));
+
+    return Layer.effectDiscard(prepare).pipe(
+      Layer.provideMerge(SqliteClient.layer({ filename: path.join(directory, "lumkin.db") })),
+    );
+  }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));
+
+export const Database = databaseWith(migrations);
