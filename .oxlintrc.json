@@ -1,0 +1,77 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "vitest",
+            "importNames": ["vi"],
+            "message": "Mocks, fakes, spies, and stubs are not allowed."
+          },
+          {
+            "name": "sinon",
+            "message": "Mocks, fakes, spies, and stubs are not allowed."
+          },
+          {
+            "name": "testdouble",
+            "message": "Mocks, fakes, spies, and stubs are not allowed."
+          },
+          {
+            "name": "ts-mockito",
+            "message": "Mocks, fakes, spies, and stubs are not allowed."
+          }
+        ]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "fake",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "mock",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "spy",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "spyOn",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "stub",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "stubEnv",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "stubGlobal",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      },
+      {
+        "property": "useFakeTimers",
+        "message": "Mocks, fakes, spies, and stubs are not allowed."
+      }
+    ]
+  },
+  "env": {
+    "builtin": true
+  }
+}

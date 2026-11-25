@@ -1,0 +1,6 @@
+lefthook: mise exec -- pnpm exec lefthook
+
+commit-msg:
+  commands:
+    commitlint:
+      run: mise exec -- pnpm exec commitlint --edit {1}
