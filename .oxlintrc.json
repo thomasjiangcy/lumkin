@@ -63,6 +63,14 @@
         "message": "This replaces the clock and console. Use it.live, and provide TestClock only to test time."
       },
       {
+        "property": "only",
+        "message": "Do not leave other tests unrun. Use vitest run -t to run one test."
+      },
+      {
+        "property": "skip",
+        "message": "Do not leave tests unrun. Fix or delete the test."
+      },
+      {
         "property": "fake",
         "message": "Mocks, fakes, spies, and stubs are not allowed."
       },
