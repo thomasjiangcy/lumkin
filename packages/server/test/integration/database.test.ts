@@ -57,3 +57,37 @@ it.live("closes when work using it fails", () =>
     expect(yield* fs.exists(`${file}-wal`)).toBe(false);
   }).pipe(Effect.provide(Files)),
 );
+
+it.live("keeps delete triggers working when a row is replaced", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`create table note (id integer primary key, body text not null) strict`;
+      yield* sql`create trigger note_kept before delete on note begin select raise(abort, 'kept'); end`;
+      yield* sql`insert into note ${sql.insert({ id: 1, body: "first" })}`;
+
+      yield* sql`insert or replace into note ${sql.insert({ id: 1, body: "second" })}`.pipe(
+        Effect.flip,
+      );
+
+      expect(yield* sql`select body from note`).toEqual([{ body: "first" }]);
+    }).pipe(Effect.provide(inDirectory(directory)));
+  }).pipe(Effect.provide(Files)),
+);
+
+it.live("only syncs at checkpoints and enforces foreign keys", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      expect(yield* sql`pragma synchronous`).toEqual([{ synchronous: 1 }]);
+      expect(yield* sql`pragma foreign_keys`).toEqual([{ foreign_keys: 1 }]);
+    }).pipe(Effect.provide(inDirectory(directory)));
+  }).pipe(Effect.provide(Files)),
+);
