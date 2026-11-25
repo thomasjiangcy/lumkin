@@ -4,6 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Layer } from "effect";
 
+import { Database } from "./database.ts";
 import { Server } from "./server.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -12,4 +13,4 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
 });
 
-Server.pipe(Layer.provide(HttpServer), Layer.launch, NodeRuntime.runMain);
+Server.pipe(Layer.provide(HttpServer), Layer.provide(Database), Layer.launch, NodeRuntime.runMain);
