@@ -1,9 +1,12 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
-import { appendEvent, readEvents } from "../../src/conversation/events.ts";
+import { claimConversation, claimLasts, releaseClaim } from "../../src/conversation/claims.ts";
+import { appendEvent, ClaimLost, readEvents } from "../../src/conversation/events.ts";
+import { addInput, takeInputs, waitingInputs } from "../../src/conversation/inbox.ts";
 import { Database } from "../../src/database/database.ts";
 
 const NewDatabase = Effect.gen(function* () {
@@ -15,11 +18,21 @@ const NewDatabase = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
+const claim = (conversationId: number) =>
+  Effect.gen(function* () {
+    yield* addInput({ conversationId, data: null });
+
+    return Option.getOrThrow(yield* claimConversation());
+  });
+
 it.live("reads a conversation's events in the order they were added", () =>
   Effect.gen(function* () {
-    const first = yield* appendEvent({ conversationId: 1, type: "test", data: { n: 1 } });
-    yield* appendEvent({ conversationId: 2, type: "test", data: "another conversation" });
-    const second = yield* appendEvent({ conversationId: 1, type: "test", data: [null, "two"] });
+    const one = yield* claim(1);
+    const two = yield* claim(2);
+
+    const first = yield* appendEvent(one, { type: "test", data: { n: 1 } });
+    yield* appendEvent(two, { type: "test", data: "another conversation" });
+    const second = yield* appendEvent(one, { type: "test", data: [null, "two"] });
 
     expect(yield* readEvents(1)).toEqual([first, second]);
     expect(first.data).toEqual({ n: 1 });
@@ -30,7 +43,7 @@ it.live("reads a conversation's events in the order they were added", () =>
 it.live("never changes or deletes an event", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const event = yield* appendEvent({ conversationId: 1, type: "test", data: "kept" });
+    const event = yield* appendEvent(yield* claim(1), { type: "test", data: "kept" });
 
     yield* Effect.flip(sql`update events set type = 'changed'`);
     yield* Effect.flip(sql`delete from events`);
@@ -40,4 +53,31 @@ it.live("never changes or deletes an event", () =>
 
     expect(yield* readEvents(1)).toEqual([event]);
   }).pipe(Effect.provide(NewDatabase)),
+);
+
+it.live("refuses events from a worker that has lost its claim", () =>
+  Effect.gen(function* () {
+    const lost = yield* claim(1);
+    const refused = Effect.gen(function* () {
+      const error = yield* Effect.flip(appendEvent(lost, { type: "test", data: "late" }));
+
+      expect(error).toEqual(new ClaimLost({ conversationId: 1 }));
+      expect(yield* Effect.flip(takeInputs(lost))).toEqual(error);
+      expect(yield* readEvents(1)).toEqual([]);
+      expect(yield* waitingInputs(1)).toHaveLength(1);
+    });
+
+    yield* TestClock.adjust(claimLasts);
+    const second = Option.getOrThrow(yield* claimConversation());
+    yield* refused;
+
+    yield* releaseClaim(second);
+    yield* refused;
+
+    const third = Option.getOrThrow(yield* claimConversation());
+    yield* refused;
+
+    const event = yield* appendEvent(third, { type: "test", data: "on time" });
+    expect(yield* readEvents(1)).toEqual([event]);
+  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
 );

@@ -1,5 +1,7 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+
+import type { Claim } from "./claims.ts";
 
 /** Events up to this one belong to the same turn. The next input starts another. */
 export const turnFinished = "turn-finished";
@@ -13,29 +15,35 @@ export const Event = Schema.Struct({
 });
 
 const NewEvent = Schema.Struct({
-  conversationId: Schema.Int,
   type: Schema.String,
   data: Schema.fromJsonString(Schema.Json),
 });
 
-export const appendEvent = Effect.fn("events.append")(function* (event: typeof NewEvent.Type) {
+export class ClaimLost extends Data.TaggedError("ClaimLost")<{
+  readonly conversationId: number;
+}> {}
+
+/** Checks the claim in the same statement, so it cannot be lost in between. */
+export const appendEvent = Effect.fn("events.append")(function* (
+  { id, conversationId }: Claim,
+  event: typeof NewEvent.Type,
+) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
-  const insert = SqlSchema.findOne({
+  const insert = SqlSchema.findOneOption({
     Request: NewEvent,
     Result: Event,
-    execute: ({ conversationId, type, data }) => sql`
-      insert into events ${sql.insert({
-        conversation_id: conversationId,
-        type,
-        data,
-        created_at: createdAt,
-      })}
+    execute: ({ type, data }) => sql`
+      insert into events (conversation_id, type, data, created_at)
+      select conversation_id, ${type}, ${data}, ${createdAt} from claims where id = ${id}
       returning id, conversation_id as conversationId, type, data, created_at as createdAt
     `,
   });
 
-  return yield* insert(event);
+  return yield* Option.match(yield* insert(event), {
+    onNone: () => new ClaimLost({ conversationId }),
+    onSome: Effect.succeed,
+  });
 });
 
 /** In the order they happened. */

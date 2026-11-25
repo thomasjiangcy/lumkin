@@ -1,8 +1,9 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { claimConversation } from "../../src/conversation/claims.ts";
 import { readEvents } from "../../src/conversation/events.ts";
 import { addInput, takeInputs, waitingInputs } from "../../src/conversation/inbox.ts";
 import { Database } from "../../src/database/database.ts";
@@ -16,6 +17,8 @@ const NewDatabase = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
+const claim = Effect.map(claimConversation(), Option.getOrThrow);
+
 it.live("moves waiting inputs into the conversation's events in order", () =>
   Effect.gen(function* () {
     const first = yield* addInput({ conversationId: 1, data: "first" });
@@ -25,7 +28,8 @@ it.live("moves waiting inputs into the conversation's events in order", () =>
     expect(yield* waitingInputs(1)).toEqual([first, second]);
     expect(yield* readEvents(1)).toEqual([]);
 
-    const taken = yield* takeInputs(1);
+    const claimed = yield* claim;
+    const taken = yield* takeInputs(claimed);
 
     expect(taken.map(({ type, data }) => ({ type, data }))).toEqual(
       [first, second].map(({ id, data, createdAt }) => ({
@@ -36,14 +40,14 @@ it.live("moves waiting inputs into the conversation's events in order", () =>
     expect(yield* readEvents(1)).toEqual(taken);
     expect(yield* waitingInputs(1)).toEqual([]);
     expect(yield* waitingInputs(2)).toEqual([other]);
-    expect(yield* takeInputs(1)).toEqual([]);
+    expect(yield* takeInputs(claimed)).toEqual([]);
   }).pipe(Effect.provide(NewDatabase)),
 );
 
 it.live("never uses an inbox id twice", () =>
   Effect.gen(function* () {
     const first = yield* addInput({ conversationId: 1, data: "first" });
-    yield* takeInputs(1);
+    yield* takeInputs(yield* claim);
     const second = yield* addInput({ conversationId: 1, data: "second" });
 
     expect(second.id).toBeGreaterThan(first.id);
@@ -63,7 +67,9 @@ it.live("leaves inputs waiting when taking them fails", () =>
       when (select count(*) from events) = 1
       begin select raise(abort, 'failed'); end
     `;
-    yield* Effect.flip(takeInputs(1));
+    const error = yield* Effect.flip(takeInputs(yield* claim));
+
+    expect(error._tag).toBe("SqlError");
 
     expect(yield* waitingInputs(1)).toEqual(inputs);
     expect(yield* readEvents(1)).toEqual([]);
@@ -72,20 +78,22 @@ it.live("leaves inputs waiting when taking them fails", () =>
 
 it.live("moves each input once when several fibers add and take", () =>
   Effect.gen(function* () {
+    yield* addInput({ conversationId: 1, data: null });
+    const claimed = yield* claim;
     const add = Effect.forEach(Array.from({ length: 50 }), () =>
       addInput({ conversationId: 1, data: null }),
     );
-    const take = Effect.repeat(takeInputs(1), { times: 50 });
+    const take = Effect.repeat(takeInputs(claimed), { times: 50 });
 
     yield* Effect.all([add, add, take, take], { concurrency: "unbounded" });
-    yield* takeInputs(1);
+    yield* takeInputs(claimed);
 
     const events = yield* readEvents(1);
     const inboxIds = events.map(({ data }) =>
       typeof data === "object" && data !== null && "inboxId" in data ? data.inboxId : undefined,
     );
 
-    expect(inboxIds).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
+    expect(inboxIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
     expect(yield* waitingInputs(1)).toEqual([]);
   }).pipe(Effect.provide(NewDatabase)),
 );

@@ -1,6 +1,7 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import type { Claim } from "./claims.ts";
 import { appendEvent } from "./events.ts";
 
 const Input = Schema.Struct({
@@ -50,16 +51,16 @@ export const waitingInputs = Effect.fn("inbox.waiting")(function* (conversationI
 });
 
 /** Moves every waiting input into the conversation's events, all or none. */
-export const takeInputs = Effect.fn("inbox.take")(function* (conversationId: number) {
+export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
+  const { conversationId } = claim;
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
       const inputs = yield* waitingInputs(conversationId);
 
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
-        appendEvent({
-          conversationId,
+        appendEvent(claim, {
           type: "input",
           data: { inboxId: id, data, receivedAt: createdAt },
         }),
