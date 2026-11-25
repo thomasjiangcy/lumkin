@@ -211,6 +211,9 @@ importers:
       oxlint:
         specifier: 1.95.0
         version: 1.95.0
+      sentry:
+        specifier: 0.51.0
+        version: 0.51.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -1508,6 +1511,11 @@ packages:
     engines: {node: '>=20.0'}
     hasBin: true
 
+  sentry@0.51.0:
+    resolution: {integrity: sha512-yN0YWR+16DgMpBcJgTQmdEXl+/fn++m19TV7ONBUwWIHsy5BsMLH7bjwa3N5dBSPOqfsjV8lq67cPMjxISNPYg==}
+    engines: {node: '>=20.0'}
+    hasBin: true
+
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
     engines: {node: '>=6.0.0'}
@@ -2656,6 +2664,8 @@ snapshots:
   semver@7.8.6: {}
 
   sentry@0.50.0: {}
+
+  sentry@0.51.0: {}
 
   source-map-js@1.2.4: {}
 
