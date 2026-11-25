@@ -106,22 +106,26 @@ for (const { change, migrations, message } of [
   );
 }
 
-it.live("undoes a migration that fails and keeps the ones before it", () =>
+it.live("changes nothing when any migration fails", () =>
   Effect.gen(function* () {
     const directory = yield* temporaryDirectory;
     const broken = {
       ...named,
       statements: [...named.statements, "insert into missing values (1)"],
     };
+    yield* start(directory, [person]);
 
     yield* start(directory, [person, pet, broken]).pipe(Effect.flip);
 
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
-      expect(yield* appliedNames).toEqual(["0001_person", "0002_pet"]);
+      expect(yield* appliedNames).toEqual(["0001_person"]);
       expect(yield* sql`select * from person`).toEqual([{ id: 1 }]);
-    }).pipe(Effect.provide(open(directory, [person, pet])));
+      expect(yield* sql`select name from sqlite_schema where name = 'pet'`).toEqual([]);
+    }).pipe(Effect.provide(open(directory, [person])));
+
+    yield* start(directory, [person, pet, named]);
   }).pipe(Effect.provide(Files)),
 );
 

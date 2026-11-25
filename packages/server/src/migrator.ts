@@ -80,32 +80,16 @@ const apply = Effect.fn("database.migration")(function* (migration: Migration, i
   })}`;
 });
 
-// Checks again inside each transaction, in case another process is also migrating.
-const applyNext = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
+// Checks again inside the transaction, in case another process is also migrating.
+const applyPending = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
   const applied = yield* countApplied(migrations);
-  const next = migrations[applied];
+  const pending = migrations.slice(applied);
 
-  if (next !== undefined) {
-    yield* apply(next, applied + 1);
+  for (const [index, migration] of pending.entries()) {
+    yield* apply(migration, applied + index + 1);
   }
 
-  return next;
-});
-
-const applyAll = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
-  const sql = yield* SqlClient.SqlClient;
-
-  while (true) {
-    const migration = yield* sql.withTransaction(applyNext(migrations));
-
-    if (migration === undefined) {
-      return;
-    }
-
-    yield* Effect.logInfo("Applied migration").pipe(
-      Effect.annotateLogs("migration", migration.name),
-    );
-  }
+  return pending.map(({ name }) => name);
 });
 
 const backUp = Effect.fn("database.backup")(function* (directory: string, next: Migration) {
@@ -150,9 +134,11 @@ export const migrate = Effect.fn("database.migrate")(function* (
   }
 
   // Rebuilding a table needs these off, and they cannot be turned off inside a transaction.
-  yield* Effect.acquireUseRelease(
+  const names = yield* Effect.acquireUseRelease(
     sql`pragma foreign_keys = off`,
-    () => applyAll(migrations),
+    () => sql.withTransaction(applyPending(migrations)),
     () => Effect.orDie(sql`pragma foreign_keys = on`),
   );
+
+  yield* Effect.logInfo("Applied migrations").pipe(Effect.annotateLogs("migrations", names));
 });
