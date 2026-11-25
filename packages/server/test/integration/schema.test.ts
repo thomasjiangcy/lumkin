@@ -1,0 +1,144 @@
+import { DatabaseSync } from "node:sqlite";
+
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { expect, it } from "@effect/vitest";
+import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { databaseWith } from "../../src/database.ts";
+import { migrations } from "../../src/migrations/index.ts";
+import type { Migration } from "../../src/migrator.ts";
+
+const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+
+    return databaseWith(migrations).pipe(
+      Layer.provide(
+        ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory })),
+      ),
+    );
+  }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+const find = <A>(Result: Schema.Codec<A, unknown>, query: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    return yield* SqlSchema.findAll({
+      Request: Schema.Void,
+      Result,
+      execute: () => sql.unsafe(query),
+    })(undefined);
+  });
+
+const schema = find(
+  Schema.Struct({ sql: Schema.String }),
+  `select sql from sqlite_schema where sql is not null and name not like 'sqlite_%' order by rowid`,
+);
+
+const Problem = Schema.Struct({ problem: Schema.String });
+
+const problems = Effect.gen(function* () {
+  const found = yield* find(
+    Problem,
+    `
+      with tables as (
+        select name, strict from pragma_table_list
+        where schema = 'main' and type = 'table' and name not like 'sqlite_%'
+      )
+      select name || ' is not strict' as problem from tables where not strict
+      union all
+      select tables.name || ' deletes rows along with ' || fk."table"
+      from tables, pragma_foreign_key_list(tables.name) as fk where fk.on_delete = 'CASCADE'
+      union all
+      select tables.name || '.' || fk."from" || ' has no index'
+      from tables, pragma_foreign_key_list(tables.name) as fk
+      where fk.seq = 0
+      and not exists (
+        select 1 from pragma_index_list(tables.name) as list, pragma_index_info(list.name) as part
+        where part.seqno = 0 and part.name = fk."from"
+      )
+      and not exists (
+        select 1 from pragma_table_info(tables.name) as column
+        where column.pk = 1 and column.name = fk."from"
+      )
+    `,
+  );
+  const clocks = (yield* schema).filter(({ sql }) =>
+    /\bcurrent_(timestamp|date|time)\b|'now'|\b(unixepoch|datetime|date|time|julianday)\s*\(\s*\)/i.test(
+      sql,
+    ),
+  );
+
+  return [
+    ...found.map(({ problem }) => problem),
+    ...clocks.map(({ sql }) => `uses SQL's clock: ${sql}`),
+  ];
+});
+
+const hasOneStatement = (database: DatabaseSync, statement: string) => {
+  const prepared = database.prepare(statement).sourceSQL;
+  database.exec(statement);
+
+  return prepared.trim() === statement.trim();
+};
+
+it.live("follows the schema rules", () =>
+  Effect.gen(function* () {
+    expect(yield* problems).toEqual([]);
+  }).pipe(Effect.provide(inNewDatabase(migrations))),
+);
+
+it.live("matches schema.sql", ({ expect }) =>
+  Effect.gen(function* () {
+    const statements = (yield* schema).map(({ sql }) => `${sql.trim()};\n`);
+
+    yield* Effect.promise(() =>
+      expect(statements.join("\n")).toMatchFileSnapshot("../../schema.sql"),
+    );
+  }).pipe(Effect.provide(inNewDatabase(migrations))),
+);
+
+it("has one statement in each migration string", () => {
+  const database = new DatabaseSync(":memory:");
+  const statements = migrations.flatMap((migration) => migration.statements);
+
+  expect(statements.filter((statement) => !hasOneStatement(database, statement))).toEqual([]);
+});
+
+it("recognises more than one statement", () => {
+  const database = new DatabaseSync(":memory:");
+
+  expect(hasOneStatement(database, "create table a (x integer) strict;")).toBe(true);
+  expect(
+    hasOneStatement(database, "create trigger t after insert on a begin delete from a; end"),
+  ).toBe(true);
+  expect(hasOneStatement(database, "drop table a; create table b (x integer)")).toBe(false);
+});
+
+it.live("recognises each broken schema rule", () =>
+  Effect.gen(function* () {
+    expect(yield* problems).toEqual([
+      "loose is not strict",
+      "child deletes rows along with parent",
+      "child.parent_id has no index",
+      expect.stringContaining("uses SQL's clock: CREATE TABLE timed"),
+    ]);
+  }).pipe(
+    Effect.provide(
+      inNewDatabase([
+        {
+          name: "0001_broken",
+          statements: [
+            "create table loose (x integer)",
+            "create table parent (id integer primary key) strict",
+            "create table child (parent_id integer references parent (id) on delete cascade) strict",
+            "create table timed (at text not null default current_timestamp) strict",
+            "create table fine (parent_id integer primary key references parent (id)) strict",
+          ],
+        },
+      ]),
+    ),
+  ),
+);
