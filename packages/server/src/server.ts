@@ -13,7 +13,7 @@ const SystemHandlers = HttpApiBuilder.group(
 
     const health = Effect.fn("system.health")(function* () {
       yield* sql`select count(*) from sqlite_schema`.pipe(
-        Effect.tapError((error) => Effect.logError("Database check failed", error)),
+        Effect.tapCause((cause) => Effect.logError("Database check failed", cause)),
         Effect.mapError(() => new HttpApiError.ServiceUnavailable()),
       );
 
