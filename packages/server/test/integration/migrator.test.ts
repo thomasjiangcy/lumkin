@@ -25,7 +25,7 @@ const start = (directory: string, migrations: ReadonlyArray<Migration>) =>
 
 const appliedNames = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ name: string }>`select name from migration order by id`;
+  const rows = yield* sql<{ name: string }>`select name from migrations order by id`;
 
   return rows.map(({ name }) => name);
 });

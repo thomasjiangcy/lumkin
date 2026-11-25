@@ -26,7 +26,7 @@ const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migr
   const findApplied = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Applied,
-    execute: () => sql`select id, name, hash from migration order by id`,
+    execute: () => sql`select id, name, hash from migrations order by id`,
   });
   const applied = yield* findApplied(undefined);
 
@@ -72,7 +72,7 @@ const apply = Effect.fn("database.migration")(function* (migration: Migration, i
     });
   }
 
-  yield* sql`insert into migration ${sql.insert({
+  yield* sql`insert into migrations ${sql.insert({
     id,
     name: migration.name,
     hash: hashOf(migration),
@@ -114,7 +114,7 @@ export const migrate = Effect.fn("database.migrate")(function* (
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
-    create table if not exists migration (
+    create table if not exists migrations (
       id integer primary key,
       name text not null,
       hash text not null,

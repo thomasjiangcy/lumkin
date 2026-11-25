@@ -1,4 +1,4 @@
-CREATE TABLE migration (
+CREATE TABLE migrations (
       id integer primary key,
       name text not null,
       hash text not null,
