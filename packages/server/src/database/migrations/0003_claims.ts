@@ -1,4 +1,4 @@
-import type { Migration } from "../migrator.ts";
+import type { Migration } from "#database/migrator.ts";
 
 export const claims: Migration = {
   name: "0003_claims",

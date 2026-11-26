@@ -4,7 +4,7 @@ import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { Config, Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { migrations } from "./migrations/index.ts";
+import { migrations } from "#database/migrations/index.ts";
 import { type Migration, migrate } from "./migrator.ts";
 
 const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(Config.withDefault(".lumkin"));

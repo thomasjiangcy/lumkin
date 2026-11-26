@@ -5,9 +5,9 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { databaseWith } from "../../src/database/database.ts";
-import { migrations } from "../../src/database/migrations/index.ts";
-import type { Migration } from "../../src/database/migrator.ts";
+import { databaseWith } from "#database/database.ts";
+import { migrations } from "#database/migrations/index.ts";
+import type { Migration } from "#database/migrator.ts";
 
 const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
   Effect.gen(function* () {

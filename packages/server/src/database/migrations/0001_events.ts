@@ -1,4 +1,4 @@
-import type { Migration } from "../migrator.ts";
+import type { Migration } from "#database/migrator.ts";
 
 export const events: Migration = {
   name: "0001_events",

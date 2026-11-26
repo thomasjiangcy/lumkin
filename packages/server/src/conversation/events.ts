@@ -1,7 +1,7 @@
 import { Clock, Data, Effect, Option, Schema, Tuple } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { File } from "../files/file.ts";
+import { File } from "#files/file.ts";
 import type { Claim } from "./claims.ts";
 
 /** Events up to this one belong to the same turn. The next input starts another. */

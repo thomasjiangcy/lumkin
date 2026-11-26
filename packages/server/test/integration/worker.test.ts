@@ -14,11 +14,11 @@ import {
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { type Claim, claimConversation, claimLasts } from "../../src/conversation/claims.ts";
-import { appendEvent, readEvents, turnFinished } from "../../src/conversation/events.ts";
-import { addInput } from "../../src/conversation/inbox.ts";
-import { runIteration, work } from "../../src/conversation/worker.ts";
-import { Database } from "../../src/database/database.ts";
+import { type Claim, claimConversation, claimLasts } from "#conversation/claims.ts";
+import { appendEvent, readEvents, turnFinished } from "#conversation/events.ts";
+import { addInput } from "#conversation/inbox.ts";
+import { runIteration, work } from "#conversation/worker.ts";
+import { Database } from "#database/database.ts";
 
 const NewDatabase = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

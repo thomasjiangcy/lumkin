@@ -1,4 +1,4 @@
-import type { Migration } from "../migrator.ts";
+import type { Migration } from "#database/migrator.ts";
 import { events } from "./0001_events.ts";
 import { inbox } from "./0002_inbox.ts";
 import { claims } from "./0003_claims.ts";

@@ -4,10 +4,10 @@ import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { claimConversation, claimLasts, releaseClaim } from "../../src/conversation/claims.ts";
-import { appendEvent, ClaimLost, readEvents, turnFinished } from "../../src/conversation/events.ts";
-import { addInput, takeInputs, waitingInputs } from "../../src/conversation/inbox.ts";
-import { Database } from "../../src/database/database.ts";
+import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
+import { appendEvent, ClaimLost, readEvents, turnFinished } from "#conversation/events.ts";
+import { addInput, takeInputs, waitingInputs } from "#conversation/inbox.ts";
+import { Database } from "#database/database.ts";
 
 const NewDatabase = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

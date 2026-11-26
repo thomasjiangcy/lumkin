@@ -4,7 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Layer } from "effect";
 
-import { Database } from "./database/database.ts";
+import { Database } from "#database/database.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
 
