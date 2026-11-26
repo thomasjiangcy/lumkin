@@ -1,7 +1,10 @@
-import { Clock, Duration, Effect, Result } from "effect";
+import { Clock, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model } from "#model/model.ts";
+import { type Tool, toToolkit } from "#tools/tool.ts";
+import { Tools } from "#tools/tools.ts";
+import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
 import { buildPrompt } from "./prompt.ts";
@@ -38,7 +41,9 @@ const noUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const withData = (metadata: Response.ProviderMetadata) =>
   Object.keys(metadata).length === 0 ? {} : { providerData: metadata };
 
-const toContent = (parts: ReadonlyArray<Response.AllParts<{}>>): Responded["content"] =>
+const isJson = Schema.is(Schema.Json);
+
+const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["content"] =>
   parts.flatMap((part): Responded["content"] => {
     switch (part.type) {
       case "text":
@@ -46,7 +51,17 @@ const toContent = (parts: ReadonlyArray<Response.AllParts<{}>>): Responded["cont
       // Kept even when empty, since its provider data may be all the provider sends back.
       case "reasoning":
         return [{ type: "thinking", thinking: part.text, ...withData(part.metadata) }];
-      // Nothing offers tools yet, so there are no tool calls to keep.
+      // Arguments are kept as the model sent them, and checked only when the call runs.
+      case "tool-call":
+        return [
+          {
+            type: "toolCall",
+            id: part.id,
+            name: part.name,
+            arguments: isJson(part.params) ? part.params : null,
+            ...withData(part.metadata),
+          },
+        ];
       default:
         return [];
     }
@@ -82,9 +97,15 @@ type Call = {
 // A reply can also fail, as when a content filter stops it.
 const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
+  tools: ReadonlyArray<Tool>,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel> {
   const result = yield* LanguageModel.generateText({
     prompt: buildPrompt(events, instructions),
+    toolkit: toToolkit(tools),
+    // Lumkin runs the calls itself, after recording them.
+    disableToolCallResolution: true,
+    // Calls to unknown tools and bad arguments come back as they are, to be answered as errors.
+    toolCallValidation: "deferred",
   }).pipe(Effect.timeout(callLasts), Effect.result);
 
   if (Result.isFailure(result)) {
@@ -127,13 +148,24 @@ const nextWait = (failure: Failure, errors: number) => {
   return failure.after ?? Duration.seconds(2 * 4 ** (errors - 1));
 };
 
-/** Calls the model and records its reply. Retries a failed call a few times before giving up. */
+/**
+ * Runs the tool calls still waiting, or else calls the model and records its reply. Retries a
+ * failed call a few times before giving up.
+ */
 export const step = Effect.fn("conversation.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
+  const tools = yield* Tools;
+  const waiting = callsToRun(yield* readEvents(claim.conversationId), tools);
+
+  if (waiting.length > 0) {
+    yield* runCalls(claim, waiting, tools);
+
+    return "continue";
+  }
 
   for (;;) {
     const events = yield* readEvents(claim.conversationId);
-    const { responded, failure } = yield* call(events);
+    const { responded, failure } = yield* call(events, tools);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const error =

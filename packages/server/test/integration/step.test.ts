@@ -1,13 +1,17 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
+import { ConfigProvider, DateTime, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import { TestClock } from "effect/testing";
 
 import { claimConversation, releaseClaim } from "#conversation/claims.ts";
-import { readEvents } from "#conversation/events.ts";
-import { addInput } from "#conversation/inbox.ts";
+import { appendEvent, readEvents } from "#conversation/events.ts";
+import { addInput, takeInputs } from "#conversation/inbox.ts";
 import { step } from "#conversation/step.ts";
 import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
+import { currentTime } from "#tools/time.ts";
+import { makeTool } from "#tools/tool.ts";
+import { Tools } from "#tools/tools.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 
 const NewDatabase = Effect.gen(function* () {
@@ -37,6 +41,13 @@ const replies = Effect.map(readEvents(1), (events) =>
         const { content, stopReason, error } = event.data;
         return [{ content, stopReason, ...(error === undefined ? {} : { error }) }];
       }
+      case "tool-started":
+        return [`started ${event.data.name}`];
+      case "tool-finished": {
+        const { content, isError } = event.data;
+        const result = content.map((part) => (part.type === "text" ? part.text : part.hash));
+        return [{ result: result.join(""), isError }];
+      }
       case "turn-finished":
         return [event.data.reason];
       default:
@@ -44,6 +55,21 @@ const replies = Effect.map(readEvents(1), (events) =>
     }
   }),
 );
+
+// Running it twice would leave two notes, so it is not run again after a crash.
+const note = makeTool({
+  name: "note",
+  description: "Keeps a note.",
+  parameters: Schema.Struct({ text: Schema.String }),
+  replay: "unsafe",
+  run: () => Effect.succeed([{ type: "text", text: "Noted." }] as const),
+});
+
+const answer = {
+  id: "answer",
+  match: { hasToolResult: true },
+  reply: [{ type: "text", text: "Done." }],
+};
 
 it.live("records the reply and its reasoning, and sends both back", () =>
   Effect.gen(function* () {
@@ -125,4 +151,117 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
       "failed",
     ]);
   }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+);
+
+it.live("runs the tool the model calls and sends its result back", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "ask",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "current_time", arguments: {} }],
+      },
+      answer,
+    ]);
+
+    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T12:00:00Z")));
+    yield* say("What time is it?").pipe(
+      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.provide(emulatedModel(url)),
+    );
+
+    expect(yield* replies).toMatchObject([
+      "input",
+      {
+        content: [{ type: "toolCall", name: "current_time", arguments: {} }],
+        stopReason: "toolUse",
+      },
+      "started current_time",
+      { result: "2026-11-26T12:00:00.000Z", isError: false },
+      { content: [{ type: "text", text: "Done." }], stopReason: "stop" },
+      "done",
+    ]);
+    const [asked, answered] = yield* calls(url);
+    expect(asked).toMatchObject({ tools: ["current_time"] });
+    expect(JSON.stringify(answered)).toContain("2026-11-26T12:00:00.000Z");
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+);
+
+it.live("answers a call to a missing tool, or with bad arguments, with an error", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "ask",
+        match: { hasToolResult: false },
+        reply: [
+          { type: "tool_call", name: "forget", arguments: {} },
+          { type: "tool_call", name: "note", arguments: { text: 5 } },
+        ],
+      },
+      answer,
+    ]);
+
+    yield* say("Keep a note.").pipe(
+      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.provide(emulatedModel(url)),
+    );
+
+    expect(yield* replies).toMatchObject([
+      "input",
+      { stopReason: "toolUse" },
+      { result: "There is no tool named forget.", isError: true },
+      { result: expect.stringContaining("The arguments don't fit"), isError: true },
+      { content: [{ type: "text", text: "Done." }] },
+      "done",
+    ]);
+  }).pipe(Effect.scoped, Effect.provideService(Tools, [note]), Effect.provide(NewDatabase)),
+);
+
+it.live("after a crash, reruns only what is safe to run again", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([answer]);
+
+    // The server stopped while the first two calls were running.
+    yield* say("Note the time.");
+    const claim = Option.getOrThrow(yield* claimConversation());
+    yield* takeInputs(claim);
+    yield* appendEvent(claim, {
+      type: "model-responded",
+      data: {
+        api: "openai-responses",
+        provider: "openai",
+        model: "gpt-x",
+        content: [
+          { type: "toolCall", id: "call_1", name: "current_time", arguments: {} },
+          { type: "toolCall", id: "call_2", name: "note", arguments: { text: "Noon." } },
+          { type: "toolCall", id: "call_3", name: "current_time", arguments: {} },
+        ],
+        usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+        stopReason: "toolUse",
+      },
+    });
+    const started = (toolCallId: string, name: string) =>
+      appendEvent(claim, { type: "tool-started", data: { toolCallId, name, arguments: {} } });
+    yield* started("call_1", "current_time");
+    yield* started("call_2", "note");
+    yield* releaseClaim(claim);
+
+    yield* Effect.repeat(iterate, { times: 1 }).pipe(Effect.provide(emulatedModel(url)));
+
+    expect((yield* replies).slice(2)).toMatchObject([
+      "started current_time",
+      "started note",
+      "started current_time",
+      { isError: false },
+      { content: [{ type: "text", text: "Done." }] },
+      "done",
+    ]);
+    const sent = JSON.stringify((yield* calls(url))[0]);
+    expect(sent).toContain("This tool was started, but its outcome is unknown.");
+    expect(sent).toContain("This tool was not run.");
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(Tools, [currentTime, note]),
+    Effect.provide(NewDatabase),
+  ),
 );
