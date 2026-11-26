@@ -6,6 +6,7 @@
   },
   "rules": {
     "typescript/no-floating-promises": "error",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
     "typescript/consistent-type-assertions": [
       "error",
       {

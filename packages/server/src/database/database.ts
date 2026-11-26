@@ -7,13 +7,16 @@ import { SqlClient } from "effect/sql";
 import { migrations } from "#database/migrations/index.ts";
 import { type Migration, migrate } from "./migrator.ts";
 
-const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(Config.withDefault(".lumkin"));
+export const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(
+  Config.withDefault(".lumkin"),
+);
 
 const configure = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  // A crash loses nothing. Losing power can lose the latest writes, but does not corrupt the file.
-  yield* sql`pragma synchronous = normal`;
+  // Every write is on disk before the next, even if the power goes, so a tool that can't be run
+  // twice is never run without a record that it started.
+  yield* sql`pragma synchronous = full`;
   // Otherwise "insert or replace" skips delete triggers.
   yield* sql`pragma recursive_triggers = on`;
 });

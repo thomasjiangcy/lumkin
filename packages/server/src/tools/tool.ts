@@ -14,7 +14,7 @@ export type ToolContext = {
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{ readonly message: string }> {}
 
 /** Arguments arrive as JSON, so decoding them needs no services. */
-type Arguments = Schema.Top & {
+export type Arguments = Schema.Top & {
   readonly DecodingServices: never;
   readonly EncodingServices: never;
 };
@@ -38,6 +38,8 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
     context: ToolContext,
   ): Effect.Effect<typeof Content.Type, ToolFailed, R>;
 };
+
+export const text = (text: string): typeof Content.Type => [{ type: "text", text }];
 
 /** For a tool that takes no arguments. An empty struct isn't described to providers as an object. */
 export const noArguments = AiTool.EmptyParams;

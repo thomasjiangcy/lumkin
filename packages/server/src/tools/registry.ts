@@ -1,9 +1,47 @@
-import { Context } from "effect";
+import { Context, Effect, Layer } from "effect";
 
-import { currentTime } from "./time.ts";
-import type { Tool } from "./tool.ts";
+import { Environment } from "#environment/environment.ts";
+import type { OutputStore } from "./outputs/outputs.ts";
+import { currentTime } from "./current-time.ts";
+import { grepOutput } from "./grep-output.ts";
+import { readFile } from "./read-file.ts";
+import { readOutput } from "./read-output.ts";
+import { shell } from "./shell.ts";
+import { writeFile } from "./write-file.ts";
+import type { Arguments, Tool } from "./tool.ts";
+
+/** A tool as the conversation runs it, where long results are kept in the output store. */
+export type RegisteredTool = Tool<Arguments, OutputStore>;
 
 /** Every tool Lumkin has, all offered to the model for now. Tests register their own. */
-export const ToolRegistry = Context.Reference<ReadonlyArray<Tool>>("lumkin/ToolRegistry", {
-  defaultValue: () => [currentTime],
+export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
+  "lumkin/ToolRegistry",
+  { defaultValue: () => [currentTime, readOutput, grepOutput] },
+);
+
+/** `tool`, always acting in `environment`. */
+export const inEnvironment = <Parameters extends Arguments, R>(
+  tool: Tool<Parameters, R>,
+  environment: Context.Service.Shape<typeof Environment>,
+): Tool<Parameters, Exclude<R, Environment>> => ({
+  ...tool,
+  run: (args, context) => Effect.provideService(tool.run(args, context), Environment, environment),
 });
+
+/** Adds the tools that act in the environment, so they are offered only when there is one. */
+export const ToolRegistryWithEnvironment = Layer.effect(
+  ToolRegistry,
+  Effect.gen(function* () {
+    const environment = yield* Environment;
+    const tools: ReadonlyArray<RegisteredTool> = [
+      currentTime,
+      readOutput,
+      grepOutput,
+      inEnvironment(readFile, environment),
+      inEnvironment(writeFile, environment),
+      inEnvironment(shell, environment),
+    ];
+
+    return tools;
+  }),
+);

@@ -4,7 +4,7 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "ef
 
 import { Environment, readAll, run } from "#environment/environment.ts";
 import { layer } from "#environment/local.ts";
-import { decode, environmentSuite } from "./environment.ts";
+import { decode, environmentSuite } from "./suite.ts";
 
 const timeout = Duration.minutes(1);
 
