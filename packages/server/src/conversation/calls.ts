@@ -1,6 +1,6 @@
 import { Cause, Duration, Effect, Result, Schema } from "effect";
 
-import { spill } from "#outputs/spill.ts";
+import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { text } from "#tools/tool.ts";
 import type { Claim } from "./claims.ts";

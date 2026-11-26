@@ -1,7 +1,7 @@
 import { Effect, Schema, Stream } from "effect";
 
-import { readText } from "#outputs/outputs.ts";
-import { cutLine } from "#text/pages.ts";
+import { readText } from "./outputs/outputs.ts";
+import { cutLine } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const maxMatches = 100;

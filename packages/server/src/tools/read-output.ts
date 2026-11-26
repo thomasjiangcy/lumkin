@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 
-import { readText } from "#outputs/outputs.ts";
-import { formatPage, pageArguments, readPage } from "#text/pages.ts";
+import { readText } from "./outputs/outputs.ts";
+import { formatPage, pageArguments, readPage } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 export const readOutput = makeTool({

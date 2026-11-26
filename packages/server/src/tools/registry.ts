@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 
 import { Environment } from "#environment/environment.ts";
-import type { OutputStore } from "#outputs/outputs.ts";
+import type { OutputStore } from "./outputs/outputs.ts";
 import { currentTime } from "./current-time.ts";
 import { grepOutput } from "./grep-output.ts";
 import { readFile } from "./read-file.ts";

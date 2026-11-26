@@ -20,7 +20,7 @@ import { addInput, takeInputs } from "#conversation/inbox.ts";
 import { step } from "#conversation/step.ts";
 import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
-import { Outputs } from "#outputs/local.ts";
+import { Outputs } from "#tools/outputs/local.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";

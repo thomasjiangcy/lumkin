@@ -3,8 +3,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { layer as localEnvironment } from "#environment/local.ts";
-import { layer as localOutputs } from "#outputs/local.ts";
-import { OutputStore } from "#outputs/outputs.ts";
+import { layer as localOutputs } from "#tools/outputs/local.ts";
+import { OutputStore } from "#tools/outputs/outputs.ts";
 import { grepOutput } from "#tools/grep-output.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
