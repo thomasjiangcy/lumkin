@@ -29,43 +29,61 @@ const NewDatabase = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
+const responded = {
+  type: "model-responded",
+  data: {
+    api: "test",
+    provider: "test",
+    model: "test",
+    content: [{ type: "text", text: "hello", providerData: { id: "1" } }],
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+    stopReason: "stop",
+  },
+} as const;
+
 const claim = Effect.map(claimConversation(), Option.getOrThrow);
 
 const types = Effect.map(readEvents(1), (events) => events.map(({ type }) => type));
 
 const reply = Effect.fnUntraced(function* (claim: Claim) {
-  yield* appendEvent(claim, { type: "reply", data: null });
+  yield* appendEvent(claim, responded);
 
   return "done" as const;
 });
 
 it.live("takes the input, runs a step and finishes the turn", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     yield* runIteration(yield* claim, reply);
 
-    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+    expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
   }).pipe(Effect.provide(NewDatabase)),
 );
 
 it.live("adds an input that arrives during a step to the same turn", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     const claimed = yield* claim;
 
     yield* runIteration(claimed, (claim) =>
-      Effect.andThen(addInput({ conversationId: 1, data: null }), reply(claim)),
+      Effect.andThen(addInput({ conversationId: 1, data: { content: [] } }), reply(claim)),
     );
-    expect(yield* types).toEqual(["input", "reply"]);
+    expect(yield* types).toEqual(["input", "model-responded"]);
 
     yield* runIteration(claimed, reply);
-    expect(yield* types).toEqual(["input", "reply", "input", "reply", turnFinished]);
+    expect(yield* types).toEqual([
+      "input",
+      "model-responded",
+      "input",
+      "model-responded",
+      turnFinished,
+    ]);
   }).pipe(Effect.provide(NewDatabase)),
 );
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     const claimed = yield* claim;
 
     yield* runIteration(claimed, () => Effect.succeed("continue"));
@@ -94,20 +112,20 @@ it.live("works on several conversations at a time", () =>
       return yield* reply(claim);
     });
 
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     yield* Effect.forkScoped(Effect.all([work(step), work(step)], { concurrency: "unbounded" }));
     yield* Deferred.await(started);
-    yield* addInput({ conversationId: 2, data: null });
+    yield* addInput({ conversationId: 2, data: { content: [] } });
     yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
 
-    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+    expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
   }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
 );
 
 it.live("releases the claim when it is stopped", () =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     const worker = yield* Effect.forkChild(
       work(() => Effect.andThen(Deferred.succeed(started, undefined), Effect.never)),
     );
@@ -123,7 +141,7 @@ it.live("keeps its claim during a long step", () =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
     const finish = yield* Deferred.make<void>();
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     yield* Effect.forkScoped(
       work((claim) =>
         Deferred.succeed(started, undefined).pipe(
@@ -143,7 +161,7 @@ it.live("keeps its claim during a long step", () =>
       until: (all) => all.length === 3,
     });
 
-    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+    expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
 );
 
@@ -152,7 +170,7 @@ it.live("stops a step whose claim is lost", () =>
     const sql = yield* SqlClient.SqlClient;
     const started = yield* Deferred.make<void>();
     const stopped = yield* Deferred.make<void>();
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     yield* Effect.forkScoped(
       work(() =>
         Deferred.succeed(started, undefined).pipe(
@@ -169,8 +187,8 @@ it.live("stops a step whose claim is lost", () =>
     yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
 
     yield* Deferred.await(stopped);
-    yield* appendEvent(other, { type: "reply", data: null });
-    expect(yield* types).toEqual(["input", "reply"]);
+    yield* appendEvent(other, responded);
+    expect(yield* types).toEqual(["input", "model-responded"]);
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
 );
 
@@ -185,7 +203,7 @@ it.live("retries a failed step once its claim expires", () =>
           ? yield* Effect.fail("failed")
           : yield* reply(claim);
       });
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     yield* Effect.forkScoped(work(step));
     yield* Effect.repeat(Effect.andThen(Effect.yieldNow, Queue.size(attempts)), {
       until: (size) => size === 1,
@@ -198,6 +216,6 @@ it.live("retries a failed step once its claim expires", () =>
     yield* Effect.repeat(Effect.andThen(Effect.yieldNow, types), {
       until: (all) => all.length === 3,
     });
-    expect(yield* types).toEqual(["input", "reply", turnFinished]);
+    expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
 );

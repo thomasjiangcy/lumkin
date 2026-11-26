@@ -21,9 +21,18 @@ const claim = Effect.map(claimConversation(), Option.getOrThrow);
 
 it.live("moves waiting inputs into the conversation's events in order", () =>
   Effect.gen(function* () {
-    const first = yield* addInput({ conversationId: 1, data: "first" });
-    const other = yield* addInput({ conversationId: 2, data: "another conversation" });
-    const second = yield* addInput({ conversationId: 1, data: { text: "second" } });
+    const first = yield* addInput({
+      conversationId: 1,
+      data: { content: [{ type: "text", text: "first" }] },
+    });
+    const other = yield* addInput({
+      conversationId: 2,
+      data: { content: [{ type: "text", text: "another conversation" }] },
+    });
+    const second = yield* addInput({
+      conversationId: 1,
+      data: { content: [{ type: "text", text: "second" }] },
+    });
 
     expect(yield* waitingInputs(1)).toEqual([first, second]);
     expect(yield* readEvents(1)).toEqual([]);
@@ -34,7 +43,7 @@ it.live("moves waiting inputs into the conversation's events in order", () =>
     expect(taken.map(({ type, data }) => ({ type, data }))).toEqual(
       [first, second].map(({ id, data, createdAt }) => ({
         type: "input",
-        data: { inboxId: id, data, receivedAt: createdAt },
+        data: { inboxId: id, receivedAt: createdAt, content: data.content },
       })),
     );
     expect(yield* readEvents(1)).toEqual(taken);
@@ -46,9 +55,15 @@ it.live("moves waiting inputs into the conversation's events in order", () =>
 
 it.live("never uses an inbox id twice", () =>
   Effect.gen(function* () {
-    const first = yield* addInput({ conversationId: 1, data: "first" });
+    const first = yield* addInput({
+      conversationId: 1,
+      data: { content: [{ type: "text", text: "first" }] },
+    });
     yield* takeInputs(yield* claim);
-    const second = yield* addInput({ conversationId: 1, data: "second" });
+    const second = yield* addInput({
+      conversationId: 1,
+      data: { content: [{ type: "text", text: "second" }] },
+    });
 
     expect(second.id).toBeGreaterThan(first.id);
   }).pipe(Effect.provide(NewDatabase)),
@@ -58,8 +73,8 @@ it.live("leaves inputs waiting when taking them fails", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const inputs = [
-      yield* addInput({ conversationId: 1, data: "first" }),
-      yield* addInput({ conversationId: 1, data: "second" }),
+      yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "first" }] } }),
+      yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "second" }] } }),
     ];
 
     yield* sql`
@@ -78,10 +93,10 @@ it.live("leaves inputs waiting when taking them fails", () =>
 
 it.live("moves each input once when several fibers add and take", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     const claimed = yield* claim;
     const add = Effect.forEach(Array.from({ length: 50 }), () =>
-      addInput({ conversationId: 1, data: null }),
+      addInput({ conversationId: 1, data: { content: [] } }),
     );
     const take = Effect.repeat(takeInputs(claimed), { times: 50 });
 
@@ -89,8 +104,8 @@ it.live("moves each input once when several fibers add and take", () =>
     yield* takeInputs(claimed);
 
     const events = yield* readEvents(1);
-    const inboxIds = events.map(({ data }) =>
-      typeof data === "object" && data !== null && "inboxId" in data ? data.inboxId : undefined,
+    const inboxIds = events.map((event) =>
+      event.type === "input" ? event.data.inboxId : undefined,
     );
 
     expect(inboxIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));

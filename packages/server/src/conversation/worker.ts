@@ -17,7 +17,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (claim: Claim) {
       const waiting = yield* waitingInputs(claim.conversationId);
 
       if (waiting.length === 0) {
-        yield* appendEvent(claim, { type: turnFinished, data: null });
+        yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
       }
     }),
   );

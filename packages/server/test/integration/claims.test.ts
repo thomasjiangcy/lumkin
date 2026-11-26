@@ -17,6 +17,18 @@ const NewDatabase = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
+const responded = {
+  type: "model-responded",
+  data: {
+    api: "test",
+    provider: "test",
+    model: "test",
+    content: [{ type: "text", text: "hello", providerData: { id: "1" } }],
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+    stopReason: "stop",
+  },
+} as const;
+
 const claimed = Effect.map(
   claimConversation(),
   Option.match({ onNone: () => undefined, onSome: ({ conversationId }) => conversationId }),
@@ -26,7 +38,7 @@ it.live("claims a conversation with something to do", () =>
   Effect.gen(function* () {
     expect(yield* claimed).toBeUndefined();
 
-    yield* addInput({ conversationId: 1, data: "waiting" });
+    yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "waiting" }] } });
     const waiting = Option.getOrThrow(yield* claimConversation());
     expect(waiting.conversationId).toBe(1);
     yield* takeInputs(waiting);
@@ -34,20 +46,23 @@ it.live("claims a conversation with something to do", () =>
 
     const unfinished = Option.getOrThrow(yield* claimConversation());
     expect(unfinished.conversationId).toBe(1);
-    yield* appendEvent(unfinished, { type: turnFinished, data: null });
+    yield* appendEvent(unfinished, { type: turnFinished, data: { reason: "done" } });
     yield* releaseClaim(unfinished);
 
     expect(yield* claimed).toBeUndefined();
 
-    yield* addInput({ conversationId: 1, data: "the next turn" });
+    yield* addInput({
+      conversationId: 1,
+      data: { content: [{ type: "text", text: "the next turn" }] },
+    });
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide(NewDatabase)),
 );
 
 it.live("lets only one worker claim a conversation, without blocking others", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
-    yield* addInput({ conversationId: 2, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* addInput({ conversationId: 2, data: { content: [] } });
 
     const all = yield* Effect.all([claimed, claimed, claimed, claimed], {
       concurrency: "unbounded",
@@ -62,7 +77,7 @@ it.live("claims the conversation that was active longest ago", () =>
   Effect.gen(function* () {
     const claims = yield* Effect.forEach([1, 2, 3], (conversationId) =>
       Effect.gen(function* () {
-        yield* addInput({ conversationId, data: null });
+        yield* addInput({ conversationId, data: { content: [] } });
         const claim = Option.getOrThrow(yield* claimConversation());
         yield* takeInputs(claim);
 
@@ -71,7 +86,7 @@ it.live("claims the conversation that was active longest ago", () =>
     );
     for (const claim of claims) {
       if (claim.conversationId === 1) {
-        yield* appendEvent(claim, { type: "test", data: "active again" });
+        yield* appendEvent(claim, responded);
       }
       yield* releaseClaim(claim);
     }
@@ -82,7 +97,7 @@ it.live("claims the conversation that was active longest ago", () =>
 
 it.live("lets another worker claim a conversation once the claim expires", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: null });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
     const first = Option.getOrThrow(yield* claimConversation());
 
     yield* TestClock.adjust(claimLasts);

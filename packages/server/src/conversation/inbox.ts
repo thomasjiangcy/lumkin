@@ -2,18 +2,20 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Claim } from "./claims.ts";
-import { appendEvent } from "./events.ts";
+import { appendEvent, Content } from "./events.ts";
+
+const InboxData = Schema.Struct({ content: Content });
 
 const Input = Schema.Struct({
   id: Schema.Int,
   conversationId: Schema.Int,
-  data: Schema.fromJsonString(Schema.Json),
+  data: Schema.fromJsonString(InboxData),
   createdAt: Schema.Int,
 });
 
 const NewInput = Schema.Struct({
   conversationId: Schema.Int,
-  data: Schema.fromJsonString(Schema.Json),
+  data: Schema.fromJsonString(InboxData),
 });
 
 export const addInput = Effect.fn("inbox.add")(function* (input: typeof NewInput.Type) {
@@ -62,7 +64,7 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendEvent(claim, {
           type: "input",
-          data: { inboxId: id, data, receivedAt: createdAt },
+          data: { inboxId: id, receivedAt: createdAt, content: data.content },
         }),
       );
 
