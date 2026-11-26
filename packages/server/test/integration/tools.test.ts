@@ -5,10 +5,12 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 import { layer as localEnvironment } from "#environment/local.ts";
 import { layer as localOutputs } from "#outputs/local.ts";
 import { OutputStore } from "#outputs/outputs.ts";
-import { readFile, writeFile } from "#tools/files.ts";
-import { grepOutput, readOutput } from "#tools/outputs.ts";
+import { grepOutput } from "#tools/grep-output.ts";
+import { readFile } from "#tools/read-file.ts";
+import { readOutput } from "#tools/read-output.ts";
 import { ToolRegistry, ToolRegistryWithEnvironment } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
+import { writeFile } from "#tools/write-file.ts";
 import { encode } from "./environment.ts";
 
 const Local = Effect.gen(function* () {

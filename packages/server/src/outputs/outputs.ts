@@ -1,4 +1,4 @@
-import { Context, Data, type Effect, type Stream } from "effect";
+import { Context, Data, Effect, Stream } from "effect";
 
 export class OutputError extends Data.TaggedError("OutputError")<{
   readonly reason: "NotFound" | "Other";
@@ -27,3 +27,11 @@ export class OutputStore extends Context.Service<
     readonly read: (key: OutputKey) => Stream.Stream<Uint8Array, OutputError>;
   }
 >()("lumkin/OutputStore") {}
+
+/** The output as text. */
+export const readText = (key: OutputKey) =>
+  Effect.gen(function* () {
+    const store = yield* OutputStore;
+
+    return Stream.decodeText(store.read(key));
+  }).pipe(Stream.unwrap);

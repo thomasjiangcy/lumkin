@@ -22,8 +22,8 @@ import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
 import { Outputs } from "#outputs/local.ts";
 import { ToolRegistry } from "#tools/registry.ts";
-import { readOutput } from "#tools/outputs.ts";
-import { currentTime } from "#tools/time.ts";
+import { readOutput } from "#tools/read-output.ts";
+import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 

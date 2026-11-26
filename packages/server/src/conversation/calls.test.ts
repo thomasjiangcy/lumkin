@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 
 import { Effect } from "effect";
 
-import { currentTime } from "#tools/time.ts";
+import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { callsToRun } from "./calls.ts";
 import type { Event, NewEvent } from "./events.ts";

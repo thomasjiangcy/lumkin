@@ -2,10 +2,12 @@ import { Context, Effect, Layer } from "effect";
 
 import { Environment } from "#environment/environment.ts";
 import type { OutputStore } from "#outputs/outputs.ts";
-import { readFile, writeFile } from "./files.ts";
-import { grepOutput, readOutput } from "./outputs.ts";
+import { currentTime } from "./current-time.ts";
+import { grepOutput } from "./grep-output.ts";
+import { readFile } from "./read-file.ts";
+import { readOutput } from "./read-output.ts";
 import { shell } from "./shell.ts";
-import { currentTime } from "./time.ts";
+import { writeFile } from "./write-file.ts";
 import type { Arguments, Tool } from "./tool.ts";
 
 /** A tool as the conversation runs it, where long results are kept in the output store. */

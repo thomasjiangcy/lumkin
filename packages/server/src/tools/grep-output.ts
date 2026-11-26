@@ -1,46 +1,11 @@
 import { Effect, Schema, Stream } from "effect";
 
-import { type OutputError, OutputStore } from "#outputs/outputs.ts";
-import { cutLine, formatPage, pageArguments, readPage } from "./lines.ts";
+import { readText } from "#outputs/outputs.ts";
+import { cutLine } from "#text/pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const maxMatches = 100;
 const matchBytes = 300;
-
-const callId = Schema.String.annotate({
-  description: "The call_id named where the result was shortened.",
-});
-
-const toFailure =
-  (id: string) =>
-  ({ reason, message }: OutputError) =>
-    new ToolFailed({
-      message: reason === "NotFound" ? `No output is kept for call_id "${id}".` : message,
-    });
-
-const outputText = (conversationId: number, id: string) =>
-  Effect.gen(function* () {
-    const store = yield* OutputStore;
-
-    return Stream.decodeText(store.read({ conversationId, callId: id }));
-  }).pipe(Stream.unwrap);
-
-export const readOutput = makeTool({
-  name: "read_output",
-  description:
-    "Reads lines of a tool result that was too long to show whole, a page at a time. The result says which call_id and offset to use.",
-  parameters: Schema.Struct({ call_id: callId, ...pageArguments }),
-  replay: "safe",
-  execution: "parallel",
-  run: ({ call_id, offset, limit }, { conversationId }) =>
-    readPage(outputText(conversationId, call_id), {
-      ...(offset === undefined ? {} : { offset }),
-      ...(limit === undefined ? {} : { limit }),
-    }).pipe(
-      Effect.map((page) => text(formatPage(page, offset))),
-      Effect.mapError(toFailure(call_id)),
-    ),
-});
 
 const compile = (pattern: string) =>
   Effect.try({
@@ -52,7 +17,12 @@ const compile = (pattern: string) =>
 export const grepOutput = makeTool({
   name: "grep_output",
   description: `Finds the lines that match a JavaScript regular expression in a tool result that was too long to show whole. Returns up to ${maxMatches} lines with their numbers, for read_output's offset.`,
-  parameters: Schema.Struct({ call_id: callId, pattern: Schema.String }),
+  parameters: Schema.Struct({
+    call_id: Schema.String.annotate({
+      description: "The call_id named where the result was shortened.",
+    }),
+    pattern: Schema.String,
+  }),
   replay: "safe",
   execution: "parallel",
   run: ({ call_id, pattern }, { conversationId }) =>
@@ -61,7 +31,7 @@ export const grepOutput = makeTool({
       const matches: Array<string> = [];
       let more = false;
 
-      yield* outputText(conversationId, call_id).pipe(
+      yield* readText({ conversationId, callId: call_id }).pipe(
         Stream.splitLines,
         Stream.zipWithIndex,
         Stream.filter(([line]) => regex.test(line)),
@@ -75,7 +45,13 @@ export const grepOutput = makeTool({
             return true;
           }),
         ),
-        Effect.mapError(toFailure(call_id)),
+        Effect.mapError(
+          ({ reason, message }) =>
+            new ToolFailed({
+              message:
+                reason === "NotFound" ? `No output is kept for call_id "${call_id}".` : message,
+            }),
+        ),
       );
 
       if (matches.length === 0) {
