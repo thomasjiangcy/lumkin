@@ -19,29 +19,27 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   { defaultValue: () => [currentTime, readOutput, grepOutput] },
 );
 
-/** The tool, acting in `environment`. */
-export const inEnvironment =
-  (environment: Context.Service.Shape<typeof Environment>) =>
-  <Parameters extends Arguments, R>(
-    tool: Tool<Parameters, R>,
-  ): Tool<Parameters, Exclude<R, Environment>> => ({
-    ...tool,
-    run: (args, context) =>
-      Effect.provideService(tool.run(args, context), Environment, environment),
-  });
+/** `tool`, always acting in `environment`. */
+export const inEnvironment = <Parameters extends Arguments, R>(
+  tool: Tool<Parameters, R>,
+  environment: Context.Service.Shape<typeof Environment>,
+): Tool<Parameters, Exclude<R, Environment>> => ({
+  ...tool,
+  run: (args, context) => Effect.provideService(tool.run(args, context), Environment, environment),
+});
 
 /** Adds the tools that act in the environment, so they are offered only when there is one. */
 export const ToolRegistryWithEnvironment = Layer.effect(
   ToolRegistry,
   Effect.gen(function* () {
-    const inIt = inEnvironment(yield* Environment);
+    const environment = yield* Environment;
     const tools: ReadonlyArray<RegisteredTool> = [
       currentTime,
       readOutput,
       grepOutput,
-      inIt(readFile),
-      inIt(writeFile),
-      inIt(shell),
+      inEnvironment(readFile, environment),
+      inEnvironment(writeFile, environment),
+      inEnvironment(shell, environment),
     ];
 
     return tools;
