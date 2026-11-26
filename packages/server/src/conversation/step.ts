@@ -1,9 +1,9 @@
 import { Clock, Duration, Effect, Result, Schema } from "effect";
-import { LanguageModel, type Response } from "effect/ai";
+import { LanguageModel, type Response, Tool as AiTool, Toolkit } from "effect/ai";
 
 import { classifyError, type Failure, Model } from "#model/model.ts";
-import { type Tool, toToolkit } from "#tools/tool.ts";
-import { Tools } from "#tools/tools.ts";
+import { ToolRegistry } from "#tools/registry.ts";
+import type { Tool } from "#tools/tool.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
@@ -42,6 +42,14 @@ const withData = (metadata: Response.ProviderMetadata) =>
   Object.keys(metadata).length === 0 ? {} : { providerData: metadata };
 
 const isJson = Schema.is(Schema.Json);
+
+/** How the tools are described to the provider. Lumkin runs them itself. */
+const toToolkit = (tools: ReadonlyArray<Tool>) =>
+  Toolkit.make(
+    ...tools.map(({ name, description, parameters }) =>
+      AiTool.make(name, { description, parameters }),
+    ),
+  );
 
 const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["content"] =>
   parts.flatMap((part): Responded["content"] => {
@@ -154,7 +162,7 @@ const nextWait = (failure: Failure, errors: number) => {
  */
 export const step = Effect.fn("conversation.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
-  const tools = yield* Tools;
+  const tools = yield* ToolRegistry;
   const waiting = callsToRun(yield* readEvents(claim.conversationId), tools);
 
   if (waiting.length > 0) {

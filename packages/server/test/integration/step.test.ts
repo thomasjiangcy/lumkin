@@ -20,9 +20,9 @@ import { addInput, takeInputs } from "#conversation/inbox.ts";
 import { step } from "#conversation/step.ts";
 import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
+import { ToolRegistry } from "#tools/registry.ts";
 import { currentTime } from "#tools/time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
-import { Tools } from "#tools/tools.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 
 const NewDatabase = Effect.gen(function* () {
@@ -225,7 +225,7 @@ it.live("answers a call to a missing tool, or with bad arguments, with an error"
       { content: [{ type: "text", text: "Done." }] },
       "done",
     ]);
-  }).pipe(Effect.scoped, Effect.provideService(Tools, [note]), Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provideService(ToolRegistry, [note]), Effect.provide(NewDatabase)),
 );
 
 it.live("after a crash, reruns only what is safe to run again", () =>
@@ -272,7 +272,7 @@ it.live("after a crash, reruns only what is safe to run again", () =>
     expect(sent).toContain("This tool was not run.");
   }).pipe(
     Effect.scoped,
-    Effect.provideService(Tools, [currentTime, note]),
+    Effect.provideService(ToolRegistry, [currentTime, note]),
     Effect.provide(NewDatabase),
   ),
 );
@@ -315,7 +315,7 @@ it.live("runs calls that can run in parallel at the same time", () =>
     yield* say("Meet up.").pipe(
       Effect.andThen(Effect.repeat(iterate, { times: 2 })),
       Effect.provide(emulatedModel(url)),
-      Effect.provideService(Tools, [meet]),
+      Effect.provideService(ToolRegistry, [meet]),
     );
 
     expect((yield* replies).slice(2, 6)).toEqual([

@@ -1,6 +1,6 @@
-import { Cause, Duration, Effect, Result } from "effect";
+import { Cause, Duration, Effect, Result, Schema } from "effect";
 
-import { decodeArguments, type Tool } from "#tools/tool.ts";
+import type { Tool } from "#tools/tool.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Content, type Event } from "./events.ts";
 
@@ -71,6 +71,9 @@ export const callsToRun = (
 
   return [];
 };
+
+const decodeArguments = (tool: Tool, args: unknown) =>
+  Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
 const text = (message: string): typeof Content.Type => [{ type: "text", text: message }];
 

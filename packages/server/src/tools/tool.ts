@@ -1,5 +1,5 @@
-import { Data, type Effect, Schema } from "effect";
-import { Tool as AiTool, Toolkit } from "effect/ai";
+import { Data, type Effect, type Schema } from "effect";
+import { Tool as AiTool } from "effect/ai";
 
 import type { Content } from "#conversation/events.ts";
 
@@ -45,14 +45,3 @@ export const noArguments = AiTool.EmptyParams;
 /** Infers the arguments' type from `parameters`. */
 export const makeTool = <Parameters extends Arguments, R = never>(tool: Tool<Parameters, R>) =>
   tool;
-
-export const decodeArguments = (tool: Tool, args: unknown) =>
-  Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
-
-/** How the tools are described to the provider. Lumkin runs them itself. */
-export const toToolkit = (tools: ReadonlyArray<Tool>) =>
-  Toolkit.make(
-    ...tools.map(({ name, description, parameters }) =>
-      AiTool.make(name, { description, parameters }),
-    ),
-  );
