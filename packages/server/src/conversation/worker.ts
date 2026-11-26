@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { type Claim, claimConversation, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
 import { appendEvent, turnFinished } from "./events.ts";
 import { takeInputs, waitingInputs } from "./inbox.ts";
+import { Wakeup } from "./wakeup.ts";
 
 /** "done" or "failed" ends the turn, unless more input is waiting. */
 export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
@@ -59,10 +60,18 @@ const workOnce = <E, R>(step: Step<E, R>) =>
         : Effect.void,
   );
 
-/** Never ends. Run it more than once to work on several conversations at a time. */
-export const work = <E, R>(step: Step<E, R>) =>
-  workOnce(step).pipe(
+const workOrWait = Effect.fnUntraced(function* <E, R>(step: Step<E, R>) {
+  const { nextWake } = yield* Wakeup;
+  const woken = yield* nextWake;
+  const worked = yield* workOnce(step).pipe(
     Effect.catchCause((cause) => Effect.as(Effect.logError("Work failed", cause), false)),
-    Effect.flatMap((worked) => (worked ? Effect.void : Effect.sleep(Duration.seconds(1)))),
-    Effect.forever,
   );
+
+  if (!worked) {
+    // Until a message arrives, or a second has passed, since a claim can also expire.
+    yield* Effect.raceFirst(woken, Effect.sleep(Duration.seconds(1)));
+  }
+});
+
+/** Never ends. Run it more than once to work on several conversations at a time. */
+export const work = <E, R>(step: Step<E, R>) => Effect.forever(workOrWait(step));

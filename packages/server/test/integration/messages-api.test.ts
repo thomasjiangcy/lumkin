@@ -5,12 +5,13 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimConversation } from "#conversation/claims.ts";
 import { takeInputs } from "#conversation/inbox.ts";
+import { inProcess } from "#conversation/wakeup.ts";
 import { Server } from "#server.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(NewDatabase),
+  Layer.provideMerge(Layer.merge(NewDatabase, inProcess)),
 );
 
 const post = (url: string, body: unknown) =>

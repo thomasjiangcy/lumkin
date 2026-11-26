@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Exit, FileSystem, Layer, Scope } from "effect";
 import { HttpClient } from "effect/http";
 
+import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Server } from "#server.ts";
 
@@ -16,7 +17,7 @@ const TemporaryData = Effect.gen(function* () {
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provide(Database),
+  Layer.provide([Database, inProcess]),
   Layer.provide(TemporaryData),
 );
 
@@ -43,7 +44,9 @@ it.live("reports that it is unavailable when the database is closed", () =>
 
       expect(response.status).toBe(503);
     }).pipe(
-      Effect.provide(Server.pipe(Layer.provideMerge(NodeHttpServer.layerTest))),
+      Effect.provide(
+        Server.pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(inProcess)),
+      ),
       Effect.provideContext(database),
     );
   }),
