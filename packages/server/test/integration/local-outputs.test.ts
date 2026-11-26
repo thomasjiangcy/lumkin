@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Layer } from "effect";
 
 import { layer } from "#outputs/local.ts";
-import { outputStoreSuite } from "./outputStore.ts";
+import { outputStoreSuite } from "./output-store.ts";
 
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
