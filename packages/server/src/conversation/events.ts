@@ -89,8 +89,12 @@ const Compacted = Schema.Struct({
   usage: Usage,
 });
 
+// Stored as JSON text.
 const kind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
   Schema.Struct({ type: Schema.Literal(type), data: Schema.fromJsonString(data) });
+
+const plainKind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
+  Schema.Struct({ type: Schema.Literal(type), data });
 
 const NewEvent = Schema.Union([
   kind("input", Input),
@@ -101,11 +105,21 @@ const NewEvent = Schema.Union([
   kind("compacted", Compacted),
 ]);
 
-export const Event = NewEvent.mapMembers(
-  Tuple.map(
-    Schema.fieldsAssign({ id: Schema.Int, conversationId: Schema.Int, createdAt: Schema.Int }),
-  ),
+const logged = Tuple.map(
+  Schema.fieldsAssign({ id: Schema.Int, conversationId: Schema.Int, createdAt: Schema.Int }),
 );
+
+export const Event = NewEvent.mapMembers(logged);
+
+/** The same events with their data as objects, as the API sends them. */
+export const PlainEvent = Schema.Union([
+  plainKind("input", Input),
+  plainKind("model-responded", ModelResponded),
+  plainKind("tool-started", ToolStarted),
+  plainKind("tool-finished", ToolFinished),
+  plainKind(turnFinished, TurnFinished),
+  plainKind("compacted", Compacted),
+]).mapMembers(logged);
 
 export type NewEvent = typeof NewEvent.Type;
 export type Event = typeof Event.Type;
