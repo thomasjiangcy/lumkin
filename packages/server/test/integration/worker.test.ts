@@ -1,16 +1,5 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import {
-  ConfigProvider,
-  Deferred,
-  Duration,
-  Effect,
-  Fiber,
-  FileSystem,
-  Layer,
-  Option,
-  Queue,
-} from "effect";
+import { Deferred, Duration, Effect, Fiber, Option, Queue } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -18,16 +7,7 @@ import { type Claim, claimConversation, claimLasts } from "#conversation/claims.
 import { appendEvent, readEvents, turnFinished } from "#conversation/events.ts";
 import { addInput } from "#conversation/inbox.ts";
 import { runIteration, work } from "#conversation/worker.ts";
-import { Database } from "#database/database.ts";
-
-const NewDatabase = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped();
-
-  return Database.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
-}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+import { NewDatabase } from "./new-database.ts";
 
 const responded = {
   type: "model-responded",

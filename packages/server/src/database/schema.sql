@@ -5,9 +5,14 @@ CREATE TABLE migrations (
       applied_at integer not null
     ) strict;
 
-CREATE TABLE events (
+CREATE TABLE conversations (
       id integer primary key autoincrement,
-      conversation_id integer not null,
+      created_at integer not null
+    ) strict;
+
+CREATE TABLE "events" (
+      id integer primary key autoincrement,
+      conversation_id integer not null references conversations (id),
       type text not null,
       data text not null,
       created_at integer not null
@@ -23,17 +28,17 @@ CREATE TRIGGER events_are_kept before delete on events begin
       select raise(abort, 'events are never deleted');
     end;
 
-CREATE TABLE inbox (
+CREATE TABLE "inbox" (
       id integer primary key autoincrement,
-      conversation_id integer not null,
+      conversation_id integer not null references conversations (id),
       data text not null,
       created_at integer not null
     ) strict;
 
 CREATE INDEX inbox_by_conversation on inbox (conversation_id, id);
 
-CREATE TABLE claims (
+CREATE TABLE "claims" (
       id integer primary key autoincrement,
-      conversation_id integer not null unique,
+      conversation_id integer not null unique references conversations (id),
       expires_at integer not null
     ) strict;
