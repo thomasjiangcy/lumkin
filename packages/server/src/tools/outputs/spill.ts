@@ -1,6 +1,7 @@
 import { Cause, Effect, Result, Stream } from "effect";
 
 import type { Content } from "#conversation/events.ts";
+import { cutLine, cutLineEnd, sizeOf } from "../pages.ts";
 import { type OutputKey, OutputStore } from "./outputs.ts";
 
 /** The most of a result the model is sent, as in pi and opencode. */
@@ -8,22 +9,9 @@ export const maxBytes = 50_000;
 export const maxLines = 2_000;
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-const sizeOf = (text: string) => encoder.encode(text).length;
 
 const formatSize = (bytes: number) =>
   bytes < 1_000_000 ? `${Math.round(bytes / 1_000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
-
-// Cutting bytes can split a character, which then decodes as U+FFFD.
-const startOf = (line: string, bytes: number) =>
-  decoder.decode(encoder.encode(line).subarray(0, bytes)).replace(/�$/, "");
-
-const endOf = (line: string, bytes: number) => {
-  const encoded = encoder.encode(line);
-
-  return decoder.decode(encoded.subarray(encoded.length - bytes)).replace(/^�/, "");
-};
 
 export type Preview = {
   readonly head: string;
@@ -76,8 +64,8 @@ export const preview = (text: string): Preview | undefined => {
 
   // A line longer than the space left shows its start or end.
   return {
-    head: head.length > 0 ? head.join("\n") : `${startOf(lines[0] ?? "", maxBytes / 2)}…`,
-    tail: tail.length > 0 ? tail.join("\n") : `…${endOf(lines.at(-1) ?? "", maxBytes / 2)}`,
+    head: head.length > 0 ? head.join("\n") : cutLine(lines[0] ?? "", maxBytes / 2),
+    tail: tail.length > 0 ? tail.join("\n") : cutLineEnd(lines.at(-1) ?? "", maxBytes / 2),
     first,
     last,
     lines: lines.length,

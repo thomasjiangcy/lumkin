@@ -7,13 +7,24 @@ const pageLines = 1_000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const sizeOf = (line: string) => encoder.encode(line).length;
+export const sizeOf = (text: string) => encoder.encode(text).length;
 
-/** The start of a line, cut to `bytes` without splitting a character. */
+// Cutting bytes can split a character, which then decodes as U+FFFD and is dropped.
+
+/** The start of a line, cut to `bytes` and marked with "…" when cut. */
 export const cutLine = (line: string, bytes: number) =>
   sizeOf(line) <= bytes
     ? line
-    : `${decoder.decode(encoder.encode(line).subarray(0, bytes)).replace(/�$/, "")}…`;
+    : `${decoder.decode(encoder.encode(line).subarray(0, bytes)).replace(/\uFFFD$/, "")}…`;
+
+/** The end of a line, cut to `bytes` and marked with "…" when cut. */
+export const cutLineEnd = (line: string, bytes: number) => {
+  const encoded = encoder.encode(line);
+
+  return encoded.length <= bytes
+    ? line
+    : `…${decoder.decode(encoded.subarray(encoded.length - bytes)).replace(/^\uFFFD/, "")}`;
+};
 
 /** Arguments for reading part of a text, a page at a time. */
 export const pageArguments = {
