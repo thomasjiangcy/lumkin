@@ -27,6 +27,11 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
   readonly parameters: Parameters;
   /** Whether running it again does no harm, as when the server stopped while it ran. */
   readonly replay: "safe" | "unsafe";
+  /**
+   * "parallel" if it can run alongside other calls, as a read with no side effects can. One
+   * "sequential" call in a reply makes all its calls run one at a time. Default "sequential".
+   */
+  readonly execution?: "sequential" | "parallel";
   // A method, so that a list of tools can hold tools with different arguments.
   run(
     args: Parameters["Type"],

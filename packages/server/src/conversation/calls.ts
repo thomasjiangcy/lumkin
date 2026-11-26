@@ -11,6 +11,13 @@ type Call = Extract<
   { type: "toolCall" }
 >;
 
+const toolNamed = (tools: ReadonlyArray<Tool>, name: string) =>
+  tools.find((tool) => tool.name === name);
+
+// As in pi: one call that can't run alongside the others makes them all run in order.
+const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<Tool>) =>
+  calls.every(({ name }) => toolNamed(tools, name)?.execution === "parallel");
+
 /**
  * The calls in the latest reply that are still to run, in order. None once anything but tool
  * events follows the reply, such as a new input.
@@ -36,21 +43,23 @@ export const callsToRun = (
           return [];
         }
 
+        const calls = event.data.content.filter((part) => part.type === "toolCall");
+        const parallel = inParallel(calls, tools);
         const toRun: Array<Call> = [];
 
-        for (const part of event.data.content) {
-          if (part.type !== "toolCall" || finished.has(part.id)) {
+        for (const call of calls) {
+          if (finished.has(call.id)) {
             continue;
           }
-          // Running it again could do something twice, so its outcome stays unknown. The calls
-          // after it may depend on it, so they don't run either.
-          if (
-            started.has(part.id) &&
-            tools.find(({ name }) => name === part.name)?.replay !== "safe"
-          ) {
+          // Running it again could do something twice, so its outcome stays unknown.
+          if (started.has(call.id) && toolNamed(tools, call.name)?.replay !== "safe") {
+            // Calls in order may depend on it, so the ones after it don't run either.
+            if (parallel) {
+              continue;
+            }
             break;
           }
-          toRun.push(part);
+          toRun.push(call);
         }
 
         return toRun;
@@ -93,7 +102,7 @@ const runCall = Effect.fnUntraced(function* (claim: Claim, call: Call, tools: Re
       type: "tool-finished",
       data: { toolCallId: call.id, content, isError },
     });
-  const tool = tools.find(({ name }) => name === call.name);
+  const tool = toolNamed(tools, call.name);
 
   if (tool === undefined) {
     return yield* finish(text(`There is no tool named ${call.name}.`), true);
@@ -115,13 +124,14 @@ const runCall = Effect.fnUntraced(function* (claim: Claim, call: Call, tools: Re
   return yield* finish(content, isError);
 });
 
-/** One at a time, in the order the model asked. */
+/** All at once if they can run in parallel, otherwise one at a time in the order the model asked. */
 export const runCalls = Effect.fn("conversation.runCalls")(function* (
   claim: Claim,
   calls: ReadonlyArray<Call>,
   tools: ReadonlyArray<Tool>,
 ) {
-  for (const call of calls) {
-    yield* runCall(claim, call, tools);
-  }
+  yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
+    concurrency: inParallel(calls, tools) ? "unbounded" : 1,
+    discard: true,
+  });
 });

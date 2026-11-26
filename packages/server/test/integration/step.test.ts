@@ -1,6 +1,17 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, DateTime, Effect, FileSystem, Layer, Option, Schema } from "effect";
+import {
+  ConfigProvider,
+  DateTime,
+  Deferred,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Ref,
+  Schema,
+} from "effect";
 import { TestClock } from "effect/testing";
 
 import { claimConversation, releaseClaim } from "#conversation/claims.ts";
@@ -10,7 +21,7 @@ import { step } from "#conversation/step.ts";
 import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
 import { currentTime } from "#tools/time.ts";
-import { makeTool } from "#tools/tool.ts";
+import { makeTool, noArguments } from "#tools/tool.ts";
 import { Tools } from "#tools/tools.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 
@@ -264,4 +275,54 @@ it.live("after a crash, reruns only what is safe to run again", () =>
     Effect.provideService(Tools, [currentTime, note]),
     Effect.provide(NewDatabase),
   ),
+);
+
+it.live("runs calls that can run in parallel at the same time", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "ask",
+        match: { hasToolResult: false },
+        reply: [
+          { type: "tool_call", name: "meet", arguments: {} },
+          { type: "tool_call", name: "meet", arguments: {} },
+        ],
+      },
+      answer,
+    ]);
+    const arrived = yield* Ref.make(0);
+    const together = yield* Deferred.make<void>();
+    // Each call waits for the other, so run one at a time, the first would wait alone.
+    const meet = makeTool({
+      name: "meet",
+      description: "Waits for another call.",
+      parameters: noArguments,
+      replay: "safe",
+      execution: "parallel",
+      run: () =>
+        Ref.updateAndGet(arrived, (count) => count + 1).pipe(
+          Effect.flatMap((count) =>
+            count === 2 ? Deferred.succeed(together, undefined) : Effect.void,
+          ),
+          Effect.andThen(Deferred.await(together)),
+          Effect.timeoutOption(Duration.seconds(1)),
+          Effect.map(
+            (met) => [{ type: "text", text: Option.isSome(met) ? "Met." : "Alone." }] as const,
+          ),
+        ),
+    });
+
+    yield* say("Meet up.").pipe(
+      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.provide(emulatedModel(url)),
+      Effect.provideService(Tools, [meet]),
+    );
+
+    expect((yield* replies).slice(2, 6)).toEqual([
+      "started meet",
+      "started meet",
+      { result: "Met.", isError: false },
+      { result: "Met.", isError: false },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
 );

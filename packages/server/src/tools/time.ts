@@ -7,6 +7,7 @@ export const currentTime = makeTool({
   description: "The current date and time, in UTC.",
   parameters: noArguments,
   replay: "safe",
+  execution: "parallel",
   run: () =>
     Effect.map(DateTime.now, (now) => [{ type: "text", text: DateTime.formatIso(now) }] as const),
 });
