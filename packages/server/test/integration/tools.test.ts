@@ -2,13 +2,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
 
+import { Environment } from "#environment/environment.ts";
 import { layer as localEnvironment } from "#environment/local.ts";
 import { layer as localOutputs } from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { grepOutput } from "#tools/grep-output.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { ToolRegistry, ToolRegistryWithEnvironment } from "#tools/registry.ts";
+import { ToolRegistry, toolsIn } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import { writeFile } from "#tools/write-file.ts";
 
@@ -150,7 +151,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "grep_output",
     ]);
 
-    const tools = yield* Effect.provide(registered, ToolRegistryWithEnvironment);
+    const tools = toolsIn(yield* Environment);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
