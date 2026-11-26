@@ -8,6 +8,7 @@ import {
 } from "effect/http-api";
 
 import { Content, PlainEvent, Text } from "#conversation/events.ts";
+import { IdempotencyKey } from "#conversation/idempotency-keys.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -27,6 +28,9 @@ const Message = Schema.Struct({
 
 const conversation = { id: Schema.NumberFromString.check(Schema.isInt()) };
 
+/** Sent again with the same key, a message is added once, and the first response is returned. */
+const idempotent = { "idempotency-key": Schema.optionalKey(IdempotencyKey) };
+
 const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 
 /** A message no worker has taken into the conversation yet. */
@@ -35,6 +39,7 @@ const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Sch
 const ConversationsGroup = HttpApiGroup.make("conversations")
   .add(
     HttpApiEndpoint.post("start", "/conversations", {
+      headers: idempotent,
       payload: Message,
       success: Schema.Struct({ conversationId: Schema.Int, ...Received.fields }).pipe(
         HttpApiSchema.status(201),
@@ -44,10 +49,12 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
   .add(
     HttpApiEndpoint.post("send", "/conversations/:id/messages", {
       params: conversation,
+      headers: idempotent,
       payload: Message,
       // Saved, but not yet taken into the conversation.
       success: Received.pipe(HttpApiSchema.status(202)),
-      error: HttpApiError.NotFound,
+      // UnprocessableEntity: the idempotency key was used for a message to another conversation.
+      error: [HttpApiError.NotFound, HttpApiError.UnprocessableEntity],
     }),
   )
   .add(

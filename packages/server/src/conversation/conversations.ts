@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { type Content, readEvents } from "./events.ts";
+import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./inbox.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -37,9 +38,36 @@ const ensureExists = Effect.fnUntraced(function* (conversationId: number) {
   }
 });
 
-/** Starts a conversation with its first message, both or neither. */
+/** The idempotency key was first used for a message to another conversation. */
+export class KeyUsedElsewhere extends Data.TaggedError("KeyUsedElsewhere")<{
+  /** The conversation it was used in. */
+  readonly conversationId: number;
+}> {}
+
+const sentBefore = (idempotencyKey: string | undefined) =>
+  idempotencyKey === undefined ? Effect.succeedNone : findSent(idempotencyKey);
+
+const receive = Effect.fnUntraced(function* (
+  conversationId: number,
+  content: typeof Content.Type,
+  idempotencyKey: string | undefined,
+) {
+  const { id, createdAt } = yield* addInput({ conversationId, data: { content } });
+
+  if (idempotencyKey !== undefined) {
+    yield* recordSent(idempotencyKey, { conversationId, id, createdAt });
+  }
+
+  return { id, createdAt };
+});
+
+/**
+ * Starts a conversation with its first message, both or neither. Sent again with the same
+ * idempotency key, it returns what the first returned.
+ */
 export const startWith = Effect.fn("conversations.startWith")(function* (
   content: typeof Content.Type,
+  idempotencyKey?: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -48,10 +76,15 @@ export const startWith = Effect.fn("conversations.startWith")(function* (
     sql
       .withTransaction(
         Effect.gen(function* () {
-          const conversationId = yield* startConversation();
-          const input = yield* addInput({ conversationId, data: { content } });
+          const before = yield* sentBefore(idempotencyKey);
 
-          return { conversationId, id: input.id, createdAt: input.createdAt };
+          if (Option.isSome(before)) {
+            return before.value;
+          }
+
+          const conversationId = yield* startConversation();
+
+          return { conversationId, ...(yield* receive(conversationId, content, idempotencyKey)) };
         }),
       )
       // After the commit, so that the woken worker finds the message.
@@ -59,10 +92,14 @@ export const startWith = Effect.fn("conversations.startWith")(function* (
   );
 });
 
-/** Adds a message to the conversation's inbox, where a worker will take it. */
+/**
+ * Adds a message to the conversation's inbox, where a worker will take it. Sent again with the
+ * same idempotency key, it returns what the first returned.
+ */
 export const sendMessage = Effect.fn("conversations.send")(function* (
   conversationId: number,
   content: typeof Content.Type,
+  idempotencyKey?: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -71,9 +108,16 @@ export const sendMessage = Effect.fn("conversations.send")(function* (
     .withTransaction(
       Effect.gen(function* () {
         yield* ensureExists(conversationId);
-        const input = yield* addInput({ conversationId, data: { content } });
+        const before = yield* sentBefore(idempotencyKey);
 
-        return { id: input.id, createdAt: input.createdAt };
+        if (Option.isNone(before)) {
+          return yield* receive(conversationId, content, idempotencyKey);
+        }
+        if (before.value.conversationId !== conversationId) {
+          return yield* new KeyUsedElsewhere({ conversationId: before.value.conversationId });
+        }
+
+        return { id: before.value.id, createdAt: before.value.createdAt };
       }),
     )
     .pipe(Effect.tap(() => wake));

@@ -27,10 +27,15 @@ const SystemHandlers = HttpApiBuilder.group(
 
 const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (handlers) =>
   handlers
-    .handle("start", ({ payload }) => Effect.orDie(startWith(payload.content)))
-    .handle("send", ({ params, payload }) =>
-      sendMessage(params.id, payload.content).pipe(
-        Effect.catchTag("ConversationNotFound", () => Effect.fail(new HttpApiError.NotFound())),
+    .handle("start", ({ headers, payload }) =>
+      Effect.orDie(startWith(payload.content, headers["idempotency-key"])),
+    )
+    .handle("send", ({ params, headers, payload }) =>
+      sendMessage(params.id, payload.content, headers["idempotency-key"]).pipe(
+        Effect.catchTags({
+          ConversationNotFound: () => Effect.fail(new HttpApiError.NotFound()),
+          KeyUsedElsewhere: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
+        }),
         Effect.orDie,
       ),
     )

@@ -14,8 +14,14 @@ const TestServer = Server.pipe(
   Layer.provideMerge(Layer.merge(NewDatabase, inProcess)),
 );
 
-const post = (url: string, body: unknown) =>
-  HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
+const post = (url: string, body: unknown, idempotencyKey?: string) =>
+  HttpClientRequest.post(url).pipe(
+    idempotencyKey === undefined
+      ? (request) => request
+      : HttpClientRequest.setHeader("idempotency-key", idempotencyKey),
+    HttpClientRequest.bodyJsonUnsafe(body),
+    HttpClient.execute,
+  );
 
 const message = (text: string) => ({ content: [{ type: "text", text }] });
 
@@ -74,11 +80,33 @@ it.live("adds a message to a conversation, and shows it once taken", () =>
   }).pipe(Effect.provide(TestServer)),
 );
 
+it.live("adds a message sent again with the same idempotency key only once", () =>
+  Effect.gen(function* () {
+    const sent = yield* (yield* post("/conversations/1/messages", message("Hello."), "b")).json;
+    yield* takeInputs(Option.getOrThrow(yield* claimConversation()));
+
+    // Also once it has been taken into the conversation.
+    const again = yield* post("/conversations/1/messages", message("Hello."), "b");
+    expect(again.status).toBe(202);
+    expect(yield* again.json).toEqual(sent);
+    expect((yield* read(1)).body).toMatchObject({ events: [{ type: "input" }], waiting: [] });
+    expect((yield* post("/conversations/2/messages", message("Hello."), "b")).status).toBe(422);
+
+    const started = yield* (yield* post("/conversations", message("Hi."), "a")).json;
+    const startedAgain = yield* post("/conversations", message("Hi."), "a");
+    expect(startedAgain.status).toBe(201);
+    expect(yield* startedAgain.json).toEqual(started);
+    expect((yield* read(3)).body).toMatchObject({ waiting: [{ id: 2 }] });
+    expect((yield* read(4)).status).toBe(404);
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("refuses a conversation that doesn't exist, and a message with no text", () =>
   Effect.gen(function* () {
     expect((yield* post("/conversations/9/messages", message("Hello."))).status).toBe(404);
     expect((yield* read(9)).status).toBe(404);
     expect((yield* post("/conversations/1/messages", { content: [] })).status).toBe(400);
+    expect((yield* post("/conversations", message("Hi."), "")).status).toBe(400);
     expect((yield* post("/conversations", { content: [{ type: "file", hash: "x" }] })).status).toBe(
       400,
     );
