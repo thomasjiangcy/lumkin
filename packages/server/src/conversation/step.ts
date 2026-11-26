@@ -2,8 +2,7 @@ import { Clock, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response, Tool as AiTool, Toolkit } from "effect/ai";
 
 import { classifyError, type Failure, Model } from "#model/model.ts";
-import { ToolRegistry } from "#tools/registry.ts";
-import type { Tool } from "#tools/tool.ts";
+import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
@@ -44,7 +43,7 @@ const withData = (metadata: Response.ProviderMetadata) =>
 const isJson = Schema.is(Schema.Json);
 
 /** How the tools are described to the provider. Lumkin runs them itself. */
-const toToolkit = (tools: ReadonlyArray<Tool>) =>
+const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
   Toolkit.make(
     ...tools.map(({ name, description, parameters }) =>
       AiTool.make(name, { description, parameters }),
@@ -105,7 +104,7 @@ type Call = {
 // A reply can also fail, as when a content filter stops it.
 const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
-  tools: ReadonlyArray<Tool>,
+  tools: ReadonlyArray<RegisteredTool>,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel> {
   const result = yield* LanguageModel.generateText({
     prompt: buildPrompt(events, instructions),

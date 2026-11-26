@@ -1,9 +1,47 @@
-import { Context } from "effect";
+import { Context, Effect, Layer } from "effect";
 
+import { Environment } from "#environment/environment.ts";
+import type { OutputStore } from "#outputs/outputs.ts";
+import { readFile, writeFile } from "./files.ts";
+import { grepOutput, readOutput } from "./outputs.ts";
+import { shell } from "./shell.ts";
 import { currentTime } from "./time.ts";
-import type { Tool } from "./tool.ts";
+import type { Arguments, Tool } from "./tool.ts";
+
+/** A tool as the conversation runs it, where long results are kept in the output store. */
+export type RegisteredTool = Tool<Arguments, OutputStore>;
 
 /** Every tool Lumkin has, all offered to the model for now. Tests register their own. */
-export const ToolRegistry = Context.Reference<ReadonlyArray<Tool>>("lumkin/ToolRegistry", {
-  defaultValue: () => [currentTime],
-});
+export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
+  "lumkin/ToolRegistry",
+  { defaultValue: () => [currentTime, readOutput, grepOutput] },
+);
+
+/** The tool, acting in `environment`. */
+export const inEnvironment =
+  (environment: Context.Service.Shape<typeof Environment>) =>
+  <Parameters extends Arguments, R>(
+    tool: Tool<Parameters, R>,
+  ): Tool<Parameters, Exclude<R, Environment>> => ({
+    ...tool,
+    run: (args, context) =>
+      Effect.provideService(tool.run(args, context), Environment, environment),
+  });
+
+/** Adds the tools that act in the environment, so they are offered only when there is one. */
+export const ToolRegistryWithEnvironment = Layer.effect(
+  ToolRegistry,
+  Effect.gen(function* () {
+    const inIt = inEnvironment(yield* Environment);
+    const tools: ReadonlyArray<RegisteredTool> = [
+      currentTime,
+      readOutput,
+      grepOutput,
+      inIt(readFile),
+      inIt(writeFile),
+      inIt(shell),
+    ];
+
+    return tools;
+  }),
+);

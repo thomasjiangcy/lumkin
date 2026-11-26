@@ -20,16 +20,18 @@ import { addInput, takeInputs } from "#conversation/inbox.ts";
 import { step } from "#conversation/step.ts";
 import { runIteration } from "#conversation/worker.ts";
 import { Database } from "#database/database.ts";
+import { Outputs } from "#outputs/local.ts";
 import { ToolRegistry } from "#tools/registry.ts";
+import { readOutput } from "#tools/outputs.ts";
 import { currentTime } from "#tools/time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 
-const NewDatabase = Effect.gen(function* () {
+const NewData = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
 
-  return Database.pipe(
+  return Layer.merge(Database, Outputs).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
@@ -121,7 +123,7 @@ it.live("records the reply and its reasoning, and sends both back", () =>
         { role: "user", parts: [{ type: "text", text: "Again." }] },
       ],
     });
-  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
 it.live("retries a failed call twice, and gives up at once if told to wait too long", () =>
@@ -161,7 +163,7 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
       },
       "failed",
     ]);
-  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
 it.live("runs the tool the model calls and sends its result back", () =>
@@ -193,9 +195,9 @@ it.live("runs the tool the model calls and sends its result back", () =>
       "done",
     ]);
     const [asked, answered] = yield* calls(url);
-    expect(asked).toMatchObject({ tools: ["current_time"] });
+    expect(asked).toMatchObject({ tools: ["current_time", "read_output", "grep_output"] });
     expect(JSON.stringify(answered)).toContain("2026-11-26T12:00:00.000Z");
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewData, TestClock.layer()])),
 );
 
 it.live("answers a call to a missing tool, or with bad arguments, with an error", () =>
@@ -225,7 +227,7 @@ it.live("answers a call to a missing tool, or with bad arguments, with an error"
       { content: [{ type: "text", text: "Done." }] },
       "done",
     ]);
-  }).pipe(Effect.scoped, Effect.provideService(ToolRegistry, [note]), Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provideService(ToolRegistry, [note]), Effect.provide(NewData)),
 );
 
 it.live("after a crash, reruns only what is safe to run again", () =>
@@ -273,7 +275,7 @@ it.live("after a crash, reruns only what is safe to run again", () =>
   }).pipe(
     Effect.scoped,
     Effect.provideService(ToolRegistry, [currentTime, note]),
-    Effect.provide(NewDatabase),
+    Effect.provide(NewData),
   ),
 );
 
@@ -324,5 +326,60 @@ it.live("runs calls that can run in parallel at the same time", () =>
       { result: "Met.", isError: false },
       { result: "Met.", isError: false },
     ]);
-  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("keeps a result too long to send whole, for the model to read in pieces", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "ask",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "count", arguments: {} }],
+      },
+      answer,
+    ]);
+    const count = makeTool({
+      name: "count",
+      description: "Counts to 3,000.",
+      parameters: noArguments,
+      replay: "safe",
+      run: () => {
+        const lines = Array.from({ length: 3_000 }, (_, index) => `line ${index + 1}`);
+        return Effect.succeed([{ type: "text", text: lines.join("\n") }] as const);
+      },
+    });
+
+    yield* say("Count.").pipe(
+      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.provide(emulatedModel(url)),
+      Effect.provideService(ToolRegistry, [count, readOutput]),
+    );
+
+    const events = yield* readEvents(1);
+    const callId = events.flatMap((event) =>
+      event.type === "model-responded"
+        ? event.data.content.flatMap((part) => (part.type === "toolCall" ? [part.id] : []))
+        : [],
+    )[0];
+    const [, , , finished] = yield* replies;
+    expect(finished).toEqual({
+      result: expect.stringContaining(
+        `line 1000\n[3000 lines, 29 KB in all. Left out: lines 1001–2000. read_output with call_id "${callId}" and offset 1001 reads them, and grep_output searches all of it.]\nline 2001\n`,
+      ),
+      isError: false,
+    });
+    expect(JSON.stringify((yield* calls(url))[1])).toContain("Left out: lines 1001–2000");
+
+    const read = yield* readOutput.run(
+      { call_id: callId ?? "", offset: 1500, limit: 2 },
+      { conversationId: 1, callId: "call_read" },
+    );
+    expect(read).toEqual([
+      {
+        type: "text",
+        text: "line 1500\nline 1501\n[Lines 1500–1501 shown. More from offset 1502.]",
+      },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
 );

@@ -1,6 +1,8 @@
 import { Cause, Duration, Effect, Result, Schema } from "effect";
 
-import type { Tool } from "#tools/tool.ts";
+import { spill } from "#outputs/spill.ts";
+import type { RegisteredTool } from "#tools/registry.ts";
+import { text } from "#tools/tool.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Content, type Event } from "./events.ts";
 
@@ -11,11 +13,11 @@ type Call = Extract<
   { type: "toolCall" }
 >;
 
-const toolNamed = (tools: ReadonlyArray<Tool>, name: string) =>
+const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
   tools.find((tool) => tool.name === name);
 
 // As in pi: one call that can't run alongside the others makes them all run in order.
-const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<Tool>) =>
+const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<RegisteredTool>) =>
   calls.every(({ name }) => toolNamed(tools, name)?.execution === "parallel");
 
 /**
@@ -24,7 +26,7 @@ const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<Tool>) =>
  */
 export const callsToRun = (
   events: ReadonlyArray<Event>,
-  tools: ReadonlyArray<Tool>,
+  tools: ReadonlyArray<RegisteredTool>,
 ): ReadonlyArray<Call> => {
   const started = new Set<string>();
   const finished = new Set<string>();
@@ -72,12 +74,11 @@ export const callsToRun = (
   return [];
 };
 
-const decodeArguments = (tool: Tool, args: unknown) =>
+const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
-const text = (message: string): typeof Content.Type => [{ type: "text", text: message }];
-
-const runTool = (tool: Tool, args: unknown, conversationId: number, callId: string) =>
+// What it was asked and what it returned stay out of telemetry, since they can be private.
+const runTool = (tool: RegisteredTool, args: unknown, conversationId: number, callId: string) =>
   tool.run(args, { conversationId, callId }).pipe(
     Effect.timeout(toolLasts),
     Effect.map((content) => ({ content, isError: false })),
@@ -96,10 +97,28 @@ const runTool = (tool: Tool, args: unknown, conversationId: number, callId: stri
         isError: true,
       }),
     ),
+    Effect.flatMap(({ content, isError }) =>
+      Effect.map(spill({ conversationId, callId }, content), (shown) => ({
+        content: shown,
+        isError,
+      })),
+    ),
+    Effect.tap(({ isError }) => Effect.annotateCurrentSpan("tool.error", isError)),
+    Effect.withSpan("conversation.runTool", {
+      attributes: {
+        "tool.name": tool.name,
+        "conversation.id": conversationId,
+        "tool.call_id": callId,
+      },
+    }),
   );
 
 // Interruption is not caught, so a call stopped partway stays started without a finish.
-const runCall = Effect.fnUntraced(function* (claim: Claim, call: Call, tools: ReadonlyArray<Tool>) {
+const runCall = Effect.fnUntraced(function* (
+  claim: Claim,
+  call: Call,
+  tools: ReadonlyArray<RegisteredTool>,
+) {
   const finish = (content: typeof Content.Type, isError: boolean) =>
     appendEvent(claim, {
       type: "tool-finished",
@@ -131,7 +150,7 @@ const runCall = Effect.fnUntraced(function* (claim: Claim, call: Call, tools: Re
 export const runCalls = Effect.fn("conversation.runCalls")(function* (
   claim: Claim,
   calls: ReadonlyArray<Call>,
-  tools: ReadonlyArray<Tool>,
+  tools: ReadonlyArray<RegisteredTool>,
 ) {
   yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
     concurrency: inParallel(calls, tools) ? "unbounded" : 1,
