@@ -11,7 +11,8 @@ import { readOutput } from "#tools/read-output.ts";
 import { ToolRegistry, ToolRegistryWithEnvironment } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import { writeFile } from "#tools/write-file.ts";
-import { encode } from "./environment.ts";
+
+const encode = (text: string) => new TextEncoder().encode(text);
 
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

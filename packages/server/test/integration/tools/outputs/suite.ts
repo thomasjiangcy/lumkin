@@ -2,7 +2,8 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, type Layer, Stream } from "effect";
 
 import { type OutputKey, OutputStore } from "#tools/outputs/outputs.ts";
-import { encode } from "./environment.ts";
+
+const encode = (text: string) => new TextEncoder().encode(text);
 
 const readText = (key: OutputKey) =>
   Effect.gen(function* () {
