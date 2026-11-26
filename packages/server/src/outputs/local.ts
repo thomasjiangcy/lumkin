@@ -11,8 +11,9 @@ const toOutputError = (error: PlatformError.PlatformError) =>
     message: error.message,
   });
 
-// Encoded so that an ID such as "../x" stays a single name inside its conversation's folder.
-const fileName = (callId: string) => `${encodeURIComponent(callId).replaceAll(".", "%2E")}.txt`;
+// Encoded so that an ID such as "../x" stays a single name inside its conversation's folder. With
+// no dots left in it, it can't be mistaken for a partial file either.
+const fileName = (callId: string) => encodeURIComponent(callId).replaceAll(".", "%2E");
 
 /** A folder on this machine, with one folder in it for each conversation. */
 export const local = Effect.fn("outputs.local")(function* (directory: string) {
