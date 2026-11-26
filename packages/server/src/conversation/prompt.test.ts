@@ -57,7 +57,14 @@ it("builds the prompt from the log", () => {
       error: { message: "Overloaded", retryable: true },
     }),
     responded({
-      content: [{ type: "thinking", thinking: "The search found it." }, text("Found report.pdf.")],
+      content: [
+        {
+          type: "thinking",
+          thinking: "The search found it.",
+          providerData: { openai: { itemId: "rs_1", encryptedContent: "sealed" } },
+        },
+        { ...text("Found report.pdf."), providerData: { openai: { itemId: "msg_1" } } },
+      ],
       stopReason: "stop",
     }),
     { type: "turn-finished", data: { reason: "done" } },
@@ -107,7 +114,17 @@ it("builds the prompt from the log", () => {
           },
         ],
       },
-      { role: "assistant", content: [text("Found report.pdf.")] },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "reasoning",
+            text: "The search found it.",
+            options: { openai: { itemId: "rs_1", encryptedContent: "sealed" } },
+          },
+          { ...text("Found report.pdf."), options: { openai: { itemId: "msg_1" } } },
+        ],
+      },
       { role: "user", content: [text("Send it to Sam.")] },
       {
         role: "assistant",

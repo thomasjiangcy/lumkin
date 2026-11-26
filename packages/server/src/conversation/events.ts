@@ -22,8 +22,8 @@ const Usage = Schema.Struct({
   reasoning: Schema.optionalKey(Schema.Int),
 });
 
-// Whatever a provider needs to have sent back as it was, such as signatures.
-const ProviderData = Schema.optionalKey(Schema.Json);
+// Whatever a provider needs to have sent back as it was, such as signatures, keyed by provider.
+const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Json)));
 
 /** Received from outside, in the order it was taken from the inbox. */
 const Input = Schema.Struct({

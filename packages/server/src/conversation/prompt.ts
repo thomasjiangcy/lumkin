@@ -70,16 +70,27 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
         }
 
         answerCalls();
-        // Thinking is left out until it can be sent back the way its provider needs.
+        // Each provider reads only its own key of `options`, so data meant for another is ignored.
         messages.push({
           role: "assistant",
-          content: content.flatMap((part): Array<Prompt.AssistantMessagePartEncoded> =>
-            part.type === "text"
-              ? [{ type: "text", text: part.text }]
-              : part.type === "toolCall"
-                ? [{ type: "tool-call", id: part.id, name: part.name, params: part.arguments }]
-                : [],
-          ),
+          content: content.map((part): Prompt.AssistantMessagePartEncoded => {
+            const options = part.providerData === undefined ? {} : { options: part.providerData };
+
+            switch (part.type) {
+              case "text":
+                return { type: "text", text: part.text, ...options };
+              case "thinking":
+                return { type: "reasoning", text: part.thinking, ...options };
+              case "toolCall":
+                return {
+                  type: "tool-call",
+                  id: part.id,
+                  name: part.name,
+                  params: part.arguments,
+                  ...options,
+                };
+            }
+          }),
         });
         calls = content.flatMap((part) =>
           part.type === "toolCall" ? [{ id: part.id, name: part.name }] : [],

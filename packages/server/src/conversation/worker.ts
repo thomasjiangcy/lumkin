@@ -5,11 +5,14 @@ import { type Claim, claimConversation, claimLasts, releaseClaim, renewClaim } f
 import { appendEvent, turnFinished } from "./events.ts";
 import { takeInputs, waitingInputs } from "./inbox.ts";
 
-/** "done" when the turn has nothing left to do, unless more input is waiting. */
-export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done", E, R>;
+/** "done" or "failed" ends the turn, unless more input is waiting. */
+export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
 
 // One transaction, so that an input cannot arrive between checking and finishing.
-const finishTurn = Effect.fn("worker.finishTurn")(function* (claim: Claim) {
+const finishTurn = Effect.fn("worker.finishTurn")(function* (
+  claim: Claim,
+  reason: "done" | "failed",
+) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql.withTransaction(
@@ -17,7 +20,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (claim: Claim) {
       const waiting = yield* waitingInputs(claim.conversationId);
 
       if (waiting.length === 0) {
-        yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
+        yield* appendEvent(claim, { type: turnFinished, data: { reason } });
       }
     }),
   );
@@ -31,8 +34,8 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
 
   const outcome = yield* step(claim);
 
-  if (outcome === "done") {
-    yield* finishTurn(claim);
+  if (outcome !== "continue") {
+    yield* finishTurn(claim, outcome);
   }
 });
 
