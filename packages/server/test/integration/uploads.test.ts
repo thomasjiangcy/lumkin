@@ -1,0 +1,92 @@
+import { createHash } from "node:crypto";
+
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { expect, it } from "@effect/vitest";
+import { Effect, Layer, Stream } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+
+import { inProcess } from "#conversation/wakeup.ts";
+import { Database } from "#database/database.ts";
+import { FileStore } from "#files/store.ts";
+import { Files } from "#files/local.ts";
+import { MaxUploadBytes } from "#files/uploads.ts";
+import { Server } from "#server.ts";
+import { inNewDataDirectory } from "./new-database.ts";
+
+const TestServer = Server.pipe(
+  Layer.provideMerge(NodeHttpServer.layerTest),
+  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+  Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
+);
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+const upload = (text: string, mediaType: string) =>
+  HttpClientRequest.post("/files").pipe(
+    HttpClientRequest.bodyUint8Array(encode(text), mediaType),
+    HttpClient.execute,
+    Effect.flatMap((response) =>
+      Effect.map(response.json, (body) => ({ status: response.status, body })),
+    ),
+  );
+
+const post = (url: string, body: unknown) =>
+  HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
+
+const stored = (hash: string) =>
+  Effect.gen(function* () {
+    const store = yield* FileStore;
+    const chunks = yield* Stream.runCollect(Stream.decodeText(store.get(hash)));
+
+    return chunks.join("");
+  });
+
+it.live("keeps an upload, once, with the media type it was first sent as", () =>
+  Effect.gen(function* () {
+    const hash = sha256("a picture");
+    const expected = { hash, mediaType: "image/png", size: 9 };
+
+    expect(yield* upload("a picture", "image/png")).toEqual({ status: 201, body: expected });
+    expect(yield* upload("a picture", "text/plain")).toEqual({ status: 201, body: expected });
+    expect(yield* stored(hash)).toBe("a picture");
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("refuses an upload over the limit, and keeps none of it", () =>
+  Effect.gen(function* () {
+    expect(yield* upload("eleven char", "text/plain")).toEqual({
+      status: 413,
+      body: { _tag: "TooLarge", maxBytes: 10 },
+    });
+    expect(yield* Effect.flip(stored(sha256("eleven char")))).toMatchObject({
+      reason: "NotFound",
+    });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("fills in an uploaded file's media type and size in a message", () =>
+  Effect.gen(function* () {
+    const { body } = yield* upload("a picture", "image/png");
+    const file = { type: "file", hash: sha256("a picture"), name: "cat.png" };
+    const started = yield* post("/conversations", {
+      content: [{ type: "text", text: "Look." }, file],
+    });
+
+    expect(body).toMatchObject({ hash: file.hash });
+    expect(started.status).toBe(201);
+
+    const read = yield* HttpClient.get("/conversations/3/events");
+    expect(yield* read.json).toMatchObject({
+      waiting: [
+        {
+          content: [
+            { type: "text", text: "Look." },
+            { ...file, mediaType: "image/png", size: 9 },
+          ],
+        },
+      ],
+    });
+  }).pipe(Effect.provide(TestServer)),
+);
