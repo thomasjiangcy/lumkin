@@ -57,7 +57,7 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { conversationId } = claim;
 
-  return yield* sql.withTransaction(
+  const { inputs, events } = yield* sql.withTransaction(
     Effect.gen(function* () {
       const inputs = yield* waitingInputs(conversationId);
 
@@ -71,7 +71,19 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
       // The transaction holds the write lock, so nothing has been added since.
       yield* sql`delete from inbox where conversation_id = ${conversationId}`;
 
-      return events;
+      return { inputs, events };
     }),
   );
+
+  // How long the oldest input waited to be taken. One that arrives during a step waits for it.
+  const [oldest] = inputs;
+  if (oldest !== undefined) {
+    const now = yield* Clock.currentTimeMillis;
+    yield* Effect.annotateCurrentSpan({
+      "inbox.inputs": inputs.length,
+      "inbox.wait_ms": now - oldest.createdAt,
+    });
+  }
+
+  return events;
 });
