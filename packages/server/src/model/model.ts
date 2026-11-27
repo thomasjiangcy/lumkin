@@ -1,5 +1,16 @@
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
-import { Cause, Config, Context, Data, Duration, Effect, Layer, Redacted, Result } from "effect";
+import {
+  Cause,
+  Config,
+  Context,
+  Data,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Result,
+} from "effect";
 import type { AiError } from "effect/ai";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
@@ -16,7 +27,8 @@ export class UnknownProvider extends Data.TaggedError("UnknownProvider")<{
 
 export const openAi = (options: {
   readonly model: string;
-  readonly apiKey: Redacted.Redacted;
+  /** Left out, requests carry no key, for a gateway that adds its own. */
+  readonly apiKey?: Redacted.Redacted | undefined;
   readonly apiUrl?: string;
 }) =>
   Layer.merge(
@@ -28,7 +40,11 @@ export const openAi = (options: {
     Layer.provide(FetchHttpClient.layer),
   );
 
-/** `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`. */
+/**
+ * `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`. `OPENAI_BASE_URL`
+ * sends requests somewhere other than OpenAI, such as a gateway. `OPENAI_API_KEY` is needed only
+ * without one, since a gateway may add the key itself.
+ */
 export const ModelFromConfig = Effect.gen(function* () {
   const name = yield* Config.NonEmptyString("LUMKIN_MODEL");
   const [provider, model] = name.split(/\/(.*)/);
@@ -37,7 +53,20 @@ export const ModelFromConfig = Effect.gen(function* () {
     return yield* new UnknownProvider({ model: name });
   }
 
-  return openAi({ model, apiKey: yield* Config.Redacted("OPENAI_API_KEY") });
+  const baseUrl = yield* Config.option(Config.URL("OPENAI_BASE_URL"));
+
+  if (Option.isNone(baseUrl)) {
+    return openAi({ model, apiKey: yield* Config.Redacted("OPENAI_API_KEY") });
+  }
+
+  const apiKey = yield* Config.option(Config.Redacted("OPENAI_API_KEY"));
+
+  return openAi({
+    model,
+    apiKey: Option.getOrUndefined(apiKey),
+    // Paths are added after it, so a trailing slash would double up.
+    apiUrl: baseUrl.value.href.replace(/\/$/, ""),
+  });
 }).pipe(Layer.unwrap);
 
 /** What to do about a failed model call. */

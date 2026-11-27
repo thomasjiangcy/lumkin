@@ -1,9 +1,9 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Clock, Duration, Effect } from "effect";
+import { Cause, Clock, ConfigProvider, Duration, Effect, Layer } from "effect";
 import { LanguageModel } from "effect/ai";
 
-import { classifyError, type Failure } from "#model/model.ts";
-import { emulatedModel, setRules, startEmulator } from "./emulator.ts";
+import { classifyError, type Failure, ModelFromConfig } from "#model/model.ts";
+import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 
 const describeFailure = (failure: Failure) =>
   failure.kind === "retry" && failure.after !== undefined
@@ -73,5 +73,24 @@ it.live("classifies failed calls", () =>
       unreachable: retry,
       "no reply in time": retry,
     });
+  }).pipe(Effect.scoped),
+);
+
+it.live("sends requests to OPENAI_BASE_URL, which needs no key", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const fromConfig = (settings: Record<string, string>) =>
+      ModelFromConfig.pipe(
+        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings))),
+      );
+    const reply = yield* LanguageModel.generateText({ prompt: "Hello." }).pipe(
+      Effect.provide(fromConfig({ LUMKIN_MODEL: "openai/gpt-x", OPENAI_BASE_URL: `${url}/v1/` })),
+    );
+
+    expect(reply.text).toBe("Hi.");
+    expect((yield* calls(url))[0]).toMatchObject({ path: "/v1/responses" });
+    // Without a base URL, OpenAI itself needs the key.
+    const missing = yield* Effect.flip(Layer.build(fromConfig({ LUMKIN_MODEL: "openai/gpt-x" })));
+    expect(String(missing)).toContain("OPENAI_API_KEY");
   }).pipe(Effect.scoped),
 );
