@@ -9,6 +9,7 @@ import { SqlClient } from "effect/sql";
 
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
+import { newSession } from "./sessions.ts";
 
 /** The link is wrong, expired or used, or Lumkin has an owner already. Which isn't said. */
 export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
@@ -70,7 +71,10 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
   return options;
 });
 
-/** Checks the new passkey, then saves it and uses up the link, at once. */
+/**
+ * Checks the new passkey, then at once saves it, uses up the link and starts a session. Returns the
+ * session's token.
+ */
 export const register = Effect.fn("login.register")(function* (
   publicUrl: URL,
   token: string,
@@ -115,7 +119,7 @@ export const register = Effect.fn("login.register")(function* (
   const { credential } = verification.registrationInfo;
   const now = yield* Clock.currentTimeMillis;
 
-  yield* sql.withTransaction(
+  return yield* sql.withTransaction(
     Effect.gen(function* () {
       // Again, so that two answers for one link can't both be saved.
       yield* ensureUsable(token);
@@ -127,6 +131,8 @@ export const register = Effect.fn("login.register")(function* (
         created_at: now,
       })}`;
       yield* sql`delete from passkey_links`;
+
+      return yield* newSession();
     }),
   );
 });

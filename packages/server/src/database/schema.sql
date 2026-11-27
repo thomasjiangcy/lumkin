@@ -72,3 +72,9 @@ CREATE TABLE passkeys (
       transports text not null,
       created_at integer not null
     ) strict;
+
+CREATE TABLE sessions (
+      token_hash text primary key,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;

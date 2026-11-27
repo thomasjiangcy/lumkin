@@ -9,13 +9,18 @@ import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
+import { FromLumkinPages } from "../browser-headers.ts";
 import { inNewDataDirectory } from "../new-database.ts";
 
-const TestServer = Server.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
-  // The server reads the time from it too.
-  Layer.provideMerge(TestClock.layer()),
+const TestServer = FromLumkinPages.pipe(
+  Layer.provideMerge(
+    Server.pipe(
+      Layer.provideMerge(NodeHttpServer.layerTest),
+      Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+      // The server reads the time from it too.
+      Layer.provideMerge(TestClock.layer()),
+    ),
+  ),
 );
 
 const newToken = Effect.map(newPasskeyLink(new URL("http://localhost")), (link) =>

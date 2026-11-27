@@ -12,13 +12,18 @@ import { Server } from "#server.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, emulatedModel, startEmulator } from "./emulator.ts";
+import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
 const Lumkin = (url: string, environments: Layer.Layer<Environments, unknown>) =>
-  Layer.merge(Server, Workers).pipe(
-    Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide([emulatedModel(url), environments, inProcess]),
-    Layer.provide(inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files))),
+  SignedInAsOwner.pipe(
+    Layer.provideMerge(
+      Layer.merge(Server, Workers).pipe(
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provide([emulatedModel(url), environments, inProcess]),
+        Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files))),
+      ),
+    ),
   );
 
 const Events = Schema.Struct({

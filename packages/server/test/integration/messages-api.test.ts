@@ -9,11 +9,16 @@ import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
+import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
-const TestServer = Server.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+const TestServer = SignedInAsOwner.pipe(
+  Layer.provideMerge(
+    Server.pipe(
+      Layer.provideMerge(NodeHttpServer.layerTest),
+      Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+    ),
+  ),
 );
 
 const post = (url: string, body: unknown, idempotencyKey?: string) =>
