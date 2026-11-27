@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { Config, Console, Layer } from "effect";
+import { Config, Console, Duration, Effect, Layer } from "effect";
 import { Command } from "effect/cli";
 
 import { WatchInbox } from "#conversation/inbox.ts";
@@ -9,6 +9,8 @@ import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
+import { linkLasts, newPasskeyLink } from "#login/links.ts";
+import { publicUrl } from "#login/public-url.ts";
 import { ModelFromConfig } from "#model/model.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
@@ -34,9 +36,24 @@ const serve = Command.make("serve", {}, () => Layer.launch(Lumkin)).pipe(
   Command.withDescription("Runs the server until it is stopped."),
 );
 
+// Only the link goes to stdout, so that a script can take it with $(lumkin init).
+const init = Command.make("init", {}, () =>
+  Effect.gen(function* () {
+    const link = yield* newPasskeyLink(yield* publicUrl);
+
+    yield* Console.error(
+      `Open this link within ${Duration.toMinutes(linkLasts)} minutes to create a passkey and become ` +
+        "Lumkin's owner. It works once, while lumkin serve is running.",
+    );
+    yield* Console.log(link);
+  }).pipe(Effect.provide(Database)),
+).pipe(Command.withDescription("Prints a one-time link to set up Lumkin's owner."));
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
 /** What can be done with Lumkin on the machine it runs on. */
-export const cli = Command.make("lumkin").pipe(Command.withSubcommands([serve, printVersion]));
+export const cli = Command.make("lumkin").pipe(
+  Command.withSubcommands([serve, init, printVersion]),
+);

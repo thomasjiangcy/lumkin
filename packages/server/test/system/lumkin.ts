@@ -64,19 +64,20 @@ export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   const output = { stdout: "", stderr: "" };
   const closed = new Promise<number | null>((done) => child.on("close", done));
 
-  child.stderr.on("data", (chunk: Buffer) => (output.stderr += chunk.toString()));
+  child.stdout.on("data", (chunk: Buffer) => (output.stdout += chunk.toString()));
   yield* Effect.addFinalizer(() => Effect.sync(() => child.kill("SIGKILL")));
   yield* Effect.promise(
     () =>
       new Promise<void>((listening, failed) => {
-        child.stdout.on("data", (chunk: Buffer) => {
-          output.stdout += chunk.toString();
+        // Logs go to stderr.
+        child.stderr.on("data", (chunk: Buffer) => {
+          output.stderr += chunk.toString();
 
-          if (output.stdout.includes("Listening on")) {
+          if (output.stderr.includes("Listening on")) {
             listening();
           }
         });
-        void closed.then(() => failed(new Error(`Stopped before listening:\n${output.stdout}`)));
+        void closed.then(() => failed(new Error(`Stopped before listening:\n${output.stderr}`)));
       }),
   );
 
