@@ -1,8 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Stream } from "effect";
+import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
+import { TestClock } from "effect/testing";
 
-import { Environment } from "#environment/environment.ts";
+import { Environment, readAll } from "#environment/environment.ts";
 import { layer as localEnvironment } from "#environment/local.ts";
 import { layer as localOutputs } from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
@@ -87,7 +88,7 @@ it.live("fails to read a missing file or one that isn't text", () =>
   }).pipe(Effect.provide(Local)),
 );
 
-it.live("runs a command, and fails with its output when it fails or runs too long", () =>
+it.live("runs a command, and fails with its output when it fails", () =>
   Effect.gen(function* () {
     expect(yield* shown(shell.run({ command: "echo hello" }, context))).toBe(
       "hello\n[Exit code 0.]",
@@ -95,10 +96,28 @@ it.live("runs a command, and fails with its output when it fails or runs too lon
     expect(yield* failure(shell.run({ command: "echo out; echo oops >&2; exit 3" }, context))).toBe(
       "out\n[stderr]\noops\n[Exit code 3.]",
     );
-    expect(
-      yield* failure(shell.run({ command: "echo started; sleep 30", timeout: 1 }, context)),
-    ).toBe("started\n[Stopped at its timeout of 1s.]");
   }).pipe(Effect.provide(Local)),
+);
+
+it.live("stops a command at the timeout it was given, and says so", () =>
+  Effect.gen(function* () {
+    const running = yield* Effect.forkChild(
+      failure(
+        shell.run({ command: "echo started; : > started; exec sleep 30", timeout: 5 }, context),
+      ),
+    );
+
+    // Once the command has written the file, it has started, and so has its timer. It starts no
+    // process after that, which a stop could miss and leave to be killed 2 s later.
+    yield* TestClock.withLive(
+      readAll("started", { maxBytes: 100 }).pipe(
+        Effect.retry(Schedule.spaced(Duration.millis(10))),
+      ),
+    );
+    yield* TestClock.adjust(Duration.seconds(5));
+
+    expect(yield* Fiber.join(running)).toBe("started\n[Stopped at its timeout of 5s.]");
+  }).pipe(Effect.provide([Local, TestClock.layer()])),
 );
 
 it.live("reads and searches a kept output", () =>

@@ -12,7 +12,7 @@
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",
     "prepare": "lefthook install",
-    "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts",
+    "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts --reporter=./scripts/vitest/slowest-files.ts",
     "test:watch": "vitest",
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
