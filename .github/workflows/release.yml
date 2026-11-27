@@ -13,9 +13,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     steps:
+      # This job keeps the token, which can only read, so it can fetch the tag again below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Check the tag is signed by a key on the owner's GitHub account
         env:
           GH_TOKEN: ${{ github.token }}
