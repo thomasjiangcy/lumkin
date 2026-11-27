@@ -1,7 +1,7 @@
 // Builds Lumkin as a single executable for this platform, at dist/lumkin. It is the Node that runs
 // this script, with the server bundled into it, so it needs nothing else installed.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { build } from "esbuild";
@@ -11,6 +11,7 @@ const dist = join(root, "dist");
 const bundle = join(dist, "lumkin.cjs");
 const config = join(dist, "sea-config.json");
 const executable = join(dist, "lumkin");
+const pages = join(root, "packages/web/dist");
 
 // The tag being built, such as `v0.1.0`, or the commit when there is no tag on it.
 const describe = execFileSync("git", ["describe", "--tags", "--always", "--dirty"], {
@@ -22,6 +23,17 @@ const version = describe.trim().replace(/^v/, "");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 
+// The server reads each page's files as assets named `web/<path>`.
+execFileSync("pnpm", ["--filter", "@lumkin/web", "build"], { cwd: root, stdio: "inherit" });
+const assets = Object.fromEntries(
+  readdirSync(pages, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const file = join(entry.parentPath, entry.name);
+      return [`web/${file.slice(pages.length + 1)}`, file];
+    }),
+);
+
 // Node runs a single executable's code as CommonJS.
 await build({
   entryPoints: [join(root, "packages/server/src/main.ts")],
@@ -31,6 +43,8 @@ await build({
   format: "cjs",
   outfile: bundle,
   define: { LUMKIN_VERSION: JSON.stringify(version) },
+  // Only run from source does the server read `import.meta`, to find the pages' files.
+  logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });
 
@@ -42,6 +56,7 @@ writeFileSync(
     // Without it, Node's default can fail to find where to put the code in its own binary.
     executable: process.execPath,
     disableExperimentalSEAWarning: true,
+    assets,
   }),
 );
 execFileSync(process.execPath, ["--build-sea", config], { stdio: "inherit" });
