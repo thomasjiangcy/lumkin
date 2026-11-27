@@ -16,8 +16,8 @@ import { Telemetry } from "./telemetry.ts";
 import { Workers } from "./workers.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
-  // There is no login yet, so only this machine can reach the server.
-  host: Config.succeed("127.0.0.1"),
+  // There is no login yet, so by default only this machine can reach the server.
+  host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
 });
 
