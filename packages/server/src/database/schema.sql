@@ -58,3 +58,9 @@ CREATE TABLE files (
       size integer not null,
       created_at integer not null
     ) strict;
+
+CREATE TABLE passkey_links (
+      token_hash text primary key,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;

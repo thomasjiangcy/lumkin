@@ -1,0 +1,36 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { TestClock } from "effect/testing";
+
+import { hashOf, newPasskeyLink } from "#login/links.ts";
+import { NewDatabase } from "../new-database.ts";
+
+const Row = Schema.Struct({ tokenHash: Schema.String, expiresAt: Schema.Int });
+
+const stored = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  return yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Row,
+    execute: () => sql`select token_hash as tokenHash, expires_at as expiresAt from passkey_links`,
+  })(undefined);
+});
+
+const tokenIn = (link: string) => new URL(link).hash.slice(1);
+
+it.live("keeps only the newest link, as a hash that expires in 15 minutes", () =>
+  Effect.gen(function* () {
+    const publicUrl = new URL("https://lumkin.example.com");
+
+    yield* newPasskeyLink(publicUrl);
+    yield* TestClock.adjust("1 minute");
+
+    const link = yield* newPasskeyLink(publicUrl);
+
+    expect(yield* stored).toEqual([
+      { tokenHash: hashOf(tokenIn(link)), expiresAt: 16 * 60 * 1000 },
+    ]);
+  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+);

@@ -20,21 +20,25 @@ It listens on `127.0.0.1:4000`. There is no login yet, so anything that can reac
 
 ### Commands
 
-| Command          | What it does                             |
-| ---------------- | ---------------------------------------- |
-| `lumkin serve`   | Runs the server until it is stopped      |
-| `lumkin version` | Prints which release this is             |
-| `lumkin --help`  | Lists the commands, and each one's flags |
+| Command          | What it does                                    |
+| ---------------- | ----------------------------------------------- |
+| `lumkin serve`   | Runs the server until it is stopped             |
+| `lumkin init`    | Prints a one-time link to set up Lumkin's owner |
+| `lumkin version` | Prints which release this is                    |
+| `lumkin --help`  | Lists the commands, and each one's flags        |
+
+Logs go to stderr, so stdout has only what a command prints, such as `init`'s link.
 
 ### Settings
 
-| Setting           | Default                         | What it is                                   |
-| ----------------- | ------------------------------- | -------------------------------------------- |
-| `LUMKIN_DATA_DIR` | `.lumkin` in the working folder | Where everything Lumkin keeps is stored      |
-| `LUMKIN_HOST`     | `127.0.0.1`                     | The address to listen on                     |
-| `LUMKIN_PORT`     | `4000`                          | The port to listen on                        |
-| `LUMKIN_WORKERS`  | `4`                             | How many conversations are worked on at once |
-| `SENTRY_DSN`      | none                            | Where to send traces, logs and metrics       |
+| Setting           | Default                         | What it is                                                                                                                                  |
+| ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LUMKIN_DATA_DIR` | `.lumkin` in the working folder | Where everything Lumkin keeps is stored                                                                                                     |
+| `LUMKIN_HOST`     | `127.0.0.1`                     | The address to listen on                                                                                                                    |
+| `LUMKIN_PORT`     | `4000`                          | The port to listen on                                                                                                                       |
+| `LUMKIN_WORKERS`  | `4`                             | How many conversations are worked on at once                                                                                                |
+| `LUMKIN_URL`      | Required for `lumkin init`      | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made |
+| `SENTRY_DSN`      | none                            | Where to send traces, logs and metrics                                                                                                      |
 
 Until models and keys can be set up while Lumkin runs, these stand in for that:
 
