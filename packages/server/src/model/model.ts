@@ -1,6 +1,7 @@
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import { Cause, Config, Context, Data, Duration, Effect, Layer, Redacted, Result } from "effect";
 import type { AiError } from "effect/ai";
+import { HttpClient } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
 
@@ -14,6 +15,13 @@ export class UnknownProvider extends Data.TaggedError("UnknownProvider")<{
   readonly model: string;
 }> {}
 
+// Effect adds `traceparent` and `b3` headers to every request. Lumkin's trace ids mean nothing to a
+// provider, so they aren't sent. The request still gets its own span here.
+const withoutTraceHeaders = (client: HttpClient.HttpClient) =>
+  HttpClient.transform(client, (response) =>
+    Effect.provideService(response, HttpClient.TracerPropagationEnabled, false),
+  );
+
 export const openAi = (options: {
   readonly model: string;
   readonly apiKey: Redacted.Redacted;
@@ -24,7 +32,13 @@ export const openAi = (options: {
     // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
   ).pipe(
-    Layer.provide(OpenAiClient.layer({ apiKey: options.apiKey, apiUrl: options.apiUrl })),
+    Layer.provide(
+      OpenAiClient.layer({
+        apiKey: options.apiKey,
+        apiUrl: options.apiUrl,
+        transformClient: withoutTraceHeaders,
+      }),
+    ),
     Layer.provide(FetchHttpClient.layer),
   );
 

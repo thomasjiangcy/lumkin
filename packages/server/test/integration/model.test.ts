@@ -1,3 +1,5 @@
+import { createServer, type IncomingHttpHeaders } from "node:http";
+
 import { expect, it } from "@effect/vitest";
 import { Cause, Clock, Duration, Effect } from "effect";
 import { LanguageModel } from "effect/ai";
@@ -73,5 +75,33 @@ it.live("classifies failed calls", () =>
       unreachable: retry,
       "no reply in time": retry,
     });
+  }).pipe(Effect.scoped),
+);
+
+it.live("sends the provider no trace ids", () =>
+  Effect.gen(function* () {
+    const received: Array<IncomingHttpHeaders> = [];
+    const provider = createServer((request, response) => {
+      received.push(request.headers);
+      response.writeHead(400).end();
+    });
+    yield* Effect.acquireRelease(
+      Effect.promise(
+        () => new Promise<void>((listening) => provider.listen(0, "127.0.0.1", listening)),
+      ),
+      () => Effect.sync(() => provider.close()),
+    );
+    const address = provider.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+
+    yield* LanguageModel.generateText({ prompt: "Hello." }).pipe(
+      Effect.ignore,
+      Effect.withSpan("step"),
+      Effect.provide(emulatedModel(`http://127.0.0.1:${port}`)),
+    );
+
+    expect(received).toHaveLength(1);
+    expect(Object.keys(received[0] ?? {})).not.toContain("traceparent");
+    expect(Object.keys(received[0] ?? {})).not.toContain("b3");
   }).pipe(Effect.scoped),
 );
