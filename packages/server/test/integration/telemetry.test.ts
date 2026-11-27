@@ -5,12 +5,19 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer, Ref, Schema } from "effect";
-import { HttpClient, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpClient,
+  HttpClientRequest,
+  HttpServer,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
+import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
 import { Telemetry } from "#telemetry.ts";
 
@@ -81,7 +88,11 @@ const configured = (settings: Record<string, string>) =>
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return ConfigProvider.layer(
-      ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory, ...settings }),
+      ConfigProvider.fromUnknown({
+        LUMKIN_DATA_DIR: directory,
+        LUMKIN_URL: "http://localhost",
+        ...settings,
+      }),
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
@@ -118,6 +129,56 @@ describe("telemetry", { concurrent: false }, () => {
 
       expect(attributes).toContain("http.response.status_code");
       expect(attributes).toContain("db.query.text");
+    }).pipe(Effect.scoped, Effect.provide(Collector)),
+  );
+
+  it.live("never sends a setup link's token", () =>
+    Effect.gen(function* () {
+      const envelopes = yield* collect;
+      const post = (url: string, body: unknown) =>
+        HttpClientRequest.post(url).pipe(
+          HttpClientRequest.bodyJsonUnsafe(body),
+          HttpClient.execute,
+        );
+
+      const token = yield* HttpServer.addressFormattedWith((endpoint) =>
+        Effect.gen(function* () {
+          const link = yield* newPasskeyLink(new URL("http://localhost"));
+          const token = new URL(link).hash.slice(1);
+          const response = {
+            id: "a",
+            rawId: "a",
+            type: "public-key",
+            response: { clientDataJSON: "a", attestationObject: "a" },
+            clientExtensionResults: {},
+          };
+
+          // Each way a request can go: accepted, refused, not verified and not understood.
+          yield* post("/setup/options", { token });
+          yield* post("/setup/options", { token: `${token}x` });
+          yield* post("/setup", { token, response });
+          yield* post("/setup", { token, response: { ...response, response: {} } });
+
+          return token;
+        }).pipe(
+          Effect.provide(
+            Server.pipe(
+              Layer.provideMerge(NodeHttpServer.layerTest),
+              Layer.provideMerge(Database),
+              Layer.provide([Files, inProcess]),
+              Layer.provide(Telemetry),
+              Layer.provide(sendingTo(endpoint)),
+            ),
+          ),
+        ),
+      );
+
+      const received = yield* Ref.get(envelopes);
+      const spans = yield* itemsOfType("span", received);
+
+      expect(spans.map(({ name }) => name)).toContain("login.registrationOptions");
+      expect(spans.map(({ name }) => name)).toContain("login.register");
+      expect(received.join("\n")).not.toContain(token);
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 

@@ -13,7 +13,9 @@ const TemporaryData = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
 
-  return ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }));
+  return ConfigProvider.layer(
+    ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory, LUMKIN_URL: "http://localhost" }),
+  );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const TestServer = Server.pipe(

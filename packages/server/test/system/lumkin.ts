@@ -57,10 +57,14 @@ const freePort = Effect.callback<number>((resume) => {
   });
 });
 
-/** Starts `lumkin serve` and waits until it listens. It is killed when the scope closes. */
+/**
+ * Starts `lumkin serve` and waits until it listens. It is killed when the scope closes. Its
+ * `LUMKIN_URL` is where it listens, on localhost, which browsers allow passkeys on.
+ */
 export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   const port = yield* freePort;
-  const child = start(["serve"], { LUMKIN_PORT: String(port), ...env });
+  const url = `http://localhost:${port}`;
+  const child = start(["serve"], { LUMKIN_PORT: String(port), LUMKIN_URL: url, ...env });
   const output = { stdout: "", stderr: "" };
   const closed = new Promise<number | null>((done) => child.on("close", done));
 
@@ -82,7 +86,7 @@ export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   );
 
   return {
-    url: `http://127.0.0.1:${port}`,
+    url,
     /** Sends SIGTERM, and waits for it to exit. */
     stop: Effect.promise(async (): Promise<Exited> => {
       child.kill("SIGTERM");

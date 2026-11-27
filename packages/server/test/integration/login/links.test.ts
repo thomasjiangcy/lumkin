@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { hashOf, newPasskeyLink } from "#login/links.ts";
+import { AlreadySetUp, hashOf, newPasskeyLink } from "#login/links.ts";
 import { NewDatabase } from "../new-database.ts";
 
 const Row = Schema.Struct({ tokenHash: Schema.String, expiresAt: Schema.Int });
@@ -33,4 +33,23 @@ it.live("keeps only the newest link, as a hash that expires in 15 minutes", () =
       { tokenHash: hashOf(tokenIn(link)), expiresAt: 16 * 60 * 1000 },
     ]);
   }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+);
+
+it.live("makes no link once there's an owner", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`insert into passkeys ${sql.insert({
+      credential_id: "a",
+      public_key: new Uint8Array([1]),
+      counter: 0,
+      transports: "[]",
+      created_at: 0,
+    })}`;
+
+    const refused = yield* Effect.flip(newPasskeyLink(new URL("https://lumkin.example.com")));
+
+    expect(refused).toBeInstanceOf(AlreadySetUp);
+    expect(yield* stored).toEqual([]);
+  }).pipe(Effect.provide(NewDatabase)),
 );

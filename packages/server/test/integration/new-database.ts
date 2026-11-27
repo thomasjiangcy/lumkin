@@ -9,7 +9,7 @@ const twoConversations = Layer.effectDiscard(Effect.repeat(startConversation(), 
 
 /**
  * `layer`, keeping its data in a new temporary folder. Its database starts with two empty
- * conversations, 1 and 2.
+ * conversations, 1 and 2. Its settings are given to what is built on it too.
  */
 export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {
@@ -17,8 +17,15 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return Layer.provideMerge(twoConversations, layer).pipe(
-      Layer.provide(
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory })),
+      // Ahead of the environment, which still gives the rest, such as `PATH` for commands.
+      Layer.provideMerge(
+        ConfigProvider.layerAdd(
+          ConfigProvider.fromUnknown({
+            LUMKIN_DATA_DIR: directory,
+            LUMKIN_URL: "http://localhost",
+          }),
+          { asPrimary: true },
+        ),
       ),
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));

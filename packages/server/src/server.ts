@@ -5,6 +5,10 @@ import { SqlClient } from "effect/sql";
 
 import { readConversation, sendMessage, startWith } from "#conversation/conversations.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
+import { inMemory as Challenges } from "#login/challenges.ts";
+import { publicUrl } from "#login/public-url.ts";
+import { setupPage } from "#login/setup-page.ts";
+import { register, registrationOptions } from "#login/setup.ts";
 import { LumkinApi, TooLarge } from "./api.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
@@ -23,6 +27,31 @@ const SystemHandlers = HttpApiBuilder.group(
     });
 
     return handlers.handle("health", health);
+  }),
+);
+
+const SetupHandlers = HttpApiBuilder.group(
+  LumkinApi,
+  "setup",
+  Effect.fn(function* (handlers) {
+    const url = yield* publicUrl;
+
+    return handlers
+      .handle("options", ({ payload }) =>
+        registrationOptions(url, payload.token).pipe(
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.Forbidden())),
+          Effect.orDie,
+        ),
+      )
+      .handle("register", ({ payload }) =>
+        register(url, payload.token, payload.response).pipe(
+          Effect.catchTags({
+            LinkNotUsable: () => Effect.fail(new HttpApiError.Forbidden()),
+            PasskeyNotVerified: () => Effect.fail(new HttpApiError.BadRequest()),
+          }),
+          Effect.orDie,
+        ),
+      );
   }),
 );
 
@@ -74,8 +103,12 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
   ),
 );
 
-const Routes = HttpApiBuilder.layer(LumkinApi).pipe(
-  Layer.provide([SystemHandlers, ConversationHandlers, FileHandlers]),
+const Routes = Layer.merge(
+  HttpApiBuilder.layer(LumkinApi).pipe(
+    Layer.provide([SystemHandlers, SetupHandlers, ConversationHandlers, FileHandlers]),
+  ),
+  // A page, not part of the API.
+  HttpRouter.add("GET", "/setup", setupPage),
 );
 
-export const Server = HttpRouter.serve(Routes);
+export const Server = HttpRouter.serve(Routes).pipe(Layer.provide(Challenges));

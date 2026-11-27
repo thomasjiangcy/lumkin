@@ -10,6 +10,7 @@ import {
 import { Content, PlainEvent, Text } from "#conversation/events.ts";
 import { IdempotencyKey } from "#conversation/idempotency-keys.ts";
 import { Upload } from "#files/uploads.ts";
+import { RegistrationResponse } from "#login/setup.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -91,7 +92,29 @@ const FilesGroup = HttpApiGroup.make("files").add(
   }),
 );
 
+/** The token from the link `lumkin init` printed. */
+const token = { token: Schema.String };
+
+// Forbidden: the link is wrong, expired or used, or Lumkin has an owner already.
+const SetupGroup = HttpApiGroup.make("setup")
+  .add(
+    HttpApiEndpoint.post("options", "/setup/options", {
+      payload: Schema.Struct(token),
+      // What `PublicKeyCredential.parseCreationOptionsFromJSON` takes.
+      success: Schema.Unknown,
+      error: HttpApiError.Forbidden,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("register", "/setup", {
+      payload: Schema.Struct({ ...token, response: RegistrationResponse }),
+      // BadRequest: the passkey couldn't be verified.
+      error: [HttpApiError.Forbidden, HttpApiError.BadRequest],
+    }),
+  );
+
 export const LumkinApi = HttpApi.make("lumkin")
   .add(SystemGroup)
+  .add(SetupGroup)
   .add(ConversationsGroup)
   .add(FilesGroup);
