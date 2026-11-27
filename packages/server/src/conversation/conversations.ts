@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { type Content, readEvents } from "./events.ts";
 import { addInput, waitingInputs } from "./inbox.ts";
+import { Wakeup } from "./wakeup.ts";
 
 export class ConversationNotFound extends Data.TaggedError("ConversationNotFound")<{
   readonly conversationId: number;
@@ -41,14 +42,20 @@ export const startWith = Effect.fn("conversations.startWith")(function* (
   content: typeof Content.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const { wake } = yield* Wakeup;
 
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const conversationId = yield* startConversation();
-      const input = yield* addInput({ conversationId, data: { content } });
+  return yield* (
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const conversationId = yield* startConversation();
+          const input = yield* addInput({ conversationId, data: { content } });
 
-      return { conversationId, id: input.id, createdAt: input.createdAt };
-    }),
+          return { conversationId, id: input.id, createdAt: input.createdAt };
+        }),
+      )
+      // After the commit, so that the woken worker finds the message.
+      .pipe(Effect.tap(() => wake))
   );
 });
 
@@ -58,15 +65,18 @@ export const sendMessage = Effect.fn("conversations.send")(function* (
   content: typeof Content.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const { wake } = yield* Wakeup;
 
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      yield* ensureExists(conversationId);
-      const input = yield* addInput({ conversationId, data: { content } });
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* ensureExists(conversationId);
+        const input = yield* addInput({ conversationId, data: { content } });
 
-      return { id: input.id, createdAt: input.createdAt };
-    }),
-  );
+        return { id: input.id, createdAt: input.createdAt };
+      }),
+    )
+    .pipe(Effect.tap(() => wake));
 });
 
 /** Its events, then the inputs still waiting, as one consistent view. */

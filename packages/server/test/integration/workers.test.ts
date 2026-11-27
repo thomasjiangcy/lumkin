@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { type Environments, localIn, none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
@@ -15,7 +16,7 @@ import { inNewDataDirectory } from "./new-database.ts";
 const Lumkin = (url: string, environments: Layer.Layer<Environments, unknown>) =>
   Layer.merge(Server, Workers).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide([emulatedModel(url), environments]),
+    Layer.provide([emulatedModel(url), environments, inProcess]),
     Layer.provide(inNewDataDirectory(Layer.merge(Database, Outputs))),
   );
 

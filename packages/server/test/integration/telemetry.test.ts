@@ -8,6 +8,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Ref, Schema } from "effect";
 import { HttpClient, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 
+import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Server } from "#server.ts";
 import { Telemetry } from "#telemetry.ts";
@@ -98,7 +99,7 @@ describe("telemetry", { concurrent: false }, () => {
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide(Database),
+              Layer.provide([Database, inProcess]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),

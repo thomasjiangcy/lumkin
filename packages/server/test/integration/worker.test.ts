@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 import { type Claim, claimConversation, claimLasts } from "#conversation/claims.ts";
 import { appendEvent, readEvents, turnFinished } from "#conversation/events.ts";
 import { addInput } from "#conversation/inbox.ts";
+import { Wakeup, inProcess } from "#conversation/wakeup.ts";
 import { runIteration, work } from "#conversation/worker.ts";
 import { NewDatabase } from "./new-database.ts";
 
@@ -37,7 +38,7 @@ it.live("takes the input, runs a step and finishes the turn", () =>
     yield* runIteration(yield* claim, reply);
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, inProcess])),
 );
 
 it.live("adds an input that arrives during a step to the same turn", () =>
@@ -58,7 +59,7 @@ it.live("adds an input that arrives during a step to the same turn", () =>
       "model-responded",
       turnFinished,
     ]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, inProcess])),
 );
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
@@ -72,7 +73,7 @@ it.live("leaves the turn unfinished while there is more to do, or when a step fa
     const error = yield* Effect.flip(runIteration(claimed, () => Effect.fail("stopped")));
     expect(error).toBe("stopped");
     expect(yield* types).toEqual(["input"]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, inProcess])),
 );
 
 it.live("works on several conversations at a time", () =>
@@ -99,7 +100,32 @@ it.live("works on several conversations at a time", () =>
     yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide(NewDatabase)),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess])),
+);
+
+it.live("starts at once when woken, without waiting for its next look", () =>
+  Effect.gen(function* () {
+    const { wake, nextWake } = yield* Wakeup;
+    const waiting = yield* Deferred.make<void>();
+    const replied = yield* Deferred.make<void>();
+    const step = (claim: Claim) =>
+      Effect.tap(reply(claim), () => Deferred.succeed(replied, undefined));
+
+    // Tells the test when the worker has found nothing to do and is waiting.
+    const watched = Effect.map(nextWake, (wait) =>
+      Effect.andThen(Deferred.succeed(waiting, undefined), wait),
+    );
+    yield* Effect.forkScoped(
+      Effect.provideService(work(step), Wakeup, { wake, nextWake: watched }),
+    );
+    yield* Deferred.await(waiting);
+
+    // The clock never moves, so only the wake-up can start the step.
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* wake;
+
+    yield* Deferred.await(replied);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
 );
 
 it.live("releases the claim when it is stopped", () =>
@@ -114,7 +140,7 @@ it.live("releases the claim when it is stopped", () =>
     yield* Fiber.interrupt(worker);
 
     expect((yield* claim).conversationId).toBe(1);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, inProcess])),
 );
 
 it.live("keeps its claim during a long step", () =>
@@ -142,7 +168,7 @@ it.live("keeps its claim during a long step", () =>
     });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
 );
 
 it.live("stops a step whose claim is lost", () =>
@@ -169,7 +195,7 @@ it.live("stops a step whose claim is lost", () =>
     yield* Deferred.await(stopped);
     yield* appendEvent(other, responded);
     expect(yield* types).toEqual(["input", "model-responded"]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
 );
 
 it.live("retries a failed step once its claim expires", () =>
@@ -197,5 +223,5 @@ it.live("retries a failed step once its claim expires", () =>
       until: (all) => all.length === 3,
     });
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
 );
