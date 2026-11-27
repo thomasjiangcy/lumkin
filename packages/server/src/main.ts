@@ -4,6 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Config, Layer } from "effect";
 
+import { WatchInbox } from "#conversation/inbox.ts";
 import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
@@ -21,7 +22,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 });
 
 // Later layers are released last, so telemetry still records everything else closing.
-Layer.merge(Server.pipe(Layer.provide(HttpServer)), Workers).pipe(
+Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchInbox).pipe(
   // One Wakeup, shared by the server and the workers.
   Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess]),
   Layer.provide(Database),

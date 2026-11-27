@@ -1,4 +1,4 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Claim } from "./claims.ts";
@@ -87,3 +87,39 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
 
   return events;
 });
+
+/**
+ * How long the oldest input not yet taken has waited, in milliseconds, or 0 when none is waiting.
+ * It keeps rising when no worker takes inputs, whether they are stuck, busy or not running. An
+ * input sent during a step also waits for that step to finish.
+ */
+export const oldestWait = Metric.gauge("lumkin.inbox.oldest_wait_ms");
+
+const measureOldestWait = Effect.fnUntraced(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Schema.Struct({ createdAt: Schema.Int }),
+    execute: () => sql`select created_at as createdAt from inbox order by id limit 1`,
+  });
+  const oldest = yield* find(undefined);
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* Metric.update(
+    oldestWait,
+    Option.match(oldest, { onNone: () => 0, onSome: ({ createdAt }) => now - createdAt }),
+  );
+});
+
+/**
+ * Measures `oldestWait` every 5 seconds, apart from the workers. Sentry reads it every 10. Each
+ * look is a query, so it isn't traced.
+ */
+export const WatchInbox = Layer.effectDiscard(
+  measureOldestWait().pipe(
+    Effect.catchCause((cause) => Effect.logWarning("Could not measure the inbox", cause)),
+    Effect.repeat(Schedule.spaced(Duration.seconds(5))),
+    Effect.withTracerEnabled(false),
+    Effect.forkScoped,
+  ),
+);
