@@ -42,3 +42,12 @@ CREATE TABLE "claims" (
       conversation_id integer not null unique references conversations (id),
       expires_at integer not null
     ) strict;
+
+CREATE TABLE idempotency_keys (
+      key text primary key,
+      conversation_id integer not null references conversations (id),
+      inbox_id integer not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX idempotency_keys_by_conversation on idempotency_keys (conversation_id);
