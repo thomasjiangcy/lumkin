@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (2026-11-27)
+
+### Added
+
+- Add lumkin init, which prints a one-time link to set up the owner ([#22](https://github.com/thomasjiangcy/lumkin/pull/22))
+- Make the owner's passkey from the setup link ([#23](https://github.com/thomasjiangcy/lumkin/pull/23))
+- Sign in with the owner's passkey, and require it for the API ([#24](https://github.com/thomasjiangcy/lumkin/pull/24))
+
 ## 0.1.0 (2026-11-27)
 
 ### Added
