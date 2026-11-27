@@ -1,11 +1,17 @@
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Option, Tracer } from "effect";
+import { Duration, Effect, Layer, Metric, Option, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { claimConversation } from "#conversation/claims.ts";
 import { readEvents } from "#conversation/events.ts";
-import { addInput, takeInputs, waitingInputs } from "#conversation/inbox.ts";
+import {
+  addInput,
+  oldestWait,
+  takeInputs,
+  WatchInbox,
+  waitingInputs,
+} from "#conversation/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const claim = Effect.map(claimConversation(), Option.getOrThrow);
@@ -128,4 +134,29 @@ it.live("records on its span how long the oldest input waited", () =>
       "inbox.wait_ms": 400,
     });
   }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+);
+
+it.live("keeps measuring how long the oldest input has waited, while none is taken", () =>
+  Effect.gen(function* () {
+    const waited = Effect.map(Metric.value(oldestWait), ({ value }) => value);
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* TestClock.adjust(Duration.millis(300));
+    yield* addInput({ conversationId: 2, data: { content: [] } });
+
+    // Measures once at the start, then every 5 seconds.
+    yield* Layer.build(WatchInbox);
+    yield* TestClock.adjust(Duration.zero);
+    expect(yield* waited).toBe(300);
+    yield* TestClock.adjust(Duration.seconds(5));
+    expect(yield* waited).toBe(5300);
+
+    yield* takeInputs(yield* claim);
+    yield* takeInputs(yield* claim);
+    yield* TestClock.adjust(Duration.seconds(5));
+    expect(yield* waited).toBe(0);
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(Metric.MetricRegistry, new Map()),
+    Effect.provide([NewDatabase, TestClock.layer()]),
+  ),
 );
