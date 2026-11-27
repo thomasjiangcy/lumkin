@@ -6,6 +6,7 @@ import { HttpClient } from "effect/http";
 
 import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
+import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
 
 const TemporaryData = Effect.gen(function* () {
@@ -17,7 +18,7 @@ const TemporaryData = Effect.gen(function* () {
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provide([Database, inProcess]),
+  Layer.provide([Database, Files, inProcess]),
   Layer.provide(TemporaryData),
 );
 
@@ -45,7 +46,11 @@ it.live("reports that it is unavailable when the database is closed", () =>
       expect(response.status).toBe(503);
     }).pipe(
       Effect.provide(
-        Server.pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(inProcess)),
+        Server.pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provide([Files, inProcess]),
+          Layer.provide(TemporaryData),
+        ),
       ),
       Effect.provideContext(database),
     );

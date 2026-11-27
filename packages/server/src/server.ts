@@ -4,7 +4,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { readConversation, sendMessage, startWith } from "#conversation/conversations.ts";
-import { LumkinApi } from "./api.ts";
+import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
+import { LumkinApi, TooLarge } from "./api.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   LumkinApi,
@@ -28,13 +29,19 @@ const SystemHandlers = HttpApiBuilder.group(
 const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (handlers) =>
   handlers
     .handle("start", ({ headers, payload }) =>
-      Effect.orDie(startWith(payload.content, headers["idempotency-key"])),
+      fillInFiles(payload.content).pipe(
+        Effect.flatMap((content) => startWith(content, headers["idempotency-key"])),
+        Effect.catchTag("FileNotFound", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
+        Effect.orDie,
+      ),
     )
     .handle("send", ({ params, headers, payload }) =>
-      sendMessage(params.id, payload.content, headers["idempotency-key"]).pipe(
+      fillInFiles(payload.content).pipe(
+        Effect.flatMap((content) => sendMessage(params.id, content, headers["idempotency-key"])),
         Effect.catchTags({
           ConversationNotFound: () => Effect.fail(new HttpApiError.NotFound()),
           KeyUsedElsewhere: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
+          FileNotFound: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
         }),
         Effect.orDie,
       ),
@@ -54,8 +61,21 @@ const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (h
     ),
 );
 
+const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
+  // Raw, so that the body is read as it arrives rather than all at once.
+  handlers.handleRaw("upload", ({ request, headers }) =>
+    upload(request.stream, headers["content-type"]).pipe(
+      Effect.catch((error) =>
+        error instanceof UploadTooLarge
+          ? Effect.fail(new TooLarge({ maxBytes: error.maxBytes }))
+          : Effect.die(error),
+      ),
+    ),
+  ),
+);
+
 const Routes = HttpApiBuilder.layer(LumkinApi).pipe(
-  Layer.provide([SystemHandlers, ConversationHandlers]),
+  Layer.provide([SystemHandlers, ConversationHandlers, FileHandlers]),
 );
 
 export const Server = HttpRouter.serve(Routes);

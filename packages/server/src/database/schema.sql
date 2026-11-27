@@ -51,3 +51,10 @@ CREATE TABLE idempotency_keys (
     ) strict;
 
 CREATE INDEX idempotency_keys_by_conversation on idempotency_keys (conversation_id);
+
+CREATE TABLE files (
+      hash text primary key,
+      media_type text not null,
+      size integer not null,
+      created_at integer not null
+    ) strict;

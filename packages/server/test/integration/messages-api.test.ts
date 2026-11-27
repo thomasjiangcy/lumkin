@@ -6,12 +6,14 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { claimConversation } from "#conversation/claims.ts";
 import { takeInputs } from "#conversation/inbox.ts";
 import { inProcess } from "#conversation/wakeup.ts";
+import { Database } from "#database/database.ts";
+import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
-import { NewDatabase } from "./new-database.ts";
+import { inNewDataDirectory } from "./new-database.ts";
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(Layer.merge(NewDatabase, inProcess)),
+  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
 );
 
 const post = (url: string, body: unknown, idempotencyKey?: string) =>
@@ -101,14 +103,17 @@ it.live("adds a message sent again with the same idempotency key only once", () 
   }).pipe(Effect.provide(TestServer)),
 );
 
-it.live("refuses a conversation that doesn't exist, and a message with no text", () =>
-  Effect.gen(function* () {
-    expect((yield* post("/conversations/9/messages", message("Hello."))).status).toBe(404);
-    expect((yield* read(9)).status).toBe(404);
-    expect((yield* post("/conversations/1/messages", { content: [] })).status).toBe(400);
-    expect((yield* post("/conversations", message("Hi."), "")).status).toBe(400);
-    expect((yield* post("/conversations", { content: [{ type: "file", hash: "x" }] })).status).toBe(
-      400,
-    );
-  }).pipe(Effect.provide(TestServer)),
+it.live(
+  "refuses a conversation that doesn't exist, and a message with no text or an unknown file",
+  () =>
+    Effect.gen(function* () {
+      expect((yield* post("/conversations/9/messages", message("Hello."))).status).toBe(404);
+      expect((yield* read(9)).status).toBe(404);
+      expect((yield* post("/conversations/1/messages", { content: [] })).status).toBe(400);
+      expect((yield* post("/conversations", message("Hi."), "")).status).toBe(400);
+      // A file has to be uploaded before a message can refer to it.
+      expect(
+        (yield* post("/conversations", { content: [{ type: "file", hash: "x" }] })).status,
+      ).toBe(422);
+    }).pipe(Effect.provide(TestServer)),
 );

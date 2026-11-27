@@ -7,6 +7,7 @@ import { Config, Layer } from "effect";
 import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
+import { Files } from "#files/local.ts";
 import { ModelFromConfig } from "#model/model.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
@@ -22,7 +23,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 // Later layers are released last, so telemetry still records everything else closing.
 Layer.merge(Server.pipe(Layer.provide(HttpServer)), Workers).pipe(
   // One Wakeup, shared by the server and the workers.
-  Layer.provide([ModelFromConfig, Outputs, EnvironmentsFromConfig, inProcess]),
+  Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess]),
   Layer.provide(Database),
   Layer.provide(Telemetry),
   Layer.launch,

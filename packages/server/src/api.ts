@@ -9,6 +9,7 @@ import {
 
 import { Content, PlainEvent, Text } from "#conversation/events.ts";
 import { IdempotencyKey } from "#conversation/idempotency-keys.ts";
+import { Upload } from "#files/uploads.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -21,9 +22,16 @@ const SystemGroup = HttpApiGroup.make("system").add(
   }),
 );
 
-/** What someone writes. Only text for now. */
+/** An uploaded file, by the hash `upload` returned. The server fills in the rest. */
+const FileReference = Schema.Struct({
+  type: Schema.Literal("file"),
+  hash: Schema.String,
+  name: Schema.optionalKey(Schema.String),
+});
+
+/** What someone writes, and the files they attach. */
 const Message = Schema.Struct({
-  content: Schema.Array(Text).check(Schema.isMinLength(1)),
+  content: Schema.Array(Schema.Union([Text, FileReference])).check(Schema.isMinLength(1)),
 });
 
 const conversation = { id: Schema.NumberFromString.check(Schema.isInt()) };
@@ -44,6 +52,8 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
       success: Schema.Struct({ conversationId: Schema.Int, ...Received.fields }).pipe(
         HttpApiSchema.status(201),
       ),
+      // UnprocessableEntity: a file that hasn't been uploaded.
+      error: HttpApiError.UnprocessableEntity,
     }),
   )
   .add(
@@ -53,7 +63,8 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
       payload: Message,
       // Saved, but not yet taken into the conversation.
       success: Received.pipe(HttpApiSchema.status(202)),
-      // UnprocessableEntity: the idempotency key was used for a message to another conversation.
+      // UnprocessableEntity: a file that hasn't been uploaded, or an idempotency key used for a
+      // message to another conversation.
       error: [HttpApiError.NotFound, HttpApiError.UnprocessableEntity],
     }),
   )
@@ -65,4 +76,22 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
     }),
   );
 
-export const LumkinApi = HttpApi.make("lumkin").add(SystemGroup).add(ConversationsGroup);
+export class TooLarge extends Schema.TaggedError<TooLarge>()(
+  "TooLarge",
+  { maxBytes: Schema.Int },
+  { httpApiStatus: 413 },
+) {}
+
+const FilesGroup = HttpApiGroup.make("files").add(
+  // The body is the file, of the media type in its Content-Type.
+  HttpApiEndpoint.post("upload", "/files", {
+    headers: { "content-type": Schema.String },
+    success: Upload.pipe(HttpApiSchema.status(201)),
+    error: TooLarge,
+  }),
+);
+
+export const LumkinApi = HttpApi.make("lumkin")
+  .add(SystemGroup)
+  .add(ConversationsGroup)
+  .add(FilesGroup);
