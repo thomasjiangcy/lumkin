@@ -22,7 +22,9 @@ It listens on `127.0.0.1:4000`. Then, with the same settings, print a link to ma
 LUMKIN_DATA_DIR=/srv/lumkin LUMKIN_URL=https://lumkin.example.com ./lumkin init
 ```
 
-Whoever opens the link first becomes Lumkin's owner, and after that `init` makes no more links. Nothing checks the passkey yet, so anything that can reach the port can use Lumkin. Keep it on `127.0.0.1`, or behind something that checks who is asking.
+Whoever opens the link first becomes Lumkin's owner and is signed in, and after that `init` makes no more links. To sign in on another visit, open `/sign-in` and use the passkey.
+
+Everything except `/health`, setting up and signing in needs a browser signed in as the owner. A session lasts 30 days, and `POST /sign-out` ends it. Requests that change things must also come from Lumkin's own pages, which browsers show with the `Origin` header. Serve it over HTTPS at `LUMKIN_URL`, for example behind a proxy, since passkeys and the session cookie need it. Only `http://localhost` works without HTTPS.
 
 ### Commands
 
@@ -59,13 +61,13 @@ Until models and keys can be set up while Lumkin runs, these stand in for that:
 
 Everything is in `LUMKIN_DATA_DIR`:
 
-| Path         | What it holds                                                    |
-| ------------ | ---------------------------------------------------------------- |
-| `lumkin.db`  | Conversations, their events and messages waiting to be taken     |
-| `files/`     | Uploaded files, each kept once under the SHA-256 of its contents |
-| `outputs/`   | Tool results too long to give the model whole                    |
-| `backups/`   | A copy of the database from before each migration                |
-| `workspace/` | Where conversations act, with `LUMKIN_ENVIRONMENT=local`         |
+| Path         | What it holds                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `lumkin.db`  | Conversations, their events and messages waiting to be taken. The owner's passkeys and sessions |
+| `files/`     | Uploaded files, each kept once under the SHA-256 of its contents                                |
+| `outputs/`   | Tool results too long to give the model whole                                                   |
+| `backups/`   | A copy of the database from before each migration                                               |
+| `workspace/` | Where conversations act, with `LUMKIN_ENVIRONMENT=local`                                        |
 
 ### Checking and stopping it
 

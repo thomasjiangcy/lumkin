@@ -4,13 +4,22 @@ import {
   HttpApiEndpoint,
   HttpApiError,
   HttpApiGroup,
+  HttpApiMiddleware,
   HttpApiSchema,
 } from "effect/http-api";
 
 import { Content, PlainEvent, Text } from "#conversation/events.ts";
 import { IdempotencyKey } from "#conversation/idempotency-keys.ts";
 import { Upload } from "#files/uploads.ts";
+import { SessionCookie } from "#login/sessions.ts";
 import { RegistrationResponse } from "#login/setup.ts";
+import { AuthenticationResponse } from "#login/sign-in.ts";
+
+/** Only a browser signed in as the owner may use what this is on. */
+export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
+  security: { session: SessionCookie },
+  error: HttpApiError.Unauthorized,
+}) {}
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -75,7 +84,9 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
       success: Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) }),
       error: HttpApiError.NotFound,
     }),
-  );
+  )
+  // On the endpoints added before it.
+  .middleware(SignedIn);
 
 export class TooLarge extends Schema.TaggedError<TooLarge>()(
   "TooLarge",
@@ -83,14 +94,17 @@ export class TooLarge extends Schema.TaggedError<TooLarge>()(
   { httpApiStatus: 413 },
 ) {}
 
-const FilesGroup = HttpApiGroup.make("files").add(
-  // The body is the file, of the media type in its Content-Type.
-  HttpApiEndpoint.post("upload", "/files", {
-    headers: { "content-type": Schema.String },
-    success: Upload.pipe(HttpApiSchema.status(201)),
-    error: TooLarge,
-  }),
-);
+const FilesGroup = HttpApiGroup.make("files")
+  .add(
+    // The body is the file, of the media type in its Content-Type.
+    HttpApiEndpoint.post("upload", "/files", {
+      headers: { "content-type": Schema.String },
+      success: Upload.pipe(HttpApiSchema.status(201)),
+      error: TooLarge,
+    }),
+  )
+  // On the endpoints added before it.
+  .middleware(SignedIn);
 
 /** The token from the link `lumkin init` printed. */
 const token = { token: Schema.String };
@@ -108,13 +122,30 @@ const SetupGroup = HttpApiGroup.make("setup")
   .add(
     HttpApiEndpoint.post("register", "/setup", {
       payload: Schema.Struct({ ...token, response: RegistrationResponse }),
-      // BadRequest: the passkey couldn't be verified.
+      // BadRequest: the passkey couldn't be verified. Signs in when it works.
       error: [HttpApiError.Forbidden, HttpApiError.BadRequest],
     }),
   );
 
+const SignInGroup = HttpApiGroup.make("signIn")
+  .add(
+    HttpApiEndpoint.post("options", "/sign-in/options", {
+      // What `PublicKeyCredential.parseRequestOptionsFromJSON` takes.
+      success: Schema.Unknown,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("signIn", "/sign-in", {
+      payload: Schema.Struct({ response: AuthenticationResponse }),
+      // BadRequest: the passkey couldn't be verified.
+      error: HttpApiError.BadRequest,
+    }),
+  )
+  .add(HttpApiEndpoint.post("signOut", "/sign-out"));
+
 export const LumkinApi = HttpApi.make("lumkin")
   .add(SystemGroup)
   .add(SetupGroup)
+  .add(SignInGroup)
   .add(ConversationsGroup)
   .add(FilesGroup);

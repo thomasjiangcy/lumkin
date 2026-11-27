@@ -11,12 +11,17 @@ import { FileStore } from "#files/store.ts";
 import { Files } from "#files/local.ts";
 import { MaxUploadBytes } from "#files/uploads.ts";
 import { Server } from "#server.ts";
+import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
-const TestServer = Server.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
-  Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
+const TestServer = SignedInAsOwner.pipe(
+  Layer.provideMerge(
+    Server.pipe(
+      Layer.provideMerge(NodeHttpServer.layerTest),
+      Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+      Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
+    ),
+  ),
 );
 
 const encode = (text: string) => new TextEncoder().encode(text);

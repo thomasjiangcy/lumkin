@@ -1,22 +1,51 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, FileSystem, Schedule, Schema } from "effect";
+import type { Page } from "playwright-core";
 
 import { startEmulator } from "../integration/emulator.ts";
+import { newPage } from "./browser.ts";
 import { run, serve } from "./lumkin.ts";
 
 const Events = Schema.Struct({ events: Schema.Array(Schema.Struct({ type: Schema.String })) });
 
-const request = (url: string, init?: RequestInit) =>
+/** Calls the API from `page`, as Lumkin's own pages do. */
+const call = (page: Page, method: string, path: string, body?: unknown) =>
+  Effect.promise(() =>
+    page.evaluate(
+      async ([method, path, body]) => {
+        const response = await fetch(path, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: body === undefined ? null : JSON.stringify(body),
+        });
+        const json: unknown = response.headers.get("content-type")?.includes("json")
+          ? await response.json()
+          : null;
+
+        return { status: response.status, body: json };
+      },
+      [method, path, body] as const,
+    ),
+  );
+
+/** Opens `url` and clicks `button`, then gives what the page says once it has heard back. */
+const click = (page: Page, url: string, button: string) =>
   Effect.promise(async () => {
-    const response = await fetch(url, init);
+    // From the setup page itself, a link that differs only after # wouldn't load it again.
+    await page.goto("about:blank");
+    await page.goto(url);
 
-    const body: unknown = await response.json();
+    const status = page.getByRole("status");
+    const before = await status.textContent();
 
-    return { status: response.status, body };
+    await page.getByRole("button", { name: button }).click();
+    await status.filter({ hasNotText: before ?? "" }).waitFor();
+
+    return status.textContent();
   });
 
-it.live("answers a message, runs a tool in its workspace, and exits with 0 when stopped", () =>
+it.live("sets up its owner, who signs in and has a message answered, and exits with 0", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
@@ -28,31 +57,64 @@ it.live("answers a message, runs a tool in its workspace, and exits with 0 when 
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ]);
-    const lumkin = yield* serve({
+    const lumkin = serve({
       LUMKIN_DATA_DIR: directory,
       LUMKIN_ENVIRONMENT: "local",
       LUMKIN_MODEL: "openai/gpt-x",
       OPENAI_BASE_URL: `${emulator.url}/v1`,
     });
+    // Starting each takes a while, so they start at once.
+    const [{ url, stop }, page] = yield* Effect.all([lumkin, newPage], {
+      concurrency: "unbounded",
+    });
 
-    expect(yield* request(`${lumkin.url}/health`)).toEqual({ status: 200, body: { status: "ok" } });
+    // Anyone can check its health, but nothing else without signing in.
+    const health = yield* Effect.promise(() => fetch(`${url}/health`));
+    const events = yield* Effect.promise(() => fetch(`${url}/conversations/1/events`));
+    expect([health.status, events.status]).toEqual([200, 401]);
 
-    const started = yield* request(`${lumkin.url}/conversations`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: [{ type: "text", text: "Write a note." }] }),
+    // Setting up signs the owner in, and the link works once.
+    const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
+    const link = init.stdout.trim();
+
+    expect(yield* click(page, link, "Create a passkey")).toBe(
+      "Done. You're Lumkin's owner, and signed in.",
+    );
+    // The token is out of the address bar and history.
+    expect(page.url()).toBe(`${url}/setup`);
+    expect(yield* Effect.promise(() => page.context().cookies())).toEqual([
+      expect.objectContaining({
+        name: "__Host-lumkin_session",
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "Lax",
+      }),
+    ]);
+    expect(yield* click(page, link, "Create a passkey")).toBe(
+      "This link doesn't work. It may have expired or been used. Run lumkin init for a new one.",
+    );
+
+    // Signing out and in again.
+    expect((yield* call(page, "POST", "/sign-out")).status).toBe(204);
+    expect((yield* call(page, "GET", "/conversations/1/events")).status).toBe(401);
+    expect(yield* click(page, `${url}/sign-in`, "Sign in")).toBe("Signed in.");
+
+    // A message is answered, using a tool in the workspace.
+    const started = yield* call(page, "POST", "/conversations", {
+      content: [{ type: "text", text: "Write a note." }],
     });
     const { conversationId } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ conversationId: Schema.Int }),
     )(started.body);
-    const { events } = yield* request(`${lumkin.url}/conversations/${conversationId}/events`).pipe(
+    const answered = yield* call(page, "GET", `/conversations/${conversationId}/events`).pipe(
       Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),
       Effect.filterOrFail(({ events }) => events.at(-1)?.type === "turn-finished"),
       Effect.retry(Schedule.spaced(Duration.millis(100))),
       Effect.timeout(Duration.seconds(20)),
     );
 
-    expect(events.map(({ type }) => type)).toEqual([
+    expect(answered.events.map(({ type }) => type)).toEqual([
       "input",
       "model-responded",
       "tool-started",
@@ -61,7 +123,7 @@ it.live("answers a message, runs a tool in its workspace, and exits with 0 when 
       "turn-finished",
     ]);
     expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
-    expect((yield* lumkin.stop).code).toBe(0);
+    expect((yield* stop).code).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

@@ -3,6 +3,9 @@ import { Clock, Context, Duration, Effect, Layer, Ref } from "effect";
 /** How long a browser has to answer a challenge. */
 export const challengeLasts = Duration.minutes(5);
 
+// Anyone can ask to sign in, so past this the oldest are forgotten, to keep memory bounded.
+const mostKept = 1000;
+
 /**
  * The random values a browser's passkey signs, so that an old answer can't be sent again. Kept in
  * memory, since there is one process, so after a restart the browser starts over.
@@ -29,7 +32,7 @@ export const inMemory = Layer.effect(
             kept,
             (previous) =>
               new Map([
-                ...[...previous].filter(([, expiresAt]) => expiresAt > now),
+                ...[...previous].filter(([, expiresAt]) => expiresAt > now).slice(1 - mostKept),
                 [challenge, now + Duration.toMillis(challengeLasts)],
               ]),
           ),

@@ -18,6 +18,7 @@ import { inProcess } from "#conversation/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
+import { newSession } from "#login/sessions.ts";
 import { Server } from "#server.ts";
 import { Telemetry } from "#telemetry.ts";
 
@@ -132,19 +133,22 @@ describe("telemetry", { concurrent: false }, () => {
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 
-  it.live("never sends a setup link's token", () =>
+  it.live("never sends a setup link's token or a session's", () =>
     Effect.gen(function* () {
       const envelopes = yield* collect;
-      const post = (url: string, body: unknown) =>
+      const post = (url: string, body: unknown, cookie = "") =>
         HttpClientRequest.post(url).pipe(
+          HttpClientRequest.setHeaders({ origin: "http://localhost", cookie }),
           HttpClientRequest.bodyJsonUnsafe(body),
           HttpClient.execute,
         );
 
-      const token = yield* HttpServer.addressFormattedWith((endpoint) =>
+      const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
           const token = new URL(link).hash.slice(1);
+          const session = yield* newSession();
+          const cookie = `__Host-lumkin_session=${session}`;
           const response = {
             id: "a",
             rawId: "a",
@@ -158,8 +162,12 @@ describe("telemetry", { concurrent: false }, () => {
           yield* post("/setup/options", { token: `${token}x` });
           yield* post("/setup", { token, response });
           yield* post("/setup", { token, response: { ...response, response: {} } });
+          // Signed in, then signed out, and refused after.
+          yield* post("/conversations", { content: [{ type: "text", text: "Hi." }] }, cookie);
+          yield* post("/sign-out", {}, cookie);
+          yield* post("/conversations", { content: [{ type: "text", text: "Hi." }] }, cookie);
 
-          return token;
+          return [token, session];
         }).pipe(
           Effect.provide(
             Server.pipe(
@@ -174,11 +182,16 @@ describe("telemetry", { concurrent: false }, () => {
       );
 
       const received = yield* Ref.get(envelopes);
-      const spans = yield* itemsOfType("span", received);
+      const spans = (yield* itemsOfType("span", received)).map(({ name }) => name);
 
-      expect(spans.map(({ name }) => name)).toContain("login.registrationOptions");
-      expect(spans.map(({ name }) => name)).toContain("login.register");
-      expect(received.join("\n")).not.toContain(token);
+      expect(spans).toEqual(
+        expect.arrayContaining(["login.registrationOptions", "login.register", "login.isSession"]),
+      );
+      expect(spans).toContain("login.endSession");
+
+      for (const token of tokens) {
+        expect(received.join("\n")).not.toContain(token);
+      }
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 

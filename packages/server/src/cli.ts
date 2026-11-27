@@ -19,7 +19,7 @@ import { version } from "./version.ts";
 import { Workers } from "./workers.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
-  // There is no login yet, so by default only this machine can reach the server.
+  // It's meant to sit behind a proxy that serves HTTPS, so by default only this machine reaches it.
   host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
 });
