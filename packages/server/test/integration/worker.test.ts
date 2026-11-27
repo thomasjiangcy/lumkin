@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Deferred, Duration, Effect, Fiber, Option, Queue } from "effect";
+import { Deferred, Duration, Effect, Fiber, Metric, Option, Queue, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -7,7 +7,7 @@ import { type Claim, claimConversation, claimLasts } from "#conversation/claims.
 import { appendEvent, readEvents, turnFinished } from "#conversation/events.ts";
 import { addInput } from "#conversation/inbox.ts";
 import { Wakeup, inProcess } from "#conversation/wakeup.ts";
-import { runIteration, work } from "#conversation/worker.ts";
+import { looks, runIteration, work } from "#conversation/worker.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {
@@ -126,6 +126,56 @@ it.live("starts at once when woken, without waiting for its next look", () =>
 
     yield* Deferred.await(replied);
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
+);
+
+it.live("counts its looks, and traces only those that found work", () =>
+  Effect.gen(function* () {
+    const spans: Array<string> = [];
+    const tracer = Tracer.make({
+      span: (options) => {
+        spans.push(options.name);
+
+        return new Tracer.NativeSpan(options);
+      },
+    });
+    const { wake, nextWake } = yield* Wakeup;
+    const waiting = yield* Queue.unbounded<void>();
+    const watched = Effect.map(nextWake, (wait) =>
+      Effect.andThen(Queue.offer(waiting, undefined), wait),
+    );
+    yield* Effect.forkScoped(
+      work(reply).pipe(
+        Effect.provideService(Wakeup, { wake, nextWake: watched }),
+        Effect.withTracer(tracer),
+      ),
+    );
+
+    yield* Queue.take(waiting);
+    yield* TestClock.adjust(Duration.seconds(1));
+    yield* Queue.take(waiting);
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* wake;
+    yield* Queue.take(waiting);
+
+    const count = (trigger: string, found: boolean) =>
+      Effect.map(
+        Metric.value(Metric.withAttributes(looks, { trigger, found: String(found) })),
+        ({ count }) => count,
+      );
+    // The first look, and the one after the step, find nothing.
+    expect({
+      again: yield* count("again", false),
+      timer: yield* count("timer", false),
+      wake: yield* count("wake", true),
+    }).toEqual({ again: 2, timer: 1, wake: 1 });
+    expect(spans).toContain("worker.work");
+    expect(spans).not.toContain("claims.claim");
+    expect(spans).not.toContain("claims.release");
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(Metric.MetricRegistry, new Map()),
+    Effect.provide([NewDatabase, inProcess, TestClock.layer()]),
+  ),
 );
 
 it.live("releases the claim when it is stopped", () =>

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { Duration, Effect, Option, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
 import { claimConversation } from "#conversation/claims.ts";
 import { readEvents } from "#conversation/events.ts";
@@ -101,4 +102,30 @@ it.live("moves each input once when several fibers add and take", () =>
     expect(inboxIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
     expect(yield* waitingInputs(1)).toEqual([]);
   }).pipe(Effect.provide(NewDatabase)),
+);
+
+it.live("records on its span how long the oldest input waited", () =>
+  Effect.gen(function* () {
+    const spans: Array<Tracer.NativeSpan> = [];
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        spans.push(span);
+
+        return span;
+      },
+    });
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* TestClock.adjust(Duration.millis(300));
+    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* TestClock.adjust(Duration.millis(100));
+
+    yield* Effect.withTracer(takeInputs(yield* claim), tracer);
+
+    const taken = spans.find(({ name }) => name === "inbox.take");
+    expect(Object.fromEntries(taken?.attributes ?? [])).toMatchObject({
+      "inbox.inputs": 2,
+      "inbox.wait_ms": 400,
+    });
+  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
 );
