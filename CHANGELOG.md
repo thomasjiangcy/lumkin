@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.1.0 (2026-11-27)
+
+### Added
+
+- Add the server with a health endpoint
+- Manage the sqlite database with the server
+- Export logs, metrics and traces
+- Send telemetry to sentry
+- Migrate the database on startup
+- Add the event log
+- Add the inbox
+- Claim conversations
+- Refuse events from a worker that lost its claim
+- Run one iteration of a turn
+- Run workers in a loop
+- Define the event types
+- Build the prompt from the log
+- Call the model and record its reply
+- Add the local environment
+- Run the tools the model calls ([#1](https://github.com/thomasjiangcy/lumkin/pull/1))
+- Add file and shell tools, and keep long results for reading in pieces ([#2](https://github.com/thomasjiangcy/lumkin/pull/2))
+- Add a conversations table ([#3](https://github.com/thomasjiangcy/lumkin/pull/3))
+- Add an API to start conversations, send messages and read them ([#4](https://github.com/thomasjiangcy/lumkin/pull/4))
+- Start workers that answer messages ([#5](https://github.com/thomasjiangcy/lumkin/pull/5))
+- Wake idle workers when a message arrives ([#6](https://github.com/thomasjiangcy/lumkin/pull/6))
+- Accept an idempotency key when sending a message ([#7](https://github.com/thomasjiangcy/lumkin/pull/7))
+- Keep file contents once, under their hash ([#8](https://github.com/thomasjiangcy/lumkin/pull/8))
+- Upload files and attach them to messages ([#9](https://github.com/thomasjiangcy/lumkin/pull/9))
+- Count workers' looks at the inbox and trace only real work ([#12](https://github.com/thomasjiangcy/lumkin/pull/12))
+- Measure how long the oldest message has waited in the inbox ([#13](https://github.com/thomasjiangcy/lumkin/pull/13))
+- Choose the host to listen on and where model requests go ([#14](https://github.com/thomasjiangcy/lumkin/pull/14))
+- Build Lumkin as a single executable ([#15](https://github.com/thomasjiangcy/lumkin/pull/15))
+- Release signed tags as Linux executables ([#16](https://github.com/thomasjiangcy/lumkin/pull/16))
+
+### Fixed
+
+- Undo every pending migration when one fails
