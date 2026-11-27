@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Duration, Effect, type Layer, Stream } from "effect";
+import { Duration, Effect, Fiber, type Layer, Schedule, Stream } from "effect";
+import { TestClock } from "effect/testing";
 
 import { Environment, readAll, run, writeAll } from "#environment/environment.ts";
 
@@ -89,8 +90,10 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
     it.live("passes output on while the command runs", () =>
       Effect.gen(function* () {
         const env = yield* Environment;
+        // Taking the first output stops the command. Starting no process after it means none can
+        // miss the stop and be left to be killed 2 s later.
         const [first] = yield* env
-          .exec("echo first; sleep 30", { timeout })
+          .exec("echo first; exec sleep 30", { timeout })
           .pipe(Stream.take(1), Stream.runCollect);
 
         expect(first?.type === "stdout" && decode(first.bytes)).toBe("first\n");
@@ -99,11 +102,20 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
 
     it.live("stops a command at its timeout, along with what it started", () =>
       Effect.gen(function* () {
-        const result = yield* run("echo started; sleep 30 & echo $! > child; wait", {
-          timeout: Duration.millis(500),
-        });
+        const running = yield* Effect.forkChild(
+          run("echo started; sleep 30 & echo $! > child; wait", { timeout }),
+        );
 
-        expect(result).toEqual({
+        // Once the command has written its child's id, it has started, and so has its timer.
+        yield* TestClock.withLive(
+          readAll("child", { maxBytes: 100 }).pipe(
+            Effect.filterOrFail((pid) => decode(pid).endsWith("\n")),
+            Effect.retry(Schedule.spaced(Duration.millis(10))),
+          ),
+        );
+        yield* TestClock.adjust(timeout);
+
+        expect(yield* Fiber.join(running)).toEqual({
           exitCode: undefined,
           stdout: "started\n",
           stderr: "",
@@ -111,6 +123,6 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
           timedOut: true,
         });
         expect((yield* run("kill -0 $(cat child)", { timeout })).exitCode).not.toBe(0);
-      }).pipe(Effect.provide(make)),
+      }).pipe(Effect.provide([make, TestClock.layer()])),
     );
   });
