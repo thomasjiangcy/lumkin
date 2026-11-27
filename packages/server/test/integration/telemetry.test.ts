@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { gunzipSync } from "node:zlib";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -57,7 +58,11 @@ const collect = Effect.gen(function* () {
   yield* HttpServer.serveEffect(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const body = yield* request.text;
+      const bytes = new Uint8Array(yield* request.arrayBuffer);
+      // Sentry compresses larger envelopes.
+      const body = new TextDecoder().decode(
+        request.headers["content-encoding"] === "gzip" ? gunzipSync(bytes) : bytes,
+      );
 
       yield* Ref.update(envelopes, (previous) => [...previous, body]);
 

@@ -1,21 +1,11 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
+import { Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { claimConversation } from "#conversation/claims.ts";
 import { readEvents } from "#conversation/events.ts";
 import { addInput, takeInputs, waitingInputs } from "#conversation/inbox.ts";
-import { Database } from "#database/database.ts";
-
-const NewDatabase = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped();
-
-  return Database.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
-}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+import { NewDatabase } from "./new-database.ts";
 
 const claim = Effect.map(claimConversation(), Option.getOrThrow);
 

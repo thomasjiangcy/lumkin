@@ -1,21 +1,12 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
+import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 
+import { startConversation } from "#conversation/conversations.ts";
 import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
 import { appendEvent, turnFinished } from "#conversation/events.ts";
 import { addInput, takeInputs } from "#conversation/inbox.ts";
-import { Database } from "#database/database.ts";
-
-const NewDatabase = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped();
-
-  return Database.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
-}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+import { NewDatabase } from "./new-database.ts";
 
 const responded = {
   type: "model-responded",
@@ -75,6 +66,7 @@ it.live("lets only one worker claim a conversation, without blocking others", ()
 
 it.live("claims the conversation that was active longest ago", () =>
   Effect.gen(function* () {
+    yield* startConversation();
     const claims = yield* Effect.forEach([1, 2, 3], (conversationId) =>
       Effect.gen(function* () {
         yield* addInput({ conversationId, data: { content: [] } });

@@ -1,17 +1,5 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import {
-  ConfigProvider,
-  DateTime,
-  Deferred,
-  Duration,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Ref,
-  Schema,
-} from "effect";
+import { DateTime, Deferred, Duration, Effect, Layer, Option, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
 import { claimConversation, releaseClaim } from "#conversation/claims.ts";
@@ -26,15 +14,9 @@ import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
+import { inNewDataDirectory } from "./new-database.ts";
 
-const NewData = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const directory = yield* fs.makeTempDirectoryScoped();
-
-  return Layer.merge(Database, Outputs).pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
-}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+const NewData = inNewDataDirectory(Layer.merge(Database, Outputs));
 
 const say = (text: string) =>
   addInput({ conversationId: 1, data: { content: [{ type: "text", text }] } });
