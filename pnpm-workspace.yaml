@@ -4,6 +4,8 @@ packages:
 minimumReleaseAge: 0
 
 allowBuilds:
+  # Its install script only checks its binary, which arrives as a platform package anyway.
+  esbuild: false
   lefthook: true
 
 # Only the Redis module needs this peer, and Lumkin does not use it.

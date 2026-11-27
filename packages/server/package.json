@@ -7,8 +7,8 @@
     "#*": "./src/*"
   },
   "scripts": {
-    "dev": "node --watch src/main.ts",
-    "start": "node src/main.ts"
+    "dev": "node --watch src/main.ts serve",
+    "start": "node src/main.ts serve"
   },
   "dependencies": {
     "@effect/ai-openai": "4.1.5",
