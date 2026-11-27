@@ -1,32 +1,18 @@
-import { createServer } from "node:http";
-
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import { Config, Layer } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Cause, Effect, Exit, Runtime } from "effect";
+import { Command } from "effect/cli";
 
-import { WatchInbox } from "#conversation/inbox.ts";
-import { inProcess } from "#conversation/wakeup.ts";
-import { Database } from "#database/database.ts";
-import { EnvironmentsFromConfig } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
-import { ModelFromConfig } from "#model/model.ts";
-import { Outputs } from "#tools/outputs/local.ts";
-import { Server } from "./server.ts";
-import { Telemetry } from "./telemetry.ts";
-import { Workers } from "./workers.ts";
+import { cli } from "./cli.ts";
+import { version } from "./version.ts";
 
-const HttpServer = NodeHttpServer.layerConfig(createServer, {
-  // There is no login yet, so by default only this machine can reach the server.
-  host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
-  port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
-});
+// Being stopped is how a server ends, so it exits with 0, not the 130 kept for interruptions.
+const teardown: Runtime.Teardown = (exit, onExit) =>
+  Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)
+    ? Runtime.defaultTeardown(exit, onExit)
+    : onExit(0);
 
-// Later layers are released last, so telemetry still records everything else closing.
-Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchInbox).pipe(
-  // One Wakeup, shared by the server and the workers.
-  Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess]),
-  Layer.provide(Database),
-  Layer.provide(Telemetry),
-  Layer.launch,
-  NodeRuntime.runMain,
+Command.run(cli, { version }).pipe(
+  Effect.provide(NodeServices.layer),
+  NodeRuntime.runMain({ teardown }),
 );
