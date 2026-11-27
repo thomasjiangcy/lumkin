@@ -4,7 +4,13 @@ A long-running personal assistant that you host yourself. It has an HTTP API and
 
 ## Running it
 
-Lumkin is one executable with nothing else to install. Set where it keeps its data, and start it:
+Lumkin is one executable with nothing else to install. Each release has one for Linux on x64 and on arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin
+```
+
+Set where it keeps its data, and start it:
 
 ```bash
 LUMKIN_DATA_DIR=/srv/lumkin ./lumkin serve
@@ -72,6 +78,22 @@ pnpm build
 ```
 
 This makes `dist/lumkin` for the platform you build on. It is the same Node that runs the tests, with Lumkin bundled into it, so dependencies can't include native add-ons.
+
+## Releasing
+
+Add the release to `CHANGELOG.md`, written by [git-cliff](https://git-cliff.org) from the commit titles on `main`, and merge it:
+
+```bash
+git cliff --tag v0.1.0 -o CHANGELOG.md
+```
+
+Then tag that commit on `main` with a signed tag, and push it:
+
+```bash
+git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0
+```
+
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it publishes the release with the executables, their checksums and the tag's part of the changelog.
 
 ## Working on it
 
