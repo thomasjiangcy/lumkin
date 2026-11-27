@@ -64,3 +64,11 @@ CREATE TABLE passkey_links (
       expires_at integer not null,
       created_at integer not null
     ) strict;
+
+CREATE TABLE passkeys (
+      credential_id text primary key,
+      public_key blob not null,
+      counter integer not null,
+      transports text not null,
+      created_at integer not null
+    ) strict;

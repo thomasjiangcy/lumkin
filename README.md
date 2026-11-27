@@ -10,13 +10,19 @@ Lumkin is one executable with nothing else to install. Each release has one for 
 sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin
 ```
 
-Set where it keeps its data, and start it:
+Set where it keeps its data and the address you'll open it at, and start it:
 
 ```bash
-LUMKIN_DATA_DIR=/srv/lumkin ./lumkin serve
+LUMKIN_DATA_DIR=/srv/lumkin LUMKIN_URL=https://lumkin.example.com ./lumkin serve
 ```
 
-It listens on `127.0.0.1:4000`. There is no login yet, so anything that can reach the port can use it. Keep it on `127.0.0.1`, or behind something that checks who is asking.
+It listens on `127.0.0.1:4000`. Then, with the same settings, print a link to make your passkey, and open it within 15 minutes:
+
+```bash
+LUMKIN_DATA_DIR=/srv/lumkin LUMKIN_URL=https://lumkin.example.com ./lumkin init
+```
+
+Whoever opens the link first becomes Lumkin's owner, and after that `init` makes no more links. Nothing checks the passkey yet, so anything that can reach the port can use Lumkin. Keep it on `127.0.0.1`, or behind something that checks who is asking.
 
 ### Commands
 
@@ -37,7 +43,7 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 | `LUMKIN_HOST`     | `127.0.0.1`                     | The address to listen on                                                                                                                    |
 | `LUMKIN_PORT`     | `4000`                          | The port to listen on                                                                                                                       |
 | `LUMKIN_WORKERS`  | `4`                             | How many conversations are worked on at once                                                                                                |
-| `LUMKIN_URL`      | Required for `lumkin init`      | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made |
+| `LUMKIN_URL`      | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made |
 | `SENTRY_DSN`      | none                            | Where to send traces, logs and metrics                                                                                                      |
 
 Until models and keys can be set up while Lumkin runs, these stand in for that:
@@ -103,7 +109,13 @@ The release workflow checks that the tag is signed by a key on the repository ow
 
 `pnpm dev` runs the server from source and restarts it on changes, with telemetry kept on this machine. `pnpm check` formats, lints, type checks and tests.
 
-The system tests run Lumkin as a real process, from source by default. To run them against a built executable instead:
+The system tests run Lumkin as a real process, from source by default, and use Chromium for its pages. Install it once, and again when `playwright-core` is upgraded:
+
+```bash
+pnpm --filter @lumkin/server exec playwright-core install --no-shell chromium
+```
+
+To run the system tests against a built executable instead:
 
 ```bash
 LUMKIN_EXECUTABLE=dist/lumkin pnpm exec vitest run packages/server/test/system

@@ -7,7 +7,7 @@
     "#*": "./src/*"
   },
   "scripts": {
-    "dev": "node --watch src/main.ts serve",
+    "dev": "LUMKIN_URL=${LUMKIN_URL:-http://localhost:4000} node --watch src/main.ts serve",
     "start": "node src/main.ts serve"
   },
   "dependencies": {
@@ -15,11 +15,13 @@
     "@effect/platform-node": "4.1.5",
     "@effect/sql-sqlite-node": "4.1.5",
     "@sentry/effect": "11.17.0",
+    "@simplewebauthn/server": "14.1.0",
     "effect": "4.1.5"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.5",
     "emulate": "0.15.0",
+    "playwright-core": "1.65.1",
     "vitest": "5.1.1"
   }
 }
