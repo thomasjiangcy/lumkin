@@ -1,0 +1,79 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import * as sea from "node:sea";
+
+import { Effect, Layer, Option } from "effect";
+import { HttpRouter, HttpServerResponse } from "effect/http";
+
+// Pages built by packages/web. The executable carries them as assets named `web/<path>`. From
+// source, they are where `pnpm --filter @lumkin/web build` puts them.
+const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
+  sea.isSea()
+    ? Effect.sync(() =>
+        sea.getAssetKeys().includes(`web/${path}`)
+          ? Option.some(new Uint8Array(sea.getRawAsset(`web/${path}`)))
+          : Option.none(),
+      )
+    : Effect.tryPromise(() => readFile(join(import.meta.dirname, "../../web/dist", path))).pipe(
+        Effect.option,
+      );
+
+// Pages may only run their own files, and only talk to Lumkin.
+const policy = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const page = read("index.html").pipe(
+  Effect.flatMap(
+    Option.match({
+      onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),
+      onSome: (html) =>
+        Effect.succeed(
+          HttpServerResponse.uint8Array(html, { contentType: "text/html; charset=utf-8" }).pipe(
+            HttpServerResponse.setHeaders({
+              "content-security-policy": policy,
+              "cache-control": "no-store",
+              "referrer-policy": "no-referrer",
+            }),
+          ),
+        ),
+    }),
+  ),
+);
+
+const contentTypes: Record<string, string> = {
+  js: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+};
+
+// Only a plain file name, so that nothing outside the assets can be asked for.
+const assetName = /^[\w-]+\.(js|css)$/;
+
+const asset = Effect.gen(function* () {
+  const { name = "" } = yield* HttpRouter.params;
+  const contentType = contentTypes[assetName.exec(name)?.[1] ?? ""];
+  const file = contentType === undefined ? Option.none() : yield* read(`assets/${name}`);
+
+  return Option.match(file, {
+    onNone: () => HttpServerResponse.empty({ status: 404 }),
+    onSome: (body) =>
+      HttpServerResponse.uint8Array(body, { contentType }).pipe(
+        // Each name has a hash of what's in it, so it never changes.
+        HttpServerResponse.setHeaders({
+          "cache-control": "public, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+        }),
+      ),
+  });
+});
+
+export const Pages = Layer.mergeAll(
+  HttpRouter.add("GET", "/setup", page),
+  HttpRouter.add("GET", "/assets/:name", asset),
+);

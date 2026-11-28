@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    // Pages run in the browser, and Vite resolves imports as a bundler does.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "types": [],
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "globalDate": "error",
+          "globalDateInEffect": "error",
+          "globalTimers": "error",
+          "globalTimersInEffect": "error",
+          // All of Effect UI is experimental for now.
+          "experimentalApiUsage": "off",
+          "unstableApiUsage": "off"
+        }
+      }
+    ]
+  },
+  "include": ["*.ts", "src/**/*.ts"],
+  "exclude": []
+}

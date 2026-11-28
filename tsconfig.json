@@ -31,5 +31,7 @@
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
-  "include": ["*.ts", "packages/**/*.ts", "scripts/**/*.ts"]
+  "include": ["*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
+  // Its pages run in the browser, so it has its own.
+  "exclude": ["**/node_modules", "packages/web"]
 }

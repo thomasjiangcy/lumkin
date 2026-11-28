@@ -41,6 +41,9 @@ const click = (page: Page, url: string, button: string) =>
 
     await page.getByRole("button", { name: button }).click();
     await status.filter({ hasNotText: before ?? "" }).waitFor();
+    // While it waits, it may say so with the button disabled. It has heard back once the button
+    // is gone, hidden or usable again.
+    await page.getByRole("button", { name: button, disabled: true }).waitFor({ state: "hidden" });
 
     return status.textContent();
   });

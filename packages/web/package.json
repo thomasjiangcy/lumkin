@@ -1,0 +1,23 @@
+{
+  "name": "@lumkin/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch",
+    "workbench": "vite"
+  },
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@22128c656d2aa86ced33a2d28abe1e226de52bad",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@22128c656d2aa86ced33a2d28abe1e226de52bad",
+    "@effect/vitest": "4.1.7",
+    "vite": "8.4.0",
+    "vitest": "5.1.1"
+  }
+}

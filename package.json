@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/sea/build.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "dev": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm --filter @lumkin/server dev",
+    "dev": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm --parallel --filter @lumkin/server --filter @lumkin/web dev",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware",
@@ -14,7 +14,7 @@
     "prepare": "lefthook install",
     "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts --reporter=./scripts/vitest/slowest-files.ts",
     "test:watch": "vitest",
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p packages/web"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

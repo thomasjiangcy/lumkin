@@ -89,7 +89,7 @@ pnpm install
 pnpm build
 ```
 
-This makes `dist/lumkin` for the platform you build on. It is the same Node that runs the tests, with Lumkin bundled into it, so dependencies can't include native add-ons.
+This makes `dist/lumkin` for the platform you build on. It is the same Node that runs the tests, with Lumkin and its pages bundled into it, so dependencies can't include native add-ons.
 
 ## Releasing
 
@@ -109,7 +109,15 @@ The release workflow checks that the tag is signed by a key on the repository ow
 
 ## Working on it
 
-`pnpm dev` runs the server from source and restarts it on changes, with telemetry kept on this machine. `pnpm check` formats, lints, type checks and tests.
+`pnpm dev` runs the server from source and restarts it on changes, with telemetry kept on this machine. It also rebuilds the pages on changes, so reload to see them. `pnpm check` formats, lints, type checks and tests.
+
+The pages are in `packages/web`, built with [Effect UI](https://ui.effect.website). It isn't on npm yet, so it's installed from a snapshot of one commit. To work on a page in each of its states, without a server, run the workbench and open `/__workbench/`:
+
+```bash
+pnpm --filter @lumkin/web workbench
+```
+
+Each state is a case in a `*.cases.ts` file next to the page.
 
 The system tests run Lumkin as a real process, from source by default, and use Chromium for its pages. Install it once, and again when `playwright-core` is upgraded:
 

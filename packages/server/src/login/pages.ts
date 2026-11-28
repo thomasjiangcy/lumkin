@@ -41,52 +41,6 @@ const post = (path, body) =>
   fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 `;
 
-// The token is after `#`, so it never reached the server. The page keeps it and takes it out of
-// the address bar and history. Browsers turn the options to and from JSON themselves.
-export const setupPage = page(
-  "Set up Lumkin",
-  `    <p id="status" role="status">Create a passkey to become Lumkin's owner.</p>
-    <button id="create" type="button">Create a passkey</button>`,
-  `${post}
-const token = location.hash.slice(1);
-history.replaceState(null, "", location.pathname);
-
-const status = document.getElementById("status");
-const button = document.getElementById("create");
-const unusable = "This link doesn't work. It may have expired or been used. Run lumkin init for a new one.";
-
-button.addEventListener("click", async () => {
-  button.disabled = true;
-
-  try {
-    const options = await post("/setup/options", { token });
-
-    if (!options.ok) {
-      status.textContent = unusable;
-      return;
-    }
-
-    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(await options.json());
-    const credential = await navigator.credentials.create({ publicKey });
-    const saved = await post("/setup", { token, response: credential.toJSON() });
-
-    if (saved.ok) {
-      status.textContent = "Done. You're Lumkin's owner, and signed in.";
-      button.hidden = true;
-    } else if (saved.status === 403) {
-      status.textContent = unusable;
-    } else {
-      status.textContent = "That passkey wasn't accepted. Try again.";
-      button.disabled = false;
-    }
-  } catch {
-    status.textContent = "No passkey was made. Try again.";
-    button.disabled = false;
-  }
-});
-`,
-);
-
 export const signInPage = page(
   "Sign in to Lumkin",
   `    <p id="status" role="status">Sign in with your passkey.</p>
