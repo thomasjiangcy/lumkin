@@ -281,6 +281,9 @@ importers:
       '@effect/ui-kit':
         specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@22128c656d2aa86ced33a2d28abe1e226de52bad
         version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@22128c656d2aa86ced33a2d28abe1e226de52bad(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad(effect@4.1.7))(effect@4.1.7)
+      '@lumkin/api':
+        specifier: workspace:*
+        version: link:../api
       effect:
         specifier: 4.1.7
         version: 4.1.7

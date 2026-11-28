@@ -1,5 +1,6 @@
 import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 import { CreatePasskey, SetupPage } from "./setup-page.ts";
 
@@ -12,6 +13,9 @@ const root = document.getElementById("root");
 
 if (root !== null) {
   Layer.launch(
-    BrowserHost.mount(SetupPage, { token }, root).pipe(Layer.provide(CreatePasskey.layer)),
+    BrowserHost.mount(SetupPage, { token }, root).pipe(
+      Layer.provide(CreatePasskey.layer),
+      Layer.provide(FetchHttpClient.layer),
+    ),
   ).pipe(Effect.runFork);
 }

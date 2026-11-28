@@ -10,12 +10,20 @@ import {
 
 import { Content, Text } from "./content.ts";
 import { PlainEvent } from "./events.ts";
-import { AuthenticationResponse, RegistrationResponse, SessionCookie } from "./login.ts";
+import {
+  AuthenticationResponse,
+  CreationOptions,
+  RegistrationResponse,
+  SessionCookie,
+} from "./login.ts";
+
+// Errors are empty responses with their status, so they're the `NoContent` kinds, which clients
+// read that way.
 
 /** Only a browser signed in as the owner may use what this is on. */
 export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
   security: { session: SessionCookie },
-  error: HttpApiError.Unauthorized,
+  error: HttpApiError.UnauthorizedNoContent,
 }) {}
 
 export const Health = Schema.Struct({
@@ -25,7 +33,7 @@ export const Health = Schema.Struct({
 const SystemGroup = HttpApiGroup.make("system").add(
   HttpApiEndpoint.get("health", "/health", {
     success: Health,
-    error: HttpApiError.ServiceUnavailable,
+    error: HttpApiError.ServiceUnavailableNoContent,
   }),
 );
 
@@ -73,7 +81,7 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
         HttpApiSchema.status(201),
       ),
       // UnprocessableEntity: a file that hasn't been uploaded.
-      error: HttpApiError.UnprocessableEntity,
+      error: HttpApiError.UnprocessableEntityNoContent,
     }),
   )
   .add(
@@ -85,14 +93,14 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
       success: Received.pipe(HttpApiSchema.status(202)),
       // UnprocessableEntity: a file that hasn't been uploaded, or an idempotency key used for a
       // message to another conversation.
-      error: [HttpApiError.NotFound, HttpApiError.UnprocessableEntity],
+      error: [HttpApiError.NotFoundNoContent, HttpApiError.UnprocessableEntityNoContent],
     }),
   )
   .add(
     HttpApiEndpoint.get("read", "/conversations/:id/events", {
       params: conversation,
       success: Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) }),
-      error: HttpApiError.NotFound,
+      error: HttpApiError.NotFoundNoContent,
     }),
   )
   // On the endpoints added before it.
@@ -124,16 +132,15 @@ const SetupGroup = HttpApiGroup.make("setup")
   .add(
     HttpApiEndpoint.post("options", "/setup/options", {
       payload: Schema.Struct(token),
-      // What `PublicKeyCredential.parseCreationOptionsFromJSON` takes.
-      success: Schema.Unknown,
-      error: HttpApiError.Forbidden,
+      success: CreationOptions,
+      error: HttpApiError.ForbiddenNoContent,
     }),
   )
   .add(
     HttpApiEndpoint.post("register", "/setup", {
       payload: Schema.Struct({ ...token, response: RegistrationResponse }),
       // BadRequest: the passkey couldn't be verified. Signs in when it works.
-      error: [HttpApiError.Forbidden, HttpApiError.BadRequest],
+      error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
     }),
   );
 
@@ -148,7 +155,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     HttpApiEndpoint.post("signIn", "/sign-in", {
       payload: Schema.Struct({ response: AuthenticationResponse }),
       // BadRequest: the passkey couldn't be verified.
-      error: HttpApiError.BadRequest,
+      error: HttpApiError.BadRequestNoContent,
     }),
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
