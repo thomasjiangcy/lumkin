@@ -1,6 +1,6 @@
 import { Cause, Effect, Result, Stream } from "effect";
 
-import type { Content } from "#conversation/events.ts";
+import type { Content } from "@lumkin/api/content.ts";
 import { cutLine, cutLineEnd, sizeOf } from "../pages.ts";
 import { type OutputKey, OutputStore } from "./outputs.ts";
 

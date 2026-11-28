@@ -1,8 +1,7 @@
 import { Prompt } from "effect/ai";
 
-import type { File } from "#files/file.ts";
-
-import type { Content, Event } from "./events.ts";
+import type { Content, File } from "@lumkin/api/content.ts";
+import type { Event } from "./events.ts";
 
 type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };

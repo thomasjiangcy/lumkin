@@ -1,0 +1,13 @@
+{
+  "name": "@lumkin/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/api.ts",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "effect": "4.1.7"
+  }
+}

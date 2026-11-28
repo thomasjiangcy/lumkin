@@ -1,10 +1,11 @@
 import { Cause, Duration, Effect, Result, Schema } from "effect";
 
+import type { Content } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { text } from "#tools/tool.ts";
 import type { Claim } from "./claims.ts";
-import { appendEvent, type Content, type Event } from "./events.ts";
+import { appendEvent, type Event } from "./events.ts";
 
 const toolLasts = Duration.minutes(5);
 

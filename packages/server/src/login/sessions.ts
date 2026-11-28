@@ -1,19 +1,12 @@
 import { randomBytes } from "node:crypto";
 
 import { Clock, Duration, Effect } from "effect";
-import { HttpApiSecurity } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { hashOf } from "./links.ts";
 
 /** How long a browser stays signed in. */
 export const sessionLasts = Duration.days(30);
-
-/**
- * The cookie a session's token is kept in. `__Host-` makes browsers only take it over HTTPS (or
- * localhost), for the whole site, and from this host alone.
- */
-export const SessionCookie = HttpApiSecurity.apiKey({ key: "__Host-lumkin_session", in: "cookie" });
 
 /** How the cookie is set. Only Lumkin's own pages send it, not other sites' requests to it. */
 export const sessionCookieOptions = {

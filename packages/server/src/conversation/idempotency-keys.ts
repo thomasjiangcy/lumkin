@@ -1,12 +1,6 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-/**
- * Sent in an `Idempotency-Key` header, so that sending a message again, say after a lost
- * response, doesn't add it twice. One per message, across every conversation.
- */
-export const IdempotencyKey = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(255));
-
 const Sent = Schema.Struct({ conversationId: Schema.Int, id: Schema.Int, createdAt: Schema.Int });
 
 /** The message first sent with this key, if any. */

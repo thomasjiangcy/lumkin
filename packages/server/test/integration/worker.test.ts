@@ -3,8 +3,9 @@ import { Deferred, Duration, Effect, Fiber, Metric, Option, Queue, Tracer } from
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimConversation, claimLasts } from "#conversation/claims.ts";
-import { appendEvent, readEvents, turnFinished } from "#conversation/events.ts";
+import { appendEvent, readEvents } from "#conversation/events.ts";
 import { addInput } from "#conversation/inbox.ts";
 import { Wakeup, inProcess } from "#conversation/wakeup.ts";
 import { looks, runIteration, work } from "#conversation/worker.ts";
