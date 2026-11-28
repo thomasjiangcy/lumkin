@@ -7,23 +7,10 @@ import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
 import { Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import type { AuthenticationResponse } from "@lumkin/api/login.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { newSession } from "./sessions.ts";
 import { PasskeyNotVerified } from "./setup.ts";
-
-/** What the browser sends back from `navigator.credentials.get`, as `credential.toJSON()`. */
-export const AuthenticationResponse = Schema.Struct({
-  id: Schema.String,
-  rawId: Schema.String,
-  type: Schema.Literal("public-key"),
-  response: Schema.Struct({
-    clientDataJSON: Schema.String,
-    authenticatorData: Schema.String,
-    signature: Schema.String,
-    userHandle: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  }),
-  clientExtensionResults: Schema.Struct({}),
-});
 
 const Passkey = Schema.Struct({
   publicKey: Schema.Uint8Array,

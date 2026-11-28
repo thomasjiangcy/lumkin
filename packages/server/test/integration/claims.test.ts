@@ -2,9 +2,10 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { startConversation } from "#conversation/conversations.ts";
 import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
-import { appendEvent, turnFinished } from "#conversation/events.ts";
+import { appendEvent } from "#conversation/events.ts";
 import { addInput, takeInputs } from "#conversation/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 

@@ -1,7 +1,7 @@
 import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
-import type { Content } from "#conversation/events.ts";
+import type { Content } from "@lumkin/api/content.ts";
 
 /** What Lumkin knows about a run, as opposed to the arguments, which the model chose. */
 export type ToolContext = {

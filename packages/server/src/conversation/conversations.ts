@@ -1,7 +1,8 @@
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { type Content, readEvents } from "./events.ts";
+import type { Content } from "@lumkin/api/content.ts";
+import { readEvents } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./inbox.ts";
 import { Wakeup } from "./wakeup.ts";

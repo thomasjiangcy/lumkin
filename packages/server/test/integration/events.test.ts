@@ -3,8 +3,9 @@ import { Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
-import { appendEvent, ClaimLost, readEvents, turnFinished } from "#conversation/events.ts";
+import { appendEvent, ClaimLost, readEvents } from "#conversation/events.ts";
 import { addInput, takeInputs, waitingInputs } from "#conversation/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 

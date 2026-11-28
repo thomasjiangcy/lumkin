@@ -1,7 +1,8 @@
 import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { ClaimLost, turnFinished } from "./events.ts";
+import { turnFinished } from "@lumkin/api/events.ts";
+import { ClaimLost } from "./events.ts";
 
 export const claimLasts = Duration.seconds(30);
 

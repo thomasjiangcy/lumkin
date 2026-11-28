@@ -1,6 +1,7 @@
 import { Clock, Context, Data, Effect, Option, Schema, Stream } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Upload } from "@lumkin/api";
 import { FileStore } from "./store.ts";
 
 /** Larger uploads are refused. Tests set their own. */
@@ -15,12 +16,6 @@ export class UploadTooLarge extends Data.TaggedError("UploadTooLarge")<{
 export class FileNotFound extends Data.TaggedError("FileNotFound")<{
   readonly hash: string;
 }> {}
-
-export const Upload = Schema.Struct({
-  hash: Schema.String,
-  mediaType: Schema.String,
-  size: Schema.Int,
-});
 
 /** A message's file, before the server has filled in what it knows about it. */
 export type FileReference = {

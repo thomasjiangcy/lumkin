@@ -8,12 +8,9 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
-import { Content, PlainEvent, Text } from "#conversation/events.ts";
-import { IdempotencyKey } from "#conversation/idempotency-keys.ts";
-import { Upload } from "#files/uploads.ts";
-import { SessionCookie } from "#login/sessions.ts";
-import { RegistrationResponse } from "#login/setup.ts";
-import { AuthenticationResponse } from "#login/sign-in.ts";
+import { Content, Text } from "./content.ts";
+import { PlainEvent } from "./events.ts";
+import { AuthenticationResponse, RegistrationResponse, SessionCookie } from "./login.ts";
 
 /** Only a browser signed in as the owner may use what this is on. */
 export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
@@ -42,6 +39,19 @@ const FileReference = Schema.Struct({
 /** What someone writes, and the files they attach. */
 const Message = Schema.Struct({
   content: Schema.Array(Schema.Union([Text, FileReference])).check(Schema.isMinLength(1)),
+});
+
+/**
+ * Sent in an `Idempotency-Key` header, so that sending a message again, say after a lost
+ * response, doesn't add it twice. One per message, across every conversation.
+ */
+export const IdempotencyKey = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(255));
+
+/** A file as it was uploaded. */
+export const Upload = Schema.Struct({
+  hash: Schema.String,
+  mediaType: Schema.String,
+  size: Schema.Int,
 });
 
 const conversation = { id: Schema.NumberFromString.check(Schema.isInt()) };

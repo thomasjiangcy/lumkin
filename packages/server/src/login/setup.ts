@@ -4,9 +4,10 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
-import { Clock, Data, Duration, Effect, Schema } from "effect";
+import { Clock, Data, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
+import type { RegistrationResponse } from "@lumkin/api/login.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
 import { newSession } from "./sessions.ts";
@@ -16,19 +17,6 @@ export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
 
 /** The browser's answer isn't a passkey made for this setup. */
 export class PasskeyNotVerified extends Data.TaggedError("PasskeyNotVerified") {}
-
-/** What the browser sends back from `navigator.credentials.create`, as `credential.toJSON()`. */
-export const RegistrationResponse = Schema.Struct({
-  id: Schema.String,
-  rawId: Schema.String,
-  type: Schema.Literal("public-key"),
-  response: Schema.Struct({
-    clientDataJSON: Schema.String,
-    attestationObject: Schema.String,
-    transports: Schema.optionalKey(Schema.Array(Schema.String)),
-  }),
-  clientExtensionResults: Schema.Struct({}),
-});
 
 // Lumkin has one person, its owner, so the WebAuthn user never changes.
 const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };

@@ -1,8 +1,9 @@
 import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
-import { appendEvent, Content } from "./events.ts";
+import { appendEvent } from "./events.ts";
 
 const InboxData = Schema.Struct({ content: Content });
 

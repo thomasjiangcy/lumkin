@@ -1,8 +1,9 @@
 import { Cause, Duration, Effect, Exit, Metric, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimConversation, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
-import { appendEvent, turnFinished } from "./events.ts";
+import { appendEvent } from "./events.ts";
 import { takeInputs, waitingInputs } from "./inbox.ts";
 import { Wakeup } from "./wakeup.ts";
 
