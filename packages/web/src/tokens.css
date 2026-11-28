@@ -1,0 +1,27 @@
+/*
+ * Lumkin's colours. The light set is a pale morning sky ("Sora"); the dark set is the same street at
+ * blue hour ("Yūgata"). Which one shows follows the system's light or dark setting.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* The page, and things that sit on it. */
+  --bg: light-dark(#f8fafa, #222c44);
+  --surface: light-dark(#ffffff, #2a3550);
+  --fill: light-dark(#e3edf2, #313d5c);
+  --line: light-dark(#d7e2e8, #37425f);
+
+  /* Text: main, secondary, and faint (placeholders only). */
+  --ink: light-dark(#33445a, #ece9e2);
+  --ink-2: light-dark(#62738a, #a5adc4);
+  --ink-3: light-dark(#7f8fa1, #7f89a6);
+
+  /* The one thing to press, and what's drawn on it. */
+  --accent: light-dark(#5f7892, #fbe6b0);
+  --on-accent: light-dark(#f8fafa, #222c44);
+
+  /* The sky tint behind the top of a page, the one warm colour, and errors. */
+  --sky: light-dark(#c6deed, #3a4b72);
+  --warm: light-dark(#e9a98f, #fbe6b0);
+  --danger: light-dark(#b4533f, #f2a99a);
+}
