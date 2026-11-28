@@ -2,6 +2,10 @@ import { Command, UiSchema } from "@effect/ui";
 import { Button } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
+import { HttpApiClient } from "effect/http-api";
+
+import { LumkinApi } from "@lumkin/api";
+import { RegistrationResponse } from "@lumkin/api/login.ts";
 
 const Outcome = Schema.Literals(["done", "unusable", "refused", "cancelled"]);
 
@@ -10,44 +14,46 @@ export const SetupPageMessage = UiSchema.TaggedEnum({
   CompletedCreatePasskey: { outcome: Outcome },
 });
 
-const post = (path: string, body: unknown) =>
-  fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-const createPasskey = async (token: string): Promise<typeof Outcome.Type> => {
-  const options = await post("/setup/options", { token });
-
-  if (!options.ok) {
-    return "unusable";
-  }
-
-  // Browsers turn the options to and from JSON themselves.
-  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(await options.json());
-  const credential = await navigator.credentials.create({ publicKey });
-
-  if (!(credential instanceof PublicKeyCredential)) {
-    return "cancelled";
-  }
-
-  const saved = await post("/setup", { token, response: credential.toJSON() });
-
-  return saved.ok ? "done" : saved.status === 403 ? "unusable" : "refused";
-};
-
 /** Has the browser make a passkey with the link's token, and gives it to Lumkin. */
 export class CreatePasskey extends Command.Service<CreatePasskey>()("setup/CreatePasskey", {
   args: { token: Schema.String },
   success: SetupPageMessage,
 }) {
-  static readonly layer = this.toLayer(({ token }) =>
-    Effect.tryPromise(() => createPasskey(token)).pipe(
-      // The owner closed the browser's prompt, or Lumkin couldn't be reached.
-      Effect.orElseSucceed(() => "cancelled" as const),
-      Effect.map((outcome) => SetupPageMessage.CompletedCreatePasskey({ outcome })),
-    ),
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ token }) =>
+        Effect.gen(function* () {
+          const options = yield* lumkin.setup.options({ payload: { token } });
+          // Browsers turn the options to and from JSON themselves.
+          const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
+          const credential = yield* Effect.tryPromise(() =>
+            navigator.credentials.create({ publicKey }),
+          );
+
+          if (!(credential instanceof PublicKeyCredential)) {
+            return "cancelled" as const;
+          }
+
+          // The browser's types for it are loose, so it's checked against what Lumkin takes.
+          const response = yield* Schema.decodeUnknownEffect(RegistrationResponse)(
+            credential.toJSON(),
+          );
+
+          yield* lumkin.setup.register({ payload: { token, response } });
+
+          return "done" as const;
+        }).pipe(
+          Effect.catchTags({
+            Forbidden: () => Effect.succeed("unusable" as const),
+            BadRequest: () => Effect.succeed("refused" as const),
+          }),
+          // The owner closed the browser's prompt, or Lumkin couldn't be reached.
+          Effect.orElseSucceed(() => "cancelled" as const),
+          Effect.map((outcome) => SetupPageMessage.CompletedCreatePasskey({ outcome })),
+        );
+    }),
   );
 }
 
