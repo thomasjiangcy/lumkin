@@ -1,27 +1,36 @@
 /*
- * Lumkin's colours. The light set is a pale morning sky ("Sora"); the dark set is the same street at
- * blue hour ("Yūgata"). Which one shows follows the system's light or dark setting.
+ * Lumkin's colours. Each page is one flat colour with lighter "paper" on it: pale sky blue in light
+ * mode, deep indigo in dark mode. There are no gradients or shadows.
+ *
+ * Which set shows follows the system's light or dark setting. Setting `data-theme="light"` or
+ * `data-theme="dark"` on the root element picks one regardless.
  */
 :root {
   color-scheme: light dark;
 
-  /* The page, and things that sit on it. */
-  --bg: light-dark(#f8fafa, #222c44);
-  --surface: light-dark(#ffffff, #2a3550);
-  --fill: light-dark(#e3edf2, #313d5c);
-  --line: light-dark(#d7e2e8, #37425f);
+  /* The page, the paper that sits on it, and the line between things. */
+  --bg: light-dark(#dbe8ef, #222c44);
+  --surface: light-dark(#f7fafb, #2c3855);
+  --line: light-dark(#c5d6df, #3b4868);
 
   /* Text: main, secondary, and faint (placeholders only). */
-  --ink: light-dark(#33445a, #ece9e2);
-  --ink-2: light-dark(#62738a, #a5adc4);
-  --ink-3: light-dark(#7f8fa1, #7f89a6);
+  --ink: light-dark(#2f4157, #ece9e2);
+  --ink-2: light-dark(#4f6379, #aab1c7);
+  --ink-3: light-dark(#6f8296, #8690ab);
 
   /* The one thing to press, and what's drawn on it. */
-  --accent: light-dark(#5f7892, #fbe6b0);
-  --on-accent: light-dark(#f8fafa, #222c44);
+  --accent: light-dark(#2f4157, #f3dba0);
+  --on-accent: light-dark(#f7fafb, #222c44);
 
-  /* The sky tint behind the top of a page, the one warm colour, and errors. */
-  --sky: light-dark(#c6deed, #3a4b72);
-  --warm: light-dark(#e9a98f, #fbe6b0);
-  --danger: light-dark(#b4533f, #f2a99a);
+  /* The one warm colour (decoration only, never text), and errors. */
+  --warm: light-dark(#e58f6e, #f3dba0);
+  --danger: light-dark(#a4452f, #f2a99a);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
