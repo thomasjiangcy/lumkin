@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { toListeners } from "#thread/updates.ts";
+import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";

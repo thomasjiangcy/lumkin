@@ -5,7 +5,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
 import { takeInputs } from "#thread/queue.ts";
-import { toListeners } from "#thread/updates.ts";
+import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";

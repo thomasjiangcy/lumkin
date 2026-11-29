@@ -4,7 +4,7 @@ import { Duration, Effect, Fiber, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
-import { toListeners } from "#thread/updates.ts";
+import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
@@ -56,10 +56,10 @@ it.live("tells a listener which thread has something new, each time it does", ()
 
     expect(yield* Fiber.join(heard)).toEqual([
       { type: "listening" },
-      { type: "changed", threadId: 1 },
-      { type: "changed", threadId: 2 },
-      { type: "changed", threadId: claim.threadId },
-      { type: "changed", threadId: claim.threadId },
+      { type: "thread-changed", threadId: 1 },
+      { type: "thread-changed", threadId: 2 },
+      { type: "thread-changed", threadId: claim.threadId },
+      { type: "thread-changed", threadId: claim.threadId },
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );

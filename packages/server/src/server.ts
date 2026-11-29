@@ -6,7 +6,6 @@ import { SqlClient } from "effect/sql";
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
-import { Updates } from "#thread/updates.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
@@ -15,6 +14,7 @@ import { endSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
 import { Pages } from "./pages.ts";
+import { Updates } from "./updates.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   LumkinApi,
@@ -133,11 +133,7 @@ const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
     // Listening starts here, before the response says so, and stops when the response ends.
     Effect.map(
       Effect.flatMap(Updates, ({ listen }) => listen),
-      (changes) =>
-        Stream.concat(
-          Stream.make({ type: "listening" as const }),
-          Stream.map(changes, (threadId) => ({ type: "changed" as const, threadId })),
-        ),
+      (sent) => Stream.concat(Stream.make({ type: "listening" as const }), sent),
     ),
   ),
 );

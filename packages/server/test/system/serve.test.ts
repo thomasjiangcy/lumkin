@@ -148,7 +148,10 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
     // The page heard that the main thread changed.
     const heard = yield* Effect.promise(() => page.evaluate<Array<unknown>>("globalThis.heard"));
-    expect(heard.slice(0, 2)).toEqual([{ type: "listening" }, { type: "changed", threadId: 1 }]);
+    expect(heard.slice(0, 2)).toEqual([
+      { type: "listening" },
+      { type: "thread-changed", threadId: 1 },
+    ]);
     // It stops without waiting for the page to stop listening.
     expect((yield* stop).code).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

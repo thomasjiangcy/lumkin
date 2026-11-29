@@ -14,7 +14,7 @@ import {
 } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { toListeners } from "#thread/updates.ts";
+import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";

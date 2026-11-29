@@ -3,8 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
-import { appendInTransaction } from "./events.ts";
-import { Updates } from "./updates.ts";
+import { appendInTransaction, threadChanged } from "./events.ts";
 
 const QueueData = Schema.Struct({ content: Content });
 
@@ -57,7 +56,6 @@ export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: num
 /** Moves every waiting input into the thread's events, all or none. */
 export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
-  const { changed } = yield* Updates;
   const { threadId } = claim;
 
   const { inputs, events } = yield* sql.withTransaction(
@@ -81,7 +79,7 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   // How long the oldest input waited to be taken. One that arrives during a step waits for it.
   const [oldest] = inputs;
   if (oldest !== undefined) {
-    yield* changed(threadId);
+    yield* threadChanged(threadId);
 
     const now = yield* Clock.currentTimeMillis;
     yield* Effect.annotateCurrentSpan({

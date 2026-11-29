@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing";
 import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { addInput, oldestWait, takeInputs, WatchQueue, waitingInputs } from "#thread/queue.ts";
-import { toListeners } from "#thread/updates.ts";
+import { toListeners } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const claim = Effect.map(claimThread(), Option.getOrThrow);

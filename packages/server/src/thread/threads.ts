@@ -2,10 +2,9 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
-import { readEvents } from "./events.ts";
+import { readEvents, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
-import { Updates } from "./updates.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
@@ -88,7 +87,6 @@ export const sendMessage = Effect.fn("threads.send")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
-  const { changed } = yield* Updates;
 
   return yield* (
     sql
@@ -108,7 +106,7 @@ export const sendMessage = Effect.fn("threads.send")(function* (
         }),
       )
       // After the commit, so that the woken worker, and whoever is listening, finds the message.
-      .pipe(Effect.tap(() => Effect.andThen(wake, changed(threadId))))
+      .pipe(Effect.tap(() => Effect.andThen(wake, threadChanged(threadId))))
   );
 });
 

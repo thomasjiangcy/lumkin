@@ -12,7 +12,7 @@ import {
   turnFinished,
 } from "@lumkin/api/events.ts";
 import type { Claim } from "./claims.ts";
-import { Updates } from "./updates.ts";
+import { Updates } from "#updates.ts";
 
 // Stored as JSON text.
 const kind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
@@ -56,6 +56,10 @@ const insertEvent = Effect.fnUntraced(function* ({ id, threadId }: Claim, event:
   });
 });
 
+/** Tells whoever is listening that the thread has something new to read. */
+export const threadChanged = (threadId: number) =>
+  Effect.flatMap(Updates, ({ send }) => send({ type: "thread-changed", threadId }));
+
 /**
  * Adds an event inside a transaction, without saying the thread changed: a listener told now would
  * read before the event is there. Whoever commits the transaction says so after.
@@ -64,10 +68,9 @@ export const appendInTransaction = Effect.fn("events.append")(insertEvent);
 
 /** Adds an event if the claim still holds, and says the thread changed. Not for a transaction. */
 export const appendEvent = Effect.fn("events.append")(function* (claim: Claim, event: NewEvent) {
-  const { changed } = yield* Updates;
   const appended = yield* insertEvent(claim, event);
 
-  yield* changed(claim.threadId);
+  yield* threadChanged(claim.threadId);
 
   return appended;
 });

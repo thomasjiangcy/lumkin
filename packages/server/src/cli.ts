@@ -5,7 +5,6 @@ import { Config, Console, Duration, Effect, Layer } from "effect";
 import { Command } from "effect/cli";
 
 import { WatchQueue } from "#thread/queue.ts";
-import { toListeners } from "#thread/updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
@@ -16,6 +15,7 @@ import { ModelFromConfig } from "#model/model.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
+import { toListeners } from "./updates.ts";
 import { version } from "./version.ts";
 import { Workers } from "./workers.ts";
 

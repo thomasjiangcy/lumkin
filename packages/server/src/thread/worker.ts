@@ -3,9 +3,8 @@ import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
-import { appendInTransaction } from "./events.ts";
+import { appendInTransaction, threadChanged } from "./events.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
-import { Updates } from "./updates.ts";
 import { Wakeup } from "./wakeup.ts";
 
 /** "done" or "failed" ends the turn, unless more input is waiting. */
@@ -17,7 +16,6 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   reason: "done" | "failed",
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const { changed } = yield* Updates;
 
   const finished = yield* sql.withTransaction(
     Effect.gen(function* () {
@@ -34,7 +32,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   );
 
   if (finished) {
-    yield* changed(claim.threadId);
+    yield* threadChanged(claim.threadId);
   }
 });
 
