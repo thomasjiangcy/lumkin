@@ -58,15 +58,15 @@ export const appendEvent = Effect.fn("events.append")(function* (
   });
 });
 
-/** In the order they happened. */
-export const readEvents = Effect.fn("events.read")(function* (threadId: number) {
+/** In the order they happened. Only those after the event with the id `after`, if given. */
+export const readEvents = Effect.fn("events.read")(function* (threadId: number, after = 0) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Event,
     execute: (id) => sql`
       select id, thread_id as threadId, type, data, created_at as createdAt
-      from events where thread_id = ${id} order by id
+      from events where thread_id = ${id} and id > ${after} order by id
     `,
   });
 

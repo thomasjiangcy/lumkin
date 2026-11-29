@@ -107,8 +107,11 @@ export const sendMessage = Effect.fn("threads.send")(function* (
     .pipe(Effect.tap(() => wake));
 });
 
-/** Its events, then the inputs still waiting, as one consistent view. */
-export const readThread = Effect.fn("threads.read")(function* (threadId: number) {
+/**
+ * Its events, then the inputs still waiting, as one consistent view. With `after`, only the
+ * events after the one with that id, and still every waiting input.
+ */
+export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql.withTransaction(
@@ -116,7 +119,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number)
       yield* ensureExists(threadId);
 
       return {
-        events: yield* readEvents(threadId),
+        events: yield* readEvents(threadId, after),
         waiting: yield* waitingInputs(threadId),
       };
     }),
