@@ -5,18 +5,18 @@ import type { SqlClient } from "effect/sql";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 
-const twoThreads = Layer.effectDiscard(Effect.repeat(startThread(), { times: 1 }));
+const anotherThread = Layer.effectDiscard(startThread());
 
 /**
  * `layer`, keeping its data in a new temporary folder. Its database starts with two empty
- * threads, 1 and 2. Its settings are given to what is built on it too.
+ * threads: the main one, 1, and another, 2. Its settings are given to what is built on it too.
  */
 export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
-    return Layer.provideMerge(twoThreads, layer).pipe(
+    return Layer.provideMerge(anotherThread, layer).pipe(
       // Ahead of the environment, which still gives the rest, such as `PATH` for commands.
       Layer.provideMerge(
         ConfigProvider.layerAdd(
