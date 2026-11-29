@@ -5,6 +5,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import { readEvents } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
+import { Updates } from "./updates.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
@@ -87,24 +88,28 @@ export const sendMessage = Effect.fn("threads.send")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
+  const { changed } = yield* Updates;
 
-  return yield* sql
-    .withTransaction(
-      Effect.gen(function* () {
-        yield* ensureExists(threadId);
-        const before = yield* sentBefore(idempotencyKey);
+  return yield* (
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* ensureExists(threadId);
+          const before = yield* sentBefore(idempotencyKey);
 
-        if (Option.isNone(before)) {
-          return yield* receive(threadId, content, idempotencyKey);
-        }
-        if (before.value.threadId !== threadId) {
-          return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });
-        }
+          if (Option.isNone(before)) {
+            return yield* receive(threadId, content, idempotencyKey);
+          }
+          if (before.value.threadId !== threadId) {
+            return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });
+          }
 
-        return { id: before.value.id, createdAt: before.value.createdAt };
-      }),
-    )
-    .pipe(Effect.tap(() => wake));
+          return { id: before.value.id, createdAt: before.value.createdAt };
+        }),
+      )
+      // After the commit, so that the woken worker, and whoever is listening, finds the message.
+      .pipe(Effect.tap(() => Effect.andThen(wake, changed(threadId))))
+  );
 });
 
 /**

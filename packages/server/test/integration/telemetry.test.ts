@@ -14,6 +14,7 @@ import {
 } from "effect/http";
 import { SqlClient } from "effect/sql";
 
+import { toListeners } from "#thread/updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
@@ -112,7 +113,7 @@ describe("telemetry", { concurrent: false }, () => {
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([Database, Files, inProcess]),
+              Layer.provide([Database, Files, inProcess, toListeners]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),
@@ -181,7 +182,7 @@ describe("telemetry", { concurrent: false }, () => {
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge(Database),
-              Layer.provide([Files, inProcess]),
+              Layer.provide([Files, inProcess, toListeners]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),

@@ -7,6 +7,7 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, ClaimLost, readEvents } from "#thread/events.ts";
 import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
+import { toListeners } from "#thread/updates.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {
@@ -40,7 +41,7 @@ it.live("reads a thread's events in the order they were added", () =>
     expect(yield* readEvents(1)).toEqual([first, second]);
     expect(first.data).toEqual(responded.data);
     expect(second.data).toEqual({ reason: "done" });
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("never changes or deletes an event", () =>
@@ -55,7 +56,7 @@ it.live("never changes or deletes an event", () =>
     );
 
     expect(yield* readEvents(1)).toEqual([event]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("refuses events from a worker that has lost its claim", () =>
@@ -82,5 +83,5 @@ it.live("refuses events from a worker that has lost its claim", () =>
 
     const event = yield* appendEvent(third, responded);
     expect(yield* readEvents(1)).toEqual([event]);
-  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
 );

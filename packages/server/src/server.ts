@@ -1,4 +1,4 @@
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Redacted, Stream } from "effect";
 import { HttpRouter } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
+import { Updates } from "#thread/updates.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
@@ -127,6 +128,20 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     ),
 );
 
+const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
+  handlers.handle("listen", () =>
+    // Listening starts here, before the response says so, and stops when the response ends.
+    Effect.map(
+      Effect.flatMap(Updates, ({ listen }) => listen),
+      (changes) =>
+        Stream.concat(
+          Stream.make({ type: "listening" as const }),
+          Stream.map(changes, (threadId) => ({ type: "changed" as const, threadId })),
+        ),
+    ),
+  ),
+);
+
 const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
   // Raw, so that the body is read as it arrives rather than all at once.
   handlers.handleRaw("upload", ({ request, headers }) =>
@@ -142,7 +157,14 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
 
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(LumkinApi).pipe(
-    Layer.provide([SystemHandlers, SetupHandlers, SignInHandlers, ThreadHandlers, FileHandlers]),
+    Layer.provide([
+      SystemHandlers,
+      SetupHandlers,
+      SignInHandlers,
+      ThreadHandlers,
+      UpdateHandlers,
+      FileHandlers,
+    ]),
     Layer.provide(SignedInWithSession),
   ),
   // Pages, not part of the API.
@@ -150,4 +172,13 @@ const Routes = Layer.mergeAll(
   SameOrigin,
 );
 
-export const Server = HttpRouter.serve(Routes).pipe(Layer.provide(Challenges));
+// A server waits for its open responses before it stops, and these streams never end by
+// themselves. This is built after the server, so it is released first.
+const EndUpdates = Layer.effectDiscard(
+  Effect.flatMap(Updates, ({ end }) => Effect.addFinalizer(() => end)),
+);
+
+export const Server = EndUpdates.pipe(
+  Layer.provideMerge(HttpRouter.serve(Routes)),
+  Layer.provide(Challenges),
+);

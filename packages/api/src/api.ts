@@ -119,6 +119,26 @@ const FilesGroup = HttpApiGroup.make("files")
   // On the endpoints added before it.
   .middleware(SignedIn);
 
+/** What a listener is told: when to read, and which thread, but not what changed. */
+export const Update = Schema.Union([
+  // Sent first, each time a listener connects. Anything may have changed before it.
+  Schema.Struct({ type: Schema.Literal("listening") }),
+  // The thread has something new to read: an event, or a change in what's waiting.
+  Schema.Struct({ type: Schema.Literal("changed"), threadId: Schema.Int }),
+]);
+
+const UpdatesGroup = HttpApiGroup.make("updates")
+  .add(
+    // Server-sent events. A client that reads what it shows on "listening", and a thread on each
+    // "changed", misses nothing, also after connecting again.
+    HttpApiEndpoint.get("listen", "/updates", {
+      // The comments in between keep a proxy from closing a stream that has been quiet.
+      success: HttpApiSchema.StreamSse({ data: Update, keepAlive: "20 seconds" }),
+    }),
+  )
+  // On the endpoints added before it.
+  .middleware(SignedIn);
+
 /** The token from the link `lumkin init` printed. */
 const token = { token: Schema.String };
 
@@ -159,4 +179,5 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(SetupGroup)
   .add(SignInGroup)
   .add(ThreadsGroup)
+  .add(UpdatesGroup)
   .add(FilesGroup);

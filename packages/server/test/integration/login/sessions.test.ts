@@ -4,6 +4,7 @@ import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
+import { toListeners } from "#thread/updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
@@ -13,7 +14,9 @@ import { inNewDataDirectory } from "../new-database.ts";
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+  Layer.provideMerge(
+    Layer.mergeAll(inNewDataDirectory(Layer.merge(Database, Files)), inProcess, toListeners),
+  ),
   // The server reads the time from it too.
   Layer.provideMerge(TestClock.layer()),
 );

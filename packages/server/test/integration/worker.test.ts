@@ -7,6 +7,7 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
+import { toListeners } from "#thread/updates.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { looks, runIteration, work } from "#thread/worker.ts";
 import { NewDatabase } from "./new-database.ts";
@@ -39,7 +40,7 @@ it.live("takes the input, runs a step and finishes the turn", () =>
     yield* runIteration(yield* claim, reply);
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.provide([NewDatabase, inProcess])),
+  }).pipe(Effect.provide([NewDatabase, inProcess, toListeners])),
 );
 
 it.live("adds an input that arrives during a step to the same turn", () =>
@@ -60,7 +61,7 @@ it.live("adds an input that arrives during a step to the same turn", () =>
       "model-responded",
       turnFinished,
     ]);
-  }).pipe(Effect.provide([NewDatabase, inProcess])),
+  }).pipe(Effect.provide([NewDatabase, inProcess, toListeners])),
 );
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
@@ -74,7 +75,7 @@ it.live("leaves the turn unfinished while there is more to do, or when a step fa
     const error = yield* Effect.flip(runIteration(claimed, () => Effect.fail("stopped")));
     expect(error).toBe("stopped");
     expect(yield* types).toEqual(["input"]);
-  }).pipe(Effect.provide([NewDatabase, inProcess])),
+  }).pipe(Effect.provide([NewDatabase, inProcess, toListeners])),
 );
 
 it.live("works on several threads at a time", () =>
@@ -101,7 +102,7 @@ it.live("works on several threads at a time", () =>
     yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners])),
 );
 
 it.live("starts at once when woken, without waiting for its next look", () =>
@@ -126,7 +127,7 @@ it.live("starts at once when woken, without waiting for its next look", () =>
     yield* wake;
 
     yield* Deferred.await(replied);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );
 
 it.live("counts its looks, and traces only those that found work", () =>
@@ -175,7 +176,7 @@ it.live("counts its looks, and traces only those that found work", () =>
   }).pipe(
     Effect.scoped,
     Effect.provideService(Metric.MetricRegistry, new Map()),
-    Effect.provide([NewDatabase, inProcess, TestClock.layer()]),
+    Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()]),
   ),
 );
 
@@ -191,7 +192,7 @@ it.live("releases the claim when it is stopped", () =>
     yield* Fiber.interrupt(worker);
 
     expect((yield* claim).threadId).toBe(1);
-  }).pipe(Effect.provide([NewDatabase, inProcess])),
+  }).pipe(Effect.provide([NewDatabase, inProcess, toListeners])),
 );
 
 it.live("keeps its claim during a long step", () =>
@@ -219,7 +220,7 @@ it.live("keeps its claim during a long step", () =>
     });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );
 
 it.live("stops a step whose claim is lost", () =>
@@ -246,7 +247,7 @@ it.live("stops a step whose claim is lost", () =>
     yield* Deferred.await(stopped);
     yield* appendEvent(other, responded);
     expect(yield* types).toEqual(["input", "model-responded"]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );
 
 it.live("retries a failed step once its claim expires", () =>
@@ -274,5 +275,5 @@ it.live("retries a failed step once its claim expires", () =>
       until: (all) => all.length === 3,
     });
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, TestClock.layer()])),
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );

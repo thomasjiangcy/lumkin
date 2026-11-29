@@ -7,6 +7,7 @@ import { startThread } from "#thread/threads.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
+import { toListeners } from "#thread/updates.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {
@@ -48,7 +49,7 @@ it.live("claims a thread with something to do", () =>
       data: { content: [{ type: "text", text: "the next turn" }] },
     });
     expect(yield* claimed).toBe(1);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("lets only one worker claim a thread, without blocking others", () =>
@@ -62,7 +63,7 @@ it.live("lets only one worker claim a thread, without blocking others", () =>
 
     expect(new Set(all)).toEqual(new Set([1, 2, undefined]));
     expect(all.filter((id) => id !== undefined)).toHaveLength(2);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("claims the thread that was active longest ago", () =>
@@ -85,7 +86,7 @@ it.live("claims the thread that was active longest ago", () =>
     }
 
     expect([yield* claimed, yield* claimed, yield* claimed]).toEqual([2, 3, 1]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("lets another worker claim a thread once the claim expires", () =>
@@ -102,5 +103,5 @@ it.live("lets another worker claim a thread once the claim expires", () =>
 
     yield* releaseClaim(second);
     expect(yield* claimed).toBe(1);
-  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
 );
