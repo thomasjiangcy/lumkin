@@ -32,26 +32,27 @@ const post = (url: string, body: unknown, idempotencyKey?: string) =>
 
 const message = (text: string) => ({ content: [{ type: "text", text }] });
 
-const read = (threadId: number) =>
+const read = (threadId: number | "main") =>
   Effect.flatMap(HttpClient.get(`/threads/${threadId}/events`), (response) =>
     Effect.map(response.json, (body) => ({ status: response.status, body })),
   );
 
-it.live("starts a thread with a message that waits to be taken", () =>
+it.live("adds a message to the main thread by name, where it waits to be taken", () =>
   Effect.gen(function* () {
-    const started = yield* post("/threads", message("Hi."));
-    const body = yield* started.json;
-
-    // The test database already has threads 1 and 2.
-    expect(started.status).toBe(201);
-    expect(body).toEqual({ threadId: 3, id: 1, createdAt: expect.any(Number) });
-    expect(yield* read(3)).toEqual({
+    const sent = yield* post("/threads/main/messages", message("Hi."));
+    const waiting = {
       status: 200,
       body: {
         events: [],
         waiting: [{ id: 1, content: message("Hi.").content, createdAt: expect.any(Number) }],
       },
-    });
+    };
+
+    expect(sent.status).toBe(202);
+    expect(yield* read("main")).toEqual(waiting);
+    // In the test database the main thread is 1, and 2 is another.
+    expect(yield* read(1)).toEqual(waiting);
+    expect((yield* read(2)).body).toEqual({ events: [], waiting: [] });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -98,13 +99,6 @@ it.live("adds a message sent again with the same idempotency key only once", () 
     expect(yield* again.json).toEqual(sent);
     expect((yield* read(1)).body).toMatchObject({ events: [{ type: "input" }], waiting: [] });
     expect((yield* post("/threads/2/messages", message("Hello."), "b")).status).toBe(422);
-
-    const started = yield* (yield* post("/threads", message("Hi."), "a")).json;
-    const startedAgain = yield* post("/threads", message("Hi."), "a");
-    expect(startedAgain.status).toBe(201);
-    expect(yield* startedAgain.json).toEqual(started);
-    expect((yield* read(3)).body).toMatchObject({ waiting: [{ id: 2 }] });
-    expect((yield* read(4)).status).toBe(404);
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -113,8 +107,12 @@ it.live("refuses a thread that doesn't exist, and a message with no text or an u
     expect((yield* post("/threads/9/messages", message("Hello."))).status).toBe(404);
     expect((yield* read(9)).status).toBe(404);
     expect((yield* post("/threads/1/messages", { content: [] })).status).toBe(400);
-    expect((yield* post("/threads", message("Hi."), "")).status).toBe(400);
+    expect((yield* post("/threads/1/messages", message("Hi."), "")).status).toBe(400);
+    // Only the main thread has a name.
+    expect((yield* post("/threads/other/messages", message("Hi."))).status).toBe(400);
     // A file has to be uploaded before a message can refer to it.
-    expect((yield* post("/threads", { content: [{ type: "file", hash: "x" }] })).status).toBe(422);
+    expect(
+      (yield* post("/threads/1/messages", { content: [{ type: "file", hash: "x" }] })).status,
+    ).toBe(422);
   }).pipe(Effect.provide(TestServer)),
 );

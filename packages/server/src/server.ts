@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
-import { readThread, sendMessage, startWith } from "#thread/threads.ts";
+import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
@@ -94,18 +94,13 @@ const SignInHandlers = HttpApiBuilder.group(
   }),
 );
 
+const threadId = (id: number | "main") => (id === "main" ? mainThread() : Effect.succeed(id));
+
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
-    .handle("start", ({ headers, payload }) =>
-      fillInFiles(payload.content).pipe(
-        Effect.flatMap((content) => startWith(content, headers["idempotency-key"])),
-        Effect.catchTag("FileNotFound", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
-        Effect.orDie,
-      ),
-    )
     .handle("send", ({ params, headers, payload }) =>
-      fillInFiles(payload.content).pipe(
-        Effect.flatMap((content) => sendMessage(params.id, content, headers["idempotency-key"])),
+      Effect.all([threadId(params.id), fillInFiles(payload.content)]).pipe(
+        Effect.flatMap(([id, content]) => sendMessage(id, content, headers["idempotency-key"])),
         Effect.catchTags({
           ThreadNotFound: () => Effect.fail(new HttpApiError.NotFound()),
           KeyUsedElsewhere: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
@@ -115,7 +110,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("read", ({ params }) =>
-      Effect.map(readThread(params.id), ({ events, waiting }) => ({
+      Effect.map(Effect.flatMap(threadId(params.id), readThread), ({ events, waiting }) => ({
         events,
         waiting: waiting.map(({ id, data, createdAt }) => ({
           id,

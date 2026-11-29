@@ -75,14 +75,14 @@ it.live("fills in an uploaded file's media type and size in a message", () =>
   Effect.gen(function* () {
     const { body } = yield* upload("a picture", "image/png");
     const file = { type: "file", hash: sha256("a picture"), name: "cat.png" };
-    const started = yield* post("/threads", {
+    const sent = yield* post("/threads/main/messages", {
       content: [{ type: "text", text: "Look." }, file],
     });
 
     expect(body).toMatchObject({ hash: file.hash });
-    expect(started.status).toBe(201);
+    expect(sent.status).toBe(202);
 
-    const read = yield* HttpClient.get("/threads/3/events");
+    const read = yield* HttpClient.get("/threads/main/events");
     expect(yield* read.json).toMatchObject({
       waiting: [
         {
