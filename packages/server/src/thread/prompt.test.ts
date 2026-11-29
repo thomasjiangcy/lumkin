@@ -30,7 +30,7 @@ it("builds the prompt from the log", () => {
     {
       type: "input",
       data: {
-        inboxId: 1,
+        queueId: 1,
         receivedAt: 0,
         content: [
           text("Find my report."),
@@ -68,7 +68,7 @@ it("builds the prompt from the log", () => {
       stopReason: "stop",
     }),
     { type: "turn-finished", data: { reason: "done" } },
-    { type: "input", data: { inboxId: 2, receivedAt: 0, content: [text("Send it to Sam.")] } },
+    { type: "input", data: { queueId: 2, receivedAt: 0, content: [text("Send it to Sam.")] } },
     responded({
       content: [{ type: "toolCall", id: "unknown", name: "send", arguments: { to: "Sam" } }],
       stopReason: "toolUse",

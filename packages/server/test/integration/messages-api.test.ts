@@ -4,7 +4,7 @@ import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
-import { takeInputs } from "#thread/inbox.ts";
+import { takeInputs } from "#thread/queue.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
@@ -74,7 +74,7 @@ it.live("adds a message to a thread, and shows it once taken", () =>
             threadId: 1,
             type: "input",
             data: {
-              inboxId: 1,
+              queueId: 1,
               receivedAt: expect.any(Number),
               content: message("Hello.").content,
             },

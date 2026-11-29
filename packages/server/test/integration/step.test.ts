@@ -4,7 +4,7 @@ import { TestClock } from "effect/testing";
 
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/inbox.ts";
+import { addInput, takeInputs } from "#thread/queue.ts";
 import { step } from "#thread/step.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";

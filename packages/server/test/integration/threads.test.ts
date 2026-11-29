@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { databaseWith } from "#database/database.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
-import { addInput } from "#thread/inbox.ts";
+import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 
 const open = (directory: string, migrations: ReadonlyArray<Migration>) =>

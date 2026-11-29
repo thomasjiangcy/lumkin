@@ -10,7 +10,7 @@ export class Wakeup extends Context.Service<
     /** Wakes every worker waiting on `nextWake`. */
     readonly wake: Effect.Effect<void>;
     /**
-     * Waits for the first `wake` after this runs. A worker takes it before looking at the inbox,
+     * Waits for the first `wake` after this runs. A worker takes it before looking at the queue,
      * so that a message added while it looks still wakes it.
      */
     readonly nextWake: Effect.Effect<Effect.Effect<void>>;

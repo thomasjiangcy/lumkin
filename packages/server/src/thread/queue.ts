@@ -5,28 +5,28 @@ import { Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent } from "./events.ts";
 
-const InboxData = Schema.Struct({ content: Content });
+const QueueData = Schema.Struct({ content: Content });
 
 const Input = Schema.Struct({
   id: Schema.Int,
   threadId: Schema.Int,
-  data: Schema.fromJsonString(InboxData),
+  data: Schema.fromJsonString(QueueData),
   createdAt: Schema.Int,
 });
 
 const NewInput = Schema.Struct({
   threadId: Schema.Int,
-  data: Schema.fromJsonString(InboxData),
+  data: Schema.fromJsonString(QueueData),
 });
 
-export const addInput = Effect.fn("inbox.add")(function* (input: typeof NewInput.Type) {
+export const addInput = Effect.fn("queue.add")(function* (input: typeof NewInput.Type) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: NewInput,
     Result: Input,
     execute: ({ threadId, data }) => sql`
-      insert into inbox ${sql.insert({
+      insert into queue ${sql.insert({
         thread_id: threadId,
         data,
         created_at: createdAt,
@@ -39,14 +39,14 @@ export const addInput = Effect.fn("inbox.add")(function* (input: typeof NewInput
 });
 
 /** Not taken yet, oldest first. */
-export const waitingInputs = Effect.fn("inbox.waiting")(function* (threadId: number) {
+export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Input,
     execute: (id) => sql`
       select id, thread_id as threadId, data, created_at as createdAt
-      from inbox where thread_id = ${id} order by id
+      from queue where thread_id = ${id} order by id
     `,
   });
 
@@ -54,7 +54,7 @@ export const waitingInputs = Effect.fn("inbox.waiting")(function* (threadId: num
 });
 
 /** Moves every waiting input into the thread's events, all or none. */
-export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
+export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
 
@@ -65,12 +65,12 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendEvent(claim, {
           type: "input",
-          data: { inboxId: id, receivedAt: createdAt, content: data.content },
+          data: { queueId: id, receivedAt: createdAt, content: data.content },
         }),
       );
 
       // The transaction holds the write lock, so nothing has been added since.
-      yield* sql`delete from inbox where thread_id = ${threadId}`;
+      yield* sql`delete from queue where thread_id = ${threadId}`;
 
       return { inputs, events };
     }),
@@ -81,8 +81,8 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
   if (oldest !== undefined) {
     const now = yield* Clock.currentTimeMillis;
     yield* Effect.annotateCurrentSpan({
-      "inbox.inputs": inputs.length,
-      "inbox.wait_ms": now - oldest.createdAt,
+      "queue.inputs": inputs.length,
+      "queue.wait_ms": now - oldest.createdAt,
     });
   }
 
@@ -94,14 +94,14 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
  * It keeps rising when no worker takes inputs, whether they are stuck, busy or not running. An
  * input sent during a step also waits for that step to finish.
  */
-export const oldestWait = Metric.gauge("lumkin.inbox.oldest_wait_ms");
+export const oldestWait = Metric.gauge("lumkin.queue.oldest_wait_ms");
 
 const measureOldestWait = Effect.fnUntraced(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Schema.Struct({ createdAt: Schema.Int }),
-    execute: () => sql`select created_at as createdAt from inbox order by id limit 1`,
+    execute: () => sql`select created_at as createdAt from queue order by id limit 1`,
   });
   const oldest = yield* find(undefined);
   const now = yield* Clock.currentTimeMillis;
@@ -116,9 +116,9 @@ const measureOldestWait = Effect.fnUntraced(function* () {
  * Measures `oldestWait` every 5 seconds, apart from the workers. Sentry reads it every 10. Each
  * look is a query, so it isn't traced.
  */
-export const WatchInbox = Layer.effectDiscard(
+export const WatchQueue = Layer.effectDiscard(
   measureOldestWait().pipe(
-    Effect.catchCause((cause) => Effect.logWarning("Could not measure the inbox", cause)),
+    Effect.catchCause((cause) => Effect.logWarning("Could not measure the queue", cause)),
     Effect.repeat(Schedule.spaced(Duration.seconds(5))),
     Effect.withTracerEnabled(false),
     Effect.forkScoped,

@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 
 import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
-import { addInput, oldestWait, takeInputs, WatchInbox, waitingInputs } from "#thread/inbox.ts";
+import { addInput, oldestWait, takeInputs, WatchQueue, waitingInputs } from "#thread/queue.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const claim = Effect.map(claimThread(), Option.getOrThrow);
@@ -34,7 +34,7 @@ it.live("moves waiting inputs into the thread's events in order", () =>
     expect(taken.map(({ type, data }) => ({ type, data }))).toEqual(
       [first, second].map(({ id, data, createdAt }) => ({
         type: "input",
-        data: { inboxId: id, receivedAt: createdAt, content: data.content },
+        data: { queueId: id, receivedAt: createdAt, content: data.content },
       })),
     );
     expect(yield* readEvents(1)).toEqual(taken);
@@ -44,7 +44,7 @@ it.live("moves waiting inputs into the thread's events in order", () =>
   }).pipe(Effect.provide(NewDatabase)),
 );
 
-it.live("never uses an inbox id twice", () =>
+it.live("never uses a queue id twice", () =>
   Effect.gen(function* () {
     const first = yield* addInput({
       threadId: 1,
@@ -95,11 +95,11 @@ it.live("moves each input once when several fibers add and take", () =>
     yield* takeInputs(claimed);
 
     const events = yield* readEvents(1);
-    const inboxIds = events.map((event) =>
-      event.type === "input" ? event.data.inboxId : undefined,
+    const queueIds = events.map((event) =>
+      event.type === "input" ? event.data.queueId : undefined,
     );
 
-    expect(inboxIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
+    expect(queueIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
     expect(yield* waitingInputs(1)).toEqual([]);
   }).pipe(Effect.provide(NewDatabase)),
 );
@@ -122,10 +122,10 @@ it.live("records on its span how long the oldest input waited", () =>
 
     yield* Effect.withTracer(takeInputs(yield* claim), tracer);
 
-    const taken = spans.find(({ name }) => name === "inbox.take");
+    const taken = spans.find(({ name }) => name === "queue.take");
     expect(Object.fromEntries(taken?.attributes ?? [])).toMatchObject({
-      "inbox.inputs": 2,
-      "inbox.wait_ms": 400,
+      "queue.inputs": 2,
+      "queue.wait_ms": 400,
     });
   }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
 );
@@ -138,7 +138,7 @@ it.live("keeps measuring how long the oldest input has waited, while none is tak
     yield* addInput({ threadId: 2, data: { content: [] } });
 
     // Measures once at the start, then every 5 seconds.
-    yield* Layer.build(WatchInbox);
+    yield* Layer.build(WatchQueue);
     yield* TestClock.adjust(Duration.zero);
     expect(yield* waited).toBe(300);
     yield* TestClock.adjust(Duration.seconds(5));

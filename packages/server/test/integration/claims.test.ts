@@ -6,7 +6,7 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/inbox.ts";
+import { addInput, takeInputs } from "#thread/queue.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {

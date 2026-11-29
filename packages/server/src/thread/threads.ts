@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { Content } from "@lumkin/api/content.ts";
 import { readEvents } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
-import { addInput, waitingInputs } from "./inbox.ts";
+import { addInput, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
@@ -94,7 +94,7 @@ export const startWith = Effect.fn("threads.startWith")(function* (
 });
 
 /**
- * Adds a message to the thread's inbox, where a worker will take it. Sent again with the
+ * Adds a message to the thread's queue, where a worker will take it. Sent again with the
  * same idempotency key, it returns what the first returned.
  */
 export const sendMessage = Effect.fn("threads.send")(function* (

@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
-import { addInput } from "#thread/inbox.ts";
+import { addInput } from "#thread/queue.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { looks, runIteration, work } from "#thread/worker.ts";
 import { NewDatabase } from "./new-database.ts";
