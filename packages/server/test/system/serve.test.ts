@@ -85,6 +85,17 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     );
     // The token is out of the address bar and history.
     expect(page.url()).toBe(`${url}/setup`);
+    // The page is set in Lumkin's own typefaces, which it serves itself. This runs in the page, so it
+    // is a string: these tests have no types for a browser's `document`.
+    const typefaces = yield* Effect.promise(() =>
+      page.evaluate(
+        "document.fonts.ready.then(() => [...document.fonts].map((face) => [face.family, face.status]))",
+      ),
+    );
+    expect(typefaces).toEqual([
+      ["Instrument Sans", "loaded"],
+      ["Instrument Serif", "loaded"],
+    ]);
     expect(yield* Effect.promise(() => page.context().cookies())).toEqual([
       expect.objectContaining({
         name: "__Host-lumkin_session",

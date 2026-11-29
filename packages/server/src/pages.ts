@@ -18,11 +18,12 @@ const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
         Effect.option,
       );
 
-// Pages may only run their own files, and only talk to Lumkin.
+// Pages may only run their own files, use their own fonts, and only talk to Lumkin.
 const policy = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
+  "font-src 'self'",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -50,10 +51,11 @@ const page = read("index.html").pipe(
 const contentTypes: Record<string, string> = {
   js: "text/javascript; charset=utf-8",
   css: "text/css; charset=utf-8",
+  woff2: "font/woff2",
 };
 
 // Only a plain file name, so that nothing outside the assets can be asked for.
-const assetName = /^[\w-]+\.(js|css)$/;
+const assetName = /^[\w-]+\.(js|css|woff2)$/;
 
 const asset = Effect.gen(function* () {
   const { name = "" } = yield* HttpRouter.params;
