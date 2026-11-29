@@ -8,6 +8,7 @@ import { files } from "./0006-files.ts";
 import { passkeyLinks } from "./0007-passkey-links.ts";
 import { passkeys } from "./0008-passkeys.ts";
 import { sessions } from "./0009-sessions.ts";
+import { mainThread } from "./0010-main-thread.ts";
 
 /**
  * Applied in this order. Only add to the end. Databases record each migration's `name`, so a name
@@ -23,4 +24,5 @@ export const migrations: ReadonlyArray<Migration> = [
   passkeyLinks,
   passkeys,
   sessions,
+  mainThread,
 ];

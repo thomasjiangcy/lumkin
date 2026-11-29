@@ -7,8 +7,19 @@ CREATE TABLE migrations (
 
 CREATE TABLE threads (
       id integer primary key autoincrement,
+      main integer check (main = 1),
       created_at integer not null
     ) strict;
+
+CREATE UNIQUE INDEX one_main_thread on threads (main);
+
+CREATE TRIGGER main_thread_never_changes before update of main on threads begin
+      select raise(abort, 'which thread is main never changes');
+    end;
+
+CREATE TRIGGER main_thread_is_kept before delete on threads when old.main = 1 begin
+      select raise(abort, 'the main thread is never removed');
+    end;
 
 CREATE TABLE events (
       id integer primary key autoincrement,
