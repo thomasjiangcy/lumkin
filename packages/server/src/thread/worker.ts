@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
 import { appendEvent } from "./events.ts";
-import { takeInputs, waitingInputs } from "./inbox.ts";
+import { takeInputs, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
 /** "done" or "failed" ends the turn, unless more input is waiting. */
@@ -44,11 +44,11 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
 const keepRenewing = (claim: Claim) =>
   Effect.forever(Effect.delay(renewClaim(claim), Duration.divideUnsafe(claimLasts, 3)));
 
-/** What made a worker look at the inbox: a message, its timer, or having just worked. */
+/** What made a worker look at the queue: a message, its timer, or having just worked. */
 type Trigger = "wake" | "timer" | "again";
 
 /**
- * Every look at the inbox, by `trigger` and whether it `found` work. Looks after a wake-up that
+ * Every look at the queue, by `trigger` and whether it `found` work. Looks after a wake-up that
  * find nothing are expected, one fewer than the idle workers. Looks by the timer that find work
  * mean a wake-up was missed, or a claim expired.
  */

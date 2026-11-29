@@ -1,7 +1,7 @@
 import type { Migration } from "#database/migrator.ts";
 import { threads } from "./0001-threads.ts";
 import { events } from "./0002-events.ts";
-import { inbox } from "./0003-inbox.ts";
+import { queue } from "./0003-queue.ts";
 import { claims } from "./0004-claims.ts";
 import { idempotencyKeys } from "./0005-idempotency-keys.ts";
 import { files } from "./0006-files.ts";
@@ -17,7 +17,7 @@ import { mainThread } from "./0010-main-thread.ts";
 export const migrations: ReadonlyArray<Migration> = [
   threads,
   events,
-  inbox,
+  queue,
   claims,
   idempotencyKeys,
   files,

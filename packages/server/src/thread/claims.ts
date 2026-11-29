@@ -27,7 +27,7 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         select thread_id, max(id) as id from events group by thread_id
       ),
       ready as (
-        select thread_id from inbox
+        select thread_id from queue
         union
         select latest.thread_id from latest join events on events.id = latest.id
         where events.type <> ${turnFinished}

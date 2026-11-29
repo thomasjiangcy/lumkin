@@ -4,7 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Console, Duration, Effect, Layer } from "effect";
 import { Command } from "effect/cli";
 
-import { WatchInbox } from "#thread/inbox.ts";
+import { WatchQueue } from "#thread/queue.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
@@ -25,7 +25,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 });
 
 // Later layers are released last, so telemetry still records everything else closing.
-const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchInbox).pipe(
+const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchQueue).pipe(
   // One Wakeup, shared by the server and the workers.
   Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess]),
   Layer.provide(Database),

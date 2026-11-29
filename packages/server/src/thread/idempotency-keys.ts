@@ -10,7 +10,7 @@ export const findSent = Effect.fn("idempotencyKeys.find")(function* (key: string
     Request: Schema.String,
     Result: Sent,
     execute: (key) => sql`
-      select thread_id as threadId, inbox_id as id, created_at as createdAt
+      select thread_id as threadId, queue_id as id, created_at as createdAt
       from idempotency_keys where key = ${key}
     `,
   });
@@ -27,7 +27,7 @@ export const recordSent = Effect.fn("idempotencyKeys.record")(function* (
   yield* sql`insert into idempotency_keys ${sql.insert({
     key,
     thread_id: sent.threadId,
-    inbox_id: sent.id,
+    queue_id: sent.id,
     created_at: sent.createdAt,
   })}`;
 });

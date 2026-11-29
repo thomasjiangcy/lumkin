@@ -20,7 +20,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   });
 });
 
-/** Takes messages from the inbox and works on their threads, until the server stops. */
+/** Takes messages from the queue and works on their threads, until the server stops. */
 export const Workers = Layer.effectDiscard(
   Effect.gen(function* () {
     const workers = Array.from({ length: yield* count }, () => work(stepWithTools));

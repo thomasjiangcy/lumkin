@@ -39,14 +39,14 @@ CREATE TRIGGER events_are_kept before delete on events begin
       select raise(abort, 'events are never deleted');
     end;
 
-CREATE TABLE inbox (
+CREATE TABLE queue (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
       data text not null,
       created_at integer not null
     ) strict;
 
-CREATE INDEX inbox_by_thread on inbox (thread_id, id);
+CREATE INDEX queue_by_thread on queue (thread_id, id);
 
 CREATE TABLE claims (
       id integer primary key autoincrement,
@@ -57,7 +57,7 @@ CREATE TABLE claims (
 CREATE TABLE idempotency_keys (
       key text primary key,
       thread_id integer not null references threads (id),
-      inbox_id integer not null,
+      queue_id integer not null,
       created_at integer not null
     ) strict;
 
