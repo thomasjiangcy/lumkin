@@ -92,6 +92,8 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.get("read", "/threads/:id/events", {
       params: thread,
+      // The id of the last event a reader has, to be given only the ones after it.
+      query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
       success: Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) }),
       error: HttpApiError.NotFoundNoContent,
     }),

@@ -109,15 +109,18 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         Effect.orDie,
       ),
     )
-    .handle("read", ({ params }) =>
-      Effect.map(Effect.flatMap(threadId(params.id), readThread), ({ events, waiting }) => ({
-        events,
-        waiting: waiting.map(({ id, data, createdAt }) => ({
-          id,
-          content: data.content,
-          createdAt,
-        })),
-      })).pipe(
+    .handle("read", ({ params, query }) =>
+      Effect.map(
+        Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
+        ({ events, waiting }) => ({
+          events,
+          waiting: waiting.map(({ id, data, createdAt }) => ({
+            id,
+            content: data.content,
+            createdAt,
+          })),
+        }),
+      ).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),

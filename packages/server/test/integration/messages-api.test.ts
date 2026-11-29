@@ -32,8 +32,8 @@ const post = (url: string, body: unknown, idempotencyKey?: string) =>
 
 const message = (text: string) => ({ content: [{ type: "text", text }] });
 
-const read = (threadId: number | "main") =>
-  Effect.flatMap(HttpClient.get(`/threads/${threadId}/events`), (response) =>
+const read = (threadId: number | "main", query = "") =>
+  Effect.flatMap(HttpClient.get(`/threads/${threadId}/events${query}`), (response) =>
     Effect.map(response.json, (body) => ({ status: response.status, body })),
   );
 
@@ -85,6 +85,25 @@ it.live("adds a message to a thread, and shows it once taken", () =>
         waiting: [],
       },
     });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("gives a reader only the events after the last it has, and all that's waiting", () =>
+  Effect.gen(function* () {
+    yield* post("/threads/main/messages", message("One."));
+    yield* post("/threads/main/messages", message("Two."));
+    yield* takeInputs(Option.getOrThrow(yield* claimThread()));
+    yield* post("/threads/main/messages", message("Three."));
+
+    const waiting = [{ id: 3, content: message("Three.").content, createdAt: expect.any(Number) }];
+
+    expect((yield* read("main")).body).toMatchObject({ events: [{ id: 1 }, { id: 2 }], waiting });
+    expect((yield* read("main", "?after=1")).body).toMatchObject({
+      events: [{ id: 2, data: { content: message("Two.").content } }],
+      waiting,
+    });
+    expect((yield* read("main", "?after=2")).body).toEqual({ events: [], waiting });
+    expect((yield* read("main", "?after=soon")).status).toBe(400);
   }).pipe(Effect.provide(TestServer)),
 );
 
