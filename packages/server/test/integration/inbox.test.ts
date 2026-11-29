@@ -3,31 +3,25 @@ import { Duration, Effect, Layer, Metric, Option, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { claimConversation } from "#conversation/claims.ts";
-import { readEvents } from "#conversation/events.ts";
-import {
-  addInput,
-  oldestWait,
-  takeInputs,
-  WatchInbox,
-  waitingInputs,
-} from "#conversation/inbox.ts";
+import { claimThread } from "#thread/claims.ts";
+import { readEvents } from "#thread/events.ts";
+import { addInput, oldestWait, takeInputs, WatchInbox, waitingInputs } from "#thread/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 
-const claim = Effect.map(claimConversation(), Option.getOrThrow);
+const claim = Effect.map(claimThread(), Option.getOrThrow);
 
-it.live("moves waiting inputs into the conversation's events in order", () =>
+it.live("moves waiting inputs into the thread's events in order", () =>
   Effect.gen(function* () {
     const first = yield* addInput({
-      conversationId: 1,
+      threadId: 1,
       data: { content: [{ type: "text", text: "first" }] },
     });
     const other = yield* addInput({
-      conversationId: 2,
-      data: { content: [{ type: "text", text: "another conversation" }] },
+      threadId: 2,
+      data: { content: [{ type: "text", text: "another thread" }] },
     });
     const second = yield* addInput({
-      conversationId: 1,
+      threadId: 1,
       data: { content: [{ type: "text", text: "second" }] },
     });
 
@@ -53,12 +47,12 @@ it.live("moves waiting inputs into the conversation's events in order", () =>
 it.live("never uses an inbox id twice", () =>
   Effect.gen(function* () {
     const first = yield* addInput({
-      conversationId: 1,
+      threadId: 1,
       data: { content: [{ type: "text", text: "first" }] },
     });
     yield* takeInputs(yield* claim);
     const second = yield* addInput({
-      conversationId: 1,
+      threadId: 1,
       data: { content: [{ type: "text", text: "second" }] },
     });
 
@@ -70,8 +64,8 @@ it.live("leaves inputs waiting when taking them fails", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const inputs = [
-      yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "first" }] } }),
-      yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "second" }] } }),
+      yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "first" }] } }),
+      yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "second" }] } }),
     ];
 
     yield* sql`
@@ -90,10 +84,10 @@ it.live("leaves inputs waiting when taking them fails", () =>
 
 it.live("moves each input once when several fibers add and take", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { content: [] } });
     const claimed = yield* claim;
     const add = Effect.forEach(Array.from({ length: 50 }), () =>
-      addInput({ conversationId: 1, data: { content: [] } }),
+      addInput({ threadId: 1, data: { content: [] } }),
     );
     const take = Effect.repeat(takeInputs(claimed), { times: 50 });
 
@@ -121,9 +115,9 @@ it.live("records on its span how long the oldest input waited", () =>
         return span;
       },
     });
-    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { content: [] } });
     yield* TestClock.adjust(Duration.millis(300));
-    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { content: [] } });
     yield* TestClock.adjust(Duration.millis(100));
 
     yield* Effect.withTracer(takeInputs(yield* claim), tracer);
@@ -139,9 +133,9 @@ it.live("records on its span how long the oldest input waited", () =>
 it.live("keeps measuring how long the oldest input has waited, while none is taken", () =>
   Effect.gen(function* () {
     const waited = Effect.map(Metric.value(oldestWait), ({ value }) => value);
-    yield* addInput({ conversationId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { content: [] } });
     yield* TestClock.adjust(Duration.millis(300));
-    yield* addInput({ conversationId: 2, data: { content: [] } });
+    yield* addInput({ threadId: 2, data: { content: [] } });
 
     // Measures once at the start, then every 5 seconds.
     yield* Layer.build(WatchInbox);

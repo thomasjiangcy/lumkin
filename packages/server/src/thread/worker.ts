@@ -2,7 +2,7 @@ import { Cause, Duration, Effect, Exit, Metric, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
-import { type Claim, claimConversation, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
+import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
 import { appendEvent } from "./events.ts";
 import { takeInputs, waitingInputs } from "./inbox.ts";
 import { Wakeup } from "./wakeup.ts";
@@ -19,7 +19,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
 
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      const waiting = yield* waitingInputs(claim.conversationId);
+      const waiting = yield* waitingInputs(claim.threadId);
 
       if (waiting.length === 0) {
         yield* appendEvent(claim, { type: turnFinished, data: { reason } });
@@ -60,7 +60,7 @@ const untraced = Effect.withTracerEnabled(false);
 /** Returns whether there was anything to do. */
 const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
   Effect.acquireUseRelease(
-    untraced(claimConversation()),
+    untraced(claimThread()),
     Option.match({
       onNone: () => Effect.succeed(false),
       onSome: (claim) =>
@@ -68,7 +68,7 @@ const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
         Effect.raceFirst(runIteration(claim, step), keepRenewing(claim)).pipe(
           Effect.as(true),
           Effect.withSpan("worker.work", {
-            attributes: { "conversation.id": claim.conversationId, "worker.trigger": trigger },
+            attributes: { "thread.id": claim.threadId, "worker.trigger": trigger },
           }),
         ),
     }),
@@ -100,7 +100,7 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(step: Step<E, R>, trigger:
   );
 });
 
-/** Never ends. Run it more than once to work on several conversations at a time. */
+/** Never ends. Run it more than once to work on several threads at a time. */
 export const work = Effect.fnUntraced(function* <E, R>(step: Step<E, R>) {
   let trigger: Trigger = "again";
 

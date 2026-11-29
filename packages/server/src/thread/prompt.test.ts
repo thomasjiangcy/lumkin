@@ -5,7 +5,7 @@ import type { Event, NewEvent } from "./events.ts";
 import { buildPrompt } from "./prompt.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
-  events.map((event, index) => ({ ...event, id: index + 1, conversationId: 1, createdAt: 0 }));
+  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
 
 const responded = (
   data: Pick<

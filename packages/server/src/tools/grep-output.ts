@@ -25,13 +25,13 @@ export const grepOutput = makeTool({
   }),
   replay: "safe",
   execution: "parallel",
-  run: ({ call_id, pattern }, { conversationId }) =>
+  run: ({ call_id, pattern }, { threadId }) =>
     Effect.gen(function* () {
       const regex = yield* compile(pattern);
       const matches: Array<string> = [];
       let more = false;
 
-      yield* readText({ conversationId, callId: call_id }).pipe(
+      yield* readText({ threadId, callId: call_id }).pipe(
         Stream.splitLines,
         Stream.zipWithIndex,
         Stream.filter(([line]) => regex.test(line)),

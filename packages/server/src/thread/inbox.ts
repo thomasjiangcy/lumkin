@@ -9,13 +9,13 @@ const InboxData = Schema.Struct({ content: Content });
 
 const Input = Schema.Struct({
   id: Schema.Int,
-  conversationId: Schema.Int,
+  threadId: Schema.Int,
   data: Schema.fromJsonString(InboxData),
   createdAt: Schema.Int,
 });
 
 const NewInput = Schema.Struct({
-  conversationId: Schema.Int,
+  threadId: Schema.Int,
   data: Schema.fromJsonString(InboxData),
 });
 
@@ -25,13 +25,13 @@ export const addInput = Effect.fn("inbox.add")(function* (input: typeof NewInput
   const insert = SqlSchema.findOne({
     Request: NewInput,
     Result: Input,
-    execute: ({ conversationId, data }) => sql`
+    execute: ({ threadId, data }) => sql`
       insert into inbox ${sql.insert({
-        conversation_id: conversationId,
+        thread_id: threadId,
         data,
         created_at: createdAt,
       })}
-      returning id, conversation_id as conversationId, data, created_at as createdAt
+      returning id, thread_id as threadId, data, created_at as createdAt
     `,
   });
 
@@ -39,28 +39,28 @@ export const addInput = Effect.fn("inbox.add")(function* (input: typeof NewInput
 });
 
 /** Not taken yet, oldest first. */
-export const waitingInputs = Effect.fn("inbox.waiting")(function* (conversationId: number) {
+export const waitingInputs = Effect.fn("inbox.waiting")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Input,
     execute: (id) => sql`
-      select id, conversation_id as conversationId, data, created_at as createdAt
-      from inbox where conversation_id = ${id} order by id
+      select id, thread_id as threadId, data, created_at as createdAt
+      from inbox where thread_id = ${id} order by id
     `,
   });
 
-  return yield* find(conversationId);
+  return yield* find(threadId);
 });
 
-/** Moves every waiting input into the conversation's events, all or none. */
+/** Moves every waiting input into the thread's events, all or none. */
 export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
-  const { conversationId } = claim;
+  const { threadId } = claim;
 
   const { inputs, events } = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const inputs = yield* waitingInputs(conversationId);
+      const inputs = yield* waitingInputs(threadId);
 
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendEvent(claim, {
@@ -70,7 +70,7 @@ export const takeInputs = Effect.fn("inbox.take")(function* (claim: Claim) {
       );
 
       // The transaction holds the write lock, so nothing has been added since.
-      yield* sql`delete from inbox where conversation_id = ${conversationId}`;
+      yield* sql`delete from inbox where thread_id = ${threadId}`;
 
       return { inputs, events };
     }),

@@ -2,7 +2,7 @@ import { Schema, Tuple } from "effect";
 
 import { Content } from "./content.ts";
 
-// What each event in a conversation's log holds. The server stores them, and the API sends them.
+// What each event in a thread's log holds. The server stores them, and the API sends them.
 
 /** Events up to this one belong to the same turn. The next input starts another. */
 export const turnFinished = "turn-finished";
@@ -87,7 +87,7 @@ const plainKind = <const Type extends string, Data extends Schema.Top>(type: Typ
 
 /** Where an event is in the log. */
 export const logged = Tuple.map(
-  Schema.fieldsAssign({ id: Schema.Int, conversationId: Schema.Int, createdAt: Schema.Int }),
+  Schema.fieldsAssign({ id: Schema.Int, threadId: Schema.Int, createdAt: Schema.Int }),
 );
 
 /** The events, as the API sends them. */

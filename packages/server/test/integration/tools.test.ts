@@ -25,7 +25,7 @@ const Local = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
-const context = { conversationId: 1, callId: "call_0" };
+const context = { threadId: 1, callId: "call_0" };
 
 const shown = <E, R>(result: Effect.Effect<ReadonlyArray<{ readonly type: string }>, E, R>) =>
   Effect.map(result, (content) =>
@@ -125,7 +125,7 @@ it.live("reads and searches a kept output", () =>
     const store = yield* OutputStore;
     const kept = { call_id: "call_1" };
 
-    yield* store.write({ conversationId: 1, callId: "call_1" }, Stream.make(encode(numbered(300))));
+    yield* store.write({ threadId: 1, callId: "call_1" }, Stream.make(encode(numbered(300))));
 
     expect(yield* shown(readOutput.run({ ...kept, offset: 299 }, context))).toBe(
       "line 299\nline 300",
@@ -145,11 +145,11 @@ it.live("reads and searches a kept output", () =>
   }).pipe(Effect.provide(Local)),
 );
 
-it.live("reads only the conversation's own outputs", () =>
+it.live("reads only the thread's own outputs", () =>
   Effect.gen(function* () {
     const store = yield* OutputStore;
 
-    yield* store.write({ conversationId: 2, callId: "call_1" }, Stream.make(encode("secret\n")));
+    yield* store.write({ threadId: 2, callId: "call_1" }, Stream.make(encode("secret\n")));
 
     expect(yield* failure(readOutput.run({ call_id: "call_1" }, context))).toBe(
       'No output is kept for call_id "call_1".',

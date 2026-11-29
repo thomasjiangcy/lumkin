@@ -11,11 +11,11 @@ const toOutputError = (error: PlatformError.PlatformError) =>
     message: error.message,
   });
 
-// Encoded so that an ID such as "../x" stays a single name inside its conversation's folder. With
+// Encoded so that an ID such as "../x" stays a single name inside its thread's folder. With
 // no dots left in it, it can't be mistaken for a partial file either.
 const fileName = (callId: string) => encodeURIComponent(callId).replaceAll(".", "%2E");
 
-/** A folder on this machine, with one folder in it for each conversation. */
+/** A folder on this machine, with one folder in it for each thread. */
 export const local = Effect.fn("outputs.local")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -23,8 +23,8 @@ export const local = Effect.fn("outputs.local")(function* (directory: string) {
 
   yield* fs.makeDirectory(root, { recursive: true, mode: 0o700 });
 
-  const resolve = ({ conversationId, callId }: OutputKey) =>
-    path.join(root, String(conversationId), fileName(callId));
+  const resolve = ({ threadId, callId }: OutputKey) =>
+    path.join(root, String(threadId), fileName(callId));
 
   const write = <E>(key: OutputKey, contents: Stream.Stream<Uint8Array, E>) =>
     Effect.gen(function* () {

@@ -16,8 +16,8 @@ export const readOutput = makeTool({
   }),
   replay: "safe",
   execution: "parallel",
-  run: ({ call_id, offset, limit }, { conversationId }) =>
-    readPage(readText({ conversationId, callId: call_id }), {
+  run: ({ call_id, offset, limit }, { threadId }) =>
+    readPage(readText({ threadId, callId: call_id }), {
       ...(offset === undefined ? {} : { offset }),
       ...(limit === undefined ? {} : { limit }),
     }).pipe(

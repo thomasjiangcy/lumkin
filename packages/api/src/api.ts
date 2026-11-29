@@ -52,7 +52,7 @@ const Message = Schema.Struct({
 
 /**
  * Sent in an `Idempotency-Key` header, so that sending a message again, say after a lost
- * response, doesn't add it twice. One per message, across every conversation.
+ * response, doesn't add it twice. One per message, across every thread.
  */
 export const IdempotencyKey = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(255));
 
@@ -63,22 +63,22 @@ export const Upload = Schema.Struct({
   size: Schema.Int,
 });
 
-const conversation = { id: Schema.NumberFromString.check(Schema.isInt()) };
+const thread = { id: Schema.NumberFromString.check(Schema.isInt()) };
 
 /** Sent again with the same key, a message is added once, and the first response is returned. */
 const idempotent = { "idempotency-key": Schema.optionalKey(IdempotencyKey) };
 
 const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 
-/** A message no worker has taken into the conversation yet. */
+/** A message no worker has taken into the thread yet. */
 const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
-const ConversationsGroup = HttpApiGroup.make("conversations")
+const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
-    HttpApiEndpoint.post("start", "/conversations", {
+    HttpApiEndpoint.post("start", "/threads", {
       headers: idempotent,
       payload: Message,
-      success: Schema.Struct({ conversationId: Schema.Int, ...Received.fields }).pipe(
+      success: Schema.Struct({ threadId: Schema.Int, ...Received.fields }).pipe(
         HttpApiSchema.status(201),
       ),
       // UnprocessableEntity: a file that hasn't been uploaded.
@@ -86,20 +86,20 @@ const ConversationsGroup = HttpApiGroup.make("conversations")
     }),
   )
   .add(
-    HttpApiEndpoint.post("send", "/conversations/:id/messages", {
-      params: conversation,
+    HttpApiEndpoint.post("send", "/threads/:id/messages", {
+      params: thread,
       headers: idempotent,
       payload: Message,
-      // Saved, but not yet taken into the conversation.
+      // Saved, but not yet taken into the thread.
       success: Received.pipe(HttpApiSchema.status(202)),
       // UnprocessableEntity: a file that hasn't been uploaded, or an idempotency key used for a
-      // message to another conversation.
+      // message to another thread.
       error: [HttpApiError.NotFoundNoContent, HttpApiError.UnprocessableEntityNoContent],
     }),
   )
   .add(
-    HttpApiEndpoint.get("read", "/conversations/:id/events", {
-      params: conversation,
+    HttpApiEndpoint.get("read", "/threads/:id/events", {
+      params: thread,
       success: Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) }),
       error: HttpApiError.NotFoundNoContent,
     }),
@@ -164,5 +164,5 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(SystemGroup)
   .add(SetupGroup)
   .add(SignInGroup)
-  .add(ConversationsGroup)
+  .add(ThreadsGroup)
   .add(FilesGroup);

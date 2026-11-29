@@ -14,7 +14,7 @@ const instructions = `# About you
 You are Lumkin, a personal assistant for one person. Keep replies short and plain.`;
 
 const callsInARow = 3;
-// Beyond this, waiting would hold up everything else in the conversation, new inputs included.
+// Beyond this, waiting would hold up everything else in the thread, new inputs included.
 const longestWait = Duration.minutes(1);
 const callLasts = Duration.minutes(10);
 
@@ -159,10 +159,10 @@ const nextWait = (failure: Failure, errors: number) => {
  * Runs the tool calls still waiting, or else calls the model and records its reply. Retries a
  * failed call a few times before giving up.
  */
-export const step = Effect.fn("conversation.step")(function* (claim: Claim) {
+export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
   const tools = yield* ToolRegistry;
-  const waiting = callsToRun(yield* readEvents(claim.conversationId), tools);
+  const waiting = callsToRun(yield* readEvents(claim.threadId), tools);
 
   if (waiting.length > 0) {
     yield* runCalls(claim, waiting, tools);
@@ -171,7 +171,7 @@ export const step = Effect.fn("conversation.step")(function* (claim: Claim) {
   }
 
   for (;;) {
-    const events = yield* readEvents(claim.conversationId);
+    const events = yield* readEvents(claim.threadId);
     const { responded, failure } = yield* call(events, tools);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);

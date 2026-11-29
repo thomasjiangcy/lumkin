@@ -79,8 +79,8 @@ const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
 // What it was asked and what it returned stay out of telemetry, since they can be private.
-const runTool = (tool: RegisteredTool, args: unknown, conversationId: number, callId: string) =>
-  tool.run(args, { conversationId, callId }).pipe(
+const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: string) =>
+  tool.run(args, { threadId, callId }).pipe(
     Effect.timeout(toolLasts),
     Effect.map((content) => ({ content, isError: false })),
     Effect.catchTags({
@@ -99,16 +99,16 @@ const runTool = (tool: RegisteredTool, args: unknown, conversationId: number, ca
       }),
     ),
     Effect.flatMap(({ content, isError }) =>
-      Effect.map(spill({ conversationId, callId }, content), (shown) => ({
+      Effect.map(spill({ threadId, callId }, content), (shown) => ({
         content: shown,
         isError,
       })),
     ),
     Effect.tap(({ isError }) => Effect.annotateCurrentSpan("tool.error", isError)),
-    Effect.withSpan("conversation.runTool", {
+    Effect.withSpan("thread.runTool", {
       attributes: {
         "tool.name": tool.name,
-        "conversation.id": conversationId,
+        "thread.id": threadId,
         "tool.call_id": callId,
       },
     }),
@@ -142,13 +142,13 @@ const runCall = Effect.fnUntraced(function* (
     data: { toolCallId: call.id, name: call.name, arguments: call.arguments },
   });
 
-  const { content, isError } = yield* runTool(tool, args.success, claim.conversationId, call.id);
+  const { content, isError } = yield* runTool(tool, args.success, claim.threadId, call.id);
 
   return yield* finish(content, isError);
 });
 
 /** All at once if they can run in parallel, otherwise one at a time in the order the model asked. */
-export const runCalls = Effect.fn("conversation.runCalls")(function* (
+export const runCalls = Effect.fn("thread.runCalls")(function* (
   claim: Claim,
   calls: ReadonlyArray<Call>,
   tools: ReadonlyArray<RegisteredTool>,

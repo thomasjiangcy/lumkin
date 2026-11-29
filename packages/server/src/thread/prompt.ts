@@ -19,7 +19,7 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
   const started = new Set<string>();
   const results = new Map<string, ToolResult>();
 
-  // Providers refuse a conversation that goes on before every tool call has a result.
+  // Providers refuse a thread that goes on before every tool call has a result.
   const answerCalls = () => {
     if (calls.length === 0) {
       return;

@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { inProcess } from "#conversation/wakeup.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { type Environments, localIn, none } from "#environment/environments.ts";
@@ -31,16 +31,16 @@ const Events = Schema.Struct({
 });
 
 const start = (text: string) =>
-  HttpClientRequest.post("/conversations").pipe(
+  HttpClientRequest.post("/threads").pipe(
     HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
     HttpClient.execute,
     Effect.flatMap((response) => response.json),
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ conversationId: Schema.Int }))),
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ threadId: Schema.Int }))),
   );
 
-/** The conversation's events, once its turn has finished. */
-const finishedTurn = (conversationId: number) =>
-  HttpClient.get(`/conversations/${conversationId}/events`).pipe(
+/** The thread's events, once its turn has finished. */
+const finishedTurn = (threadId: number) =>
+  HttpClient.get(`/threads/${threadId}/events`).pipe(
     Effect.flatMap((response) => response.json),
     Effect.flatMap(Schema.decodeUnknownEffect(Events)),
     Effect.filterOrFail(({ events }) => events.at(-1)?.type === "turn-finished"),
@@ -62,8 +62,8 @@ it.live("answers a message sent through the API", () =>
     ]);
 
     yield* Effect.gen(function* () {
-      const { conversationId } = yield* start("Hi.");
-      const events = yield* finishedTurn(conversationId);
+      const { threadId } = yield* start("Hi.");
+      const events = yield* finishedTurn(threadId);
 
       expect(events.map(({ type }) => type)).toEqual(["input", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Hello." }] });
@@ -96,8 +96,8 @@ it.live("runs commands in the environment, when there is one", () =>
     ]);
 
     yield* Effect.gen(function* () {
-      const { conversationId } = yield* start("Write a note.");
-      const events = yield* finishedTurn(conversationId);
+      const { threadId } = yield* start("Write a note.");
+      const events = yield* finishedTurn(threadId);
 
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
         toolCallId: expect.any(String),
