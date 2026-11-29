@@ -77,5 +77,6 @@ const asset = Effect.gen(function* () {
 
 export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/setup", page),
+  HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/assets/:name", asset),
 );

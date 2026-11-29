@@ -9,7 +9,6 @@ import { readConversation, sendMessage, startWith } from "#conversation/conversa
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
-import { signInPage } from "#login/pages.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { endSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
@@ -156,7 +155,6 @@ const Routes = Layer.mergeAll(
   ),
   // Pages, not part of the API.
   Pages,
-  HttpRouter.add("GET", "/sign-in", signInPage),
   SameOrigin,
 );
 
