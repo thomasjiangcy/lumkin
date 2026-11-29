@@ -74,7 +74,8 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     // Anyone can check its health, but nothing else without signing in.
     const health = yield* Effect.promise(() => fetch(`${url}/health`));
     const events = yield* Effect.promise(() => fetch(`${url}/threads/main/events`));
-    expect([health.status, events.status]).toEqual([200, 401]);
+    const updates = yield* Effect.promise(() => fetch(`${url}/updates`));
+    expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
 
     // Setting up signs the owner in, and the link works once.
     const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
@@ -114,6 +115,17 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
     expect(yield* click(page, `${url}/sign-in`, "Sign in")).toBe("Signed in.");
 
+    // The page listens for updates, and is told at once that it is being listened to.
+    yield* Effect.promise(() =>
+      page.evaluate(`new Promise((resolve) => {
+        globalThis.heard = [];
+        new EventSource("/updates").onmessage = ({ data }) => {
+          globalThis.heard.push(JSON.parse(data));
+          resolve();
+        };
+      })`),
+    );
+
     // A message is answered, using a tool in the workspace.
     yield* call(page, "POST", "/threads/main/messages", {
       content: [{ type: "text", text: "Write a note." }],
@@ -134,6 +146,13 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       "turn-finished",
     ]);
     expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
+    // The page heard that the main thread changed.
+    const heard = yield* Effect.promise(() => page.evaluate<Array<unknown>>("globalThis.heard"));
+    expect(heard.slice(0, 2)).toEqual([
+      { type: "listening" },
+      { type: "thread-changed", threadId: 1 },
+    ]);
+    // It stops without waiting for the page to stop listening.
     expect((yield* stop).code).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

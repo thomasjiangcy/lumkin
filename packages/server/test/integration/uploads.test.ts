@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { FileStore } from "#files/store.ts";
@@ -18,7 +19,9 @@ const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
     Server.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(Layer.merge(inNewDataDirectory(Layer.merge(Database, Files)), inProcess)),
+      Layer.provideMerge(
+        Layer.mergeAll(inNewDataDirectory(Layer.merge(Database, Files)), inProcess, toListeners),
+      ),
       Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
     ),
   ),

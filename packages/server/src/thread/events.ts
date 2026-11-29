@@ -12,6 +12,7 @@ import {
   turnFinished,
 } from "@lumkin/api/events.ts";
 import type { Claim } from "./claims.ts";
+import { Updates } from "#updates.ts";
 
 // Stored as JSON text.
 const kind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
@@ -35,11 +36,8 @@ export class ClaimLost extends Data.TaggedError("ClaimLost")<{
   readonly threadId: number;
 }> {}
 
-/** Checks the claim in the same statement, so it cannot be lost in between. */
-export const appendEvent = Effect.fn("events.append")(function* (
-  { id, threadId }: Claim,
-  event: NewEvent,
-) {
+// Checks the claim in the same statement, so it cannot be lost in between.
+const insertEvent = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOneOption({
@@ -56,6 +54,25 @@ export const appendEvent = Effect.fn("events.append")(function* (
     onNone: () => new ClaimLost({ threadId }),
     onSome: Effect.succeed,
   });
+});
+
+/** Tells whoever is listening that the thread has something new to read. */
+export const threadChanged = (threadId: number) =>
+  Effect.flatMap(Updates, ({ send }) => send({ type: "thread-changed", threadId }));
+
+/**
+ * Adds an event inside a transaction, without saying the thread changed: a listener told now would
+ * read before the event is there. Whoever commits the transaction says so after.
+ */
+export const appendInTransaction = Effect.fn("events.append")(insertEvent);
+
+/** Adds an event if the claim still holds, and says the thread changed. Not for a transaction. */
+export const appendEvent = Effect.fn("events.append")(function* (claim: Claim, event: NewEvent) {
+  const appended = yield* insertEvent(claim, event);
+
+  yield* threadChanged(claim.threadId);
+
+  return appended;
 });
 
 /** In the order they happened. Only those after the event with the id `after`, if given. */

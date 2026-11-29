@@ -15,6 +15,7 @@ import { ModelFromConfig } from "#model/model.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
+import { toListeners } from "./updates.ts";
 import { version } from "./version.ts";
 import { Workers } from "./workers.ts";
 
@@ -26,8 +27,8 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 
 // Later layers are released last, so telemetry still records everything else closing.
 const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchQueue).pipe(
-  // One Wakeup, shared by the server and the workers.
-  Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess]),
+  // One Wakeup and one Updates, shared by the server and the workers.
+  Layer.provide([ModelFromConfig, Outputs, Files, EnvironmentsFromConfig, inProcess, toListeners]),
   Layer.provide(Database),
   Layer.provide(Telemetry),
 );

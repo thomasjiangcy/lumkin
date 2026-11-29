@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { addInput, oldestWait, takeInputs, WatchQueue, waitingInputs } from "#thread/queue.ts";
+import { toListeners } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const claim = Effect.map(claimThread(), Option.getOrThrow);
@@ -41,7 +42,7 @@ it.live("moves waiting inputs into the thread's events in order", () =>
     expect(yield* waitingInputs(1)).toEqual([]);
     expect(yield* waitingInputs(2)).toEqual([other]);
     expect(yield* takeInputs(claimed)).toEqual([]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("never uses a queue id twice", () =>
@@ -57,7 +58,7 @@ it.live("never uses a queue id twice", () =>
     });
 
     expect(second.id).toBeGreaterThan(first.id);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("leaves inputs waiting when taking them fails", () =>
@@ -79,7 +80,7 @@ it.live("leaves inputs waiting when taking them fails", () =>
 
     expect(yield* waitingInputs(1)).toEqual(inputs);
     expect(yield* readEvents(1)).toEqual([]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("moves each input once when several fibers add and take", () =>
@@ -101,7 +102,7 @@ it.live("moves each input once when several fibers add and take", () =>
 
     expect(queueIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
     expect(yield* waitingInputs(1)).toEqual([]);
-  }).pipe(Effect.provide(NewDatabase)),
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("records on its span how long the oldest input waited", () =>
@@ -127,7 +128,7 @@ it.live("records on its span how long the oldest input waited", () =>
       "queue.inputs": 2,
       "queue.wait_ms": 400,
     });
-  }).pipe(Effect.provide([NewDatabase, TestClock.layer()])),
+  }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
 );
 
 it.live("keeps measuring how long the oldest input has waited, while none is taken", () =>
@@ -151,6 +152,6 @@ it.live("keeps measuring how long the oldest input has waited, while none is tak
   }).pipe(
     Effect.scoped,
     Effect.provideService(Metric.MetricRegistry, new Map()),
-    Effect.provide([NewDatabase, TestClock.layer()]),
+    Effect.provide([NewDatabase, toListeners, TestClock.layer()]),
   ),
 );
