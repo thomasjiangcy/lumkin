@@ -1,6 +1,5 @@
 import {
   generateAuthenticationOptions,
-  type PublicKeyCredentialRequestOptionsJSON,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
@@ -35,20 +34,17 @@ const findPasskey = Effect.fnUntraced(function* (credentialId: string) {
 export const authenticationOptions = Effect.fn("login.authenticationOptions")(function* (
   publicUrl: URL,
 ) {
-  const { challenge, rpId, timeout, userVerification }: PublicKeyCredentialRequestOptionsJSON =
-    yield* Effect.promise(() =>
-      generateAuthenticationOptions({
-        rpID: publicUrl.hostname,
-        userVerification: "required",
-        timeout: Duration.toMillis(challengeLasts),
-      }),
-    );
+  const rpId = publicUrl.hostname;
+  const timeout = Duration.toMillis(challengeLasts);
+  const { challenge } = yield* Effect.promise(() =>
+    generateAuthenticationOptions({ rpID: rpId, userVerification: "required", timeout }),
+  );
 
   yield* (yield* Challenges).keep(challenge);
 
-  // Only what's set, since the rest is `undefined`, which JSON can't carry. No `allowCredentials`
-  // lets the browser offer any passkey Lumkin's owner has.
-  return { challenge, rpId, timeout, userVerification };
+  // What was asked for, with the challenge. No `allowCredentials` lets the browser offer any
+  // passkey Lumkin's owner has.
+  return { challenge, rpId, timeout, userVerification: "required" as const };
 });
 
 /** Checks the passkey's answer, and starts a session. Returns the session's token. */

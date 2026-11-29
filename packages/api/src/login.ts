@@ -43,6 +43,17 @@ export const CreationOptions = Schema.Struct({
   extensions: Schema.optionalKey(Schema.Struct({ credProps: Schema.optionalKey(Schema.Boolean) })),
 });
 
+/**
+ * What the browser needs to sign in with a passkey, as
+ * `PublicKeyCredential.parseRequestOptionsFromJSON` takes it.
+ */
+export const RequestOptions = Schema.Struct({
+  challenge: Schema.String,
+  rpId: Schema.optionalKey(Schema.String),
+  timeout: Schema.optionalKey(Schema.Number),
+  userVerification: Schema.optionalKey(Requirement),
+});
+
 /** What the browser sends back from `navigator.credentials.create`, as `credential.toJSON()`. */
 export const RegistrationResponse = Schema.Struct({
   id: Schema.String,

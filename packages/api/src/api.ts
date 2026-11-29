@@ -14,6 +14,7 @@ import {
   AuthenticationResponse,
   CreationOptions,
   RegistrationResponse,
+  RequestOptions,
   SessionCookie,
 } from "./login.ts";
 
@@ -147,8 +148,7 @@ const SetupGroup = HttpApiGroup.make("setup")
 const SignInGroup = HttpApiGroup.make("signIn")
   .add(
     HttpApiEndpoint.post("options", "/sign-in/options", {
-      // What `PublicKeyCredential.parseRequestOptionsFromJSON` takes.
-      success: Schema.Unknown,
+      success: RequestOptions,
     }),
   )
   .add(
