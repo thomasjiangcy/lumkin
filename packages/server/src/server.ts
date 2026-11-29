@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
-import { readConversation, sendMessage, startWith } from "#conversation/conversations.ts";
+import { readThread, sendMessage, startWith } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
@@ -94,7 +94,7 @@ const SignInHandlers = HttpApiBuilder.group(
   }),
 );
 
-const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (handlers) =>
+const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ headers, payload }) =>
       fillInFiles(payload.content).pipe(
@@ -107,7 +107,7 @@ const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (h
       fillInFiles(payload.content).pipe(
         Effect.flatMap((content) => sendMessage(params.id, content, headers["idempotency-key"])),
         Effect.catchTags({
-          ConversationNotFound: () => Effect.fail(new HttpApiError.NotFound()),
+          ThreadNotFound: () => Effect.fail(new HttpApiError.NotFound()),
           KeyUsedElsewhere: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
           FileNotFound: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
         }),
@@ -115,7 +115,7 @@ const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (h
       ),
     )
     .handle("read", ({ params }) =>
-      Effect.map(readConversation(params.id), ({ events, waiting }) => ({
+      Effect.map(readThread(params.id), ({ events, waiting }) => ({
         events,
         waiting: waiting.map(({ id, data, createdAt }) => ({
           id,
@@ -123,7 +123,7 @@ const ConversationHandlers = HttpApiBuilder.group(LumkinApi, "conversations", (h
           createdAt,
         })),
       })).pipe(
-        Effect.catchTag("ConversationNotFound", () => Effect.fail(new HttpApiError.NotFound())),
+        Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),
     ),
@@ -144,13 +144,7 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
 
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(LumkinApi).pipe(
-    Layer.provide([
-      SystemHandlers,
-      SetupHandlers,
-      SignInHandlers,
-      ConversationHandlers,
-      FileHandlers,
-    ]),
+    Layer.provide([SystemHandlers, SetupHandlers, SignInHandlers, ThreadHandlers, FileHandlers]),
     Layer.provide(SignedInWithSession),
   ),
   // Pages, not part of the API.

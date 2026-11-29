@@ -4,7 +4,7 @@ import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { inProcess } from "#conversation/wakeup.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
@@ -21,9 +21,9 @@ const TestServer = Server.pipe(
 const status = (request: HttpClientRequest.HttpClientRequest, headers: Record<string, string>) =>
   Effect.map(HttpClient.execute(HttpClientRequest.setHeaders(request, headers)), (r) => r.status);
 
-const read = HttpClientRequest.get("/conversations/1/events");
+const read = HttpClientRequest.get("/threads/1/events");
 
-const send = HttpClientRequest.post("/conversations/1/messages").pipe(
+const send = HttpClientRequest.post("/threads/1/messages").pipe(
   HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
 );
 

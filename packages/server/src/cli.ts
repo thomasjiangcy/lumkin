@@ -4,8 +4,8 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Console, Duration, Effect, Layer } from "effect";
 import { Command } from "effect/cli";
 
-import { WatchInbox } from "#conversation/inbox.ts";
-import { inProcess } from "#conversation/wakeup.ts";
+import { WatchInbox } from "#thread/inbox.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";

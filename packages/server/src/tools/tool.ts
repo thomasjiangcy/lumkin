@@ -5,7 +5,7 @@ import type { Content } from "@lumkin/api/content.ts";
 
 /** What Lumkin knows about a run, as opposed to the arguments, which the model chose. */
 export type ToolContext = {
-  readonly conversationId: number;
+  readonly threadId: number;
   /** The same on every run of one call, so it can keep a rerun from doing something twice. */
   readonly callId: string;
 };

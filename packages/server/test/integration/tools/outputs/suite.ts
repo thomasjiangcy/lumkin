@@ -19,7 +19,7 @@ export const outputStoreSuite = (name: string, make: Layer.Layer<OutputStore, un
     it.live("reads back what it kept", () =>
       Effect.gen(function* () {
         const store = yield* OutputStore;
-        const key = { conversationId: 1, callId: "call_1" };
+        const key = { threadId: 1, callId: "call_1" };
 
         yield* store.write(key, Stream.make(encode("first\n"), encode("second\n")));
 
@@ -31,27 +31,27 @@ export const outputStoreSuite = (name: string, make: Layer.Layer<OutputStore, un
       Effect.gen(function* () {
         const store = yield* OutputStore;
         const missing = yield* Effect.flip(
-          Stream.runDrain(store.read({ conversationId: 1, callId: "call_1" })),
+          Stream.runDrain(store.read({ threadId: 1, callId: "call_1" })),
         );
 
         expect(missing).toMatchObject({ reason: "NotFound" });
       }).pipe(Effect.provide(make)),
     );
 
-    it.live("keeps each conversation's outputs apart, whatever the call IDs", () =>
+    it.live("keeps each thread's outputs apart, whatever the call IDs", () =>
       Effect.gen(function* () {
         const store = yield* OutputStore;
         const ids = ["call_1", "../2/call_1", "a/b", ".", "..", "%2E"];
 
         for (const callId of ids) {
-          yield* store.write({ conversationId: 1, callId }, Stream.make(encode(callId)));
+          yield* store.write({ threadId: 1, callId }, Stream.make(encode(callId)));
         }
 
         for (const callId of ids) {
-          expect(yield* readText({ conversationId: 1, callId })).toBe(callId);
+          expect(yield* readText({ threadId: 1, callId })).toBe(callId);
         }
         const other = yield* Effect.flip(
-          Stream.runDrain(store.read({ conversationId: 2, callId: "call_1" })),
+          Stream.runDrain(store.read({ threadId: 2, callId: "call_1" })),
         );
         expect(other).toMatchObject({ reason: "NotFound" });
       }).pipe(Effect.provide(make)),
@@ -60,7 +60,7 @@ export const outputStoreSuite = (name: string, make: Layer.Layer<OutputStore, un
     it.live("keeps nothing when the output fails partway", () =>
       Effect.gen(function* () {
         const store = yield* OutputStore;
-        const key = { conversationId: 1, callId: "call_1" };
+        const key = { threadId: 1, callId: "call_1" };
         const failed = yield* Effect.flip(
           store.write(key, Stream.concat(Stream.make(encode("first\n")), Stream.fail("lost"))),
         );

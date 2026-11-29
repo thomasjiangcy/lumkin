@@ -4,9 +4,9 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
-import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
-import { appendEvent, ClaimLost, readEvents } from "#conversation/events.ts";
-import { addInput, takeInputs, waitingInputs } from "#conversation/inbox.ts";
+import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
+import { appendEvent, ClaimLost, readEvents } from "#thread/events.ts";
+import { addInput, takeInputs, waitingInputs } from "#thread/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {
@@ -21,14 +21,14 @@ const responded = {
   },
 } as const;
 
-const claim = (conversationId: number) =>
+const claim = (threadId: number) =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId, data: { content: [] } });
+    yield* addInput({ threadId, data: { content: [] } });
 
-    return Option.getOrThrow(yield* claimConversation());
+    return Option.getOrThrow(yield* claimThread());
   });
 
-it.live("reads a conversation's events in the order they were added", () =>
+it.live("reads a thread's events in the order they were added", () =>
   Effect.gen(function* () {
     const one = yield* claim(1);
     const two = yield* claim(2);
@@ -64,20 +64,20 @@ it.live("refuses events from a worker that has lost its claim", () =>
     const refused = Effect.gen(function* () {
       const error = yield* Effect.flip(appendEvent(lost, responded));
 
-      expect(error).toEqual(new ClaimLost({ conversationId: 1 }));
+      expect(error).toEqual(new ClaimLost({ threadId: 1 }));
       expect(yield* Effect.flip(takeInputs(lost))).toEqual(error);
       expect(yield* readEvents(1)).toEqual([]);
       expect(yield* waitingInputs(1)).toHaveLength(1);
     });
 
     yield* TestClock.adjust(claimLasts);
-    const second = Option.getOrThrow(yield* claimConversation());
+    const second = Option.getOrThrow(yield* claimThread());
     yield* refused;
 
     yield* releaseClaim(second);
     yield* refused;
 
-    const third = Option.getOrThrow(yield* claimConversation());
+    const third = Option.getOrThrow(yield* claimThread());
     yield* refused;
 
     const event = yield* appendEvent(third, responded);

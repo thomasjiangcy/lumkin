@@ -7,13 +7,13 @@ export class OutputError extends Data.TaggedError("OutputError")<{
 
 /** One tool call's output. Call IDs come from the provider, so they can be any text. */
 export type OutputKey = {
-  readonly conversationId: number;
+  readonly threadId: number;
   readonly callId: string;
 };
 
 /**
  * Keeps tool results too long to send to the model whole, so that it can read them a piece at a
- * time. A folder on this machine, or object storage. Outputs of one conversation are apart from
+ * time. A folder on this machine, or object storage. Outputs of one thread are apart from
  * those of another.
  */
 export class OutputStore extends Context.Service<

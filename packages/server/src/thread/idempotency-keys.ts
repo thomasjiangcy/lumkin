@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-const Sent = Schema.Struct({ conversationId: Schema.Int, id: Schema.Int, createdAt: Schema.Int });
+const Sent = Schema.Struct({ threadId: Schema.Int, id: Schema.Int, createdAt: Schema.Int });
 
 /** The message first sent with this key, if any. */
 export const findSent = Effect.fn("idempotencyKeys.find")(function* (key: string) {
@@ -10,7 +10,7 @@ export const findSent = Effect.fn("idempotencyKeys.find")(function* (key: string
     Request: Schema.String,
     Result: Sent,
     execute: (key) => sql`
-      select conversation_id as conversationId, inbox_id as id, created_at as createdAt
+      select thread_id as threadId, inbox_id as id, created_at as createdAt
       from idempotency_keys where key = ${key}
     `,
   });
@@ -26,7 +26,7 @@ export const recordSent = Effect.fn("idempotencyKeys.record")(function* (
 
   yield* sql`insert into idempotency_keys ${sql.insert({
     key,
-    conversation_id: sent.conversationId,
+    thread_id: sent.threadId,
     inbox_id: sent.id,
     created_at: sent.createdAt,
   })}`;

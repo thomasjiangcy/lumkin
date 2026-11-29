@@ -73,7 +73,7 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
 
     // Anyone can check its health, but nothing else without signing in.
     const health = yield* Effect.promise(() => fetch(`${url}/health`));
-    const events = yield* Effect.promise(() => fetch(`${url}/conversations/1/events`));
+    const events = yield* Effect.promise(() => fetch(`${url}/threads/1/events`));
     expect([health.status, events.status]).toEqual([200, 401]);
 
     // Setting up signs the owner in, and the link works once.
@@ -111,17 +111,17 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
 
     // Signing out and in again.
     expect((yield* call(page, "POST", "/sign-out")).status).toBe(204);
-    expect((yield* call(page, "GET", "/conversations/1/events")).status).toBe(401);
+    expect((yield* call(page, "GET", "/threads/1/events")).status).toBe(401);
     expect(yield* click(page, `${url}/sign-in`, "Sign in")).toBe("Signed in.");
 
     // A message is answered, using a tool in the workspace.
-    const started = yield* call(page, "POST", "/conversations", {
+    const started = yield* call(page, "POST", "/threads", {
       content: [{ type: "text", text: "Write a note." }],
     });
-    const { conversationId } = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({ conversationId: Schema.Int }),
-    )(started.body);
-    const answered = yield* call(page, "GET", `/conversations/${conversationId}/events`).pipe(
+    const { threadId } = yield* Schema.decodeUnknownEffect(Schema.Struct({ threadId: Schema.Int }))(
+      started.body,
+    );
+    const answered = yield* call(page, "GET", `/threads/${threadId}/events`).pipe(
       Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),
       Effect.filterOrFail(({ events }) => events.at(-1)?.type === "turn-finished"),
       Effect.retry(Schedule.spaced(Duration.millis(100))),

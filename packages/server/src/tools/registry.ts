@@ -10,7 +10,7 @@ import { shell } from "./shell.ts";
 import { writeFile } from "./write-file.ts";
 import type { Arguments, Tool } from "./tool.ts";
 
-/** A tool as the conversation runs it, where long results are kept in the output store. */
+/** A tool as the thread runs it, where long results are kept in the output store. */
 export type RegisteredTool = Tool<Arguments, OutputStore>;
 
 const noEnvironment: ReadonlyArray<RegisteredTool> = [currentTime, readOutput, grepOutput];

@@ -2,11 +2,11 @@ import { expect, it } from "@effect/vitest";
 import { DateTime, Deferred, Duration, Effect, Layer, Option, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
-import { claimConversation, releaseClaim } from "#conversation/claims.ts";
-import { appendEvent, readEvents } from "#conversation/events.ts";
-import { addInput, takeInputs } from "#conversation/inbox.ts";
-import { step } from "#conversation/step.ts";
-import { runIteration } from "#conversation/worker.ts";
+import { claimThread, releaseClaim } from "#thread/claims.ts";
+import { appendEvent, readEvents } from "#thread/events.ts";
+import { addInput, takeInputs } from "#thread/inbox.ts";
+import { step } from "#thread/step.ts";
+import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { ToolRegistry } from "#tools/registry.ts";
@@ -19,10 +19,10 @@ import { inNewDataDirectory } from "./new-database.ts";
 const NewData = inNewDataDirectory(Layer.merge(Database, Outputs));
 
 const say = (text: string) =>
-  addInput({ conversationId: 1, data: { content: [{ type: "text", text }] } });
+  addInput({ threadId: 1, data: { content: [{ type: "text", text }] } });
 
 const iterate = Effect.gen(function* () {
-  const claim = Option.getOrThrow(yield* claimConversation());
+  const claim = Option.getOrThrow(yield* claimThread());
 
   yield* runIteration(claim, step);
   yield* releaseClaim(claim);
@@ -218,7 +218,7 @@ it.live("after a crash, reruns only what is safe to run again", () =>
 
     // The server stopped while the first two calls were running.
     yield* say("Note the time.");
-    const claim = Option.getOrThrow(yield* claimConversation());
+    const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
     yield* appendEvent(claim, {
       type: "model-responded",
@@ -355,7 +355,7 @@ it.live("keeps a result too long to send whole, for the model to read in pieces"
 
     const read = yield* readOutput.run(
       { call_id: callId ?? "", offset: 1500, limit: 2 },
-      { conversationId: 1, callId: "call_read" },
+      { threadId: 1, callId: "call_read" },
     );
     expect(read).toEqual([
       {

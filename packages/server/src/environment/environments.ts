@@ -6,34 +6,34 @@ import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
 
 /**
- * Where each conversation's tools act. For now there is at most one environment, shared by every
- * conversation. Later it may be one of your machines or a sandbox, chosen per conversation.
+ * Where each thread's tools act. For now there is at most one environment, shared by every
+ * thread. Later it may be one of your machines or a sandbox, chosen per thread.
  */
 export class Environments extends Context.Service<
   Environments,
   {
-    readonly forConversation: (
-      conversationId: number,
+    readonly forThread: (
+      threadId: number,
     ) => Effect.Effect<Option.Option<Context.Service.Shape<typeof Environment>>>;
   }
 >()("lumkin/Environments") {}
 
-/** No environment, so conversations get no tools that act on files or run commands. */
+/** No environment, so threads get no tools that act on files or run commands. */
 export const none = Layer.succeed(Environments, {
-  forConversation: () => Effect.succeedNone,
+  forThread: () => Effect.succeedNone,
 });
 
-/** A folder on this machine, shared by every conversation. Not a sandbox. */
+/** A folder on this machine, shared by every thread. Not a sandbox. */
 export const localIn = (directory: string) =>
   Layer.effect(
     Environments,
     Effect.map(local(directory), (environment) => ({
-      forConversation: () => Effect.succeedSome(environment),
+      forThread: () => Effect.succeedSome(environment),
     })),
   ).pipe(Layer.provide(NodeServices.layer));
 
 /**
- * `LUMKIN_ENVIRONMENT=local` gives conversations `workspace` under the data directory. Unset, they
+ * `LUMKIN_ENVIRONMENT=local` gives threads `workspace` under the data directory. Unset, they
  * get none, since commands there can reach anything the server's user account can.
  */
 export const EnvironmentsFromConfig = Effect.gen(function* () {

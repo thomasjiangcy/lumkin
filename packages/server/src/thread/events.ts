@@ -32,12 +32,12 @@ export type NewEvent = typeof NewEvent.Type;
 export type Event = typeof Event.Type;
 
 export class ClaimLost extends Data.TaggedError("ClaimLost")<{
-  readonly conversationId: number;
+  readonly threadId: number;
 }> {}
 
 /** Checks the claim in the same statement, so it cannot be lost in between. */
 export const appendEvent = Effect.fn("events.append")(function* (
-  { id, conversationId }: Claim,
+  { id, threadId }: Claim,
   event: NewEvent,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -46,29 +46,29 @@ export const appendEvent = Effect.fn("events.append")(function* (
     Request: NewEvent,
     Result: Event,
     execute: ({ type, data }) => sql`
-      insert into events (conversation_id, type, data, created_at)
-      select conversation_id, ${type}, ${data}, ${createdAt} from claims where id = ${id}
-      returning id, conversation_id as conversationId, type, data, created_at as createdAt
+      insert into events (thread_id, type, data, created_at)
+      select thread_id, ${type}, ${data}, ${createdAt} from claims where id = ${id}
+      returning id, thread_id as threadId, type, data, created_at as createdAt
     `,
   });
 
   return yield* Option.match(yield* insert(event), {
-    onNone: () => new ClaimLost({ conversationId }),
+    onNone: () => new ClaimLost({ threadId }),
     onSome: Effect.succeed,
   });
 });
 
 /** In the order they happened. */
-export const readEvents = Effect.fn("events.read")(function* (conversationId: number) {
+export const readEvents = Effect.fn("events.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Event,
     execute: (id) => sql`
-      select id, conversation_id as conversationId, type, data, created_at as createdAt
-      from events where conversation_id = ${id} order by id
+      select id, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} order by id
     `,
   });
 
-  return yield* find(conversationId);
+  return yield* find(threadId);
 });

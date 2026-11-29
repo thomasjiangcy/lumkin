@@ -14,7 +14,7 @@ import {
 } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { inProcess } from "#conversation/wakeup.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
@@ -163,9 +163,9 @@ describe("telemetry", { concurrent: false }, () => {
           yield* post("/setup", { token, response });
           yield* post("/setup", { token, response: { ...response, response: {} } });
           // Signed in, then signed out, and refused after.
-          yield* post("/conversations", { content: [{ type: "text", text: "Hi." }] }, cookie);
+          yield* post("/threads", { content: [{ type: "text", text: "Hi." }] }, cookie);
           yield* post("/sign-out", {}, cookie);
-          yield* post("/conversations", { content: [{ type: "text", text: "Hi." }] }, cookie);
+          yield* post("/threads", { content: [{ type: "text", text: "Hi." }] }, cookie);
 
           return [token, session];
         }).pipe(

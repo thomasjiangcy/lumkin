@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { inProcess } from "#conversation/wakeup.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { FileStore } from "#files/store.ts";
 import { Files } from "#files/local.ts";
@@ -75,14 +75,14 @@ it.live("fills in an uploaded file's media type and size in a message", () =>
   Effect.gen(function* () {
     const { body } = yield* upload("a picture", "image/png");
     const file = { type: "file", hash: sha256("a picture"), name: "cat.png" };
-    const started = yield* post("/conversations", {
+    const started = yield* post("/threads", {
       content: [{ type: "text", text: "Look." }, file],
     });
 
     expect(body).toMatchObject({ hash: file.hash });
     expect(started.status).toBe(201);
 
-    const read = yield* HttpClient.get("/conversations/3/events");
+    const read = yield* HttpClient.get("/threads/3/events");
     expect(yield* read.json).toMatchObject({
       waiting: [
         {

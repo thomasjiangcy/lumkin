@@ -3,10 +3,10 @@ import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
-import { startConversation } from "#conversation/conversations.ts";
-import { claimConversation, claimLasts, releaseClaim } from "#conversation/claims.ts";
-import { appendEvent } from "#conversation/events.ts";
-import { addInput, takeInputs } from "#conversation/inbox.ts";
+import { startThread } from "#thread/threads.ts";
+import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
+import { appendEvent } from "#thread/events.ts";
+import { addInput, takeInputs } from "#thread/inbox.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const responded = {
@@ -22,39 +22,39 @@ const responded = {
 } as const;
 
 const claimed = Effect.map(
-  claimConversation(),
-  Option.match({ onNone: () => undefined, onSome: ({ conversationId }) => conversationId }),
+  claimThread(),
+  Option.match({ onNone: () => undefined, onSome: ({ threadId }) => threadId }),
 );
 
-it.live("claims a conversation with something to do", () =>
+it.live("claims a thread with something to do", () =>
   Effect.gen(function* () {
     expect(yield* claimed).toBeUndefined();
 
-    yield* addInput({ conversationId: 1, data: { content: [{ type: "text", text: "waiting" }] } });
-    const waiting = Option.getOrThrow(yield* claimConversation());
-    expect(waiting.conversationId).toBe(1);
+    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "waiting" }] } });
+    const waiting = Option.getOrThrow(yield* claimThread());
+    expect(waiting.threadId).toBe(1);
     yield* takeInputs(waiting);
     yield* releaseClaim(waiting);
 
-    const unfinished = Option.getOrThrow(yield* claimConversation());
-    expect(unfinished.conversationId).toBe(1);
+    const unfinished = Option.getOrThrow(yield* claimThread());
+    expect(unfinished.threadId).toBe(1);
     yield* appendEvent(unfinished, { type: turnFinished, data: { reason: "done" } });
     yield* releaseClaim(unfinished);
 
     expect(yield* claimed).toBeUndefined();
 
     yield* addInput({
-      conversationId: 1,
+      threadId: 1,
       data: { content: [{ type: "text", text: "the next turn" }] },
     });
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide(NewDatabase)),
 );
 
-it.live("lets only one worker claim a conversation, without blocking others", () =>
+it.live("lets only one worker claim a thread, without blocking others", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: { content: [] } });
-    yield* addInput({ conversationId: 2, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 2, data: { content: [] } });
 
     const all = yield* Effect.all([claimed, claimed, claimed, claimed], {
       concurrency: "unbounded",
@@ -65,20 +65,20 @@ it.live("lets only one worker claim a conversation, without blocking others", ()
   }).pipe(Effect.provide(NewDatabase)),
 );
 
-it.live("claims the conversation that was active longest ago", () =>
+it.live("claims the thread that was active longest ago", () =>
   Effect.gen(function* () {
-    yield* startConversation();
-    const claims = yield* Effect.forEach([1, 2, 3], (conversationId) =>
+    yield* startThread();
+    const claims = yield* Effect.forEach([1, 2, 3], (threadId) =>
       Effect.gen(function* () {
-        yield* addInput({ conversationId, data: { content: [] } });
-        const claim = Option.getOrThrow(yield* claimConversation());
+        yield* addInput({ threadId, data: { content: [] } });
+        const claim = Option.getOrThrow(yield* claimThread());
         yield* takeInputs(claim);
 
         return claim;
       }),
     );
     for (const claim of claims) {
-      if (claim.conversationId === 1) {
+      if (claim.threadId === 1) {
         yield* appendEvent(claim, responded);
       }
       yield* releaseClaim(claim);
@@ -88,13 +88,13 @@ it.live("claims the conversation that was active longest ago", () =>
   }).pipe(Effect.provide(NewDatabase)),
 );
 
-it.live("lets another worker claim a conversation once the claim expires", () =>
+it.live("lets another worker claim a thread once the claim expires", () =>
   Effect.gen(function* () {
-    yield* addInput({ conversationId: 1, data: { content: [] } });
-    const first = Option.getOrThrow(yield* claimConversation());
+    yield* addInput({ threadId: 1, data: { content: [] } });
+    const first = Option.getOrThrow(yield* claimThread());
 
     yield* TestClock.adjust(claimLasts);
-    const second = Option.getOrThrow(yield* claimConversation());
+    const second = Option.getOrThrow(yield* claimThread());
     expect(second.id).toBeGreaterThan(first.id);
 
     yield* releaseClaim(first);

@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Exit, FileSystem, Layer, Scope } from "effect";
 import { HttpClient } from "effect/http";
 
-import { inProcess } from "#conversation/wakeup.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
