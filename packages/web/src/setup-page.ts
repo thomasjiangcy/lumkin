@@ -93,6 +93,8 @@ export const SetupPage = Html.component({
         Button(h, {
           props: { type: "button", disabled: stage === "creating" },
           onPress: SetupPageMessage.ClickedCreate(),
-        }).children("Create a passkey"),
+        })
+          .class("primary")
+          .children("Create a passkey"),
     ),
 });

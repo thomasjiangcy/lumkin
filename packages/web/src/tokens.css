@@ -1,6 +1,6 @@
 /*
- * Lumkin's colours. Each page is one flat colour with lighter "paper" on it: pale sky blue in light
- * mode, deep indigo in dark mode. There are no gradients or shadows.
+ * Lumkin's colours and type. Each page is one flat colour with lighter "paper" on it: pale sky blue
+ * in light mode, deep indigo in dark mode. There are no gradients.
  *
  * Which set shows follows the system's light or dark setting. Setting `data-theme="light"` or
  * `data-theme="dark"` on the root element picks one regardless.
@@ -25,6 +25,21 @@
   /* The one warm colour (decoration only, never text), and errors. */
   --warm: light-dark(#e58f6e, #f3dba0);
   --danger: light-dark(#a4452f, #f2a99a);
+
+  /*
+   * What makes a control look slightly raised: a light line along its top, a dark line under it, and
+   * a small shadow. The last two are for controls filled with the accent colour.
+   */
+  --edge-light: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
+  --edge-dark: light-dark(rgb(30 50 75 / 16%), rgb(0 0 0 / 38%));
+  --lift: light-dark(rgb(30 50 75 / 14%), rgb(0 0 0 / 34%));
+  --accent-edge-light: light-dark(rgb(255 255 255 / 20%), rgb(255 255 255 / 55%));
+  --accent-edge-dark: light-dark(rgb(0 0 0 / 38%), rgb(90 60 0 / 40%));
+
+  /* Type: what is read or pressed, a page's title, and code. */
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
 }
 
 :root[data-theme="light"] {
