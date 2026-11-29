@@ -163,9 +163,17 @@ describe("telemetry", { concurrent: false }, () => {
           yield* post("/setup", { token, response });
           yield* post("/setup", { token, response: { ...response, response: {} } });
           // Signed in, then signed out, and refused after.
-          yield* post("/threads", { content: [{ type: "text", text: "Hi." }] }, cookie);
+          yield* post(
+            "/threads/main/messages",
+            { content: [{ type: "text", text: "Hi." }] },
+            cookie,
+          );
           yield* post("/sign-out", {}, cookie);
-          yield* post("/threads", { content: [{ type: "text", text: "Hi." }] }, cookie);
+          yield* post(
+            "/threads/main/messages",
+            { content: [{ type: "text", text: "Hi." }] },
+            cookie,
+          );
 
           return [token, session];
         }).pipe(

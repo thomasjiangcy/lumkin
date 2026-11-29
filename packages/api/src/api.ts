@@ -63,7 +63,10 @@ export const Upload = Schema.Struct({
   size: Schema.Int,
 });
 
-const thread = { id: Schema.NumberFromString.check(Schema.isInt()) };
+/** A thread by its id, or the main thread by the word, since a client isn't told its id. */
+const thread = {
+  id: Schema.Union([Schema.Literal("main"), Schema.NumberFromString.check(Schema.isInt())]),
+};
 
 /** Sent again with the same key, a message is added once, and the first response is returned. */
 const idempotent = { "idempotency-key": Schema.optionalKey(IdempotencyKey) };
@@ -74,17 +77,6 @@ const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
-  .add(
-    HttpApiEndpoint.post("start", "/threads", {
-      headers: idempotent,
-      payload: Message,
-      success: Schema.Struct({ threadId: Schema.Int, ...Received.fields }).pipe(
-        HttpApiSchema.status(201),
-      ),
-      // UnprocessableEntity: a file that hasn't been uploaded.
-      error: HttpApiError.UnprocessableEntityNoContent,
-    }),
-  )
   .add(
     HttpApiEndpoint.post("send", "/threads/:id/messages", {
       params: thread,

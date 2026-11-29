@@ -26,6 +26,20 @@ export const startThread = Effect.fn("threads.start")(function* () {
   return id;
 });
 
+/** The id of the main thread, which always exists. */
+export const mainThread = Effect.fn("threads.main")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ id: Schema.Int }),
+    execute: () => sql`select id from threads where main = 1`,
+  });
+
+  const { id } = yield* find(undefined);
+
+  return id;
+});
+
 const ensureExists = Effect.fnUntraced(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
@@ -60,37 +74,6 @@ const receive = Effect.fnUntraced(function* (
   }
 
   return { id, createdAt };
-});
-
-/**
- * Starts a thread with its first message, both or neither. Sent again with the same
- * idempotency key, it returns what the first returned.
- */
-export const startWith = Effect.fn("threads.startWith")(function* (
-  content: typeof Content.Type,
-  idempotencyKey?: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const { wake } = yield* Wakeup;
-
-  return yield* (
-    sql
-      .withTransaction(
-        Effect.gen(function* () {
-          const before = yield* sentBefore(idempotencyKey);
-
-          if (Option.isSome(before)) {
-            return before.value;
-          }
-
-          const threadId = yield* startThread();
-
-          return { threadId, ...(yield* receive(threadId, content, idempotencyKey)) };
-        }),
-      )
-      // After the commit, so that the woken worker finds the message.
-      .pipe(Effect.tap(() => wake))
-  );
 });
 
 /**
