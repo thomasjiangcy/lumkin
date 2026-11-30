@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+
+### Added
+
+- Build the setup page with Effect UI ([#28](https://github.com/thomasjiangcy/lumkin/pull/28))
+- Call the API from the setup page through its typed client ([#30](https://github.com/thomasjiangcy/lumkin/pull/30))
+- Add Lumkin's colours as CSS tokens ([#31](https://github.com/thomasjiangcy/lumkin/pull/31))
+- Make Lumkin's colours flat, with a light and a dark set ([#32](https://github.com/thomasjiangcy/lumkin/pull/32))
+- Set the setup page in Lumkin's type, with a raised button ([#33](https://github.com/thomasjiangcy/lumkin/pull/33))
+- Build the sign-in page with Effect UI ([#34](https://github.com/thomasjiangcy/lumkin/pull/34))
+- Keep one main thread, which always exists ([#36](https://github.com/thomasjiangcy/lumkin/pull/36))
+- Reach the main thread by name, and start no others ([#38](https://github.com/thomasjiangcy/lumkin/pull/38))
+- Give a reader only the events after the last it has ([#39](https://github.com/thomasjiangcy/lumkin/pull/39))
+- Tell a listening page when a thread has something new ([#40](https://github.com/thomasjiangcy/lumkin/pull/40))
+- End a turn as failed when its step keeps failing ([#41](https://github.com/thomasjiangcy/lumkin/pull/41))
+- Show the main conversation at /, for the owner only ([#42](https://github.com/thomasjiangcy/lumkin/pull/42))
+- Send messages from the conversation, and keep it live ([#44](https://github.com/thomasjiangcy/lumkin/pull/44))
+- Move a message sent here to the top, and add a jump to the latest ([#45](https://github.com/thomasjiangcy/lumkin/pull/45))
+
 ## 0.2.0 (2026-11-27)
 
 ### Added
