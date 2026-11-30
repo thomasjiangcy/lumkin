@@ -1,13 +1,13 @@
-import { Command, Query, UiSchema } from "@effect/ui";
-import { Html, Markdown, MarkdownParser } from "@effect/ui/html";
-import { DateTime, Effect, Schedule, Schema, Stream } from "effect";
+import { Command, Component, Mount, Query, UiSchema } from "@effect/ui";
+import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
+import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
 import { LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
-import { dayOf, project, type Item, type ToolWords } from "./conversation.ts";
+import { dayOf, exchanges, project, type Item, type ToolWords } from "./conversation.ts";
 
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
@@ -82,8 +82,10 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
   UpdatedDraft: { text: Schema.String },
   RequestedSend: {},
-  SucceededSendMessage: {},
+  SucceededSendMessage: { queueId: Schema.Int },
   FailedSendMessage: { text: Schema.String },
+  ScrolledConversation: { atLatest: Schema.Boolean },
+  ClickedJumpToLatest: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -110,7 +112,7 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
           .pipe(
             Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
             Effect.match({
-              onSuccess: () => ConversationPageMessage.SucceededSendMessage(),
+              onSuccess: ({ id }) => ConversationPageMessage.SucceededSendMessage({ queueId: id }),
               onFailure: () => ConversationPageMessage.FailedSendMessage({ text }),
             }),
           );
@@ -118,6 +120,134 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
     }),
   );
 }
+
+// How close to the end still counts as at the latest, in pixels.
+const near = 24;
+const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
+
+/**
+ * Keeps the conversation at the latest. It opens there, and follows what arrives while it's
+ * there. A message sent here glides to the top, with room below for what comes of it, and
+ * stays put while that arrives. Whatever arrives rises in. It reports whether the latest is in
+ * view, for the button that jumps there.
+ */
+export const FollowLatest = Mount.makeStream(
+  "FollowLatest",
+  // The key of the exchange that has room below it, once there is one.
+  { args: { room: Schema.NullOr(Schema.String) } },
+  (scroller: HTMLElement, _args, changes) =>
+    Stream.callback<boolean>(
+      Effect.fnUntraced(function* (queue) {
+        const column = scroller.querySelector<HTMLElement>(":scope > .column");
+        if (column === null) {
+          return;
+        }
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
+        const roomed = () => column.querySelector<HTMLElement>(":scope > .room");
+        const topOf = (element: HTMLElement) =>
+          scroller.scrollTop +
+          element.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top;
+        const distance = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+
+        let stuck = true;
+        let gliding = false;
+        let atLatest = true;
+        let room: string | null = null;
+        // Where a glide is headed.
+        let headed = 0;
+
+        const report = () => {
+          const now = gliding || distance() < near;
+          if (now !== atLatest) {
+            atLatest = now;
+            Queue.offerUnsafe(queue, now);
+          }
+        };
+        const settle = () => {
+          gliding = false;
+          stuck = distance() < near;
+          report();
+        };
+        const glide = (top: number) => {
+          headed = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
+          if (Math.abs(scroller.scrollTop - headed) < 1) {
+            return settle();
+          }
+          gliding = true;
+          scroller.scrollTo({ top: headed, behavior: still.matches ? "instant" : "smooth" });
+        };
+        // A glide ends where it was headed, or when the owner takes over. Not every browser says
+        // when a scroll has ended.
+        const onScroll = () => {
+          if (!gliding || Math.abs(scroller.scrollTop - headed) < 1) {
+            settle();
+          }
+        };
+        // Follows only once the owner has read on past the message that has room.
+        const follow = () => {
+          const group = roomed();
+          if (stuck && !gliding && (group === null || scroller.scrollTop > topOf(group) + 1)) {
+            scroller.scrollTop = scroller.scrollHeight;
+          }
+          if (!gliding) {
+            report();
+          }
+        };
+        const rise = (records: ReadonlyArray<MutationRecord>) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              const parent = node.parentElement;
+              if (
+                node instanceof HTMLElement &&
+                (parent === column || parent?.parentElement === column)
+              ) {
+                node.animate(
+                  [
+                    { opacity: 0, transform: still.matches ? "none" : "translateY(0.5rem)" },
+                    { opacity: 1, transform: "none" },
+                  ],
+                  { duration: 420, easing: ease },
+                );
+              }
+            }
+          }
+        };
+
+        scroller.scrollTop = scroller.scrollHeight;
+        const resized = new ResizeObserver(follow);
+        resized.observe(column);
+        resized.observe(scroller);
+        const arrived = new MutationObserver(rise);
+        arrived.observe(column, { childList: true, subtree: true });
+        const takeOver = ["wheel", "touchstart", "keydown", "scrollend"];
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+        takeOver.forEach((type) => scroller.addEventListener(type, settle, { passive: true }));
+
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            resized.disconnect();
+            arrived.disconnect();
+            scroller.removeEventListener("scroll", onScroll);
+            takeOver.forEach((type) => scroller.removeEventListener(type, settle));
+          }),
+        );
+
+        yield* Stream.runForEach(changes, (args) =>
+          Effect.sync(() => {
+            const group = roomed();
+            if (args.room !== null && args.room !== room && group !== null) {
+              glide(topOf(group));
+            }
+            room = args.room;
+          }),
+        ).pipe(Effect.forkScoped);
+      }),
+    ),
+);
+
+// The column, whose end is the latest.
+export const latest = Html.ref("latest", "div");
 
 /** Where and when the page was opened. */
 interface Clock {
@@ -247,12 +377,12 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   }
 };
 
-const Arrow = (h: H) =>
+const Arrow = (h: H, d: string) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
     .children(
       h.path.attrs({
-        d: "M8 13V3.5M3.5 7.5 8 3l4.5 4.5",
+        d,
         stroke: "currentColor",
         "stroke-width": "1.8",
         "stroke-linecap": "round",
@@ -260,9 +390,27 @@ const Arrow = (h: H) =>
       }),
     );
 
+const up = "M8 13V3.5M3.5 7.5 8 3l4.5 4.5";
+const down = "M8 3v9.5M3.5 8.5 8 13l4.5-4.5";
+
+/** Shown while the latest is out of view, above the message box. */
+const Jump = (h: H, shown: boolean) =>
+  h.button
+    .class("button", "jump", shown && "shown")
+    .attrs({ type: "button", "aria-label": "Jump to latest", inert: shown ? undefined : "" })
+    .on("click", ConversationPageMessage.ClickedJumpToLatest())
+    .children(Arrow(h, down));
+
 /** The message box. It grows with what's written in it, up to a few lines. */
-const Composer = (h: H, draft: string, enterSends: boolean, notice: string | null) =>
+const Composer = (
+  h: H,
+  draft: string,
+  enterSends: boolean,
+  notice: string | null,
+  atLatest: boolean,
+) =>
   h.div.class("dock").children(
+    Jump(h, !atLatest),
     notice !== null && h.p.class("notice").attr("role", "alert").children(notice),
     h.form
       .class("composer", "paper")
@@ -295,7 +443,7 @@ const Composer = (h: H, draft: string, enterSends: boolean, notice: string | nul
           .class("button", "primary", "send")
           .attrs({ type: "submit", "aria-label": "Send" })
           .disabled(draft.trim() === "")
-          .children(Arrow(h)),
+          .children(Arrow(h, up)),
       ),
   );
 
@@ -315,13 +463,17 @@ export const ConversationPage = Html.component({
     draft: Schema.String,
     // What went wrong with the last message sent, until the next is sent.
     notice: Schema.NullOr(Schema.String),
+    // The place in the queue of the last message sent here, which gets room below it.
+    sent: Schema.NullOr(Schema.Int),
+    // Whether the latest is in view.
+    atLatest: Schema.Boolean,
   }),
   message: ConversationPageMessage,
   queries: {
     thread: { query: ReadMain, args: () => ({}) },
   },
 }).make({
-  init: () => ({ open: [], draft: "", notice: null }),
+  init: () => ({ open: [], draft: "", notice: null, sent: null, atLatest: true }),
   update: {
     ClickedTool: ($, { key }) =>
       $.evolve({
@@ -336,16 +488,24 @@ export const ConversationPage = Html.component({
         ? $.model
         : $.evolve({ draft: "", notice: null }).run(SendMessage.make({ text }));
     },
-    // It shows once a worker has it, or as waiting until then.
-    SucceededSendMessage: ($) => $.model,
+    // It shows as waiting until a worker has it, then moves to the top with room below.
+    SucceededSendMessage: ($, { queueId }) => $.evolve({ sent: queueId }),
     // Put back in the box, ahead of anything written since, to send again.
     FailedSendMessage: ($, { text }) =>
       $.evolve({
         draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
         notice: "That didn't send. Check your connection, and try again.",
       }),
+    ScrolledConversation: ($, { atLatest }) => $.evolve({ atLatest }),
+    ClickedJumpToLatest: ($) =>
+      $.run(
+        HtmlCommand.scrollIntoView(latest, () => Component.noop, {
+          block: "end",
+          behavior: "smooth",
+        }),
+      ),
   },
-  view: (h, { open, draft, notice }) => {
+  view: (h, { open, draft, notice, sent, atLatest }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const { items, working } = loaded
@@ -353,6 +513,11 @@ export const ConversationPage = Html.component({
       : { items: [], working: false };
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
+    const groups = exchanges(items);
+    const last = groups.at(-1);
+    const room =
+      last !== undefined && last.items.some((item) => item.key === `you-${sent}`) ? last.key : null;
+    const scroller = h.main.class("scroller");
 
     return h.div
       .class(
@@ -371,20 +536,35 @@ export const ConversationPage = Html.component({
             .attr("role", "status")
             .children(offline && "Reconnecting"),
         ),
-        h.main.class("scroller").children(
-          h.div.class("column").children(
-            loaded &&
-              items.length === 0 &&
-              h.div
-                .class("hello")
-                .children(
-                  h.h1(greeting(clock)),
-                  h.p("I'm Lumkin. Tell me what's on your plate, or ask me anything."),
-                ),
-            items.map((item) => Line(h, item, clock, open)),
-          ),
+        (loaded
+          ? scroller.onMount(
+              FollowLatest({ room }).pipe(
+                Mount.map((atLatest) => ConversationPageMessage.ScrolledConversation({ atLatest })),
+              ),
+            )
+          : scroller
+        ).children(
+          h.div
+            .class("column")
+            .ref(latest)
+            .children(
+              loaded &&
+                items.length === 0 &&
+                h.div
+                  .class("hello")
+                  .children(
+                    h.h1(greeting(clock)),
+                    h.p("I'm Lumkin. Tell me what's on your plate, or ask me anything."),
+                  ),
+              groups.map((group) =>
+                h.div
+                  .key(group.key)
+                  .class("exchange", group.key === room && "room")
+                  .children(group.items.map((item) => Line(h, item, clock, open))),
+              ),
+            ),
         ),
-        Composer(h, draft, h.props.enterSends, notice),
+        Composer(h, draft, h.props.enterSends, notice, atLatest),
       );
   },
 });
