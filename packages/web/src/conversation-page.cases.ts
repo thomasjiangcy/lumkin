@@ -18,7 +18,7 @@ type Tool = readonly [name: string, args: Schema.Json, output: string];
 const timeZone = "Asia/Tokyo";
 const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
-const props = { now: today + (8 * 60 + 15) * minute, timeZone };
+const props = { now: today + (8 * 60 + 15) * minute, timeZone, enterSends: true };
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
@@ -143,8 +143,8 @@ const failed = [
   finished("failed", asked + 14_000),
 ];
 
-const showing = (events: ReadonlyArray<Unnumbered>) =>
-  ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [] }));
+const showing = (events: ReadonlyArray<Unnumbered>, connected = true) =>
+  ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], connected }));
 
 // Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
 export const ConversationPageCases = Case.make(ConversationPage, {
@@ -152,5 +152,28 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
-  "tool-open": { props, model: { open: ["tool-call-3-0"] }, layer: showing(history) },
+  offline: { props, layer: showing(history, false) },
+  "tool-open": {
+    props,
+    model: { open: ["tool-call-3-0"], draft: "", notice: null },
+    layer: showing(history),
+  },
+  writing: {
+    props,
+    model: {
+      open: [],
+      draft: "Also: the ryokan in Naka-Karuizawa,\nbooked for two nights from the 12th.",
+      notice: null,
+    },
+    layer: showing(history),
+  },
+  "not-sent": {
+    props,
+    model: {
+      open: [],
+      draft: "Book the Hakutaka seats",
+      notice: "That didn't send. Check your connection, and try again.",
+    },
+    layer: showing(history),
+  },
 });

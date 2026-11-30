@@ -3,9 +3,9 @@ import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { ConversationPage } from "./conversation-page.ts";
+import { ConversationPage, ConversationPageMessage, SendMessage } from "./conversation-page.ts";
 
-const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo" };
+const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const asked = {
   type: "input" as const,
@@ -18,6 +18,7 @@ const asked = {
 
 const thread = {
   waiting: [],
+  connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
     {
@@ -58,7 +59,7 @@ it.live("greets the owner before anything has been said", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { events: [], waiting: [] })
+      .loaded("thread", { events: [], waiting: [], connected: true })
       .expect(HtmlLocator.role("heading"))
       .toHaveText("Good morning.");
   }),
@@ -80,5 +81,47 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
       .click(tool)
       .expect(output)
       .toBeAbsent();
+  }),
+);
+
+const box = HtmlLocator.role("textbox", { name: "Write to Lumkin" });
+const send = HtmlLocator.role("button", { name: "Send" });
+const empty = { events: [], waiting: [], connected: true };
+
+it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", empty)
+      .expect(send)
+      .toBeDisabled()
+      .type(box, "  Book the train  ")
+      .keydown(box, "Enter")
+      .expectExact(SendMessage.make({ text: "Book the train" }))
+      .expect(box)
+      .toHaveValue("")
+      .resolve(SendMessage, ConversationPageMessage.FailedSendMessage({ text: "Book the train" }))
+      .expect(box)
+      .toHaveValue("Book the train")
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't send. Check your connection, and try again.");
+  }),
+);
+
+it.live("starts a new line with Enter on a phone, and sends with the button", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, { ...props, enterSends: false });
+
+    scene
+      .loaded("thread", empty)
+      .type(box, "Book the train")
+      .keydown(box, "Enter")
+      .expectIgnored()
+      .expect(box)
+      .toHaveValue("Book the train")
+      .click(send)
+      .expectExact(SendMessage.make({ text: "Book the train" }))
+      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage());
   }),
 );
