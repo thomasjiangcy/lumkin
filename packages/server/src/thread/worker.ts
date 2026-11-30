@@ -1,4 +1,4 @@
-import { Cause, Duration, Effect, Exit, Metric, Option } from "effect";
+import { Cause, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
@@ -49,6 +49,41 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   }
 });
 
+/**
+ * How long to wait before trying a failed iteration again, each time it fails. One that fails once
+ * more ends the turn. The worker keeps the claim while it waits, so no other worker starts it.
+ */
+const retryWaits = [Duration.seconds(2), Duration.seconds(4), Duration.seconds(8)];
+
+// Another worker has the thread now, so trying again here would get in its way.
+const lostClaim = (cause: Cause.Cause<unknown>) =>
+  Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("ClaimLost"));
+
+/**
+ * Runs an iteration, trying it again if it fails, whether from an error or a bug, so that a turn
+ * always ends. Being stopped, or losing the claim, isn't a failure, and isn't tried again.
+ */
+const runWithRetries = Effect.fnUntraced(function* <E, R>(claim: Claim, step: Step<E, R>) {
+  for (const wait of [...retryWaits, undefined]) {
+    const exit = yield* Effect.exit(runIteration(claim, step));
+
+    if (Exit.isSuccess(exit)) {
+      return;
+    }
+    if (Cause.hasInterruptsOnly(exit.cause) || lostClaim(exit.cause)) {
+      return yield* Effect.failCause(exit.cause);
+    }
+    if (wait === undefined) {
+      yield* Effect.logError("Step failed, so the turn has failed", exit.cause);
+
+      return yield* finishTurn(claim, "failed");
+    }
+
+    yield* Effect.logWarning(`Step failed, trying again in ${Duration.format(wait)}`, exit.cause);
+    yield* Effect.sleep(wait);
+  }
+});
+
 const keepRenewing = (claim: Claim) =>
   Effect.forever(Effect.delay(renewClaim(claim), Duration.divideUnsafe(claimLasts, 3)));
 
@@ -73,7 +108,7 @@ const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
       onNone: () => Effect.succeed(false),
       onSome: (claim) =>
         // A lost claim stops the step, because another worker may have started it again.
-        Effect.raceFirst(runIteration(claim, step), keepRenewing(claim)).pipe(
+        Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim)).pipe(
           Effect.as(true),
           Effect.withSpan("worker.work", {
             attributes: { "thread.id": claim.threadId, "worker.trigger": trigger },
@@ -81,7 +116,8 @@ const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
         ),
     }),
     (claim, exit) =>
-      // After a failure the claim is left to expire, so that the step is not retried at once.
+      // After a failure retries couldn't handle, such as the database refusing to record that the
+      // turn failed, the claim is left to expire, so that it is not tried again at once.
       Option.isSome(claim) && (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause))
         ? untraced(releaseClaim(claim.value))
         : Effect.void,
