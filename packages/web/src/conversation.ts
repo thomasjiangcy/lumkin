@@ -1,0 +1,169 @@
+import { DateTime, Predicate } from "effect";
+
+import type { Waiting as WaitingMessage } from "@lumkin/api";
+import type { Content } from "@lumkin/api/content.ts";
+import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+
+type Waiting = typeof WaitingMessage.Type;
+type PlainEvent = typeof PlainEventSchema.Type;
+
+/** What a tool line says while the tool runs, and once it has. `code` is shown as code after. */
+export interface ToolWords {
+  readonly doing: string;
+  readonly did: string;
+  readonly code?: string;
+}
+
+/** One thing on the page. Its key stays the same as more events arrive, so nothing shown moves. */
+export type Item =
+  | { readonly kind: "day"; readonly key: string; readonly day: number }
+  | { readonly kind: "you"; readonly key: string; readonly text: string; readonly time: number }
+  | { readonly kind: "said"; readonly key: string; readonly text: string }
+  | {
+      readonly kind: "tool";
+      readonly key: string;
+      readonly words: ToolWords;
+      // Asked for, then running, then done. Only a done tool has output.
+      readonly state: "asked" | "running" | "done";
+      readonly output: string;
+      readonly failed: boolean;
+    }
+  | { readonly kind: "pending"; readonly key: string }
+  | { readonly kind: "failed"; readonly key: string };
+
+export interface Conversation {
+  readonly items: ReadonlyArray<Item>;
+  /** Lumkin has something it hasn't finished: a message it hasn't answered, or a turn going on. */
+  readonly working: boolean;
+}
+
+const textOf = (content: Content) =>
+  content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+
+const asString = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** Plain words for each of Lumkin's tools, from what it was asked to do. */
+export const toolWords = (name: string, args: unknown): ToolWords => {
+  const arg = (key: string) => (Predicate.hasProperty(args, key) ? asString(args[key]) : "");
+
+  switch (name) {
+    case "shell":
+      return { doing: "Running", did: "Ran", code: arg("command") };
+    case "read_file":
+      return { doing: "Reading", did: "Read", code: arg("path") };
+    case "write_file":
+      return { doing: "Writing", did: "Wrote", code: arg("path") };
+    case "current_time":
+      return { doing: "Checking the time", did: "Checked the time" };
+    case "read_output":
+      return { doing: "Reading the output", did: "Read the output" };
+    case "grep_output":
+      return {
+        doing: "Searching the output for",
+        did: "Searched the output for",
+        code: arg("pattern"),
+      };
+    default:
+      return { doing: "Using", did: "Used", code: name };
+  }
+};
+
+/** When the day that `time` is in began, in `timeZone`. */
+export const dayOf = (time: number, timeZone: string) =>
+  DateTime.toEpochMillis(DateTime.startOf(DateTime.makeZonedUnsafe(time, { timeZone }), "day"));
+
+type Tool = Extract<Item, { kind: "tool" }>;
+
+/**
+ * What the page shows, built from the thread's events and the messages still waiting. Failed
+ * model calls are retried and never shown, and neither is the model's thinking. A waiting
+ * message is shown the same as one taken in.
+ */
+export const project = (
+  events: ReadonlyArray<PlainEvent>,
+  waiting: ReadonlyArray<Waiting>,
+  timeZone: string,
+): Conversation => {
+  const items: Array<Item> = [];
+  const tools = new Map<string, number>();
+  let day: number | undefined;
+  let working = false;
+
+  // Keyed by the message's place in the queue, so it stays put once a worker takes it in.
+  const you = (queueId: number, content: Content, time: number) => {
+    if (dayOf(time, timeZone) !== day) {
+      day = dayOf(time, timeZone);
+      items.push({ kind: "day", key: `day-${day}`, day });
+    }
+    items.push({ kind: "you", key: `you-${queueId}`, text: textOf(content), time });
+    working = true;
+  };
+
+  const updateTool = (id: string, change: (tool: Tool) => Tool) => {
+    const at = tools.get(id);
+    const tool = at === undefined ? undefined : items[at];
+    if (at !== undefined && tool?.kind === "tool") {
+      items[at] = change(tool);
+    }
+  };
+
+  for (const event of events) {
+    switch (event.type) {
+      case "input":
+        you(event.data.queueId, event.data.content, event.data.receivedAt);
+        break;
+      case "model-responded":
+        if (event.data.stopReason === "error") {
+          break;
+        }
+        event.data.content.forEach((part, index) => {
+          if (part.type === "text" && part.text.trim() !== "") {
+            items.push({ kind: "said", key: `said-${event.id}-${index}`, text: part.text });
+          }
+          if (part.type === "toolCall") {
+            tools.set(part.id, items.length);
+            items.push({
+              kind: "tool",
+              key: `tool-${part.id}`,
+              words: toolWords(part.name, part.arguments),
+              state: "asked",
+              output: "",
+              failed: false,
+            });
+          }
+        });
+        break;
+      case "tool-started":
+        updateTool(event.data.toolCallId, (tool) => ({ ...tool, state: "running" }));
+        break;
+      case "tool-finished":
+        updateTool(event.data.toolCallId, (tool) => ({
+          ...tool,
+          state: "done",
+          output: textOf(event.data.content),
+          failed: event.data.isError,
+        }));
+        break;
+      case "turn-finished":
+        working = false;
+        if (event.data.reason === "failed") {
+          items.push({ kind: "failed", key: `failed-${event.id}` });
+        }
+        break;
+      case "compacted":
+        break;
+    }
+  }
+
+  for (const message of waiting) {
+    you(message.id, message.content, message.createdAt);
+  }
+
+  // A running tool already says that Lumkin is working.
+  const last = items.at(-1);
+  if (working && !(last?.kind === "tool" && last.state !== "done")) {
+    items.push({ kind: "pending", key: "pending" });
+  }
+
+  return { items, working };
+};

@@ -1,5 +1,6 @@
 @import "./fonts.css";
 @import "./tokens.css";
+@import "./conversation-page.css";
 
 :root {
   font-family: var(--font-sans);

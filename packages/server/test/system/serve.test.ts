@@ -48,6 +48,17 @@ const click = (page: Page, url: string, button: string) =>
     return status.textContent();
   });
 
+/** Opens `url` and clicks `button`, then gives what the conversation, where it lands, greets with. */
+const clickThrough = (page: Page, origin: string, url: string, button: string) =>
+  Effect.promise(async () => {
+    await page.goto("about:blank");
+    await page.goto(url);
+    await page.getByRole("button", { name: button }).click();
+    await page.waitForURL(`${origin}/`);
+
+    return page.getByRole("heading").textContent();
+  });
+
 it.live("sets up its owner, who signs in and has a message answered, and exits with 0", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -76,16 +87,16 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     const events = yield* Effect.promise(() => fetch(`${url}/threads/main/events`));
     const updates = yield* Effect.promise(() => fetch(`${url}/updates`));
     expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
+    // The conversation sends anyone not signed in to sign in.
+    const conversation = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
+    expect([conversation.status, conversation.headers.get("location")]).toEqual([302, "/sign-in"]);
 
     // Setting up signs the owner in, and the link works once.
     const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
     const link = init.stdout.trim();
 
-    expect(yield* click(page, link, "Create a passkey")).toBe(
-      "Done. You're Lumkin's owner, and signed in.",
-    );
-    // The token is out of the address bar and history.
-    expect(page.url()).toBe(`${url}/setup`);
+    // It lands on the conversation, which has nothing in it yet.
+    expect(yield* clickThrough(page, url, link, "Create a passkey")).toMatch(/^Good \w+\.$/);
     // The page is set in Lumkin's own typefaces, which it serves itself. This runs in the page, so it
     // is a string: these tests have no types for a browser's `document`.
     const typefaces = yield* Effect.promise(() =>
@@ -113,7 +124,7 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     // Signing out and in again.
     expect((yield* call(page, "POST", "/sign-out")).status).toBe(204);
     expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
-    expect(yield* click(page, `${url}/sign-in`, "Sign in")).toBe("Signed in.");
+    expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toMatch(/^Good \w+\.$/);
 
     // The page listens for updates, and is told at once that it is being listened to.
     yield* Effect.promise(() =>

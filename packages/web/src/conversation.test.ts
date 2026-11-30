@@ -1,0 +1,123 @@
+import { describe, expect, it } from "@effect/vitest";
+
+import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { project } from "./conversation.ts";
+
+type PlainEvent = typeof PlainEventSchema.Type;
+// An event before the server logs it.
+type Unlogged = PlainEvent extends infer E
+  ? E extends PlainEvent
+    ? Omit<E, "id" | "threadId" | "createdAt">
+    : never
+  : never;
+
+const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+const text = (text: string) => [{ type: "text" as const, text }];
+// 8:00 on 1 December 2026 in Tokyo, the page's time zone in these tests.
+const zone = "Asia/Tokyo";
+const hour = 3_600_000;
+const midnight = Date.UTC(2026, 10, 30, 15);
+const morning = midnight + 8 * hour;
+
+let id = 0;
+const logged = (event: Unlogged): PlainEvent => ({
+  ...event,
+  id: ++id,
+  threadId: 1,
+  createdAt: morning,
+});
+
+const input = (queueId: number, said: string, receivedAt = morning) =>
+  logged({ type: "input", data: { queueId, receivedAt, content: text(said) } });
+
+const responded = (
+  content: Extract<PlainEvent, { type: "model-responded" }>["data"]["content"],
+  stopReason: "stop" | "toolUse" | "error" = "stop",
+) =>
+  logged({
+    type: "model-responded",
+    data: { api: "a", provider: "p", model: "m", content, usage, stopReason },
+  });
+
+const finished = (reason: "done" | "failed") => logged({ type: "turn-finished", data: { reason } });
+
+const shell = {
+  type: "toolCall" as const,
+  id: "call-1",
+  name: "shell",
+  arguments: { command: "ls" },
+};
+
+describe("project", () => {
+  it("shows a turn in order, with plain words for each tool", () => {
+    const events = [
+      input(1, "What's in my notes?"),
+      responded([{ type: "thinking", thinking: "Let me look." }, shell], "toolUse"),
+      logged({
+        type: "tool-started",
+        data: { toolCallId: "call-1", name: "shell", arguments: {} },
+      }),
+      logged({
+        type: "tool-finished",
+        data: { toolCallId: "call-1", content: text("trip.md"), isError: false },
+      }),
+      responded(text("Just `trip.md`.")),
+      finished("done"),
+    ];
+
+    expect(project(events, [], zone)).toEqual({
+      items: [
+        { kind: "day", key: `day-${midnight}`, day: midnight },
+        { kind: "you", key: "you-1", text: "What's in my notes?", time: morning },
+        {
+          kind: "tool",
+          key: "tool-call-1",
+          words: { doing: "Running", did: "Ran", code: "ls" },
+          state: "done",
+          output: "trip.md",
+          failed: false,
+        },
+        { kind: "said", key: expect.stringMatching(/^said-/), text: "Just `trip.md`." },
+      ],
+      working: false,
+    });
+  });
+
+  it("shows a waiting message as taken in, under the same key, and that Lumkin is working", () => {
+    const waiting = { id: 7, content: text("Hello"), createdAt: morning };
+
+    const before = project([], [waiting], zone);
+    const after = project([input(7, "Hello")], [], zone);
+
+    expect(before.items.map(({ key }) => key)).toEqual(after.items.map(({ key }) => key));
+    expect(after.items.at(-1)).toEqual({ kind: "pending", key: "pending" });
+    expect(after.working).toBe(true);
+  });
+
+  it("leaves out failed model calls, and says when a turn failed", () => {
+    const events = [input(1, "Hello"), responded(text("Partial"), "error"), finished("failed")];
+
+    expect(project(events, [], zone).items.map(({ kind }) => kind)).toEqual([
+      "day",
+      "you",
+      "failed",
+    ]);
+  });
+
+  it("marks each day once, before its first message", () => {
+    const events = [
+      input(1, "Morning", morning),
+      input(2, "Later", morning + hour),
+      input(3, "Next day", morning + 24 * hour),
+    ];
+
+    expect(project(events, [], zone).items.map(({ kind }) => kind)).toEqual([
+      "day",
+      "you",
+      "you",
+      "day",
+      "you",
+      "pending",
+    ]);
+  });
+});

@@ -74,7 +74,7 @@ const idempotent = { "idempotency-key": Schema.optionalKey(IdempotencyKey) };
 const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 
 /** A message no worker has taken into the thread yet. */
-const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
+export const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(

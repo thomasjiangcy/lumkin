@@ -1,0 +1,384 @@
+/*
+ * The conversation: one quiet column on the flat page. Your messages sit on raised paper; Lumkin's
+ * replies are plain text on the page, with a line for each tool it used. Only transform and opacity
+ * move.
+ */
+.conversation {
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+/* The name, and Lumkin's light, which breathes while it works. */
+.conversation .top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 3.5rem;
+  padding: 0 max(1.5rem, env(safe-area-inset-right)) 0 max(1.5rem, env(safe-area-inset-left));
+}
+
+.conversation .mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5625rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.conversation .light {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--warm);
+}
+
+.conversation.working .mark .light,
+.conversation .pending .light {
+  animation: breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.78);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+/* Reversed, so that it opens on the latest, and stays there as more arrives below. */
+.conversation .scroller {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.conversation .scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.conversation .column {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: 38.75rem;
+  margin: 0 auto;
+  padding: 0.5rem max(1.5rem, env(safe-area-inset-right)) 2rem
+    max(1.5rem, env(safe-area-inset-left));
+}
+
+.conversation .day {
+  align-self: center;
+  margin: 2rem 0 0.25rem;
+  color: var(--ink-3);
+  font-size: 0.78125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation .column > .day:first-child {
+  margin-top: 0.5rem;
+}
+
+/* Raised paper, which your messages share with the message box. */
+.conversation .paper {
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--edge-light),
+    inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent),
+    0 1px 0 var(--edge-dark),
+    0 2px 5px -1px var(--lift);
+}
+
+.conversation .you {
+  position: relative;
+  align-self: flex-end;
+  max-width: 80%;
+  margin-top: 2rem;
+  padding: 0.5625rem 0.875rem;
+  border-radius: 0.875rem;
+  font-size: 0.96875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.conversation .day + .you {
+  margin-top: 1rem;
+}
+
+.conversation .you + .you {
+  margin-top: 0.5rem;
+}
+
+/* The time, beside the message, when the pointer is on it. */
+.conversation .you time {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.75rem);
+  translate: 0 -50%;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms var(--ease);
+}
+
+@media (hover: hover) {
+  .conversation .you:hover time {
+    opacity: 1;
+  }
+}
+
+.conversation .said {
+  margin-top: 1rem;
+  font-size: 1rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.conversation .said + .said {
+  margin-top: 0.75rem;
+}
+
+.conversation .said :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4) {
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font: inherit;
+}
+
+.conversation .said :is(h1, h2, h3, h4) {
+  font-weight: 600;
+}
+
+.conversation .said :is(ul, ol) {
+  padding-left: 1.25rem;
+}
+
+.conversation .said li {
+  margin: 0.25rem 0;
+}
+
+.conversation .said li > p {
+  margin: 0;
+}
+
+.conversation .said li::marker {
+  color: var(--ink-3);
+}
+
+.conversation .said > div > :last-child {
+  margin-bottom: 0;
+}
+
+.conversation .said strong {
+  font-weight: 600;
+}
+
+.conversation .said a {
+  color: inherit;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 0.15em;
+}
+
+.conversation code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.conversation .said code {
+  padding: 1px 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.conversation .said pre code {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* A line for each tool, which opens to show what the tool gave back. */
+.conversation .tool {
+  margin-top: 1rem;
+}
+
+.conversation .tool + .tool {
+  margin-top: 0.125rem;
+}
+
+.conversation .tool-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0.1875rem 0;
+  border-radius: 0.375rem;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.conversation .tool-head:disabled {
+  opacity: 1;
+}
+
+.conversation .tool-head:active:not(:disabled) {
+  transform: none;
+}
+
+.conversation .tool-head .label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation .tool-head code {
+  color: var(--ink);
+}
+
+.conversation .tool .chevron {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  opacity: 0;
+  transition:
+    transform 300ms var(--ease),
+    opacity 300ms var(--ease);
+}
+
+.conversation .tool.done .chevron {
+  opacity: 0.7;
+}
+
+.conversation .tool.open .chevron {
+  transform: rotate(90deg);
+}
+
+.conversation .tool.running .label {
+  animation: wait 2.2s ease-in-out infinite;
+}
+
+@keyframes wait {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.conversation .tool .flag {
+  color: var(--danger);
+}
+
+.conversation .tool-output {
+  max-height: 15rem;
+  margin: 0.375rem 0 0.25rem;
+  padding: 0.75rem 0.875rem;
+  overflow-y: auto;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  animation: rise 300ms var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.conversation .pending {
+  display: flex;
+  align-items: center;
+  height: 1.75rem;
+  margin-top: 1rem;
+}
+
+.conversation .failed {
+  margin: 1rem 0 0;
+  color: var(--danger);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.conversation .failed span {
+  color: var(--ink-2);
+}
+
+/* The first time only, before anything has been said. */
+.conversation.empty .column {
+  min-height: 100%;
+}
+
+.conversation .hello {
+  margin: auto 0 0;
+  padding: 0 2px 1.75rem;
+}
+
+.conversation .hello p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .conversation .top {
+    padding-inline: max(1.375rem, env(safe-area-inset-left))
+      max(1.375rem, env(safe-area-inset-right));
+  }
+
+  .conversation .column {
+    padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
+  }
+
+  .conversation .hello h1 {
+    font-size: 2.375rem;
+  }
+
+  .conversation .hello p {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation *,
+  .conversation *::before,
+  .conversation *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
