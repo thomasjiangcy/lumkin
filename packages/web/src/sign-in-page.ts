@@ -83,7 +83,7 @@ export const SignInPage = Html.component({
         : $.evolve({ stage: outcome }),
   },
   view: (h, { stage }) =>
-    h.main.class("page").children(
+    h.main.class("passkey-page").children(
       h.h1.children("Sign in to Lumkin"),
       h.p.attr("role", "status").children(said[stage]),
       stage !== "done" &&
@@ -91,7 +91,7 @@ export const SignInPage = Html.component({
           props: { type: "button", disabled: stage === "signing-in" },
           onPress: SignInPageMessage.ClickedSignIn(),
         })
-          .class("primary")
+          .class("button", "primary")
           .children("Sign in"),
     ),
 });

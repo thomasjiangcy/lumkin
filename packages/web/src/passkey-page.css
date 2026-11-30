@@ -1,0 +1,14 @@
+/* The setup and sign-in pages: a title, what's happening, and a button. */
+@scope (.passkey-page) {
+  :scope {
+    max-width: 28rem;
+    margin: 6rem auto;
+    padding: 0 1.5rem;
+  }
+
+  p {
+    margin: 0 0 1.75rem;
+    color: var(--ink-2);
+    font-size: 1.0625rem;
+  }
+}
