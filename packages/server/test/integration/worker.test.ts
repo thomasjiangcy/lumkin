@@ -250,7 +250,20 @@ it.live("stops a step whose claim is lost", () =>
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );
 
-it.live("retries a failed step once its claim expires", () =>
+/** Moves the clock on, then lets the worker run until the step has been tried `times` in all. */
+const tried = (attempts: Queue.Queue<void>, after: Duration.Input, times: number) =>
+  Effect.andThen(
+    TestClock.adjust(after),
+    Effect.repeat(Effect.andThen(Effect.yieldNow, Queue.size(attempts)), {
+      until: (size) => size === times,
+    }),
+  );
+
+const reasons = Effect.map(readEvents(1), (events) =>
+  events.flatMap((event) => (event.type === turnFinished ? [event.data.reason] : [])),
+);
+
+it.live("tries a step that fails again 2 seconds later, also when the failure is a bug", () =>
   Effect.gen(function* () {
     const attempts = yield* Queue.unbounded<void>();
     const step = (claim: Claim) =>
@@ -258,22 +271,73 @@ it.live("retries a failed step once its claim expires", () =>
         yield* Queue.offer(attempts, undefined);
 
         return (yield* Queue.size(attempts)) === 1
-          ? yield* Effect.fail("failed")
+          ? yield* Effect.die(new Error("A bug."))
           : yield* reply(claim);
       });
     yield* addInput({ threadId: 1, data: { content: [] } });
     yield* Effect.forkScoped(work(step));
-    yield* Effect.repeat(Effect.andThen(Effect.yieldNow, Queue.size(attempts)), {
-      until: (size) => size === 1,
-    });
+    yield* tried(attempts, 0, 1);
 
-    yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
+    yield* TestClock.adjust(Duration.seconds(1));
     expect(yield* Queue.size(attempts)).toBe(1);
 
-    yield* TestClock.adjust(claimLasts);
+    yield* tried(attempts, Duration.seconds(1), 2);
     yield* Effect.repeat(Effect.andThen(Effect.yieldNow, types), {
       until: (all) => all.length === 3,
     });
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
+    expect(yield* reasons).toEqual(["done"]);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
+);
+
+it.live("ends the turn as failed when a step fails four times in a row", () =>
+  Effect.gen(function* () {
+    const attempts = yield* Queue.unbounded<void>();
+    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* Effect.forkScoped(
+      work(() => Effect.andThen(Queue.offer(attempts, undefined), Effect.fail("failed"))),
+    );
+
+    // Tried at once, then after waiting 2, 4 and 8 seconds.
+    yield* tried(attempts, 0, 1);
+    yield* tried(attempts, Duration.seconds(2), 2);
+    yield* tried(attempts, Duration.seconds(4), 3);
+    yield* TestClock.adjust(Duration.seconds(7));
+    expect(yield* types).toEqual(["input"]);
+
+    yield* tried(attempts, Duration.seconds(1), 4);
+    yield* Effect.repeat(Effect.andThen(Effect.yieldNow, types), {
+      until: (all) => all.length === 2,
+    });
+    expect(yield* reasons).toEqual(["failed"]);
+
+    // The turn is over, so nothing tries it again.
+    yield* TestClock.adjust(Duration.minutes(1));
+    expect(yield* Queue.size(attempts)).toBe(4);
+  }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
+);
+
+it.live("doesn't try a step again when its claim is lost", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const attempts = yield* Queue.unbounded<void>();
+    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* Effect.forkScoped(
+      work((claimed) =>
+        Effect.gen(function* () {
+          yield* Queue.offer(attempts, undefined);
+          // As if this worker had been frozen until another took the thread.
+          yield* sql`update claims set expires_at = 0`;
+          yield* claim;
+
+          return yield* reply(claimed);
+        }),
+      ),
+    );
+    yield* tried(attempts, 0, 1);
+
+    yield* TestClock.adjust(Duration.seconds(14));
+    expect(yield* Queue.size(attempts)).toBe(1);
+    expect(yield* types).toEqual(["input"]);
   }).pipe(Effect.scoped, Effect.provide([NewDatabase, inProcess, toListeners, TestClock.layer()])),
 );
