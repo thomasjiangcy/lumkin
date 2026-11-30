@@ -127,6 +127,8 @@ const history = [
   ),
 ];
 
+const lastSaid =
+  "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead.";
 const asked = today + (8 * 60 + 14) * minute;
 const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
 
@@ -151,7 +153,8 @@ const model = (changes: Partial<Model>): Model => ({
   open: [],
   draft: "",
   notice: null,
-  sent: null,
+  sent: [],
+  count: 0,
   atLatest: true,
   ...changes,
 });
@@ -179,7 +182,24 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     }),
     layer: showing(history),
   },
-  // The last message was sent here, so it sits at the top with room below.
-  "just-sent": { props, model: model({ sent: 3 }), layer: showing(history) },
+  // Sent here: at the top with room below, at once, and still once the thread has it.
+  sending: {
+    props,
+    model: model({
+      sent: [
+        { key: "sent-1", text: "What's still missing from the notes?", queueId: null, time: null },
+      ],
+      count: 1,
+    }),
+    layer: showing(history),
+  },
+  "just-sent": {
+    props,
+    model: model({
+      sent: [{ key: "sent-1", text: lastSaid, queueId: 3, time: today + (8 * 60 + 4) * minute }],
+      count: 1,
+    }),
+    layer: showing(history),
+  },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
 });

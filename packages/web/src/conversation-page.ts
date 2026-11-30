@@ -7,7 +7,7 @@ import { AsyncResult } from "effect/reactivity";
 import { LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
-import { dayOf, exchanges, project, type Item, type ToolWords } from "./conversation.ts";
+import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
 
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
@@ -82,15 +82,16 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
   UpdatedDraft: { text: Schema.String },
   RequestedSend: {},
-  SucceededSendMessage: { queueId: Schema.Int },
-  FailedSendMessage: { text: Schema.String },
+  SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
+  FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledConversation: { atLatest: Schema.Boolean },
   ClickedJumpToLatest: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
 export class SendMessage extends Command.Service<SendMessage>()("conversation/SendMessage", {
-  args: { text: Schema.String },
+  // The key it's shown under on the page, and what it says.
+  args: { key: Schema.String, text: Schema.String },
   success: ConversationPageMessage,
   // One at a time, so messages arrive in the order they were sent.
   mode: "queue",
@@ -99,7 +100,7 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ text }) => {
+      return ({ key: shown, text }) => {
         // The same key on each try, so a message whose answer was lost isn't added twice.
         const key = crypto.randomUUID();
 
@@ -112,8 +113,13 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
           .pipe(
             Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
             Effect.match({
-              onSuccess: ({ id }) => ConversationPageMessage.SucceededSendMessage({ queueId: id }),
-              onFailure: () => ConversationPageMessage.FailedSendMessage({ text }),
+              onSuccess: ({ id, createdAt }) =>
+                ConversationPageMessage.SucceededSendMessage({
+                  key: shown,
+                  queueId: id,
+                  time: createdAt,
+                }),
+              onFailure: () => ConversationPageMessage.FailedSendMessage({ key: shown, text }),
             }),
           );
       };
@@ -127,9 +133,9 @@ const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
 
 /**
  * Keeps the conversation at the latest. It opens there, and follows what arrives while it's
- * there. A message sent here glides to the top, with room below for what comes of it, and
- * stays put while that arrives. Whatever arrives rises in. It reports whether the latest is in
- * view, for the button that jumps there.
+ * there. A message sent here goes straight to the top, with room below for what comes of it,
+ * and stays put while that arrives. Whatever arrives rises in. It reports whether the latest is
+ * in view, for the button that jumps there.
  */
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
@@ -151,48 +157,23 @@ export const FollowLatest = Mount.makeStream(
         const distance = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
 
         let stuck = true;
-        let gliding = false;
         let atLatest = true;
         let room: string | null = null;
-        // Where a glide is headed.
-        let headed = 0;
 
         const report = () => {
-          const now = gliding || distance() < near;
-          if (now !== atLatest) {
-            atLatest = now;
-            Queue.offerUnsafe(queue, now);
-          }
-        };
-        const settle = () => {
-          gliding = false;
           stuck = distance() < near;
-          report();
-        };
-        const glide = (top: number) => {
-          headed = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
-          if (Math.abs(scroller.scrollTop - headed) < 1) {
-            return settle();
-          }
-          gliding = true;
-          scroller.scrollTo({ top: headed, behavior: still.matches ? "instant" : "smooth" });
-        };
-        // A glide ends where it was headed, or when the owner takes over. Not every browser says
-        // when a scroll has ended.
-        const onScroll = () => {
-          if (!gliding || Math.abs(scroller.scrollTop - headed) < 1) {
-            settle();
+          if (stuck !== atLatest) {
+            atLatest = stuck;
+            Queue.offerUnsafe(queue, stuck);
           }
         };
         // Follows only once the owner has read on past the message that has room.
         const follow = () => {
           const group = roomed();
-          if (stuck && !gliding && (group === null || scroller.scrollTop > topOf(group) + 1)) {
+          if (stuck && (group === null || scroller.scrollTop > topOf(group) + 1)) {
             scroller.scrollTop = scroller.scrollHeight;
           }
-          if (!gliding) {
-            report();
-          }
+          report();
         };
         const rise = (records: ReadonlyArray<MutationRecord>) => {
           for (const record of records) {
@@ -220,24 +201,23 @@ export const FollowLatest = Mount.makeStream(
         resized.observe(scroller);
         const arrived = new MutationObserver(rise);
         arrived.observe(column, { childList: true, subtree: true });
-        const takeOver = ["wheel", "touchstart", "keydown", "scrollend"];
-        scroller.addEventListener("scroll", onScroll, { passive: true });
-        takeOver.forEach((type) => scroller.addEventListener(type, settle, { passive: true }));
+        scroller.addEventListener("scroll", report, { passive: true });
 
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             resized.disconnect();
             arrived.disconnect();
-            scroller.removeEventListener("scroll", onScroll);
-            takeOver.forEach((type) => scroller.removeEventListener(type, settle));
+            scroller.removeEventListener("scroll", report);
           }),
         );
 
+        // In the same frame as the message appears, so what was above it isn't seen going by.
         yield* Stream.runForEach(changes, (args) =>
           Effect.sync(() => {
             const group = roomed();
             if (args.room !== null && args.room !== room && group !== null) {
-              glide(topOf(group));
+              scroller.scrollTop = topOf(group);
+              report();
             }
             room = args.room;
           }),
@@ -336,7 +316,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
       return h.div
         .key(item.key)
         .class("you", "paper")
-        .children(h.time.children(timeOf(item.time, clock)), item.text);
+        .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
     case "said":
       return h.div.key(item.key).class("said").children(Said(h, item.text));
     case "tool": {
@@ -463,8 +443,17 @@ export const ConversationPage = Html.component({
     draft: Schema.String,
     // What went wrong with the last message sent, until the next is sent.
     notice: Schema.NullOr(Schema.String),
-    // The place in the queue of the last message sent here, which gets room below it.
-    sent: Schema.NullOr(Schema.Int),
+    // How many messages this page has sent, which names the next.
+    count: Schema.Int,
+    // The messages sent from this page. The last gets room below it.
+    sent: Schema.Array(
+      Schema.Struct({
+        key: Schema.String,
+        text: Schema.String,
+        queueId: Schema.NullOr(Schema.Int),
+        time: Schema.NullOr(Schema.Number),
+      }),
+    ),
     // Whether the latest is in view.
     atLatest: Schema.Boolean,
   }),
@@ -473,7 +462,7 @@ export const ConversationPage = Html.component({
     thread: { query: ReadMain, args: () => ({}) },
   },
 }).make({
-  init: () => ({ open: [], draft: "", notice: null, sent: null, atLatest: true }),
+  init: () => ({ open: [], draft: "", notice: null, sent: [], count: 0, atLatest: true }),
   update: {
     ClickedTool: ($, { key }) =>
       $.evolve({
@@ -484,15 +473,26 @@ export const ConversationPage = Html.component({
     RequestedSend: ($) => {
       const text = $.model.draft.trim();
 
+      const key = `sent-${$.model.count + 1}`;
+
+      // Shown at once, at the top, before the server has it.
       return text === ""
         ? $.model
-        : $.evolve({ draft: "", notice: null }).run(SendMessage.make({ text }));
+        : $.evolve({
+            draft: "",
+            notice: null,
+            sent: (sent) => [...sent, { key, text, queueId: null, time: null }],
+            count: (count) => count + 1,
+          }).run(SendMessage.make({ key, text }));
     },
-    // It shows as waiting until a worker has it, then moves to the top with room below.
-    SucceededSendMessage: ($, { queueId }) => $.evolve({ sent: queueId }),
-    // Put back in the box, ahead of anything written since, to send again.
-    FailedSendMessage: ($, { text }) =>
+    SucceededSendMessage: ($, { key, queueId, time }) =>
       $.evolve({
+        sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
+      }),
+    // Taken off the page, and put back in the box, ahead of anything written since.
+    FailedSendMessage: ($, { key, text }) =>
+      $.evolve({
+        sent: (sent) => sent.filter((each) => each.key !== key),
         draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
         notice: "That didn't send. Check your connection, and try again.",
       }),
@@ -508,15 +508,19 @@ export const ConversationPage = Html.component({
   view: (h, { open, draft, notice, sent, atLatest }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
-    const { items, working } = loaded
+    const projected = loaded
       ? project(thread.value.events, thread.value.waiting, h.props.timeZone)
       : { items: [], working: false };
+    const items = withSent(projected.items, sent, h.props.now, h.props.timeZone);
+    // A message on its way to Lumkin counts as work.
+    const working = projected.working || items.length > projected.items.length;
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
     const groups = exchanges(items);
     const last = groups.at(-1);
+    const mine = sent.at(-1)?.key;
     const room =
-      last !== undefined && last.items.some((item) => item.key === `you-${sent}`) ? last.key : null;
+      last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
 
     return h.div
