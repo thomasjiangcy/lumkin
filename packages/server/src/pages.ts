@@ -3,7 +3,10 @@ import { join } from "node:path";
 import * as sea from "node:sea";
 
 import { Effect, Layer, Option } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+
+import { SessionCookie } from "@lumkin/api/login.ts";
+import { isSession } from "#login/sessions.ts";
 
 // Pages built by packages/web. The executable carries them as assets named `web/<path>`. From
 // source, they are where `pnpm --filter @lumkin/web build` puts them.
@@ -75,7 +78,17 @@ const asset = Effect.gen(function* () {
   });
 });
 
+/** The conversation, for the owner only. Anyone else is sent to sign in first. */
+const conversation = Effect.gen(function* () {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const token = request.cookies[SessionCookie.key];
+  const signedIn = token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
+
+  return signedIn ? yield* page : HttpServerResponse.redirect("/sign-in");
+});
+
 export const Pages = Layer.mergeAll(
+  HttpRouter.add("GET", "/", conversation),
   HttpRouter.add("GET", "/setup", page),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/assets/:name", asset),

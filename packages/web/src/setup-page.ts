@@ -7,6 +7,8 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { RegistrationResponse } from "@lumkin/api/login.ts";
 
+import { OpenConversation } from "./open-conversation.ts";
+
 const Outcome = Schema.Literals(["done", "unusable", "refused", "cancelled"]);
 
 export const SetupPageMessage = UiSchema.TaggedEnum({
@@ -82,7 +84,10 @@ export const SetupPage = Html.component({
       $.model.stage === "creating"
         ? $.model
         : $.evolve({ stage: "creating" }).run(CreatePasskey.make({ token: $.props.token })),
-    CompletedCreatePasskey: ($, { outcome }) => $.evolve({ stage: outcome }),
+    CompletedCreatePasskey: ($, { outcome }) =>
+      outcome === "done"
+        ? $.evolve({ stage: outcome }).run(OpenConversation.make())
+        : $.evolve({ stage: outcome }),
   },
   view: (h, { stage }) =>
     h.main.class("page").children(
