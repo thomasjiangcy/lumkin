@@ -167,3 +167,34 @@ export const project = (
 
   return { items, working };
 };
+
+/** A message and what came of it: from the message, or the day line before it, to the next. */
+export interface Exchange {
+  readonly key: string;
+  readonly items: ReadonlyArray<Item>;
+}
+
+/**
+ * The items, in exchanges. Messages sent one after another share one. An exchange's key is its
+ * first item's, so it stays the same as the exchange grows.
+ */
+export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> => {
+  const all: Array<Exchange> = [];
+  let current: Array<Item> = [];
+
+  items.forEach((item, index) => {
+    const before = items[index - 1]?.kind;
+    const starts =
+      index === 0 ||
+      item.kind === "day" ||
+      (item.kind === "you" && before !== "day" && before !== "you");
+
+    if (starts) {
+      current = [];
+      all.push({ key: `exchange-${item.key}`, items: current });
+    }
+    current.push(item);
+  });
+
+  return all;
+};

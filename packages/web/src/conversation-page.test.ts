@@ -1,9 +1,17 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
+import { Component } from "@effect/ui";
+import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
-import { ConversationPage, ConversationPageMessage, SendMessage } from "./conversation-page.ts";
+import {
+  ConversationPage,
+  ConversationPageMessage,
+  FollowLatest,
+  latest,
+  SendMessage,
+} from "./conversation-page.ts";
 
 const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -60,6 +68,7 @@ it.live("greets the owner before anything has been said", () =>
 
     scene
       .loaded("thread", { events: [], waiting: [], connected: true })
+      .expectMount(FollowLatest({ room: null }))
       .expect(HtmlLocator.role("heading"))
       .toHaveText("Good morning.");
   }),
@@ -71,6 +80,7 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
 
     scene
       .loaded("thread", thread)
+      .expectMount(FollowLatest({ room: null }))
       .expect(output)
       .toBeAbsent()
       .click(tool)
@@ -94,6 +104,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
 
     scene
       .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
       .expect(send)
       .toBeDisabled()
       .type(box, "  Book the train  ")
@@ -115,6 +126,7 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
 
     scene
       .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
       .type(box, "Book the train")
       .keydown(box, "Enter")
       .expectIgnored()
@@ -122,6 +134,42 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
       .toHaveValue("Book the train")
       .click(send)
       .expectExact(SendMessage.make({ text: "Book the train" }))
-      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage());
+      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage({ queueId: 1 }));
+  }),
+);
+
+const jump = HtmlLocator.role("button", { name: "Jump to latest" });
+
+it.live("gives a message sent here room below it, and jumps back to the latest", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const sent = {
+      events: [],
+      waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
+      connected: true,
+    };
+
+    scene
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .type(box, "What's in my notes?")
+      .click(send)
+      .expectExact(SendMessage.make({ text: "What's in my notes?" }))
+      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage({ queueId: 1 }))
+      .loaded("thread", sent)
+      .expectMount(FollowLatest({ room: "exchange-day-1796050800000" }))
+      .expect(jump)
+      .toHaveCount(0)
+      .mounted(FollowLatest, false)
+      .expect(jump)
+      .toHaveCount(1)
+      .click(jump)
+      .expectExact(
+        HtmlCommand.scrollIntoView(latest, () => Component.noop, {
+          block: "end",
+          behavior: "smooth",
+        }),
+      )
+      .resolve(HtmlCommand.ScrollIntoView, { found: true });
   }),
 );

@@ -146,6 +146,16 @@ const failed = [
 const showing = (events: ReadonlyArray<Unnumbered>, connected = true) =>
   ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], connected }));
 
+type Model = typeof ConversationPage.model.Type;
+const model = (changes: Partial<Model>): Model => ({
+  open: [],
+  draft: "",
+  notice: null,
+  sent: null,
+  atLatest: true,
+  ...changes,
+});
+
 // Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
 export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
@@ -153,27 +163,23 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   offline: { props, layer: showing(history, false) },
-  "tool-open": {
-    props,
-    model: { open: ["tool-call-3-0"], draft: "", notice: null },
-    layer: showing(history),
-  },
+  "tool-open": { props, model: model({ open: ["tool-call-3-0"] }), layer: showing(history) },
   writing: {
     props,
-    model: {
-      open: [],
+    model: model({
       draft: "Also: the ryokan in Naka-Karuizawa,\nbooked for two nights from the 12th.",
-      notice: null,
-    },
+    }),
     layer: showing(history),
   },
   "not-sent": {
     props,
-    model: {
-      open: [],
+    model: model({
       draft: "Book the Hakutaka seats",
       notice: "That didn't send. Check your connection, and try again.",
-    },
+    }),
     layer: showing(history),
   },
+  // The last message was sent here, so it sits at the top with room below.
+  "just-sent": { props, model: model({ sent: 3 }), layer: showing(history) },
+  "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
 });
