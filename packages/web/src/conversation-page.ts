@@ -1,4 +1,4 @@
-import { Query, UiSchema } from "@effect/ui";
+import { Command, Query, UiSchema } from "@effect/ui";
 import { Html, Markdown, MarkdownParser } from "@effect/ui/html";
 import { DateTime, Effect, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -9,9 +9,17 @@ import { PlainEvent } from "@lumkin/api/events.ts";
 
 import { dayOf, project, type Item, type ToolWords } from "./conversation.ts";
 
-const Thread = Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) });
+const Thread = Schema.Struct({
+  events: Schema.Array(PlainEvent),
+  waiting: Schema.Array(Waiting),
+  // False while the page can't reach Lumkin. It still has what it read before.
+  connected: Schema.Boolean,
+});
 
-/** The main thread as it is now: its events, and the messages still waiting. */
+/**
+ * The main thread, kept up to date: its events, and the messages still waiting. It reads the
+ * thread each time `/updates` says to, taking only the events after the last it has.
+ */
 export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
   success: Thread,
 }) {
@@ -19,20 +27,97 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      // Tried again until Lumkin answers, since the page has nothing to show before then.
       return () =>
-        Stream.fromEffect(
-          lumkin.threads
-            .read({ params: { id: "main" }, query: {} })
-            .pipe(Effect.retry(Schedule.spaced("2 seconds")), Effect.orDie),
-        );
+        Stream.suspend(() => {
+          let thread: typeof Thread.Type = { events: [], waiting: [], connected: false };
+          let read = false;
+
+          const readNew = Effect.suspend(() =>
+            lumkin.threads.read({
+              params: { id: "main" },
+              query: { after: thread.events.at(-1)?.id ?? 0 },
+            }),
+          ).pipe(
+            Effect.map(({ events, waiting }) => {
+              read = true;
+              thread = { events: [...thread.events, ...events], waiting, connected: true };
+              return thread;
+            }),
+          );
+
+          // Only the main thread can change for now, so any thread that changed is read as main.
+          const listening = Stream.unwrap(lumkin.updates.listen()).pipe(
+            Stream.filter(
+              (update) => update.type === "listening" || update.type === "thread-changed",
+            ),
+            Stream.mapEffect(() => readNew),
+          );
+
+          // Without a read to show, there's nothing to say about the connection either.
+          const lost = Effect.sync(() => (thread = { ...thread, connected: false })).pipe(
+            Stream.fromEffect,
+            Stream.filter(() => read),
+          );
+
+          return listening.pipe(
+            // The session has ended, so the owner signs in again.
+            Stream.catchTag("Unauthorized", () =>
+              Stream.fromEffect(Effect.sync(() => location.replace("/sign-in"))).pipe(
+                Stream.drain,
+                Stream.concat(Stream.never),
+              ),
+            ),
+            // Lost or never reached: say so, wait a moment, and listen again.
+            Stream.catchCause(() => Stream.empty),
+            Stream.concat(lost),
+            Stream.concat(Stream.drain(Stream.fromEffect(Effect.sleep("2 seconds")))),
+            Stream.forever,
+          );
+        });
     }),
   );
 }
 
 export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
+  UpdatedDraft: { text: Schema.String },
+  RequestedSend: {},
+  SucceededSendMessage: {},
+  FailedSendMessage: { text: Schema.String },
 });
+
+/** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
+export class SendMessage extends Command.Service<SendMessage>()("conversation/SendMessage", {
+  args: { text: Schema.String },
+  success: ConversationPageMessage,
+  // One at a time, so messages arrive in the order they were sent.
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ text }) => {
+        // The same key on each try, so a message whose answer was lost isn't added twice.
+        const key = crypto.randomUUID();
+
+        return lumkin.threads
+          .send({
+            params: { id: "main" },
+            headers: { "idempotency-key": key },
+            payload: { content: [{ type: "text", text }] },
+          })
+          .pipe(
+            Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
+            Effect.match({
+              onSuccess: () => ConversationPageMessage.SucceededSendMessage(),
+              onFailure: () => ConversationPageMessage.FailedSendMessage({ text }),
+            }),
+          );
+      };
+    }),
+  );
+}
 
 /** Where and when the page was opened. */
 interface Clock {
@@ -162,43 +247,130 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   }
 };
 
+const Arrow = (h: H) =>
+  h.svg
+    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M8 13V3.5M3.5 7.5 8 3l4.5 4.5",
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+/** The message box. It grows with what's written in it, up to a few lines. */
+const Composer = (h: H, draft: string, enterSends: boolean, notice: string | null) =>
+  h.div.class("dock").children(
+    notice !== null && h.p.class("notice").attr("role", "alert").children(notice),
+    h.form
+      .class("composer", "paper")
+      .on("submit", ConversationPageMessage.RequestedSend())
+      .children(
+        // The hidden copy of the text sizes the box, since a textarea doesn't grow by itself.
+        h.div
+          .class("grows")
+          .attr("data-text", `${draft} `)
+          .children(
+            h.textarea
+              .attrs({
+                rows: "1",
+                placeholder: "Write to Lumkin",
+                "aria-label": "Write to Lumkin",
+                autocomplete: "off",
+              })
+              .value(draft)
+              .on("input", ({ value }) => ConversationPageMessage.UpdatedDraft({ text: value }))
+              .on(
+                "keydown",
+                ({ key, shift, composing }) =>
+                  enterSends && key === "Enter" && !shift && !composing
+                    ? ConversationPageMessage.RequestedSend()
+                    : undefined,
+                { preventDefault: true },
+              ),
+          ),
+        h.button
+          .class("button", "primary", "send")
+          .attrs({ type: "submit", "aria-label": "Send" })
+          .disabled(draft.trim() === "")
+          .children(Arrow(h)),
+      ),
+  );
+
 /** The one conversation with Lumkin, which never ends. */
 export const ConversationPage = Html.component({
   name: "ConversationPage",
-  // When and where the page was opened, for the greeting and for naming days.
-  props: Schema.Struct({ now: Schema.Number, timeZone: Schema.String }),
-  // The tool lines opened to show what each tool gave back.
-  model: Schema.Struct({ open: Schema.Array(Schema.String) }),
+  props: Schema.Struct({
+    // When and where the page was opened, for the greeting and for naming days.
+    now: Schema.Number,
+    timeZone: Schema.String,
+    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
+    enterSends: Schema.Boolean,
+  }),
+  model: Schema.Struct({
+    // The tool lines opened to show what each tool gave back.
+    open: Schema.Array(Schema.String),
+    draft: Schema.String,
+    // What went wrong with the last message sent, until the next is sent.
+    notice: Schema.NullOr(Schema.String),
+  }),
   message: ConversationPageMessage,
   queries: {
     thread: { query: ReadMain, args: () => ({}) },
   },
 }).make({
-  init: () => ({ open: [] }),
+  init: () => ({ open: [], draft: "", notice: null }),
   update: {
     ClickedTool: ($, { key }) =>
       $.evolve({
         open: (open) => (open.includes(key) ? open.filter((each) => each !== key) : [...open, key]),
       }),
+    UpdatedDraft: ($, { text }) => $.evolve({ draft: text }),
+    // Lumkin may be working on an earlier one. A message sent meanwhile waits its turn.
+    RequestedSend: ($) => {
+      const text = $.model.draft.trim();
+
+      return text === ""
+        ? $.model
+        : $.evolve({ draft: "", notice: null }).run(SendMessage.make({ text }));
+    },
+    // It shows once a worker has it, or as waiting until then.
+    SucceededSendMessage: ($) => $.model,
+    // Put back in the box, ahead of anything written since, to send again.
+    FailedSendMessage: ($, { text }) =>
+      $.evolve({
+        draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
+        notice: "That didn't send. Check your connection, and try again.",
+      }),
   },
-  view: (h, { open }) => {
+  view: (h, { open, draft, notice }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const { items, working } = loaded
       ? project(thread.value.events, thread.value.waiting, h.props.timeZone)
       : { items: [], working: false };
     const clock = h.props;
+    const offline = loaded && !thread.value.connected;
 
     return h.div
-      .class("conversation", working && "working", loaded && items.length === 0 && "empty")
+      .class(
+        "conversation",
+        working && "working",
+        offline && "offline",
+        loaded && items.length === 0 && "empty",
+      )
       .children(
-        h.header
-          .class("top")
-          .children(
-            h.span
-              .class("mark")
-              .children(h.span.class("light").attr("aria-hidden", "true"), "lumkin"),
-          ),
+        h.header.class("top").children(
+          h.span
+            .class("mark")
+            .children(h.span.class("light").attr("aria-hidden", "true"), "lumkin"),
+          h.span
+            .class("status")
+            .attr("role", "status")
+            .children(offline && "Reconnecting"),
+        ),
         h.main.class("scroller").children(
           h.div.class("column").children(
             loaded &&
@@ -212,6 +384,7 @@ export const ConversationPage = Html.component({
             items.map((item) => Line(h, item, clock, open)),
           ),
         ),
+        Composer(h, draft, h.props.enterSends, notice),
       );
   },
 });

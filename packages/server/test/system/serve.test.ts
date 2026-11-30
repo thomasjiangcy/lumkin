@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, FileSystem, Schedule, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import type { Page } from "playwright-core";
 
 import { startEmulator } from "../integration/emulator.ts";
@@ -126,26 +126,16 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
     expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toMatch(/^Good \w+\.$/);
 
-    // The page listens for updates, and is told at once that it is being listened to.
-    yield* Effect.promise(() =>
-      page.evaluate(`new Promise((resolve) => {
-        globalThis.heard = [];
-        new EventSource("/updates").onmessage = ({ data }) => {
-          globalThis.heard.push(JSON.parse(data));
-          resolve();
-        };
-      })`),
-    );
-
-    // A message is answered, using a tool in the workspace.
-    yield* call(page, "POST", "/threads/main/messages", {
-      content: [{ type: "text", text: "Write a note." }],
+    // A message sent from the page is answered there, using a tool in the workspace, as the
+    // page hears from /updates that the thread changed.
+    yield* Effect.promise(async () => {
+      await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Write a note.");
+      await page.getByRole("button", { name: "Send" }).click();
+      await page.getByRole("button", { name: "Ran echo hi > note.txt" }).waitFor();
+      await page.getByText("Done.", { exact: true }).waitFor();
     });
     const answered = yield* call(page, "GET", "/threads/main/events").pipe(
       Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),
-      Effect.filterOrFail(({ events }) => events.at(-1)?.type === "turn-finished"),
-      Effect.retry(Schedule.spaced(Duration.millis(100))),
-      Effect.timeout(Duration.seconds(20)),
     );
 
     expect(answered.events.map(({ type }) => type)).toEqual([
@@ -157,12 +147,6 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       "turn-finished",
     ]);
     expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
-    // The page heard that the main thread changed.
-    const heard = yield* Effect.promise(() => page.evaluate<Array<unknown>>("globalThis.heard"));
-    expect(heard.slice(0, 2)).toEqual([
-      { type: "listening" },
-      { type: "thread-changed", threadId: 1 },
-    ]);
     // It stops without waiting for the page to stop listening.
     expect((yield* stop).code).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
