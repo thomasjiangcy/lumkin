@@ -4,7 +4,7 @@ import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "eff
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Ask, LumkinApi, Waiting } from "@lumkin/api";
+import { Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
@@ -13,15 +13,15 @@ import { logos } from "./logos.ts";
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
-  asks: Schema.Array(Ask),
+  connections: Connections,
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
 });
 
 /**
- * The main thread, kept up to date: its events, the messages still waiting, and what Lumkin asks
- * the owner for. It reads them each time `/updates` says to, taking only the events after the last
- * it has. Asks are read with the thread, since a failed turn can mean a sign-in has lapsed.
+ * The main thread, kept up to date: its events, the messages still waiting, and whether the model
+ * is connected. It reads them each time `/updates` says to, taking only the events after the last
+ * it has. Connections are read with the thread, since a failed turn can mean a sign-in has lapsed.
  */
 export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
   success: Thread,
@@ -32,7 +32,12 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
 
       return () =>
         Stream.suspend(() => {
-          let thread: typeof Thread.Type = { events: [], waiting: [], asks: [], connected: false };
+          let thread: typeof Thread.Type = {
+            events: [],
+            waiting: [],
+            connections: { model: { connected: true } },
+            connected: false,
+          };
           let read = false;
 
           const readNew = Effect.suspend(() =>
@@ -41,12 +46,17 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
                 params: { id: "main" },
                 query: { after: thread.events.at(-1)?.id ?? 0 },
               }),
-              lumkin.connections.asks(),
+              lumkin.connections.list(),
             ]),
           ).pipe(
-            Effect.map(([{ events, waiting }, { asks }]) => {
+            Effect.map(([{ events, waiting }, connections]) => {
               read = true;
-              thread = { events: [...thread.events, ...events], waiting, asks, connected: true };
+              thread = {
+                events: [...thread.events, ...events],
+                waiting,
+                connections,
+                connected: true,
+              };
               return thread;
             }),
           );
@@ -91,7 +101,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
-  RequestedSignIn: { ask: Schema.Int },
+  RequestedSignIn: {},
   GotSignInLink: { url: Schema.String },
   UpdatedSignInAnswer: { text: Schema.String },
   RequestedFinishSignIn: {},
@@ -459,8 +469,6 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   }
 };
 
-type AskOf = typeof Ask.Type;
-
 /**
  * How signing in to ChatGPT goes. Lumkin may run on another machine, where OpenAI's sign-in can't
  * hand back to it by itself, so the owner brings back the address it ends on.
@@ -473,7 +481,6 @@ const signInWords = {
 
 /** A sign-in under way: the link once the server has made it, and what's pasted back. */
 interface SigningIn {
-  readonly ask: number;
   readonly url: string | null;
   readonly answer: string;
   readonly finishing: boolean;
@@ -492,21 +499,20 @@ const Logo = (h: H, logo: keyof typeof logos) =>
  * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
  * Once signing in, the plan stays shown, with the steps under it.
  */
-const ModelAsk = (h: H, ask: AskOf, signingIn: SigningIn | null) => {
-  const title = `ask-${ask.id}-title`;
-  const steps = signingIn?.ask === ask.id ? signingIn : null;
+const ModelAsk = (h: H, steps: SigningIn | null) => {
+  const title = "model-ask-title";
   const plan = h.div
     .class("plan")
     .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
 
   return h.form
-    .key(`ask-${ask.id}`)
+    .key("model-ask")
     .class("ask", "paper", steps?.failed && "rejected")
     .attrs({ "aria-labelledby": title })
     .on(
       "submit",
       steps === null
-        ? ConversationPageMessage.RequestedSignIn({ ask: ask.id })
+        ? ConversationPageMessage.RequestedSignIn()
         : ConversationPageMessage.RequestedFinishSignIn(),
     )
     .children(
@@ -702,10 +708,9 @@ export const ConversationPage = Html.component({
     atLatest: Schema.Boolean,
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
-    // Signing in to ChatGPT, for the model ask, if under way.
+    // Signing in to ChatGPT, for the model, if under way.
     signingIn: Schema.NullOr(
       Schema.Struct({
-        ask: Schema.Int,
         url: Schema.NullOr(Schema.String),
         answer: Schema.String,
         finishing: Schema.Boolean,
@@ -777,11 +782,10 @@ export const ConversationPage = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
-    RequestedSignIn: ($, { ask }) =>
+    RequestedSignIn: ($) =>
       $.evolve({
         notice: null,
         signingIn: {
-          ask,
           url: null,
           answer: "",
           finishing: false,
@@ -838,8 +842,8 @@ export const ConversationPage = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
-    const asks = loaded ? thread.value.asks.map((ask) => ModelAsk(h, ask, signingIn)) : [];
-    const needsModel = loaded && thread.value.asks.some((ask) => ask.connection === "model");
+    const needsModel = loaded && !thread.value.connections.model.connected;
+    const modelCard = needsModel && ModelAsk(h, signingIn);
 
     return h.div
       .class(
@@ -882,15 +886,15 @@ export const ConversationPage = Html.component({
                         : "I'm Lumkin. Tell me what's on your plate, or ask me anything.",
                     ),
                   ),
-              groups.length === 0 && asks,
-              // Asks go in the last exchange, so they show in the room below a message sent here.
+              groups.length === 0 && modelCard,
+              // The card goes in the last exchange, so it shows in the room below a message sent here.
               groups.map((group) =>
                 h.div
                   .key(group.key)
                   .class("exchange", group.key === room && "room")
                   .children(
                     group.items.map((item) => Line(h, item, clock, open)),
-                    group === last && asks,
+                    group === last && modelCard,
                   ),
               ),
             ),

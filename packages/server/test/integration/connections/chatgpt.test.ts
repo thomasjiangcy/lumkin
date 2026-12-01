@@ -202,7 +202,9 @@ it.live("forgets a sign-in OpenAI no longer accepts", () =>
   ),
 );
 
-const asks = HttpClient.get("/asks").pipe(Effect.flatMap((response) => response.json));
+const connections = HttpClient.get("/connections").pipe(
+  Effect.flatMap((response) => response.json),
+);
 
 const send = HttpClientRequest.post("/threads/main/messages").pipe(
   HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hello." }] }),
@@ -229,16 +231,16 @@ const finishedTurns = (count: number) =>
     TestClock.withLive,
   );
 
-it.live("asks for a model until signed in, and answers what was sent meanwhile", () =>
+it.live("has no model until signed in, and answers what was sent meanwhile", () =>
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      expect(yield* asks).toEqual({ asks: [{ id: 1, connection: "model" }] });
+      expect(yield* connections).toEqual({ model: { connected: false } });
 
       yield* send;
 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* asks).toEqual({ asks: [] });
+      expect(yield* connections).toEqual({ model: { connected: true } });
 
       yield* finishedTurns(1);
       // Later, with a token refreshed for it.

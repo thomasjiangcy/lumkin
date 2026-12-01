@@ -29,7 +29,7 @@ const asked = {
 
 const thread = {
   waiting: [],
-  asks: [],
+  connections: { model: { connected: true } },
   connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -71,7 +71,12 @@ it.live("greets the owner before anything has been said", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { events: [], waiting: [], asks: [], connected: true })
+      .loaded("thread", {
+        events: [],
+        waiting: [],
+        connections: { model: { connected: true } },
+        connected: true,
+      })
       .expectMount(FollowLatest({ room: null }))
       .expect(HtmlLocator.role("heading"))
       .toHaveText("Good morning.");
@@ -100,7 +105,12 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
 
 const box = HtmlLocator.role("textbox", { name: "Write to Lumkin" });
 const send = HtmlLocator.role("button", { name: "Send" });
-const empty = { events: [], waiting: [], asks: [], connected: true };
+const empty = {
+  events: [],
+  waiting: [],
+  connections: { model: { connected: true } },
+  connected: true,
+};
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
   Effect.gen(function* () {
@@ -166,7 +176,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     const sent = {
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
-      asks: [],
+      connections: { model: { connected: true } },
       connected: true,
     };
 
@@ -278,7 +288,7 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, asks: [{ id: 1, connection: "model" }] })
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
       .expectMount(FollowLatest({ room: null }))
       .click(signIn)
       .expectExact(StartSignIn.make())

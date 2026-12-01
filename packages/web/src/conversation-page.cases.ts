@@ -161,13 +161,15 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-type Ask = { id: number; connection: "model" };
-
-const showing = (
-  events: ReadonlyArray<Unnumbered>,
-  connected = true,
-  asks: ReadonlyArray<Ask> = [],
-) => ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], asks, connected }));
+const showing = (events: ReadonlyArray<Unnumbered>, connected = true, model = true) =>
+  ReadMain.toLayer(() =>
+    Stream.make({
+      events: log(events),
+      waiting: [],
+      connections: { model: { connected: model } },
+      connected,
+    }),
+  );
 
 type Model = typeof ConversationPage.model.Type;
 const model = (changes: Partial<Model>): Model => ({
@@ -182,12 +184,9 @@ const model = (changes: Partial<Model>): Model => ({
   ...changes,
 });
 
-const modelAsk: Ask = { id: 1, connection: "model" };
-
 const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
 const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
 const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
-  ask: 1,
   url: link,
   answer: "",
   finishing: false,
@@ -199,31 +198,31 @@ const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["si
 export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
   // Before a model is connected: the first card, and a message sent meanwhile waits.
-  "needs-model": { props, layer: showing([], true, [modelAsk]) },
+  "needs-model": { props, layer: showing([], true, false) },
   "signing-in-link-coming": {
     props,
     model: model({ signingIn: signingIn({ url: null }) }),
-    layer: showing([], true, [modelAsk]),
+    layer: showing([], true, false),
   },
   "signing-in": {
     props,
     model: model({ signingIn: signingIn({}) }),
-    layer: showing([], true, [modelAsk]),
+    layer: showing([], true, false),
   },
   "signing-in-pasted": {
     props: { ...props, enterSends: false },
     model: model({ signingIn: signingIn({ answer: pasted }) }),
-    layer: showing([], true, [modelAsk]),
+    layer: showing([], true, false),
   },
   "signing-in-finishing": {
     props,
     model: model({ signingIn: signingIn({ answer: pasted, finishing: true }) }),
-    layer: showing([], true, [modelAsk]),
+    layer: showing([], true, false),
   },
   "signing-in-failed": {
     props,
     model: model({ signingIn: signingIn({ url: link, failed: true }) }),
-    layer: showing([], true, [modelAsk]),
+    layer: showing([], true, false),
   },
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },

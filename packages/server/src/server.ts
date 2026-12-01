@@ -171,16 +171,14 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const { send } = yield* Updates;
 
     return handlers
-      .handle("asks", () =>
-        Effect.map(model.connected, (connected) => ({
-          asks: connected ? [] : [{ id: 1, connection: "model" as const }],
-        })),
-      )
+      .handle("list", () => Effect.map(model.connected, (connected) => ({ model: { connected } })))
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
           // Messages that waited for it are worked on now.
-          Effect.andThen(Effect.all([send({ type: "asks-changed" }), wake], { discard: true })),
+          Effect.andThen(
+            Effect.all([send({ type: "connections-changed" }), wake], { discard: true }),
+          ),
           Effect.catchTag("SignInFailed", ({ reason }) =>
             Effect.andThen(
               Effect.logWarning(`Signing in to ChatGPT didn't work: ${reason}`),
