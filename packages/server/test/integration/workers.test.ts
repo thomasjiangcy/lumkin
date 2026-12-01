@@ -232,10 +232,10 @@ it.live("does nothing when the thread isn't working", () =>
 );
 
 it.live(
-  "summarises the start of the thread once it grows too long, and goes on from the summary",
+  "summarises while the owner waits when a message takes the thread past 95%, and goes on from the summary",
   () =>
     Effect.gen(function* () {
-      const first = `Trip plans: ${"Kyoto in spring. ".repeat(120)}`;
+      const first = `Trip plans: ${"Kyoto in spring. ".repeat(60)}`;
       const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
       const { url } = yield* startEmulator([
         {
@@ -249,7 +249,8 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // About 500 tokens each, so the second takes the prompt past 80% of 1,000.
+        // The first leaves the prompt under 80% of 1,000, so nothing starts in the background. The
+        // second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
 
@@ -270,7 +271,9 @@ it.live(
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
-      expect(asked).toHaveLength(3);
+      // A fourth may follow: the summary plus the second message are past 80% again, so the next
+      // summary starts in the background.
+      expect(asked.length).toBeGreaterThanOrEqual(3);
       // The summary was asked for with the first message, and the answer with the summary in its place.
       expect(asked[1]).toContain("Trip plans");
       expect(asked[2]).toContain("The owner is planning Kyoto in spring.");
@@ -324,4 +327,51 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
       expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
     }).pipe(Effect.provide(Lumkin(url, none)));
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  "summarises in the background after a reply past 80%, and takes it in before the next call",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([
+        {
+          id: "summary",
+          match: { textContains: "Summarise the conversation above" },
+          reply: [{ type: "text", text: "The owner is planning Kyoto in spring." }],
+        },
+        { id: "answer", reply: [{ type: "text", text: "Noted." }] },
+      ]);
+
+      yield* Effect.gen(function* () {
+        // About 850 tokens of 1,000: under 95% before the reply, past 80% after it.
+        yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
+        yield* finishedTurn;
+        // The summary was asked for after the reply, and is held once it's back.
+        yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
+        yield* Effect.sleep(Duration.millis(300));
+        yield* send("Thanks.");
+        const events = yield* eventsOnce((events) => events.length === 7);
+
+        expect(types(events)).toEqual([
+          "input",
+          "model-responded",
+          "turn-finished",
+          "input",
+          "compacted",
+          "model-responded",
+          "turn-finished",
+        ]);
+        // Made after the first reply, so it covers only the first message.
+        expect(events[4]?.data).toMatchObject({
+          upTo: 1,
+          summary: "The owner is planning Kyoto in spring.",
+        });
+      }).pipe(Effect.provide(Lumkin(url, none, 1000)));
+
+      const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
+
+      expect(asked).toHaveLength(3);
+      expect(asked[2]).toContain("The owner is planning Kyoto in spring.");
+      expect(asked[2]).not.toContain("Trip plans");
+    }).pipe(Effect.scoped),
 );

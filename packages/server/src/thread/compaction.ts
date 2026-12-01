@@ -6,15 +6,22 @@ import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
+import { type Summary, Summaries } from "./summaries.ts";
 
 /**
- * At what share of the context window, in percent, the thread is compacted before the next call to
- * the model. `LUMKIN_COMPACT_AT` sets it.
+ * At what share of the context window, in percent, a summary starts in the background, after a
+ * reply. `LUMKIN_COMPACT_AT` sets it.
  */
 const compactAt = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
   "LUMKIN_COMPACT_AT",
 ).pipe(Config.withDefault(80));
+
+/**
+ * At what share, in percent, the thread is compacted before the next call, while the owner waits,
+ * if no summary is ready by then. Never below `LUMKIN_COMPACT_AT`.
+ */
+const mustCompactAt = 95;
 
 /** How much of the latest is kept as it was, in tokens, at most. */
 const keepAtMost = 20_000;
@@ -140,10 +147,101 @@ export interface Request {
   readonly tools: ReadonlyArray<RegisteredTool>;
 }
 
+// How much of the latest to keep as it was.
+const keepFor = (contextWindow: number | undefined) =>
+  Math.min(keepAtMost, Math.floor((contextWindow ?? Infinity) / 10));
+
+/** Whether the next prompt has reached `percent` of the context window. Never, if it's unknown. */
+const reached = (
+  events: ReadonlyArray<Event>,
+  contextWindow: number | undefined,
+  percent: number,
+) => contextWindow !== undefined && promptSize(events) >= (contextWindow * percent) / 100;
+
 /**
- * Summarises the start of the thread, if its prompt has grown past `LUMKIN_COMPACT_AT`, or at
- * once if `force`d, as when the provider found the prompt too long. Returns whether it did. A
- * summary that fails is left for next time, and the thread goes on as it was.
+ * Summarises the thread up to `upTo`, with the earlier summary, if there is one. Nothing, if it
+ * fails or comes back cut short, since then it would leave things out without saying so.
+ */
+const summarise = Effect.fn("thread.summarise")(function* (
+  events: ReadonlyArray<Event>,
+  upTo: number,
+  request: Request,
+) {
+  const { provider, model } = yield* Model;
+  const covered = events.filter((event) => event.id <= upTo || event.type === "compacted");
+  const after = covered.findLast((event) => event.type === "compacted")?.id;
+  const result = yield* LanguageModel.generateText({
+    prompt: buildPrompt(covered, request.instructions, after === undefined ? firstAsk : updateAsk),
+    toolkit: toToolkit(request.tools),
+    toolChoice: "none",
+    disableToolCallResolution: true,
+  }).pipe(Effect.timeout(summaryLasts), Effect.result);
+
+  yield* Effect.annotateCurrentSpan({ "compaction.events": covered.length });
+
+  if (Result.isFailure(result)) {
+    yield* Effect.logWarning("Couldn't summarise the thread", result.failure);
+
+    return undefined;
+  }
+
+  const reply = result.success;
+  const summary = reply.text.trim();
+
+  if (summary === "" || reply.finishReason !== "stop") {
+    yield* Effect.logWarning(`The summary ended with "${reply.finishReason}"`);
+
+    return undefined;
+  }
+
+  return {
+    data: { upTo, summary, provider, model, usage: toUsage(reply.usage) },
+    after,
+  } satisfies Summary;
+});
+
+const record = Effect.fnUntraced(function* (
+  claim: Claim,
+  events: ReadonlyArray<Event>,
+  { data }: Summary,
+) {
+  const compacted = yield* appendEvent(claim, { type: "compacted", data });
+
+  yield* Effect.annotateCurrentSpan({
+    "compaction.tokens_before": promptSize(events),
+    "compaction.tokens_after": promptSize([...events, compacted]),
+  });
+});
+
+/**
+ * After a reply: once the prompt has reached `LUMKIN_COMPACT_AT`, starts a summary in the
+ * background, while the turn goes on. The provider has just cached the same start.
+ */
+export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
+  threadId: number,
+  events: ReadonlyArray<Event>,
+  request: Request,
+) {
+  const { contextWindow } = yield* Model;
+
+  if (!reached(events, contextWindow, yield* compactAt)) {
+    return;
+  }
+
+  const upTo = cutPoint(events, keepFor(contextWindow));
+
+  if (upTo !== undefined) {
+    const { prepare } = yield* Summaries;
+
+    yield* prepare(threadId, summarise(events, upTo, request));
+  }
+});
+
+/**
+ * Before a call to the model, where the log can take a `compacted` event, since no tool call is
+ * open: takes in a summary made in the background, if one is ready. Otherwise, compacts now if the
+ * prompt has reached 95%, or at once if `force`d, as when the provider found it too
+ * long. Returns whether the thread was compacted. One that couldn't be is left for next time.
  */
 export const compact = Effect.fn("thread.compact")(function* (
   claim: Claim,
@@ -151,68 +249,35 @@ export const compact = Effect.fn("thread.compact")(function* (
   request: Request,
   force = false,
 ) {
-  const { provider, model, contextWindow } = yield* Model;
-  const size = promptSize(events);
-  const due = contextWindow !== undefined && size >= (contextWindow * (yield* compactAt)) / 100;
+  const { contextWindow } = yield* Model;
+  const { take } = yield* Summaries;
+  const ready = yield* take(claim.threadId);
+  const latest = events.findLast((event) => event.type === "compacted")?.id;
 
-  if (!force && !due) {
+  // Made from what the latest compaction left, so it covers everything before it too.
+  if (ready !== undefined && ready.after === latest) {
+    yield* Effect.annotateCurrentSpan({ "compaction.ready": true });
+    yield* record(claim, events, ready);
+
+    return true;
+  }
+
+  if (!force && !reached(events, contextWindow, Math.max(mustCompactAt, yield* compactAt))) {
     return false;
   }
 
-  const keep = Math.min(keepAtMost, Math.floor((contextWindow ?? Infinity) / 10));
-  const upTo = cutPoint(events, keep);
+  yield* Effect.annotateCurrentSpan({ "compaction.forced": force });
 
-  yield* Effect.annotateCurrentSpan({
-    "compaction.forced": force,
-    "compaction.tokens_before": size,
-  });
+  const upTo = cutPoint(events, keepFor(contextWindow));
+  const summary = upTo === undefined ? undefined : yield* summarise(events, upTo, request);
 
-  if (upTo === undefined) {
-    yield* Effect.logWarning("Nothing to compact, so the thread goes on as it is");
-
-    return false;
-  }
-
-  // Up to the cut, with the earlier summary, if there is one.
-  const covered = events.filter((event) => event.id <= upTo || event.type === "compacted");
-  const ask = inPrompt(covered).summary === undefined ? firstAsk : updateAsk;
-  const result = yield* LanguageModel.generateText({
-    prompt: buildPrompt(covered, request.instructions, ask),
-    toolkit: toToolkit(request.tools),
-    toolChoice: "none",
-    disableToolCallResolution: true,
-  }).pipe(Effect.timeout(summaryLasts), Effect.result);
-
-  if (Result.isFailure(result)) {
-    yield* Effect.logWarning(
-      "Couldn't summarise the thread, so it goes on as it is",
-      result.failure,
-    );
+  if (summary === undefined) {
+    yield* Effect.logWarning("The thread couldn't be compacted, so it goes on as it is");
 
     return false;
   }
 
-  const reply = result.success;
-  const summary = reply.text.trim();
-
-  // Cut short, it would leave things out without saying so.
-  if (summary === "" || reply.finishReason !== "stop") {
-    yield* Effect.logWarning(
-      `The summary ended with "${reply.finishReason}", so the thread goes on as it is`,
-    );
-
-    return false;
-  }
-
-  const compacted = yield* appendEvent(claim, {
-    type: "compacted",
-    data: { upTo, summary, provider, model, usage: toUsage(reply.usage) },
-  });
-
-  yield* Effect.annotateCurrentSpan({
-    "compaction.events": covered.length,
-    "compaction.tokens_after": promptSize([...events, compacted]),
-  });
+  yield* record(claim, events, summary);
 
   return true;
 });
