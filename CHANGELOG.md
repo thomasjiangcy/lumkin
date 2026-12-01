@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0 (2026-12-01)
+
+### Added
+
+- Show a sent message at once, and glide it to the top ([#47](https://github.com/thomasjiangcy/lumkin/pull/47))
+- Stop a turn at once ([#49](https://github.com/thomasjiangcy/lumkin/pull/49))
+- Turn Send into Stop while Lumkin works ([#50](https://github.com/thomasjiangcy/lumkin/pull/50))
+- Tell Lumkin where a turn was stopped ([#51](https://github.com/thomasjiangcy/lumkin/pull/51))
+- Compact a thread that grows too long ([#52](https://github.com/thomasjiangcy/lumkin/pull/52))
+- Summarise ahead of time, in the background ([#53](https://github.com/thomasjiangcy/lumkin/pull/53))
+- Keep secrets encrypted in the database ([#54](https://github.com/thomasjiangcy/lumkin/pull/54))
+- Stream model calls ([#55](https://github.com/thomasjiangcy/lumkin/pull/55))
+- Sign in to ChatGPT to use its plan ([#56](https://github.com/thomasjiangcy/lumkin/pull/56))
+- Connect the model from the chat, by signing in to ChatGPT ([#57](https://github.com/thomasjiangcy/lumkin/pull/57))
+
+### Fixed
+
+- Send /setup on to the conversation once there's an owner ([#58](https://github.com/thomasjiangcy/lumkin/pull/58))
+- End a session's update streams when it signs out ([#59](https://github.com/thomasjiangcy/lumkin/pull/59))
+
 ## 0.3.0 (2026-11-30)
 
 ### Added
