@@ -1,7 +1,7 @@
 import { Config, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel } from "effect/ai";
 
-import { Model, toUsage } from "#model/model.ts";
+import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
@@ -170,12 +170,12 @@ const summarise = Effect.fn("thread.summarise")(function* (
   const { provider, model } = yield* Model;
   const covered = events.filter((event) => event.id <= upTo || event.type === "compacted");
   const after = covered.findLast((event) => event.type === "compacted")?.id;
-  const result = yield* LanguageModel.generateText({
+  const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(covered, request.instructions, after === undefined ? firstAsk : updateAsk),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",
     disableToolCallResolution: true,
-  }).pipe(Effect.timeout(summaryLasts), Effect.result);
+  }).pipe(whole, Effect.timeout(summaryLasts), Effect.result);
 
   yield* Effect.annotateCurrentSpan({ "compaction.events": covered.length });
 
