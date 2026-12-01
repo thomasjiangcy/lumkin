@@ -16,6 +16,12 @@ import { SignInPage, UsePasskey } from "./sign-in-page.ts";
 
 const root = document.getElementById("root");
 
+// Only a setup link carries anything after #. Sent on from it, say once there's an owner, a browser
+// keeps it, so it's taken out of the address.
+if (location.pathname !== "/setup" && location.hash !== "") {
+  history.replaceState(null, "", location.pathname);
+}
+
 // The server sends the same file for each page, so the address says which one this is.
 const page = (root: HTMLElement) => {
   if (location.pathname === "/") {

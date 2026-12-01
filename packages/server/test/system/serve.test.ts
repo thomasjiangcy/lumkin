@@ -57,25 +57,6 @@ const settles = async (
   return last;
 };
 
-/** Opens `url` and clicks `button`, then gives what the page says once it has heard back. */
-const click = (page: Page, url: string, button: string) =>
-  Effect.promise(async () => {
-    // From the setup page itself, a link that differs only after # wouldn't load it again.
-    await page.goto("about:blank");
-    await page.goto(url);
-
-    const status = page.getByRole("status");
-    const before = await status.textContent();
-
-    await page.getByRole("button", { name: button }).click();
-    await status.filter({ hasNotText: before ?? "" }).waitFor();
-    // While it waits, it may say so with the button disabled. It has heard back once the button
-    // is gone, hidden or usable again.
-    await page.getByRole("button", { name: button, disabled: true }).waitFor({ state: "hidden" });
-
-    return status.textContent();
-  });
-
 /** Opens `url` and clicks `button`, then gives what the conversation, where it lands, greets with. */
 const clickThrough = (page: Page, origin: string, url: string, button: string) =>
   Effect.promise(async () => {
@@ -153,9 +134,13 @@ it.live(
           sameSite: "Lax",
         }),
       ]);
-      expect(yield* click(page, link, "Create a passkey")).toBe(
-        "This link doesn't work. It may have expired or been used. Run lumkin init for a new one.",
-      );
+      // With an owner, there's nothing to set up, so the link goes to the conversation.
+      yield* Effect.promise(async () => {
+        await page.goto("about:blank");
+        await page.goto(link);
+        // Without the link's token in its address.
+        await page.waitForURL(`${url}/`);
+      });
 
       // Signing out and in again.
       expect((yield* call(page, "POST", "/sign-out")).status).toBe(204);

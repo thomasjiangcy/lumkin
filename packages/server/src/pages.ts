@@ -7,6 +7,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { isSession } from "#login/sessions.ts";
+import { hasOwner } from "#login/setup.ts";
 
 // Pages built by packages/web. The executable carries them as assets named `web/<path>`. From
 // source, they are where `pnpm --filter @lumkin/web build` puts them.
@@ -78,6 +79,11 @@ const asset = Effect.gen(function* () {
   });
 });
 
+/** Setting up, until Lumkin has its owner. Then there's nothing to set up, so it's the conversation. */
+const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
+  owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
+);
+
 /** The conversation, for the owner only. Anyone else is sent to sign in first. */
 const conversation = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
@@ -89,7 +95,7 @@ const conversation = Effect.gen(function* () {
 
 export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/", conversation),
-  HttpRouter.add("GET", "/setup", page),
+  HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/assets/:name", asset),
 );

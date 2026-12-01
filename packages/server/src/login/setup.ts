@@ -18,6 +18,13 @@ export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
 /** The browser's answer isn't a passkey made for this setup. */
 export class PasskeyNotVerified extends Data.TaggedError("PasskeyNotVerified") {}
 
+/** Whether Lumkin has its owner yet, which it has once a passkey is registered. */
+export const hasOwner = Effect.fn("login.hasOwner")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  return (yield* sql`select 1 from passkeys limit 1`).length > 0;
+});
+
 // Lumkin has one person, its owner, so the WebAuthn user never changes.
 const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };
 
