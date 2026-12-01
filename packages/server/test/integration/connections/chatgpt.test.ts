@@ -1,17 +1,19 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
-import { LanguageModel } from "effect/ai";
+import { Duration, Effect, Layer, Option, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { ChatGpt, layer } from "#connections/chatgpt.ts";
 import { Database } from "#database/database.ts";
+import { none } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
 import { chatGpt } from "#model/model.ts";
 import { Secrets } from "#secrets/local.ts";
 import { Server } from "#server.ts";
+import { Outputs } from "#tools/outputs/local.ts";
+import { Workers } from "#workers.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
@@ -20,22 +22,23 @@ import { calls, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 
-/** The server, signing in to ChatGPT at the issuer at `issuerUrl`. */
-const TestServer = (issuerUrl: string) =>
+/** Lumkin, signing in to ChatGPT at `issuerUrl`, and asking the model at `modelUrl` with it. */
+const TestLumkin = (issuerUrl: string, modelUrl: string) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
-      Server.pipe(
+      Layer.merge(Server, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(
           Layer.mergeAll(
             inNewDataDirectory(
-              layer(issuerUrl).pipe(
+              chatGpt({ model: "gpt-x", apiUrl: `${modelUrl}/v1` }).pipe(
+                Layer.provideMerge(layer(issuerUrl)),
                 Layer.provide(FetchHttpClient.layer),
                 Layer.provide(Secrets),
-                Layer.provideMerge(Database),
-                Layer.merge(Files),
+                Layer.provideMerge(Layer.mergeAll(Database, Outputs, Files)),
               ),
             ),
+            none,
             inProcess,
             toListeners,
             toWorkers,
@@ -43,18 +46,19 @@ const TestServer = (issuerUrl: string) =>
         ),
       ),
     ),
-    // Tokens expire, and the server reads the time from it too.
+    // Tokens expire, and the server and workers read the time from it too.
     Layer.provideMerge(TestClock.layer()),
   );
 
-/** `test`, against a server signed in to nothing yet, and the issuer it signs in at. */
+/** `test`, against Lumkin signed in to nothing yet, the issuer it signs in at and its model. */
 const withIssuer = <A, E, R>(
-  test: (issuer: Effect.Success<typeof startIssuer>) => Effect.Effect<A, E, R>,
+  test: (issuer: Effect.Success<typeof startIssuer>, modelUrl: string) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const issuer = yield* startIssuer;
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
 
-    return yield* test(issuer).pipe(Effect.provide(TestServer(issuer.url)));
+    return yield* test(issuer, url).pipe(Effect.provide(TestLumkin(issuer.url, url)));
   }).pipe(Effect.scoped);
 
 const startSignIn = HttpClient.post("/connections/chatgpt/sign-in").pipe(
@@ -198,23 +202,57 @@ it.live("forgets a sign-in OpenAI no longer accepts", () =>
   ),
 );
 
-it.live("asks the model with the token, refreshed when it's needed", () =>
-  withIssuer((issuer) =>
+const connections = HttpClient.get("/connections").pipe(
+  Effect.flatMap((response) => response.json),
+);
+
+const send = HttpClientRequest.post("/threads/main/messages").pipe(
+  HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hello." }] }),
+  HttpClient.execute,
+);
+
+const Thread = Schema.Struct({
+  events: Schema.Array(Schema.Struct({ type: Schema.String })),
+  waiting: Schema.Array(Schema.Unknown),
+});
+
+const thread = HttpClient.get("/threads/main/events").pipe(
+  Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Thread)),
+);
+
+/** Once `count` turns have finished, on the real clock, since workers take their time. */
+const finishedTurns = (count: number) =>
+  thread.pipe(
+    Effect.filterOrFail(
+      ({ events }) => events.filter(({ type }) => type === "turn-finished").length === count,
+    ),
+    Effect.retry(Schedule.spaced(Duration.millis(20))),
+    Effect.timeout(Duration.seconds(5)),
+    TestClock.withLive,
+  );
+
+it.live("has no model until signed in, and answers what was sent meanwhile", () =>
+  withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      const emulator = yield* startEmulator([
-        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
-      ]);
-      const ask = LanguageModel.streamText({ prompt: "Hello." }).pipe(
-        Stream.runDrain,
-        Effect.provide(chatGpt({ model: "gpt-x", apiUrl: `${emulator.url}/v1` })),
-      );
+      expect(yield* connections).toEqual({ model: { connected: false } });
 
-      yield* finish(issuer.signIn(yield* startSignIn));
+      yield* send;
+
+      expect((yield* thread).waiting).toHaveLength(1);
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      expect(yield* connections).toEqual({ model: { connected: true } });
+
+      yield* finishedTurns(1);
+      // Later, with a token refreshed for it.
       yield* TestClock.adjust("1 hour");
-      yield* ask;
+      yield* send;
+      yield* finishedTurns(2);
 
-      expect(issuer.grants.at(-1)).toMatchObject({ grant_type: "refresh_token" });
-      expect(yield* calls(emulator.url)).toHaveLength(1);
+      expect(yield* calls(modelUrl)).toHaveLength(2);
+      expect(issuer.grants.map((grant) => grant.grant_type)).toEqual([
+        "authorization_code",
+        "refresh_token",
+      ]);
     }),
   ),
 );

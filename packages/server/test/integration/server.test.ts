@@ -8,6 +8,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { chatGpt } from "#model/model.ts";
 import { Database } from "#database/database.ts";
 import { ServerDatabase } from "./new-database.ts";
 import { Files } from "#files/local.ts";
@@ -21,6 +22,8 @@ const TemporaryData = Effect.gen(function* () {
     ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory, LUMKIN_URL: "http://localhost" }),
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+const DefaultModel = chatGpt({ model: "gpt-x" }).pipe(Layer.provideMerge(ChatGptSignIn));
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
@@ -54,7 +57,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
       Effect.provide(
         Server.pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
-          Layer.provide([ChatGptSignIn, Files, inProcess, toListeners, toWorkers]),
+          Layer.provide([DefaultModel, Files, inProcess, toListeners, toWorkers]),
           Layer.provide(TemporaryData),
         ),
       ),

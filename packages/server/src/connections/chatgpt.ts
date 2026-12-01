@@ -90,6 +90,8 @@ export class ChatGpt extends Context.Service<
     readonly finish: (
       address: Redacted.Redacted<string>,
     ) => Effect.Effect<void, SignInFailed | SecretError>;
+    /** Whether the owner has signed in, and OpenAI still accepted it when last asked. */
+    readonly signedIn: Effect.Effect<boolean, SecretError>;
     /**
      * A token for OpenAI's API, refreshed when it's about to expire. None if the owner hasn't
      * signed in, or OpenAI no longer accepts the sign-in.
@@ -285,7 +287,9 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
     return Option.some(Redacted.make(response.value.access_token));
   }).pipe((effect) => refreshing.withPermit(effect), Effect.withSpan("chatgpt.token"));
 
-  return ChatGpt.of({ signIn, finish, token });
+  const signedIn = Effect.map(read, (kept) => Option.isSome(kept) && kept.value.tokens !== null);
+
+  return ChatGpt.of({ signIn, finish, signedIn, token });
 });
 
 export const layer = (issuerUrl: string) => Layer.effect(ChatGpt, make(issuerUrl));

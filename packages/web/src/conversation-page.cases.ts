@@ -161,8 +161,15 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-const showing = (events: ReadonlyArray<Unnumbered>, connected = true) =>
-  ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], connected }));
+const showing = (events: ReadonlyArray<Unnumbered>, connected = true, model = true) =>
+  ReadMain.toLayer(() =>
+    Stream.make({
+      events: log(events),
+      waiting: [],
+      connections: { model: { connected: model } },
+      connected,
+    }),
+  );
 
 type Model = typeof ConversationPage.model.Type;
 const model = (changes: Partial<Model>): Model => ({
@@ -173,12 +180,50 @@ const model = (changes: Partial<Model>): Model => ({
   count: 0,
   atLatest: true,
   stopping: false,
+  signingIn: null,
+  ...changes,
+});
+
+const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
+const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
+const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
+  url: link,
+  answer: "",
+  finishing: false,
+  failed: false,
   ...changes,
 });
 
 // Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
 export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
+  // Before a model is connected: the first card, and a message sent meanwhile waits.
+  "needs-model": { props, layer: showing([], true, false) },
+  "signing-in-link-coming": {
+    props,
+    model: model({ signingIn: signingIn({ url: null }) }),
+    layer: showing([], true, false),
+  },
+  "signing-in": {
+    props,
+    model: model({ signingIn: signingIn({}) }),
+    layer: showing([], true, false),
+  },
+  "signing-in-pasted": {
+    props: { ...props, enterSends: false },
+    model: model({ signingIn: signingIn({ answer: pasted }) }),
+    layer: showing([], true, false),
+  },
+  "signing-in-finishing": {
+    props,
+    model: model({ signingIn: signingIn({ answer: pasted, finishing: true }) }),
+    layer: showing([], true, false),
+  },
+  "signing-in-failed": {
+    props,
+    model: model({ signingIn: signingIn({ url: link, failed: true }) }),
+    layer: showing([], true, false),
+  },
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },

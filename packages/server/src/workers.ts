@@ -5,6 +5,7 @@ import { step } from "#thread/step.ts";
 import { inMemory as Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
+import { Model } from "#model/model.ts";
 import { ToolRegistry, toolsIn } from "#tools/registry.ts";
 
 /** How many threads are worked on at once. */
@@ -24,7 +25,8 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
 /** Takes messages from the queue and works on their threads, until the server stops. */
 export const Workers = Layer.effectDiscard(
   Effect.gen(function* () {
-    const workers = Array.from({ length: yield* count }, () => work(stepWithTools));
+    const { connected } = yield* Model;
+    const workers = Array.from({ length: yield* count }, () => work(stepWithTools, connected));
 
     yield* Effect.forkScoped(Effect.all(workers, { concurrency: "unbounded", discard: true }));
   }),

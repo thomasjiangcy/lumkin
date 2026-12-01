@@ -8,9 +8,11 @@ import { Effect } from "effect";
 import {
   ConversationPage,
   ConversationPageMessage,
+  FinishSignIn,
   FollowLatest,
   latest,
   SendMessage,
+  StartSignIn,
   StopTurn,
 } from "./conversation-page.ts";
 
@@ -27,6 +29,7 @@ const asked = {
 
 const thread = {
   waiting: [],
+  connections: { model: { connected: true } },
   connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -68,7 +71,12 @@ it.live("greets the owner before anything has been said", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { events: [], waiting: [], connected: true })
+      .loaded("thread", {
+        events: [],
+        waiting: [],
+        connections: { model: { connected: true } },
+        connected: true,
+      })
       .expectMount(FollowLatest({ room: null }))
       .expect(HtmlLocator.role("heading"))
       .toHaveText("Good morning.");
@@ -97,7 +105,12 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
 
 const box = HtmlLocator.role("textbox", { name: "Write to Lumkin" });
 const send = HtmlLocator.role("button", { name: "Send" });
-const empty = { events: [], waiting: [], connected: true };
+const empty = {
+  events: [],
+  waiting: [],
+  connections: { model: { connected: true } },
+  connected: true,
+};
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
   Effect.gen(function* () {
@@ -163,6 +176,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     const sent = {
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
+      connections: { model: { connected: true } },
       connected: true,
     };
 
@@ -259,5 +273,53 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
       .toBeAbsent()
       .expect(send)
       .toBeDisabled();
+  }),
+);
+
+const signIn = HtmlLocator.role("button", { name: "Sign in" });
+const openSignIn = HtmlLocator.role("link", { name: "Sign in to ChatGPT" });
+const pasted = HtmlLocator.role("textbox", { name: "http://127.0.0.1:1455/auth/callback?…" });
+const finish = HtmlLocator.role("button", { name: "Finish" });
+const link = (n: number) => `https://auth.openai.com/api/accounts/authorize?state=${n}`;
+const address = "http://127.0.0.1:1455/auth/callback?code=ac_1&state=1";
+
+it.live("signs in to ChatGPT with the address pasted back, with a new link if it fails", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(signIn)
+      .expectExact(StartSignIn.make())
+      .expect(pasted)
+      .toBeDisabled()
+      .resolve(StartSignIn, ConversationPageMessage.GotSignInLink({ url: link(1) }))
+      .expect(openSignIn)
+      .toHaveAttributes({ href: link(1), target: "_blank" })
+      .expect(finish)
+      .toBeDisabled()
+      .type(pasted, address)
+      .click(finish)
+      .expectExact(FinishSignIn.make({ address }))
+      .expect(HtmlLocator.role("button", { name: "Signing in…" }))
+      .toBeDisabled()
+      .resolve(FinishSignIn, ConversationPageMessage.FailedSignIn())
+      // Each link works once.
+      .expectExact(StartSignIn.make())
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't work. Sign in to ChatGPT again, and paste what it ends on.")
+      .expect(pasted)
+      .toHaveValue("")
+      .resolve(StartSignIn, ConversationPageMessage.GotSignInLink({ url: link(2) }))
+      .expect(openSignIn)
+      .toHaveAttributes({ href: link(2) })
+      .type(pasted, address)
+      .click(finish)
+      .expectExact(FinishSignIn.make({ address }))
+      .resolve(FinishSignIn, ConversationPageMessage.SignedIn())
+      .loaded("thread", empty)
+      .expect(signIn)
+      .toBeAbsent();
   }),
 );

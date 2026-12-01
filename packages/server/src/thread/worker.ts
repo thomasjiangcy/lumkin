@@ -137,10 +137,10 @@ export const looks = Metric.counter("lumkin.worker.looks", { incremental: true }
 // Each worker looks every second, so a trace for each look would be mostly empty ones.
 const untraced = Effect.withTracerEnabled(false);
 
-/** Returns whether there was anything to do. */
-const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
+/** Returns whether there was anything to do. Nothing is, until `ready`. */
+const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger: Trigger) =>
   Effect.acquireUseRelease(
-    untraced(claimThread()),
+    untraced(Effect.flatMap(ready, (yes) => (yes ? claimThread() : Effect.succeedNone))),
     Option.match({
       onNone: () => Effect.succeed(false),
       onSome: (claim) =>
@@ -175,10 +175,14 @@ const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
   );
 
 /** Returns what should start the next look. */
-const workOrWait = Effect.fnUntraced(function* <E, R>(step: Step<E, R>, trigger: Trigger) {
+const workOrWait = Effect.fnUntraced(function* <E, R>(
+  step: Step<E, R>,
+  ready: Effect.Effect<boolean>,
+  trigger: Trigger,
+) {
   const { nextWake } = yield* Wakeup;
   const woken = yield* nextWake;
-  const worked = yield* workOnce(step, trigger).pipe(
+  const worked = yield* workOnce(step, ready, trigger).pipe(
     Effect.catchCause((cause) => Effect.as(Effect.logError("Work failed", cause), false)),
   );
 
@@ -196,10 +200,14 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(step: Step<E, R>, trigger:
 });
 
 /** Never ends. Run it more than once to work on several threads at a time. */
-export const work = Effect.fnUntraced(function* <E, R>(step: Step<E, R>) {
+export const work = Effect.fnUntraced(function* <E, R>(
+  step: Step<E, R>,
+  /** Whether there's a model to work with. Until then, messages wait. Wake the workers after. */
+  ready: Effect.Effect<boolean> = Effect.succeed(true),
+) {
   let trigger: Trigger = "again";
 
   while (true) {
-    trigger = yield* workOrWait(step, trigger);
+    trigger = yield* workOrWait(step, ready, trigger);
   }
 });

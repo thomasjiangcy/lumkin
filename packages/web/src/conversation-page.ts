@@ -1,24 +1,27 @@
 import { Command, Component, Mount, Query, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
-import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { LumkinApi, Waiting } from "@lumkin/api";
+import { Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
+import { logos } from "./logos.ts";
 
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
+  connections: Connections,
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
 });
 
 /**
- * The main thread, kept up to date: its events, and the messages still waiting. It reads the
- * thread each time `/updates` says to, taking only the events after the last it has.
+ * The main thread, kept up to date: its events, the messages still waiting, and whether the model
+ * is connected. It reads them each time `/updates` says to, taking only the events after the last
+ * it has. Connections are read with the thread, since a failed turn can mean a sign-in has lapsed.
  */
 export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
   success: Thread,
@@ -29,27 +32,37 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
 
       return () =>
         Stream.suspend(() => {
-          let thread: typeof Thread.Type = { events: [], waiting: [], connected: false };
+          let thread: typeof Thread.Type = {
+            events: [],
+            waiting: [],
+            connections: { model: { connected: true } },
+            connected: false,
+          };
           let read = false;
 
           const readNew = Effect.suspend(() =>
-            lumkin.threads.read({
-              params: { id: "main" },
-              query: { after: thread.events.at(-1)?.id ?? 0 },
-            }),
+            Effect.all([
+              lumkin.threads.read({
+                params: { id: "main" },
+                query: { after: thread.events.at(-1)?.id ?? 0 },
+              }),
+              lumkin.connections.list(),
+            ]),
           ).pipe(
-            Effect.map(({ events, waiting }) => {
+            Effect.map(([{ events, waiting }, connections]) => {
               read = true;
-              thread = { events: [...thread.events, ...events], waiting, connected: true };
+              thread = {
+                events: [...thread.events, ...events],
+                waiting,
+                connections,
+                connected: true,
+              };
               return thread;
             }),
           );
 
           // Only the main thread can change for now, so any thread that changed is read as main.
           const listening = Stream.unwrap(lumkin.updates.listen()).pipe(
-            Stream.filter(
-              (update) => update.type === "listening" || update.type === "thread-changed",
-            ),
             Stream.mapEffect(() => readNew),
           );
 
@@ -88,6 +101,14 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
+  RequestedSignIn: {},
+  GotSignInLink: { url: Schema.String },
+  UpdatedSignInAnswer: { text: Schema.String },
+  RequestedFinishSignIn: {},
+  FailedSignIn: {},
+  FailedSignInLink: {},
+  SignedIn: {},
+  RequestedCancelSignIn: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -142,6 +163,45 @@ export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn
           Effect.match({
             onSuccess: () => ConversationPageMessage.FinishedStop({ stopped: true }),
             onFailure: () => ConversationPageMessage.FinishedStop({ stopped: false }),
+          }),
+        );
+    }),
+  );
+}
+
+/** Asks the server where the owner signs in to ChatGPT. Each link works once. */
+export class StartSignIn extends Command.Service<StartSignIn>()("conversation/StartSignIn", {
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.signInToChatGpt().pipe(
+          Effect.match({
+            onSuccess: ({ url }) => ConversationPageMessage.GotSignInLink({ url }),
+            onFailure: () => ConversationPageMessage.FailedSignInLink(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Finishes signing in to ChatGPT, with the address the owner's browser ended up on. */
+export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/FinishSignIn", {
+  args: { address: Schema.String },
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ address }) =>
+        lumkin.connections.finishChatGpt({ payload: { address: Redacted.make(address) } }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.SignedIn(),
+            onFailure: () => ConversationPageMessage.FailedSignIn(),
           }),
         );
     }),
@@ -409,6 +469,133 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   }
 };
 
+/**
+ * How signing in to ChatGPT goes. Lumkin may run on another machine, where OpenAI's sign-in can't
+ * hand back to it by itself, so the owner brings back the address it ends on.
+ */
+const signInWords = {
+  open: "Sign in to ChatGPT",
+  answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
+  placeholder: "http://127.0.0.1:1455/auth/callback?…",
+};
+
+/** A sign-in under way: the link once the server has made it, and what's pasted back. */
+interface SigningIn {
+  readonly url: string | null;
+  readonly answer: string;
+  readonly finishing: boolean;
+  readonly failed: boolean;
+}
+
+const Logo = (h: H, logo: keyof typeof logos) =>
+  h.svg
+    .class("logo")
+    .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
+    .children(
+      logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
+    );
+
+/**
+ * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
+ * Once signing in, the plan stays shown, with the steps under it.
+ */
+const ModelAsk = (h: H, steps: SigningIn | null) => {
+  const title = "model-ask-title";
+  const plan = h.div
+    .class("plan")
+    .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
+
+  return h.form
+    .key("model-ask")
+    .class("ask", "paper", steps?.failed && "rejected")
+    .attrs({ "aria-labelledby": title })
+    .on(
+      "submit",
+      steps === null
+        ? ConversationPageMessage.RequestedSignIn()
+        : ConversationPageMessage.RequestedFinishSignIn(),
+    )
+    .children(
+      h.p.class("ask-title").attr("id", title).children("Sign in with a plan you already have"),
+      steps === null
+        ? h.div
+            .class("ask-row")
+            .children(
+              plan,
+              h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
+            )
+        : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps)],
+    );
+};
+
+/** The plan's page opens in a new tab, and what it ends on comes back here. */
+const SignInSteps = (h: H, signingIn: SigningIn) => {
+  const words = signInWords;
+  const ready = signingIn.url !== null && !signingIn.finishing;
+
+  return [
+    signingIn.failed &&
+      h.p
+        .class("ask-flag")
+        .attr("role", "alert")
+        .children(`That didn't work. ${words.open} again, and paste what it ends on.`),
+    h.ol.class("steps").children(
+      h.li.children(
+        signingIn.url === null
+          ? h.span.class("button", "ask-open", "waiting").children("Getting a link…")
+          : h.a
+              .class("button", "ask-open")
+              .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
+              .children(words.open, External(h)),
+      ),
+      h.li.children(
+        h.p.class("ask-note").children(words.answer),
+        h.input
+          .class("ask-key")
+          .attrs({
+            type: "text",
+            placeholder: words.placeholder,
+            "aria-label": words.placeholder,
+            autocomplete: "off",
+            autocapitalize: "off",
+            spellcheck: "false",
+          })
+          .value(signingIn.answer)
+          .disabled(!ready)
+          .on("input", ({ value }) => ConversationPageMessage.UpdatedSignInAnswer({ text: value })),
+      ),
+    ),
+    h.div.class("ask-actions").children(
+      h.button
+        .class("button", "quiet")
+        .attr("type", "button")
+        .disabled(signingIn.finishing)
+        .on("click", ConversationPageMessage.RequestedCancelSignIn())
+        .children("Back"),
+      h.button
+        .class("button", "primary")
+        .attr("type", "submit")
+        .disabled(!ready || signingIn.answer.trim() === "")
+        .children(signingIn.finishing ? "Signing in…" : "Finish"),
+    ),
+  ];
+};
+
+/** An arrow out of the box, for a link that opens in a new tab. */
+const External = (h: H) =>
+  h.svg
+    .class("external")
+    .attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M6 4h6v6M12 4l-7.5 7.5",
+        stroke: "currentColor",
+        "stroke-width": "1.5",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
 const Arrow = (h: H, d: string) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
@@ -521,6 +708,15 @@ export const ConversationPage = Html.component({
     atLatest: Schema.Boolean,
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
+    // Signing in to ChatGPT, for the model, if under way.
+    signingIn: Schema.NullOr(
+      Schema.Struct({
+        url: Schema.NullOr(Schema.String),
+        answer: Schema.String,
+        finishing: Schema.Boolean,
+        failed: Schema.Boolean,
+      }),
+    ),
   }),
   message: ConversationPageMessage,
   queries: {
@@ -535,6 +731,7 @@ export const ConversationPage = Html.component({
     count: 0,
     atLatest: true,
     stopping: false,
+    signingIn: null,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -585,8 +782,50 @@ export const ConversationPage = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
+    RequestedSignIn: ($) =>
+      $.evolve({
+        notice: null,
+        signingIn: {
+          url: null,
+          answer: "",
+          finishing: false,
+          failed: false,
+        },
+      }).run(StartSignIn.make()),
+    GotSignInLink: ($, { url }) =>
+      $.evolve({ signingIn: (signingIn) => signingIn && { ...signingIn, url } }),
+    UpdatedSignInAnswer: ($, { text }) =>
+      $.evolve({
+        signingIn: (signingIn) => signingIn && { ...signingIn, answer: text, failed: false },
+      }),
+    RequestedFinishSignIn: ($) => {
+      const signingIn = $.model.signingIn;
+
+      return signingIn === null ||
+        signingIn.url === null ||
+        signingIn.finishing ||
+        signingIn.answer.trim() === ""
+        ? $.model
+        : $.evolve({ signingIn: { ...signingIn, finishing: true } }).run(
+            FinishSignIn.make({ address: signingIn.answer }),
+          );
+    },
+    // Each link works once, so a new one is needed.
+    FailedSignIn: ($) =>
+      $.evolve({
+        signingIn: (signingIn) =>
+          signingIn && { ...signingIn, url: null, answer: "", finishing: false, failed: true },
+      }).run(StartSignIn.make()),
+    FailedSignInLink: ($) =>
+      $.evolve({
+        signingIn: null,
+        notice: "That didn't start signing in. Check your connection, and try again.",
+      }),
+    // The card goes once the thread says nothing more is asked.
+    SignedIn: ($) => $.evolve({ signingIn: null }),
+    RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest }) => {
+  view: (h, { open, draft, notice, sent, atLatest, signingIn }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -603,6 +842,8 @@ export const ConversationPage = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
+    const needsModel = loaded && !thread.value.connections.model.connected;
+    const modelCard = needsModel && ModelAsk(h, signingIn);
 
     return h.div
       .class(
@@ -639,13 +880,22 @@ export const ConversationPage = Html.component({
                   .class("hello")
                   .children(
                     h.h1(greeting(clock)),
-                    h.p("I'm Lumkin. Tell me what's on your plate, or ask me anything."),
+                    h.p(
+                      needsModel
+                        ? "I'm Lumkin. First, I need a model to think with."
+                        : "I'm Lumkin. Tell me what's on your plate, or ask me anything.",
+                    ),
                   ),
+              groups.length === 0 && modelCard,
+              // The card goes in the last exchange, so it shows in the room below a message sent here.
               groups.map((group) =>
                 h.div
                   .key(group.key)
                   .class("exchange", group.key === room && "room")
-                  .children(group.items.map((item) => Line(h, item, clock, open))),
+                  .children(
+                    group.items.map((item) => Line(h, item, clock, open)),
+                    group === last && modelCard,
+                  ),
               ),
             ),
         ),

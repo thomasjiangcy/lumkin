@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { chatGpt } from "#model/model.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 
@@ -33,5 +34,11 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 
 export const NewDatabase = inNewDataDirectory(Database);
 
-/** The database, with what the server keeps in it besides, such as signing in to ChatGPT. */
-export const ServerDatabase = ChatGptSignIn.pipe(Layer.provideMerge(Database));
+/**
+ * The database, with what the server keeps in it besides: signing in to ChatGPT, and the model
+ * that uses it, as Lumkin has by default. Nothing here signs in, so the model is never asked.
+ */
+export const ServerDatabase = chatGpt({ model: "gpt-x" }).pipe(
+  Layer.provideMerge(ChatGptSignIn),
+  Layer.provideMerge(Database),
+);
