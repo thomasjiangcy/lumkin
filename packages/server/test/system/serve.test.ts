@@ -140,6 +140,8 @@ it.live(
         await page.goto(link);
         // Without the link's token in its address.
         await page.waitForURL(`${url}/`);
+        // Away from the conversation, which would go to sign in by itself once signed out.
+        await page.goto(`${url}/sign-in`);
       });
 
       // Signing out and in again.
