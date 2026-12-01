@@ -1,7 +1,7 @@
 import { Clock, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, type Failure, Model, toUsage } from "#model/model.ts";
+import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
@@ -91,14 +91,14 @@ const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
   request: Request,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel> {
-  const result = yield* LanguageModel.generateText({
+  const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(events, request.instructions),
     toolkit: toToolkit(request.tools),
     // Lumkin runs the calls itself, after recording them.
     disableToolCallResolution: true,
     // Calls to unknown tools and bad arguments come back as they are, to be answered as errors.
     toolCallValidation: "deferred",
-  }).pipe(Effect.timeout(callLasts), Effect.result);
+  }).pipe(whole, Effect.timeout(callLasts), Effect.result);
 
   if (Result.isFailure(result)) {
     const now = yield* Clock.currentTimeMillis;

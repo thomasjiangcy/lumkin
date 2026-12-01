@@ -103,7 +103,9 @@ it.live("records the reply and its reasoning, and sends both back", () =>
 
     yield* say("Again.").pipe(Effect.andThen(iterate), Effect.provide(emulatedModel(url)));
     // The emulator leaves reasoning out of what it records. prompt.test.ts covers sending it back.
+    // Replies are streamed, since ChatGPT plans take nothing else.
     expect((yield* calls(url))[1]).toMatchObject({
+      stream: true,
       messages: [
         { role: "developer", parts: [{ type: "text", text: expect.stringContaining("Lumkin") }] },
         { role: "user", parts: [{ type: "text", text: "Hi." }] },

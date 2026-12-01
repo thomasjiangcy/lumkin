@@ -11,8 +11,9 @@ import {
   Redacted,
   Result,
   Schema,
+  Stream,
 } from "effect";
-import type { AiError, Response } from "effect/ai";
+import { type AiError, LanguageModel, Response } from "effect/ai";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
 
@@ -98,6 +99,104 @@ export const ModelFromConfig = Effect.gen(function* () {
     apiUrl: baseUrl.value.href.replace(/\/$/, ""),
   });
 }).pipe(Layer.unwrap);
+
+type Metadata = Response.ProviderMetadata;
+
+const isRecord = (value: Schema.Json | null): value is { readonly [key: string]: Schema.Json } =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// A provider can put some of a part's metadata on its start and the rest on its end.
+const mergeMetadata = (start: Metadata, end: Metadata): Metadata =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(start), ...Object.keys(end)])].map((provider) => {
+      const first = start[provider] ?? null;
+      const last = end[provider] ?? null;
+
+      return [
+        provider,
+        isRecord(first) && isRecord(last)
+          ? Object.fromEntries([...Object.entries(first), ...Object.entries(last)])
+          : (last ?? first),
+      ];
+    }),
+  );
+
+type Piece =
+  | { readonly kind: "whole"; readonly part: Response.Part<any, any> }
+  | {
+      readonly kind: "open";
+      readonly type: "text" | "reasoning";
+      text: string;
+      metadata: Metadata;
+    };
+
+/** Puts a streamed reply back together, in the parts a whole reply has. */
+export const assemble = (
+  parts: Iterable<Response.StreamPart<any, any>>,
+): Array<Response.Part<any, any>> => {
+  const pieces: Array<Piece> = [];
+  const open = new Map<string, Extract<Piece, { kind: "open" }>>();
+
+  for (const part of parts) {
+    switch (part.type) {
+      case "text-start":
+      case "reasoning-start": {
+        const type = part.type === "text-start" ? "text" : "reasoning";
+        const started: Extract<Piece, { kind: "open" }> = {
+          kind: "open",
+          type,
+          text: "",
+          metadata: part.metadata,
+        };
+        open.set(`${type}:${part.id}`, started);
+        pieces.push(started);
+        break;
+      }
+      case "text-delta":
+      case "reasoning-delta": {
+        const started = open.get(`${part.type === "text-delta" ? "text" : "reasoning"}:${part.id}`);
+        if (started !== undefined) {
+          started.text += part.delta;
+        }
+        break;
+      }
+      case "text-end":
+      case "reasoning-end": {
+        const key = `${part.type === "text-end" ? "text" : "reasoning"}:${part.id}`;
+        const started = open.get(key);
+        if (started !== undefined) {
+          started.metadata = mergeMetadata(started.metadata, part.metadata);
+        }
+        open.delete(key);
+        break;
+      }
+      // Tool arguments arrive whole too, as a tool call. A failure ends with a finish part.
+      case "tool-params-start":
+      case "tool-params-delta":
+      case "tool-params-end":
+      case "error":
+        break;
+      default:
+        pieces.push({ kind: "whole", part });
+    }
+  }
+
+  return pieces.map((piece) =>
+    piece.kind === "whole"
+      ? piece.part
+      : Response.makePart(piece.type, { text: piece.text, metadata: piece.metadata }),
+  );
+};
+
+/**
+ * Waits for all of a streamed reply. ChatGPT plans take only streamed requests, and it's the same
+ * reply either way.
+ */
+export const whole = <E, R>(stream: Stream.Stream<Response.StreamPart<any, any>, E, R>) =>
+  stream.pipe(
+    Stream.runCollect,
+    Effect.map((parts) => new LanguageModel.GenerateTextResponse<any, any>(assemble(parts))),
+  );
 
 /** How many tokens a call used, as the log records it. */
 export const toUsage = ({ inputTokens, outputTokens }: Response.Usage) => ({
