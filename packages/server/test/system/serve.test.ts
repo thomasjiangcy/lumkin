@@ -88,8 +88,6 @@ it.live(
       const lumkin = serve({
         LUMKIN_DATA_DIR: directory,
         LUMKIN_ENVIRONMENT: "local",
-        LUMKIN_MODEL: "openai/gpt-x",
-        OPENAI_BASE_URL: `${emulator.url}/v1`,
       });
       // Starting each takes a while, so they start at once.
       const [{ url, stop }, page] = yield* Effect.all([lumkin, newPage], {
@@ -154,6 +152,16 @@ it.live(
       // And in again.
       expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toMatch(/^Good \w+\.$/);
 
+      // Until a model is connected, the page asks for one. Here, the emulator, which needs no key.
+      yield* Effect.promise(() => page.getByText("Sign in with a plan you already have").waitFor());
+      const connected = yield* call(page, "POST", "/connections/openai", {
+        url: `${emulator.url}/v1`,
+      });
+      expect(connected.status).toBe(204);
+      yield* Effect.promise(() =>
+        page.getByText("Sign in with a plan you already have").waitFor({ state: "detached" }),
+      );
+
       // A message sent from the page is answered there, using a tool in the workspace, as the
       // page hears from /updates that the thread changed.
       yield* Effect.promise(async () => {
@@ -206,8 +214,8 @@ it.live("exits with 1 when it can't start", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
-    const settings = { LUMKIN_DATA_DIR: directory, LUMKIN_MODEL: "openai/gpt-x" };
+    const settings = { LUMKIN_DATA_DIR: directory, LUMKIN_PORT: "none" };
 
-    expect((yield* run(["serve"], { ...settings, LUMKIN_PORT: "none" })).code).toBe(1);
+    expect((yield* run(["serve"], settings)).code).toBe(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

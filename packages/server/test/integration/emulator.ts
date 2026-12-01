@@ -1,6 +1,7 @@
 import { createEmulator } from "emulate";
 import { Effect, Layer, Redacted } from "effect";
 
+import { OpenAiApi } from "#connections/openai-api.ts";
 import { openAi } from "#model/model.ts";
 
 /** Vercel's emulator of model APIs, answering by the rules given instead of a model. */
@@ -30,6 +31,22 @@ export const calls = (url: string) =>
 /** `contextWindow` is how many tokens a prompt can have, unknown if left out. */
 export const emulatedModel = (url: string, contextWindow?: number) =>
   openAi({ model: "gpt-x", contextWindow, apiKey: Redacted.make("test"), apiUrl: `${url}/v1` });
+
+/**
+ * Connects Lumkin's model to the emulator, the way the owner connects one. `contextWindow` is how
+ * many tokens a prompt can have, unknown if left out.
+ */
+export const ConnectedToEmulator = (url: string, contextWindow?: number) =>
+  Layer.effectDiscard(
+    Effect.flatMap(OpenAiApi, ({ connect }) =>
+      connect({
+        url: `${url}/v1`,
+        key: Redacted.make("test"),
+        model: "gpt-x",
+        ...(contextWindow === undefined ? {} : { contextWindow }),
+      }),
+    ),
+  );
 
 export const EmulatedModel = (rules: ReadonlyArray<unknown>) =>
   Effect.map(startEmulator(rules), ({ url }) => emulatedModel(url)).pipe(Layer.unwrap);

@@ -48,17 +48,27 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 | `LUMKIN_URL`      | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made |
 | `SENTRY_DSN`      | none                            | Where to send traces, logs and metrics                                                                                                      |
 
-Until models and keys can be set up while Lumkin runs, these stand in for that:
+Until it can be set up while Lumkin runs, this stands in for that:
 
 | Setting              | What it is                                                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `LUMKIN_MODEL`       | Required. The provider and model, such as `openai/gpt-5.4-nano`                                                  |
-| `OPENAI_API_KEY`     | Required unless `OPENAI_BASE_URL` is set                                                                         |
-| `OPENAI_BASE_URL`    | Sends model requests somewhere other than OpenAI, such as a gateway that adds the key itself                     |
 | `LUMKIN_ENVIRONMENT` | `local` lets threads use files and run commands in `workspace` under the data folder, as the user Lumkin runs as |
 
 > [!WARNING]
 > `local` is not a sandbox. Commands run as the user Lumkin runs as, so they can read anything Lumkin can: its database, the key its secrets are encrypted with, and its settings, API keys included. So can anyone who steers the model, such as through a web page it reads. Use it only where that's acceptable.
+
+### Connecting the model
+
+Messages wait until a model is connected. The conversation asks for one: sign in with a ChatGPT plan, or give an OpenAI API key. With the owner's session, `POST /connections/openai` also connects anything that answers like OpenAI's API, such as a gateway:
+
+| Field           | Default                     | What it is                                                         |
+| --------------- | --------------------------- | ------------------------------------------------------------------ |
+| `url`           | `https://api.openai.com/v1` | Where requests go                                                  |
+| `key`           | none                        | Sent with each request. A gateway may add its own instead          |
+| `model`         | `gpt-6.2-sol`               | Which model answers                                                |
+| `contextWindow` | Known for some models       | How many tokens a prompt can have, for a model Lumkin doesn't know |
+
+The one connected last is used, and the other is forgotten. Keys and sign-ins are kept encrypted in the database.
 
 ### Data
 

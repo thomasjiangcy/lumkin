@@ -181,11 +181,19 @@ const model = (changes: Partial<Model>): Model => ({
   atLatest: true,
   stopping: false,
   signingIn: null,
+  keying: null,
   ...changes,
 });
 
 const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
 const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
+const keying = (changes: Partial<NonNullable<Model["keying"]>>): Model["keying"] => ({
+  key: "",
+  connecting: false,
+  failed: false,
+  ...changes,
+});
+
 const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
   url: link,
   answer: "",
@@ -222,6 +230,22 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   "signing-in-failed": {
     props,
     model: model({ signingIn: signingIn({ url: link, failed: true }) }),
+    layer: showing([], true, false),
+  },
+  keying: { props, model: model({ keying: keying({}) }), layer: showing([], true, false) },
+  "keying-typed": {
+    props,
+    model: model({ keying: keying({ key: "sk-proj-4fJ2" }) }),
+    layer: showing([], true, false),
+  },
+  "keying-connecting": {
+    props,
+    model: model({ keying: keying({ key: "sk-proj-4fJ2", connecting: true }) }),
+    layer: showing([], true, false),
+  },
+  "keying-failed": {
+    props,
+    model: model({ keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
     layer: showing([], true, false),
   },
   conversation: { props, layer: showing(history) },

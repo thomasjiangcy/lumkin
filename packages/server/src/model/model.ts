@@ -1,9 +1,7 @@
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import {
   Cause,
-  Config,
   Context,
-  Data,
   Duration,
   Effect,
   Layer,
@@ -29,27 +27,22 @@ export class Model extends Context.Service<
     readonly model: string;
     /** How many tokens a prompt can have, if known. Unknown, it's never compacted ahead of time. */
     readonly contextWindow: number | undefined;
-    /** Whether it can be asked yet. Until then, messages wait. */
-    readonly connected: Effect.Effect<boolean>;
   }
 >()("lumkin/Model") {}
 
 /**
- * The input limit of the models Lumkin is used with, from models.dev. `LUMKIN_CONTEXT_WINDOW` sets
- * it for any other.
+ * The input limit of the models Lumkin is used with, from models.dev and OpenAI's list of models.
+ * A connection can give it for any other.
  */
 const contextWindows: Readonly<Record<string, number>> = {
   "openai/gpt-5.4-nano": 272_000,
   "openai/gpt-5.4-mini": 272_000,
+  "openai/gpt-6.2-sol": 500_000,
   "chatgpt/gpt-6.2-sol": 500_000,
 };
 
-/** What `LUMKIN_MODEL` is, left out: the owner's ChatGPT plan, with the model OpenAI lists first. */
-export const defaultModel = "chatgpt/gpt-6.2-sol";
-
-export class UnknownProvider extends Data.TaggedError("UnknownProvider")<{
-  readonly model: string;
-}> {}
+/** The model OpenAI lists first, used unless a connection names another. */
+export const defaultModel = "gpt-6.2-sol";
 
 export const openAi = (options: {
   readonly model: string;
@@ -62,8 +55,6 @@ export const openAi = (options: {
   readonly provider?: string;
   /** Changes each request, such as to sign it. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
-  /** Left out, it can always be asked. */
-  readonly connected?: Effect.Effect<boolean>;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
@@ -72,7 +63,6 @@ export const openAi = (options: {
       model: options.model,
       contextWindow:
         options.contextWindow ?? contextWindows[`${options.provider ?? "openai"}/${options.model}`],
-      connected: options.connected ?? Effect.succeed(true),
     }),
     // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
@@ -97,13 +87,11 @@ export const chatGpt = (options: {
   /** Left out, OpenAI itself. */
   readonly apiUrl?: string;
 }) =>
-  Effect.map(ChatGpt, ({ token, signedIn }) =>
+  Effect.map(ChatGpt, ({ token }) =>
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       provider: "chatgpt",
-      // Lumkin's own fault if it can't tell.
-      connected: Effect.orDie(signedIn),
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
           // Lumkin's own fault, not the request's.
@@ -118,47 +106,6 @@ export const chatGpt = (options: {
       ),
     }),
   ).pipe(Layer.unwrap);
-
-/**
- * `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`, or `chatgpt/` and a
- * model for the owner's ChatGPT plan, used once they've signed in, which is `defaultModel` when
- * it's left out. `OPENAI_BASE_URL`
- * sends requests somewhere other than OpenAI, such as a gateway. `OPENAI_API_KEY` is needed only
- * without one, since a gateway may add the key itself. `LUMKIN_CONTEXT_WINDOW` is how many tokens
- * a prompt can have, for a model Lumkin doesn't know.
- */
-export const ModelFromConfig = Effect.gen(function* () {
-  const name = yield* Config.NonEmptyString("LUMKIN_MODEL").pipe(Config.withDefault(defaultModel));
-  const contextWindow = Option.getOrUndefined(
-    yield* Config.option(
-      Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), "LUMKIN_CONTEXT_WINDOW"),
-    ),
-  );
-  const [provider, model] = name.split(/\/(.*)/);
-
-  if (provider === "chatgpt" && model !== undefined && model !== "") {
-    return chatGpt({ model, contextWindow });
-  }
-  if (provider !== "openai" || model === undefined || model === "") {
-    return yield* new UnknownProvider({ model: name });
-  }
-
-  const baseUrl = yield* Config.option(Config.URL("OPENAI_BASE_URL"));
-
-  if (Option.isNone(baseUrl)) {
-    return openAi({ model, contextWindow, apiKey: yield* Config.Redacted("OPENAI_API_KEY") });
-  }
-
-  const apiKey = yield* Config.option(Config.Redacted("OPENAI_API_KEY"));
-
-  return openAi({
-    model,
-    contextWindow,
-    apiKey: Option.getOrUndefined(apiKey),
-    // Paths are added after it, so a trailing slash would double up.
-    apiUrl: baseUrl.value.href.replace(/\/$/, ""),
-  });
-}).pipe(Layer.unwrap);
 
 type Metadata = Response.ProviderMetadata;
 

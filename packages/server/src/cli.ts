@@ -13,7 +13,8 @@ import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
 import { linkLasts, newPasskeyLink } from "#login/links.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { ModelFromConfig } from "#model/model.ts";
+import { OpenAiApiKept } from "#connections/openai-api.ts";
+import { ConnectedModels } from "#model/models.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
@@ -31,7 +32,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchQueue).pipe(
   // One Wakeup, one Updates and one Stops, shared by the server and the workers.
   Layer.provide([
-    ModelFromConfig,
+    ConnectedModels,
     Outputs,
     Files,
     EnvironmentsFromConfig,
@@ -39,8 +40,8 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
     toListeners,
     toWorkers,
   ]),
-  // One for the server, where the owner signs in, and the model, which uses it.
-  Layer.provide(ChatGptSignIn),
+  // One of each for the server, where the owner connects them, and the model, which uses them.
+  Layer.provide([ChatGptSignIn, OpenAiApiKept]),
   Layer.provide(Database),
   Layer.provide(Telemetry),
 );
