@@ -2,6 +2,8 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { toListeners } from "#updates.ts";
@@ -63,5 +65,31 @@ it.live("gives passkey options only for the newest link, until it expires", () =
     yield* TestClock.adjust("15 minutes");
 
     expect((yield* optionsFor(newest)).status).toBe(403);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("shows the setup page until there's an owner, then goes to the conversation", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const before = yield* HttpClient.get("/setup");
+
+    expect(before.status).toBe(200);
+    expect(before.headers["content-type"]).toContain("text/html");
+
+    yield* sql`insert into passkeys ${sql.insert({
+      credential_id: "a",
+      public_key: new Uint8Array([1]),
+      counter: 0,
+      transports: "[]",
+      created_at: 0,
+    })}`;
+
+    // As it answers, rather than where a browser would go next.
+    const after = yield* HttpClient.get("/setup").pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+    );
+
+    expect(after.status).toBe(302);
+    expect(after.headers.location).toBe("/");
   }).pipe(Effect.provide(TestServer)),
 );
