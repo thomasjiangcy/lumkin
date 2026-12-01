@@ -48,6 +48,25 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
   return yield* claim(undefined);
 });
 
+/**
+ * How long until the soonest claim that was held at `since` runs out, if one was: no time at all
+ * if it has already. Its thread may need a worker then, if the one holding it stopped renewing it.
+ */
+export const nextExpiry = Effect.fn("claims.nextExpiry")(function* (since: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const soonest = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ expiresAt: Schema.NullOr(Schema.Int) }),
+    execute: () => sql`
+      select min(expires_at) as expiresAt from claims where expires_at > ${since}
+    `,
+  });
+  const { expiresAt } = yield* soonest(undefined);
+
+  return Option.map(Option.fromNullOr(expiresAt), (at) => Duration.millis(Math.max(0, at - now)));
+});
+
 /** Does nothing if another worker has claimed the thread since. */
 export const releaseClaim = Effect.fn("claims.release")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;

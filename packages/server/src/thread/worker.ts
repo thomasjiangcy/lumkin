@@ -1,9 +1,16 @@
-import { Cause, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
+import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
-import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
+import {
+  type Claim,
+  claimThread,
+  claimLasts,
+  nextExpiry,
+  releaseClaim,
+  renewClaim,
+} from "./claims.ts";
 import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
@@ -134,7 +141,10 @@ type Trigger = "wake" | "timer" | "again";
  */
 export const looks = Metric.counter("lumkin.worker.looks", { incremental: true });
 
-// Each worker looks every second, so a trace for each look would be mostly empty ones.
+// Idle workers look after each wake and each expired claim, so most looks would be empty traces.
+
+/** The longest an idle worker waits before looking again, even if nothing has woken it. */
+const longestIdle = Duration.minutes(1);
 const untraced = Effect.withTracerEnabled(false);
 
 /** Returns whether there was anything to do. Nothing is, until `ready`. */
@@ -182,6 +192,7 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
 ) {
   const { nextWake } = yield* Wakeup;
   const woken = yield* nextWake;
+  const lookedAt = yield* Clock.currentTimeMillis;
   const worked = yield* workOnce(step, ready, trigger).pipe(
     Effect.catchCause((cause) => Effect.as(Effect.logError("Work failed", cause), false)),
   );
@@ -192,10 +203,17 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
     return "again" as const;
   }
 
-  // Until a message arrives, or a second has passed, since a claim can also expire.
+  // Until a message arrives, or a claim runs out, since its thread may then need a worker. A claim
+  // that ran out during the look counts. In case a wake-up was missed, a minute at most.
+  const runsOut = yield* untraced(nextExpiry(lookedAt)).pipe(
+    Effect.map(Option.match({ onNone: () => longestIdle, onSome: Duration.min(longestIdle) })),
+    // Unsure when, so it looks again soon.
+    Effect.orElseSucceed(() => Duration.seconds(1)),
+  );
+
   return yield* Effect.raceFirst(
     Effect.as(woken, "wake" as const),
-    Effect.as(Effect.sleep(Duration.seconds(1)), "timer" as const),
+    Effect.as(Effect.sleep(runsOut), "timer" as const),
   );
 });
 
