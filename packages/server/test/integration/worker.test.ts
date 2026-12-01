@@ -134,7 +134,7 @@ it.live("starts at once when woken, without waiting for its next look", () =>
   ),
 );
 
-it.live("counts its looks, and traces only those that found work", () =>
+it.live("looks when woken, when a claim runs out, or after a minute; traces looks with work", () =>
   Effect.gen(function* () {
     const spans: Array<string> = [];
     const tracer = Tracer.make({
@@ -157,10 +157,17 @@ it.live("counts its looks, and traces only those that found work", () =>
     );
 
     yield* Queue.take(waiting);
+    // With nothing to do and no claim held, it looks again only after a minute.
+    yield* TestClock.adjust(Duration.seconds(59));
+    expect(yield* Queue.size(waiting)).toBe(0);
     yield* TestClock.adjust(Duration.seconds(1));
     yield* Queue.take(waiting);
+    // Another worker takes the thread, and then stops renewing its claim.
     yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* claim;
     yield* wake;
+    yield* Queue.take(waiting);
+    yield* TestClock.adjust(claimLasts);
     yield* Queue.take(waiting);
 
     const count = (trigger: string, found: boolean) =>
@@ -168,12 +175,14 @@ it.live("counts its looks, and traces only those that found work", () =>
         Metric.value(Metric.withAttributes(looks, { trigger, found: String(found) })),
         ({ count }) => count,
       );
-    // The first look, and the one after the step, find nothing.
+    // The first look, the one a minute later, the one woken while the thread was claimed, and the
+    // one after the step find nothing. The one when the claim ran out finds the thread.
     expect({
       again: yield* count("again", false),
-      timer: yield* count("timer", false),
-      wake: yield* count("wake", true),
-    }).toEqual({ again: 2, timer: 1, wake: 1 });
+      wake: yield* count("wake", false),
+      timer: yield* count("timer", true),
+      emptyTimer: yield* count("timer", false),
+    }).toEqual({ again: 2, wake: 1, timer: 1, emptyTimer: 1 });
     expect(spans).toContain("worker.work");
     expect(spans).not.toContain("claims.claim");
     expect(spans).not.toContain("claims.release");
