@@ -1,7 +1,7 @@
 import { Cause, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { turnFinished } from "@lumkin/api/events.ts";
+import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
 import { unfinishedCalls } from "./calls.ts";
@@ -58,7 +58,7 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
       for (const toolCallId of unfinishedCalls(events)) {
         yield* appendInTransaction(claim, {
           type: "tool-finished",
-          data: { toolCallId, content: text("Stopped before it finished."), isError: true },
+          data: { toolCallId, content: text(stoppedResult), isError: true },
         });
       }
 

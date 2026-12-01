@@ -2,7 +2,7 @@ import { BrowserHost } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { ConversationPage, ReadMain, SendMessage } from "./conversation-page.ts";
+import { ConversationPage, ReadMain, SendMessage, StopTurn } from "./conversation-page.ts";
 import { OpenConversation } from "./open-conversation.ts";
 import { CreatePasskey, SetupPage } from "./setup-page.ts";
 import { SignInPage, UsePasskey } from "./sign-in-page.ts";
@@ -20,7 +20,7 @@ const page = (root: HTMLElement) => {
     return Clock.currentTimeMillis.pipe(
       Effect.map((now) => BrowserHost.mount(ConversationPage, { now, timeZone, enterSends }, root)),
       Layer.unwrap,
-      Layer.provide([ReadMain.layer, SendMessage.layer]),
+      Layer.provide([ReadMain.layer, SendMessage.layer, StopTurn.layer]),
     );
   }
 

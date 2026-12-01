@@ -2,7 +2,7 @@ import { DateTime, Predicate } from "effect";
 
 import type { Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
-import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -29,13 +29,14 @@ export type Item =
       readonly kind: "tool";
       readonly key: string;
       readonly words: ToolWords;
-      // Asked for, then running, then done. Only a done tool has output.
-      readonly state: "asked" | "running" | "done";
+      // Asked for, then running, then done or stopped partway. Only a done tool has output.
+      readonly state: "asked" | "running" | "done" | "stopped";
       readonly output: string;
       readonly failed: boolean;
     }
   | { readonly kind: "pending"; readonly key: string }
-  | { readonly kind: "failed"; readonly key: string };
+  | { readonly kind: "failed"; readonly key: string }
+  | { readonly kind: "stopped"; readonly key: string };
 
 export interface Conversation {
   readonly items: ReadonlyArray<Item>;
@@ -143,17 +144,18 @@ export const project = (
         updateTool(event.data.toolCallId, (tool) => ({ ...tool, state: "running" }));
         break;
       case "tool-finished":
-        updateTool(event.data.toolCallId, (tool) => ({
-          ...tool,
-          state: "done",
-          output: textOf(event.data.content),
-          failed: event.data.isError,
-        }));
+        updateTool(event.data.toolCallId, (tool) => {
+          const output = textOf(event.data.content);
+
+          return event.data.isError && output === stoppedResult
+            ? { ...tool, state: "stopped" }
+            : { ...tool, state: "done", output, failed: event.data.isError };
+        });
         break;
       case "turn-finished":
         working = false;
-        if (event.data.reason === "failed") {
-          items.push({ kind: "failed", key: `failed-${event.id}` });
+        if (event.data.reason !== "done") {
+          items.push({ kind: event.data.reason, key: `${event.data.reason}-${event.id}` });
         }
         break;
       case "compacted":
@@ -167,7 +169,7 @@ export const project = (
 
   // A running tool already says that Lumkin is working.
   const last = items.at(-1);
-  if (working && !(last?.kind === "tool" && last.state !== "done")) {
+  if (working && !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))) {
     items.push({ kind: "pending", key: "pending" });
   }
 

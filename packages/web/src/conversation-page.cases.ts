@@ -1,7 +1,7 @@
 import { Case } from "@effect/ui/testing";
 import { Stream, type Schema } from "effect";
 
-import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ConversationPage, ReadMain } from "./conversation-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -59,7 +59,7 @@ const started = (id: string, [name, args]: Tool, at: number): Unnumbered => ({
   createdAt: at,
 });
 
-const finished = (reason: "done" | "failed", at: number): Unnumbered => ({
+const finished = (reason: "done" | "failed" | "stopped", at: number): Unnumbered => ({
   type: "turn-finished",
   data: { reason },
   createdAt: at,
@@ -145,6 +145,22 @@ const failed = [
   finished("failed", asked + 14_000),
 ];
 
+const running: Tool = ["shell", { command: "du -sh ~/Pictures" }, ""];
+
+// Stopped while a command ran.
+const stopped = [
+  ...history,
+  input(99, "How much space do my photos take?", asked),
+  responded([call("call-stopped", running)], asked + 1500),
+  started("call-stopped", running, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-stopped", content: text(stoppedResult), isError: true },
+    createdAt: asked + 9000,
+  },
+  finished("stopped", asked + 9000),
+] satisfies Array<Unnumbered>;
+
 const showing = (events: ReadonlyArray<Unnumbered>, connected = true) =>
   ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], connected }));
 
@@ -156,6 +172,7 @@ const model = (changes: Partial<Model>): Model => ({
   sent: [],
   count: 0,
   atLatest: true,
+  stopping: false,
   ...changes,
 });
 
@@ -165,6 +182,12 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
+  stopped: { props, layer: showing(stopped) },
+  "working-writing": {
+    props,
+    model: model({ draft: "Also look at the ryokan" }),
+    layer: showing(working),
+  },
   offline: { props, layer: showing(history, false) },
   "tool-open": { props, model: model({ open: ["tool-call-3-0"] }), layer: showing(history) },
   writing: {

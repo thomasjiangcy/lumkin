@@ -244,6 +244,10 @@
     .flag {
       color: var(--danger);
     }
+
+    .aside {
+      color: var(--ink-3);
+    }
   }
 
   .tool-head {
@@ -313,6 +317,12 @@
     align-items: center;
     height: 1.75rem;
     margin-top: 1rem;
+  }
+
+  .stopped {
+    margin: 1rem 0 0;
+    color: var(--ink-3);
+    font-size: 0.9375rem;
   }
 
   .failed {
@@ -422,6 +432,7 @@
     }
   }
 
+  /* Send, or Stop while Lumkin works: one button, its two marks crossing over in one cell. */
   .send {
     flex: none;
     display: grid;
@@ -429,6 +440,24 @@
     width: 2.25rem;
     min-height: 2.25rem;
     padding: 0;
+
+    svg {
+      grid-area: 1 / 1;
+      transition:
+        opacity 240ms var(--ease),
+        transform 240ms var(--ease);
+    }
+
+    svg:last-child,
+    &.stops svg:first-child {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+
+    &.stops svg:last-child {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   /* The first time only, before anything has been said. */
