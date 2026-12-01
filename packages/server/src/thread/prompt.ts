@@ -9,6 +9,10 @@ type ToolResult = { readonly content: typeof Content.Type; readonly isError: boo
 const describeFile = ({ name, mediaType, size }: typeof File.Type) =>
   `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size} bytes) can't be shown yet.`;
 
+/** Where a turn was stopped. Without it, the model would take what it was doing as still to do. */
+export const stoppedNote =
+  "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
+
 const toText = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : describeFile(part)));
 
@@ -18,6 +22,19 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
   let calls: ReadonlyArray<ToolCall> = [];
   const started = new Set<string>();
   const results = new Map<string, ToolResult>();
+  let lastUser: { role: "user"; content: Array<Prompt.UserMessagePartEncoded> } | undefined;
+
+  // Next to each other, they are one message, since some providers refuse two in a row.
+  const addUser = (texts: ReadonlyArray<string>) => {
+    const parts = texts.map((text) => ({ type: "text" as const, text }));
+
+    if (lastUser !== undefined && messages.at(-1) === lastUser) {
+      lastUser.content.push(...parts);
+    } else {
+      lastUser = { role: "user", content: parts };
+      messages.push(lastUser);
+    }
+  };
 
   // Providers refuse a thread that goes on before every tool call has a result.
   const answerCalls = () => {
@@ -54,10 +71,7 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
     switch (event.type) {
       case "input": {
         answerCalls();
-        messages.push({
-          role: "user",
-          content: toText(event.data.content).map((text) => ({ type: "text", text })),
-        });
+        addUser(toText(event.data.content));
         break;
       }
       case "model-responded": {
@@ -105,6 +119,10 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
         break;
       }
       case "turn-finished": {
+        if (event.data.reason === "stopped") {
+          answerCalls();
+          addUser([stoppedNote]);
+        }
         break;
       }
       case "compacted": {
