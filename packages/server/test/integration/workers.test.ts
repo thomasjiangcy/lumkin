@@ -73,6 +73,17 @@ const finishedTurn = eventsOnce((events) => events.at(-1)?.type === "turn-finish
 
 const types = (events: Events) => events.map(({ type }) => type);
 
+/** Whether a process with this id is still running. */
+const running = (pid: number) =>
+  Effect.sync(() => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
 const answer = {
   id: "answer",
   match: { hasToolResult: true },
@@ -180,7 +191,8 @@ it.live("stops a turn while a command runs, and the command with it", () =>
           {
             type: "tool_call",
             name: "shell",
-            arguments: { command: "sleep 2; echo late > late.txt" },
+            // Started by the command, so that it shows the command was stopped with what it started.
+            arguments: { command: "sleep 30 & echo $! > child; wait" },
           },
         ],
       },
@@ -189,7 +201,12 @@ it.live("stops a turn while a command runs, and the command with it", () =>
 
     yield* Effect.gen(function* () {
       yield* send("Take your time.");
-      yield* eventsOnce((events) => events.at(-1)?.type === "tool-started");
+      // Once the command has written its child's id, both are running.
+      const child = yield* fs.readFileString(`${directory}/child`).pipe(
+        Effect.filterOrFail((pid) => pid.endsWith("\n")),
+        Effect.map(Number),
+        eventually,
+      );
 
       expect((yield* stop).status).toBe(204);
 
@@ -208,12 +225,10 @@ it.live("stops a turn while a command runs, and the command with it", () =>
         isError: true,
       });
       expect(events[4]?.data).toEqual({ reason: "stopped" });
+      // What the command started is gone too, once the system has cleared it away.
+      yield* Effect.filterOrFail(running(child), (alive) => !alive).pipe(eventually);
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
 
-    // Long enough for the command to have written, had it kept running.
-    yield* Effect.sleep(Duration.seconds(3));
-
-    expect(yield* fs.exists(`${directory}/late.txt`)).toBe(false);
     // The model wasn't asked again.
     expect(yield* calls(url)).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -345,7 +360,8 @@ it.live(
         // About 850 tokens of 1,000: under 95% before the reply, past 80% after it.
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
         yield* finishedTurn;
-        // The summary was asked for after the reply, and is held once it's back.
+        // The summary was asked for after the reply, and is held once it's back. Nothing outside
+        // the server shows when that is, so this gives it a moment: it takes a few milliseconds.
         yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
         yield* Effect.sleep(Duration.millis(300));
         yield* send("Thanks.");
