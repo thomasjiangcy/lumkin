@@ -6,7 +6,8 @@ import { SqlClient } from "effect/sql";
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { Model } from "#model/model.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { connected, Models } from "#model/models.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
@@ -173,19 +174,25 @@ const ConnectionHandlers = HttpApiBuilder.group(
   "connections",
   Effect.fn(function* (handlers) {
     const chatGpt = yield* ChatGpt;
-    const model = yield* Model;
+    const openAiApi = yield* OpenAiApi;
+    const models = yield* Models;
     const { wake } = yield* Wakeup;
     const { send } = yield* Updates;
+    // Messages that waited for it are worked on now.
+    const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
 
     return handlers
-      .handle("list", () => Effect.map(model.connected, (connected) => ({ model: { connected } })))
+      .handle("list", () =>
+        Effect.map(connected, (model) => ({ model: { connected: model } })).pipe(
+          Effect.provideService(Models, models),
+        ),
+      )
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
-          // Messages that waited for it are worked on now.
-          Effect.andThen(
-            Effect.all([send({ type: "connections-changed" }), wake], { discard: true }),
-          ),
+          // The one connected last is used.
+          Effect.andThen(openAiApi.forget),
+          Effect.andThen(changed),
           Effect.catchTag("SignInFailed", ({ reason }) =>
             Effect.andThen(
               Effect.logWarning(`Signing in to ChatGPT didn't work: ${reason}`),
@@ -194,6 +201,11 @@ const ConnectionHandlers = HttpApiBuilder.group(
           ),
           Effect.orDie,
         ),
+      )
+      .handle("connectOpenAi", ({ payload }) =>
+        openAiApi
+          .connect(payload)
+          .pipe(Effect.andThen(chatGpt.forget), Effect.andThen(changed), Effect.orDie),
       );
   }),
 );

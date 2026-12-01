@@ -1,8 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Clock, ConfigProvider, Duration, Effect, Layer } from "effect";
+import { Cause, Clock, Duration, Effect, Option } from "effect";
 import { LanguageModel } from "effect/ai";
 
-import { classifyError, type Failure, ModelFromConfig } from "#model/model.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { classifyError, type Failure, Model } from "#model/model.ts";
+import { Models } from "#model/models.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
@@ -77,25 +79,33 @@ it.live("classifies failed calls", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("sends requests to OPENAI_BASE_URL, which needs no key", () =>
+it.live("asks the model connected, at the address given, which may need no key", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
-    const fromConfig = (settings: Record<string, string>) =>
-      ModelFromConfig.pipe(
-        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings))),
-      );
-    const reply = yield* LanguageModel.generateText({ prompt: "Hello." }).pipe(
-      Effect.provide(fromConfig({ LUMKIN_MODEL: "openai/gpt-x", OPENAI_BASE_URL: `${url}/v1/` })),
-    );
+    const { connect } = yield* OpenAiApi;
+    const { current } = yield* Models;
+
+    expect(Option.isNone(yield* current)).toBe(true);
+
+    yield* connect({ url: `${url}/v1/` });
+    const connected = Option.getOrThrow(yield* current);
+    const [reply, model] = yield* Effect.all([
+      LanguageModel.generateText({ prompt: "Hello." }),
+      Effect.map(Model, ({ provider, model, contextWindow }) => ({
+        provider,
+        model,
+        contextWindow,
+      })),
+    ]).pipe(Effect.provide(connected));
 
     expect(reply.text).toBe("Hi.");
+    // Without the trailing slash, or the path would have two.
     expect((yield* calls(url))[0]).toMatchObject({ path: "/v1/responses" });
-    // Without a base URL, OpenAI itself needs the key.
-    const missing = yield* Effect.flip(Layer.build(fromConfig({ LUMKIN_MODEL: "openai/gpt-x" })));
-    expect(String(missing)).toContain("OPENAI_API_KEY");
+    // Lumkin's default model, which it knows.
+    expect(model).toEqual({ provider: "openai", model: "gpt-6.2-sol", contextWindow: 500_000 });
   }).pipe(
     Effect.scoped,
-    // Where signing in to ChatGPT is kept, which a model may use.
+    // Where the connections are kept.
     Effect.provide(inNewDataDirectory(ServerDatabase)),
   ),
 );

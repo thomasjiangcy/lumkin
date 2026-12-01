@@ -3,7 +3,8 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { chatGpt } from "#model/model.ts";
+import { OpenAiApiKept } from "#connections/openai-api.ts";
+import { ConnectedModels } from "#model/models.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 
@@ -35,10 +36,10 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 export const NewDatabase = inNewDataDirectory(Database);
 
 /**
- * The database, with what the server keeps in it besides: signing in to ChatGPT, and the model
- * that uses it, as Lumkin has by default. Nothing here signs in, so the model is never asked.
+ * The database, with what the server keeps in it besides: the model's connections, and the model
+ * they connect, as Lumkin has them. Nothing here connects one, so the model is never asked.
  */
-export const ServerDatabase = chatGpt({ model: "gpt-x" }).pipe(
-  Layer.provideMerge(ChatGptSignIn),
+export const ServerDatabase = ConnectedModels.pipe(
+  Layer.provideMerge(Layer.merge(ChatGptSignIn, OpenAiApiKept)),
   Layer.provideMerge(Database),
 );

@@ -8,6 +8,7 @@ import { Effect } from "effect";
 import {
   ConversationPage,
   ConversationPageMessage,
+  ConnectKey,
   FinishSignIn,
   FollowLatest,
   latest,
@@ -320,6 +321,44 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
       .resolve(FinishSignIn, ConversationPageMessage.SignedIn())
       .loaded("thread", empty)
       .expect(signIn)
+      .toBeAbsent();
+  }),
+);
+
+const useKey = HtmlLocator.role("button", { name: "Or use an OpenAI API key" });
+const keyBox = HtmlLocator.placeholder("Paste your OpenAI API key");
+const connect = HtmlLocator.role("button", { name: "Connect" });
+
+it.live("connects an OpenAI API key instead, and can go back to the plan", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(useKey)
+      .expect(signIn)
+      .toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Back" }))
+      .click(useKey)
+      .expect(connect)
+      .toBeDisabled()
+      .type(keyBox, "sk-test")
+      .click(connect)
+      .expectExact(ConnectKey.make({ key: "sk-test" }))
+      .expect(HtmlLocator.role("button", { name: "Connecting…" }))
+      .toBeDisabled()
+      .resolve(ConnectKey, ConversationPageMessage.FailedKey())
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't go through. Check your connection, and try again.")
+      // What was typed stays, to try again.
+      .expect(keyBox)
+      .toHaveValue("sk-test")
+      .click(connect)
+      .expectExact(ConnectKey.make({ key: "sk-test" }))
+      .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
+      .loaded("thread", empty)
+      .expect(keyBox)
       .toBeAbsent();
   }),
 );

@@ -12,7 +12,7 @@ import { type Environments, localIn, none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
-import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
+import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
@@ -26,7 +26,7 @@ const Lumkin = (
       Layer.merge(Server, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provide([
-          emulatedModel(url, contextWindow),
+          ConnectedToEmulator(url, contextWindow),
           environments,
           inProcess,
           toListeners,

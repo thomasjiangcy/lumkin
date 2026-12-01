@@ -6,10 +6,11 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { ChatGpt, layer } from "#connections/chatgpt.ts";
+import { OpenAiApi, layer as openAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
-import { chatGpt } from "#model/model.ts";
+import { layer as models } from "#model/models.ts";
 import { Secrets } from "#secrets/local.ts";
 import { Server } from "#server.ts";
 import { Outputs } from "#tools/outputs/local.ts";
@@ -31,9 +32,13 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
         Layer.provideMerge(
           Layer.mergeAll(
             inNewDataDirectory(
-              chatGpt({ model: "gpt-x", apiUrl: `${modelUrl}/v1` }).pipe(
-                Layer.provideMerge(layer(issuerUrl)),
-                Layer.provide(FetchHttpClient.layer),
+              models(`${modelUrl}/v1`).pipe(
+                Layer.provideMerge(
+                  Layer.merge(
+                    layer(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
+                    openAiApi,
+                  ),
+                ),
                 Layer.provide(Secrets),
                 Layer.provideMerge(Layer.mergeAll(Database, Outputs, Files)),
               ),
@@ -253,6 +258,38 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
         "authorization_code",
         "refresh_token",
       ]);
+    }),
+  ),
+);
+
+it.live("uses whichever was connected last: a key in place of the plan, then the plan again", () =>
+  withIssuer((issuer, planUrl) =>
+    Effect.gen(function* () {
+      const other = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+      const connectKey = HttpClientRequest.post("/connections/openai").pipe(
+        HttpClientRequest.bodyJsonUnsafe({ url: `${other.url}/v1`, key: "sk-test" }),
+        HttpClient.execute,
+        Effect.map((response) => response.status),
+      );
+      const keyKept = Effect.flatMap(OpenAiApi, ({ connection }) =>
+        Effect.map(connection, Option.isSome),
+      );
+
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      expect(yield* connectKey).toBe(204);
+      // Forgotten, so it can't be used by mistake.
+      expect(yield* token).toEqual(Option.none());
+
+      yield* send;
+      yield* finishedTurns(1);
+
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      expect(yield* keyKept).toBe(false);
+
+      yield* send;
+      yield* finishedTurns(2);
+
+      expect([(yield* calls(other.url)).length, (yield* calls(planUrl)).length]).toEqual([1, 1]);
     }),
   ),
 );

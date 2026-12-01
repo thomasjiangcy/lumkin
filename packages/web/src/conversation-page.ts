@@ -109,6 +109,12 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   FailedSignInLink: {},
   SignedIn: {},
   RequestedCancelSignIn: {},
+  RequestedKey: {},
+  UpdatedKey: { text: Schema.String },
+  RequestedConnectKey: {},
+  ConnectedKey: {},
+  FailedKey: {},
+  RequestedCancelKey: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -202,6 +208,26 @@ export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/
           Effect.match({
             onSuccess: () => ConversationPageMessage.SignedIn(),
             onFailure: () => ConversationPageMessage.FailedSignIn(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Connects the model with an OpenAI API key. Nothing checks it: the first call shows if it works. */
+export class ConnectKey extends Command.Service<ConnectKey>()("conversation/ConnectKey", {
+  args: { key: Schema.String },
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ key }) =>
+        lumkin.connections.connectOpenAi({ payload: { key: Redacted.make(key.trim()) } }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.ConnectedKey(),
+            onFailure: () => ConversationPageMessage.FailedKey(),
           }),
         );
     }),
@@ -495,12 +521,25 @@ const Logo = (h: H, logo: keyof typeof logos) =>
       logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
     );
 
+/** An API key being given, in place of a plan. */
+interface Keying {
+  readonly key: string;
+  readonly connecting: boolean;
+  readonly failed: boolean;
+}
+
 /**
  * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
- * Once signing in, the plan stays shown, with the steps under it.
+ * Once signing in, the plan stays shown, with the steps under it. An API key is offered quietly
+ * under the plan, for whoever has no plan.
  */
-const ModelAsk = (h: H, steps: SigningIn | null) => {
+const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null) => {
   const title = "model-ask-title";
+
+  if (keying !== null) {
+    return KeyAsk(h, title, keying);
+  }
+
   const plan = h.div
     .class("plan")
     .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
@@ -525,6 +564,57 @@ const ModelAsk = (h: H, steps: SigningIn | null) => {
               h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
             )
         : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps)],
+      steps === null &&
+        h.button
+          .class("ask-other")
+          .attr("type", "button")
+          .on("click", ConversationPageMessage.RequestedKey())
+          .children("Or use an OpenAI API key"),
+    );
+};
+
+/** What's typed goes to the server, never to the model. */
+const KeyAsk = (h: H, title: string, keying: Keying) => {
+  const placeholder = "Paste your OpenAI API key";
+
+  return h.form
+    .key("model-ask")
+    .class("ask", "paper", keying.failed && "rejected")
+    .attrs({ "aria-labelledby": title })
+    .on("submit", ConversationPageMessage.RequestedConnectKey())
+    .children(
+      h.p.class("ask-title").attr("id", title).children("Give Lumkin an OpenAI API key"),
+      keying.failed &&
+        h.p
+          .class("ask-flag")
+          .attr("role", "alert")
+          .children("That didn't go through. Check your connection, and try again."),
+      h.input
+        .class("ask-key")
+        .attrs({
+          type: "password",
+          placeholder,
+          "aria-label": placeholder,
+          autocomplete: "off",
+          spellcheck: "false",
+        })
+        .value(keying.key)
+        .disabled(keying.connecting)
+        .on("input", ({ value }) => ConversationPageMessage.UpdatedKey({ text: value })),
+      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+      h.div.class("ask-actions").children(
+        h.button
+          .class("button", "quiet")
+          .attr("type", "button")
+          .disabled(keying.connecting)
+          .on("click", ConversationPageMessage.RequestedCancelKey())
+          .children("Back"),
+        h.button
+          .class("button", "primary")
+          .attr("type", "submit")
+          .disabled(keying.connecting || keying.key.trim() === "")
+          .children(keying.connecting ? "Connecting…" : "Connect"),
+      ),
     );
 };
 
@@ -717,6 +807,10 @@ export const ConversationPage = Html.component({
         failed: Schema.Boolean,
       }),
     ),
+    // Giving an API key for the model, if under way.
+    keying: Schema.NullOr(
+      Schema.Struct({ key: Schema.String, connecting: Schema.Boolean, failed: Schema.Boolean }),
+    ),
   }),
   message: ConversationPageMessage,
   queries: {
@@ -732,6 +826,7 @@ export const ConversationPage = Html.component({
     atLatest: true,
     stopping: false,
     signingIn: null,
+    keying: null,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -824,8 +919,25 @@ export const ConversationPage = Html.component({
     // The card goes once the thread says nothing more is asked.
     SignedIn: ($) => $.evolve({ signingIn: null }),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
+    RequestedKey: ($) => $.evolve({ keying: { key: "", connecting: false, failed: false } }),
+    UpdatedKey: ($, { text }) =>
+      $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
+    RequestedConnectKey: ($) => {
+      const keying = $.model.keying;
+
+      return keying === null || keying.connecting || keying.key.trim() === ""
+        ? $
+        : $.evolve({ keying: { ...keying, connecting: true } }).run(
+            ConnectKey.make({ key: keying.key }),
+          );
+    },
+    // The card goes once the thread says the model is connected.
+    ConnectedKey: ($) => $.evolve({ keying: null }),
+    FailedKey: ($) =>
+      $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
+    RequestedCancelKey: ($) => $.evolve({ keying: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest, signingIn }) => {
+  view: (h, { open, draft, notice, sent, atLatest, signingIn, keying }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -843,7 +955,7 @@ export const ConversationPage = Html.component({
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     const needsModel = loaded && !thread.value.connections.model.connected;
-    const modelCard = needsModel && ModelAsk(h, signingIn);
+    const modelCard = needsModel && ModelAsk(h, signingIn, keying);
 
     return h.div
       .class(
