@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
-import { buildPrompt } from "./prompt.ts";
+import { buildPrompt, stoppedNote } from "./prompt.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
   events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
@@ -143,5 +143,65 @@ it("builds the prompt from the log", () => {
         ],
       },
     ]),
+  );
+});
+
+const input = (queueId: number, said: string): NewEvent => ({
+  type: "input",
+  data: { queueId, receivedAt: 0, content: [text(said)] },
+});
+
+const stopped: NewEvent = { type: "turn-finished", data: { reason: "stopped" } };
+
+it("says where a turn was stopped, after the result of a tool it stopped", () => {
+  const events = log([
+    input(1, "How big are my photos?"),
+    responded({
+      content: [{ type: "toolCall", id: "du", name: "shell", arguments: { command: "du" } }],
+      stopReason: "toolUse",
+    }),
+    { type: "tool-started", data: { toolCallId: "du", name: "shell", arguments: {} } },
+    {
+      type: "tool-finished",
+      data: { toolCallId: "du", content: [text("Stopped before it finished.")], isError: true },
+    },
+    stopped,
+    input(2, "Never mind."),
+  ]);
+
+  expect(buildPrompt(events, "Be brief.").content.slice(3)).toEqual(
+    Prompt.make([
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            id: "du",
+            name: "shell",
+            isFailure: true,
+            result: "Stopped before it finished.",
+          },
+        ],
+      },
+      { role: "user", content: [text(stoppedNote), text("Never mind.")] },
+    ]).content,
+  );
+});
+
+it("keeps messages next to each other as one, with a stop between them", () => {
+  const events = log([
+    input(1, "Plan my week."),
+    stopped,
+    input(2, "Just Monday."),
+    input(3, "Thanks."),
+  ]);
+
+  expect(buildPrompt(events, "Be brief.").content.slice(1)).toEqual(
+    Prompt.make([
+      {
+        role: "user",
+        content: [text("Plan my week."), text(stoppedNote), text("Just Monday."), text("Thanks.")],
+      },
+    ]).content,
   );
 });
