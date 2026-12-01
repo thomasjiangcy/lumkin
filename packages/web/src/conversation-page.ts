@@ -1,5 +1,4 @@
 import { Command, Component, Mount, Query, UiSchema } from "@effect/ui";
-import { Drawer, Select } from "@effect/ui-kit";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
 import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -92,12 +91,6 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
-  UpdatedKey: { ask: Schema.Int, text: Schema.String },
-  RequestedGiveKey: { ask: Schema.Int },
-  RequestedNotNow: { ask: Schema.Int },
-  RequestedOpenChoice: { ask: Schema.Int },
-  RequestedCloseChoice: {},
-  PickedChoice: { ask: Schema.Int, value: Schema.String },
   RequestedSignIn: { ask: Schema.Int },
   GotSignInLink: { url: Schema.String },
   UpdatedSignInAnswer: { text: Schema.String },
@@ -468,52 +461,24 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
 
 type AskOf = typeof Ask.Type;
 
-/** Who can give Lumkin each thing it asks for, first the one picked unless the owner picks another. */
-const providers = {
-  // Claude joins once Lumkin can sign in to it.
-  model: [{ value: "chatgpt", label: "ChatGPT", logo: "openai" }],
-  search: [
-    { value: "openrouter", label: "OpenRouter", logo: "openrouter" },
-    { value: "vercel", label: "Vercel AI Gateway", logo: "vercel" },
-  ],
-} as const satisfies Record<
-  AskOf["connection"],
-  ReadonlyArray<{ value: string; label: string; logo: keyof typeof logos }>
->;
-
-type Provider = (typeof providers)[AskOf["connection"]][number];
-
 /**
- * How signing in with each plan goes. Lumkin may run on another machine, where the plan's sign-in
- * can't hand back to it by itself, so the owner brings back what it ends on.
+ * How signing in to ChatGPT goes. Lumkin may run on another machine, where OpenAI's sign-in can't
+ * hand back to it by itself, so the owner brings back the address it ends on.
  */
 const signInWords = {
-  chatgpt: {
-    open: "Sign in to ChatGPT",
-    answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
-    placeholder: "http://127.0.0.1:1455/auth/callback?…",
-  },
-  claude: {
-    open: "Sign in to Claude",
-    answer: "Claude shows a code once you've signed in. Copy it, and paste it here.",
-    placeholder: "Paste the code",
-  },
-} as const satisfies Record<SigningIn["provider"], unknown>;
+  open: "Sign in to ChatGPT",
+  answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
+  placeholder: "http://127.0.0.1:1455/auth/callback?…",
+};
 
-/** A sign-in under way: the plan, the link once the server has made it, and what's pasted back. */
+/** A sign-in under way: the link once the server has made it, and what's pasted back. */
 interface SigningIn {
   readonly ask: number;
-  readonly provider: "chatgpt" | "claude";
   readonly url: string | null;
   readonly answer: string;
   readonly finishing: boolean;
   readonly failed: boolean;
 }
-
-/** What the owner is asked for each key, in plain words. */
-const keyWords = {
-  search: "Give Lumkin a key to search the web",
-} as const;
 
 const Logo = (h: H, logo: keyof typeof logos) =>
   h.svg
@@ -523,205 +488,16 @@ const Logo = (h: H, logo: keyof typeof logos) =>
       logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
     );
 
-const Check = (h: H) =>
-  h.svg
-    .class("check")
-    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M2.5 6.5 5 9l4.5-6",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": "1.5",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      }),
-    );
-
-const ChoiceFace = (h: H, picked: Provider) => [
-  Logo(h, picked.logo),
-  h.span.class("choice-name").children(picked.label),
-  h.span.class("choice-icon").children(Chevron(h)),
-];
-
-/** On a touch screen: a sheet from the bottom, which a swipe down puts away. */
-const ChoiceSheet = (
-  h: H,
-  ask: number,
-  title: string,
-  options: ReadonlyArray<Provider>,
-  picked: Provider,
-  open: boolean,
-  disabled: boolean,
-) =>
-  Drawer(h, {
-    key: `choice-${ask}`,
-    props: { open, modal: true, swipeDirection: "down" },
-    onEmit: {
-      RequestedOpen: () => ConversationPageMessage.RequestedOpenChoice({ ask }),
-      RequestedClose: () => ConversationPageMessage.RequestedCloseChoice(),
-      Settled: () => undefined,
-      Snapped: () => undefined,
-    },
-    view: (drawer) =>
-      h.div.class("chooser").children(
-        drawer
-          .trigger(h.button)
-          .class("button", "choice")
-          .disabled(disabled)
-          .children(ChoiceFace(h, picked)),
-        drawer
-          .portal(h.dialog)
-          ?.class("sheet-portal")
-          .children(
-            drawer.backdrop(h.div)?.class("sheet-backdrop"),
-            drawer
-              .viewport(h.div)
-              .class("sheet-viewport")
-              .children(
-                drawer
-                  .popup(h.div)
-                  .class("sheet")
-                  .children(
-                    h.div.class("sheet-handle").attr("aria-hidden", "true"),
-                    drawer.title(h.h2).class("sheet-title").children(title),
-                    options.map((option) =>
-                      h.button
-                        .key(option.value)
-                        .class("sheet-option")
-                        .attrs({
-                          type: "button",
-                          "aria-pressed": String(option.value === picked.value),
-                        })
-                        .on(
-                          "click",
-                          ConversationPageMessage.PickedChoice({ ask, value: option.value }),
-                        )
-                        .children(
-                          Logo(h, option.logo),
-                          h.span.class("choice-name").children(option.label),
-                          option.value === picked.value && Check(h),
-                        ),
-                    ),
-                  ),
-              ),
-          ),
-      ),
-  });
-
-/** With a mouse or a keyboard: a list that opens under the button. */
-const ChoiceList = (
-  h: H,
-  ask: number,
-  options: ReadonlyArray<Provider>,
-  picked: Provider,
-  open: boolean,
-  disabled: boolean,
-) =>
-  Select(h, {
-    props: {
-      open,
-      value: picked.value,
-      items: options.map(({ value, label }) => ({ value, label })),
-      alignItemWithTrigger: false,
-      sideOffset: 6,
-      disabled,
-    },
-    onEmit: {
-      RequestedOpen: () => ConversationPageMessage.RequestedOpenChoice({ ask }),
-      RequestedClose: () => ConversationPageMessage.RequestedCloseChoice(),
-      Picked: ({ value }) => ConversationPageMessage.PickedChoice({ ask, value: String(value) }),
-      Settled: () => undefined,
-    },
-    view: (select) =>
-      h.div.class("chooser").children(
-        select
-          .trigger(h.button)
-          .class("button", "choice")
-          .children(
-            Logo(h, picked.logo),
-            select.value(h.span).class("choice-name"),
-            select.icon(h.span).class("choice-icon").children(Chevron(h)),
-          ),
-        select
-          .positioner(h.div)
-          .class("choice-positioner")
-          .children(
-            select
-              .popup(h.div)
-              .class("choice-popup")
-              .children(
-                options.map((option) =>
-                  select
-                    .item({ element: h.div, value: option.value })
-                    .class("choice-item")
-                    .children(
-                      Logo(h, option.logo),
-                      select.itemText(h.div).class("choice-name").children(option.label),
-                      select
-                        .itemIndicator({ element: h.span, value: option.value })
-                        ?.class("choice-check")
-                        .children(Check(h)),
-                    ),
-                ),
-              ),
-          ),
-      ),
-  });
-
-/** Picks who gives Lumkin what it asked for, each shown with its mark. */
-const Chooser = (
-  h: H,
-  touch: boolean,
-  ask: number,
-  title: string,
-  options: ReadonlyArray<Provider>,
-  picked: Provider,
-  open: boolean,
-  disabled: boolean,
-) =>
-  // With nothing else to pick, it only says who.
-  options.length === 1
-    ? h.div
-        .class("chooser")
-        .children(
-          h.div
-            .class("choice", "only")
-            .children(Logo(h, picked.logo), h.span.class("choice-name").children(picked.label)),
-        )
-    : touch
-      ? ChoiceSheet(h, ask, title, options, picked, open, disabled)
-      : ChoiceList(h, ask, options, picked, open, disabled);
-
-interface Choosing {
-  readonly choices: Readonly<Record<string, string>>;
-  readonly choosing: number | null;
-  readonly touch: boolean;
-}
-
-const pickedFor = (ask: AskOf, { choices }: Choosing): Provider => {
-  const options: ReadonlyArray<Provider> = providers[ask.connection];
-
-  return options.find(({ value }) => value === choices[ask.id]) ?? options[0]!;
-};
-
 /**
  * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
- * Once signing in, the plan stays shown and can still be changed, with the steps under it.
+ * Once signing in, the plan stays shown, with the steps under it.
  */
-const ModelAsk = (h: H, ask: AskOf, choosing: Choosing, signingIn: SigningIn | null) => {
+const ModelAsk = (h: H, ask: AskOf, signingIn: SigningIn | null) => {
   const title = `ask-${ask.id}-title`;
   const steps = signingIn?.ask === ask.id ? signingIn : null;
-  const chooser = Chooser(
-    h,
-    choosing.touch,
-    ask.id,
-    "Sign in with",
-    providers.model,
-    pickedFor(ask, choosing),
-    choosing.choosing === ask.id,
-    steps?.finishing ?? false,
-  );
+  const plan = h.div
+    .class("plan")
+    .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
 
   return h.form
     .key(`ask-${ask.id}`)
@@ -739,16 +515,16 @@ const ModelAsk = (h: H, ask: AskOf, choosing: Choosing, signingIn: SigningIn | n
         ? h.div
             .class("ask-row")
             .children(
-              chooser,
+              plan,
               h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
             )
-        : [h.div.class("ask-row").children(chooser), ...SignInSteps(h, steps)],
+        : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps)],
     );
 };
 
 /** The plan's page opens in a new tab, and what it ends on comes back here. */
 const SignInSteps = (h: H, signingIn: SigningIn) => {
-  const words = signInWords[signingIn.provider];
+  const words = signInWords;
   const ready = signingIn.url !== null && !signingIn.finishing;
 
   return [
@@ -813,89 +589,6 @@ const External = (h: H) =>
         "stroke-linejoin": "round",
       }),
     );
-
-/** Asks for a key a tool needs. What's typed goes to the server, never to the model. */
-const KeyAsk = (
-  h: H,
-  ask: AskOf & { readonly connection: keyof typeof keyWords },
-  key: string,
-  giving: boolean,
-  choosing: Choosing,
-) => {
-  const title = `ask-${ask.id}-title`;
-  const picked = pickedFor(ask, choosing);
-  const placeholder = `Paste your ${picked.label} key`;
-
-  return h.form
-    .key(`ask-${ask.id}`)
-    .class("ask", "paper", ask.rejected && "rejected")
-    .attrs({ "aria-labelledby": title })
-    .on("submit", ConversationPageMessage.RequestedGiveKey({ ask: ask.id }))
-    .children(
-      h.p.class("ask-title").attr("id", title).children(keyWords[ask.connection]),
-      ask.rejected &&
-        h.p
-          .class("ask-flag")
-          .attr("role", "alert")
-          .children("The key you gave didn't work. Try another."),
-      Chooser(
-        h,
-        choosing.touch,
-        ask.id,
-        "Get the key from",
-        providers[ask.connection],
-        picked,
-        choosing.choosing === ask.id,
-        giving,
-      ),
-      h.input
-        .class("ask-key")
-        .attrs({
-          type: "password",
-          placeholder,
-          "aria-label": placeholder,
-          autocomplete: "off",
-          spellcheck: "false",
-        })
-        .value(key)
-        .disabled(giving)
-        .on("input", ({ value }) =>
-          ConversationPageMessage.UpdatedKey({ ask: ask.id, text: value }),
-        ),
-      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
-      h.div.class("ask-actions").children(
-        h.button
-          .class("button", "quiet")
-          .attr("type", "button")
-          .disabled(giving)
-          .on("click", ConversationPageMessage.RequestedNotNow({ ask: ask.id }))
-          .children("Not now"),
-        h.button
-          .class("button", "primary")
-          .attr("type", "submit")
-          .disabled(giving || key.trim() === "")
-          .children(giving ? "Giving…" : "Give key"),
-      ),
-    );
-};
-
-const AskCard = (
-  h: H,
-  ask: AskOf,
-  keys: Readonly<Record<string, string>>,
-  giving: number | null,
-  choosing: Choosing,
-  signingIn: SigningIn | null,
-) =>
-  ask.connection === "model"
-    ? ModelAsk(h, ask, choosing, signingIn)
-    : KeyAsk(
-        h,
-        { ...ask, connection: ask.connection },
-        keys[ask.id] ?? "",
-        giving === ask.id,
-        choosing,
-      );
 
 const Arrow = (h: H, d: string) =>
   h.svg
@@ -985,9 +678,8 @@ export const ConversationPage = Html.component({
     // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
-    // A touch screen, as on a phone: Enter starts a new line rather than sending, since its
-    // keyboard has no other key for one, and lists open as sheets from the bottom.
-    touch: Schema.Boolean,
+    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
+    enterSends: Schema.Boolean,
   }),
   model: Schema.Struct({
     // The tool lines opened to show what each tool gave back.
@@ -1010,18 +702,10 @@ export const ConversationPage = Html.component({
     atLatest: Schema.Boolean,
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
-    // What's typed in each ask for a key, by the ask's id.
-    keys: Schema.Record(Schema.String, Schema.String),
-    // The ask whose key is on its way to the server.
-    giving: Schema.NullOr(Schema.Int),
-    // Who the owner picked to give what each ask is for, by the ask's id, and whose list is open.
-    choices: Schema.Record(Schema.String, Schema.String),
-    choosing: Schema.NullOr(Schema.Int),
-    // Signing in with a plan, for the model ask, if under way.
+    // Signing in to ChatGPT, for the model ask, if under way.
     signingIn: Schema.NullOr(
       Schema.Struct({
         ask: Schema.Int,
-        provider: Schema.Literals(["chatgpt", "claude"]),
         url: Schema.NullOr(Schema.String),
         answer: Schema.String,
         finishing: Schema.Boolean,
@@ -1042,10 +726,6 @@ export const ConversationPage = Html.component({
     count: 0,
     atLatest: true,
     stopping: false,
-    keys: {},
-    giving: null,
-    choices: {},
-    choosing: null,
     signingIn: null,
   }),
   update: {
@@ -1097,37 +777,11 @@ export const ConversationPage = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
-    UpdatedKey: ($, { ask, text }) => $.evolve({ keys: (keys) => ({ ...keys, [ask]: text }) }),
-    // Sent with a command once the server keeps asks.
-    RequestedGiveKey: ($, { ask }) =>
-      ($.model.keys[ask] ?? "").trim() === "" || $.model.giving !== null
-        ? $.model
-        : $.evolve({ giving: ask }),
-    RequestedNotNow: ($) => $.model,
-    RequestedOpenChoice: ($, { ask }) => $.evolve({ choosing: ask }),
-    RequestedCloseChoice: ($) => $.evolve({ choosing: null }),
-    // Picking another plan while signing in starts again with that one.
-    PickedChoice: ($, { ask, value }) =>
-      $.evolve({
-        choices: (choices) => ({ ...choices, [ask]: value }),
-        choosing: null,
-        signingIn: (signingIn) =>
-          signingIn?.ask === ask && signingIn.provider !== value
-            ? {
-                ...signingIn,
-                provider: value === "claude" ? "claude" : "chatgpt",
-                url: null,
-                answer: "",
-                failed: false,
-              }
-            : signingIn,
-      }),
     RequestedSignIn: ($, { ask }) =>
       $.evolve({
         notice: null,
         signingIn: {
           ask,
-          provider: $.model.choices[ask] === "claude" ? "claude" : "chatgpt",
           url: null,
           answer: "",
           finishing: false,
@@ -1167,10 +821,7 @@ export const ConversationPage = Html.component({
     SignedIn: ($) => $.evolve({ signingIn: null }),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
   },
-  view: (
-    h,
-    { open, draft, notice, sent, atLatest, keys, giving, choices, choosing, signingIn },
-  ) => {
+  view: (h, { open, draft, notice, sent, atLatest, signingIn }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -1187,11 +838,7 @@ export const ConversationPage = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
-    const asks = loaded
-      ? thread.value.asks.map((ask) =>
-          AskCard(h, ask, keys, giving, { choices, choosing, touch: h.props.touch }, signingIn),
-        )
-      : [];
+    const asks = loaded ? thread.value.asks.map((ask) => ModelAsk(h, ask, signingIn)) : [];
     const needsModel = loaded && thread.value.asks.some((ask) => ask.connection === "model");
 
     return h.div
@@ -1248,7 +895,7 @@ export const ConversationPage = Html.component({
               ),
             ),
         ),
-        Composer(h, draft, !h.props.touch, notice, atLatest, working && draft.trim() === ""),
+        Composer(h, draft, h.props.enterSends, notice, atLatest, working && draft.trim() === ""),
       );
   },
 });

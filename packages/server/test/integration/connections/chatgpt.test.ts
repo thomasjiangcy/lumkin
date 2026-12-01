@@ -232,7 +232,7 @@ const finishedTurns = (count: number) =>
 it.live("asks for a model until signed in, and answers what was sent meanwhile", () =>
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      expect(yield* asks).toEqual({ asks: [{ id: 1, connection: "model", rejected: false }] });
+      expect(yield* asks).toEqual({ asks: [{ id: 1, connection: "model" }] });
 
       yield* send;
 

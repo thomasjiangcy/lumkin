@@ -72,10 +72,6 @@ export const ToolFinished = Schema.Struct({
 /** What a tool that was running when its turn was stopped gives back. */
 export const stoppedResult = "Stopped before it finished.";
 
-/** What a tool gives back when it needs a key the owner hasn't given Lumkin. It isn't run. */
-export const needsKeyResult =
-  "This needs a key the owner hasn't given Lumkin yet. They've been asked for it, so stop here.";
-
 export const TurnFinished = Schema.Struct({
   reason: Schema.Literals(["done", "failed", "stopped"]),
 });

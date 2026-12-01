@@ -184,14 +184,10 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
-/**
- * Something Lumkin is waiting on the owner for: a model to think with, or a key a tool needs.
- * `rejected` once a key given for it was turned down.
- */
+/** Something Lumkin is waiting on the owner for: for now, only a model to think with. */
 export const Ask = Schema.Struct({
   id: Schema.Int,
-  connection: Schema.Literals(["model", "search"]),
-  rejected: Schema.Boolean,
+  connection: Schema.Literal("model"),
 });
 
 /** Signing in to what Lumkin uses, such as a model provider. */

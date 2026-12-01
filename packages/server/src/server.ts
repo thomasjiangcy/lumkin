@@ -173,7 +173,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     return handlers
       .handle("asks", () =>
         Effect.map(model.connected, (connected) => ({
-          asks: connected ? [] : [{ id: 1, connection: "model" as const, rejected: false }],
+          asks: connected ? [] : [{ id: 1, connection: "model" as const }],
         })),
       )
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))

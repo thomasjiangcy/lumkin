@@ -2,11 +2,7 @@ import { DateTime, Predicate } from "effect";
 
 import type { Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
-import {
-  needsKeyResult,
-  stoppedResult,
-  type PlainEvent as PlainEventSchema,
-} from "@lumkin/api/events.ts";
+import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -33,9 +29,8 @@ export type Item =
       readonly kind: "tool";
       readonly key: string;
       readonly words: ToolWords;
-      // Asked for, then running, then done or stopped partway, or not run until the owner gives a
-      // key. Only a done tool has output.
-      readonly state: "asked" | "running" | "done" | "stopped" | "needs-key";
+      // Asked for, then running, then done or stopped partway. Only a done tool has output.
+      readonly state: "asked" | "running" | "done" | "stopped";
       readonly output: string;
       readonly failed: boolean;
     }
@@ -65,8 +60,6 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Reading", did: "Read", code: arg("path") };
     case "write_file":
       return { doing: "Writing", did: "Wrote", code: arg("path") };
-    case "web_search":
-      return { doing: "Searching the web for", did: "Searched the web for", code: arg("query") };
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "read_output":
@@ -156,9 +149,7 @@ export const project = (
 
           return event.data.isError && output === stoppedResult
             ? { ...tool, state: "stopped" }
-            : event.data.isError && output === needsKeyResult
-              ? { ...tool, state: "needs-key" }
-              : { ...tool, state: "done", output, failed: event.data.isError };
+            : { ...tool, state: "done", output, failed: event.data.isError };
         });
         break;
       case "turn-finished":
@@ -176,17 +167,13 @@ export const project = (
     you(message.id, message.content, message.createdAt);
   }
 
-  // A tool waiting for a key isn't shown: the card asking for it says so, and the tool is used
-  // again once there is one.
-  const shown = items.filter((item) => !(item.kind === "tool" && item.state === "needs-key"));
-
   // A running tool already says that Lumkin is working.
-  const last = shown.at(-1);
+  const last = items.at(-1);
   if (working && !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))) {
-    shown.push({ kind: "pending", key: "pending" });
+    items.push({ kind: "pending", key: "pending" });
   }
 
-  return { items: shown, working };
+  return { items, working };
 };
 
 /** A message and what came of it: from the message, or the day line before it, to the next. */

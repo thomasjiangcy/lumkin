@@ -16,7 +16,7 @@ import {
   StopTurn,
 } from "./conversation-page.ts";
 
-const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", touch: false };
+const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const asked = {
   type: "input" as const,
@@ -133,7 +133,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
 
 it.live("starts a new line with Enter on a phone, and sends with the button", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, { ...props, touch: true });
+    const scene = yield* HtmlScene.make(ConversationPage, { ...props, enterSends: false });
 
     scene
       .loaded("thread", empty)
@@ -278,7 +278,7 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, asks: [{ id: 1, connection: "model", rejected: false }] })
+      .loaded("thread", { ...empty, asks: [{ id: 1, connection: "model" }] })
       .expectMount(FollowLatest({ room: null }))
       .click(signIn)
       .expectExact(StartSignIn.make())

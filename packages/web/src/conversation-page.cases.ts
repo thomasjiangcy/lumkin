@@ -1,11 +1,7 @@
 import { Case } from "@effect/ui/testing";
 import { Stream, type Schema } from "effect";
 
-import {
-  needsKeyResult,
-  stoppedResult,
-  type PlainEvent as PlainEventSchema,
-} from "@lumkin/api/events.ts";
+import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ConversationPage, ReadMain } from "./conversation-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -22,7 +18,7 @@ type Tool = readonly [name: string, args: Schema.Json, output: string];
 const timeZone = "Asia/Tokyo";
 const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
-const props = { now: today + (8 * 60 + 15) * minute, timeZone, touch: false };
+const props = { now: today + (8 * 60 + 15) * minute, timeZone, enterSends: true };
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
@@ -165,7 +161,7 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-type Ask = { id: number; connection: "model" | "search"; rejected: boolean };
+type Ask = { id: number; connection: "model" };
 
 const showing = (
   events: ReadonlyArray<Unnumbered>,
@@ -182,37 +178,16 @@ const model = (changes: Partial<Model>): Model => ({
   count: 0,
   atLatest: true,
   stopping: false,
-  keys: {},
-  giving: null,
-  choices: {},
-  choosing: null,
   signingIn: null,
   ...changes,
 });
 
-const searching: Tool = ["web_search", { query: "ryokan with onsen near Naka-Karuizawa" }, ""];
-
-// Lumkin tried to search the web without a key, so it asked for one and stopped.
-const needsKey = [
-  ...history,
-  input(99, "Find a ryokan with an onsen near Naka-Karuizawa for the 12th to the 14th", asked),
-  responded([call("call-search", searching)], asked + 1500),
-  {
-    type: "tool-finished",
-    data: { toolCallId: "call-search", content: text(needsKeyResult), isError: true },
-    createdAt: asked + 1600,
-  },
-  finished("done", asked + 1600),
-] satisfies Array<Unnumbered>;
-
-const modelAsk: Ask = { id: 1, connection: "model", rejected: false };
-const keyAsk: Ask = { id: 2, connection: "search", rejected: false };
+const modelAsk: Ask = { id: 1, connection: "model" };
 
 const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
 const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
 const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
   ask: 1,
-  provider: "chatgpt",
   url: link,
   answer: "",
   finishing: false,
@@ -225,7 +200,6 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
   // Before a model is connected: the first card, and a message sent meanwhile waits.
   "needs-model": { props, layer: showing([], true, [modelAsk]) },
-  "needs-key": { props, layer: showing(needsKey, true, [keyAsk]) },
   "signing-in-link-coming": {
     props,
     model: model({ signingIn: signingIn({ url: null }) }),
@@ -237,7 +211,7 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     layer: showing([], true, [modelAsk]),
   },
   "signing-in-pasted": {
-    props: { ...props, touch: true },
+    props: { ...props, enterSends: false },
     model: model({ signingIn: signingIn({ answer: pasted }) }),
     layer: showing([], true, [modelAsk]),
   },
@@ -251,38 +225,6 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     model: model({ signingIn: signingIn({ url: link, failed: true }) }),
     layer: showing([], true, [modelAsk]),
   },
-  "needs-key-typed": {
-    props,
-    model: model({ keys: { 2: "sk-or-v1-8f2c0a" } }),
-    layer: showing(needsKey, true, [keyAsk]),
-  },
-  "needs-key-giving": {
-    props,
-    model: model({ keys: { 2: "sk-or-v1-8f2c0a" }, giving: 2 }),
-    layer: showing(needsKey, true, [keyAsk]),
-  },
-  "needs-model-choosing": {
-    props,
-    model: model({ choosing: 1 }),
-    layer: showing([], true, [modelAsk]),
-  },
-  // On a phone, the list is a sheet from the bottom.
-  "needs-model-sheet": {
-    props: { ...props, touch: true },
-    model: model({ choosing: 1 }),
-    layer: showing([], true, [modelAsk]),
-  },
-  "needs-key-sheet": {
-    props: { ...props, touch: true },
-    model: model({ choosing: 2 }),
-    layer: showing(needsKey, true, [keyAsk]),
-  },
-  "needs-key-vercel": {
-    props,
-    model: model({ choices: { 2: "vercel" } }),
-    layer: showing(needsKey, true, [keyAsk]),
-  },
-  "key-rejected": { props, layer: showing(needsKey, true, [{ ...keyAsk, rejected: true }]) },
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
