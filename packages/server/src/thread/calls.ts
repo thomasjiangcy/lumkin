@@ -75,6 +75,29 @@ export const callsToRun = (
   return [];
 };
 
+/** The calls in the latest reply that started and haven't finished. */
+export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<string> => {
+  const finished = new Set<string>();
+  const unfinished: Array<string> = [];
+
+  for (const event of events.toReversed()) {
+    switch (event.type) {
+      case "tool-finished":
+        finished.add(event.data.toolCallId);
+        break;
+      case "tool-started":
+        if (!finished.has(event.data.toolCallId)) {
+          unfinished.unshift(event.data.toolCallId);
+        }
+        break;
+      default:
+        return unfinished;
+    }
+  }
+
+  return unfinished;
+};
+
 const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 

@@ -7,6 +7,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
+import { toWorkers } from "#thread/stops.ts";
 import { Database } from "#database/database.ts";
 import { FileStore } from "#files/store.ts";
 import { Files } from "#files/local.ts";
@@ -20,7 +21,12 @@ const TestServer = SignedInAsOwner.pipe(
     Server.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
-        Layer.mergeAll(inNewDataDirectory(Layer.merge(Database, Files)), inProcess, toListeners),
+        Layer.mergeAll(
+          inNewDataDirectory(Layer.merge(Database, Files)),
+          inProcess,
+          toListeners,
+          toWorkers,
+        ),
       ),
       Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
     ),
