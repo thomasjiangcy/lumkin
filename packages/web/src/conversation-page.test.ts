@@ -109,10 +109,17 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toBeDisabled()
       .type(box, "  Book the train  ")
       .keydown(box, "Enter")
-      .expectExact(SendMessage.make({ text: "Book the train" }))
+      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train" }))
       .expect(box)
       .toHaveValue("")
-      .resolve(SendMessage, ConversationPageMessage.FailedSendMessage({ text: "Book the train" }))
+      .expect(Locator.text("Book the train"))
+      .toHaveCount(1)
+      .resolve(
+        SendMessage,
+        ConversationPageMessage.FailedSendMessage({ key: "sent-1", text: "Book the train" }),
+      )
+      .expect(Locator.text("Book the train"))
+      .toBeAbsent()
       .expect(box)
       .toHaveValue("Book the train")
       .expect(HtmlLocator.role("alert"))
@@ -133,14 +140,23 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
       .expect(box)
       .toHaveValue("Book the train")
       .click(send)
-      .expectExact(SendMessage.make({ text: "Book the train" }))
-      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage({ queueId: 1 }));
+      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train" }))
+      .resolve(
+        SendMessage,
+        ConversationPageMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: 1,
+          time: props.now,
+        }),
+      );
   }),
 );
 
 const jump = HtmlLocator.role("button", { name: "Jump to latest" });
 
-it.live("gives a message sent here room below it, and jumps back to the latest", () =>
+const said = Locator.text("What's in my notes?");
+
+it.live("shows a message at the top as it's sent, once, and jumps back to the latest", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
     const sent = {
@@ -154,10 +170,25 @@ it.live("gives a message sent here room below it, and jumps back to the latest",
       .expectMount(FollowLatest({ room: null }))
       .type(box, "What's in my notes?")
       .click(send)
-      .expectExact(SendMessage.make({ text: "What's in my notes?" }))
-      .resolve(SendMessage, ConversationPageMessage.SucceededSendMessage({ queueId: 1 }))
+      .expectExact(SendMessage.make({ key: "sent-1", text: "What's in my notes?" }))
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
+      .expect(said)
+      .toHaveCount(1)
+      // The thread may have it before the server's answer is back.
       .loaded("thread", sent)
-      .expectMount(FollowLatest({ room: "exchange-day-1796050800000" }))
+      .expect(said)
+      .toHaveCount(1)
+      .resolve(
+        SendMessage,
+        ConversationPageMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: 1,
+          time: props.now,
+        }),
+      )
+      .expect(said)
+      .toHaveCount(1)
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
       .expect(jump)
       .toHaveCount(0)
       .mounted(FollowLatest, false)

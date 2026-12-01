@@ -17,7 +17,13 @@ export interface ToolWords {
 /** One thing on the page. Its key stays the same as more events arrive, so nothing shown moves. */
 export type Item =
   | { readonly kind: "day"; readonly key: string; readonly day: number }
-  | { readonly kind: "you"; readonly key: string; readonly text: string; readonly time: number }
+  // A message sent from this page has no time until the thread has it.
+  | {
+      readonly kind: "you";
+      readonly key: string;
+      readonly text: string;
+      readonly time: number | null;
+    }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
   | {
       readonly kind: "tool";
@@ -175,8 +181,8 @@ export interface Exchange {
 }
 
 /**
- * The items, in exchanges. Messages sent one after another share one. An exchange's key is its
- * first item's, so it stays the same as the exchange grows.
+ * The items, in exchanges. Messages sent one after another share one. An exchange is keyed by its
+ * first message, so it stays the same as it grows, and when a day line comes in ahead of it.
  */
 export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> => {
   const all: Array<Exchange> = [];
@@ -190,11 +196,69 @@ export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> =
       (item.kind === "you" && before !== "day" && before !== "you");
 
     if (starts) {
+      const first = item.kind === "day" ? (items[index + 1] ?? item) : item;
       current = [];
-      all.push({ key: `exchange-${item.key}`, items: current });
+      all.push({ key: `exchange-${first.key}`, items: current });
     }
     current.push(item);
   });
 
   return all;
+};
+
+/** A message sent from this page. It has its place in the queue once the server has it. */
+export interface Sent {
+  readonly key: string;
+  readonly text: string;
+  readonly queueId: number | null;
+  // When the server received it.
+  readonly time: number | null;
+}
+
+/**
+ * The items, with each message sent from this page shown at once and under its own key, which it
+ * keeps once the thread has it, so it doesn't move or arrive twice. Before its place in the queue
+ * is known, the thread's copy is the message with the same text that no other has claimed.
+ */
+export const withSent = (
+  items: ReadonlyArray<Item>,
+  sent: ReadonlyArray<Sent>,
+  now: number,
+  timeZone: string,
+): ReadonlyArray<Item> => {
+  const unclaimed = new Set(sent);
+  const claim = (item: Item): Item => {
+    if (item.kind !== "you") {
+      return item;
+    }
+    const mine =
+      sent.find((each) => unclaimed.has(each) && `you-${each.queueId}` === item.key) ??
+      sent.find((each) => unclaimed.has(each) && each.queueId === null && each.text === item.text);
+    if (mine === undefined) {
+      return item;
+    }
+    unclaimed.delete(mine);
+    return { ...item, key: mine.key };
+  };
+  const shown = items.map(claim);
+  // Under a day line when it starts a new day, as the thread will have it. Until the server says
+  // when it got the message, that's taken to be now.
+  let day = shown.findLast((item) => item.kind === "day")?.day;
+  const waiting = [...unclaimed].flatMap((each): Array<Item> => {
+    const on = dayOf(each.time ?? now, timeZone);
+    const you: Item = { kind: "you", key: each.key, text: each.text, time: each.time };
+    if (on === day) {
+      return [you];
+    }
+    day = on;
+    return [{ kind: "day", key: `day-${on}`, day: on }, you];
+  });
+  // Ahead of Lumkin's light, where the thread puts a message that waits.
+  const working = shown.at(-1)?.kind === "pending" ? 1 : 0;
+
+  return [
+    ...shown.slice(0, shown.length - working),
+    ...waiting,
+    ...shown.slice(shown.length - working),
+  ];
 };
