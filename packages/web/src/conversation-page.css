@@ -389,6 +389,25 @@
     margin-top: 0.25rem;
   }
 
+  /* Where the buttons were, the size of one, once it worked. */
+  .connected {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.5rem;
+    padding-inline: 0.75rem 0.25rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    animation: arrive 260ms var(--ease) both;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--warm);
+    }
+  }
+
   /* A sign-in's two steps, numbered quietly in the margin. */
   .steps {
     display: flex;
@@ -654,6 +673,20 @@
       color: var(--ink-2);
       font-size: 1.0625rem;
     }
+
+    /* Once the model is connected, the introduction fades, and the greeting comes in its place. */
+    &.leaves > * {
+      opacity: 0;
+      transition: opacity 220ms var(--ease);
+    }
+
+    &.arrives > * {
+      animation: arrive 360ms var(--ease) 200ms both;
+    }
+
+    &.arrives > p {
+      animation-delay: 260ms;
+    }
   }
 
   @media (max-width: 600px) {
@@ -705,6 +738,12 @@
   }
   50% {
     opacity: 1;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
   }
 }
 
