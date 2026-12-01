@@ -1,24 +1,28 @@
 import { Command, Component, Mount, Query, UiSchema } from "@effect/ui";
+import { Drawer, Select } from "@effect/ui-kit";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
-import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { LumkinApi, Waiting } from "@lumkin/api";
+import { Ask, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
+import { logos } from "./logos.ts";
 
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
+  asks: Schema.Array(Ask),
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
 });
 
 /**
- * The main thread, kept up to date: its events, and the messages still waiting. It reads the
- * thread each time `/updates` says to, taking only the events after the last it has.
+ * The main thread, kept up to date: its events, the messages still waiting, and what Lumkin asks
+ * the owner for. It reads them each time `/updates` says to, taking only the events after the last
+ * it has. Asks are read with the thread, since a failed turn can mean a sign-in has lapsed.
  */
 export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
   success: Thread,
@@ -29,27 +33,27 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
 
       return () =>
         Stream.suspend(() => {
-          let thread: typeof Thread.Type = { events: [], waiting: [], connected: false };
+          let thread: typeof Thread.Type = { events: [], waiting: [], asks: [], connected: false };
           let read = false;
 
           const readNew = Effect.suspend(() =>
-            lumkin.threads.read({
-              params: { id: "main" },
-              query: { after: thread.events.at(-1)?.id ?? 0 },
-            }),
+            Effect.all([
+              lumkin.threads.read({
+                params: { id: "main" },
+                query: { after: thread.events.at(-1)?.id ?? 0 },
+              }),
+              lumkin.connections.asks(),
+            ]),
           ).pipe(
-            Effect.map(({ events, waiting }) => {
+            Effect.map(([{ events, waiting }, { asks }]) => {
               read = true;
-              thread = { events: [...thread.events, ...events], waiting, connected: true };
+              thread = { events: [...thread.events, ...events], waiting, asks, connected: true };
               return thread;
             }),
           );
 
           // Only the main thread can change for now, so any thread that changed is read as main.
           const listening = Stream.unwrap(lumkin.updates.listen()).pipe(
-            Stream.filter(
-              (update) => update.type === "listening" || update.type === "thread-changed",
-            ),
             Stream.mapEffect(() => readNew),
           );
 
@@ -88,6 +92,20 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
+  UpdatedKey: { ask: Schema.Int, text: Schema.String },
+  RequestedGiveKey: { ask: Schema.Int },
+  RequestedNotNow: { ask: Schema.Int },
+  RequestedOpenChoice: { ask: Schema.Int },
+  RequestedCloseChoice: {},
+  PickedChoice: { ask: Schema.Int, value: Schema.String },
+  RequestedSignIn: { ask: Schema.Int },
+  GotSignInLink: { url: Schema.String },
+  UpdatedSignInAnswer: { text: Schema.String },
+  RequestedFinishSignIn: {},
+  FailedSignIn: {},
+  FailedSignInLink: {},
+  SignedIn: {},
+  RequestedCancelSignIn: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -142,6 +160,45 @@ export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn
           Effect.match({
             onSuccess: () => ConversationPageMessage.FinishedStop({ stopped: true }),
             onFailure: () => ConversationPageMessage.FinishedStop({ stopped: false }),
+          }),
+        );
+    }),
+  );
+}
+
+/** Asks the server where the owner signs in to ChatGPT. Each link works once. */
+export class StartSignIn extends Command.Service<StartSignIn>()("conversation/StartSignIn", {
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.signInToChatGpt().pipe(
+          Effect.match({
+            onSuccess: ({ url }) => ConversationPageMessage.GotSignInLink({ url }),
+            onFailure: () => ConversationPageMessage.FailedSignInLink(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Finishes signing in to ChatGPT, with the address the owner's browser ended up on. */
+export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/FinishSignIn", {
+  args: { address: Schema.String },
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ address }) =>
+        lumkin.connections.finishChatGpt({ payload: { address: Redacted.make(address) } }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.SignedIn(),
+            onFailure: () => ConversationPageMessage.FailedSignIn(),
           }),
         );
     }),
@@ -409,6 +466,437 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   }
 };
 
+type AskOf = typeof Ask.Type;
+
+/** Who can give Lumkin each thing it asks for, first the one picked unless the owner picks another. */
+const providers = {
+  // Claude joins once Lumkin can sign in to it.
+  model: [{ value: "chatgpt", label: "ChatGPT", logo: "openai" }],
+  search: [
+    { value: "openrouter", label: "OpenRouter", logo: "openrouter" },
+    { value: "vercel", label: "Vercel AI Gateway", logo: "vercel" },
+  ],
+} as const satisfies Record<
+  AskOf["connection"],
+  ReadonlyArray<{ value: string; label: string; logo: keyof typeof logos }>
+>;
+
+type Provider = (typeof providers)[AskOf["connection"]][number];
+
+/**
+ * How signing in with each plan goes. Lumkin may run on another machine, where the plan's sign-in
+ * can't hand back to it by itself, so the owner brings back what it ends on.
+ */
+const signInWords = {
+  chatgpt: {
+    open: "Sign in to ChatGPT",
+    answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
+    placeholder: "http://127.0.0.1:1455/auth/callback?…",
+  },
+  claude: {
+    open: "Sign in to Claude",
+    answer: "Claude shows a code once you've signed in. Copy it, and paste it here.",
+    placeholder: "Paste the code",
+  },
+} as const satisfies Record<SigningIn["provider"], unknown>;
+
+/** A sign-in under way: the plan, the link once the server has made it, and what's pasted back. */
+interface SigningIn {
+  readonly ask: number;
+  readonly provider: "chatgpt" | "claude";
+  readonly url: string | null;
+  readonly answer: string;
+  readonly finishing: boolean;
+  readonly failed: boolean;
+}
+
+/** What the owner is asked for each key, in plain words. */
+const keyWords = {
+  search: "Give Lumkin a key to search the web",
+} as const;
+
+const Logo = (h: H, logo: keyof typeof logos) =>
+  h.svg
+    .class("logo")
+    .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
+    .children(
+      logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
+    );
+
+const Check = (h: H) =>
+  h.svg
+    .class("check")
+    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M2.5 6.5 5 9l4.5-6",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.5",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+const ChoiceFace = (h: H, picked: Provider) => [
+  Logo(h, picked.logo),
+  h.span.class("choice-name").children(picked.label),
+  h.span.class("choice-icon").children(Chevron(h)),
+];
+
+/** On a touch screen: a sheet from the bottom, which a swipe down puts away. */
+const ChoiceSheet = (
+  h: H,
+  ask: number,
+  title: string,
+  options: ReadonlyArray<Provider>,
+  picked: Provider,
+  open: boolean,
+  disabled: boolean,
+) =>
+  Drawer(h, {
+    key: `choice-${ask}`,
+    props: { open, modal: true, swipeDirection: "down" },
+    onEmit: {
+      RequestedOpen: () => ConversationPageMessage.RequestedOpenChoice({ ask }),
+      RequestedClose: () => ConversationPageMessage.RequestedCloseChoice(),
+      Settled: () => undefined,
+      Snapped: () => undefined,
+    },
+    view: (drawer) =>
+      h.div.class("chooser").children(
+        drawer
+          .trigger(h.button)
+          .class("button", "choice")
+          .disabled(disabled)
+          .children(ChoiceFace(h, picked)),
+        drawer
+          .portal(h.dialog)
+          ?.class("sheet-portal")
+          .children(
+            drawer.backdrop(h.div)?.class("sheet-backdrop"),
+            drawer
+              .viewport(h.div)
+              .class("sheet-viewport")
+              .children(
+                drawer
+                  .popup(h.div)
+                  .class("sheet")
+                  .children(
+                    h.div.class("sheet-handle").attr("aria-hidden", "true"),
+                    drawer.title(h.h2).class("sheet-title").children(title),
+                    options.map((option) =>
+                      h.button
+                        .key(option.value)
+                        .class("sheet-option")
+                        .attrs({
+                          type: "button",
+                          "aria-pressed": String(option.value === picked.value),
+                        })
+                        .on(
+                          "click",
+                          ConversationPageMessage.PickedChoice({ ask, value: option.value }),
+                        )
+                        .children(
+                          Logo(h, option.logo),
+                          h.span.class("choice-name").children(option.label),
+                          option.value === picked.value && Check(h),
+                        ),
+                    ),
+                  ),
+              ),
+          ),
+      ),
+  });
+
+/** With a mouse or a keyboard: a list that opens under the button. */
+const ChoiceList = (
+  h: H,
+  ask: number,
+  options: ReadonlyArray<Provider>,
+  picked: Provider,
+  open: boolean,
+  disabled: boolean,
+) =>
+  Select(h, {
+    props: {
+      open,
+      value: picked.value,
+      items: options.map(({ value, label }) => ({ value, label })),
+      alignItemWithTrigger: false,
+      sideOffset: 6,
+      disabled,
+    },
+    onEmit: {
+      RequestedOpen: () => ConversationPageMessage.RequestedOpenChoice({ ask }),
+      RequestedClose: () => ConversationPageMessage.RequestedCloseChoice(),
+      Picked: ({ value }) => ConversationPageMessage.PickedChoice({ ask, value: String(value) }),
+      Settled: () => undefined,
+    },
+    view: (select) =>
+      h.div.class("chooser").children(
+        select
+          .trigger(h.button)
+          .class("button", "choice")
+          .children(
+            Logo(h, picked.logo),
+            select.value(h.span).class("choice-name"),
+            select.icon(h.span).class("choice-icon").children(Chevron(h)),
+          ),
+        select
+          .positioner(h.div)
+          .class("choice-positioner")
+          .children(
+            select
+              .popup(h.div)
+              .class("choice-popup")
+              .children(
+                options.map((option) =>
+                  select
+                    .item({ element: h.div, value: option.value })
+                    .class("choice-item")
+                    .children(
+                      Logo(h, option.logo),
+                      select.itemText(h.div).class("choice-name").children(option.label),
+                      select
+                        .itemIndicator({ element: h.span, value: option.value })
+                        ?.class("choice-check")
+                        .children(Check(h)),
+                    ),
+                ),
+              ),
+          ),
+      ),
+  });
+
+/** Picks who gives Lumkin what it asked for, each shown with its mark. */
+const Chooser = (
+  h: H,
+  touch: boolean,
+  ask: number,
+  title: string,
+  options: ReadonlyArray<Provider>,
+  picked: Provider,
+  open: boolean,
+  disabled: boolean,
+) =>
+  // With nothing else to pick, it only says who.
+  options.length === 1
+    ? h.div
+        .class("chooser")
+        .children(
+          h.div
+            .class("choice", "only")
+            .children(Logo(h, picked.logo), h.span.class("choice-name").children(picked.label)),
+        )
+    : touch
+      ? ChoiceSheet(h, ask, title, options, picked, open, disabled)
+      : ChoiceList(h, ask, options, picked, open, disabled);
+
+interface Choosing {
+  readonly choices: Readonly<Record<string, string>>;
+  readonly choosing: number | null;
+  readonly touch: boolean;
+}
+
+const pickedFor = (ask: AskOf, { choices }: Choosing): Provider => {
+  const options: ReadonlyArray<Provider> = providers[ask.connection];
+
+  return options.find(({ value }) => value === choices[ask.id]) ?? options[0]!;
+};
+
+/**
+ * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
+ * Once signing in, the plan stays shown and can still be changed, with the steps under it.
+ */
+const ModelAsk = (h: H, ask: AskOf, choosing: Choosing, signingIn: SigningIn | null) => {
+  const title = `ask-${ask.id}-title`;
+  const steps = signingIn?.ask === ask.id ? signingIn : null;
+  const chooser = Chooser(
+    h,
+    choosing.touch,
+    ask.id,
+    "Sign in with",
+    providers.model,
+    pickedFor(ask, choosing),
+    choosing.choosing === ask.id,
+    steps?.finishing ?? false,
+  );
+
+  return h.form
+    .key(`ask-${ask.id}`)
+    .class("ask", "paper", steps?.failed && "rejected")
+    .attrs({ "aria-labelledby": title })
+    .on(
+      "submit",
+      steps === null
+        ? ConversationPageMessage.RequestedSignIn({ ask: ask.id })
+        : ConversationPageMessage.RequestedFinishSignIn(),
+    )
+    .children(
+      h.p.class("ask-title").attr("id", title).children("Sign in with a plan you already have"),
+      steps === null
+        ? h.div
+            .class("ask-row")
+            .children(
+              chooser,
+              h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
+            )
+        : [h.div.class("ask-row").children(chooser), ...SignInSteps(h, steps)],
+    );
+};
+
+/** The plan's page opens in a new tab, and what it ends on comes back here. */
+const SignInSteps = (h: H, signingIn: SigningIn) => {
+  const words = signInWords[signingIn.provider];
+  const ready = signingIn.url !== null && !signingIn.finishing;
+
+  return [
+    signingIn.failed &&
+      h.p
+        .class("ask-flag")
+        .attr("role", "alert")
+        .children(`That didn't work. ${words.open} again, and paste what it ends on.`),
+    h.ol.class("steps").children(
+      h.li.children(
+        signingIn.url === null
+          ? h.span.class("button", "ask-open", "waiting").children("Getting a link…")
+          : h.a
+              .class("button", "ask-open")
+              .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
+              .children(words.open, External(h)),
+      ),
+      h.li.children(
+        h.p.class("ask-note").children(words.answer),
+        h.input
+          .class("ask-key")
+          .attrs({
+            type: "text",
+            placeholder: words.placeholder,
+            "aria-label": words.placeholder,
+            autocomplete: "off",
+            autocapitalize: "off",
+            spellcheck: "false",
+          })
+          .value(signingIn.answer)
+          .disabled(!ready)
+          .on("input", ({ value }) => ConversationPageMessage.UpdatedSignInAnswer({ text: value })),
+      ),
+    ),
+    h.div.class("ask-actions").children(
+      h.button
+        .class("button", "quiet")
+        .attr("type", "button")
+        .disabled(signingIn.finishing)
+        .on("click", ConversationPageMessage.RequestedCancelSignIn())
+        .children("Back"),
+      h.button
+        .class("button", "primary")
+        .attr("type", "submit")
+        .disabled(!ready || signingIn.answer.trim() === "")
+        .children(signingIn.finishing ? "Signing in…" : "Finish"),
+    ),
+  ];
+};
+
+/** An arrow out of the box, for a link that opens in a new tab. */
+const External = (h: H) =>
+  h.svg
+    .class("external")
+    .attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M6 4h6v6M12 4l-7.5 7.5",
+        stroke: "currentColor",
+        "stroke-width": "1.5",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+/** Asks for a key a tool needs. What's typed goes to the server, never to the model. */
+const KeyAsk = (
+  h: H,
+  ask: AskOf & { readonly connection: keyof typeof keyWords },
+  key: string,
+  giving: boolean,
+  choosing: Choosing,
+) => {
+  const title = `ask-${ask.id}-title`;
+  const picked = pickedFor(ask, choosing);
+  const placeholder = `Paste your ${picked.label} key`;
+
+  return h.form
+    .key(`ask-${ask.id}`)
+    .class("ask", "paper", ask.rejected && "rejected")
+    .attrs({ "aria-labelledby": title })
+    .on("submit", ConversationPageMessage.RequestedGiveKey({ ask: ask.id }))
+    .children(
+      h.p.class("ask-title").attr("id", title).children(keyWords[ask.connection]),
+      ask.rejected &&
+        h.p
+          .class("ask-flag")
+          .attr("role", "alert")
+          .children("The key you gave didn't work. Try another."),
+      Chooser(
+        h,
+        choosing.touch,
+        ask.id,
+        "Get the key from",
+        providers[ask.connection],
+        picked,
+        choosing.choosing === ask.id,
+        giving,
+      ),
+      h.input
+        .class("ask-key")
+        .attrs({
+          type: "password",
+          placeholder,
+          "aria-label": placeholder,
+          autocomplete: "off",
+          spellcheck: "false",
+        })
+        .value(key)
+        .disabled(giving)
+        .on("input", ({ value }) =>
+          ConversationPageMessage.UpdatedKey({ ask: ask.id, text: value }),
+        ),
+      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+      h.div.class("ask-actions").children(
+        h.button
+          .class("button", "quiet")
+          .attr("type", "button")
+          .disabled(giving)
+          .on("click", ConversationPageMessage.RequestedNotNow({ ask: ask.id }))
+          .children("Not now"),
+        h.button
+          .class("button", "primary")
+          .attr("type", "submit")
+          .disabled(giving || key.trim() === "")
+          .children(giving ? "Giving…" : "Give key"),
+      ),
+    );
+};
+
+const AskCard = (
+  h: H,
+  ask: AskOf,
+  keys: Readonly<Record<string, string>>,
+  giving: number | null,
+  choosing: Choosing,
+  signingIn: SigningIn | null,
+) =>
+  ask.connection === "model"
+    ? ModelAsk(h, ask, choosing, signingIn)
+    : KeyAsk(
+        h,
+        { ...ask, connection: ask.connection },
+        keys[ask.id] ?? "",
+        giving === ask.id,
+        choosing,
+      );
+
 const Arrow = (h: H, d: string) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
@@ -497,8 +985,9 @@ export const ConversationPage = Html.component({
     // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
-    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
-    enterSends: Schema.Boolean,
+    // A touch screen, as on a phone: Enter starts a new line rather than sending, since its
+    // keyboard has no other key for one, and lists open as sheets from the bottom.
+    touch: Schema.Boolean,
   }),
   model: Schema.Struct({
     // The tool lines opened to show what each tool gave back.
@@ -521,6 +1010,24 @@ export const ConversationPage = Html.component({
     atLatest: Schema.Boolean,
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
+    // What's typed in each ask for a key, by the ask's id.
+    keys: Schema.Record(Schema.String, Schema.String),
+    // The ask whose key is on its way to the server.
+    giving: Schema.NullOr(Schema.Int),
+    // Who the owner picked to give what each ask is for, by the ask's id, and whose list is open.
+    choices: Schema.Record(Schema.String, Schema.String),
+    choosing: Schema.NullOr(Schema.Int),
+    // Signing in with a plan, for the model ask, if under way.
+    signingIn: Schema.NullOr(
+      Schema.Struct({
+        ask: Schema.Int,
+        provider: Schema.Literals(["chatgpt", "claude"]),
+        url: Schema.NullOr(Schema.String),
+        answer: Schema.String,
+        finishing: Schema.Boolean,
+        failed: Schema.Boolean,
+      }),
+    ),
   }),
   message: ConversationPageMessage,
   queries: {
@@ -535,6 +1042,11 @@ export const ConversationPage = Html.component({
     count: 0,
     atLatest: true,
     stopping: false,
+    keys: {},
+    giving: null,
+    choices: {},
+    choosing: null,
+    signingIn: null,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -585,8 +1097,80 @@ export const ConversationPage = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
+    UpdatedKey: ($, { ask, text }) => $.evolve({ keys: (keys) => ({ ...keys, [ask]: text }) }),
+    // Sent with a command once the server keeps asks.
+    RequestedGiveKey: ($, { ask }) =>
+      ($.model.keys[ask] ?? "").trim() === "" || $.model.giving !== null
+        ? $.model
+        : $.evolve({ giving: ask }),
+    RequestedNotNow: ($) => $.model,
+    RequestedOpenChoice: ($, { ask }) => $.evolve({ choosing: ask }),
+    RequestedCloseChoice: ($) => $.evolve({ choosing: null }),
+    // Picking another plan while signing in starts again with that one.
+    PickedChoice: ($, { ask, value }) =>
+      $.evolve({
+        choices: (choices) => ({ ...choices, [ask]: value }),
+        choosing: null,
+        signingIn: (signingIn) =>
+          signingIn?.ask === ask && signingIn.provider !== value
+            ? {
+                ...signingIn,
+                provider: value === "claude" ? "claude" : "chatgpt",
+                url: null,
+                answer: "",
+                failed: false,
+              }
+            : signingIn,
+      }),
+    RequestedSignIn: ($, { ask }) =>
+      $.evolve({
+        notice: null,
+        signingIn: {
+          ask,
+          provider: $.model.choices[ask] === "claude" ? "claude" : "chatgpt",
+          url: null,
+          answer: "",
+          finishing: false,
+          failed: false,
+        },
+      }).run(StartSignIn.make()),
+    GotSignInLink: ($, { url }) =>
+      $.evolve({ signingIn: (signingIn) => signingIn && { ...signingIn, url } }),
+    UpdatedSignInAnswer: ($, { text }) =>
+      $.evolve({
+        signingIn: (signingIn) => signingIn && { ...signingIn, answer: text, failed: false },
+      }),
+    RequestedFinishSignIn: ($) => {
+      const signingIn = $.model.signingIn;
+
+      return signingIn === null ||
+        signingIn.url === null ||
+        signingIn.finishing ||
+        signingIn.answer.trim() === ""
+        ? $.model
+        : $.evolve({ signingIn: { ...signingIn, finishing: true } }).run(
+            FinishSignIn.make({ address: signingIn.answer }),
+          );
+    },
+    // Each link works once, so a new one is needed.
+    FailedSignIn: ($) =>
+      $.evolve({
+        signingIn: (signingIn) =>
+          signingIn && { ...signingIn, url: null, answer: "", finishing: false, failed: true },
+      }).run(StartSignIn.make()),
+    FailedSignInLink: ($) =>
+      $.evolve({
+        signingIn: null,
+        notice: "That didn't start signing in. Check your connection, and try again.",
+      }),
+    // The card goes once the thread says nothing more is asked.
+    SignedIn: ($) => $.evolve({ signingIn: null }),
+    RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest }) => {
+  view: (
+    h,
+    { open, draft, notice, sent, atLatest, keys, giving, choices, choosing, signingIn },
+  ) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -603,6 +1187,12 @@ export const ConversationPage = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
+    const asks = loaded
+      ? thread.value.asks.map((ask) =>
+          AskCard(h, ask, keys, giving, { choices, choosing, touch: h.props.touch }, signingIn),
+        )
+      : [];
+    const needsModel = loaded && thread.value.asks.some((ask) => ask.connection === "model");
 
     return h.div
       .class(
@@ -639,17 +1229,26 @@ export const ConversationPage = Html.component({
                   .class("hello")
                   .children(
                     h.h1(greeting(clock)),
-                    h.p("I'm Lumkin. Tell me what's on your plate, or ask me anything."),
+                    h.p(
+                      needsModel
+                        ? "I'm Lumkin. First, I need a model to think with."
+                        : "I'm Lumkin. Tell me what's on your plate, or ask me anything.",
+                    ),
                   ),
+              groups.length === 0 && asks,
+              // Asks go in the last exchange, so they show in the room below a message sent here.
               groups.map((group) =>
                 h.div
                   .key(group.key)
                   .class("exchange", group.key === room && "room")
-                  .children(group.items.map((item) => Line(h, item, clock, open))),
+                  .children(
+                    group.items.map((item) => Line(h, item, clock, open)),
+                    group === last && asks,
+                  ),
               ),
             ),
         ),
-        Composer(h, draft, h.props.enterSends, notice, atLatest, working && draft.trim() === ""),
+        Composer(h, draft, !h.props.touch, notice, atLatest, working && draft.trim() === ""),
       );
   },
 });

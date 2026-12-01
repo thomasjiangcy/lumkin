@@ -2,7 +2,14 @@ import { BrowserHost } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { ConversationPage, ReadMain, SendMessage, StopTurn } from "./conversation-page.ts";
+import {
+  ConversationPage,
+  FinishSignIn,
+  ReadMain,
+  SendMessage,
+  StartSignIn,
+  StopTurn,
+} from "./conversation-page.ts";
 import { OpenConversation } from "./open-conversation.ts";
 import { CreatePasskey, SetupPage } from "./setup-page.ts";
 import { SignInPage, UsePasskey } from "./sign-in-page.ts";
@@ -14,13 +21,19 @@ const page = (root: HTMLElement) => {
   if (location.pathname === "/") {
     document.title = "Lumkin";
     const timeZone = DateTime.zoneMakeLocal().id;
-    // A phone's keyboard has no other key for a new line.
-    const enterSends = !matchMedia("(pointer: coarse)").matches;
+    // A phone, say, where Enter starts a new line and lists open as sheets.
+    const touch = matchMedia("(pointer: coarse)").matches;
 
     return Clock.currentTimeMillis.pipe(
-      Effect.map((now) => BrowserHost.mount(ConversationPage, { now, timeZone, enterSends }, root)),
+      Effect.map((now) => BrowserHost.mount(ConversationPage, { now, timeZone, touch }, root)),
       Layer.unwrap,
-      Layer.provide([ReadMain.layer, SendMessage.layer, StopTurn.layer]),
+      Layer.provide([
+        ReadMain.layer,
+        SendMessage.layer,
+        StopTurn.layer,
+        StartSignIn.layer,
+        FinishSignIn.layer,
+      ]),
     );
   }
 

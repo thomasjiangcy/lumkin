@@ -29,6 +29,8 @@ export class Model extends Context.Service<
     readonly model: string;
     /** How many tokens a prompt can have, if known. Unknown, it's never compacted ahead of time. */
     readonly contextWindow: number | undefined;
+    /** Whether it can be asked yet. Until then, messages wait. */
+    readonly connected: Effect.Effect<boolean>;
   }
 >()("lumkin/Model") {}
 
@@ -39,7 +41,11 @@ export class Model extends Context.Service<
 const contextWindows: Readonly<Record<string, number>> = {
   "openai/gpt-5.4-nano": 272_000,
   "openai/gpt-5.4-mini": 272_000,
+  "chatgpt/gpt-6.2-sol": 500_000,
 };
+
+/** What `LUMKIN_MODEL` is, left out: the owner's ChatGPT plan, with the model OpenAI lists first. */
+export const defaultModel = "chatgpt/gpt-6.2-sol";
 
 export class UnknownProvider extends Data.TaggedError("UnknownProvider")<{
   readonly model: string;
@@ -56,13 +62,17 @@ export const openAi = (options: {
   readonly provider?: string;
   /** Changes each request, such as to sign it. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
+  /** Left out, it can always be asked. */
+  readonly connected?: Effect.Effect<boolean>;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
       api: "openai-responses",
       provider: options.provider ?? "openai",
       model: options.model,
-      contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
+      contextWindow:
+        options.contextWindow ?? contextWindows[`${options.provider ?? "openai"}/${options.model}`],
+      connected: options.connected ?? Effect.succeed(true),
     }),
     // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
@@ -87,11 +97,13 @@ export const chatGpt = (options: {
   /** Left out, OpenAI itself. */
   readonly apiUrl?: string;
 }) =>
-  Effect.map(ChatGpt, ({ token }) =>
+  Effect.map(ChatGpt, ({ token, signedIn }) =>
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       provider: "chatgpt",
+      // Lumkin's own fault if it can't tell.
+      connected: Effect.orDie(signedIn),
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
           // Lumkin's own fault, not the request's.
@@ -109,13 +121,14 @@ export const chatGpt = (options: {
 
 /**
  * `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`, or `chatgpt/` and a
- * model for the owner's ChatGPT plan, used once they've signed in. `OPENAI_BASE_URL`
+ * model for the owner's ChatGPT plan, used once they've signed in, which is `defaultModel` when
+ * it's left out. `OPENAI_BASE_URL`
  * sends requests somewhere other than OpenAI, such as a gateway. `OPENAI_API_KEY` is needed only
  * without one, since a gateway may add the key itself. `LUMKIN_CONTEXT_WINDOW` is how many tokens
  * a prompt can have, for a model Lumkin doesn't know.
  */
 export const ModelFromConfig = Effect.gen(function* () {
-  const name = yield* Config.NonEmptyString("LUMKIN_MODEL");
+  const name = yield* Config.NonEmptyString("LUMKIN_MODEL").pipe(Config.withDefault(defaultModel));
   const contextWindow = Option.getOrUndefined(
     yield* Config.option(
       Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), "LUMKIN_CONTEXT_WINDOW"),

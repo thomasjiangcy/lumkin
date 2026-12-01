@@ -133,6 +133,8 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("listening") }),
   // The thread has something new to read: an event, or a change in what's waiting.
   Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Schema.Int }),
+  // What Lumkin asks the owner for has changed.
+  Schema.Struct({ type: Schema.Literal("asks-changed") }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")
@@ -182,8 +184,22 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
+/**
+ * Something Lumkin is waiting on the owner for: a model to think with, or a key a tool needs.
+ * `rejected` once a key given for it was turned down.
+ */
+export const Ask = Schema.Struct({
+  id: Schema.Int,
+  connection: Schema.Literals(["model", "search"]),
+  rejected: Schema.Boolean,
+});
+
 /** Signing in to what Lumkin uses, such as a model provider. */
 const ConnectionsGroup = HttpApiGroup.make("connections")
+  .add(
+    // Until it's given what it asks for, messages wait.
+    HttpApiEndpoint.get("asks", "/asks", { success: Schema.Struct({ asks: Schema.Array(Ask) }) }),
+  )
   .add(
     // Where the owner signs in to ChatGPT, to use their plan.
     HttpApiEndpoint.post("signInToChatGpt", "/connections/chatgpt/sign-in", {

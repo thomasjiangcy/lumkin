@@ -312,6 +312,356 @@
     animation: rise 300ms var(--ease) both;
   }
 
+  /*
+   * Something Lumkin asked for and waits on, on the same raised paper as the message box. What's
+   * typed in it goes to the server, never to the model.
+   */
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.875rem 0.875rem 0.75rem 1rem;
+    border-radius: 1rem;
+    animation: rise 300ms var(--ease) both;
+
+    .hello + & {
+      margin-top: 0;
+      margin-bottom: 1.5rem;
+    }
+  }
+
+  .ask-title {
+    margin: 0;
+    font-size: 0.96875rem;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  .ask-flag {
+    margin: -0.25rem 0 0;
+    color: var(--danger);
+    font-size: 0.875rem;
+  }
+
+  .ask-note {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+    text-wrap: pretty;
+  }
+
+  /* Set into the paper, where the card's raised controls sit on it. */
+  .ask-key {
+    box-sizing: border-box;
+    width: 100%;
+    height: 2.5rem;
+    margin-top: 0.25rem;
+    padding: 0 0.75rem;
+    border: none;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    caret-color: var(--warm);
+
+    &::placeholder {
+      color: var(--ink-3);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+
+    .rejected & {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
+    }
+  }
+
+  .ask-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+
+    &.choices > .button {
+      flex: 1;
+    }
+  }
+
+  /* A sign-in's two steps, numbered quietly in the margin. */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+
+    > li {
+      display: grid;
+      grid-template-columns: 1.25rem 1fr;
+      align-items: start;
+      column-gap: 0.5rem;
+      counter-increment: step;
+
+      &::before {
+        content: counter(step);
+        grid-row: span 2;
+        padding-top: 0.6rem;
+        color: var(--ink-3);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      > * {
+        grid-column: 2;
+      }
+    }
+
+    .ask-note {
+      padding-top: 0.5rem;
+    }
+  }
+
+  /* A link that looks like the card's buttons, opening the plan's page in a new tab. */
+  .ask-open {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.375rem;
+    color: var(--ink);
+    text-decoration: none;
+
+    &.waiting {
+      opacity: 0.6;
+    }
+
+    .external {
+      width: 0.875rem;
+      height: 0.875rem;
+      color: var(--ink-3);
+    }
+  }
+
+  /* A way out that shouldn't draw the eye. */
+  .button.quiet {
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+  }
+
+  /* The model card's picker and its button, side by side. */
+  .ask-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+
+    > .chooser {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .chooser {
+    display: flex;
+  }
+
+  /* Who gives Lumkin what it asked for: their mark, their name, and a chevron that points down. */
+  .choice {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    padding-inline: 0.75rem 0.625rem;
+    text-align: left;
+
+    /* The only one there is, so not a button. */
+    &.only {
+      min-height: 2.5rem;
+      padding-inline: 0.25rem;
+    }
+
+    .choice-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .choice-icon {
+    display: inline-flex;
+    color: var(--ink-3);
+
+    .chevron {
+      opacity: 1;
+      transform: rotate(90deg);
+    }
+  }
+
+  .logo {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .check {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-left: auto;
+  }
+
+  .choice-check {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  /* With a mouse: a list under the button, as wide as it. The browser's popover box is reset. */
+  .choice-positioner {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    overflow: visible;
+  }
+
+  .choice-popup {
+    box-sizing: border-box;
+    min-width: var(--anchor-width);
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--surface);
+    box-shadow:
+      inset 0 1px 0 var(--edge-light),
+      inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent),
+      0 8px 24px -6px var(--lift),
+      0 2px 6px -2px var(--lift);
+    transform-origin: var(--transform-origin);
+    outline: none;
+    transition:
+      opacity 140ms var(--ease),
+      transform 140ms var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: scale(0.97) translateY(-2px);
+    }
+  }
+
+  .choice-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 2.5rem;
+    padding-inline: 0.625rem;
+    border-radius: 0.5rem;
+    font-size: 0.9375rem;
+    cursor: default;
+    outline: none;
+
+    &[data-highlighted] {
+      background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+    }
+  }
+
+  /* On a touch screen: a sheet from the bottom, which follows the finger as it's swiped down. */
+  .sheet-portal {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+  }
+
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(20 30 45 / 32%);
+    opacity: calc(1 - var(--drawer-swipe-progress, 0));
+    transition: opacity 300ms var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
+  }
+
+  .sheet-viewport {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .sheet {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 1rem max(1rem, env(safe-area-inset-bottom));
+    border-radius: 1.25rem 1.25rem 0 0;
+    background: var(--surface);
+    box-shadow:
+      inset 0 1px 0 var(--edge-light),
+      0 -8px 30px -10px var(--lift);
+    transform: translateY(var(--drawer-swipe-movement-y, 0));
+    transition: transform calc(var(--drawer-swipe-strength, 1) * 400ms) var(--ease);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      transform: translateY(100%);
+    }
+  }
+
+  .sheet-handle {
+    width: 2.25rem;
+    height: 0.3125rem;
+    margin: 0 auto 0.75rem;
+    border-radius: 1rem;
+    background: var(--line);
+  }
+
+  .sheet-title {
+    margin: 0 0 0.25rem;
+    padding-inline: 0.5rem;
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .sheet-option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    height: 3.25rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.75rem;
+    font-size: 1rem;
+    text-align: left;
+
+    &:active,
+    &:focus-visible {
+      background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+      outline: none;
+    }
+
+    .logo {
+      width: 1.375rem;
+      height: 1.375rem;
+    }
+  }
+
   .pending {
     display: flex;
     align-items: center;

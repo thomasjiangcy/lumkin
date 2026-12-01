@@ -1,7 +1,11 @@
 import { Case } from "@effect/ui/testing";
 import { Stream, type Schema } from "effect";
 
-import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import {
+  needsKeyResult,
+  stoppedResult,
+  type PlainEvent as PlainEventSchema,
+} from "@lumkin/api/events.ts";
 import { ConversationPage, ReadMain } from "./conversation-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -18,7 +22,7 @@ type Tool = readonly [name: string, args: Schema.Json, output: string];
 const timeZone = "Asia/Tokyo";
 const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
-const props = { now: today + (8 * 60 + 15) * minute, timeZone, enterSends: true };
+const props = { now: today + (8 * 60 + 15) * minute, timeZone, touch: false };
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
@@ -161,8 +165,13 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-const showing = (events: ReadonlyArray<Unnumbered>, connected = true) =>
-  ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], connected }));
+type Ask = { id: number; connection: "model" | "search"; rejected: boolean };
+
+const showing = (
+  events: ReadonlyArray<Unnumbered>,
+  connected = true,
+  asks: ReadonlyArray<Ask> = [],
+) => ReadMain.toLayer(() => Stream.make({ events: log(events), waiting: [], asks, connected }));
 
 type Model = typeof ConversationPage.model.Type;
 const model = (changes: Partial<Model>): Model => ({
@@ -173,12 +182,107 @@ const model = (changes: Partial<Model>): Model => ({
   count: 0,
   atLatest: true,
   stopping: false,
+  keys: {},
+  giving: null,
+  choices: {},
+  choosing: null,
+  signingIn: null,
+  ...changes,
+});
+
+const searching: Tool = ["web_search", { query: "ryokan with onsen near Naka-Karuizawa" }, ""];
+
+// Lumkin tried to search the web without a key, so it asked for one and stopped.
+const needsKey = [
+  ...history,
+  input(99, "Find a ryokan with an onsen near Naka-Karuizawa for the 12th to the 14th", asked),
+  responded([call("call-search", searching)], asked + 1500),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(needsKeyResult), isError: true },
+    createdAt: asked + 1600,
+  },
+  finished("done", asked + 1600),
+] satisfies Array<Unnumbered>;
+
+const modelAsk: Ask = { id: 1, connection: "model", rejected: false };
+const keyAsk: Ask = { id: 2, connection: "search", rejected: false };
+
+const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
+const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
+const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
+  ask: 1,
+  provider: "chatgpt",
+  url: link,
+  answer: "",
+  finishing: false,
+  failed: false,
   ...changes,
 });
 
 // Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
 export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
+  // Before a model is connected: the first card, and a message sent meanwhile waits.
+  "needs-model": { props, layer: showing([], true, [modelAsk]) },
+  "needs-key": { props, layer: showing(needsKey, true, [keyAsk]) },
+  "signing-in-link-coming": {
+    props,
+    model: model({ signingIn: signingIn({ url: null }) }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "signing-in": {
+    props,
+    model: model({ signingIn: signingIn({}) }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "signing-in-pasted": {
+    props: { ...props, touch: true },
+    model: model({ signingIn: signingIn({ answer: pasted }) }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "signing-in-finishing": {
+    props,
+    model: model({ signingIn: signingIn({ answer: pasted, finishing: true }) }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "signing-in-failed": {
+    props,
+    model: model({ signingIn: signingIn({ url: link, failed: true }) }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "needs-key-typed": {
+    props,
+    model: model({ keys: { 2: "sk-or-v1-8f2c0a" } }),
+    layer: showing(needsKey, true, [keyAsk]),
+  },
+  "needs-key-giving": {
+    props,
+    model: model({ keys: { 2: "sk-or-v1-8f2c0a" }, giving: 2 }),
+    layer: showing(needsKey, true, [keyAsk]),
+  },
+  "needs-model-choosing": {
+    props,
+    model: model({ choosing: 1 }),
+    layer: showing([], true, [modelAsk]),
+  },
+  // On a phone, the list is a sheet from the bottom.
+  "needs-model-sheet": {
+    props: { ...props, touch: true },
+    model: model({ choosing: 1 }),
+    layer: showing([], true, [modelAsk]),
+  },
+  "needs-key-sheet": {
+    props: { ...props, touch: true },
+    model: model({ choosing: 2 }),
+    layer: showing(needsKey, true, [keyAsk]),
+  },
+  "needs-key-vercel": {
+    props,
+    model: model({ choices: { 2: "vercel" } }),
+    layer: showing(needsKey, true, [keyAsk]),
+  },
+  "key-rejected": { props, layer: showing(needsKey, true, [{ ...keyAsk, rejected: true }]) },
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },

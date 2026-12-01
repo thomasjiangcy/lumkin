@@ -6,6 +6,8 @@ import { SqlClient } from "effect/sql";
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { Model } from "#model/model.ts";
+import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
@@ -164,11 +166,21 @@ const ConnectionHandlers = HttpApiBuilder.group(
   "connections",
   Effect.fn(function* (handlers) {
     const chatGpt = yield* ChatGpt;
+    const model = yield* Model;
+    const { wake } = yield* Wakeup;
+    const { send } = yield* Updates;
 
     return handlers
+      .handle("asks", () =>
+        Effect.map(model.connected, (connected) => ({
+          asks: connected ? [] : [{ id: 1, connection: "model" as const, rejected: false }],
+        })),
+      )
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
+          // Messages that waited for it are worked on now.
+          Effect.andThen(Effect.all([send({ type: "asks-changed" }), wake], { discard: true })),
           Effect.catchTag("SignInFailed", ({ reason }) =>
             Effect.andThen(
               Effect.logWarning(`Signing in to ChatGPT didn't work: ${reason}`),
