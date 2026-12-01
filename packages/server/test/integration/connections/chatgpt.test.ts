@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 
 import { AnthropicApi, layer as anthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt, layer } from "#connections/chatgpt.ts";
+import { ClaudeCodeBundled } from "#connections/claude-code.ts";
 import { OpenAiApi, layer as openAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";
@@ -39,6 +40,7 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
                     layer(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
                     openAiApi,
                     anthropicApi,
+                    ClaudeCodeBundled,
                   ),
                 ),
                 Layer.provide(Secrets),

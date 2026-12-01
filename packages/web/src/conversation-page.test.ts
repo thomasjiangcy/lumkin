@@ -8,6 +8,7 @@ import { Effect } from "effect";
 import {
   ConversationPage,
   ConversationPageMessage,
+  CheckClaude,
   ConnectKey,
   FinishSignIn,
   FollowLatest,
@@ -280,7 +281,7 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
 );
 
 const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
-const pickAnthropic = HtmlLocator.role("button", { name: "Anthropic API key" });
+const pickAnthropic = HtmlLocator.role("button", { name: "Anthropic Claude plan or API key" });
 const back = HtmlLocator.role("button", { name: "Back" });
 const signIn = HtmlLocator.role("button", { name: "Sign in" });
 const heading = HtmlLocator.role("heading");
@@ -409,8 +410,11 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
 );
 
 const anthropicKeyBox = HtmlLocator.placeholder("Paste your Anthropic API key");
+const useAnthropicKey = HtmlLocator.role("button", { name: "Or use an Anthropic API key" });
+const checking = Locator.text("Checking Claude Code…");
+const tryAgain = HtmlLocator.role("button", { name: "Try again" });
 
-it.live("connects an Anthropic API key, asked for as soon as Anthropic is picked", () =>
+it.live("checks Claude Code once Anthropic is picked, and says whether it's signed in", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
@@ -418,12 +422,70 @@ it.live("connects an Anthropic API key, asked for as soon as Anthropic is picked
       .loaded("thread", { ...empty, connections: { model: { connected: false } } })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .expect(checking)
+      .toHaveCount(1)
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(Locator.text("Claude Code here isn't signed in"))
+      .toHaveCount(1)
+      // Checked again each time it's opened.
+      .click(back)
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(
+        CheckClaude,
+        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
+      )
+      .expect(Locator.text("Claude Max"))
+      .toHaveCount(1)
+      .expect(Locator.text("Signed in to Claude Code here"))
+      .toHaveCount(1)
+      .expect(tryAgain)
+      .toBeAbsent();
+  }),
+);
+
+it.live("offers to check Claude Code again when it can't be asked", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.FailedCheckClaude())
+      .expect(Locator.text("Couldn't check Claude Code"))
+      .toHaveCount(1)
+      .click(tryAgain)
+      .expectExact(CheckClaude.make())
+      .expect(checking)
+      .toHaveCount(1)
+      .expect(tryAgain)
+      .toBeAbsent()
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(Locator.text("Claude Code here isn't signed in"))
+      .toHaveCount(1);
+  }),
+);
+
+it.live("connects an Anthropic API key, from under the Claude plan", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .click(useAnthropicKey)
       .type(anthropicKeyBox, "sk-ant-test")
-      // Back to the providers, with nothing kept.
+      // Back to the plan, with nothing kept.
       .click(back)
       .expect(anthropicKeyBox)
       .toBeAbsent()
-      .click(pickAnthropic)
+      .click(useAnthropicKey)
       .expect(anthropicKeyBox)
       .toHaveValue("")
       .type(anthropicKeyBox, "sk-ant-test")

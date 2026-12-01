@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
+import { ClaudeCodeBundled } from "#connections/claude-code.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -38,9 +39,12 @@ export const NewDatabase = inNewDataDirectory(Database);
 
 /**
  * The database, with what the server keeps in it besides: the model's connections, and the model
- * they connect, as Lumkin has them. Nothing here connects one, so the model is never asked.
+ * they connect, as Lumkin has them. Nothing here connects one, so the model is never asked. Claude
+ * Code comes too, unasked.
  */
 export const ServerDatabase = ConnectedModels.pipe(
-  Layer.provideMerge(Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept)),
+  Layer.provideMerge(
+    Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled),
+  ),
   Layer.provideMerge(Database),
 );

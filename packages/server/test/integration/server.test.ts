@@ -8,6 +8,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
+import { ClaudeCodeBundled } from "#connections/claude-code.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -26,7 +27,9 @@ const TemporaryData = Effect.gen(function* () {
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const DefaultModel = ConnectedModels.pipe(
-  Layer.provideMerge(Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept)),
+  Layer.provideMerge(
+    Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled),
+  ),
 );
 
 const TestServer = Server.pipe(

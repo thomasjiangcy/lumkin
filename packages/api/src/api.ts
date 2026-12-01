@@ -213,6 +213,13 @@ export const AnthropicConnection = Schema.Struct({
   contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 });
 
+/** Whether the Claude Code on Lumkin's machine is signed in to a Claude plan, and which. */
+export const ClaudeStatus = Schema.Struct({
+  signedIn: Schema.Boolean,
+  // Such as "Claude Max", once signed in, when Claude Code says.
+  plan: Schema.NullOr(Schema.String),
+});
+
 /** Signing in to what Lumkin uses, such as a model provider. */
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
@@ -231,6 +238,13 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
       payload: Schema.Struct({ address: Schema.Redacted(Schema.String) }),
       // BadRequest: it didn't sign in, so the owner starts again.
       error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("claudeStatus", "/connections/claude", {
+      success: ClaudeStatus,
+      // ServiceUnavailable: Claude Code isn't here, or didn't answer.
+      error: HttpApiError.ServiceUnavailableNoContent,
     }),
   )
   .add(

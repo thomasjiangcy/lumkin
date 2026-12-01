@@ -7,6 +7,7 @@ import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { ClaudeCode } from "#connections/claude-code.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { connected, Models } from "#model/models.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -177,6 +178,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const chatGpt = yield* ChatGpt;
     const openAiApi = yield* OpenAiApi;
     const anthropicApi = yield* AnthropicApi;
+    const claudeCode = yield* ClaudeCode;
     const models = yield* Models;
     const { wake } = yield* Wakeup;
     const { send } = yield* Updates;
@@ -211,6 +213,16 @@ const ConnectionHandlers = HttpApiBuilder.group(
             ),
           ),
           Effect.orDie,
+        ),
+      )
+      .handle("claudeStatus", () =>
+        claudeCode.status.pipe(
+          Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>
+            Effect.andThen(
+              Effect.logWarning(`Couldn't check Claude Code: ${message}`),
+              Effect.fail(new HttpApiError.ServiceUnavailable()),
+            ),
+          ),
         ),
       )
       .handle("connectOpenAi", ({ payload }) =>
