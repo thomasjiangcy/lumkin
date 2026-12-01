@@ -9,6 +9,7 @@ import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { ClaudeCodeBundled } from "#connections/claude-code.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
@@ -42,7 +43,7 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
     toWorkers,
   ]),
   // One of each for the server, where the owner connects them, and the model, which uses them.
-  Layer.provide([ChatGptSignIn, OpenAiApiKept, AnthropicApiKept]),
+  Layer.provide([ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled]),
   Layer.provide(Database),
   Layer.provide(Telemetry),
 );

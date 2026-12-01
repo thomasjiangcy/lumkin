@@ -126,6 +126,9 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ConnectedKey: {},
   FailedKey: {},
   RequestedCancelKey: {},
+  RequestedCheckClaude: {},
+  CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
+  FailedCheckClaude: {},
   WaitedToWelcome: {},
   Welcomed: {},
 });
@@ -250,6 +253,25 @@ export class ConnectKey extends Command.Service<ConnectKey>()("conversation/Conn
           }),
         );
       };
+    }),
+  );
+}
+
+/** Asks whether the Claude Code on Lumkin's machine is signed in to a plan. */
+export class CheckClaude extends Command.Service<CheckClaude>()("conversation/CheckClaude", {
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.claudeStatus().pipe(
+          Effect.match({
+            onSuccess: (status) => ConversationPageMessage.CheckedClaude(status),
+            onFailure: () => ConversationPageMessage.FailedCheckClaude(),
+          }),
+        );
     }),
   );
 }
@@ -638,6 +660,12 @@ const Connected = (h: H) =>
       ),
   );
 
+/** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
+type Claude = {
+  readonly state: "checking" | "signed-out" | "signed-in" | "unavailable";
+  readonly plan: string | null;
+};
+
 /** An API key being given, in place of a plan. */
 interface Keying {
   readonly key: string;
@@ -655,6 +683,7 @@ const ModelAsk = (
   provider: Provider | null,
   steps: SigningIn | null,
   keying: Keying | null,
+  claude: Claude | null,
   done: boolean,
 ) => {
   const title = "model-ask-title";
@@ -675,7 +704,7 @@ const ModelAsk = (
               .class("providers")
               .children(
                 ProviderChoice(h, "openai", "ChatGPT plan or API key"),
-                ProviderChoice(h, "anthropic", "API key"),
+                ProviderChoice(h, "anthropic", "Claude plan or API key"),
               ),
           ),
       );
@@ -683,6 +712,10 @@ const ModelAsk = (
 
   if (keying !== null) {
     return KeyAsk(h, title, provider, keying, done);
+  }
+
+  if (provider === "anthropic" && claude !== null) {
+    return ClaudeAsk(h, title, claude);
   }
 
   const plan = h.div
@@ -725,6 +758,58 @@ const ModelAsk = (
               .attr("type", "button")
               .on("click", ConversationPageMessage.RequestedKey())
               .children("Or use an OpenAI API key"),
+        ),
+    );
+};
+
+const claudeStatus: Readonly<Record<Claude["state"], string>> = {
+  checking: "Checking Claude Code…",
+  "signed-out": "Claude Code here isn't signed in",
+  "signed-in": "Signed in to Claude Code here",
+  unavailable: "Couldn't check Claude Code",
+};
+
+/** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
+const ClaudeAsk = (h: H, title: string, claude: Claude) => {
+  const plan = h.div.class("plan").children(
+    Logo(h, "anthropic"),
+    h.span.class("plan-text").children(
+      h.span.class("plan-name").children(claude.plan ?? "Claude"),
+      h.span
+        .class("plan-status", claude.state === "unavailable" && "flagged")
+        .attr("role", "status")
+        .children(claudeStatus[claude.state]),
+    ),
+  );
+  const action =
+    claude.state === "unavailable" &&
+    h.button
+      .class("button")
+      .attr("type", "button")
+      .on("click", ConversationPageMessage.RequestedCheckClaude())
+      .children("Try again");
+
+  return h.form
+    .key("model-ask")
+    .class("ask", "paper")
+    .attrs({ "aria-labelledby": title })
+    .children(
+      h.div
+        .key("anthropic")
+        .class("step")
+        .children(
+          AskHead(
+            h,
+            title,
+            "Sign in with a plan you already have",
+            ConversationPageMessage.RequestedProviders(),
+          ),
+          h.div.class("ask-row").children(plan, action),
+          h.button
+            .class("ask-other")
+            .attr("type", "button")
+            .on("click", ConversationPageMessage.RequestedKey())
+            .children("Or use an Anthropic API key"),
         ),
     );
 };
@@ -786,11 +871,7 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
             h,
             title,
             `Give Lumkin an ${name} API key`,
-            !done &&
-              // Back to the plan, for OpenAI. Anthropic has nothing before the key.
-              (provider === "openai"
-                ? ConversationPageMessage.RequestedCancelKey()
-                : ConversationPageMessage.RequestedProviders()),
+            !done && ConversationPageMessage.RequestedCancelKey(),
             keying.connecting,
           ),
           keying.failed &&
@@ -1017,6 +1098,13 @@ export const ConversationPage = Html.component({
         failed: Schema.Boolean,
       }),
     ),
+    // Claude Code on the server, once Anthropic is picked.
+    claude: Schema.NullOr(
+      Schema.Struct({
+        state: Schema.Literals(["checking", "signed-out", "signed-in", "unavailable"]),
+        plan: Schema.NullOr(Schema.String),
+      }),
+    ),
     // Giving an API key for the model, if under way.
     keying: Schema.NullOr(
       Schema.Struct({ key: Schema.String, connecting: Schema.Boolean, failed: Schema.Boolean }),
@@ -1040,6 +1128,7 @@ export const ConversationPage = Html.component({
     stopping: false,
     provider: null,
     signingIn: null,
+    claude: null,
     keying: null,
     welcome: null,
   }),
@@ -1134,13 +1223,12 @@ export const ConversationPage = Html.component({
     // The card stays, to say so, while the thread hears the same.
     SignedIn: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
-    // Anthropic takes only a key, for now, so it goes straight to it.
     PickedProvider: ($, { provider }) =>
-      $.evolve({
-        provider,
-        keying: provider === "anthropic" ? { key: "", connecting: false, failed: false } : null,
-      }),
-    RequestedProviders: ($) => $.evolve({ provider: null, signingIn: null, keying: null }),
+      provider === "anthropic"
+        ? $.evolve({ provider, claude: { state: "checking", plan: null } }).run(CheckClaude.make())
+        : $.evolve({ provider }),
+    RequestedProviders: ($) =>
+      $.evolve({ provider: null, signingIn: null, claude: null, keying: null }),
     RequestedKey: ($) => $.evolve({ keying: { key: "", connecting: false, failed: false } }),
     UpdatedKey: ($, { text }) =>
       $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
@@ -1159,14 +1247,27 @@ export const ConversationPage = Html.component({
     FailedKey: ($) =>
       $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
     RequestedCancelKey: ($) => $.evolve({ keying: null }),
+    RequestedCheckClaude: ($) =>
+      $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
+    // Not if the owner went back meanwhile.
+    CheckedClaude: ($, { signedIn, plan }) =>
+      $.evolve({
+        claude: (claude) => claude && { state: signedIn ? "signed-in" : "signed-out", plan },
+      }),
+    FailedCheckClaude: ($) =>
+      $.evolve({ claude: (claude) => claude && { state: "unavailable", plan: null } }),
     // The old words fade first, so they never change under the eye.
     WaitedToWelcome: ($) =>
       $.model.welcome === "connected"
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
-    Welcomed: ($) => $.evolve({ welcome: null, provider: null, signingIn: null, keying: null }),
+    Welcomed: ($) =>
+      $.evolve({ welcome: null, provider: null, signingIn: null, claude: null, keying: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest, provider, signingIn, keying, welcome }) => {
+  view: (
+    h,
+    { open, draft, notice, sent, atLatest, provider, signingIn, claude, keying, welcome },
+  ) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -1184,7 +1285,7 @@ export const ConversationPage = Html.component({
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     const needsModel = loaded && !thread.value.connections.model.connected;
-    const card = ModelAsk(h, provider, signingIn, keying, welcome !== null);
+    const card = ModelAsk(h, provider, signingIn, keying, claude, welcome !== null);
     const modelCard =
       welcome !== null
         ? card.onMount(

@@ -11,6 +11,7 @@
     "start": "node src/main.ts serve"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.334",
     "@effect/ai-anthropic": "4.1.7",
     "@effect/ai-openai": "4.1.7",
     "@effect/platform-node": "4.1.7",

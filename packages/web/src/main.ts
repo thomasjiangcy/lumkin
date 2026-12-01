@@ -4,6 +4,7 @@ import { FetchHttpClient } from "effect/http";
 
 import {
   ConversationPage,
+  CheckClaude,
   ConnectKey,
   FinishSignIn,
   ReadMain,
@@ -39,6 +40,7 @@ const page = (root: HTMLElement) => {
         SendMessage.layer,
         StopTurn.layer,
         StartSignIn.layer,
+        CheckClaude.layer,
         ConnectKey.layer,
         FinishSignIn.layer,
       ]),

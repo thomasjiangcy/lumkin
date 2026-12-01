@@ -182,6 +182,7 @@ const model = (changes: Partial<Model>): Model => ({
   stopping: false,
   provider: null,
   signingIn: null,
+  claude: null,
   keying: null,
   welcome: null,
   ...changes,
@@ -214,6 +215,26 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   "anthropic-key": {
     props,
     model: model({ provider: "anthropic", keying: keying({}) }),
+    layer: showing([], true, false),
+  },
+  "claude-checking": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "checking", plan: null } }),
+    layer: showing([], true, false),
+  },
+  "claude-signed-out": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "signed-out", plan: null } }),
+    layer: showing([], true, false),
+  },
+  "claude-signed-in": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "signed-in", plan: "Claude Max" } }),
+    layer: showing([], true, false),
+  },
+  "claude-unavailable": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "unavailable", plan: null } }),
     layer: showing([], true, false),
   },
   "anthropic-key-typed": {

@@ -597,6 +597,22 @@
     padding-inline: 0.25rem;
   }
 
+  .plan-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .plan-status {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+
+    &.flagged {
+      color: var(--danger);
+    }
+  }
+
   .logo {
     flex: none;
     width: 1.125rem;
