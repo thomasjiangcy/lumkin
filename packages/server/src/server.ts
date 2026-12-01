@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
 import { Stops } from "#thread/stops.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
@@ -158,6 +159,28 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
   ),
 );
 
+const ConnectionHandlers = HttpApiBuilder.group(
+  LumkinApi,
+  "connections",
+  Effect.fn(function* (handlers) {
+    const chatGpt = yield* ChatGpt;
+
+    return handlers
+      .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
+      .handle("finishChatGpt", ({ payload }) =>
+        chatGpt.finish(payload.address).pipe(
+          Effect.catchTag("SignInFailed", ({ reason }) =>
+            Effect.andThen(
+              Effect.logWarning(`Signing in to ChatGPT didn't work: ${reason}`),
+              Effect.fail(new HttpApiError.BadRequest()),
+            ),
+          ),
+          Effect.orDie,
+        ),
+      );
+  }),
+);
+
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(LumkinApi).pipe(
     Layer.provide([
@@ -167,6 +190,7 @@ const Routes = Layer.mergeAll(
       ThreadHandlers,
       UpdateHandlers,
       FileHandlers,
+      ConnectionHandlers,
     ]),
     Layer.provide(SignedInWithSession),
   ),

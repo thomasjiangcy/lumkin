@@ -4,6 +4,7 @@ import { LanguageModel } from "effect/ai";
 
 import { classifyError, type Failure, ModelFromConfig } from "#model/model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
+import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const describeFailure = (failure: Failure) =>
   failure.kind === "retry" && failure.after !== undefined
@@ -92,5 +93,9 @@ it.live("sends requests to OPENAI_BASE_URL, which needs no key", () =>
     // Without a base URL, OpenAI itself needs the key.
     const missing = yield* Effect.flip(Layer.build(fromConfig({ LUMKIN_MODEL: "openai/gpt-x" })));
     expect(String(missing)).toContain("OPENAI_API_KEY");
-  }).pipe(Effect.scoped),
+  }).pipe(
+    Effect.scoped,
+    // Where signing in to ChatGPT is kept, which a model may use.
+    Effect.provide(inNewDataDirectory(ServerDatabase)),
+  ),
 );

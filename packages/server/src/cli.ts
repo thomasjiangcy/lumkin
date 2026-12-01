@@ -7,6 +7,7 @@ import { Command } from "effect/cli";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
+import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
@@ -38,6 +39,8 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
     toListeners,
     toWorkers,
   ]),
+  // One for the server, where the owner signs in, and the model, which uses it.
+  Layer.provide(ChatGptSignIn),
   Layer.provide(Database),
   Layer.provide(Telemetry),
 );
