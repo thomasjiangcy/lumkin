@@ -69,6 +69,9 @@ export const ToolFinished = Schema.Struct({
   isError: Schema.Boolean,
 });
 
+/** What a tool that was running when its turn was stopped gives back. */
+export const stoppedResult = "Stopped before it finished.";
+
 export const TurnFinished = Schema.Struct({
   reason: Schema.Literals(["done", "failed", "stopped"]),
 });

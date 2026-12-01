@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { stoppedResult } from "@lumkin/api/events.ts";
 import { project } from "./conversation.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -39,7 +40,8 @@ const responded = (
     data: { api: "a", provider: "p", model: "m", content, usage, stopReason },
   });
 
-const finished = (reason: "done" | "failed") => logged({ type: "turn-finished", data: { reason } });
+const finished = (reason: "done" | "failed" | "stopped") =>
+  logged({ type: "turn-finished", data: { reason } });
 
 const shell = {
   type: "toolCall" as const,
@@ -102,6 +104,36 @@ describe("project", () => {
       "you",
       "failed",
     ]);
+  });
+
+  it("says when a turn was stopped, and which tool it stopped", () => {
+    const events = [
+      input(1, "How big are my photos?"),
+      responded([shell], "toolUse"),
+      logged({
+        type: "tool-started",
+        data: { toolCallId: "call-1", name: "shell", arguments: {} },
+      }),
+      logged({
+        type: "tool-finished",
+        data: { toolCallId: "call-1", content: text(stoppedResult), isError: true },
+      }),
+      finished("stopped"),
+    ];
+    const { items, working } = project(events, [], zone);
+
+    expect(items.slice(2)).toEqual([
+      {
+        kind: "tool",
+        key: "tool-call-1",
+        words: { doing: "Running", did: "Ran", code: "ls" },
+        state: "stopped",
+        output: "",
+        failed: false,
+      },
+      { kind: "stopped", key: expect.stringMatching(/^stopped-/) },
+    ]);
+    expect(working).toBe(false);
   });
 
   it("marks each day once, before its first message", () => {

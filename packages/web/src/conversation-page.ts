@@ -86,6 +86,8 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledConversation: { atLatest: Schema.Boolean },
   ClickedJumpToLatest: {},
+  RequestedStop: {},
+  FinishedStop: { stopped: Schema.Boolean },
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -123,6 +125,25 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
             }),
           );
       };
+    }),
+  );
+}
+
+/** Stops what Lumkin is doing in the main thread, at once. Messages still waiting are kept. */
+export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn", {
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.threads.stop({ params: { id: "main" } }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.FinishedStop({ stopped: true }),
+            onFailure: () => ConversationPageMessage.FinishedStop({ stopped: false }),
+          }),
+        );
     }),
   );
 }
@@ -348,11 +369,12 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
       return h.div.key(item.key).class("said").children(Said(h, item.text));
     case "tool": {
       const done = item.state === "done";
+      const stopped = item.state === "stopped";
       const isOpen = done && open.includes(item.key);
 
       return h.div
         .key(item.key)
-        .class("tool", done ? "done" : "running", isOpen && "open")
+        .class("tool", done ? "done" : !stopped && "running", isOpen && "open")
         .children(
           h.button
             .class("tool-head")
@@ -365,6 +387,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
                 .children(
                   Words(h, item.words, done),
                   item.failed && h.span.class("flag").children(" · failed"),
+                  stopped && h.span.class("aside").children(" · stopped"),
                 ),
               Chevron(h),
             ),
@@ -381,6 +404,8 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
         .key(item.key)
         .class("failed")
         .children("Lumkin couldn't finish this. ", h.span("Send a message to try again."));
+    case "stopped":
+      return h.p.key(item.key).class("stopped").children("Stopped.");
   }
 };
 
@@ -395,6 +420,13 @@ const Arrow = (h: H, d: string) =>
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
       }),
+    );
+
+const Square = (h: H) =>
+  h.svg
+    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true" })
+    .children(
+      h.rect.attrs({ x: "4", y: "4", width: "8", height: "8", rx: "1.5", fill: "currentColor" }),
     );
 
 const up = "M8 13V3.5M3.5 7.5 8 3l4.5 4.5";
@@ -415,6 +447,8 @@ const Composer = (
   enterSends: boolean,
   notice: string | null,
   atLatest: boolean,
+  // Lumkin is working and nothing is written, so the button stops it rather than sends.
+  stops: boolean,
 ) =>
   h.div.class("dock").children(
     Jump(h, !atLatest),
@@ -446,11 +480,13 @@ const Composer = (
                 { preventDefault: true },
               ),
           ),
+        // One button, in the same place: Send, or Stop while Lumkin works and nothing is written.
         h.button
-          .class("button", "primary", "send")
-          .attrs({ type: "submit", "aria-label": "Send" })
-          .disabled(draft.trim() === "")
-          .children(Arrow(h, up)),
+          .class("button", "primary", "send", stops && "stops")
+          .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })
+          .disabled(!stops && draft.trim() === "")
+          .on("click", () => (stops ? ConversationPageMessage.RequestedStop() : undefined))
+          .children(Arrow(h, up), Square(h)),
       ),
   );
 
@@ -483,13 +519,23 @@ export const ConversationPage = Html.component({
     ),
     // Whether the latest is in view.
     atLatest: Schema.Boolean,
+    // Asked Lumkin to stop, and not yet heard back.
+    stopping: Schema.Boolean,
   }),
   message: ConversationPageMessage,
   queries: {
     thread: { query: ReadMain, args: () => ({}) },
   },
 }).make({
-  init: () => ({ open: [], draft: "", notice: null, sent: [], count: 0, atLatest: true }),
+  init: () => ({
+    open: [],
+    draft: "",
+    notice: null,
+    sent: [],
+    count: 0,
+    atLatest: true,
+    stopping: false,
+  }),
   update: {
     ClickedTool: ($, { key }) =>
       $.evolve({
@@ -531,6 +577,14 @@ export const ConversationPage = Html.component({
           behavior: "smooth",
         }),
       ),
+    // Once, however often it's pressed. The thread says when the turn has ended.
+    RequestedStop: ($) =>
+      $.model.stopping ? $.model : $.evolve({ stopping: true, notice: null }).run(StopTurn.make()),
+    FinishedStop: ($, { stopped }) =>
+      $.evolve({
+        stopping: false,
+        notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
+      }),
   },
   view: (h, { open, draft, notice, sent, atLatest }) => {
     const thread = h.queries.thread;
@@ -595,7 +649,7 @@ export const ConversationPage = Html.component({
               ),
             ),
         ),
-        Composer(h, draft, h.props.enterSends, notice, atLatest),
+        Composer(h, draft, h.props.enterSends, notice, atLatest, working && draft.trim() === ""),
       );
   },
 });

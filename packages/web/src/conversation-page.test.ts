@@ -11,6 +11,7 @@ import {
   FollowLatest,
   latest,
   SendMessage,
+  StopTurn,
 } from "./conversation-page.ts";
 
 const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
@@ -202,5 +203,61 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
         }),
       )
       .resolve(HtmlCommand.ScrollIntoView, { found: true });
+  }),
+);
+
+const stop = HtmlLocator.role("button", { name: "Stop" });
+
+const stopped = {
+  ...thread,
+  events: [
+    ...thread.events,
+    {
+      type: "turn-finished" as const,
+      data: { reason: "stopped" as const },
+      id: 4,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
+it.live("turns Send into Stop while Lumkin works and nothing is written, and stops it once", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", thread)
+      .expectMount(FollowLatest({ room: null }))
+      .expect(send)
+      .toBeAbsent()
+      // Something written is sent, never stopped.
+      .type(box, "Also")
+      .expect(stop)
+      .toBeAbsent()
+      .expect(send)
+      .toHaveCount(1)
+      .type(box, "")
+      .click(stop)
+      .expectExact(StopTurn.make())
+      .keepPending(StopTurn)
+      // Pressed again before it's heard back, it still asks only once.
+      .click(stop)
+      .expectExact(StopTurn.make())
+      .resolve(StopTurn, ConversationPageMessage.FinishedStop({ stopped: false }))
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't stop Lumkin. Check your connection, and try again.")
+      .click(stop)
+      .expectExact(StopTurn.make())
+      .resolve(StopTurn, ConversationPageMessage.FinishedStop({ stopped: true }))
+      .expect(HtmlLocator.role("alert"))
+      .toBeAbsent()
+      .loaded("thread", stopped)
+      .expect(Locator.text("Stopped."))
+      .toHaveCount(1)
+      .expect(stop)
+      .toBeAbsent()
+      .expect(send)
+      .toBeDisabled();
   }),
 );
