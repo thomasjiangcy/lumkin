@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { connected, Models } from "#model/models.ts";
@@ -175,11 +176,21 @@ const ConnectionHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const chatGpt = yield* ChatGpt;
     const openAiApi = yield* OpenAiApi;
+    const anthropicApi = yield* AnthropicApi;
     const models = yield* Models;
     const { wake } = yield* Wakeup;
     const { send } = yield* Updates;
     // Messages that waited for it are worked on now.
     const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
+    // The one connected last is used. The others are forgotten, so none is used by mistake.
+    const connections = { chatGpt, openAiApi, anthropicApi };
+    const forgetAllBut = (kept: keyof typeof connections) =>
+      Effect.all(
+        Object.entries(connections)
+          .filter(([name]) => name !== kept)
+          .map(([, connection]) => connection.forget),
+        { discard: true },
+      );
 
     return handlers
       .handle("list", () =>
@@ -191,7 +202,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
           // The one connected last is used.
-          Effect.andThen(openAiApi.forget),
+          Effect.andThen(forgetAllBut("chatGpt")),
           Effect.andThen(changed),
           Effect.catchTag("SignInFailed", ({ reason }) =>
             Effect.andThen(
@@ -205,7 +216,16 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handle("connectOpenAi", ({ payload }) =>
         openAiApi
           .connect(payload)
-          .pipe(Effect.andThen(chatGpt.forget), Effect.andThen(changed), Effect.orDie),
+          .pipe(Effect.andThen(forgetAllBut("openAiApi")), Effect.andThen(changed), Effect.orDie),
+      )
+      .handle("connectAnthropic", ({ payload }) =>
+        anthropicApi
+          .connect(payload)
+          .pipe(
+            Effect.andThen(forgetAllBut("anthropicApi")),
+            Effect.andThen(changed),
+            Effect.orDie,
+          ),
       );
   }),
 );

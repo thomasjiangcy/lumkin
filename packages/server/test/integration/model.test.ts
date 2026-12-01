@@ -1,9 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Clock, Duration, Effect, Option } from "effect";
+import { Cause, Clock, Duration, Effect, Layer, Option, Redacted } from "effect";
 import { LanguageModel } from "effect/ai";
 
+import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { classifyError, type Failure, Model } from "#model/model.ts";
+import { anthropic, classifyError, type Failure, Model } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
@@ -51,11 +52,25 @@ const cases = {
   "told to retry": [{ status: 400, message: "Bad.", headers: { "x-should-retry": "true" } }, retry],
 } as const;
 
+/** Anthropic says some things differently. */
+const anthropicCases = {
+  "prompt too long": [
+    {
+      status: 400,
+      message: "prompt is too long: 1000001 tokens > 1000000 maximum",
+      type: "invalid_request_error",
+    },
+    { kind: "overflow" },
+  ],
+  overloaded: [{ status: 529, message: "Overloaded.", type: "overloaded_error" }, retry],
+  "bad request": [{ status: 400, message: "Bad.", type: "invalid_request_error" }, fail],
+} as const;
+
 it.live("classifies failed calls", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([]);
     const now = yield* Clock.currentTimeMillis;
-    const classify = (model: ReturnType<typeof emulatedModel>) =>
+    const classify = (model: Layer.Layer<LanguageModel.LanguageModel>) =>
       LanguageModel.generateText({ prompt: "Hello." }).pipe(
         Effect.flip,
         Effect.provide(model),
@@ -67,12 +82,24 @@ it.live("classifies failed calls", () =>
       yield* setRules(url, [{ id: "error", error }]);
       results[name] = yield* classify(emulatedModel(url));
     }
+    for (const [name, [error]] of Object.entries(anthropicCases)) {
+      yield* setRules(url, [{ id: "error", error }]);
+      results[`anthropic: ${name}`] = yield* classify(
+        anthropic({ model: "claude-x", apiKey: Redacted.make("test"), apiUrl: url }),
+      );
+    }
     // Nothing listens on port 1.
     results["unreachable"] = yield* classify(emulatedModel("http://127.0.0.1:1"));
     results["no reply in time"] = describeFailure(classifyError(new Cause.TimeoutError(), now));
 
     expect(results).toEqual({
       ...Object.fromEntries(Object.entries(cases).map(([name, [, expected]]) => [name, expected])),
+      ...Object.fromEntries(
+        Object.entries(anthropicCases).map(([name, [, expected]]) => [
+          `anthropic: ${name}`,
+          expected,
+        ]),
+      ),
       unreachable: retry,
       "no reply in time": retry,
     });
@@ -108,4 +135,36 @@ it.live("asks the model connected, at the address given, which may need no key",
     // Where the connections are kept.
     Effect.provide(inNewDataDirectory(ServerDatabase)),
   ),
+);
+
+it.live("asks Anthropic's model with a key, at the address given", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const { connect } = yield* AnthropicApi;
+    const { current } = yield* Models;
+
+    yield* connect({ url: `${url}/`, key: Redacted.make("sk-ant-test") });
+    const connected = Option.getOrThrow(yield* current);
+    const [reply, model] = yield* Effect.all([
+      LanguageModel.generateText({ prompt: "Hello." }),
+      Effect.map(Model, ({ provider, model, contextWindow }) => ({
+        provider,
+        model,
+        contextWindow,
+      })),
+    ]).pipe(Effect.provide(connected));
+
+    expect(reply.text).toBe("Hi.");
+    // Without the trailing slash, or the path would have two.
+    expect((yield* calls(url))[0]).toMatchObject({
+      path: "/v1/messages",
+      model: "claude-opus-5-5",
+    });
+    // Lumkin's default Anthropic model, which it knows.
+    expect(model).toEqual({
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      contextWindow: 1_000_000,
+    });
+  }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
 );

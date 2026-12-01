@@ -1,3 +1,4 @@
+import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import {
   Cause,
@@ -31,10 +32,11 @@ export class Model extends Context.Service<
 >()("lumkin/Model") {}
 
 /**
- * The input limit of the models Lumkin is used with, from models.dev and OpenAI's list of models.
- * A connection can give it for any other.
+ * The input limit of the models Lumkin is used with, from models.dev and the providers' lists of
+ * models. A connection can give it for any other.
  */
 const contextWindows: Readonly<Record<string, number>> = {
+  "anthropic/claude-opus-5-5": 1_000_000,
   "openai/gpt-5.4-nano": 272_000,
   "openai/gpt-5.4-mini": 272_000,
   "openai/gpt-6.2-sol": 500_000,
@@ -42,6 +44,9 @@ const contextWindows: Readonly<Record<string, number>> = {
 
 /** The model OpenAI lists first, used unless a connection names another. */
 export const defaultModel = "gpt-6.2-sol";
+
+/** Anthropic's current Opus, used unless a connection names another. */
+export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
   readonly model: string;
@@ -70,6 +75,32 @@ export const openAi = (options: {
         transformClient: options.transformClient,
       }),
     ),
+    Layer.provide(FetchHttpClient.layer),
+  );
+
+/** Anthropic's API, with a key. */
+export const anthropic = (options: {
+  readonly model: string;
+  /** Left out, it's taken from what's known about the model. */
+  readonly contextWindow?: number | undefined;
+  readonly apiKey: Redacted.Redacted;
+  readonly apiUrl?: string;
+}) =>
+  Layer.merge(
+    Layer.succeed(Model, {
+      api: "anthropic-messages",
+      provider: "anthropic",
+      model: options.model,
+      contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
+    }),
+    // Anthropic caches a prompt's start only where it's asked to. Marking the last block each time
+    // lets the next step read all of this one's prompt from the cache.
+    AnthropicLanguageModel.layer({
+      model: options.model,
+      config: { cache_control: { type: "ephemeral" } },
+    }),
+  ).pipe(
+    Layer.provide(AnthropicClient.layer({ apiKey: options.apiKey, apiUrl: options.apiUrl })),
     Layer.provide(FetchHttpClient.layer),
   );
 
@@ -269,7 +300,12 @@ export const classifyError = (
   const after = retryAfter(headers, now);
   const retry: Failure = after === undefined ? { kind: "retry" } : { kind: "retry", after };
 
-  if (reason._tag === "InvalidRequestError" && errorCode(reason) === "context_length_exceeded") {
+  if (
+    reason._tag === "InvalidRequestError" &&
+    // OpenAI says so with a code, Anthropic only in its message.
+    (errorCode(reason) === "context_length_exceeded" ||
+      /prompt is too long/i.test(reason.description ?? ""))
+  ) {
     return { kind: "overflow" };
   }
 

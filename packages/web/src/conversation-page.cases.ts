@@ -180,6 +180,7 @@ const model = (changes: Partial<Model>): Model => ({
   count: 0,
   atLatest: true,
   stopping: false,
+  provider: null,
   signingIn: null,
   keying: null,
   welcome: null,
@@ -208,51 +209,68 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
   // Before a model is connected: the first card, and a message sent meanwhile waits.
   "needs-model": { props, layer: showing([], true, false) },
+  // Picked a provider: OpenAI's plan, or its key under it. Anthropic's key, straight away.
+  openai: { props, model: model({ provider: "openai" }), layer: showing([], true, false) },
+  "anthropic-key": {
+    props,
+    model: model({ provider: "anthropic", keying: keying({}) }),
+    layer: showing([], true, false),
+  },
+  "anthropic-key-typed": {
+    props,
+    model: model({ provider: "anthropic", keying: keying({ key: "sk-ant-api03-Hd8" }) }),
+    layer: showing([], true, false),
+  },
   "signing-in-link-coming": {
     props,
-    model: model({ signingIn: signingIn({ url: null }) }),
+    model: model({ provider: "openai", signingIn: signingIn({ url: null }) }),
     layer: showing([], true, false),
   },
   "signing-in": {
     props,
-    model: model({ signingIn: signingIn({}) }),
+    model: model({ provider: "openai", signingIn: signingIn({}) }),
     layer: showing([], true, false),
   },
   "signing-in-pasted": {
     props: { ...props, enterSends: false },
-    model: model({ signingIn: signingIn({ answer: pasted }) }),
+    model: model({ provider: "openai", signingIn: signingIn({ answer: pasted }) }),
     layer: showing([], true, false),
   },
   "signing-in-finishing": {
     props,
-    model: model({ signingIn: signingIn({ answer: pasted, finishing: true }) }),
+    model: model({ provider: "openai", signingIn: signingIn({ answer: pasted, finishing: true }) }),
     layer: showing([], true, false),
   },
   "signing-in-failed": {
     props,
-    model: model({ signingIn: signingIn({ url: link, failed: true }) }),
+    model: model({ provider: "openai", signingIn: signingIn({ url: link, failed: true }) }),
     layer: showing([], true, false),
   },
-  keying: { props, model: model({ keying: keying({}) }), layer: showing([], true, false) },
+  keying: {
+    props,
+    model: model({ provider: "openai", keying: keying({}) }),
+    layer: showing([], true, false),
+  },
   "keying-typed": {
     props,
-    model: model({ keying: keying({ key: "sk-proj-4fJ2" }) }),
+    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2" }) }),
     layer: showing([], true, false),
   },
   "keying-connecting": {
     props,
-    model: model({ keying: keying({ key: "sk-proj-4fJ2", connecting: true }) }),
+    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", connecting: true }) }),
     layer: showing([], true, false),
   },
   "keying-failed": {
     props,
-    model: model({ keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
+    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
     layer: showing([], true, false),
   },
   // Just connected: the card says so a moment, before it goes and the greeting comes.
   "connected-plan": {
     props,
     model: model({
+      provider: "openai",
       signingIn: signingIn({ answer: pasted, finishing: true }),
       welcome: "connected",
     }),
@@ -261,7 +279,8 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   "connected-key": {
     props,
     model: model({
-      keying: keying({ key: "sk-proj-4fJ2", connecting: true }),
+      provider: "anthropic",
+      keying: keying({ key: "sk-ant-api03-Hd8", connecting: true }),
       welcome: "connected",
     }),
     layer: showing([]),

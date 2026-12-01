@@ -91,6 +91,15 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
   );
 }
 
+/** Who the model comes from. The owner picks one before connecting it. */
+const Provider = Schema.Literals(["openai", "anthropic"]);
+type Provider = typeof Provider.Type;
+
+const providerNames: Readonly<Record<Provider, string>> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+};
+
 export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
   UpdatedDraft: { text: Schema.String },
@@ -109,6 +118,8 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   FailedSignInLink: {},
   SignedIn: {},
   RequestedCancelSignIn: {},
+  PickedProvider: { provider: Provider },
+  RequestedProviders: {},
   RequestedKey: {},
   UpdatedKey: { text: Schema.String },
   RequestedConnectKey: {},
@@ -216,22 +227,29 @@ export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/
   );
 }
 
-/** Connects the model with an OpenAI API key. Nothing checks it: the first call shows if it works. */
+/** Connects the model with a provider's API key. Nothing checks it: the first call shows if it works. */
 export class ConnectKey extends Command.Service<ConnectKey>()("conversation/ConnectKey", {
-  args: { key: Schema.String },
+  args: { provider: Provider, key: Schema.String },
   success: ConversationPageMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ key }) =>
-        lumkin.connections.connectOpenAi({ payload: { key: Redacted.make(key.trim()) } }).pipe(
+      return ({ provider, key }) => {
+        const payload = { key: Redacted.make(key.trim()) };
+
+        return (
+          provider === "openai"
+            ? lumkin.connections.connectOpenAi({ payload })
+            : lumkin.connections.connectAnthropic({ payload })
+        ).pipe(
           Effect.match({
             onSuccess: () => ConversationPageMessage.ConnectedKey(),
             onFailure: () => ConversationPageMessage.FailedKey(),
           }),
         );
+      };
     }),
   );
 }
@@ -628,15 +646,43 @@ interface Keying {
 }
 
 /**
- * Asks for a model to think with. Nothing else can happen without one, so it can't be put off.
- * Once signing in, the plan stays shown, with the steps under it. An API key is offered quietly
- * under the plan, for whoever has no plan.
+ * Asks for a model to think with. Nothing else can happen without one, so it can't be put off. The
+ * owner picks a provider first, then how to connect it: OpenAI's ChatGPT plan, or an API key.
+ * Once signing in, the plan stays shown, with the steps under it.
  */
-const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null, done: boolean) => {
+const ModelAsk = (
+  h: H,
+  provider: Provider | null,
+  steps: SigningIn | null,
+  keying: Keying | null,
+  done: boolean,
+) => {
   const title = "model-ask-title";
 
+  // Each step is keyed, so a new one fades in. The card keeps its key, so it doesn't rise again.
+  if (provider === null) {
+    return h.form
+      .key("model-ask")
+      .class("ask", "paper")
+      .attrs({ "aria-labelledby": title })
+      .children(
+        h.div
+          .key("providers")
+          .class("step")
+          .children(
+            h.p.class("ask-title").attr("id", title).children("Which provider should Lumkin use?"),
+            h.div
+              .class("providers")
+              .children(
+                ProviderChoice(h, "openai", "ChatGPT plan or API key"),
+                ProviderChoice(h, "anthropic", "API key"),
+              ),
+          ),
+      );
+  }
+
   if (keying !== null) {
-    return KeyAsk(h, title, keying, done);
+    return KeyAsk(h, title, provider, keying, done);
   }
 
   const plan = h.div
@@ -654,27 +700,77 @@ const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null, done: bo
         : ConversationPageMessage.RequestedFinishSignIn(),
     )
     .children(
-      h.p.class("ask-title").attr("id", title).children("Sign in with a plan you already have"),
-      steps === null
-        ? h.div
-            .class("ask-row")
-            .children(
-              plan,
-              h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
-            )
-        : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps, done)],
-      steps === null &&
-        h.button
-          .class("ask-other")
-          .attr("type", "button")
-          .on("click", ConversationPageMessage.RequestedKey())
-          .children("Or use an OpenAI API key"),
+      h.div
+        .key("openai")
+        .class("step")
+        .children(
+          AskHead(
+            h,
+            title,
+            "Sign in with a plan you already have",
+            // Signing in has its own way back, under it.
+            steps === null && ConversationPageMessage.RequestedProviders(),
+          ),
+          steps === null
+            ? h.div
+                .class("ask-row")
+                .children(
+                  plan,
+                  h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
+                )
+            : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps, done)],
+          steps === null &&
+            h.button
+              .class("ask-other")
+              .attr("type", "button")
+              .on("click", ConversationPageMessage.RequestedKey())
+              .children("Or use an OpenAI API key"),
+        ),
     );
 };
 
+/** A provider, pressed whole: its mark, its name and the ways it connects. */
+const ProviderChoice = (h: H, provider: Provider, ways: string) =>
+  h.button
+    .class("provider")
+    .attr("type", "button")
+    .on("click", ConversationPageMessage.PickedProvider({ provider }))
+    .children(
+      Logo(h, provider),
+      h.span.class("provider-text").children(
+        h.span.class("provider-name").children(providerNames[provider]),
+        // Read as two words, not one. In the flex row, it takes no room.
+        " ",
+        h.span.class("provider-ways").children(ways),
+      ),
+      Arrow(h, "M6 3.5 10.5 8 6 12.5"),
+    );
+
+/** The card's title, with a way back a step before it when there is one. */
+const AskHead = (
+  h: H,
+  id: string,
+  title: string,
+  back: typeof ConversationPageMessage.Type | false,
+  disabled = false,
+) =>
+  h.div
+    .class("ask-head")
+    .children(
+      back !== false &&
+        h.button
+          .class("ask-back")
+          .attrs({ type: "button", "aria-label": "Back" })
+          .disabled(disabled)
+          .on("click", back)
+          .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
+      h.p.class("ask-title").attr("id", id).children(title),
+    );
+
 /** What's typed goes to the server, never to the model. */
-const KeyAsk = (h: H, title: string, keying: Keying, done: boolean) => {
-  const placeholder = "Paste your OpenAI API key";
+const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
+  const name = providerNames[provider];
+  const placeholder = `Paste your ${name} API key`;
 
   return h.form
     .key("model-ask")
@@ -682,40 +778,49 @@ const KeyAsk = (h: H, title: string, keying: Keying, done: boolean) => {
     .attrs({ "aria-labelledby": title })
     .on("submit", ConversationPageMessage.RequestedConnectKey())
     .children(
-      h.p.class("ask-title").attr("id", title).children("Give Lumkin an OpenAI API key"),
-      keying.failed &&
-        h.p
-          .class("ask-flag")
-          .attr("role", "alert")
-          .children("That didn't go through. Check your connection, and try again."),
-      h.input
-        .class("ask-key")
-        .attrs({
-          type: "password",
-          placeholder,
-          "aria-label": placeholder,
-          autocomplete: "off",
-          spellcheck: "false",
-        })
-        .value(keying.key)
-        .disabled(keying.connecting)
-        .on("input", ({ value }) => ConversationPageMessage.UpdatedKey({ text: value })),
-      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
-      done
-        ? Connected(h)
-        : h.div.class("ask-actions").children(
-            h.button
-              .class("button", "quiet")
-              .attr("type", "button")
-              .disabled(keying.connecting)
-              .on("click", ConversationPageMessage.RequestedCancelKey())
-              .children("Back"),
-            h.button
-              .class("button", "primary")
-              .attr("type", "submit")
-              .disabled(keying.connecting || keying.key.trim() === "")
-              .children(keying.connecting ? "Connecting…" : "Connect"),
+      h.div
+        .key(`${provider}-key`)
+        .class("step")
+        .children(
+          AskHead(
+            h,
+            title,
+            `Give Lumkin an ${name} API key`,
+            !done &&
+              // Back to the plan, for OpenAI. Anthropic has nothing before the key.
+              (provider === "openai"
+                ? ConversationPageMessage.RequestedCancelKey()
+                : ConversationPageMessage.RequestedProviders()),
+            keying.connecting,
           ),
+          keying.failed &&
+            h.p
+              .class("ask-flag")
+              .attr("role", "alert")
+              .children("That didn't go through. Check your connection, and try again."),
+          h.input
+            .class("ask-key")
+            .attrs({
+              type: "password",
+              placeholder,
+              "aria-label": placeholder,
+              autocomplete: "off",
+              spellcheck: "false",
+            })
+            .value(keying.key)
+            .disabled(keying.connecting)
+            .on("input", ({ value }) => ConversationPageMessage.UpdatedKey({ text: value })),
+          h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+          done
+            ? Connected(h)
+            : h.div.class("ask-actions").children(
+                h.button
+                  .class("button", "primary")
+                  .attr("type", "submit")
+                  .disabled(keying.connecting || keying.key.trim() === "")
+                  .children(keying.connecting ? "Connecting…" : "Connect"),
+              ),
+        ),
     );
 };
 
@@ -901,6 +1006,8 @@ export const ConversationPage = Html.component({
     atLatest: Schema.Boolean,
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
+    // The provider picked for the model, once the owner has picked one.
+    provider: Schema.NullOr(Provider),
     // Signing in to ChatGPT, for the model, if under way.
     signingIn: Schema.NullOr(
       Schema.Struct({
@@ -931,6 +1038,7 @@ export const ConversationPage = Html.component({
     count: 0,
     atLatest: true,
     stopping: false,
+    provider: null,
     signingIn: null,
     keying: null,
     welcome: null,
@@ -1026,16 +1134,25 @@ export const ConversationPage = Html.component({
     // The card stays, to say so, while the thread hears the same.
     SignedIn: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
+    // Anthropic takes only a key, for now, so it goes straight to it.
+    PickedProvider: ($, { provider }) =>
+      $.evolve({
+        provider,
+        keying: provider === "anthropic" ? { key: "", connecting: false, failed: false } : null,
+      }),
+    RequestedProviders: ($) => $.evolve({ provider: null, signingIn: null, keying: null }),
     RequestedKey: ($) => $.evolve({ keying: { key: "", connecting: false, failed: false } }),
     UpdatedKey: ($, { text }) =>
       $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
     RequestedConnectKey: ($) => {
       const keying = $.model.keying;
 
-      return keying === null || keying.connecting || keying.key.trim() === ""
+      const provider = $.model.provider;
+
+      return provider === null || keying === null || keying.connecting || keying.key.trim() === ""
         ? $
         : $.evolve({ keying: { ...keying, connecting: true } }).run(
-            ConnectKey.make({ key: keying.key }),
+            ConnectKey.make({ provider, key: keying.key }),
           );
     },
     ConnectedKey: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
@@ -1047,9 +1164,9 @@ export const ConversationPage = Html.component({
       $.model.welcome === "connected"
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
-    Welcomed: ($) => $.evolve({ welcome: null, signingIn: null, keying: null }),
+    Welcomed: ($) => $.evolve({ welcome: null, provider: null, signingIn: null, keying: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest, signingIn, keying, welcome }) => {
+  view: (h, { open, draft, notice, sent, atLatest, provider, signingIn, keying, welcome }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -1067,7 +1184,7 @@ export const ConversationPage = Html.component({
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     const needsModel = loaded && !thread.value.connections.model.connected;
-    const card = ModelAsk(h, signingIn, keying, welcome !== null);
+    const card = ModelAsk(h, provider, signingIn, keying, welcome !== null);
     const modelCard =
       welcome !== null
         ? card.onMount(

@@ -279,6 +279,9 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
   }),
 );
 
+const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
+const pickAnthropic = HtmlLocator.role("button", { name: "Anthropic API key" });
+const back = HtmlLocator.role("button", { name: "Back" });
 const signIn = HtmlLocator.role("button", { name: "Sign in" });
 const heading = HtmlLocator.role("heading");
 const connected = Locator.text("Connected");
@@ -295,6 +298,7 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
     scene
       .loaded("thread", { ...empty, connections: { model: { connected: false } } })
       .expectMount(FollowLatest({ room: null }))
+      .click(pickOpenAi)
       .click(signIn)
       .expectExact(StartSignIn.make())
       .expect(pasted)
@@ -349,23 +353,28 @@ const useKey = HtmlLocator.role("button", { name: "Or use an OpenAI API key" });
 const keyBox = HtmlLocator.placeholder("Paste your OpenAI API key");
 const connect = HtmlLocator.role("button", { name: "Connect" });
 
-it.live("connects an OpenAI API key instead, and can go back to the plan", () =>
+it.live("connects an OpenAI API key instead, and can go back to the plan and the providers", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
       .loaded("thread", { ...empty, connections: { model: { connected: false } } })
       .expectMount(FollowLatest({ room: null }))
+      .click(pickOpenAi)
+      .click(back)
+      .expect(signIn)
+      .toBeAbsent()
+      .click(pickOpenAi)
       .click(useKey)
       .expect(signIn)
       .toBeAbsent()
-      .click(HtmlLocator.role("button", { name: "Back" }))
+      .click(back)
       .click(useKey)
       .expect(connect)
       .toBeDisabled()
       .type(keyBox, "sk-test")
       .click(connect)
-      .expectExact(ConnectKey.make({ key: "sk-test" }))
+      .expectExact(ConnectKey.make({ provider: "openai", key: "sk-test" }))
       .expect(HtmlLocator.role("button", { name: "Connecting…" }))
       .toBeDisabled()
       .resolve(ConnectKey, ConversationPageMessage.FailedKey())
@@ -375,7 +384,7 @@ it.live("connects an OpenAI API key instead, and can go back to the plan", () =>
       .expect(keyBox)
       .toHaveValue("sk-test")
       .click(connect)
-      .expectExact(ConnectKey.make({ key: "sk-test" }))
+      .expectExact(ConnectKey.make({ provider: "openai", key: "sk-test" }))
       .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
       .loaded("thread", empty)
       .expect(connected)
@@ -395,6 +404,47 @@ it.live("connects an OpenAI API key instead, and can go back to the plan", () =>
       .expect(connected)
       .toBeAbsent()
       .expect(keyBox)
+      .toBeAbsent();
+  }),
+);
+
+const anthropicKeyBox = HtmlLocator.placeholder("Paste your Anthropic API key");
+
+it.live("connects an Anthropic API key, asked for as soon as Anthropic is picked", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .type(anthropicKeyBox, "sk-ant-test")
+      // Back to the providers, with nothing kept.
+      .click(back)
+      .expect(anthropicKeyBox)
+      .toBeAbsent()
+      .click(pickAnthropic)
+      .expect(anthropicKeyBox)
+      .toHaveValue("")
+      .type(anthropicKeyBox, "sk-ant-test")
+      .click(connect)
+      .expectExact(ConnectKey.make({ provider: "anthropic", key: "sk-ant-test" }))
+      .expect(back)
+      .toBeDisabled()
+      .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
+      .loaded("thread", empty)
+      .expect(connected)
+      .toHaveText("Connected")
+      .expect(back)
+      .toBeAbsent()
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .expectMount(CardLeaves({ going: false }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectMount(CardLeaves({ going: true }))
+      .mounted(CardLeaves)
+      .expect(anthropicKeyBox)
       .toBeAbsent();
   }),
 );
