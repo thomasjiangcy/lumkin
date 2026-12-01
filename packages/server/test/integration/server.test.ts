@@ -7,6 +7,7 @@ import { HttpClient } from "effect/http";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
+import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -25,7 +26,7 @@ const TemporaryData = Effect.gen(function* () {
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const DefaultModel = ConnectedModels.pipe(
-  Layer.provideMerge(Layer.merge(ChatGptSignIn, OpenAiApiKept)),
+  Layer.provideMerge(Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept)),
 );
 
 const TestServer = Server.pipe(

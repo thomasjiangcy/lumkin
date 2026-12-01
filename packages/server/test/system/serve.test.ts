@@ -153,13 +153,13 @@ it.live(
       expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toBe("Hi, I'm Lumkin.");
 
       // Until a model is connected, the page asks for one. Here, the emulator, which needs no key.
-      yield* Effect.promise(() => page.getByText("Sign in with a plan you already have").waitFor());
+      yield* Effect.promise(() => page.getByText("Which provider should Lumkin use?").waitFor());
       const connected = yield* call(page, "POST", "/connections/openai", {
         url: `${emulator.url}/v1`,
       });
       expect(connected.status).toBe(204);
       yield* Effect.promise(() =>
-        page.getByText("Sign in with a plan you already have").waitFor({ state: "detached" }),
+        page.getByText("Which provider should Lumkin use?").waitFor({ state: "detached" }),
       );
       // Then it greets.
       expect(yield* Effect.promise(() => page.getByRole("heading").textContent())).toMatch(

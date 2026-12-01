@@ -1,13 +1,14 @@
 import { Context, Effect, Layer, Option } from "effect";
 import type { LanguageModel } from "effect/ai";
 
+import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { chatGpt, defaultModel, type Model, openAi } from "./model.ts";
+import { anthropic, chatGpt, defaultModel, type Model, openAi } from "./model.ts";
 
 /**
- * Whichever model is connected now: OpenAI's API, or else the owner's ChatGPT plan, once signed
- * in. Connecting one forgets the other, so the one connected last is used.
+ * Whichever model is connected now: OpenAI's API, Anthropic's, or the owner's ChatGPT plan, once
+ * signed in. Connecting one forgets the others, so the one connected last is used.
  */
 export class Models extends Context.Service<
   Models,
@@ -34,6 +35,7 @@ export const layer = (chatGptUrl = "https://api.openai.com/v1") =>
     Effect.gen(function* () {
       const plan = yield* ChatGpt;
       const api = yield* OpenAiApi;
+      const anthropicApi = yield* AnthropicApi;
       const onPlan = chatGpt({ model: defaultModel, apiUrl: chatGptUrl }).pipe(
         Layer.provide(Layer.succeed(ChatGpt, plan)),
       );
@@ -52,6 +54,19 @@ export const layer = (chatGptUrl = "https://api.openai.com/v1") =>
           );
         }
 
+        const anthropicConnection = yield* anthropicApi.connection;
+
+        if (Option.isSome(anthropicConnection)) {
+          return Option.some(
+            anthropic({
+              model: anthropicConnection.value.model,
+              contextWindow: anthropicConnection.value.contextWindow,
+              apiKey: anthropicConnection.value.key,
+              apiUrl: anthropicConnection.value.url,
+            }),
+          );
+        }
+
         return (yield* plan.signedIn) ? Option.some(onPlan) : Option.none();
       }).pipe(
         // Lumkin's own fault if it can't tell.
@@ -62,5 +77,5 @@ export const layer = (chatGptUrl = "https://api.openai.com/v1") =>
     }),
   );
 
-/** OpenAI's API, and the ChatGPT plan at OpenAI itself. */
+/** OpenAI's and Anthropic's APIs, and the ChatGPT plan at OpenAI itself. */
 export const ConnectedModels = layer();

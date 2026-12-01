@@ -5,6 +5,7 @@ import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
+import { AnthropicApi, layer as anthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt, layer } from "#connections/chatgpt.ts";
 import { OpenAiApi, layer as openAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
@@ -34,9 +35,10 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
             inNewDataDirectory(
               models(`${modelUrl}/v1`).pipe(
                 Layer.provideMerge(
-                  Layer.merge(
+                  Layer.mergeAll(
                     layer(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
                     openAiApi,
+                    anthropicApi,
                   ),
                 ),
                 Layer.provide(Secrets),
@@ -262,34 +264,57 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
   ),
 );
 
-it.live("uses whichever was connected last: a key in place of the plan, then the plan again", () =>
+it.live("uses whichever was connected last, and forgets the others", () =>
   withIssuer((issuer, planUrl) =>
     Effect.gen(function* () {
-      const other = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
-      const connectKey = HttpClientRequest.post("/connections/openai").pipe(
-        HttpClientRequest.bodyJsonUnsafe({ url: `${other.url}/v1`, key: "sk-test" }),
-        HttpClient.execute,
-        Effect.map((response) => response.status),
-      );
-      const keyKept = Effect.flatMap(OpenAiApi, ({ connection }) =>
-        Effect.map(connection, Option.isSome),
+      const openAi = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+      const claude = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+      const connect = (path: string, body: object) =>
+        HttpClientRequest.post(path).pipe(
+          HttpClientRequest.bodyJsonUnsafe(body),
+          HttpClient.execute,
+          Effect.map((response) => response.status),
+        );
+      const kept = Effect.all({
+        plan: Effect.map(token, Option.isSome),
+        openAi: Effect.flatMap(OpenAiApi, ({ connection }) =>
+          Effect.map(connection, Option.isSome),
+        ),
+        anthropic: Effect.flatMap(AnthropicApi, ({ connection }) =>
+          Effect.map(connection, Option.isSome),
+        ),
+      });
+      const asked = Effect.all([calls(planUrl), calls(openAi.url), calls(claude.url)]).pipe(
+        Effect.map((each) => each.map((made) => made.length)),
       );
 
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* connectKey).toBe(204);
-      // Forgotten, so it can't be used by mistake.
-      expect(yield* token).toEqual(Option.none());
-
+      expect(
+        yield* connect("/connections/openai", { url: `${openAi.url}/v1`, key: "sk-test" }),
+      ).toBe(204);
+      expect(yield* kept).toEqual({ plan: false, openAi: true, anthropic: false });
       yield* send;
       yield* finishedTurns(1);
 
-      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* keyKept).toBe(false);
-
+      expect(
+        yield* connect("/connections/anthropic", { url: claude.url, key: "sk-ant-test" }),
+      ).toBe(204);
+      expect(yield* kept).toEqual({ plan: false, openAi: false, anthropic: true });
       yield* send;
       yield* finishedTurns(2);
 
-      expect([(yield* calls(other.url)).length, (yield* calls(planUrl)).length]).toEqual([1, 1]);
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      expect(yield* kept).toEqual({ plan: true, openAi: false, anthropic: false });
+      yield* send;
+      yield* finishedTurns(3);
+
+      expect(yield* asked).toEqual([1, 1, 1]);
+      // Each in its own way.
+      expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),
   ),
 );

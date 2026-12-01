@@ -2,6 +2,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -40,6 +41,6 @@ export const NewDatabase = inNewDataDirectory(Database);
  * they connect, as Lumkin has them. Nothing here connects one, so the model is never asked.
  */
 export const ServerDatabase = ConnectedModels.pipe(
-  Layer.provideMerge(Layer.merge(ChatGptSignIn, OpenAiApiKept)),
+  Layer.provideMerge(Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept)),
   Layer.provideMerge(Database),
 );

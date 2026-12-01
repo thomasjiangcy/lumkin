@@ -201,6 +201,18 @@ export const OpenAiConnection = Schema.Struct({
   contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 });
 
+/**
+ * Anthropic's API, connected with a key. The address and model are optional: left out, Anthropic
+ * itself and the model Lumkin uses by default.
+ */
+export const AnthropicConnection = Schema.Struct({
+  url: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/))),
+  key: Schema.Redacted(Schema.NonEmptyString),
+  model: Schema.optionalKey(Schema.NonEmptyString),
+  // How many tokens a prompt can have, for a model Lumkin doesn't know.
+  contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+});
+
 /** Signing in to what Lumkin uses, such as a model provider. */
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
@@ -222,9 +234,15 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     }),
   )
   .add(
-    // The model is asked through it from then on, in place of any ChatGPT sign-in. Nothing checks
-    // it first: the first call shows whether it works.
+    // The model is asked through it from then on, in place of whatever was connected before.
+    // Nothing checks it first: the first call shows whether it works.
     HttpApiEndpoint.post("connectOpenAi", "/connections/openai", { payload: OpenAiConnection }),
+  )
+  .add(
+    // The same, for Anthropic.
+    HttpApiEndpoint.post("connectAnthropic", "/connections/anthropic", {
+      payload: AnthropicConnection,
+    }),
   )
   // On the endpoints added before it.
   .middleware(SignedIn);

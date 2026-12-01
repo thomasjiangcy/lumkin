@@ -11,6 +11,7 @@
     "start": "node src/main.ts serve"
   },
   "dependencies": {
+    "@effect/ai-anthropic": "4.1.7",
     "@effect/ai-openai": "4.1.7",
     "@effect/platform-node": "4.1.7",
     "@effect/sql-sqlite-node": "4.1.7",
