@@ -2,10 +2,12 @@ import { expect, it } from "@effect/vitest";
 import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
-import { buildPrompt, stoppedNote } from "./prompt.ts";
+import { buildPrompt, stoppedNote, summarised } from "./prompt.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
   events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
+
+const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
 const responded = (
   data: Pick<
@@ -18,7 +20,7 @@ const responded = (
     api: "test",
     provider: "test",
     model: "test",
-    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+    usage,
     ...data,
   },
 });
@@ -202,6 +204,27 @@ it("keeps messages next to each other as one, with a stop between them", () => {
         role: "user",
         content: [text("Plan my week."), text(stoppedNote), text("Just Monday."), text("Thanks.")],
       },
+    ]).content,
+  );
+});
+
+it("starts from the latest summary, and leaves out what it covers", () => {
+  const events = log([
+    input(1, "Book the train."),
+    responded({ content: [text("Booked.")], stopReason: "stop" }),
+    { type: "turn-finished", data: { reason: "done" } },
+    input(2, "And the hotel."),
+    {
+      type: "compacted",
+      data: { upTo: 3, summary: "Train booked.", provider: "p", model: "m", usage },
+    },
+    responded({ content: [text("Which nights?")], stopReason: "stop" }),
+  ]);
+
+  expect(buildPrompt(events, "Be brief.").content.slice(1)).toEqual(
+    Prompt.make([
+      { role: "user", content: [text(summarised("Train booked.")), text("And the hotel.")] },
+      { role: "assistant", content: [text("Which nights?")] },
     ]).content,
   );
 });

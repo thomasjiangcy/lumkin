@@ -1,12 +1,13 @@
 import { Clock, Duration, Effect, Result, Schema } from "effect";
-import { LanguageModel, type Response, Tool as AiTool, Toolkit } from "effect/ai";
+import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, type Failure, Model } from "#model/model.ts";
-import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
+import { classifyError, type Failure, Model, toUsage } from "#model/model.ts";
+import { ToolRegistry } from "#tools/registry.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
-import { buildPrompt } from "./prompt.ts";
+import { compact, type Request } from "./compaction.ts";
+import { buildPrompt, toToolkit } from "./prompt.ts";
 
 // A placeholder until there is more to say.
 const instructions = `# About you
@@ -42,14 +43,6 @@ const withData = (metadata: Response.ProviderMetadata) =>
 
 const isJson = Schema.is(Schema.Json);
 
-/** How the tools are described to the provider. Lumkin runs them itself. */
-const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
-  Toolkit.make(
-    ...tools.map(({ name, description, parameters }) =>
-      AiTool.make(name, { description, parameters }),
-    ),
-  );
-
 const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["content"] =>
   parts.flatMap((part): Responded["content"] => {
     switch (part.type) {
@@ -74,14 +67,6 @@ const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["con
     }
   });
 
-const toUsage = ({ inputTokens, outputTokens }: Response.Usage): Responded["usage"] => ({
-  input: inputTokens.uncached ?? 0,
-  output: outputTokens.total ?? 0,
-  cacheRead: inputTokens.cacheRead ?? 0,
-  cacheWrite: inputTokens.cacheWrite ?? 0,
-  ...(outputTokens.reasoning === undefined ? {} : { reasoning: outputTokens.reasoning }),
-});
-
 /** Failed calls at the end of the log. Anything else, such as a new input, starts the count again. */
 const errorsInARow = (events: ReadonlyArray<Event>) => {
   let count = 0;
@@ -104,11 +89,11 @@ type Call = {
 // A reply can also fail, as when a content filter stops it.
 const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
-  tools: ReadonlyArray<RegisteredTool>,
+  request: Request,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel> {
   const result = yield* LanguageModel.generateText({
-    prompt: buildPrompt(events, instructions),
-    toolkit: toToolkit(tools),
+    prompt: buildPrompt(events, request.instructions),
+    toolkit: toToolkit(request.tools),
     // Lumkin runs the calls itself, after recording them.
     disableToolCallResolution: true,
     // Calls to unknown tools and bad arguments come back as they are, to be answered as errors.
@@ -156,7 +141,8 @@ const nextWait = (failure: Failure, errors: number) => {
 };
 
 /**
- * Runs the tool calls still waiting, or else calls the model and records its reply. Retries a
+ * Runs the tool calls still waiting, or else calls the model and records its reply. Compacts the
+ * thread first if it has grown too long, or once if the provider finds it too long. Retries a
  * failed call a few times before giving up.
  */
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
@@ -170,9 +156,13 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     return "continue";
   }
 
+  const request: Request = { instructions, tools };
+  // Compacting again in the same step wouldn't make the prompt any shorter.
+  let compacted = yield* compact(claim, yield* readEvents(claim.threadId), request);
+
   for (;;) {
     const events = yield* readEvents(claim.threadId);
-    const { responded, failure } = yield* call(events, tools);
+    const { responded, failure } = yield* call(events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const error =
@@ -195,6 +185,13 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     if (failure === undefined) {
       // Each tool call needs its result before the model is called again.
       return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
+    }
+    if (failure.kind === "overflow" && !compacted) {
+      compacted = yield* compact(claim, yield* readEvents(claim.threadId), request, true);
+
+      if (compacted) {
+        continue;
+      }
     }
     if (wait === undefined || tooLong) {
       return "failed";

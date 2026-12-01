@@ -27,8 +27,9 @@ export const calls = (url: string) =>
     return Array.isArray(body) ? body : [];
   });
 
-export const emulatedModel = (url: string) =>
-  openAi({ model: "gpt-x", apiKey: Redacted.make("test"), apiUrl: `${url}/v1` });
+/** `contextWindow` is how many tokens a prompt can have, unknown if left out. */
+export const emulatedModel = (url: string, contextWindow?: number) =>
+  openAi({ model: "gpt-x", contextWindow, apiKey: Redacted.make("test"), apiUrl: `${url}/v1` });
 
 export const EmulatedModel = (rules: ReadonlyArray<unknown>) =>
   Effect.map(startEmulator(rules), ({ url }) => emulatedModel(url)).pipe(Layer.unwrap);
