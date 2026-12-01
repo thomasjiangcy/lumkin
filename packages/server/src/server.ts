@@ -72,6 +72,7 @@ const SignInHandlers = HttpApiBuilder.group(
   "signIn",
   Effect.fn(function* (handlers) {
     const url = yield* publicUrl;
+    const { endFor } = yield* Updates;
 
     return handlers
       .handle("options", () => authenticationOptions(url))
@@ -86,7 +87,10 @@ const SignInHandlers = HttpApiBuilder.group(
       )
       .handle("signOut", () =>
         HttpApiBuilder.securityDecode(SessionCookie).pipe(
-          Effect.flatMap((session) => endSession(Redacted.value(session))),
+          Effect.map(Redacted.value),
+          Effect.tap(endSession),
+          // Its open streams end too, so that a page left open on it goes to sign in.
+          Effect.flatMap(endFor),
           Effect.andThen(
             HttpApiBuilder.securitySetCookie(SessionCookie, "", {
               ...sessionCookieOptions,
@@ -142,7 +146,10 @@ const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
   handlers.handle("listen", () =>
     // Listening starts here, before the response says so, and stops when the response ends.
     Effect.map(
-      Effect.flatMap(Updates, ({ listen }) => listen),
+      Effect.flatMap(
+        Effect.zip(Updates, HttpApiBuilder.securityDecode(SessionCookie)),
+        ([{ listen }, session]) => listen(Redacted.value(session)),
+      ),
       (sent) => Stream.concat(Stream.make({ type: "listening" as const }), sent),
     ),
   ),

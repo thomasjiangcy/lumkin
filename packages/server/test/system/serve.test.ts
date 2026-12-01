@@ -140,13 +140,18 @@ it.live(
         await page.goto(link);
         // Without the link's token in its address.
         await page.waitForURL(`${url}/`);
-        // Away from the conversation, which would go to sign in by itself once signed out.
-        await page.goto(`${url}/sign-in`);
+        // Read, and listening.
+        await page.getByRole("heading").waitFor();
       });
 
-      // Signing out and in again.
-      expect((yield* call(page, "POST", "/sign-out")).status).toBe(204);
+      // Signed out from elsewhere, the conversation left open goes to sign in by itself.
+      yield* Effect.promise(async () => {
+        const signedOut = await page.request.post(`${url}/sign-out`, { headers: { origin: url } });
+        expect(signedOut.status()).toBe(204);
+        await page.waitForURL(`${url}/sign-in`);
+      });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
+      // And in again.
       expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toMatch(/^Good \w+\.$/);
 
       // A message sent from the page is answered there, using a tool in the workspace, as the
