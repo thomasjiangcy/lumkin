@@ -38,7 +38,6 @@ const contextWindows: Readonly<Record<string, number>> = {
   "openai/gpt-5.4-nano": 272_000,
   "openai/gpt-5.4-mini": 272_000,
   "openai/gpt-6.2-sol": 500_000,
-  "chatgpt/gpt-6.2-sol": 500_000,
 };
 
 /** The model OpenAI lists first, used unless a connection names another. */
@@ -51,18 +50,15 @@ export const openAi = (options: {
   /** Left out, requests carry no key, for a gateway that adds its own. */
   readonly apiKey?: Redacted.Redacted | undefined;
   readonly apiUrl?: string;
-  /** Who is recorded as answering. Left out, OpenAI. */
-  readonly provider?: string;
   /** Changes each request, such as to sign it. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
       api: "openai-responses",
-      provider: options.provider ?? "openai",
+      provider: "openai",
       model: options.model,
-      contextWindow:
-        options.contextWindow ?? contextWindows[`${options.provider ?? "openai"}/${options.model}`],
+      contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
     // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
@@ -91,7 +87,6 @@ export const chatGpt = (options: {
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
-      provider: "chatgpt",
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
           // Lumkin's own fault, not the request's.
