@@ -6,6 +6,7 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { step } from "#thread/step.ts";
+import { inMemory as Summaries } from "#thread/summaries.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
 import { Outputs } from "#tools/outputs/local.ts";
@@ -17,7 +18,11 @@ import { toListeners } from "#updates.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
-const NewData = Layer.merge(inNewDataDirectory(Layer.merge(Database, Outputs)), toListeners);
+const NewData = Layer.mergeAll(
+  inNewDataDirectory(Layer.merge(Database, Outputs)),
+  toListeners,
+  Summaries,
+);
 
 const say = (text: string) =>
   addInput({ threadId: 1, data: { content: [{ type: "text", text }] } });

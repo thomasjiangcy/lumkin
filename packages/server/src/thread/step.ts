@@ -6,7 +6,7 @@ import { ToolRegistry } from "#tools/registry.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
-import { compact, type Request } from "./compaction.ts";
+import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { buildPrompt, toToolkit } from "./prompt.ts";
 
 // A placeholder until there is more to say.
@@ -141,9 +141,10 @@ const nextWait = (failure: Failure, errors: number) => {
 };
 
 /**
- * Runs the tool calls still waiting, or else calls the model and records its reply. Compacts the
- * thread first if it has grown too long, or once if the provider finds it too long. Retries a
- * failed call a few times before giving up.
+ * Runs the tool calls still waiting, or else calls the model and records its reply. Before the
+ * call, takes in a summary made in the background, or compacts the thread if it has grown far too
+ * long, or once if the provider finds it too long. After a reply, starts a summary in the
+ * background once the thread has grown long. Retries a failed call a few times before giving up.
  */
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
@@ -177,12 +178,14 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
             },
           };
 
-    yield* appendEvent(claim, {
+    const replied = yield* appendEvent(claim, {
       type: "model-responded",
       data: { api, provider, model, ...responded, ...error },
     });
 
     if (failure === undefined) {
+      yield* prepareSummary(claim.threadId, [...events, replied], request);
+
       // Each tool call needs its result before the model is called again.
       return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
     }
