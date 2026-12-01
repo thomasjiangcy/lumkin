@@ -133,9 +133,9 @@ const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
 
 /**
  * Keeps the conversation at the latest. It opens there, and follows what arrives while it's
- * there. A message sent here goes straight to the top, with room below for what comes of it,
- * and stays put while that arrives. Whatever arrives rises in. It reports whether the latest is
- * in view, for the button that jumps there.
+ * there. A message sent here glides to the top as soon as it's sent, with room below for what
+ * comes of it, and stays put while that arrives. Whatever arrives rises in. It reports whether
+ * the latest is in view, for the button that jumps there.
  */
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
@@ -159,21 +159,46 @@ export const FollowLatest = Mount.makeStream(
         let stuck = true;
         let atLatest = true;
         let room: string | null = null;
+        // Gliding to a message sent here, and where to.
+        let gliding = false;
+        let headed = 0;
 
         const report = () => {
+          const now = gliding || distance() < near;
+          if (now !== atLatest) {
+            atLatest = now;
+            Queue.offerUnsafe(queue, now);
+          }
+        };
+        const settle = () => {
+          gliding = false;
           stuck = distance() < near;
-          if (stuck !== atLatest) {
-            atLatest = stuck;
-            Queue.offerUnsafe(queue, stuck);
+          report();
+        };
+        const glide = (top: number) => {
+          headed = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
+          if (Math.abs(scroller.scrollTop - headed) < 1) {
+            return settle();
+          }
+          gliding = true;
+          scroller.scrollTo({ top: headed, behavior: still.matches ? "instant" : "smooth" });
+        };
+        // A glide ends where it was headed, or when the owner takes over. Not every browser says
+        // when a scroll has ended.
+        const onScroll = () => {
+          if (!gliding || Math.abs(scroller.scrollTop - headed) < 1) {
+            settle();
           }
         };
         // Follows only once the owner has read on past the message that has room.
         const follow = () => {
           const group = roomed();
-          if (stuck && (group === null || scroller.scrollTop > topOf(group) + 1)) {
+          if (stuck && !gliding && (group === null || scroller.scrollTop > topOf(group) + 1)) {
             scroller.scrollTop = scroller.scrollHeight;
           }
-          report();
+          if (!gliding) {
+            report();
+          }
         };
         const rise = (records: ReadonlyArray<MutationRecord>) => {
           for (const record of records) {
@@ -201,23 +226,25 @@ export const FollowLatest = Mount.makeStream(
         resized.observe(scroller);
         const arrived = new MutationObserver(rise);
         arrived.observe(column, { childList: true, subtree: true });
-        scroller.addEventListener("scroll", report, { passive: true });
+        const takeOver = ["wheel", "touchstart", "keydown", "scrollend"];
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+        takeOver.forEach((type) => scroller.addEventListener(type, settle, { passive: true }));
 
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             resized.disconnect();
             arrived.disconnect();
-            scroller.removeEventListener("scroll", report);
+            scroller.removeEventListener("scroll", onScroll);
+            takeOver.forEach((type) => scroller.removeEventListener(type, settle));
           }),
         );
 
-        // In the same frame as the message appears, so what was above it isn't seen going by.
+        // Starts in the same frame as the message appears, which is as soon as it's sent.
         yield* Stream.runForEach(changes, (args) =>
           Effect.sync(() => {
             const group = roomed();
             if (args.room !== null && args.room !== room && group !== null) {
-              scroller.scrollTop = topOf(group);
-              report();
+              glide(topOf(group));
             }
             room = args.room;
           }),
