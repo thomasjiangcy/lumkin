@@ -98,6 +98,11 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       error: HttpApiError.NotFoundNoContent,
     }),
   )
+  .add(
+    // Ends the turn at once, as "stopped". Messages still waiting start the next one. Does nothing
+    // if the thread isn't working.
+    HttpApiEndpoint.post("stop", "/threads/:id/stop", { params: thread }),
+  )
   // On the endpoints added before it.
   .middleware(SignedIn);
 

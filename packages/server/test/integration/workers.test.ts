@@ -6,13 +6,14 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
+import { toWorkers } from "#thread/stops.ts";
 import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { type Environments, localIn, none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
-import { calls, emulatedModel, startEmulator } from "./emulator.ts";
+import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
@@ -21,7 +22,7 @@ const Lumkin = (url: string, environments: Layer.Layer<Environments, unknown>) =
     Layer.provideMerge(
       Layer.merge(Server, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provide([emulatedModel(url), environments, inProcess, toListeners]),
+        Layer.provide([emulatedModel(url), environments, inProcess, toListeners, toWorkers]),
         Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files))),
       ),
     ),
@@ -37,15 +38,31 @@ const send = (text: string) =>
     HttpClient.execute,
   );
 
+type Events = (typeof Events.Type)["events"];
+
+const stop = HttpClient.execute(HttpClientRequest.post("/threads/main/stop"));
+
+/** Tries until it succeeds, for up to ten seconds. */
+const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(Schedule.spaced(Duration.millis(50))),
+    Effect.timeout(Duration.seconds(10)),
+  );
+
+/** The main thread's events, once they are `ready`. */
+const eventsOnce = (ready: (events: Events) => boolean) =>
+  HttpClient.get("/threads/main/events").pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+    Effect.map(({ events }) => events),
+    Effect.filterOrFail(ready),
+    eventually,
+  );
+
 /** The main thread's events, once its turn has finished. */
-const finishedTurn = HttpClient.get("/threads/main/events").pipe(
-  Effect.flatMap((response) => response.json),
-  Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-  Effect.filterOrFail(({ events }) => events.at(-1)?.type === "turn-finished"),
-  Effect.retry(Schedule.spaced(Duration.millis(50))),
-  Effect.timeout(Duration.seconds(10)),
-  Effect.map(({ events }) => events),
-);
+const finishedTurn = eventsOnce((events) => events.at(-1)?.type === "turn-finished");
+
+const types = (events: Events) => events.map(({ type }) => type);
 
 const answer = {
   id: "answer",
@@ -63,7 +80,7 @@ it.live("answers a message sent through the API", () =>
       yield* send("Hi.");
       const events = yield* finishedTurn;
 
-      expect(events.map(({ type }) => type)).toEqual(["input", "model-responded", "turn-finished"]);
+      expect(types(events)).toEqual(["input", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Hello." }] });
     }).pipe(Effect.provide(Lumkin(url, none)));
 
@@ -109,4 +126,97 @@ it.live("runs commands in the environment, when there is one", () =>
       tools: ["current_time", "read_output", "grep_output", "read_file", "write_file", "shell"],
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("stops a turn while the model is answering, and starts the next with what's waiting", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Hi.");
+      // The model has been asked, and is taking its time.
+      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+      yield* send("Never mind, something else.");
+      // For the next turn. The call already made keeps to the slow rule.
+      yield* setRules(url, [{ id: "quick", reply: [{ type: "text", text: "Sure." }] }]);
+
+      expect((yield* stop).status).toBe(204);
+
+      const events = yield* eventsOnce((events) => events.length === 5);
+
+      expect(types(events)).toEqual([
+        "input",
+        "turn-finished",
+        "input",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[1]?.data).toEqual({ reason: "stopped" });
+      expect(events[4]?.data).toEqual({ reason: "done" });
+    }).pipe(Effect.provide(Lumkin(url, none)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a turn while a command runs, and the command with it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      {
+        id: "ask",
+        match: { hasToolResult: false },
+        reply: [
+          {
+            type: "tool_call",
+            name: "shell",
+            arguments: { command: "sleep 2; echo late > late.txt" },
+          },
+        ],
+      },
+      answer,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Take your time.");
+      yield* eventsOnce((events) => events.at(-1)?.type === "tool-started");
+
+      expect((yield* stop).status).toBe(204);
+
+      const events = yield* finishedTurn;
+
+      expect(types(events)).toEqual([
+        "input",
+        "model-responded",
+        "tool-started",
+        "tool-finished",
+        "turn-finished",
+      ]);
+      expect(events[3]?.data).toEqual({
+        toolCallId: expect.any(String),
+        content: [{ type: "text", text: "Stopped before it finished." }],
+        isError: true,
+      });
+      expect(events[4]?.data).toEqual({ reason: "stopped" });
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    // Long enough for the command to have written, had it kept running.
+    yield* Effect.sleep(Duration.seconds(3));
+
+    expect(yield* fs.exists(`${directory}/late.txt`)).toBe(false);
+    // The model wasn't asked again.
+    expect(yield* calls(url)).toHaveLength(1);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("does nothing when the thread isn't working", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([]);
+
+    yield* Effect.gen(function* () {
+      expect((yield* stop).status).toBe(204);
+      expect(yield* eventsOnce(() => true)).toEqual([]);
+    }).pipe(Effect.provide(Lumkin(url, none)));
+  }).pipe(Effect.scoped),
 );

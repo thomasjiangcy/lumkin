@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { Stops } from "#thread/stops.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
@@ -123,6 +124,12 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         }),
       ).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
+        Effect.orDie,
+      ),
+    )
+    .handle("stop", ({ params }) =>
+      Effect.all([threadId(params.id), Stops]).pipe(
+        Effect.flatMap(([id, { stop }]) => stop(id)),
         Effect.orDie,
       ),
     ),

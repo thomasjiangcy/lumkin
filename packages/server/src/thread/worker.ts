@@ -2,9 +2,12 @@ import { Cause, Duration, Effect, Exit, Metric, Option, Predicate } from "effect
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
+import { text } from "#tools/tool.ts";
 import { type Claim, claimThread, claimLasts, releaseClaim, renewClaim } from "./claims.ts";
-import { appendInTransaction, threadChanged } from "./events.ts";
+import { unfinishedCalls } from "./calls.ts";
+import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
+import { Stops } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
 
 /** "done" or "failed" ends the turn, unless more input is waiting. */
@@ -32,6 +35,40 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   );
 
   if (finished) {
+    yield* threadChanged(claim.threadId);
+  }
+});
+
+/**
+ * Ends the turn at once, even if more input is waiting, which starts the next turn. Each tool that
+ * started and didn't finish is given a result, so the model knows it may have done part of its work.
+ */
+const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
+  const sql = yield* SqlClient.SqlClient;
+
+  const ended = yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const events = yield* readEvents(claim.threadId);
+
+      // It had just finished.
+      if (events.at(-1)?.type === turnFinished) {
+        return false;
+      }
+
+      for (const toolCallId of unfinishedCalls(events)) {
+        yield* appendInTransaction(claim, {
+          type: "tool-finished",
+          data: { toolCallId, content: text("Stopped before it finished."), isError: true },
+        });
+      }
+
+      yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "stopped" } });
+
+      return true;
+    }),
+  );
+
+  if (ended) {
     yield* threadChanged(claim.threadId);
   }
 });
@@ -107,9 +144,23 @@ const workOnce = <E, R>(step: Step<E, R>, trigger: Trigger) =>
     Option.match({
       onNone: () => Effect.succeed(false),
       onSome: (claim) =>
-        // A lost claim stops the step, because another worker may have started it again.
-        Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim)).pipe(
-          Effect.as(true),
+        Effect.gen(function* () {
+          const { whenStopped } = yield* Stops;
+          const stopped = yield* whenStopped(claim.threadId);
+          // A lost claim stops the step, because another worker may have started it again.
+          const run = Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim));
+          const wasStopped = yield* Effect.raceFirst(
+            Effect.as(run, false),
+            Effect.as(stopped, true),
+          );
+
+          if (wasStopped) {
+            yield* endStopped(claim);
+          }
+
+          return true;
+        }).pipe(
+          Effect.scoped,
           Effect.withSpan("worker.work", {
             attributes: { "thread.id": claim.threadId, "worker.trigger": trigger },
           }),
