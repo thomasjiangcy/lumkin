@@ -1,6 +1,7 @@
-import { Prompt } from "effect/ai";
+import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import type { Content, File } from "@lumkin/api/content.ts";
+import type { RegisteredTool } from "#tools/registry.ts";
 import type { Event } from "./events.ts";
 
 type ToolCall = { readonly id: string; readonly name: string };
@@ -13,11 +14,47 @@ const describeFile = ({ name, mediaType, size }: typeof File.Type) =>
 export const stoppedNote =
   "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
 
+/** How the tools are described to the provider. Lumkin runs them itself. */
+export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
+  Toolkit.make(
+    ...tools.map(({ name, description, parameters }) =>
+      AiTool.make(name, { description, parameters }),
+    ),
+  );
+
+/** How the summary of what came before the latest compaction is put to the model. */
+export const summarised = (summary: string) =>
+  "Earlier parts of this conversation were summarised as follows. Treat the summary as what " +
+  `happened before, not as new requests.\n\n<summary>\n${summary}\n</summary>`;
+
 const toText = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : describeFile(part)));
 
-/** What the model is sent, built from the log alone. */
-export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string): Prompt.Prompt => {
+/**
+ * What the model sees of the log: the summary from the latest compaction, if there is one, and the
+ * events it didn't cover.
+ */
+export const inPrompt = (events: ReadonlyArray<Event>) => {
+  const latest = events.findLast((event) => event.type === "compacted");
+
+  return {
+    summary: latest?.data.summary,
+    kept: events.filter(
+      (event) =>
+        event.type !== "compacted" && (latest === undefined || event.id > latest.data.upTo),
+    ),
+  };
+};
+
+/**
+ * What the model is sent, built from the log alone. `ask`, if given, is added last as the owner's,
+ * as when asking for a summary.
+ */
+export const buildPrompt = (
+  events: ReadonlyArray<Event>,
+  instructions: string,
+  ask?: string,
+): Prompt.Prompt => {
   const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
   let calls: ReadonlyArray<ToolCall> = [];
   const started = new Set<string>();
@@ -67,7 +104,13 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
     results.clear();
   };
 
-  for (const event of events) {
+  const { summary, kept } = inPrompt(events);
+
+  if (summary !== undefined) {
+    addUser([summarised(summary)]);
+  }
+
+  for (const event of kept) {
     switch (event.type) {
       case "input": {
         answerCalls();
@@ -126,13 +169,17 @@ export const buildPrompt = (events: ReadonlyArray<Event>, instructions: string):
         break;
       }
       case "compacted": {
-        // Nothing writes these yet. Using one comes with compaction.
+        // Its summary is already at the start.
         break;
       }
     }
   }
 
   answerCalls();
+
+  if (ask !== undefined) {
+    addUser([ask]);
+  }
 
   return Prompt.make(messages);
 };

@@ -17,12 +17,22 @@ import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
-const Lumkin = (url: string, environments: Layer.Layer<Environments, unknown>) =>
+const Lumkin = (
+  url: string,
+  environments: Layer.Layer<Environments, unknown>,
+  contextWindow?: number,
+) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
       Layer.merge(Server, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provide([emulatedModel(url), environments, inProcess, toListeners, toWorkers]),
+        Layer.provide([
+          emulatedModel(url, contextWindow),
+          environments,
+          inProcess,
+          toListeners,
+          toWorkers,
+        ]),
         Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files))),
       ),
     ),
@@ -217,6 +227,101 @@ it.live("does nothing when the thread isn't working", () =>
     yield* Effect.gen(function* () {
       expect((yield* stop).status).toBe(204);
       expect(yield* eventsOnce(() => true)).toEqual([]);
+    }).pipe(Effect.provide(Lumkin(url, none)));
+  }).pipe(Effect.scoped),
+);
+
+it.live(
+  "summarises the start of the thread once it grows too long, and goes on from the summary",
+  () =>
+    Effect.gen(function* () {
+      const first = `Trip plans: ${"Kyoto in spring. ".repeat(120)}`;
+      const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+      const { url } = yield* startEmulator([
+        {
+          id: "summary",
+          match: { textContains: "Summarise the conversation above" },
+          reply: [{ type: "text", text: "The owner is planning Kyoto in spring." }],
+        },
+        { id: "answer", reply: [{ type: "text", text: "Noted." }] },
+      ]);
+
+      yield* Effect.gen(function* () {
+        yield* send(first);
+        yield* finishedTurn;
+        // About 500 tokens each, so the second takes the prompt past 80% of 1,000.
+        yield* send(second);
+        const events = yield* eventsOnce((events) => events.length === 7);
+
+        expect(types(events)).toEqual([
+          "input",
+          "model-responded",
+          "turn-finished",
+          "input",
+          "compacted",
+          "model-responded",
+          "turn-finished",
+        ]);
+        expect(events[4]?.data).toMatchObject({
+          upTo: 3,
+          summary: "The owner is planning Kyoto in spring.",
+        });
+      }).pipe(Effect.provide(Lumkin(url, none, 1000)));
+
+      const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
+
+      expect(asked).toHaveLength(3);
+      // The summary was asked for with the first message, and the answer with the summary in its place.
+      expect(asked[1]).toContain("Trip plans");
+      expect(asked[2]).toContain("The owner is planning Kyoto in spring.");
+      expect(asked[2]).toContain("Hotel: Gion");
+      expect(asked[2]).not.toContain("Trip plans");
+    }).pipe(Effect.scoped),
+);
+
+it.live("summarises once when the provider finds the prompt too long, and tries again", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "too-long",
+        match: { textContains: "Second" },
+        times: 1,
+        error: {
+          status: 400,
+          type: "invalid_request_error",
+          code: "context_length_exceeded",
+          message: "Your input exceeds the context window of this model.",
+        },
+      },
+      {
+        id: "summary",
+        match: { textContains: "Summarise the conversation above" },
+        reply: [{ type: "text", text: "The owner said hello." }],
+      },
+      { id: "answer", reply: [{ type: "text", text: "Noted." }] },
+    ]);
+
+    // With no known context window, it never compacts ahead of time.
+    yield* Effect.gen(function* () {
+      yield* send("First.");
+      yield* finishedTurn;
+      yield* send("Second.");
+      const events = yield* eventsOnce((events) => events.length === 8);
+
+      expect(types(events)).toEqual([
+        "input",
+        "model-responded",
+        "turn-finished",
+        "input",
+        "model-responded",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[4]?.data).toMatchObject({ stopReason: "error" });
+      // The message it failed on is kept as it was, not summarised.
+      expect(events[5]?.data).toMatchObject({ upTo: 3 });
+      expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
     }).pipe(Effect.provide(Lumkin(url, none)));
   }).pipe(Effect.scoped),
 );
