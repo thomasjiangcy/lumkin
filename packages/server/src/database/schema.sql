@@ -89,3 +89,10 @@ CREATE TABLE sessions (
       expires_at integer not null,
       created_at integer not null
     ) strict;
+
+CREATE TABLE secrets (
+      name text primary key,
+      nonce blob not null,
+      ciphertext blob not null,
+      tag blob not null
+    ) strict;

@@ -57,6 +57,9 @@ Until models and keys can be set up while Lumkin runs, these stand in for that:
 | `OPENAI_BASE_URL`    | Sends model requests somewhere other than OpenAI, such as a gateway that adds the key itself                     |
 | `LUMKIN_ENVIRONMENT` | `local` lets threads use files and run commands in `workspace` under the data folder, as the user Lumkin runs as |
 
+> [!WARNING]
+> `local` is not a sandbox. Commands run as the user Lumkin runs as, so they can read anything Lumkin can: its database, the key its secrets are encrypted with, and its settings, API keys included. So can anyone who steers the model, such as through a web page it reads. Use it only where that's acceptable.
+
 ### Data
 
 Everything is in `LUMKIN_DATA_DIR`:
