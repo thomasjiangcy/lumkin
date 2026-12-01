@@ -110,8 +110,8 @@ it.live(
       const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
       const link = init.stdout.trim();
 
-      // It lands on the conversation, which has nothing in it yet.
-      expect(yield* clickThrough(page, url, link, "Create a passkey")).toMatch(/^Good \w+\.$/);
+      // It lands on the conversation, which has nothing in it yet, and no model to think with.
+      expect(yield* clickThrough(page, url, link, "Create a passkey")).toBe("Hi, I'm Lumkin.");
       // The page is set in Lumkin's own typefaces, which it serves itself. This runs in the page, so it
       // is a string: these tests have no types for a browser's `document`.
       const typefaces = yield* Effect.promise(() =>
@@ -150,7 +150,7 @@ it.live(
       });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
       // And in again.
-      expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toMatch(/^Good \w+\.$/);
+      expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toBe("Hi, I'm Lumkin.");
 
       // Until a model is connected, the page asks for one. Here, the emulator, which needs no key.
       yield* Effect.promise(() => page.getByText("Sign in with a plan you already have").waitFor());
@@ -160,6 +160,10 @@ it.live(
       expect(connected.status).toBe(204);
       yield* Effect.promise(() =>
         page.getByText("Sign in with a plan you already have").waitFor({ state: "detached" }),
+      );
+      // Then it greets.
+      expect(yield* Effect.promise(() => page.getByRole("heading").textContent())).toMatch(
+        /^Good \w+\.$/,
       );
 
       // A message sent from the page is answered there, using a tool in the workspace, as the

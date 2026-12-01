@@ -115,6 +115,8 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ConnectedKey: {},
   FailedKey: {},
   RequestedCancelKey: {},
+  WaitedToWelcome: {},
+  Welcomed: {},
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -233,6 +235,83 @@ export class ConnectKey extends Command.Service<ConnectKey>()("conversation/Conn
     }),
   );
 }
+
+/** Waits a moment while the page says the model is connected. */
+export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
+  Effect.as(Effect.sleep(ms), ConversationPageMessage.WaitedToWelcome()),
+);
+
+/**
+ * Takes the model card away once it has said it's connected. It's drawn where it was, out of the
+ * way, as it fades, while the greeting above it slides down into its place.
+ */
+export const CardLeaves = Mount.make(
+  "CardLeaves",
+  { args: { going: Schema.Boolean } },
+  (card: HTMLElement, _args, changes) =>
+    Effect.gen(function* () {
+      const column = card.parentElement;
+      const hello = column?.querySelector<HTMLElement>(":scope > .hello") ?? null;
+      // Read before anything changes, which is while it isn't going yet.
+      let at = card.getBoundingClientRect();
+      let before = hello?.getBoundingClientRect().top ?? 0;
+
+      yield* Stream.runForEach(
+        Stream.takeUntil(changes, ({ going }) => going),
+        ({ going }) =>
+          Effect.sync(() => {
+            if (!going) {
+              at = card.getBoundingClientRect();
+              before = hello?.getBoundingClientRect().top ?? 0;
+            }
+          }),
+      );
+
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // It travels further than anything else on the page, so it eases in as well as out.
+      const settle = "cubic-bezier(0.45, 0, 0.2, 1)";
+      const moves = still ? 1 : 620;
+      let by = 0;
+
+      if (column !== null && hello !== null) {
+        const inside = column.getBoundingClientRect();
+        column.style.position = "relative";
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => column.style.removeProperty("position")),
+        );
+        Object.assign(card.style, {
+          position: "absolute",
+          top: `${at.top - inside.top}px`,
+          left: `${at.left - inside.left}px`,
+          width: `${at.width}px`,
+          boxSizing: "border-box",
+          margin: "0",
+          // Its way in holds its opacity and transform, so it ends for these to move.
+          animation: "none",
+        });
+        by = before - hello.getBoundingClientRect().top;
+        if (!still) {
+          hello.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], {
+            duration: moves,
+            easing: settle,
+          });
+        }
+      }
+
+      card.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: still ? 1 : 340,
+        easing: ease,
+        fill: "forwards",
+      });
+      if (!still) {
+        card.animate(
+          [{ transform: "none" }, { transform: `translateY(${-by * 0.35}px) scale(0.98)` }],
+          { duration: moves, easing: settle, fill: "forwards" },
+        );
+      }
+      yield* Effect.sleep(moves);
+    }),
+);
 
 // How close to the end still counts as at the latest, in pixels.
 const near = 24;
@@ -521,6 +600,26 @@ const Logo = (h: H, logo: keyof typeof logos) =>
       logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
     );
 
+/** Where the buttons were, once the model is connected. */
+const Connected = (h: H) =>
+  h.div.class("ask-actions").children(
+    h.span
+      .class("connected")
+      .attr("role", "status")
+      .children(
+        h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
+          h.path.attrs({
+            d: "M3.5 8.5l3 3 6-7",
+            stroke: "currentColor",
+            "stroke-width": "1.8",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          }),
+        ),
+        "Connected",
+      ),
+  );
+
 /** An API key being given, in place of a plan. */
 interface Keying {
   readonly key: string;
@@ -533,11 +632,11 @@ interface Keying {
  * Once signing in, the plan stays shown, with the steps under it. An API key is offered quietly
  * under the plan, for whoever has no plan.
  */
-const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null) => {
+const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null, done: boolean) => {
   const title = "model-ask-title";
 
   if (keying !== null) {
-    return KeyAsk(h, title, keying);
+    return KeyAsk(h, title, keying, done);
   }
 
   const plan = h.div
@@ -563,7 +662,7 @@ const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null) => {
               plan,
               h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
             )
-        : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps)],
+        : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps, done)],
       steps === null &&
         h.button
           .class("ask-other")
@@ -574,7 +673,7 @@ const ModelAsk = (h: H, steps: SigningIn | null, keying: Keying | null) => {
 };
 
 /** What's typed goes to the server, never to the model. */
-const KeyAsk = (h: H, title: string, keying: Keying) => {
+const KeyAsk = (h: H, title: string, keying: Keying, done: boolean) => {
   const placeholder = "Paste your OpenAI API key";
 
   return h.form
@@ -602,24 +701,26 @@ const KeyAsk = (h: H, title: string, keying: Keying) => {
         .disabled(keying.connecting)
         .on("input", ({ value }) => ConversationPageMessage.UpdatedKey({ text: value })),
       h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
-      h.div.class("ask-actions").children(
-        h.button
-          .class("button", "quiet")
-          .attr("type", "button")
-          .disabled(keying.connecting)
-          .on("click", ConversationPageMessage.RequestedCancelKey())
-          .children("Back"),
-        h.button
-          .class("button", "primary")
-          .attr("type", "submit")
-          .disabled(keying.connecting || keying.key.trim() === "")
-          .children(keying.connecting ? "Connecting…" : "Connect"),
-      ),
+      done
+        ? Connected(h)
+        : h.div.class("ask-actions").children(
+            h.button
+              .class("button", "quiet")
+              .attr("type", "button")
+              .disabled(keying.connecting)
+              .on("click", ConversationPageMessage.RequestedCancelKey())
+              .children("Back"),
+            h.button
+              .class("button", "primary")
+              .attr("type", "submit")
+              .disabled(keying.connecting || keying.key.trim() === "")
+              .children(keying.connecting ? "Connecting…" : "Connect"),
+          ),
     );
 };
 
 /** The plan's page opens in a new tab, and what it ends on comes back here. */
-const SignInSteps = (h: H, signingIn: SigningIn) => {
+const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
   const words = signInWords;
   const ready = signingIn.url !== null && !signingIn.finishing;
 
@@ -655,19 +756,21 @@ const SignInSteps = (h: H, signingIn: SigningIn) => {
           .on("input", ({ value }) => ConversationPageMessage.UpdatedSignInAnswer({ text: value })),
       ),
     ),
-    h.div.class("ask-actions").children(
-      h.button
-        .class("button", "quiet")
-        .attr("type", "button")
-        .disabled(signingIn.finishing)
-        .on("click", ConversationPageMessage.RequestedCancelSignIn())
-        .children("Back"),
-      h.button
-        .class("button", "primary")
-        .attr("type", "submit")
-        .disabled(!ready || signingIn.answer.trim() === "")
-        .children(signingIn.finishing ? "Signing in…" : "Finish"),
-    ),
+    done
+      ? Connected(h)
+      : h.div.class("ask-actions").children(
+          h.button
+            .class("button", "quiet")
+            .attr("type", "button")
+            .disabled(signingIn.finishing)
+            .on("click", ConversationPageMessage.RequestedCancelSignIn())
+            .children("Back"),
+          h.button
+            .class("button", "primary")
+            .attr("type", "submit")
+            .disabled(!ready || signingIn.answer.trim() === "")
+            .children(signingIn.finishing ? "Signing in…" : "Finish"),
+        ),
   ];
 };
 
@@ -811,6 +914,9 @@ export const ConversationPage = Html.component({
     keying: Schema.NullOr(
       Schema.Struct({ key: Schema.String, connecting: Schema.Boolean, failed: Schema.Boolean }),
     ),
+    // Just connected the model from this page: the card says so, the old words fade, and then the
+    // card goes as the greeting arrives. Only on the page: it isn't kept anywhere.
+    welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
   }),
   message: ConversationPageMessage,
   queries: {
@@ -827,6 +933,7 @@ export const ConversationPage = Html.component({
     stopping: false,
     signingIn: null,
     keying: null,
+    welcome: null,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -916,8 +1023,8 @@ export const ConversationPage = Html.component({
         signingIn: null,
         notice: "That didn't start signing in. Check your connection, and try again.",
       }),
-    // The card goes once the thread says nothing more is asked.
-    SignedIn: ($) => $.evolve({ signingIn: null }),
+    // The card stays, to say so, while the thread hears the same.
+    SignedIn: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
     RequestedKey: ($) => $.evolve({ keying: { key: "", connecting: false, failed: false } }),
     UpdatedKey: ($, { text }) =>
@@ -931,13 +1038,18 @@ export const ConversationPage = Html.component({
             ConnectKey.make({ key: keying.key }),
           );
     },
-    // The card goes once the thread says the model is connected.
-    ConnectedKey: ($) => $.evolve({ keying: null }),
+    ConnectedKey: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     FailedKey: ($) =>
       $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
     RequestedCancelKey: ($) => $.evolve({ keying: null }),
+    // The old words fade first, so they never change under the eye.
+    WaitedToWelcome: ($) =>
+      $.model.welcome === "connected"
+        ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
+        : $.evolve({ welcome: "going" }),
+    Welcomed: ($) => $.evolve({ welcome: null, signingIn: null, keying: null }),
   },
-  view: (h, { open, draft, notice, sent, atLatest, signingIn, keying }) => {
+  view: (h, { open, draft, notice, sent, atLatest, signingIn, keying, welcome }) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
@@ -955,7 +1067,17 @@ export const ConversationPage = Html.component({
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     const needsModel = loaded && !thread.value.connections.model.connected;
-    const modelCard = needsModel && ModelAsk(h, signingIn, keying);
+    const card = ModelAsk(h, signingIn, keying, welcome !== null);
+    const modelCard =
+      welcome !== null
+        ? card.onMount(
+            CardLeaves({ going: welcome === "going" }).pipe(
+              Mount.map(() => ConversationPageMessage.Welcomed()),
+            ),
+          )
+        : needsModel && card;
+    // It says who it is once, before it can do anything. After that, it greets.
+    const introduces = welcome === null ? needsModel : welcome !== "going";
 
     return h.div
       .class(
@@ -989,13 +1111,17 @@ export const ConversationPage = Html.component({
               loaded &&
                 items.length === 0 &&
                 h.div
-                  .class("hello")
+                  .class(
+                    "hello",
+                    welcome === "fading" && "leaves",
+                    welcome === "going" && "arrives",
+                  )
                   .children(
-                    h.h1(greeting(clock)),
+                    h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
                     h.p(
-                      needsModel
-                        ? "I'm Lumkin. First, I need a model to think with."
-                        : "I'm Lumkin. Tell me what's on your plate, or ask me anything.",
+                      introduces
+                        ? "Connect a provider below, and we can get started."
+                        : "Tell me what's on your plate, or ask me anything.",
                     ),
                   ),
               groups.length === 0 && modelCard,

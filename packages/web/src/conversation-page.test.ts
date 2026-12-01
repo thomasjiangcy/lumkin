@@ -15,6 +15,8 @@ import {
   SendMessage,
   StartSignIn,
   StopTurn,
+  CardLeaves,
+  WaitToWelcome,
 } from "./conversation-page.ts";
 
 const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
@@ -278,6 +280,8 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
 );
 
 const signIn = HtmlLocator.role("button", { name: "Sign in" });
+const heading = HtmlLocator.role("heading");
+const connected = Locator.text("Connected");
 const openSignIn = HtmlLocator.role("link", { name: "Sign in to ChatGPT" });
 const pasted = HtmlLocator.role("textbox", { name: "http://127.0.0.1:1455/auth/callback?…" });
 const finish = HtmlLocator.role("button", { name: "Finish" });
@@ -320,7 +324,23 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
       .expectExact(FinishSignIn.make({ address }))
       .resolve(FinishSignIn, ConversationPageMessage.SignedIn())
       .loaded("thread", empty)
-      .expect(signIn)
+      .expect(connected)
+      .toHaveText("Connected")
+      .expect(finish)
+      .toBeAbsent()
+      // A moment later, the old words fade, then the card goes as the greeting comes.
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .expectMount(CardLeaves({ going: false }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expect(heading)
+      .toHaveText("Hi, I'm Lumkin.")
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expect(heading)
+      .toHaveText("Good morning.")
+      .expectMount(CardLeaves({ going: true }))
+      .mounted(CardLeaves)
+      .expect(connected)
       .toBeAbsent();
   }),
 );
@@ -358,6 +378,22 @@ it.live("connects an OpenAI API key instead, and can go back to the plan", () =>
       .expectExact(ConnectKey.make({ key: "sk-test" }))
       .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
       .loaded("thread", empty)
+      .expect(connected)
+      .toHaveText("Connected")
+      // A moment later, the old words fade, then the card goes as the greeting comes.
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .expectMount(CardLeaves({ going: false }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expect(heading)
+      .toHaveText("Hi, I'm Lumkin.")
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expect(heading)
+      .toHaveText("Good morning.")
+      .expectMount(CardLeaves({ going: true }))
+      .mounted(CardLeaves)
+      .expect(connected)
+      .toBeAbsent()
       .expect(keyBox)
       .toBeAbsent();
   }),

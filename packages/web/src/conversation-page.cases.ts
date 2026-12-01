@@ -182,6 +182,7 @@ const model = (changes: Partial<Model>): Model => ({
   stopping: false,
   signingIn: null,
   keying: null,
+  welcome: null,
   ...changes,
 });
 
@@ -247,6 +248,23 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     props,
     model: model({ keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
     layer: showing([], true, false),
+  },
+  // Just connected: the card says so a moment, before it goes and the greeting comes.
+  "connected-plan": {
+    props,
+    model: model({
+      signingIn: signingIn({ answer: pasted, finishing: true }),
+      welcome: "connected",
+    }),
+    layer: showing([]),
+  },
+  "connected-key": {
+    props,
+    model: model({
+      keying: keying({ key: "sk-proj-4fJ2", connecting: true }),
+      welcome: "connected",
+    }),
+    layer: showing([]),
   },
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
