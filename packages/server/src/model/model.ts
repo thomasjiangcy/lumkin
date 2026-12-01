@@ -14,8 +14,11 @@ import {
   Stream,
 } from "effect";
 import { type AiError, LanguageModel, Response } from "effect/ai";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
+
+import { ChatGpt } from "#connections/chatgpt.ts";
 
 /** Which model answers. Recorded with every reply. */
 export class Model extends Context.Service<
@@ -49,23 +52,64 @@ export const openAi = (options: {
   /** Left out, requests carry no key, for a gateway that adds its own. */
   readonly apiKey?: Redacted.Redacted | undefined;
   readonly apiUrl?: string;
+  /** Who is recorded as answering. Left out, OpenAI. */
+  readonly provider?: string;
+  /** Changes each request, such as to sign it. */
+  readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
       api: "openai-responses",
-      provider: "openai",
+      provider: options.provider ?? "openai",
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
     // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
   ).pipe(
-    Layer.provide(OpenAiClient.layer({ apiKey: options.apiKey, apiUrl: options.apiUrl })),
+    Layer.provide(
+      OpenAiClient.layer({
+        apiKey: options.apiKey,
+        apiUrl: options.apiUrl,
+        transformClient: options.transformClient,
+      }),
+    ),
     Layer.provide(FetchHttpClient.layer),
   );
 
 /**
- * `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`. `OPENAI_BASE_URL`
+ * OpenAI's API on the owner's ChatGPT plan, with the token from signing in. Before then, requests
+ * carry none, so OpenAI turns them down.
+ */
+export const chatGpt = (options: {
+  readonly model: string;
+  readonly contextWindow?: number | undefined;
+  /** Left out, OpenAI itself. */
+  readonly apiUrl?: string;
+}) =>
+  Effect.map(ChatGpt, ({ token }) =>
+    openAi({
+      ...options,
+      apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
+      provider: "chatgpt",
+      transformClient: HttpClient.mapRequestEffect((request) =>
+        token.pipe(
+          // Lumkin's own fault, not the request's.
+          Effect.catchTag("SecretError", Effect.die),
+          Effect.map(
+            Option.match({
+              onNone: () => request,
+              onSome: (value) => HttpClientRequest.bearerToken(request, value),
+            }),
+          ),
+        ),
+      ),
+    }),
+  ).pipe(Layer.unwrap);
+
+/**
+ * `LUMKIN_MODEL` names the provider and model, such as `openai/gpt-5.4-nano`, or `chatgpt/` and a
+ * model for the owner's ChatGPT plan, used once they've signed in. `OPENAI_BASE_URL`
  * sends requests somewhere other than OpenAI, such as a gateway. `OPENAI_API_KEY` is needed only
  * without one, since a gateway may add the key itself. `LUMKIN_CONTEXT_WINDOW` is how many tokens
  * a prompt can have, for a model Lumkin doesn't know.
@@ -79,6 +123,9 @@ export const ModelFromConfig = Effect.gen(function* () {
   );
   const [provider, model] = name.split(/\/(.*)/);
 
+  if (provider === "chatgpt" && model !== undefined && model !== "") {
+    return chatGpt({ model, contextWindow });
+  }
   if (provider !== "openai" || model === undefined || model === "") {
     return yield* new UnknownProvider({ model: name });
   }

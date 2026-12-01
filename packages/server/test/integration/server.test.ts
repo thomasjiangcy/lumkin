@@ -7,7 +7,9 @@ import { HttpClient } from "effect/http";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
+import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { Database } from "#database/database.ts";
+import { ServerDatabase } from "./new-database.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
 
@@ -22,7 +24,7 @@ const TemporaryData = Effect.gen(function* () {
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provide([Database, Files, inProcess, toListeners, toWorkers]),
+  Layer.provide([ServerDatabase, Files, inProcess, toListeners, toWorkers]),
   Layer.provide(TemporaryData),
 );
 
@@ -52,7 +54,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
       Effect.provide(
         Server.pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
-          Layer.provide([Files, inProcess, toListeners, toWorkers]),
+          Layer.provide([ChatGptSignIn, Files, inProcess, toListeners, toWorkers]),
           Layer.provide(TemporaryData),
         ),
       ),

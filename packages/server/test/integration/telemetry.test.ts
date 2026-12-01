@@ -18,6 +18,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { Database } from "#database/database.ts";
+import { ServerDatabase } from "./new-database.ts";
 import { Files } from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { newSession } from "#login/sessions.ts";
@@ -114,7 +115,7 @@ describe("telemetry", { concurrent: false }, () => {
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([Database, Files, inProcess, toListeners, toWorkers]),
+              Layer.provide([ServerDatabase, Files, inProcess, toListeners, toWorkers]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),
@@ -135,7 +136,7 @@ describe("telemetry", { concurrent: false }, () => {
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 
-  it.live("never sends a setup link's token or a session's", () =>
+  it.live("never sends a setup link's token, a session's or a sign-in code", () =>
     Effect.gen(function* () {
       const envelopes = yield* collect;
       const post = (url: string, body: unknown, cookie = "") =>
@@ -145,6 +146,7 @@ describe("telemetry", { concurrent: false }, () => {
           HttpClient.execute,
         );
 
+      const code = "ac_never-sent";
       const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
@@ -170,6 +172,12 @@ describe("telemetry", { concurrent: false }, () => {
             { content: [{ type: "text", text: "Hi." }] },
             cookie,
           );
+          // An address pasted back from signing in to ChatGPT holds a code to sign in with.
+          yield* post(
+            "/connections/chatgpt/finish",
+            { address: `http://127.0.0.1:1455/auth/callback?code=${code}&state=a` },
+            cookie,
+          );
           yield* post("/sign-out", {}, cookie);
           yield* post(
             "/threads/main/messages",
@@ -177,12 +185,12 @@ describe("telemetry", { concurrent: false }, () => {
             cookie,
           );
 
-          return [token, session];
+          return [token, session, code];
         }).pipe(
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provideMerge(Database),
+              Layer.provideMerge(ServerDatabase),
               Layer.provide([Files, inProcess, toListeners, toWorkers]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),

@@ -182,10 +182,30 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
+/** Signing in to what Lumkin uses, such as a model provider. */
+const ConnectionsGroup = HttpApiGroup.make("connections")
+  .add(
+    // Where the owner signs in to ChatGPT, to use their plan.
+    HttpApiEndpoint.post("signInToChatGpt", "/connections/chatgpt/sign-in", {
+      success: Schema.Struct({ url: Schema.String }),
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("finishChatGpt", "/connections/chatgpt/finish", {
+      // The address the owner's browser ended up on. It holds a code to sign in with.
+      payload: Schema.Struct({ address: Schema.Redacted(Schema.String) }),
+      // BadRequest: it didn't sign in, so the owner starts again.
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  // On the endpoints added before it.
+  .middleware(SignedIn);
+
 export const LumkinApi = HttpApi.make("lumkin")
   .add(SystemGroup)
   .add(SetupGroup)
   .add(SignInGroup)
   .add(ThreadsGroup)
   .add(UpdatesGroup)
-  .add(FilesGroup);
+  .add(FilesGroup)
+  .add(ConnectionsGroup);

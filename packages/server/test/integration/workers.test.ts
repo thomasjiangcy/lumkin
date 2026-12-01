@@ -7,7 +7,6 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
-import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { type Environments, localIn, none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
@@ -15,7 +14,7 @@ import { Outputs } from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory } from "./new-database.ts";
+import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const Lumkin = (
   url: string,
@@ -33,7 +32,7 @@ const Lumkin = (
           toListeners,
           toWorkers,
         ]),
-        Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files))),
+        Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(ServerDatabase, Outputs, Files))),
       ),
     ),
   );

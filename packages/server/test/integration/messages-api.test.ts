@@ -8,11 +8,10 @@ import { takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
-import { Database } from "#database/database.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory } from "./new-database.ts";
+import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
@@ -20,7 +19,7 @@ const TestServer = SignedInAsOwner.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(Database, Files)),
+          inNewDataDirectory(Layer.merge(ServerDatabase, Files)),
           inProcess,
           toListeners,
           toWorkers,
