@@ -715,3 +715,137 @@ it.live("connects an Anthropic API key, from under the Claude plan", () =>
       .toBeAbsent();
   }),
 );
+
+type Failure = { message: string; retryable: boolean; reason?: string; resetAt?: number };
+
+/** A turn whose last model call failed. */
+const failedWith = (error: Failure, api = "claude-code", provider = "anthropic") => ({
+  ...empty,
+  events: [
+    { ...asked, id: 1, threadId: 1, createdAt: props.now },
+    {
+      type: "model-responded" as const,
+      data: { api, provider, model: "m", content: [], usage, stopReason: "error" as const, error },
+      id: 2,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "turn-finished" as const,
+      data: { reason: "failed" as const },
+      id: 3,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+});
+
+const hour = 3_600_000;
+
+it.live("says when the Claude plan's limit resets, in the owner's time", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
+
+    scene
+      .loaded("thread", failedWith({ ...limit, resetAt: props.now + 7 * hour }))
+      .expectMount(FollowLatest({ room: null }))
+      .expect(Locator.text("You've reached your Claude plan's usage limit.", { exact: false }))
+      .toHaveCount(1)
+      .expect(Locator.text("It resets at 3:00 PM.", { exact: false }))
+      .toHaveCount(1)
+      .loaded("thread", failedWith({ ...limit, resetAt: props.now + 3 * 24 * hour }))
+      .expect(Locator.text("It resets on Friday at 8:00 AM.", { exact: false }))
+      .toHaveCount(1);
+  }),
+);
+
+const signInAgain = HtmlLocator.role("button", { name: "Sign in again" });
+
+it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const lapsed = {
+      message: "Claude Code here isn't signed in to the Claude plan any more.",
+      retryable: false,
+      reason: "AuthenticationError",
+    };
+
+    scene
+      .loaded("thread", failedWith(lapsed))
+      .expectMount(FollowLatest({ room: null }))
+      .expect(
+        Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
+      )
+      .toHaveCount(1)
+      .expect(signedOut)
+      .toBeAbsent()
+      .click(signInAgain)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(signedOut)
+      .toHaveCount(1)
+      .click(claudeSignIn)
+      .expectMount(ClaudeSignIn())
+      .mounted(ClaudeSignIn, 1000)
+      .expectExact(CheckClaude.make())
+      .resolve(
+        CheckClaude,
+        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
+      )
+      .click(useIt)
+      .expectExact(UseClaude.make())
+      .resolve(UseClaude, ConversationPageMessage.UsedClaude())
+      .expect(connected)
+      .toHaveText("Connected")
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .expectMount(CardLeaves({ going: false }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectMount(CardLeaves({ going: true }))
+      .mounted(CardLeaves)
+      .expect(connected)
+      .toBeAbsent();
+  }),
+);
+
+it.live("offers to connect again when another provider turns Lumkin down", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const refused = { message: "InvalidKey", retryable: false, reason: "AuthenticationError" };
+
+    scene
+      .loaded("thread", failedWith(refused, "openai-responses", "openai"))
+      .expectMount(FollowLatest({ room: null }))
+      .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
+      .toHaveCount(1)
+      .expect(pickAnthropic)
+      .toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Connect it again" }))
+      .expect(pickAnthropic)
+      .toHaveCount(1);
+  }),
+);
+
+it.live("shows the provider's own words for a failure Lumkin has none for", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const message = "Invalid request. The model `gpt-0` does not exist.";
+
+    scene
+      .loaded(
+        "thread",
+        failedWith(
+          { message, retryable: false, reason: "InvalidRequestError" },
+          "openai-responses",
+          "openai",
+        ),
+      )
+      .expectMount(FollowLatest({ room: null }))
+      .expect(Locator.text("OpenAI couldn't answer this.", { exact: false }))
+      .toHaveCount(1)
+      .expect(Locator.text(message))
+      .toHaveCount(1);
+  }),
+);

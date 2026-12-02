@@ -145,6 +145,28 @@ const failed = [
   finished("failed", asked + 14_000),
 ];
 
+type Error = NonNullable<Extract<Unnumbered, { type: "model-responded" }>["data"]["error"]>;
+
+/** A turn whose last model call failed, on the Claude plan unless `api` says otherwise. */
+const failedWith = (error: Error, api = "claude-code", provider = "anthropic") => [
+  ...history,
+  input(99, "Read me the trip notes", asked),
+  {
+    type: "model-responded",
+    data: { api, provider, model: "m", content: [], usage, stopReason: "error", error },
+    createdAt: asked + 9000,
+  } satisfies Unnumbered,
+  finished("failed", asked + 9000),
+];
+
+const hours = 60 * minute;
+const limit = (resetAt: number): Error => ({
+  message: "You've hit your 5-hour limit · resets 3pm (Asia/Tokyo)",
+  retryable: false,
+  reason: "QuotaExhaustedError",
+  resetAt,
+});
+
 const running: Tool = ["shell", { command: "du -sh ~/Pictures" }, ""];
 
 // Stopped while a command ran.
@@ -185,6 +207,7 @@ const model = (changes: Partial<Model>): Model => ({
   claude: null,
   keying: null,
   welcome: null,
+  reconnecting: false,
   ...changes,
 });
 
@@ -337,6 +360,167 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   stopped: { props, layer: showing(stopped) },
+  // Why a turn failed, from the last model call's error.
+  "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
+  "failed-plan-limit-weekly": {
+    props,
+    layer: showing(failedWith(limit(today + (3 * 24 + 9) * hours))),
+  },
+  "failed-plan-limit-no-reset": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "Credit balance is too low",
+        retryable: false,
+        reason: "QuotaExhaustedError",
+      }),
+    ),
+  },
+  "failed-plan-signed-out": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "Claude Code here isn't signed in to the Claude plan any more.",
+        retryable: false,
+        reason: "AuthenticationError",
+      }),
+    ),
+  },
+  "failed-plan-signing-in-again": {
+    props,
+    model: model({
+      reconnecting: true,
+      provider: "anthropic",
+      claude: { state: "signed-out", plan: null },
+    }),
+    layer: showing(
+      failedWith({
+        message: "Claude Code here isn't signed in to the Claude plan any more.",
+        retryable: false,
+        reason: "AuthenticationError",
+      }),
+    ),
+  },
+  "failed-key-refused": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "InvalidKey: Verify your API key is correct",
+          retryable: false,
+          reason: "AuthenticationError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-connecting-again": {
+    props,
+    model: model({ reconnecting: true }),
+    layer: showing(
+      failedWith(
+        {
+          message: "InvalidKey: Verify your API key is correct",
+          retryable: false,
+          reason: "AuthenticationError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-out-of-credit": {
+    props,
+    layer: showing(
+      failedWith(
+        { message: "Quota exhausted.", retryable: false, reason: "QuotaExhaustedError" },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-busy": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Rate limit exceeded",
+          retryable: true,
+          reason: "RateLimitError",
+          resetAt: props.now + 20 * minute,
+        },
+        "anthropic-messages",
+      ),
+    ),
+  },
+  "failed-provider-error": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Internal provider error: Overloaded",
+          retryable: true,
+          reason: "InternalProviderError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-unreachable": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "TransportError: A network error occurred.",
+          retryable: true,
+          reason: "NetworkError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-timeout": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "No reply within 10 minutes.",
+        retryable: true,
+        reason: "TimeoutError",
+      }),
+    ),
+  },
+  "failed-filtered": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Stopped by the provider's content filter.",
+          retryable: false,
+          reason: "ContentPolicyError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-other": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message:
+            "Invalid request. The model `gpt-6.2-sol` does not exist or you do not have access to it.",
+          retryable: false,
+          reason: "InvalidRequestError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
   "working-writing": {
     props,
     model: model({ draft: "Also look at the ryokan" }),

@@ -35,8 +35,17 @@ export type Item =
       readonly failed: boolean;
     }
   | { readonly kind: "pending"; readonly key: string }
-  | { readonly kind: "failed"; readonly key: string }
+  | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
   | { readonly kind: "stopped"; readonly key: string };
+
+/** Why the last model call of a failed turn failed, and whose model it was. */
+export interface Why {
+  readonly api: string;
+  readonly provider: string;
+  readonly reason: string | null;
+  readonly message: string;
+  readonly resetAt: number | null;
+}
 
 export interface Conversation {
   readonly items: ReadonlyArray<Item>;
@@ -95,6 +104,7 @@ export const project = (
   const tools = new Map<string, number>();
   let day: number | undefined;
   let working = false;
+  let why: Why | null = null;
 
   // Keyed by the message's place in the queue, so it stays put once a worker takes it in.
   const you = (queueId: number, content: Content, time: number) => {
@@ -117,9 +127,21 @@ export const project = (
   for (const event of events) {
     switch (event.type) {
       case "input":
+        why = null;
         you(event.data.queueId, event.data.content, event.data.receivedAt);
         break;
-      case "model-responded":
+      case "model-responded": {
+        const { api, provider, error } = event.data;
+        why =
+          error === undefined
+            ? null
+            : {
+                api,
+                provider,
+                reason: error.reason ?? null,
+                message: error.message,
+                resetAt: error.resetAt ?? null,
+              };
         if (event.data.stopReason === "error") {
           break;
         }
@@ -140,6 +162,7 @@ export const project = (
           }
         });
         break;
+      }
       case "tool-started":
         updateTool(event.data.toolCallId, (tool) => ({ ...tool, state: "running" }));
         break;
@@ -154,8 +177,11 @@ export const project = (
         break;
       case "turn-finished":
         working = false;
-        if (event.data.reason !== "done") {
-          items.push({ kind: event.data.reason, key: `${event.data.reason}-${event.id}` });
+        if (event.data.reason === "failed") {
+          items.push({ kind: "failed", key: `failed-${event.id}`, why });
+        }
+        if (event.data.reason === "stopped") {
+          items.push({ kind: "stopped", key: `stopped-${event.id}` });
         }
         break;
       case "compacted":

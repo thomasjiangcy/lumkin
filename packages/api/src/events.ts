@@ -53,7 +53,16 @@ export const ModelResponded = Schema.Struct({
   ),
   usage: Usage,
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error", "aborted"]),
-  error: Schema.optionalKey(Schema.Struct({ message: Schema.String, retryable: Schema.Boolean })),
+  error: Schema.optionalKey(
+    Schema.Struct({
+      message: Schema.String,
+      retryable: Schema.Boolean,
+      // Effect's name for what went wrong, such as "QuotaExhaustedError", or "TimeoutError".
+      reason: Schema.optionalKey(Schema.String),
+      // When the provider says it can be asked again, in milliseconds since the epoch.
+      resetAt: Schema.optionalKey(Schema.Int),
+    }),
+  ),
 });
 
 /** Recorded before a tool runs, so that a tool with an unknown outcome can be told apart. */

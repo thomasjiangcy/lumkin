@@ -702,6 +702,26 @@
     span {
       color: var(--ink-2);
     }
+
+    .inline {
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--ink);
+      font: inherit;
+      text-decoration: underline;
+      text-decoration-color: var(--line);
+      text-underline-offset: 0.2em;
+      cursor: pointer;
+    }
+
+    /* The provider's own words, for a failure Lumkin has no words of its own for. */
+    .said-why {
+      display: block;
+      margin-top: 0.25rem;
+      color: var(--ink-3);
+      font-size: 0.8125rem;
+    }
   }
 
   /* The message box, on the same raised paper as your messages. */
