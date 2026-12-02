@@ -1,7 +1,18 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  DateTime,
+  Duration,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Schedule,
+  Schema,
+} from "effect";
 import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
@@ -22,7 +33,8 @@ import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { claudePlan, CurrentThread, layer as conversations } from "#model/claude-code.ts";
-import { whole } from "#model/model.ts";
+import { classifyError, whole } from "#model/model.ts";
+import { stoppedNote } from "#thread/prompt.ts";
 import { calls, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
@@ -31,8 +43,13 @@ import { inNewDataDirectory } from "./new-database.ts";
  * `url` with a made-up key, in a home and data folder of its own. A new one each time, as after
  * Lumkin starts again.
  */
-const ClaudeCodeAt = (url: string, home: string) =>
-  conversations({ ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: url }).pipe(
+const ClaudeCodeAt = (
+  url: string,
+  home: string,
+  // A made-up API key, unless the test is of a plan's sign-in.
+  auth: Record<string, string> = { ANTHROPIC_API_KEY: "test" },
+) =>
+  conversations({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
     Layer.provide(Layer.fresh(ClaudeCodeBundled)),
     Layer.provide(
       ConfigProvider.layer(
@@ -428,4 +445,135 @@ it.live("runs Lumkin's tools when Claude calls them, on the owner's plan", () =>
       }).pipe(Layer.unwrap),
     ),
   ),
+);
+
+// A made-up token for a Claude plan, so that Claude Code reads the plan's limits as it does.
+const onPlan = { CLAUDE_CODE_OAUTH_TOKEN: "test-plan-token" };
+
+it.live("fails a turn that reaches the plan's limit, saying when it resets, without retrying", () =>
+  Effect.gen(function* () {
+    const resets = Math.floor((yield* Clock.currentTimeMillis) / 1000) + 3600;
+    const { url } = yield* startEmulator([
+      {
+        id: "limit",
+        error: {
+          status: 429,
+          message: "Rate limited",
+          type: "rate_limit_error",
+          headers: {
+            "anthropic-ratelimit-unified-status": "rejected",
+            "anthropic-ratelimit-unified-reset": String(resets),
+            "anthropic-ratelimit-unified-representative-claim": "five_hour",
+          },
+        },
+      },
+    ]);
+    const home = yield* withHome;
+
+    const error = yield* Effect.flip(ask([system, { role: "user", content: "Hello." }])).pipe(
+      Effect.provide(ClaudeCodeAt(url, home, onPlan)),
+    );
+
+    expect(error.reason).toMatchObject({
+      _tag: "QuotaExhaustedError",
+      resetAt: DateTime.makeUnsafe(resets * 1000),
+      metadata: { claudeCode: { text: expect.stringMatching(/^You've hit your 5-hour limit/) } },
+    });
+    expect(classifyError(error, 0)).toEqual({ kind: "fail" });
+    expect(yield* calls(url)).toHaveLength(1);
+  }).pipe(Effect.scoped),
+);
+
+it.live("fails a turn when Claude Code is no longer signed in, without retrying", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "signed-out",
+        error: { status: 401, message: "Invalid token.", type: "authentication_error" },
+      },
+    ]);
+    const home = yield* withHome;
+
+    const error = yield* Effect.flip(ask([system, { role: "user", content: "Hello." }])).pipe(
+      Effect.provide(ClaudeCodeAt(url, home, onPlan)),
+    );
+
+    expect(error.reason).toMatchObject({ _tag: "AuthenticationError" });
+    expect(error.message).toContain("isn't signed in to the Claude plan any more");
+    expect(classifyError(error, 0)).toEqual({ kind: "fail" });
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops Claude Code's reply when the turn is stopped, and goes on in the same process", () =>
+  Effect.gen(function* () {
+    const words = "one two three four five six seven eight nine ten";
+    const { url } = yield* startEmulator(
+      [{ id: "reply", reply: [{ type: "text", text: words }] }],
+      50,
+    );
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Count." }] as const;
+
+    const [counted, again] = yield* Effect.gen(function* () {
+      const counted = yield* ask(first);
+      const next = [...first, asSent(counted), { role: "user", content: "Count again." }] as const;
+      // Stopped once the reply has begun, before it ends.
+      const stopped = yield* Effect.forkChild(ask(next));
+      yield* calls(url).pipe(
+        Effect.filterOrFail((all) => all.length === 2),
+        Effect.retry(Schedule.spaced(Duration.millis(20))),
+      );
+      yield* Effect.sleep(Duration.millis(150));
+      yield* Fiber.interrupt(stopped);
+
+      const again = yield* ask([
+        ...next,
+        { role: "user", content: `${stoppedNote}\n\nOnce more.` },
+      ]);
+      return [counted, again] as const;
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(again.text).toBe(words);
+    expect(sessionOf(again)).toBe(sessionOf(counted));
+    // Still the same process: Claude Code kept its own part of the stopped reply, which a new one,
+    // resuming at the last reply Lumkin kept, would have left out.
+    const roles = (yield* sent(url, 2)).filter(({ role }) => role !== "system");
+    expect(roles.map(({ role }) => role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(roles[4]?.text).toContain("Once more.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("starts again at a tool call when a message comes while its tool runs", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(noteThenDone);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Note milk." }] as const;
+
+    const done = yield* Effect.gen(function* () {
+      const called = yield* ask(first, 1, [note]);
+      return yield* ask(
+        [
+          ...first,
+          asSent(called),
+          answered(called, "Noted."),
+          { role: "user", content: "And eggs." },
+        ],
+        1,
+        [note],
+      );
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(done.text).toBe("Done.");
+    // Only the turn that goes on: the one left behind asks nothing more.
+    expect(yield* calls(url)).toHaveLength(2);
+    const request = (yield* sent(url, 1)).filter(({ role }) => role !== "system");
+    expect(request.map(({ role }) => role)).toEqual(["user", "assistant", "tool", "user"]);
+    expect(request[3]?.text).toBe("And eggs.");
+  }).pipe(Effect.scoped),
 );

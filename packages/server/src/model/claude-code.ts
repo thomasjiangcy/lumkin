@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import type { Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { Context, Duration, Effect, Exit, Fiber, Layer, Queue, Stream } from "effect";
+import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect";
 import { AiError, LanguageModel, type Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#connections/claude-code.ts";
@@ -50,6 +50,49 @@ const failure = (description: string) =>
     method: "streamText",
     reason: new AiError.InvalidRequestError({ description }),
   });
+
+const stopWithin = Duration.seconds(10);
+
+// What Claude Code reports of each failed request. It has tried again by then, so Lumkin doesn't.
+const signedOut = new Set([
+  "authentication_failed",
+  "oauth_org_not_allowed",
+  "account_on_hold",
+  "verification_required",
+]);
+
+/** Why Claude Code couldn't reply, as Lumkin tells a provider's failures apart. */
+const failed = (
+  text: string,
+  terminal: string | undefined,
+  category: string | undefined,
+  resetsAt: number | undefined,
+) => {
+  if (terminal === "prompt_too_long") {
+    return failure(`Prompt is too long. ${text}`);
+  }
+  if (category === "rate_limit" || category === "billing_error") {
+    return AiError.make({
+      module: "ClaudeCode",
+      method: "streamText",
+      reason: new AiError.QuotaExhaustedError({
+        ...(resetsAt === undefined ? {} : { resetAt: DateTime.makeUnsafe(resetsAt * 1000) }),
+        metadata: { claudeCode: { text } },
+      }),
+    });
+  }
+  if (category !== undefined && signedOut.has(category)) {
+    return AiError.make({
+      module: "ClaudeCode",
+      method: "streamText",
+      reason: new AiError.AuthenticationError({
+        kind: "Unknown",
+        description: `Claude Code here isn't signed in to the Claude plan any more. ${text}`,
+      }),
+    });
+  }
+  return failure(text || "Claude Code couldn't reply.");
+};
 
 const texts = (parts: ReadonlyArray<Prompt.UserMessagePart | Prompt.AssistantMessagePart>) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
@@ -304,6 +347,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         yield* Fiber.interrupt(conversation.idle);
       }
       if (conversation !== undefined) {
+        // Interrupted first, or a turn left waiting on Lumkin's tools would go on once they're
+        // cancelled, and ask the model again for nothing.
+        yield* Effect.tryPromise(() => conversation.query.interrupt()).pipe(
+          Effect.timeout(stopWithin),
+          Effect.ignore,
+        );
         // Waits for the process to exit, which it does only after writing what it keeps.
         yield* Effect.promise(() => conversation.query.return(undefined));
       }
@@ -449,10 +498,33 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         let message = "";
         let uuid: string | undefined;
         let stopReason: string | null = null;
+        let category: string | undefined;
+        let resetsAt: number | undefined;
         let usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
         let finished = false;
 
-        yield* Effect.addFinalizer(() => (finished ? Effect.void : close(thread)));
+        // Stopped before the reply ended: Claude Code's turn is interrupted, and its process kept for
+        // the next. Unless a call of Lumkin's tools came in meanwhile, which no tool call matches.
+        yield* Effect.addFinalizer(() =>
+          finished
+            ? Effect.void
+            : Effect.tryPromise(async () => {
+                await conversation.query.interrupt();
+                for (let next = await conversation.query.next(); next.done !== true;) {
+                  if (next.value.type === "result") {
+                    return;
+                  }
+                  next = await conversation.query.next();
+                }
+                throw new Error("Claude Code ended");
+              }).pipe(
+                Effect.timeout(stopWithin),
+                Effect.filterOrFail(
+                  () => conversation.held.served === conversation.held.ids.length,
+                ),
+                Effect.catch(() => close(thread)),
+              ),
+        );
 
         const end = (reason: Response.FinishReason, session: string) => {
           finished = true;
@@ -592,7 +664,14 @@ export const make = Effect.fn("claudeConversations.make")(function* (
               }
               break;
             }
+            case "rate_limit_event": {
+              if (received.rate_limit_info.status === "rejected") {
+                resetsAt = received.rate_limit_info.resetsAt;
+              }
+              break;
+            }
             case "assistant": {
+              category = received.error ?? category;
               if (received.parent_tool_use_id === null) {
                 uuid = received.uuid;
                 conversation.session = received.session_id;
@@ -610,11 +689,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                 finished = true;
                 const text =
                   received.subtype === "success" ? received.result : received.errors.join("; ");
-                return yield* failure(
-                  received.terminal_reason === "prompt_too_long"
-                    ? `Prompt is too long. ${text}`
-                    : text || "Claude Code couldn't reply.",
-                );
+                yield* Effect.logWarning(`Claude Code couldn't reply: ${text}`);
+                return yield* failed(text, received.terminal_reason, category, resetsAt);
               }
               const ended = end(
                 finishReasons[stopReason ?? received.stop_reason ?? ""] ?? "unknown",
@@ -664,7 +740,9 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             conversation.tools !== tools ||
             !unanswered(conversation.held).every((id) =>
               results.some((result) => result.id === id),
-            ))
+            ) ||
+            // Stopped, or written to, while its tools ran: its turn, still going, is left behind.
+            (results.length > 0 && rest.length > 0))
         ) {
           yield* close(thread);
           conversation = undefined;
@@ -676,13 +754,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         // Its calls are waiting for these answers, unless it was started again since.
         if (conversation !== undefined && results.length > 0) {
           answer(current.held, results);
-          if (rest.length > 0) {
-            current.send({
-              type: "user",
-              message: { role: "user", content: toRequest(rest) },
-              parent_tool_use_id: null,
-            });
-          }
         } else {
           current.send({
             type: "user",
@@ -692,8 +763,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         }
 
         return turn(thread, current, prompt).pipe(
-          Stream.onExit((exit) =>
-            Exit.isSuccess(exit)
+          Stream.onExit(() =>
+            conversations.get(thread) === current
               ? Effect.asVoid(
                   Effect.tap(
                     Effect.forkIn(Effect.andThen(Effect.sleep(idleFor), close(thread)), scope),
