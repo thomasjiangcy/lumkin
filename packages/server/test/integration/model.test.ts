@@ -5,7 +5,7 @@ import { LanguageModel } from "effect/ai";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { anthropic, classifyError, type Failure, Model } from "#model/model.ts";
-import { CurrentThread } from "#model/claude-code.ts";
+import { CurrentThread } from "#claude-code/model.ts";
 import { Models } from "#model/models.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";

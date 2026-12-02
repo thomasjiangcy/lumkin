@@ -8,6 +8,7 @@ import {
   ConnectKey,
   FinishSignIn,
   ReadMain,
+  RetryClaudeDownload,
   SendMessage,
   StartSignIn,
   StopTurn,
@@ -38,6 +39,7 @@ const page = (root: HTMLElement) => {
       Layer.unwrap,
       Layer.provide([
         ReadMain.layer,
+        RetryClaudeDownload.layer,
         SendMessage.layer,
         StopTurn.layer,
         UseClaude.layer,

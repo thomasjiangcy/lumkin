@@ -7,9 +7,9 @@ import { TestClock } from "effect/testing";
 
 import { AnthropicApi, layer as anthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt, layer } from "#connections/chatgpt.ts";
-import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudeCodeBundled } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#model/claude-code.ts";
+import { layer as ClaudeConversations } from "#claude-code/model.ts";
 import { OpenAiApi, layer as openAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";

@@ -1,5 +1,7 @@
-import { access, constants } from "node:fs/promises";
+import { access, constants, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import * as sea from "node:sea";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -18,9 +20,13 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import type * as NodePty from "node-pty";
 import type { IPty } from "node-pty";
 
-import type { ClaudeStatus } from "@lumkin/api";
+import { ClaudeStatus } from "@lumkin/api";
+import { dataDirectory } from "#database/database.ts";
+import { version } from "#version.ts";
+import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
 
 const checkFor = Duration.seconds(10);
 
@@ -53,7 +59,10 @@ export class ClaudeCode extends Context.Service<
     readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
     /** All Claude Code is given of Lumkin's environment. */
     readonly env: Readonly<Record<string, string>>;
+    /** Whether it's signed in, once it's here. A release downloads it the first time it's asked. */
     readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
+    /** Downloads it again, after its download failed. */
+    readonly retryDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
     /** Runs `claude auth login` until the scope closes, in place of one already running. */
     readonly signIn: (size: {
       readonly columns: number;
@@ -73,10 +82,39 @@ const bundled = Effect.try({
   catch: () => new ClaudeCodeUnavailable({ message: "Claude Code isn't on this machine" }),
 });
 
+/** Where a release keeps what it unpacks or downloads to run, under Lumkin's data folder. */
+const runtime = Effect.map(dataDirectory, (data) => join(resolve(data), "runtime"));
+
+/**
+ * node-pty, which can't be bundled. A release carries its files as assets, and unpacks them the
+ * first time a terminal is wanted.
+ */
+const loadPty = (directory: string): Promise<typeof NodePty> => {
+  if (!sea.isSea()) {
+    return import("node-pty");
+  }
+  const folder = join(directory, "node-pty", version);
+  const unpacked = join(folder, "unpacked");
+
+  return access(unpacked)
+    .catch(async () => {
+      for (const key of sea.getAssetKeys().filter((asset) => asset.startsWith("node-pty/"))) {
+        const file = join(folder, key.slice("node-pty/".length));
+        await mkdir(dirname(file), { recursive: true });
+        // spawn-helper is a program, which node-pty runs on a Mac.
+        await writeFile(file, new Uint8Array(sea.getRawAsset(key)), { mode: 0o755 });
+      }
+      await writeFile(unpacked, "");
+    })
+    .then(() => createRequire(join(folder, "package.json"))("./lib/index.js"));
+};
+
 export const make = Effect.fn("claudeCode.make")(function* (
   executable: Effect.Effect<string, ClaudeCodeUnavailable>,
+  download?: Downloader,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const unpackTo = yield* runtime;
   // Nothing else, so an API key in Lumkin's environment can't take the plan's place. A Mac finds
   // the sign-in by USER.
   const env: Record<string, string> = {};
@@ -96,7 +134,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
       }
     });
 
-  const status = Effect.gen(function* () {
+  const signedIn = Effect.gen(function* () {
     const handle = yield* spawner.spawn(
       ChildProcess.make(yield* executable, ["auth", "status"], { env, extendEnv: false }),
     );
@@ -107,10 +145,10 @@ export const make = Effect.fn("claudeCode.make")(function* (
       auth.loggedIn && (auth.authMethod === "claude.ai" || auth.authMethod === "oauth_token");
     const plan = auth.subscriptionType ?? null;
 
-    return {
+    return ClaudeStatus.cases.Ready.make({
       signedIn,
       plan: signedIn && plan !== null ? `Claude ${plan[0]?.toUpperCase()}${plan.slice(1)}` : null,
-    };
+    });
   }).pipe(
     Effect.scoped,
     Effect.timeout(checkFor),
@@ -122,6 +160,21 @@ export const make = Effect.fn("claudeCode.make")(function* (
     }),
     Effect.withSpan("claudeCode.status"),
   );
+
+  const statusOf = (
+    state: Download,
+  ): Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable> =>
+    state._tag === "Ready"
+      ? signedIn
+      : Effect.succeed(
+          state._tag === "Downloading"
+            ? ClaudeStatus.cases.Downloading.make({ received: state.received, total: state.total })
+            : ClaudeStatus.cases.DownloadFailed.make({}),
+        );
+
+  const status = download === undefined ? signedIn : Effect.flatMap(download.state, statusOf);
+  const retryDownload =
+    download === undefined ? signedIn : Effect.flatMap(download.retry, statusOf);
 
   const signIn = Effect.fn("claudeCode.signIn")(function* (size: {
     readonly columns: number;
@@ -135,7 +188,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
     });
     // Loaded only now, since a native module can't be bundled into Lumkin's single executable.
     const pty = yield* Effect.tryPromise({
-      try: () => import("node-pty"),
+      try: () => loadPty(unpackTo),
       catch: () => unavailable("Lumkin can't open a terminal on this machine"),
     });
     yield* Effect.flatMap(
@@ -177,10 +230,29 @@ export const make = Effect.fn("claudeCode.make")(function* (
     } satisfies SignInTerminal;
   });
 
-  return ClaudeCode.of({ executable, env, status, signIn });
+  return ClaudeCode.of({ executable, env, status, retryDownload, signIn });
 });
 
 export const layer = (executable: Effect.Effect<string, ClaudeCodeUnavailable>) =>
   Layer.effect(ClaudeCode, make(executable)).pipe(Layer.provide(NodeServices.layer));
 
 export const ClaudeCodeBundled = layer(bundled);
+
+/** Claude Code for `release`, downloaded from `from` the first time it's wanted. */
+export const downloaded = (release: Release, from?: string) =>
+  Layer.effect(
+    ClaudeCode,
+    Effect.gen(function* () {
+      const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
+      const executable = Effect.flatMap(download.state, (state) =>
+        state._tag === "Ready"
+          ? Effect.succeed(state.path)
+          : Effect.fail(unavailable("Claude Code isn't downloaded yet")),
+      );
+      return yield* make(executable, download);
+    }),
+  ).pipe(Layer.provide(NodeServices.layer));
+
+/** The SDK's copy, run from source. A release downloads the one the SDK was made for. */
+export const ClaudeCodeHere =
+  sea.isSea() && release !== undefined ? downloaded(release) : ClaudeCodeBundled;

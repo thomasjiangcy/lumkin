@@ -4,7 +4,7 @@ import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "eff
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Connections, LumkinApi, Waiting } from "@lumkin/api";
+import { ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
@@ -129,6 +129,10 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   RequestedCheckClaude: {},
   CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
   FailedCheckClaude: {},
+  DownloadingClaude: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
+  WaitedForClaudeDownload: {},
+  FailedClaudeDownload: {},
+  RequestedRetryClaudeDownload: {},
   RequestedClaudeSignIn: {},
   ClosedClaudeSignIn: { code: Schema.Int },
   RequestedCancelClaudeSignIn: {},
@@ -264,6 +268,28 @@ export class ConnectKey extends Command.Service<ConnectKey>()("conversation/Conn
 }
 
 /** Asks whether the Claude Code on Lumkin's machine is signed in to a plan. */
+/** What the page hears of the Claude Code on Lumkin's machine, or of its download. */
+const heardOf = (status: typeof ClaudeStatus.Type) => {
+  switch (status._tag) {
+    case "Ready":
+      return ConversationPageMessage.CheckedClaude({
+        signedIn: status.signedIn,
+        plan: status.plan,
+      });
+    case "Downloading":
+      return ConversationPageMessage.DownloadingClaude({
+        received: status.received,
+        total: status.total,
+      });
+    case "DownloadFailed":
+      return ConversationPageMessage.FailedClaudeDownload();
+  }
+};
+
+/**
+ * Asks whether the Claude Code on Lumkin's machine is signed in to a plan. A release downloads it
+ * the first time, and answers how that's going.
+ */
 export class CheckClaude extends Command.Service<CheckClaude>()("conversation/CheckClaude", {
   success: ConversationPageMessage,
 }) {
@@ -274,13 +300,38 @@ export class CheckClaude extends Command.Service<CheckClaude>()("conversation/Ch
       return () =>
         lumkin.connections.claudeStatus().pipe(
           Effect.match({
-            onSuccess: (status) => ConversationPageMessage.CheckedClaude(status),
+            onSuccess: heardOf,
             onFailure: () => ConversationPageMessage.FailedCheckClaude(),
           }),
         );
     }),
   );
 }
+
+/** Downloads Claude Code again, after its download failed. */
+export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
+  "conversation/RetryClaudeDownload",
+  { success: ConversationPageMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.retryClaudeDownload().pipe(
+          Effect.match({
+            onSuccess: heardOf,
+            onFailure: () => ConversationPageMessage.FailedClaudeDownload(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Waits before asking again how Claude Code's download is going. */
+export const WaitForClaudeDownload = Command.make("WaitForClaudeDownload", {}, () =>
+  Effect.as(Effect.sleep(2000), ConversationPageMessage.WaitedForClaudeDownload()),
+);
 
 /** Makes the owner's Claude plan the model, through the Claude Code signed in on Lumkin's machine. */
 export class UseClaude extends Command.Service<UseClaude>()("conversation/UseClaude", {
@@ -741,6 +792,8 @@ const Connected = (h: H) =>
 type Claude = {
   readonly state:
     | "checking"
+    | "downloading"
+    | "download-failed"
     | "signed-out"
     | "signing-in"
     | "signed-in"
@@ -748,6 +801,8 @@ type Claude = {
     | "unavailable"
     | "no-sign-in";
   readonly plan: string | null;
+  // How much of Claude Code has come, in bytes, while it downloads.
+  readonly download?: { readonly received: number; readonly total: number };
 };
 
 /** An API key being given, in place of a plan. */
@@ -846,8 +901,12 @@ const ModelAsk = (
     );
 };
 
+const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
+
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   checking: "Checking Claude Code…",
+  downloading: "Downloading Claude Code…",
+  "download-failed": "Couldn't download Claude Code",
   "signed-out": "Claude Code here isn't signed in",
   "signing-in": "Signing in to Claude Code here",
   "signed-in": "Signed in to Claude Code here",
@@ -859,7 +918,11 @@ const claudeStatus: Readonly<Record<Claude["state"], string>> = {
 /** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
 const ClaudeAsk = (h: H, title: string, claude: Claude, done: boolean) => {
   const signingIn = claude.state === "signing-in";
-  const flagged = claude.state === "unavailable" || claude.state === "no-sign-in";
+  const flagged =
+    claude.state === "unavailable" ||
+    claude.state === "no-sign-in" ||
+    claude.state === "download-failed";
+  const download = claude.state === "downloading" ? claude.download : undefined;
   const plan = h.div.class("plan").children(
     Logo(h, "anthropic"),
     h.span.class("plan-text").children(
@@ -867,36 +930,51 @@ const ClaudeAsk = (h: H, title: string, claude: Claude, done: boolean) => {
       h.span
         .class("plan-status", flagged && "flagged")
         .attr("role", "status")
-        .children(claudeStatus[claude.state]),
+        .children(
+          download === undefined
+            ? claudeStatus[claude.state]
+            : `Downloading Claude Code · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
+        ),
     ),
   );
   const action =
-    claude.state === "unavailable"
-      ? h.button
-          .class("button")
-          .attr("type", "button")
-          .on("click", ConversationPageMessage.RequestedCheckClaude())
-          .children("Try again")
-      : claude.state === "no-sign-in"
+    claude.state === "downloading"
+      ? h.progress.class("download").attrs({
+          max: String(download?.total ?? 1),
+          ...(download === undefined ? {} : { value: String(download.received) }),
+          "aria-label": "Claude Code's download",
+        })
+      : claude.state === "unavailable" || claude.state === "download-failed"
         ? h.button
             .class("button")
             .attr("type", "button")
-            .on("click", ConversationPageMessage.RequestedClaudeSignIn())
+            .on(
+              "click",
+              claude.state === "unavailable"
+                ? ConversationPageMessage.RequestedCheckClaude()
+                : ConversationPageMessage.RequestedRetryClaudeDownload(),
+            )
             .children("Try again")
-        : claude.state === "signed-out"
+        : claude.state === "no-sign-in"
           ? h.button
-              .class("button", "primary")
+              .class("button")
               .attr("type", "button")
               .on("click", ConversationPageMessage.RequestedClaudeSignIn())
-              .children("Sign in")
-          : (claude.state === "signed-in" || claude.state === "connecting") &&
-            !done &&
-            h.button
-              .class("button", "primary")
-              .attr("type", "button")
-              .disabled(claude.state === "connecting")
-              .on("click", ConversationPageMessage.RequestedUseClaude())
-              .children(claude.state === "connecting" ? "Connecting…" : "Use it");
+              .children("Try again")
+          : claude.state === "signed-out"
+            ? h.button
+                .class("button", "primary")
+                .attr("type", "button")
+                .on("click", ConversationPageMessage.RequestedClaudeSignIn())
+                .children("Sign in")
+            : (claude.state === "signed-in" || claude.state === "connecting") &&
+              !done &&
+              h.button
+                .class("button", "primary")
+                .attr("type", "button")
+                .disabled(claude.state === "connecting")
+                .on("click", ConversationPageMessage.RequestedUseClaude())
+                .children(claude.state === "connecting" ? "Connecting…" : "Use it");
 
   return h.form
     .key("model-ask")
@@ -915,6 +993,16 @@ const ClaudeAsk = (h: H, title: string, claude: Claude, done: boolean) => {
             claude.state === "connecting",
           ),
           h.div.class("ask-row").children(plan, action),
+          claude.state === "downloading" &&
+            h.p
+              .class("ask-note")
+              .children("Only the first time, about 140 MB. Lumkin keeps it with its own data."),
+          claude.state === "download-failed" &&
+            h.p
+              .class("ask-note")
+              .children(
+                "Lumkin gets it from Anthropic, at downloads.claude.ai. Check that this server can reach it.",
+              ),
           done && Connected(h),
           claude.state === "signed-out" &&
             h.p
@@ -1243,6 +1331,8 @@ export const ConversationPage = Html.component({
       Schema.Struct({
         state: Schema.Literals([
           "checking",
+          "downloading",
+          "download-failed",
           "signed-out",
           "signing-in",
           "signed-in",
@@ -1251,6 +1341,9 @@ export const ConversationPage = Html.component({
           "no-sign-in",
         ]),
         plan: Schema.NullOr(Schema.String),
+        download: Schema.optionalKey(
+          Schema.Struct({ received: Schema.Number, total: Schema.Number }),
+        ),
       }),
     ),
     // Giving an API key for the model, if under way.
@@ -1423,6 +1516,23 @@ export const ConversationPage = Html.component({
       $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
     FailedCheckClaude: ($) =>
       $.evolve({ claude: (claude) => claude && { state: "unavailable", plan: null } }),
+    // Asked again in a moment, while the owner is still on the step.
+    DownloadingClaude: ($, { received, total }) =>
+      $.model.claude === null
+        ? $.model
+        : $.evolve({
+            claude: {
+              state: "downloading",
+              plan: null,
+              ...(total === null ? {} : { download: { received, total } }),
+            },
+          }).run(WaitForClaudeDownload.make()),
+    WaitedForClaudeDownload: ($) =>
+      $.model.claude?.state === "downloading" ? $.run(CheckClaude.make()) : $.model,
+    FailedClaudeDownload: ($) =>
+      $.evolve({ claude: (claude) => claude && { state: "download-failed", plan: null } }),
+    RequestedRetryClaudeDownload: ($) =>
+      $.evolve({ claude: { state: "downloading", plan: null } }).run(RetryClaudeDownload.make()),
     // The old words fade first, so they never change under the eye.
     WaitedToWelcome: ($) =>
       $.model.welcome === "connected"

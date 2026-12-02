@@ -213,11 +213,19 @@ export const AnthropicConnection = Schema.Struct({
   contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 });
 
-/** Whether the Claude Code on Lumkin's machine is signed in to a Claude plan, and which. */
-export const ClaudeStatus = Schema.Struct({
-  signedIn: Schema.Boolean,
-  // Such as "Claude Max", once signed in, when Claude Code says.
-  plan: Schema.NullOr(Schema.String),
+/**
+ * Whether the Claude Code on Lumkin's machine is signed in to a Claude plan, and which. A release
+ * downloads Claude Code the first time it's asked, and says how that goes until it's done.
+ */
+export const ClaudeStatus = Schema.TaggedUnion({
+  Ready: {
+    signedIn: Schema.Boolean,
+    // Such as "Claude Max", once signed in, when Claude Code says.
+    plan: Schema.NullOr(Schema.String),
+  },
+  // In bytes of the compressed download, the total once known.
+  Downloading: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
+  DownloadFailed: {},
 });
 
 /** The owner's Claude plan, as the model. The model is optional: left out, the one Lumkin uses by default. */
@@ -249,6 +257,13 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     HttpApiEndpoint.get("claudeStatus", "/connections/claude", {
       success: ClaudeStatus,
       // ServiceUnavailable: Claude Code isn't here, or didn't answer.
+      error: HttpApiError.ServiceUnavailableNoContent,
+    }),
+  )
+  .add(
+    // Downloads Claude Code again, after its download failed.
+    HttpApiEndpoint.post("retryClaudeDownload", "/connections/claude/download", {
+      success: ClaudeStatus,
       error: HttpApiError.ServiceUnavailableNoContent,
     }),
   )

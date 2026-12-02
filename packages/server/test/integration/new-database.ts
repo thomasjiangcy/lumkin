@@ -3,9 +3,9 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
-import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudeCodeBundled } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#model/claude-code.ts";
+import { layer as ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";

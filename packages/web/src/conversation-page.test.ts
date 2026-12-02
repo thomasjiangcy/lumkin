@@ -9,6 +9,8 @@ import {
   ConversationPage,
   ConversationPageMessage,
   CheckClaude,
+  RetryClaudeDownload,
+  WaitForClaudeDownload,
   ClaudeSignIn,
   ConnectKey,
   FinishSignIn,
@@ -578,6 +580,73 @@ it.live("uses the Claude plan once Claude Code is signed in, and greets", () =>
       .mounted(CardLeaves)
       .expect(connected)
       .toBeAbsent();
+  }),
+);
+
+it.live("downloads Claude Code the first time, showing how far it has come, then checks it", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.DownloadingClaude({ received: 0, total: null }))
+      .expect(Locator.text("Downloading Claude Code…"))
+      .toHaveCount(1)
+      .expect(Locator.text("Only the first time, about 140 MB.", { exact: false }))
+      .toHaveCount(1)
+      .expectExact(WaitForClaudeDownload.make())
+      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
+      .expectExact(CheckClaude.make())
+      .resolve(
+        CheckClaude,
+        ConversationPageMessage.DownloadingClaude({ received: 58_000_000, total: 141_000_000 }),
+      )
+      .expect(Locator.text("Downloading Claude Code · 58 of 141 MB"))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("progressbar"))
+      .toHaveAttributes({ value: "58000000", max: "141000000" })
+      .expectExact(WaitForClaudeDownload.make())
+      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(signedOut)
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("progressbar"))
+      .toBeAbsent();
+  }),
+);
+
+it.live("says when Claude Code's download failed, and downloads it again", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.FailedClaudeDownload())
+      .expect(Locator.text("Couldn't download Claude Code"))
+      .toHaveCount(1)
+      .expect(Locator.text("Lumkin gets it from Anthropic", { exact: false }))
+      .toHaveCount(1)
+      .click(tryAgain)
+      .expectExact(RetryClaudeDownload.make())
+      .expect(Locator.text("Downloading Claude Code…"))
+      .toHaveCount(1)
+      .resolve(
+        RetryClaudeDownload,
+        ConversationPageMessage.DownloadingClaude({ received: 0, total: null }),
+      )
+      .expectExact(WaitForClaudeDownload.make())
+      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(signedOut)
+      .toHaveCount(1);
   }),
 );
 

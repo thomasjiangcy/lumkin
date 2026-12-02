@@ -18,7 +18,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudeCodeBundled } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
@@ -32,7 +32,7 @@ import { Outputs } from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { claudePlan, CurrentThread, layer as conversations } from "#model/claude-code.ts";
+import { claudePlan, CurrentThread, layer as conversations } from "#claude-code/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";

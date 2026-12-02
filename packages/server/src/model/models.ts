@@ -5,7 +5,7 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { ClaudeConversations, claudePlan, type CurrentThread } from "./claude-code.ts";
+import { ClaudeConversations, claudePlan, type CurrentThread } from "#claude-code/model.ts";
 import { anthropic, chatGpt, defaultModel, type Model, openAi } from "./model.ts";
 
 /**

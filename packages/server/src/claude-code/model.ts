@@ -7,9 +7,9 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect";
 import { AiError, LanguageModel, type Prompt, type Response, Tool } from "effect/ai";
 
-import { ClaudeCode } from "#connections/claude-code.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
-import { Model } from "./model.ts";
+import { Model } from "#model/model.ts";
 
 /** The thread a step works on, for a model that keeps a conversation for each. */
 export class CurrentThread extends Context.Service<CurrentThread, number>()(
