@@ -26,13 +26,7 @@ import type { IPty } from "node-pty";
 import { ClaudeStatus } from "@lumkin/api";
 import { dataDirectory } from "#database/database.ts";
 import { version } from "#version.ts";
-import {
-  type Download,
-  type Downloader,
-  downloader,
-  type Release,
-  release,
-} from "./claude-code-download.ts";
+import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
 
 const checkFor = Duration.seconds(10);
 

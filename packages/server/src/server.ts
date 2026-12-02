@@ -8,7 +8,7 @@ import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { ClaudeCode } from "#connections/claude-code.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { connected, Models } from "#model/models.ts";

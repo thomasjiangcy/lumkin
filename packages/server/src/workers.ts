@@ -5,7 +5,7 @@ import { step } from "#thread/step.ts";
 import { inMemory as Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
-import { CurrentThread } from "#model/claude-code.ts";
+import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
 import { ToolRegistry, toolsIn } from "#tools/registry.ts";
 

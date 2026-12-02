@@ -5,12 +5,7 @@ import { ConfigProvider, Effect, Exit, FileSystem, Layer, Ref, Schedule, Stream 
 import { HttpServer } from "effect/http";
 import { HttpClient } from "effect/http";
 
-import {
-  ClaudeCode,
-  ClaudeCodeBundled,
-  layer,
-  type SignInTerminal,
-} from "#connections/claude-code.ts";
+import { ClaudeCode, ClaudeCodeBundled, layer, type SignInTerminal } from "#claude-code/program.ts";
 import { newSession } from "#login/sessions.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";

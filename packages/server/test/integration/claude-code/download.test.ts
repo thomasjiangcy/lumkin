@@ -7,8 +7,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule } from "effect";
 
-import { ClaudeCode, downloaded } from "#connections/claude-code.ts";
-import { downloader, type Release } from "#connections/claude-code-download.ts";
+import { ClaudeCode, downloaded } from "#claude-code/program.ts";
+import { downloader, type Release } from "#claude-code/download.ts";
 
 const program = new TextEncoder().encode("#!/bin/sh\necho 'Claude Code'\n".repeat(2000));
 
