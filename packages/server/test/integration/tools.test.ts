@@ -3,10 +3,11 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
-import { Environment, readAll } from "#environment/environment.ts";
+import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import { layer as localEnvironment } from "#environment/local.ts";
 import { layer as localOutputs } from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
+import { editFile } from "#tools/edit-file.ts";
 import { grepOutput } from "#tools/grep-output.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
@@ -160,6 +161,123 @@ it.live("reads only the thread's own outputs", () =>
   }).pipe(Effect.provide(Local)),
 );
 
+const contentsOf = (path: string) =>
+  Effect.map(readAll(path, { maxBytes: 1_000_000 }), (bytes) =>
+    new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+  );
+
+const edited = (
+  path: string,
+  content: string,
+  edits: ReadonlyArray<{ oldText: string; newText: string }>,
+) =>
+  Effect.gen(function* () {
+    yield* writeAll(path, encode(content));
+    const said = yield* shown(editFile.run({ path, edits }, context));
+    return { said, content: yield* contentsOf(path) };
+  });
+
+it.live("replaces exact text, several places at once, each found in the file as it was", () =>
+  Effect.gen(function* () {
+    expect(
+      yield* edited("plan.ts", "const a = 1;\nconst b = 2;\nconst c = 3;\n", [
+        { oldText: "const a = 1;", newText: "const a = 10;" },
+        { oldText: "const c = 3;\n", newText: "const c = 30;\nconst d = 40;\n" },
+      ]),
+    ).toEqual({
+      said: "Replaced 2 blocks in plan.ts.",
+      content: "const a = 10;\nconst b = 2;\nconst c = 30;\nconst d = 40;\n",
+    });
+    expect((yield* edited("one.txt", "one\ntwo\n", [{ oldText: "two", newText: "2" }])).said).toBe(
+      "Replaced 1 block in one.txt.",
+    );
+  }).pipe(Effect.provide(Local)),
+);
+
+it.live("says why it changed nothing, and leaves the file as it was", () =>
+  Effect.gen(function* () {
+    const original = "same\nsame\nother\n";
+    const refused = (edits: ReadonlyArray<{ oldText: string; newText: string }>) =>
+      Effect.gen(function* () {
+        yield* writeAll("notes.txt", encode(original));
+        const message = yield* failure(editFile.run({ path: "notes.txt", edits }, context));
+        expect(yield* contentsOf("notes.txt")).toBe(original);
+        return message;
+      });
+
+    expect(yield* refused([{ oldText: "missing", newText: "x" }])).toBe(
+      "Could not find the exact text in notes.txt. The old text must match exactly including all whitespace and newlines.",
+    );
+    expect(
+      yield* refused([
+        { oldText: "other", newText: "x" },
+        { oldText: "missing", newText: "x" },
+      ]),
+    ).toBe(
+      "Could not find edits[1] in notes.txt. The oldText must match exactly including all whitespace and newlines.",
+    );
+    expect(yield* refused([{ oldText: "same", newText: "x" }])).toBe(
+      "Found 2 occurrences of the text in notes.txt. The text must be unique. Please provide more context to make it unique.",
+    );
+    expect(
+      yield* refused([
+        { oldText: "same\nother", newText: "x" },
+        { oldText: "other\n", newText: "y" },
+      ]),
+    ).toBe(
+      "edits[0] and edits[1] overlap in notes.txt. Merge them into one edit or target disjoint regions.",
+    );
+    expect(yield* refused([{ oldText: "", newText: "x" }])).toBe(
+      "oldText must not be empty in notes.txt.",
+    );
+    expect(yield* refused([{ oldText: "other", newText: "other" }])).toBe(
+      "No changes made to notes.txt. The replacement produced identical content. This might indicate an issue with special characters or the text not existing as expected.",
+    );
+    expect(
+      yield* failure(
+        editFile.run({ path: "gone.txt", edits: [{ oldText: "a", newText: "b" }] }, context),
+      ),
+    ).toBe("gone.txt doesn't exist.");
+    yield* writeAll("image.bin", new Uint8Array([0, 1, 255]));
+    expect(
+      yield* failure(
+        editFile.run({ path: "image.bin", edits: [{ oldText: "a", newText: "b" }] }, context),
+      ),
+    ).toBe("image.bin isn't a text file.");
+  }).pipe(Effect.provide(Local)),
+);
+
+it.live("keeps the file's own line endings and byte order mark", () =>
+  Effect.gen(function* () {
+    expect(
+      (yield* edited("windows.txt", "\uFEFFone\r\ntwo\r\nthree\r\n", [
+        { oldText: "two\n", newText: "2\n2.5\n" },
+      ])).content,
+    ).toBe("\uFEFFone\r\n2\r\n2.5\r\nthree\r\n");
+    // Only the lines it touches change, so a file mixing endings keeps the others.
+    expect(
+      (yield* edited("mixed.txt", "one\r\ntwo\nthree\r\n", [{ oldText: "three", newText: "3" }]))
+        .content,
+    ).toBe("one\r\ntwo\n3\r\n");
+  }).pipe(Effect.provide(Local)),
+);
+
+it.live("finds text that differs only in trailing spaces or typographic quotes and dashes", () =>
+  Effect.gen(function* () {
+    const result = yield* edited(
+      "story.md",
+      "# Title  \nShe said \u201Chello\u201D \u2014 twice.   \nKept   \n",
+      [{ oldText: 'She said "hello" - twice.', newText: 'She said "goodbye".' }],
+    );
+
+    // The line it touched is rewritten. The others keep their bytes, trailing spaces included.
+    expect(result).toEqual({
+      said: "Replaced 1 block in story.md.",
+      content: '# Title  \nShe said "goodbye".\nKept   \n',
+    });
+  }).pipe(Effect.provide(Local)),
+);
+
 const registered = Effect.service(ToolRegistry);
 
 it.live("offers the tools that act in an environment only when there is one", () =>
@@ -179,6 +297,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "grep_output",
       "read_file",
       "write_file",
+      "edit_file",
       "shell",
     ]);
     // Each brings the environment it was given, so running it needs none.

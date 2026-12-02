@@ -69,6 +69,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Reading", did: "Read", code: arg("path") };
     case "write_file":
       return { doing: "Writing", did: "Wrote", code: arg("path") };
+    case "edit_file":
+      return { doing: "Editing", did: "Edited", code: arg("path") };
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "read_output":

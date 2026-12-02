@@ -3,6 +3,7 @@ import { Context, Effect } from "effect";
 import { Environment } from "#environment/environment.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { currentTime } from "./current-time.ts";
+import { editFile } from "./edit-file.ts";
 import { grepOutput } from "./grep-output.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
@@ -37,5 +38,6 @@ export const toolsIn = (
   ...noEnvironment,
   inEnvironment(readFile, environment),
   inEnvironment(writeFile, environment),
+  inEnvironment(editFile, environment),
   inEnvironment(shell, environment),
 ];
