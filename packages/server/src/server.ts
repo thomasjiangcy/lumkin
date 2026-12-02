@@ -269,6 +269,16 @@ const ConnectionHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
+      .handle("retryClaudeDownload", () =>
+        claudeCode.retryDownload.pipe(
+          Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>
+            Effect.andThen(
+              Effect.logWarning(`Couldn't check Claude Code: ${message}`),
+              Effect.fail(new HttpApiError.ServiceUnavailable()),
+            ),
+          ),
+        ),
+      )
       .handle("claudeStatus", () =>
         claudeCode.status.pipe(
           Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>

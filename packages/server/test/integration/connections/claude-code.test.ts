@@ -47,19 +47,19 @@ const status = Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.status);
 
 it.live("says Claude Code isn't signed in", () =>
   Effect.gen(function* () {
-    expect(yield* status).toEqual({ signedIn: false, plan: null });
+    expect(yield* status).toEqual({ _tag: "Ready", signedIn: false, plan: null });
   }).pipe(Effect.provide(InNewHome())),
 );
 
 it.live("says Claude Code is signed in with a token", () =>
   Effect.gen(function* () {
-    expect(yield* status).toEqual({ signedIn: true, plan: null });
+    expect(yield* status).toEqual({ _tag: "Ready", signedIn: true, plan: null });
   }).pipe(Effect.provide(InNewHome({ CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-test" }))),
 );
 
 it.live("keeps an API key from counting as a plan", () =>
   Effect.gen(function* () {
-    expect(yield* status).toEqual({ signedIn: false, plan: null });
+    expect(yield* status).toEqual({ _tag: "Ready", signedIn: false, plan: null });
   }).pipe(Effect.provide(InNewHome({ ANTHROPIC_API_KEY: "sk-ant-api03-test" }))),
 );
 
@@ -94,7 +94,7 @@ it.live("tells the owner whether Claude Code is signed in", () =>
     const response = yield* HttpClient.get("/connections/claude");
 
     expect(response.status).toBe(200);
-    expect(yield* response.json).toEqual({ signedIn: false, plan: null });
+    expect(yield* response.json).toEqual({ _tag: "Ready", signedIn: false, plan: null });
   }).pipe(Effect.provide(TestServer(InNewHome()))),
 );
 

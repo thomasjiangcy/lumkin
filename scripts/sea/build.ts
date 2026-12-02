@@ -1,8 +1,9 @@
 // Builds Lumkin as a single executable for this platform, at dist/lumkin. It is the Node that runs
 // this script, with the server bundled into it, so it needs nothing else installed.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import { build } from "esbuild";
 
@@ -34,6 +35,34 @@ const assets = Object.fromEntries(
     }),
 );
 
+const server = createRequire(join(root, "packages/server/package.json"));
+const platform = `${process.platform}-${process.arch}`;
+
+// node-pty is a native module, which can't be bundled. Its own files are carried as assets named
+// `node-pty/<path>`, for this platform only, and the server unpacks them to load it.
+const pty = dirname(server.resolve("node-pty/package.json"));
+const ptyFiles = [
+  "package.json",
+  ...readdirSync(join(pty, "lib"), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".js") && !file.endsWith(".test.js"))
+    .map((file) => join("lib", file)),
+  ...readdirSync(join(pty, "prebuilds", platform)).map((file) => join("prebuilds", platform, file)),
+];
+for (const file of ptyFiles) {
+  assets[`node-pty/${file}`] = join(pty, file);
+}
+
+// The Claude Code the Agent SDK was made for, which a release downloads from Anthropic the first time
+// it's wanted, and checks against the SDK's own checksum.
+const sdk = dirname(server.resolve("@anthropic-ai/claude-agent-sdk"));
+const manifest = JSON.parse(readFileSync(join(sdk, "manifest.json"), "utf8"));
+const claudeCode = {
+  version: manifest.version,
+  platform,
+  checksum: manifest.platforms[platform].checksum,
+  size: manifest.platforms[platform].size,
+};
+
 // Node runs a single executable's code as CommonJS.
 await build({
   entryPoints: [join(root, "packages/server/src/main.ts")],
@@ -42,10 +71,14 @@ await build({
   target: `node${process.versions.node}`,
   format: "cjs",
   outfile: bundle,
-  define: { LUMKIN_VERSION: JSON.stringify(version) },
-  // node-pty is a native module, which the executable can't hold, and the Agent SDK starts the Claude
-  // Code it installs beside itself. Lumkin loads them only when the owner uses their Claude plan.
-  external: ["node-pty", "@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk"],
+  define: {
+    LUMKIN_VERSION: JSON.stringify(version),
+    LUMKIN_CLAUDE_CODE: JSON.stringify(claudeCode),
+    // The Agent SDK finds files from where it is. In the executable, that's the executable.
+    "import.meta.url": "__lumkinFileUrl",
+  },
+  banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
+  external: ["node-pty"],
   // Only run from source does the server read `import.meta`, to find the pages' files.
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",

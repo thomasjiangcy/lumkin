@@ -222,6 +222,28 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     model: model({ provider: "anthropic", claude: { state: "checking", plan: null } }),
     layer: showing([], true, false),
   },
+  "claude-downloading-starting": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "downloading", plan: null } }),
+    layer: showing([], true, false),
+  },
+  "claude-downloading": {
+    props,
+    model: model({
+      provider: "anthropic",
+      claude: {
+        state: "downloading",
+        plan: null,
+        download: { received: 58_000_000, total: 141_000_000 },
+      },
+    }),
+    layer: showing([], true, false),
+  },
+  "claude-download-failed": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "download-failed", plan: null } }),
+    layer: showing([], true, false),
+  },
   "claude-signed-out": {
     props,
     model: model({ provider: "anthropic", claude: { state: "signed-out", plan: null } }),
