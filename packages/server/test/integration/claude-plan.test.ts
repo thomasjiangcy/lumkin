@@ -2,7 +2,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
-import { LanguageModel, Prompt } from "effect/ai";
+import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
@@ -47,22 +47,64 @@ const ClaudeCodeAt = (url: string, home: string) =>
     Layer.provide(NodeServices.layer),
   );
 
-/** Asks for a reply in `thread`, as a step does. */
-const ask = (messages: ReadonlyArray<Prompt.MessageEncoded>, thread = 1) =>
-  LanguageModel.streamText({ prompt: Prompt.make(messages) }).pipe(
+const note = Tool.make("note", {
+  description: "Keeps a note.",
+  parameters: Schema.Struct({ text: Schema.String }),
+});
+
+/** Asks for a reply in `thread`, as a step does: offering tools it runs itself, if any. */
+const ask = (
+  messages: ReadonlyArray<Prompt.MessageEncoded>,
+  thread = 1,
+  tools: ReadonlyArray<typeof note> = [],
+) =>
+  LanguageModel.streamText({
+    prompt: Prompt.make(messages),
+    toolkit: Toolkit.make(...tools),
+    disableToolCallResolution: true,
+    toolCallValidation: "deferred",
+  }).pipe(
     whole,
     Effect.provide(claudePlan({ model: "claude-opus-5-5" })),
     Effect.provideService(CurrentThread, thread),
   );
 
-/** A reply as Lumkin keeps it, and puts it back in the prompt: its text, with what came with it. */
+/**
+ * A reply as Lumkin keeps it, and puts it back in the prompt: its text and tool calls, with what
+ * came with them.
+ */
 const asSent = (reply: LanguageModel.GenerateTextResponse<any>): Prompt.MessageEncoded => ({
   role: "assistant",
-  content: reply.content.flatMap((part) =>
+  content: reply.content.flatMap((part): Array<Prompt.AssistantMessagePartEncoded> =>
     part.type === "text"
-      ? [{ type: "text" as const, text: part.text, options: part.metadata }]
-      : [],
+      ? [{ type: "text", text: part.text, options: part.metadata }]
+      : part.type === "tool-call"
+        ? [
+            {
+              type: "tool-call",
+              id: part.id,
+              name: part.name,
+              params: part.params,
+              options: part.metadata,
+            },
+          ]
+        : [],
   ),
+});
+
+/** Each of the reply's tool calls answered, as Lumkin answers them after running the tools. */
+const answered = (
+  reply: LanguageModel.GenerateTextResponse<any>,
+  result: string,
+): Prompt.MessageEncoded => ({
+  role: "tool",
+  content: reply.toolCalls.map((call) => ({
+    type: "tool-result" as const,
+    id: call.id,
+    name: call.name,
+    isFailure: false,
+    result,
+  })),
 });
 
 const markOf = (reply: LanguageModel.GenerateTextResponse<any>) =>
@@ -264,6 +306,123 @@ it.live("answers the owner's messages on their Claude plan, once connected", () 
       Effect.gen(function* () {
         const { url } = yield* startEmulator([
           { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+        ]);
+        return LumkinOnClaude(url, yield* withHome);
+      }).pipe(Layer.unwrap),
+    ),
+  ),
+);
+
+const noteThenDone = [
+  { id: "done", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+  {
+    id: "call",
+    reply: [
+      { type: "text", text: "Noting." },
+      { type: "tool_call", name: "mcp__lumkin__note", arguments: { text: "milk" } },
+    ],
+  },
+];
+
+it.live("stops at Claude's call to a Lumkin tool, and carries the turn on with its result", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(noteThenDone);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Note milk." }] as const;
+
+    const [called, done] = yield* Effect.gen(function* () {
+      const called = yield* ask(first, 1, [note]);
+      const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], 1, [note]);
+      return [called, done] as const;
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(called.finishReason).toBe("tool-calls");
+    expect(called.toolCalls.map(({ name, params }) => ({ name, params }))).toEqual([
+      { name: "note", params: { text: "milk" } },
+    ]);
+    expect(done.text).toBe("Done.");
+    expect(sessionOf(done)).toBe(sessionOf(called));
+    // Claude Code's own turn went on, with Lumkin's result as the tool's.
+    expect((yield* calls(url))[1]?.messages?.map((message: any) => message.role)).toEqual([
+      "system",
+      "user",
+      "system",
+      "assistant",
+      "tool",
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("gives a tool's result to the conversation after Lumkin starts again", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(noteThenDone);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Note milk." }] as const;
+
+    const called = yield* ask(first, 1, [note]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    // The process that called it is gone, so the conversation is picked up at the call.
+    const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], 1, [note]).pipe(
+      Effect.provide(ClaudeCodeAt(url, home)),
+    );
+
+    expect(done.text).toBe("Done.");
+    expect(sessionOf(done)).toBe(sessionOf(called));
+    expect((yield* calls(url))[1]?.messages?.map((message: any) => message.role)).toEqual([
+      "system",
+      "user",
+      "system",
+      "assistant",
+      "tool",
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("runs Lumkin's tools when Claude calls them, on the owner's plan", () =>
+  Effect.gen(function* () {
+    yield* HttpClientRequest.post("/connections/claude").pipe(
+      HttpClientRequest.bodyJsonUnsafe({}),
+      HttpClient.execute,
+    );
+    yield* HttpClientRequest.post("/threads/main/messages").pipe(
+      HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "What time is it?" }] }),
+      HttpClient.execute,
+    );
+    const events = yield* HttpClient.get("/threads/main/events").pipe(
+      Effect.flatMap((response) => response.json),
+      Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+      Effect.map(({ events }) => events),
+      Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+      Effect.retry(Schedule.spaced(Duration.millis(100))),
+      Effect.timeout(Duration.seconds(30)),
+    );
+
+    expect(events.map(({ type }) => type)).toEqual([
+      "input",
+      "model-responded",
+      "tool-started",
+      "tool-finished",
+      "model-responded",
+      "turn-finished",
+    ]);
+    expect(events[1]?.data).toMatchObject({
+      content: [{ type: "toolCall", name: "current_time", arguments: {} }],
+      stopReason: "toolUse",
+    });
+    expect(events[4]?.data).toMatchObject({ content: [{ type: "text", text: "It's late." }] });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Effect.gen(function* () {
+        const { url } = yield* startEmulator([
+          {
+            id: "done",
+            match: { hasToolResult: true },
+            reply: [{ type: "text", text: "It's late." }],
+          },
+          {
+            id: "call",
+            reply: [{ type: "tool_call", name: "mcp__lumkin__current_time", arguments: {} }],
+          },
         ]);
         return LumkinOnClaude(url, yield* withHome);
       }).pipe(Layer.unwrap),

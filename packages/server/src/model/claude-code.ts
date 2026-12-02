@@ -3,8 +3,9 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import type { Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Context, Duration, Effect, Exit, Fiber, Layer, Queue, Stream } from "effect";
-import { AiError, LanguageModel, type Prompt, type Response } from "effect/ai";
+import { AiError, LanguageModel, type Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#connections/claude-code.ts";
 import { dataDirectory } from "#database/database.ts";
@@ -191,15 +192,88 @@ const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
   pause_turn: "pause",
 };
 
+/**
+ * Claude Code's calls to Lumkin's tools, matched in order to the tool calls Lumkin was given: the
+ * nth call it makes is the nth tool call. Each waits until Lumkin has run the tool.
+ */
+interface Held {
+  readonly ids: Array<string>;
+  readonly answers: Map<string, CallToolResult>;
+  readonly waiting: Map<number, (answer: CallToolResult) => void>;
+  served: number;
+}
+
 /** One Claude Code process, holding one conversation, which messages are added to as they come. */
 interface Conversation {
   readonly query: Query;
   readonly send: (message: SDKUserMessage) => void;
   readonly instructions: string;
+  readonly tools: string;
+  readonly held: Held;
   session: string | undefined;
   last: string | undefined;
   idle: Fiber.Fiber<void> | undefined;
 }
+
+const toolPrefix = "mcp__lumkin__";
+
+// Arguments are kept as the model sent them, and checked only when the call runs.
+const parameters = (json: string): unknown => {
+  try {
+    return json === "" ? {} : JSON.parse(json);
+  } catch {
+    return null;
+  }
+};
+
+const resultText = (part: Prompt.ToolResultPart) =>
+  typeof part.result === "string" ? part.result : JSON.stringify(part.result);
+
+const answerOf = (part: Prompt.ToolResultPart): CallToolResult => ({
+  content: [{ type: "text", text: resultText(part) }],
+  isError: part.isFailure,
+});
+
+/** Gives the answers to the calls waiting for them, and keeps the rest for calls still to come. */
+const answer = (held: Held, results: ReadonlyArray<Prompt.ToolResultPart>) => {
+  for (const result of results) {
+    held.answers.set(result.id, answerOf(result));
+  }
+  for (const [index, give] of held.waiting) {
+    const found = held.answers.get(held.ids[index] ?? "");
+    if (found !== undefined) {
+      held.waiting.delete(index);
+      give(found);
+    }
+  }
+};
+
+const unanswered = (held: Held) => held.ids.filter((id) => !held.answers.has(id));
+
+const resultsIn = (message: Prompt.Message | undefined) =>
+  message?.role === "tool"
+    ? message.content.flatMap((part) => (part.type === "tool-result" ? [part] : []))
+    : [];
+
+/** The owner's latest words, and anything else new, as a message's content. */
+const userContent = (
+  results: ReadonlyArray<Prompt.ToolResultPart>,
+  rest: ReadonlyArray<Prompt.Message>,
+): SDKUserMessage["message"]["content"] => {
+  const text = toRequest(rest);
+
+  return results.length === 0
+    ? text
+    : [
+        ...results.map((result) => ({
+          type: "tool_result" as const,
+          tool_use_id: result.id,
+          content: resultText(result),
+          is_error: result.isFailure,
+        })),
+        ...(text === "" ? [] : [{ type: "text" as const, text }]),
+      ];
+};
 
 /** The Claude Code conversation each thread has, while its process runs. */
 export class ClaudeConversations extends Context.Service<
@@ -240,19 +314,25 @@ export const make = Effect.fn("claudeConversations.make")(function* (
   const start = Effect.fn("claudeConversations.start")(function* (
     model: string,
     instructions: string,
+    tools: ReadonlyArray<Tool.Any>,
     mark: Mark | undefined,
   ) {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
       failure(message),
     );
-    const { query } = yield* Effect.tryPromise({
-      try: async () => {
-        await mkdir(cwd, { recursive: true });
-        // Loaded only now, like Claude Code itself, which a release doesn't carry yet.
-        return await import("@anthropic-ai/claude-agent-sdk");
-      },
-      catch: (error) => failure(`Couldn't start Claude Code: ${String(error)}`),
-    });
+    const [{ query }, { McpServer }, { CallToolRequestSchema, ListToolsRequestSchema }] =
+      yield* Effect.tryPromise({
+        try: async () => {
+          await mkdir(cwd, { recursive: true });
+          // Loaded only now, like Claude Code itself, which a release doesn't carry yet.
+          return await Promise.all([
+            import("@anthropic-ai/claude-agent-sdk"),
+            import("@modelcontextprotocol/sdk/server/mcp.js"),
+            import("@modelcontextprotocol/sdk/types.js"),
+          ]);
+        },
+        catch: (error) => failure(`Couldn't start Claude Code: ${String(error)}`),
+      });
 
     const waiting: Array<SDKUserMessage> = [];
     let wake: (() => void) | undefined;
@@ -267,6 +347,39 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       }
     };
 
+    const offered = tools.map((tool) => ({
+      name: tool.name,
+      description: Tool.getDescription(tool) ?? "",
+      inputSchema: Tool.getJsonSchema(tool),
+    }));
+    const held: Held = { ids: [], answers: new Map(), waiting: new Map(), served: 0 };
+    // Lumkin's tools, which Lumkin runs. Claude Code is told only once Lumkin has.
+    const server = new McpServer(
+      { name: "lumkin", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    server.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: offered.map((tool) => ({
+        ...tool,
+        // One at a time, so that its calls come in the order of the tool calls.
+        annotations: { readOnlyHint: false },
+        _meta: { "anthropic/alwaysLoad": true },
+      })),
+    }));
+    server.server.setRequestHandler(
+      CallToolRequestSchema,
+      () =>
+        new Promise<CallToolResult>((give) => {
+          const index = held.served++;
+          const found = held.answers.get(held.ids[index] ?? "");
+          if (found !== undefined) {
+            give(found);
+          } else {
+            held.waiting.set(index, give);
+          }
+        }),
+    );
+
     return {
       query: query({
         prompt: input(),
@@ -276,6 +389,9 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           cwd,
           model,
           tools: [],
+          mcpServers: { lumkin: { type: "sdk", name: "lumkin", instance: server } },
+          allowedTools: offered.map(({ name }) => `${toolPrefix}${name}`),
+          permissionMode: "dontAsk",
           settingSources: [],
           strictMcpConfig: true,
           verbatimPrompts: true,
@@ -298,13 +414,18 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         wake = undefined;
       },
       instructions,
+      tools: JSON.stringify(offered),
+      held,
       session: mark?.session,
       last: mark?.uuid,
       idle: undefined,
     } satisfies Conversation;
   });
 
-  /** Claude Code's reply to what was just sent, as parts, until its turn ends. */
+  /**
+   * Claude Code's reply to what was just sent, as parts: until its turn ends, or until it calls
+   * Lumkin's tools, which Lumkin then runs before the next step carries the turn on.
+   */
   const turn = (
     thread: number,
     conversation: Conversation,
@@ -313,17 +434,68 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     Stream.callback<Response.StreamPartEncoded, AiError.AiError>((queue) =>
       Effect.gen(function* () {
         const emit = (part: Response.StreamPartEncoded) => Queue.offerUnsafe(queue, part);
-        const said: Array<string> = [];
+        const said: Array<unknown> = [];
         const ends: Array<{ readonly id: string; readonly kind: "text" | "reasoning" }> = [];
         const open = new Map<
           number,
           { readonly id: string; readonly kind: "text" | "reasoning" }
         >();
+        const calling = new Map<number, { id: string; name: string; json: string }>();
+        const calls: Array<{
+          readonly id: string;
+          readonly name: string;
+          readonly params: unknown;
+        }> = [];
         let message = "";
         let uuid: string | undefined;
+        let stopReason: string | null = null;
+        let usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
         let finished = false;
 
         yield* Effect.addFinalizer(() => (finished ? Effect.void : close(thread)));
+
+        const end = (reason: Response.FinishReason, session: string) => {
+          finished = true;
+          if (uuid === undefined) {
+            return failure("Claude Code ended its turn without a reply.");
+          }
+          const mark: Mark = {
+            session,
+            uuid,
+            seen: fingerprint([
+              ...prompt.map(plain),
+              ["assistant", [...said, ...calls.map(({ name, params }) => ["call", name, params])]],
+            ]),
+          };
+          const metadata = { [markKey]: { ...mark } };
+          for (const { id, kind } of ends) {
+            emit(
+              kind === "text"
+                ? { type: "text-end", id, metadata }
+                : { type: "reasoning-end", id, metadata },
+            );
+          }
+          for (const call of calls) {
+            emit({ type: "tool-call", ...call, providerExecuted: false, metadata });
+          }
+          conversation.held.ids.push(...calls.map(({ id }) => id));
+          conversation.last = uuid;
+          emit({
+            type: "finish",
+            reason,
+            usage: {
+              inputTokens: {
+                uncached: usage.input,
+                total: usage.input + usage.cacheRead + usage.cacheWrite,
+                cacheRead: usage.cacheRead,
+                cacheWrite: usage.cacheWrite,
+              },
+              outputTokens: { total: usage.output },
+            },
+          });
+          Queue.endUnsafe(queue);
+          return undefined;
+        };
 
         while (!finished) {
           const next = yield* Effect.tryPromise({
@@ -349,12 +521,27 @@ export const make = Effect.fn("claudeConversations.make")(function* (
               const event = received.event;
               if (event.type === "message_start") {
                 message = event.message.id;
+                const started = event.message.usage;
+                usage = {
+                  input: started.input_tokens,
+                  cacheRead: started.cache_read_input_tokens ?? 0,
+                  cacheWrite: started.cache_creation_input_tokens ?? 0,
+                  output: started.output_tokens,
+                };
                 emit({ type: "response-metadata", id: message, modelId: event.message.model });
               } else if (event.type === "content_block_start") {
+                const block = event.content_block;
+                if (block.type === "tool_use" && block.name.startsWith(toolPrefix)) {
+                  calling.set(event.index, {
+                    id: block.id,
+                    name: block.name.slice(toolPrefix.length),
+                    json: "",
+                  });
+                }
                 const kind =
-                  event.content_block.type === "text"
+                  block.type === "text"
                     ? "text"
-                    : event.content_block.type === "thinking"
+                    : block.type === "thinking"
                       ? "reasoning"
                       : undefined;
                 if (kind !== undefined) {
@@ -368,12 +555,39 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                   emit({ type: "text-delta", id: block.id, delta: event.delta.text });
                 } else if (block !== undefined && event.delta.type === "thinking_delta") {
                   emit({ type: "reasoning-delta", id: block.id, delta: event.delta.thinking });
+                } else if (event.delta.type === "input_json_delta") {
+                  const call = calling.get(event.index);
+                  if (call !== undefined) {
+                    call.json += event.delta.partial_json;
+                  }
                 }
               } else if (event.type === "content_block_stop") {
                 const block = open.get(event.index);
                 if (block !== undefined) {
                   open.delete(event.index);
                   ends.push(block);
+                }
+                const call = calling.get(event.index);
+                if (call !== undefined) {
+                  calling.delete(event.index);
+                  calls.push({
+                    id: call.id,
+                    name: call.name,
+                    params: parameters(call.json),
+                  });
+                }
+              } else if (event.type === "message_delta") {
+                stopReason = event.delta.stop_reason;
+                usage = { ...usage, output: event.usage.output_tokens };
+              } else if (
+                event.type === "message_stop" &&
+                stopReason === "tool_use" &&
+                calls.length > 0
+              ) {
+                // Its calls wait for Lumkin to run the tools, and the next step carries the turn on.
+                const ended = end("tool-calls", conversation.session ?? "");
+                if (ended !== undefined) {
+                  return yield* ended;
                 }
               }
               break;
@@ -391,9 +605,9 @@ export const make = Effect.fn("claudeConversations.make")(function* (
               break;
             }
             case "result": {
-              finished = true;
               conversation.session = received.session_id;
               if (received.is_error) {
+                finished = true;
                 const text =
                   received.subtype === "success" ? received.result : received.errors.join("; ");
                 return yield* failure(
@@ -402,40 +616,13 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                     : text || "Claude Code couldn't reply.",
                 );
               }
-              if (uuid === undefined) {
-                return yield* failure("Claude Code ended its turn without a reply.");
+              const ended = end(
+                finishReasons[stopReason ?? received.stop_reason ?? ""] ?? "unknown",
+                received.session_id,
+              );
+              if (ended !== undefined) {
+                return yield* ended;
               }
-              const mark: Mark = {
-                session: received.session_id,
-                uuid,
-                seen: fingerprint([...prompt.map(plain), ["assistant", said]]),
-              };
-              const metadata = { [markKey]: { ...mark } };
-              for (const { id, kind } of ends) {
-                emit(
-                  kind === "text"
-                    ? { type: "text-end", id, metadata }
-                    : { type: "reasoning-end", id, metadata },
-                );
-              }
-              conversation.last = uuid;
-              const usage = received.usage;
-              const cacheRead = usage.cache_read_input_tokens ?? 0;
-              const cacheWrite = usage.cache_creation_input_tokens ?? 0;
-              emit({
-                type: "finish",
-                reason: finishReasons[received.stop_reason ?? ""] ?? "unknown",
-                usage: {
-                  inputTokens: {
-                    uncached: usage.input_tokens,
-                    total: usage.input_tokens + cacheRead + cacheWrite,
-                    cacheRead,
-                    cacheWrite,
-                  },
-                  outputTokens: { total: usage.output_tokens },
-                },
-              });
-              Queue.endUnsafe(queue);
               break;
             }
             default:
@@ -451,35 +638,58 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         const prompt = options.prompt.content;
         const first = prompt[0];
         const instructions = first?.role === "system" ? first.content : "";
+        const tools = JSON.stringify(
+          options.tools.map((tool) => ({
+            name: tool.name,
+            description: Tool.getDescription(tool) ?? "",
+            inputSchema: Tool.getJsonSchema(tool),
+          })),
+        );
         const { mark, after } = sync(prompt);
+        const results = resultsIn(after[0]);
+        const rest = results.length > 0 ? after.slice(1) : after;
         let conversation = conversations.get(thread);
 
         if (conversation?.idle !== undefined) {
           yield* Fiber.interrupt(conversation.idle);
           conversation.idle = undefined;
         }
-        // Only where it left off, in the conversation it had.
+        // Only where it left off, in the conversation it had, with the same tools.
         if (
           conversation !== undefined &&
           (mark === undefined ||
             conversation.session !== mark.session ||
             conversation.last !== mark.uuid ||
-            conversation.instructions !== instructions)
+            conversation.instructions !== instructions ||
+            conversation.tools !== tools ||
+            !unanswered(conversation.held).every((id) =>
+              results.some((result) => result.id === id),
+            ))
         ) {
           yield* close(thread);
           conversation = undefined;
         }
-        if (conversation === undefined) {
-          conversation = yield* start(model, instructions, mark);
-          conversations.set(thread, conversation);
-        }
 
-        const current = conversation;
-        current.send({
-          type: "user",
-          message: { role: "user", content: toRequest(after) },
-          parent_tool_use_id: null,
-        });
+        const current = conversation ?? (yield* start(model, instructions, options.tools, mark));
+        conversations.set(thread, current);
+
+        // Its calls are waiting for these answers, unless it was started again since.
+        if (conversation !== undefined && results.length > 0) {
+          answer(current.held, results);
+          if (rest.length > 0) {
+            current.send({
+              type: "user",
+              message: { role: "user", content: toRequest(rest) },
+              parent_tool_use_id: null,
+            });
+          }
+        } else {
+          current.send({
+            type: "user",
+            message: { role: "user", content: userContent(results, rest) },
+            parent_tool_use_id: null,
+          });
+        }
 
         return turn(thread, current, prompt).pipe(
           Stream.onExit((exit) =>

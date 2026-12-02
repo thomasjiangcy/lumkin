@@ -45,7 +45,7 @@ await build({
   define: { LUMKIN_VERSION: JSON.stringify(version) },
   // node-pty is a native module, which the executable can't hold, and the Agent SDK starts the Claude
   // Code it installs beside itself. Lumkin loads them only when the owner uses their Claude plan.
-  external: ["node-pty", "@anthropic-ai/claude-agent-sdk"],
+  external: ["node-pty", "@anthropic-ai/claude-agent-sdk", "@modelcontextprotocol/sdk"],
   // Only run from source does the server read `import.meta`, to find the pages' files.
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
