@@ -232,6 +232,11 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     model: model({ provider: "anthropic", claude: { state: "signed-in", plan: "Claude Max" } }),
     layer: showing([], true, false),
   },
+  "claude-no-sign-in": {
+    props,
+    model: model({ provider: "anthropic", claude: { state: "no-sign-in", plan: null } }),
+    layer: showing([], true, false),
+  },
   "claude-unavailable": {
     props,
     model: model({ provider: "anthropic", claude: { state: "unavailable", plan: null } }),

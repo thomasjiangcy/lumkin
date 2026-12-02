@@ -248,6 +248,22 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     }),
   )
   .add(
+    // A WebSocket to Claude Code's own sign-in, running on Lumkin's machine, sized for the page.
+    // It closes when the sign-in ends, with 4000 when it couldn't start.
+    HttpApiEndpoint.get("claudeSignIn", "/connections/claude/sign-in", {
+      query: {
+        columns: Schema.NumberFromString.check(
+          Schema.isInt(),
+          Schema.isBetween({ minimum: 20, maximum: 400 }),
+        ),
+        rows: Schema.NumberFromString.check(
+          Schema.isInt(),
+          Schema.isBetween({ minimum: 4, maximum: 200 }),
+        ),
+      },
+    }),
+  )
+  .add(
     // The model is asked through it from then on, in place of whatever was connected before.
     // Nothing checks it first: the first call shows whether it works.
     HttpApiEndpoint.post("connectOpenAi", "/connections/openai", { payload: OpenAiConnection }),

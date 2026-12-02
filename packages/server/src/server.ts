@@ -1,6 +1,7 @@
-import { Effect, Layer, Redacted, Stream } from "effect";
-import { HttpRouter } from "effect/http";
+import { Duration, Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
+import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
@@ -171,6 +172,18 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
   ),
 );
 
+// Long enough to approve in another tab, short enough not to leave a sign-in waiting all day.
+const signInLasts = Duration.minutes(10);
+const textDecoder = new TextDecoder();
+const decodeFromPage = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Union([
+      Schema.Struct({ input: Schema.String }),
+      Schema.Struct({ columns: Schema.Int, rows: Schema.Int }),
+    ]),
+  ),
+);
+
 const ConnectionHandlers = HttpApiBuilder.group(
   LumkinApi,
   "connections",
@@ -179,6 +192,45 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const openAiApi = yield* OpenAiApi;
     const anthropicApi = yield* AnthropicApi;
     const claudeCode = yield* ClaudeCode;
+    const { origin } = yield* publicUrl;
+
+    // Claude Code's output goes to the page, and what the page sends goes back, neither read.
+    const signInOver = (socket: Socket.Socket, size: { columns: number; rows: number }) =>
+      Effect.gen(function* () {
+        // Opened first: the socket only sends, its close included, while it's being read.
+        const reader = yield* socket.reader;
+        const { write } = yield* socket.writer;
+        const started = yield* Effect.exit(claudeCode.signIn(size));
+        if (started._tag === "Failure") {
+          yield* Effect.logWarning("Couldn't start signing in to Claude Code", started.cause);
+          return yield* write(new Socket.CloseEvent(4000));
+        }
+        const terminal = started.value;
+        const fromPage = reader.pull.pipe(
+          Effect.flatMap((chunks) =>
+            Effect.forEach(chunks, (chunk) => {
+              const message = decodeFromPage(
+                typeof chunk === "string" ? chunk : textDecoder.decode(chunk),
+              );
+              return Option.match(message, {
+                onNone: () => Effect.void,
+                onSome: (message) =>
+                  "input" in message
+                    ? terminal.write(message.input)
+                    : terminal.resize(message.columns, message.rows),
+              });
+            }),
+          ),
+          Effect.forever,
+        );
+        const toPage = Stream.runForEach(terminal.output, write);
+
+        yield* Effect.raceFirst(toPage, fromPage).pipe(
+          Effect.timeoutOption(signInLasts),
+          Effect.ignore,
+        );
+        yield* write(new Socket.CloseEvent(1000));
+      }).pipe(Effect.ignore, Effect.withSpan("claudeCode.signInSocket"));
     const models = yield* Models;
     const { wake } = yield* Wakeup;
     const { send } = yield* Updates;
@@ -224,6 +276,20 @@ const ConnectionHandlers = HttpApiBuilder.group(
             ),
           ),
         ),
+      )
+      .handleRaw("claudeSignIn", ({ query }) =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          // A WebSocket opens with a GET, which SameOrigin lets through, so it's checked here.
+          if (request.headers["origin"] !== origin) {
+            return HttpServerResponse.empty({ status: 403 });
+          }
+          const socket = yield* request.upgrade;
+
+          yield* signInOver(socket, query).pipe(Effect.scoped);
+
+          return HttpServerResponse.empty();
+        }).pipe(Effect.orDie),
       )
       .handle("connectOpenAi", ({ payload }) =>
         openAiApi

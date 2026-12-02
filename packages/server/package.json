@@ -19,7 +19,8 @@
     "@lumkin/api": "workspace:*",
     "@sentry/effect": "11.17.0",
     "@simplewebauthn/server": "14.1.0",
-    "effect": "4.1.7"
+    "effect": "4.1.7",
+    "node-pty": "1.2.0-beta.18"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",

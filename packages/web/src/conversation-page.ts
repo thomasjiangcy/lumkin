@@ -129,6 +129,9 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   RequestedCheckClaude: {},
   CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
   FailedCheckClaude: {},
+  RequestedClaudeSignIn: {},
+  ClosedClaudeSignIn: { code: Schema.Int },
+  RequestedCancelClaudeSignIn: {},
   WaitedToWelcome: {},
   Welcomed: {},
 });
@@ -279,6 +282,58 @@ export class CheckClaude extends Command.Service<CheckClaude>()("conversation/Ch
 /** Waits a moment while the page says the model is connected. */
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
   Effect.as(Effect.sleep(ms), ConversationPageMessage.WaitedToWelcome()),
+);
+
+/**
+ * Claude Code's own sign-in, running on Lumkin's machine, shown in a terminal: what it prints comes
+ * here as it is, and what's typed goes back. Ends with the socket's close code once it's over.
+ */
+export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement) =>
+  Effect.callback<number>((resume) => {
+    let socket: WebSocket | undefined;
+    let terminal: { destroy(): void } | undefined;
+
+    // A tap opens a link, not only Cmd- or Ctrl-click, so it works on a phone.
+    const openLink = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (link instanceof HTMLAnchorElement) {
+        event.preventDefault();
+        event.stopPropagation();
+        window.open(link.href, "_blank", "noopener,noreferrer");
+      }
+    };
+    element.addEventListener("click", openLink, true);
+
+    // Loaded only now, so the page stays small for everyone else.
+    Promise.all([import("@wterm/dom"), import("@wterm/ghostty")])
+      .then(async ([{ WTerm }, { GhosttyCore }]) => {
+        const send = (message: object) => {
+          if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+        };
+        const term = new WTerm(element, {
+          core: await GhosttyCore.load(),
+          autoResize: true,
+          onData: (input) => send({ input }),
+          onResize: (columns, rows) => send({ columns, rows }),
+        });
+        terminal = term;
+        await term.init();
+        const scheme = location.protocol === "https:" ? "wss" : "ws";
+        const query = `columns=${term.cols}&rows=${term.rows}`;
+        socket = new WebSocket(`${scheme}://${location.host}/connections/claude/sign-in?${query}`);
+        socket.binaryType = "arraybuffer";
+        socket.addEventListener("message", (event) => term.write(event.data));
+        socket.addEventListener("close", (event) => resume(Effect.succeed(event.code)));
+        term.focus();
+      })
+      .catch(() => resume(Effect.succeed(4000)));
+
+    return Effect.sync(() => {
+      element.removeEventListener("click", openLink, true);
+      socket?.close();
+      terminal?.destroy();
+    });
+  }),
 );
 
 /**
@@ -662,7 +717,13 @@ const Connected = (h: H) =>
 
 /** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
 type Claude = {
-  readonly state: "checking" | "signed-out" | "signed-in" | "unavailable";
+  readonly state:
+    | "checking"
+    | "signed-out"
+    | "signing-in"
+    | "signed-in"
+    | "unavailable"
+    | "no-sign-in";
   readonly plan: string | null;
 };
 
@@ -765,29 +826,45 @@ const ModelAsk = (
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   checking: "Checking Claude Code…",
   "signed-out": "Claude Code here isn't signed in",
+  "signing-in": "Signing in to Claude Code here",
   "signed-in": "Signed in to Claude Code here",
   unavailable: "Couldn't check Claude Code",
+  "no-sign-in": "Couldn't open Claude Code's sign-in",
 };
 
 /** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
 const ClaudeAsk = (h: H, title: string, claude: Claude) => {
+  const signingIn = claude.state === "signing-in";
+  const flagged = claude.state === "unavailable" || claude.state === "no-sign-in";
   const plan = h.div.class("plan").children(
     Logo(h, "anthropic"),
     h.span.class("plan-text").children(
       h.span.class("plan-name").children(claude.plan ?? "Claude"),
       h.span
-        .class("plan-status", claude.state === "unavailable" && "flagged")
+        .class("plan-status", flagged && "flagged")
         .attr("role", "status")
         .children(claudeStatus[claude.state]),
     ),
   );
   const action =
-    claude.state === "unavailable" &&
-    h.button
-      .class("button")
-      .attr("type", "button")
-      .on("click", ConversationPageMessage.RequestedCheckClaude())
-      .children("Try again");
+    claude.state === "unavailable"
+      ? h.button
+          .class("button")
+          .attr("type", "button")
+          .on("click", ConversationPageMessage.RequestedCheckClaude())
+          .children("Try again")
+      : claude.state === "no-sign-in"
+        ? h.button
+            .class("button")
+            .attr("type", "button")
+            .on("click", ConversationPageMessage.RequestedClaudeSignIn())
+            .children("Try again")
+        : claude.state === "signed-out" &&
+          h.button
+            .class("button", "primary")
+            .attr("type", "button")
+            .on("click", ConversationPageMessage.RequestedClaudeSignIn())
+            .children("Sign in");
 
   return h.form
     .key("model-ask")
@@ -802,14 +879,41 @@ const ClaudeAsk = (h: H, title: string, claude: Claude) => {
             h,
             title,
             "Sign in with a plan you already have",
-            ConversationPageMessage.RequestedProviders(),
+            !signingIn && ConversationPageMessage.RequestedProviders(),
           ),
           h.div.class("ask-row").children(plan, action),
-          h.button
-            .class("ask-other")
-            .attr("type", "button")
-            .on("click", ConversationPageMessage.RequestedKey())
-            .children("Or use an Anthropic API key"),
+          claude.state === "signed-out" &&
+            h.p
+              .class("ask-note")
+              .children(
+                "Sign in opens Claude Code's own sign-in, running on your server. What you type there goes to Claude Code, and Lumkin keeps none of it.",
+              ),
+          signingIn && [
+            h.div
+              .key("claude-sign-in")
+              .class("terminal")
+              .attr("aria-label", "Claude Code's sign-in")
+              .onMount(
+                ClaudeSignIn().pipe(
+                  Mount.map((code) => ConversationPageMessage.ClosedClaudeSignIn({ code })),
+                ),
+              ),
+            h.div
+              .class("ask-actions")
+              .children(
+                h.button
+                  .class("button", "quiet")
+                  .attr("type", "button")
+                  .on("click", ConversationPageMessage.RequestedCancelClaudeSignIn())
+                  .children("Cancel"),
+              ),
+          ],
+          !signingIn &&
+            h.button
+              .class("ask-other")
+              .attr("type", "button")
+              .on("click", ConversationPageMessage.RequestedKey())
+              .children("Or use an Anthropic API key"),
         ),
     );
 };
@@ -1101,7 +1205,14 @@ export const ConversationPage = Html.component({
     // Claude Code on the server, once Anthropic is picked.
     claude: Schema.NullOr(
       Schema.Struct({
-        state: Schema.Literals(["checking", "signed-out", "signed-in", "unavailable"]),
+        state: Schema.Literals([
+          "checking",
+          "signed-out",
+          "signing-in",
+          "signed-in",
+          "unavailable",
+          "no-sign-in",
+        ]),
         plan: Schema.NullOr(Schema.String),
       }),
     ),
@@ -1254,6 +1365,15 @@ export const ConversationPage = Html.component({
       $.evolve({
         claude: (claude) => claude && { state: signedIn ? "signed-in" : "signed-out", plan },
       }),
+    RequestedClaudeSignIn: ($) =>
+      $.evolve({ claude: (claude) => claude && { ...claude, state: "signing-in" } }),
+    // Over, however it ended: Claude Code says whether it's signed in now.
+    ClosedClaudeSignIn: ($, { code }) =>
+      code === 4000
+        ? $.evolve({ claude: (claude) => claude && { ...claude, state: "no-sign-in" } })
+        : $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
+    RequestedCancelClaudeSignIn: ($) =>
+      $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
     FailedCheckClaude: ($) =>
       $.evolve({ claude: (claude) => claude && { state: "unavailable", plan: null } }),
     // The old words fade first, so they never change under the eye.
