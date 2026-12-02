@@ -327,6 +327,8 @@ export class ClaudeConversations extends Context.Service<
       model: string,
       options: LanguageModel.ProviderOptions,
     ) => Stream.Stream<Response.StreamPartEncoded, AiError.AiError>;
+    /** How many tokens a prompt to `model` can have, once Claude Code has said. */
+    readonly contextWindow: (model: string) => number | undefined;
   }
 >()("lumkin/model/ClaudeConversations") {}
 
@@ -338,6 +340,19 @@ export const make = Effect.fn("claudeConversations.make")(function* (
   const scope = yield* Effect.scope;
   const cwd = resolve(yield* dataDirectory, "claude-code");
   const conversations = new Map<number, Conversation>();
+  const windows = new Map<string, number>();
+
+  const shut = (conversation: Conversation) =>
+    Effect.gen(function* () {
+      // Interrupted first, or a turn left waiting on Lumkin's tools would go on once they're
+      // cancelled, and ask the model again for nothing.
+      yield* Effect.tryPromise(() => conversation.query.interrupt()).pipe(
+        Effect.timeout(stopWithin),
+        Effect.ignore,
+      );
+      // Waits for the process to exit, which it does only after writing what it keeps.
+      yield* Effect.promise(() => conversation.query.return(undefined));
+    });
 
   const close = (thread: number) =>
     Effect.gen(function* () {
@@ -347,14 +362,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         yield* Fiber.interrupt(conversation.idle);
       }
       if (conversation !== undefined) {
-        // Interrupted first, or a turn left waiting on Lumkin's tools would go on once they're
-        // cancelled, and ask the model again for nothing.
-        yield* Effect.tryPromise(() => conversation.query.interrupt()).pipe(
-          Effect.timeout(stopWithin),
-          Effect.ignore,
-        );
-        // Waits for the process to exit, which it does only after writing what it keeps.
-        yield* Effect.promise(() => conversation.query.return(undefined));
+        yield* shut(conversation);
       }
     });
 
@@ -365,6 +373,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     instructions: string,
     tools: ReadonlyArray<Tool.Any>,
     mark: Mark | undefined,
+    // A copy, for a call aside such as a summary, which leaves the conversation as it was.
+    fork = false,
   ) {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
       failure(message),
@@ -455,6 +465,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           },
           systemPrompt: { type: "preset", preset: "claude_code", append: asLumkin(instructions) },
           ...(mark === undefined ? {} : { resume: mark.session, resumeSessionAt: mark.uuid }),
+          ...(fork ? { forkSession: true, persistSession: false } : {}),
         },
       }),
       send: (message) => {
@@ -476,7 +487,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
    * Lumkin's tools, which Lumkin then runs before the next step carries the turn on.
    */
   const turn = (
-    thread: number,
+    // What's done with the conversation if the turn doesn't end as it should.
+    discard: Effect.Effect<void>,
     conversation: Conversation,
     prompt: ReadonlyArray<Prompt.Message>,
   ): Stream.Stream<Response.StreamPartEncoded, AiError.AiError> =>
@@ -522,7 +534,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                 Effect.filterOrFail(
                   () => conversation.held.served === conversation.held.ids.length,
                 ),
-                Effect.catch(() => close(thread)),
+                Effect.catch(() => discard),
               ),
         );
 
@@ -692,6 +704,9 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                 yield* Effect.logWarning(`Claude Code couldn't reply: ${text}`);
                 return yield* failed(text, received.terminal_reason, category, resetsAt);
               }
+              for (const [name, { contextWindow }] of Object.entries(received.modelUsage)) {
+                windows.set(name, contextWindow);
+              }
               const ended = end(
                 finishReasons[stopReason ?? received.stop_reason ?? ""] ?? "unknown",
                 received.session_id,
@@ -705,7 +720,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
               break;
           }
         }
-      }).pipe(Effect.catch((error) => Effect.andThen(close(thread), Queue.fail(queue, error)))),
+      }).pipe(Effect.catch((error) => Effect.andThen(discard, Queue.fail(queue, error)))),
     );
 
   const reply = (thread: number, model: string, options: LanguageModel.ProviderOptions) =>
@@ -724,6 +739,20 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         const { mark, after } = sync(prompt);
         const results = resultsIn(after[0]);
         const rest = results.length > 0 ? after.slice(1) : after;
+
+        // A summary offers the thread's tools but asks for none, and may come while the thread goes
+        // on. It's asked aside, on a copy of the conversation, which goes when the summary is done.
+        // Without tools, every call asks for none.
+        if (options.toolChoice === "none" && options.tools.length > 0) {
+          const aside = yield* start(model, instructions, options.tools, mark, true);
+          aside.send({
+            type: "user",
+            message: { role: "user", content: userContent(results, rest) },
+            parent_tool_use_id: null,
+          });
+          return turn(shut(aside), aside, prompt).pipe(Stream.ensuring(shut(aside)));
+        }
+
         let conversation = conversations.get(thread);
 
         if (conversation?.idle !== undefined) {
@@ -762,7 +791,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           });
         }
 
-        return turn(thread, current, prompt).pipe(
+        return turn(close(thread), current, prompt).pipe(
           Stream.onExit(() =>
             conversations.get(thread) === current
               ? Effect.asVoid(
@@ -777,7 +806,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       }),
     ).pipe(Stream.withSpan("claudeConversations.reply", { attributes: { "thread.id": thread } }));
 
-  return ClaudeConversations.of({ reply });
+  return ClaudeConversations.of({ reply, contextWindow: (model) => windows.get(model) });
 });
 
 export const layer = (extraEnv?: Readonly<Record<string, string>>) =>
@@ -786,12 +815,16 @@ export const layer = (extraEnv?: Readonly<Record<string, string>>) =>
 /** The owner's Claude plan, through the Claude Code on this machine, for the thread being worked on. */
 export const claudePlan = (options: { readonly model: string }) =>
   Layer.merge(
-    Layer.succeed(Model, {
-      api: "claude-code",
-      provider: "anthropic",
-      model: options.model,
-      contextWindow: undefined,
-    }),
+    Layer.effect(
+      Model,
+      Effect.map(ClaudeConversations, ({ contextWindow }) => ({
+        api: "claude-code",
+        provider: "anthropic",
+        model: options.model,
+        // Unknown until Claude Code's first reply says, so nothing is compacted ahead of time before.
+        contextWindow: contextWindow(options.model),
+      })),
+    ),
     Layer.effect(
       LanguageModel.LanguageModel,
       Effect.gen(function* () {

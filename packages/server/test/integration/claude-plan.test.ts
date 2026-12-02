@@ -33,7 +33,8 @@ import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { claudePlan, CurrentThread, layer as conversations } from "#model/claude-code.ts";
-import { classifyError, whole } from "#model/model.ts";
+import { classifyError, Model, whole } from "#model/model.ts";
+import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
@@ -74,10 +75,13 @@ const ask = (
   messages: ReadonlyArray<Prompt.MessageEncoded>,
   thread = 1,
   tools: ReadonlyArray<typeof note> = [],
+  // "none", as for a summary.
+  toolChoice: "auto" | "none" = "auto",
 ) =>
   LanguageModel.streamText({
     prompt: Prompt.make(messages),
     toolkit: Toolkit.make(...tools),
+    toolChoice,
     disableToolCallResolution: true,
     toolCallValidation: "deferred",
   }).pipe(
@@ -576,4 +580,146 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
     expect(request.map(({ role }) => role)).toEqual(["user", "assistant", "tool", "user"]);
     expect(request[3]?.text).toBe("And eggs.");
   }).pipe(Effect.scoped),
+);
+
+const summarising = [
+  {
+    id: "summary",
+    match: { textContains: "Summarise the conversation above" },
+    reply: [{ type: "text", text: "Summary." }],
+  },
+  { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+];
+
+it.live("takes a summary aside, on a copy, leaving the conversation as it was", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(summarising);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Hello." }] as const;
+
+    const [one, two, early, latest, three] = yield* Effect.gen(function* () {
+      const one = yield* ask(first, 1, [note]);
+      const upToOne = [...first, asSent(one)] as const;
+      const two = yield* ask([...upToOne, { role: "user", content: "And?" }], 1, [note]);
+      const upToTwo = [...upToOne, { role: "user", content: "And?" }, asSent(two)] as const;
+      // Summaries of what came before the latest reply, and up to it.
+      const early = yield* ask(
+        [...upToOne, { role: "user", content: firstAsk }],
+        1,
+        [note],
+        "none",
+      );
+      const latest = yield* ask(
+        [...upToTwo, { role: "user", content: firstAsk }],
+        1,
+        [note],
+        "none",
+      );
+      const three = yield* ask([...upToTwo, { role: "user", content: "More?" }], 1, [note]);
+      return [one, two, early, latest, three] as const;
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect([early.text, latest.text]).toEqual(["Summary.", "Summary."]);
+    expect(sessionOf(two)).toBe(sessionOf(one));
+    expect(sessionOf(three)).toBe(sessionOf(one));
+    expect(sessionOf(early)).not.toBe(sessionOf(one));
+    expect(sessionOf(latest)).not.toBe(sessionOf(one));
+    // The summaries had what came before them, from their copies, and the conversation never saw them.
+    expect(
+      (yield* sent(url, 2)).filter(({ role }) => role !== "system").map(({ text }) => text),
+    ).toEqual(["Hello.", "Hi.", firstAsk]);
+    expect(
+      (yield* sent(url, 4)).filter(({ role }) => role !== "system").map(({ text }) => text),
+    ).toEqual(["Hello.", "Hi.", "And?", "Hi.", "More?"]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("learns the plan model's context window from Claude Code", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(summarising);
+    const home = yield* withHome;
+    const plan = claudePlan({ model: "claude-opus-5-5" });
+    const window = Effect.map(Model, ({ contextWindow }) => contextWindow).pipe(
+      Effect.provide(plan),
+      Effect.provideService(CurrentThread, 1),
+    );
+
+    const [before, after] = yield* Effect.gen(function* () {
+      const before = yield* window;
+      yield* ask([system, { role: "user", content: "Hello." }]);
+      return [before, yield* window] as const;
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(before).toBeUndefined();
+    expect(after).toBeGreaterThan(0);
+  }).pipe(Effect.scoped),
+);
+
+it.live(
+  "compacts a thread on the plan once its prompt is too long, and goes on from the summary",
+  () =>
+    Effect.gen(function* () {
+      const sendText = (text: string) =>
+        HttpClientRequest.post("/threads/main/messages").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
+          HttpClient.execute,
+        );
+      const turns = (count: number) =>
+        HttpClient.get("/threads/main/events").pipe(
+          Effect.flatMap((response) => response.json),
+          Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+          Effect.map(({ events }) => events),
+          Effect.filterOrFail(
+            (events) =>
+              events.at(-1)?.type === "turn-finished" &&
+              events.filter(({ type }) => type === "turn-finished").length === count,
+          ),
+          Effect.retry(Schedule.spaced(Duration.millis(100))),
+          Effect.timeout(Duration.seconds(30)),
+        );
+
+      yield* HttpClientRequest.post("/connections/claude").pipe(
+        HttpClientRequest.bodyJsonUnsafe({}),
+        HttpClient.execute,
+      );
+      yield* sendText("First.");
+      yield* turns(1);
+      yield* sendText("Second.");
+      const events = yield* turns(2);
+
+      expect(events.map(({ type }) => type)).toEqual([
+        "input",
+        "model-responded",
+        "turn-finished",
+        "input",
+        "model-responded",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[5]?.data).toMatchObject({ summary: "Summary." });
+      expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Hi." }] });
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Effect.gen(function* () {
+          const { url } = yield* startEmulator([
+            summarising[0],
+            {
+              id: "too-long",
+              match: { textContains: "Second." },
+              times: 1,
+              error: {
+                status: 400,
+                message: "prompt is too long: 1000001 tokens > 1000000 maximum",
+                type: "invalid_request_error",
+              },
+            },
+            summarising[1],
+          ]);
+          return LumkinOnClaude(url, yield* withHome);
+        }).pipe(Layer.unwrap),
+      ),
+    ),
 );
