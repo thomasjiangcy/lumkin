@@ -143,7 +143,15 @@ it.live("runs commands in the environment, when there is one", () =>
 
     expect(yield* fs.readFileString(`${directory}/note.txt`)).toBe("hi\n");
     expect((yield* calls(url))[0]).toMatchObject({
-      tools: ["current_time", "read_output", "grep_output", "read_file", "write_file", "shell"],
+      tools: [
+        "current_time",
+        "read_output",
+        "grep_output",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+      ],
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
