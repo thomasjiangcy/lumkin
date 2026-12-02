@@ -36,7 +36,7 @@ import { claudePlan, CurrentThread, layer as conversations } from "#claude-code/
 import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
-import { calls, startEmulator } from "./emulator.ts";
+import { calls, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
 /**
@@ -246,7 +246,11 @@ it.live("keeps a conversation for each thread", () =>
 );
 
 /** Lumkin, with Claude Code asking the emulator at `url`, kept in `home`. */
-const LumkinOnClaude = (url: string, home: string) =>
+const LumkinOnClaude = (
+  url: string,
+  home: string,
+  auth: Record<string, string> = { ANTHROPIC_API_KEY: "test" },
+) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
       Layer.merge(Server, Workers).pipe(
@@ -256,9 +260,7 @@ const LumkinOnClaude = (url: string, home: string) =>
           inNewDataDirectory(
             Layer.mergeAll(
               ConnectedModels.pipe(
-                Layer.provide(
-                  conversations({ ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: url }),
-                ),
+                Layer.provide(conversations({ ...auth, ANTHROPIC_BASE_URL: url })),
                 Layer.provideMerge(
                   Layer.mergeAll(
                     ChatGptSignIn,
@@ -505,6 +507,88 @@ it.live("fails a turn when Claude Code is no longer signed in, without retrying"
     expect(error.reason).toMatchObject({ _tag: "AuthenticationError" });
     expect(error.message).toContain("isn't signed in to the Claude plan any more");
     expect(classifyError(error, 0)).toEqual({ kind: "fail" });
+  }).pipe(Effect.scoped),
+);
+
+const say = (text: string) =>
+  HttpClientRequest.post("/threads/main/messages").pipe(
+    HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
+    HttpClient.execute,
+  );
+
+const afterTurns = (turns: number) =>
+  HttpClient.get("/threads/main/events").pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+    Effect.map(({ events }) => events),
+    Effect.filterOrFail(
+      (events) => events.filter(({ type }) => type === "turn-finished").length === turns,
+    ),
+    Effect.retry(Schedule.spaced(Duration.millis(100))),
+    Effect.timeout(Duration.seconds(30)),
+  );
+
+it.live("records why a turn on the plan failed, and when the plan's limit resets", () =>
+  Effect.gen(function* () {
+    const resets = Math.floor((yield* Clock.currentTimeMillis) / 1000) + 3600;
+    const { url } = yield* startEmulator([
+      {
+        id: "limit",
+        error: {
+          status: 429,
+          message: "Rate limited",
+          type: "rate_limit_error",
+          headers: {
+            "anthropic-ratelimit-unified-status": "rejected",
+            "anthropic-ratelimit-unified-reset": String(resets),
+            "anthropic-ratelimit-unified-representative-claim": "five_hour",
+          },
+        },
+      },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* HttpClientRequest.post("/connections/claude").pipe(
+        HttpClientRequest.bodyJsonUnsafe({}),
+        HttpClient.execute,
+      );
+      yield* say("Hello.");
+      const limited = yield* afterTurns(1);
+
+      yield* setRules(url, [
+        {
+          id: "signed-out",
+          error: { status: 401, message: "Invalid token.", type: "authentication_error" },
+        },
+      ]);
+      yield* say("Hello again.");
+      const signedOut = (yield* afterTurns(2)).slice(limited.length);
+
+      expect(limited.slice(1)).toMatchObject([
+        {
+          type: "model-responded",
+          data: {
+            api: "claude-code",
+            stopReason: "error",
+            error: { retryable: false, reason: "QuotaExhaustedError", resetAt: resets * 1000 },
+          },
+        },
+        { type: "turn-finished", data: { reason: "failed" } },
+      ]);
+      expect(signedOut.slice(1)).toMatchObject([
+        {
+          type: "model-responded",
+          data: {
+            error: {
+              message: expect.stringContaining("isn't signed in to the Claude plan any more"),
+              retryable: false,
+              reason: "AuthenticationError",
+            },
+          },
+        },
+        { type: "turn-finished", data: { reason: "failed" } },
+      ]);
+    }).pipe(Effect.provide(LumkinOnClaude(url, yield* withHome, onPlan)));
   }).pipe(Effect.scoped),
 );
 

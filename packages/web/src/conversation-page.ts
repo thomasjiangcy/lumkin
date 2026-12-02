@@ -1,4 +1,4 @@
-import { Command, Component, Mount, Query, UiSchema } from "@effect/ui";
+import { Command, Component, Mount, Query, UiSchema, type View } from "@effect/ui";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
 import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -7,7 +7,15 @@ import { AsyncResult } from "effect/reactivity";
 import { ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
-import { dayOf, exchanges, project, withSent, type Item, type ToolWords } from "./conversation.ts";
+import {
+  dayOf,
+  exchanges,
+  project,
+  withSent,
+  type Item,
+  type ToolWords,
+  type Why,
+} from "./conversation.ts";
 import { logos } from "./logos.ts";
 
 const Thread = Schema.Struct({
@@ -141,6 +149,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   FailedUseClaude: {},
   WaitedToWelcome: {},
   Welcomed: {},
+  RequestedReconnect: { claude: Schema.Boolean },
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -632,6 +641,20 @@ const dayLabel = (day: number, clock: Clock) => {
 const timeOf = (time: number, clock: Clock) =>
   DateTime.format(zoned(time, clock), { hour: "numeric", minute: "2-digit" });
 
+/** When something resets: today, later this week, or further off. */
+const resetsAt = (time: number, clock: Clock) => {
+  const days = Math.round(
+    (dayOf(time, clock.timeZone) - dayOf(clock.now, clock.timeZone)) / 86_400_000,
+  );
+  const at = `at ${timeOf(time, clock)}`;
+
+  return days <= 0
+    ? at
+    : days < 7
+      ? `on ${DateTime.format(zoned(time, clock), { weekday: "long" })} ${at}`
+      : `on ${DateTime.format(zoned(time, clock), { day: "numeric", month: "long" })} ${at}`;
+};
+
 const greeting = (clock: Clock) => {
   const hour = DateTime.getPart(zoned(clock.now, clock), "hour");
 
@@ -736,9 +759,84 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
       return h.p
         .key(item.key)
         .class("failed")
-        .children("Lumkin couldn't finish this. ", h.span("Send a message to try again."));
+        .children(...Failure(h, item.why, clock));
     case "stopped":
       return h.p.key(item.key).class("stopped").children("Stopped.");
+  }
+};
+
+const modelName = ({ api, provider }: Why) =>
+  api === "claude-code"
+    ? "Claude"
+    : provider === "openai" || provider === "anthropic"
+      ? providerNames[provider]
+      : provider;
+
+/** What went wrong, then what the owner can do about it. */
+const Failure = (h: H, why: Why | null, clock: Clock) => {
+  const tryAgain = "Send a message to try again.";
+  const after = (resetAt: number | null, otherwise: string) =>
+    resetAt === null
+      ? otherwise
+      : `It resets ${resetsAt(resetAt, clock)}. Send a message then to carry on.`;
+  const said = (
+    first: string,
+    ...then: View.Children<typeof ConversationPageMessage.Type, never>
+  ) => [`${first} `, h.span.children(...then)];
+
+  if (why === null) {
+    return said("Lumkin couldn't finish this.", tryAgain);
+  }
+
+  const name = modelName(why);
+  const plan = why.api === "claude-code";
+
+  switch (why.reason) {
+    case "QuotaExhaustedError":
+      return plan
+        ? said(
+            "You've reached your Claude plan's usage limit.",
+            after(why.resetAt, "Send a message once it resets to carry on."),
+          )
+        : said(
+            `Your ${name} account is out of credit or over its limit.`,
+            after(
+              why.resetAt,
+              `Check your plan or billing with ${name}, then ${tryAgain.toLowerCase()}`,
+            ),
+          );
+    case "AuthenticationError":
+      return said(
+        plan
+          ? "Claude Code isn't signed in to your Claude plan any more."
+          : `${name} didn't accept Lumkin's connection.`,
+        h.button
+          .class("inline")
+          .attr("type", "button")
+          .on("click", ConversationPageMessage.RequestedReconnect({ claude: plan }))
+          .children(plan ? "Sign in again" : "Connect it again"),
+        ", then send a message to carry on.",
+      );
+    case "RateLimitError":
+      return said(
+        `${name} has had too many requests.`,
+        why.resetAt === null
+          ? `Wait a minute, then ${tryAgain.toLowerCase()}`
+          : `It asked to wait until ${timeOf(why.resetAt, clock)}. Send a message then to try again.`,
+      );
+    case "InternalProviderError":
+      return said(`${name} had a problem on its side.`, tryAgain);
+    case "NetworkError":
+      return said(`Lumkin couldn't reach ${name}.`, tryAgain);
+    case "TimeoutError":
+      return said(`${name} took too long to reply.`, tryAgain);
+    case "ContentPolicyError":
+      return said(`${name}'s content filter stopped the reply.`, "Try putting it another way.");
+    default:
+      return [
+        ...said(`${name} couldn't answer this.`, tryAgain),
+        h.span.class("said-why").children(why.message),
+      ];
   }
 };
 
@@ -1353,6 +1451,8 @@ export const ConversationPage = Html.component({
     // Just connected the model from this page: the card says so, the old words fade, and then the
     // card goes as the greeting arrives. Only on the page: it isn't kept anywhere.
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
+    // Asked to connect the model again after a turn failed, though it's still connected.
+    reconnecting: Schema.Boolean,
   }),
   message: ConversationPageMessage,
   queries: {
@@ -1372,6 +1472,7 @@ export const ConversationPage = Html.component({
     claude: null,
     keying: null,
     welcome: null,
+    reconnecting: false,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -1539,11 +1640,47 @@ export const ConversationPage = Html.component({
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) =>
-      $.evolve({ welcome: null, provider: null, signingIn: null, claude: null, keying: null }),
+      $.evolve({
+        welcome: null,
+        provider: null,
+        signingIn: null,
+        claude: null,
+        keying: null,
+        reconnecting: false,
+      }),
+    // Claude Code's own sign-in, or the choice of provider, in the card below.
+    RequestedReconnect: ($, { claude }) =>
+      claude
+        ? $.evolve({
+            reconnecting: true,
+            provider: "anthropic",
+            signingIn: null,
+            keying: null,
+            claude: { state: "checking", plan: null },
+          }).run(CheckClaude.make())
+        : $.evolve({
+            reconnecting: true,
+            provider: null,
+            signingIn: null,
+            claude: null,
+            keying: null,
+          }),
   },
   view: (
     h,
-    { open, draft, notice, sent, atLatest, provider, signingIn, claude, keying, welcome },
+    {
+      open,
+      draft,
+      notice,
+      sent,
+      atLatest,
+      provider,
+      signingIn,
+      claude,
+      keying,
+      welcome,
+      reconnecting,
+    },
   ) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
@@ -1570,7 +1707,7 @@ export const ConversationPage = Html.component({
               Mount.map(() => ConversationPageMessage.Welcomed()),
             ),
           )
-        : needsModel && card;
+        : (needsModel || reconnecting) && card;
     // It says who it is once, before it can do anything. After that, it greets.
     const introduces = welcome === null ? needsModel : welcome !== "going";
 

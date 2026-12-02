@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Result, Schema } from "effect";
+import { Cause, Clock, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
@@ -81,9 +81,15 @@ const errorsInARow = (events: ReadonlyArray<Event>) => {
   return count;
 };
 
+type Why = {
+  readonly message: string;
+  readonly reason?: string;
+  readonly resetAt?: number;
+};
+
 type Call = {
   readonly responded: Responded;
-  readonly failure: (Failure & { readonly message: string }) | undefined;
+  readonly failure: (Failure & Why) | undefined;
 };
 
 // A reply can also fail, as when a content filter stops it.
@@ -102,11 +108,20 @@ const call = Effect.fnUntraced(function* (
 
   if (Result.isFailure(result)) {
     const now = yield* Clock.currentTimeMillis;
-    const message = result.failure.message || `No reply within ${Duration.format(callLasts)}.`;
+    const error = result.failure;
+    const why: Why = Cause.isTimeoutError(error)
+      ? { message: `No reply within ${Duration.format(callLasts)}.`, reason: "TimeoutError" }
+      : {
+          message: error.reason.message,
+          reason: error.reason._tag,
+          ...(error.reason._tag === "QuotaExhaustedError" && error.reason.resetAt !== undefined
+            ? { resetAt: DateTime.toEpochMillis(error.reason.resetAt) }
+            : {}),
+        };
 
     return {
       responded: { content: [], usage: noUsage, stopReason: "error" },
-      failure: { message, ...classifyError(result.failure, now) },
+      failure: { ...why, ...classifyError(error, now) },
     };
   }
 
@@ -121,7 +136,11 @@ const call = Effect.fnUntraced(function* (
     case "content-filter":
       return {
         responded,
-        failure: { message: "Stopped by the provider's content filter.", kind: "fail" },
+        failure: {
+          message: "Stopped by the provider's content filter.",
+          reason: "ContentPolicyError",
+          kind: "fail",
+        },
       };
     case "error":
       return { responded, failure: { message: "The provider reported an error.", kind: "retry" } };
@@ -166,6 +185,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     const { responded, failure } = yield* call(events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
+    const now = yield* Clock.currentTimeMillis;
     const error =
       failure === undefined
         ? {}
@@ -175,6 +195,12 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
                 ? `${failure.message} The provider asked to wait ${Duration.format(wait)}, which is too long.`
                 : failure.message,
               retryable: failure.kind === "retry",
+              ...(failure.reason === undefined ? {} : { reason: failure.reason }),
+              ...(tooLong
+                ? { resetAt: Math.round(now + Duration.toMillis(wait)) }
+                : failure.resetAt === undefined
+                  ? {}
+                  : { resetAt: failure.resetAt }),
             },
           };
 

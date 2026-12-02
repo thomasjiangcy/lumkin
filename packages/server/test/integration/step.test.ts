@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { DateTime, Deferred, Duration, Effect, Layer, Option, Ref, Schema } from "effect";
+import { Clock, DateTime, Deferred, Duration, Effect, Layer, Option, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
 import { claimThread, releaseClaim } from "#thread/claims.ts";
@@ -124,13 +124,16 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
     const model = emulatedModel(url);
 
     yield* say("Hi.").pipe(Effect.andThen(iterate), Effect.provide(model));
-    expect(yield* replies).toMatchObject([
-      "input",
-      { content: [], stopReason: "error", error: { retryable: true } },
-      { content: [], stopReason: "error", error: { retryable: true } },
-      { content: [], stopReason: "error", error: { retryable: true } },
-      "failed",
-    ]);
+    const busy = {
+      content: [],
+      stopReason: "error",
+      error: {
+        message: "Internal provider error: Busy.",
+        retryable: true,
+        reason: "InternalProviderError",
+      },
+    };
+    expect(yield* replies).toMatchObject(["input", busy, busy, busy, "failed"]);
 
     // A new input starts the count again.
     yield* setRules(url, [
@@ -139,9 +142,11 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
         error: { status: 429, message: "Slow down.", headers: { "retry-after": "120" } },
       },
     ]);
+    const before = yield* Clock.currentTimeMillis;
     yield* say("Hi again.").pipe(Effect.andThen(iterate), Effect.provide(model));
     const events = yield* replies;
 
+    // It says when the provider can be asked again.
     expect(events.slice(5)).toMatchObject([
       "input",
       {
@@ -149,6 +154,10 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
         error: {
           message: expect.stringContaining("asked to wait 2m, which is too long"),
           retryable: true,
+          reason: "RateLimitError",
+          resetAt: expect.toSatisfy(
+            (at: number) => at >= before + 120_000 && at < before + 130_000,
+          ),
         },
       },
       "failed",

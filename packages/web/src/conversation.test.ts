@@ -106,6 +106,46 @@ describe("project", () => {
     ]);
   });
 
+  it("says why a turn failed, from its last failed call, and only for that turn", () => {
+    const limit = {
+      message: "You've hit your 5-hour limit",
+      retryable: false,
+      reason: "QuotaExhaustedError",
+      resetAt: morning + hour,
+    };
+    const events = [
+      input(1, "Hello"),
+      logged({
+        type: "model-responded",
+        data: {
+          api: "claude-code",
+          provider: "anthropic",
+          model: "m",
+          content: [],
+          usage,
+          stopReason: "error",
+          error: limit,
+        },
+      }),
+      finished("failed"),
+      // Failed with no call to blame, as when a step keeps crashing.
+      input(2, "Again"),
+      finished("failed"),
+    ];
+    const failed = project(events, [], zone).items.filter((item) => item.kind === "failed");
+
+    expect(failed.map((item) => item.why)).toEqual([
+      {
+        api: "claude-code",
+        provider: "anthropic",
+        reason: "QuotaExhaustedError",
+        message: "You've hit your 5-hour limit",
+        resetAt: morning + hour,
+      },
+      null,
+    ]);
+  });
+
   it("says when a turn was stopped, and which tool it stopped", () => {
     const events = [
       input(1, "How big are my photos?"),
