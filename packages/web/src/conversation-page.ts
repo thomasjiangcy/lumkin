@@ -132,6 +132,9 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   RequestedClaudeSignIn: {},
   ClosedClaudeSignIn: { code: Schema.Int },
   RequestedCancelClaudeSignIn: {},
+  RequestedUseClaude: {},
+  UsedClaude: {},
+  FailedUseClaude: {},
   WaitedToWelcome: {},
   Welcomed: {},
 });
@@ -273,6 +276,25 @@ export class CheckClaude extends Command.Service<CheckClaude>()("conversation/Ch
           Effect.match({
             onSuccess: (status) => ConversationPageMessage.CheckedClaude(status),
             onFailure: () => ConversationPageMessage.FailedCheckClaude(),
+          }),
+        );
+    }),
+  );
+}
+
+/** Makes the owner's Claude plan the model, through the Claude Code signed in on Lumkin's machine. */
+export class UseClaude extends Command.Service<UseClaude>()("conversation/UseClaude", {
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.connectClaude({ payload: {} }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.UsedClaude(),
+            onFailure: () => ConversationPageMessage.FailedUseClaude(),
           }),
         );
     }),
@@ -722,6 +744,7 @@ type Claude = {
     | "signed-out"
     | "signing-in"
     | "signed-in"
+    | "connecting"
     | "unavailable"
     | "no-sign-in";
   readonly plan: string | null;
@@ -776,7 +799,7 @@ const ModelAsk = (
   }
 
   if (provider === "anthropic" && claude !== null) {
-    return ClaudeAsk(h, title, claude);
+    return ClaudeAsk(h, title, claude, done);
   }
 
   const plan = h.div
@@ -828,12 +851,13 @@ const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   "signed-out": "Claude Code here isn't signed in",
   "signing-in": "Signing in to Claude Code here",
   "signed-in": "Signed in to Claude Code here",
+  connecting: "Signed in to Claude Code here",
   unavailable: "Couldn't check Claude Code",
   "no-sign-in": "Couldn't open Claude Code's sign-in",
 };
 
 /** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
-const ClaudeAsk = (h: H, title: string, claude: Claude) => {
+const ClaudeAsk = (h: H, title: string, claude: Claude, done: boolean) => {
   const signingIn = claude.state === "signing-in";
   const flagged = claude.state === "unavailable" || claude.state === "no-sign-in";
   const plan = h.div.class("plan").children(
@@ -859,12 +883,20 @@ const ClaudeAsk = (h: H, title: string, claude: Claude) => {
             .attr("type", "button")
             .on("click", ConversationPageMessage.RequestedClaudeSignIn())
             .children("Try again")
-        : claude.state === "signed-out" &&
-          h.button
-            .class("button", "primary")
-            .attr("type", "button")
-            .on("click", ConversationPageMessage.RequestedClaudeSignIn())
-            .children("Sign in");
+        : claude.state === "signed-out"
+          ? h.button
+              .class("button", "primary")
+              .attr("type", "button")
+              .on("click", ConversationPageMessage.RequestedClaudeSignIn())
+              .children("Sign in")
+          : (claude.state === "signed-in" || claude.state === "connecting") &&
+            !done &&
+            h.button
+              .class("button", "primary")
+              .attr("type", "button")
+              .disabled(claude.state === "connecting")
+              .on("click", ConversationPageMessage.RequestedUseClaude())
+              .children(claude.state === "connecting" ? "Connecting…" : "Use it");
 
   return h.form
     .key("model-ask")
@@ -879,9 +911,11 @@ const ClaudeAsk = (h: H, title: string, claude: Claude) => {
             h,
             title,
             "Sign in with a plan you already have",
-            !signingIn && ConversationPageMessage.RequestedProviders(),
+            !signingIn && !done && ConversationPageMessage.RequestedProviders(),
+            claude.state === "connecting",
           ),
           h.div.class("ask-row").children(plan, action),
+          done && Connected(h),
           claude.state === "signed-out" &&
             h.p
               .class("ask-note")
@@ -909,9 +943,11 @@ const ClaudeAsk = (h: H, title: string, claude: Claude) => {
               ),
           ],
           !signingIn &&
+            !done &&
             h.button
               .class("ask-other")
               .attr("type", "button")
+              .disabled(claude.state === "connecting")
               .on("click", ConversationPageMessage.RequestedKey())
               .children("Or use an Anthropic API key"),
         ),
@@ -1210,6 +1246,7 @@ export const ConversationPage = Html.component({
           "signed-out",
           "signing-in",
           "signed-in",
+          "connecting",
           "unavailable",
           "no-sign-in",
         ]),
@@ -1372,6 +1409,16 @@ export const ConversationPage = Html.component({
       code === 4000
         ? $.evolve({ claude: (claude) => claude && { ...claude, state: "no-sign-in" } })
         : $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
+    RequestedUseClaude: ($) =>
+      $.evolve({ claude: (claude) => claude && { ...claude, state: "connecting" } }).run(
+        UseClaude.make(),
+      ),
+    UsedClaude: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
+    FailedUseClaude: ($) =>
+      $.evolve({
+        claude: (claude) => claude && { ...claude, state: "signed-in" },
+        notice: "That didn't connect. Check your connection, and try again.",
+      }),
     RequestedCancelClaudeSignIn: ($) =>
       $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
     FailedCheckClaude: ($) =>

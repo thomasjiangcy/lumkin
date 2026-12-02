@@ -10,6 +10,8 @@ import { inProcess } from "#thread/wakeup.ts";
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudePlanKept } from "#connections/claude-plan.ts";
+import { layer as ClaudeConversations } from "#model/claude-code.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
@@ -43,7 +45,15 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
     toWorkers,
   ]),
   // One of each for the server, where the owner connects them, and the model, which uses them.
-  Layer.provide([ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled]),
+  // The Claude Code conversations outlive each step, like the sign-ins.
+  Layer.provide(ClaudeConversations()),
+  Layer.provide([
+    ChatGptSignIn,
+    OpenAiApiKept,
+    AnthropicApiKept,
+    ClaudePlanKept,
+    ClaudeCodeBundled,
+  ]),
   Layer.provide(Database),
   Layer.provide(Telemetry),
 );

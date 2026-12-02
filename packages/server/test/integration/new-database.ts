@@ -4,6 +4,8 @@ import type { SqlClient } from "effect/sql";
 
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudePlanKept } from "#connections/claude-plan.ts";
+import { layer as ClaudeConversations } from "#model/claude-code.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -43,8 +45,15 @@ export const NewDatabase = inNewDataDirectory(Database);
  * Code comes too, unasked.
  */
 export const ServerDatabase = ConnectedModels.pipe(
+  Layer.provide(ClaudeConversations()),
   Layer.provideMerge(
-    Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled),
+    Layer.mergeAll(
+      ChatGptSignIn,
+      OpenAiApiKept,
+      AnthropicApiKept,
+      ClaudePlanKept,
+      ClaudeCodeBundled,
+    ),
   ),
   Layer.provideMerge(Database),
 );

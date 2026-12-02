@@ -5,6 +5,7 @@ import { LanguageModel } from "effect/ai";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { anthropic, classifyError, type Failure, Model } from "#model/model.ts";
+import { CurrentThread } from "#model/claude-code.ts";
 import { Models } from "#model/models.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
@@ -123,7 +124,7 @@ it.live("asks the model connected, at the address given, which may need no key",
         model,
         contextWindow,
       })),
-    ]).pipe(Effect.provide(connected));
+    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
 
     expect(reply.text).toBe("Hi.");
     // Without the trailing slash, or the path would have two.
@@ -152,7 +153,7 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
         model,
         contextWindow,
       })),
-    ]).pipe(Effect.provide(connected));
+    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
 
     expect(reply.text).toBe("Hi.");
     // Without the trailing slash, or the path would have two.

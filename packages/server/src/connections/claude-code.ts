@@ -50,6 +50,9 @@ export interface SignInTerminal {
 export class ClaudeCode extends Context.Service<
   ClaudeCode,
   {
+    readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
+    /** All Claude Code is given of Lumkin's environment. */
+    readonly env: Readonly<Record<string, string>>;
     readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
     /** Runs `claude auth login` until the scope closes, in place of one already running. */
     readonly signIn: (size: {
@@ -174,7 +177,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
     } satisfies SignInTerminal;
   });
 
-  return ClaudeCode.of({ status, signIn });
+  return ClaudeCode.of({ executable, env, status, signIn });
 });
 
 export const layer = (executable: Effect.Effect<string, ClaudeCodeUnavailable>) =>

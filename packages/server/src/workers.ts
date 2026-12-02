@@ -5,6 +5,7 @@ import { step } from "#thread/step.ts";
 import { inMemory as Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
+import { CurrentThread } from "#model/claude-code.ts";
 import { connected, Models } from "#model/models.ts";
 import { ToolRegistry, toolsIn } from "#tools/registry.ts";
 
@@ -28,7 +29,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   return yield* Option.match(environment, {
     onNone: () => step(claim),
     onSome: (environment) => Effect.provideService(step(claim), ToolRegistry, toolsIn(environment)),
-  }).pipe(Effect.provide(model.value));
+  }).pipe(Effect.provide(model.value), Effect.provideService(CurrentThread, claim.threadId));
 });
 
 /** Takes messages from the queue and works on their threads, until the server stops. */

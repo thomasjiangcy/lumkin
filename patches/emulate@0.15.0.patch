@@ -1,0 +1,15 @@
+diff --git a/dist/dist-EVF7CG5U.js b/dist/dist-EVF7CG5U.js
+index 62ce4c280e5b49bca4420475fd76f62cbc2017ac..38fd7ae5cd20a32b9e00f114b37a9773d59b5b5b 100644
+--- a/dist/dist-EVF7CG5U.js
++++ b/dist/dist-EVF7CG5U.js
+@@ -669,8 +669,8 @@ function decodeUserMessage(content, path) {
+ function decodeMessage(raw, path) {
+   if (!isRecord(raw)) fail2("Expected a message object.", path);
+   const role = raw.role;
+-  if (role !== "user" && role !== "assistant") fail2('Expected "user" or "assistant".', `${path}.role`);
+-  if (role === "assistant") return [{ role, parts: decodeContent(raw.content, `${path}.content`) }];
++  if (role !== "user" && role !== "assistant" && role !== "system") fail2('Expected "user", "assistant" or "system".', `${path}.role`);
++  if (role === "assistant" || role === "system") return [{ role, parts: decodeContent(raw.content, `${path}.content`) }];
+   return decodeUserMessage(raw.content, `${path}.content`);
+ }
+ function decodeSystem(raw) {
