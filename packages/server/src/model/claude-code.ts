@@ -192,17 +192,14 @@ const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
   pause_turn: "pause",
 };
 
-/** A Lumkin tool's answer, as an MCP tool result. */
-type Answer = CallToolResult;
-
 /**
  * Claude Code's calls to Lumkin's tools, matched in order to the tool calls Lumkin was given: the
  * nth call it makes is the nth tool call. Each waits until Lumkin has run the tool.
  */
 interface Held {
   readonly ids: Array<string>;
-  readonly answers: Map<string, Answer>;
-  readonly waiting: Map<number, (answer: Answer) => void>;
+  readonly answers: Map<string, CallToolResult>;
+  readonly waiting: Map<number, (answer: CallToolResult) => void>;
   served: number;
 }
 
@@ -232,7 +229,7 @@ const parameters = (json: string): unknown => {
 const resultText = (part: Prompt.ToolResultPart) =>
   typeof part.result === "string" ? part.result : JSON.stringify(part.result);
 
-const answerOf = (part: Prompt.ToolResultPart): Answer => ({
+const answerOf = (part: Prompt.ToolResultPart): CallToolResult => ({
   content: [{ type: "text", text: resultText(part) }],
   isError: part.isFailure,
 });
@@ -372,7 +369,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     server.server.setRequestHandler(
       CallToolRequestSchema,
       () =>
-        new Promise<Answer>((give) => {
+        new Promise<CallToolResult>((give) => {
           const index = held.served++;
           const found = held.answers.get(held.ids[index] ?? "");
           if (found !== undefined) {
