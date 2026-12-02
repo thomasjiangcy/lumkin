@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 (2026-12-02)
+
+### Added
+
+- Connect the model with an OpenAI API key, while Lumkin runs ([#61](https://github.com/thomasjiangcy/lumkin/pull/61))
+- Say the model is connected, then greet ([#62](https://github.com/thomasjiangcy/lumkin/pull/62))
+- Connect the model with an Anthropic API key, after picking a provider ([#65](https://github.com/thomasjiangcy/lumkin/pull/65))
+- Check whether Claude Code is signed in, after picking Anthropic ([#66](https://github.com/thomasjiangcy/lumkin/pull/66))
+- Sign in to Claude Code from the card, in its own terminal ([#67](https://github.com/thomasjiangcy/lumkin/pull/67))
+- Use the Claude plan as the model, through Claude Code ([#68](https://github.com/thomasjiangcy/lumkin/pull/68))
+- Let Claude use Lumkin's tools on the Claude plan ([#69](https://github.com/thomasjiangcy/lumkin/pull/69))
+- Handle stops, plan limits and sign-in failures on the Claude plan ([#70](https://github.com/thomasjiangcy/lumkin/pull/70))
+- Compact Claude plan threads, with summaries taken aside ([#71](https://github.com/thomasjiangcy/lumkin/pull/71))
+- Use the Claude plan from a released Lumkin ([#72](https://github.com/thomasjiangcy/lumkin/pull/72))
+
 ## 0.4.0 (2026-12-01)
 
 ### Added
