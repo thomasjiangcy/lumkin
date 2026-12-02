@@ -4,10 +4,19 @@ import { Effect, Layer, Redacted } from "effect";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { openAi } from "#model/model.ts";
 
-/** Vercel's emulator of model APIs, answering by the rules given instead of a model. */
-export const startEmulator = (rules: ReadonlyArray<unknown>) =>
+/**
+ * Vercel's emulator of model APIs, answering by the rules given instead of a model. `chunkDelayMs`
+ * slows each streamed piece of a reply.
+ */
+export const startEmulator = (rules: ReadonlyArray<unknown>, chunkDelayMs = 0) =>
   Effect.acquireRelease(
-    Effect.promise(() => createEmulator({ service: "ai", port: 0, seed: { ai: { rules } } })),
+    Effect.promise(() =>
+      createEmulator({
+        service: "ai",
+        port: 0,
+        seed: { ai: { rules, timing: { ttftMs: 0, chunkDelayMs } } },
+      }),
+    ),
     (emulator) => Effect.promise(() => emulator.close()),
   );
 
