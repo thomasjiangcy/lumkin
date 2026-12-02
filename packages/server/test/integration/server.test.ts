@@ -9,6 +9,8 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudePlanKept } from "#connections/claude-plan.ts";
+import { layer as ClaudeConversations } from "#model/claude-code.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
@@ -27,8 +29,15 @@ const TemporaryData = Effect.gen(function* () {
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const DefaultModel = ConnectedModels.pipe(
+  Layer.provide(ClaudeConversations()),
   Layer.provideMerge(
-    Layer.mergeAll(ChatGptSignIn, OpenAiApiKept, AnthropicApiKept, ClaudeCodeBundled),
+    Layer.mergeAll(
+      ChatGptSignIn,
+      OpenAiApiKept,
+      AnthropicApiKept,
+      ClaudePlanKept,
+      ClaudeCodeBundled,
+    ),
   ),
 );
 

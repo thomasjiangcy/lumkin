@@ -210,6 +210,9 @@ settings:
 
 packageExtensionsChecksum: sha256-szM874KBbSxTYSFw7iIzEUKof84HNiD4esRjMM2jF0w=
 
+patchedDependencies:
+  emulate@0.15.0: 12abc374f7b6db5098508a13f53cd768c8900a5aa5e89d6ac1ccae4ef4f5cb3f
+
 importers:
 
   .:
@@ -301,7 +304,7 @@ importers:
         version: 4.1.7(effect@4.1.7)(vitest@5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.7)(vite@8.4.0(@types/node@26.6.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
       emulate:
         specifier: 0.15.0
-        version: 0.15.0
+        version: 0.15.0(patch_hash=12abc374f7b6db5098508a13f53cd768c8900a5aa5e89d6ac1ccae4ef4f5cb3f)
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1
@@ -3739,7 +3742,7 @@ snapshots:
 
   emoji-regex@10.6.0: {}
 
-  emulate@0.15.0:
+  emulate@0.15.0(patch_hash=12abc374f7b6db5098508a13f53cd768c8900a5aa5e89d6ac1ccae4ef4f5cb3f):
     dependencies:
       commander: 14.0.3
       picocolors: 1.1.1

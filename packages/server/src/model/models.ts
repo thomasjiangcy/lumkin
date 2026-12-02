@@ -2,13 +2,16 @@ import { Context, Effect, Layer, Option } from "effect";
 import type { LanguageModel } from "effect/ai";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { ClaudeConversations, claudePlan, type CurrentThread } from "./claude-code.ts";
 import { anthropic, chatGpt, defaultModel, type Model, openAi } from "./model.ts";
 
 /**
- * Whichever model is connected now: OpenAI's API, Anthropic's, or the owner's ChatGPT plan, once
- * signed in. Connecting one forgets the others, so the one connected last is used.
+ * Whichever model is connected now: OpenAI's API, Anthropic's, the owner's ChatGPT plan, once
+ * signed in, or their Claude plan. Connecting one forgets the others, so the one connected last is
+ * used.
  */
 export class Models extends Context.Service<
   Models,
@@ -18,7 +21,7 @@ export class Models extends Context.Service<
      * what was connected before it started.
      */
     readonly current: Effect.Effect<
-      Option.Option<Layer.Layer<Model | LanguageModel.LanguageModel>>
+      Option.Option<Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>>
     >;
   }
 >()("lumkin/Models") {}
@@ -36,6 +39,8 @@ export const layer = (chatGptUrl = "https://api.openai.com/v1") =>
       const plan = yield* ChatGpt;
       const api = yield* OpenAiApi;
       const anthropicApi = yield* AnthropicApi;
+      const claude = yield* ClaudePlan;
+      const conversations = yield* ClaudeConversations;
       const onPlan = chatGpt({ model: defaultModel, apiUrl: chatGptUrl }).pipe(
         Layer.provide(Layer.succeed(ChatGpt, plan)),
       );
@@ -64,6 +69,16 @@ export const layer = (chatGptUrl = "https://api.openai.com/v1") =>
               apiKey: anthropicConnection.value.key,
               apiUrl: anthropicConnection.value.url,
             }),
+          );
+        }
+
+        const claudeConnection = yield* claude.connection;
+
+        if (Option.isSome(claudeConnection)) {
+          return Option.some(
+            claudePlan(claudeConnection.value).pipe(
+              Layer.provide(Layer.succeed(ClaudeConversations, conversations)),
+            ),
           );
         }
 

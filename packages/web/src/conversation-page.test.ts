@@ -17,6 +17,7 @@ import {
   SendMessage,
   StartSignIn,
   StopTurn,
+  UseClaude,
   CardLeaves,
   WaitToWelcome,
 } from "./conversation-page.ts";
@@ -528,6 +529,55 @@ it.live("cancels Claude Code's sign-in, and checks again", () =>
       .toHaveCount(1)
       .expect(claudeSignIn)
       .toHaveCount(1);
+  }),
+);
+
+const useIt = HtmlLocator.role("button", { name: "Use it" });
+
+it.live("uses the Claude plan once Claude Code is signed in, and greets", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(
+        CheckClaude,
+        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
+      )
+      .click(useIt)
+      .expectExact(UseClaude.make())
+      .expect(HtmlLocator.role("button", { name: "Connecting…" }))
+      .toBeDisabled()
+      .expect(back)
+      .toBeDisabled()
+      // Not connected: it says so, and Use it comes back.
+      .resolve(UseClaude, ConversationPageMessage.FailedUseClaude())
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't connect. Check your connection, and try again.")
+      .click(useIt)
+      .expectExact(UseClaude.make())
+      .resolve(UseClaude, ConversationPageMessage.UsedClaude())
+      .loaded("thread", empty)
+      .expect(connected)
+      .toHaveText("Connected")
+      .expect(useIt)
+      .toBeAbsent()
+      .expect(back)
+      .toBeAbsent()
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .expectMount(CardLeaves({ going: false }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expect(heading)
+      .toHaveText("Good morning.")
+      .expectMount(CardLeaves({ going: true }))
+      .mounted(CardLeaves)
+      .expect(connected)
+      .toBeAbsent();
   }),
 );
 

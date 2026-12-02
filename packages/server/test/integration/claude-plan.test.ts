@@ -1,0 +1,272 @@
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { expect, it } from "@effect/vitest";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+import { LanguageModel, Prompt } from "effect/ai";
+import { HttpClient, HttpClientRequest } from "effect/http";
+
+import { AnthropicApiKept } from "#connections/anthropic-api.ts";
+import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { ClaudeCodeBundled } from "#connections/claude-code.ts";
+import { ClaudePlanKept } from "#connections/claude-plan.ts";
+import { OpenAiApiKept } from "#connections/openai-api.ts";
+import { Database } from "#database/database.ts";
+import { none } from "#environment/environments.ts";
+import { Files } from "#files/local.ts";
+import { ConnectedModels } from "#model/models.ts";
+import { Server } from "#server.ts";
+import { toWorkers } from "#thread/stops.ts";
+import { inProcess } from "#thread/wakeup.ts";
+import { Outputs } from "#tools/outputs/local.ts";
+import { toListeners } from "#updates.ts";
+import { Workers } from "#workers.ts";
+import { SignedInAsOwner } from "./browser-headers.ts";
+import { claudePlan, CurrentThread, layer as conversations } from "#model/claude-code.ts";
+import { whole } from "#model/model.ts";
+import { calls, startEmulator } from "./emulator.ts";
+import { inNewDataDirectory } from "./new-database.ts";
+
+/**
+ * Claude Code conversations through the Claude Code the Agent SDK installs, asking the emulator at
+ * `url` with a made-up key, in a home and data folder of its own. A new one each time, as after
+ * Lumkin starts again.
+ */
+const ClaudeCodeAt = (url: string, home: string) =>
+  conversations({ ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: url }).pipe(
+    Layer.provide(Layer.fresh(ClaudeCodeBundled)),
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromUnknown({
+          HOME: home,
+          PATH: process.env["PATH"],
+          CLAUDE_CONFIG_DIR: home,
+          LUMKIN_DATA_DIR: home,
+        }),
+      ),
+    ),
+    Layer.provide(NodeServices.layer),
+  );
+
+/** Asks for a reply in `thread`, as a step does. */
+const ask = (messages: ReadonlyArray<Prompt.MessageEncoded>, thread = 1) =>
+  LanguageModel.streamText({ prompt: Prompt.make(messages) }).pipe(
+    whole,
+    Effect.provide(claudePlan({ model: "claude-opus-5-5" })),
+    Effect.provideService(CurrentThread, thread),
+  );
+
+/** A reply as Lumkin keeps it, and puts it back in the prompt: its text, with what came with it. */
+const asSent = (reply: LanguageModel.GenerateTextResponse<any>): Prompt.MessageEncoded => ({
+  role: "assistant",
+  content: reply.content.flatMap((part) =>
+    part.type === "text"
+      ? [{ type: "text" as const, text: part.text, options: part.metadata }]
+      : [],
+  ),
+});
+
+const markOf = (reply: LanguageModel.GenerateTextResponse<any>) =>
+  reply.content.find((part) => part.type === "text")?.metadata["claudeCode"];
+
+const sessionOf = (reply: LanguageModel.GenerateTextResponse<any>) => {
+  const mark = markOf(reply);
+  return typeof mark === "object" && mark !== null && "session" in mark ? mark.session : undefined;
+};
+
+/** What Claude Code sent the emulator in its `index`th request, in the emulator's words. */
+const sent = (url: string, index: number) =>
+  Effect.map(calls(url), (all): ReadonlyArray<{ role: string; text: string }> =>
+    (all[index]?.messages ?? []).map((message: any) => ({
+      role: message.role,
+      text: (message.parts ?? []).map((part: any) => part.text ?? "").join("\n"),
+    })),
+  );
+
+const system = { role: "system", content: "Keep replies short." } as const;
+
+const withHome = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()).pipe(
+  Effect.provide(NodeServices.layer),
+);
+
+it.live("answers through Claude Code, as Lumkin, and marks where the reply came from", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+
+    const reply = yield* ask([system, { role: "user", content: "Hello." }]).pipe(
+      Effect.provide(ClaudeCodeAt(url, home)),
+    );
+    const request = yield* sent(url, 0);
+
+    expect(reply.text).toBe("Hi.");
+    expect(markOf(reply)).toEqual({
+      session: expect.any(String),
+      uuid: expect.any(String),
+      seen: expect.any(String),
+    });
+    // Claude Code's own instructions, with Lumkin's after them.
+    expect(request[0]?.text).toContain("You are answering as Lumkin");
+    expect(request[0]?.text).toContain("Keep replies short.");
+    expect(request.filter(({ role }) => role === "user").map(({ text }) => text)).toEqual([
+      "Hello.",
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("goes on with the same conversation, also after Lumkin starts again", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Hello." }] as const;
+
+    const [reply, again] = yield* Effect.gen(function* () {
+      const reply = yield* ask(first);
+      const again = yield* ask([...first, asSent(reply), { role: "user", content: "And now?" }]);
+      return [reply, again] as const;
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    // A new Claude Code process, as after a restart, picks the conversation up where it was.
+    const restarted = yield* ask([
+      ...first,
+      asSent(reply),
+      { role: "user", content: "And now?" },
+      asSent(again),
+      { role: "user", content: "One more." },
+    ]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(sessionOf(again)).toBe(sessionOf(reply));
+    expect(sessionOf(restarted)).toBe(sessionOf(reply));
+    // Each request has the conversation so far, with nothing told twice.
+    expect((yield* sent(url, 2)).filter(({ role }) => role !== "system")).toEqual([
+      { role: "user", text: "Hello." },
+      { role: "assistant", text: "Hi." },
+      { role: "user", text: "And now?" },
+      { role: "assistant", text: "Hi." },
+      { role: "user", text: "One more." },
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("tells Claude Code what it never saw as the conversation before", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+
+    // Answered by another model, which Claude Code has no record of.
+    yield* ask([
+      system,
+      { role: "user", content: "Hello." },
+      { role: "assistant", content: [{ type: "text", text: "Hello from another model." }] },
+      { role: "user", content: "Who are you?" },
+    ]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const told = (yield* sent(url, 0)).filter(({ role }) => role === "user");
+
+    expect(told).toHaveLength(1);
+    expect(told[0]?.text).toMatch(
+      /^<conversation-checkpoint>[\s\S]*<user>\nHello.\n<\/user>\n<assistant>\nHello from another model.\n<\/assistant>\n<\/conversation-checkpoint>\n\nWho are you\?$/,
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("keeps a conversation for each thread", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+    const hello = [system, { role: "user", content: "Hello." }] as const;
+
+    const [one, two] = yield* Effect.all([ask(hello, 1), ask(hello, 2)], {
+      concurrency: "unbounded",
+    }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(sessionOf(one)).not.toBe(sessionOf(two));
+  }).pipe(Effect.scoped),
+);
+
+/** Lumkin, with Claude Code asking the emulator at `url`, kept in `home`. */
+const LumkinOnClaude = (url: string, home: string) =>
+  SignedInAsOwner.pipe(
+    Layer.provideMerge(
+      Layer.merge(Server, Workers).pipe(
+        Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provide([none, inProcess, toListeners, toWorkers]),
+        Layer.provideMerge(
+          inNewDataDirectory(
+            Layer.mergeAll(
+              ConnectedModels.pipe(
+                Layer.provide(
+                  conversations({ ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: url }),
+                ),
+                Layer.provideMerge(
+                  Layer.mergeAll(
+                    ChatGptSignIn,
+                    OpenAiApiKept,
+                    AnthropicApiKept,
+                    ClaudePlanKept,
+                    Layer.fresh(ClaudeCodeBundled),
+                  ),
+                ),
+                Layer.provideMerge(Database),
+              ),
+              Outputs,
+              Files,
+            ),
+          ),
+        ),
+      ),
+    ),
+    // Never the owner's own Claude Code setup.
+    Layer.provide(
+      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ HOME: home, CLAUDE_CONFIG_DIR: home }), {
+        asPrimary: true,
+      }),
+    ),
+  );
+
+const Events = Schema.Struct({
+  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
+});
+
+it.live("answers the owner's messages on their Claude plan, once connected", () =>
+  Effect.gen(function* () {
+    const connected = yield* HttpClientRequest.post("/connections/claude").pipe(
+      HttpClientRequest.bodyJsonUnsafe({}),
+      HttpClient.execute,
+    );
+    yield* HttpClientRequest.post("/threads/main/messages").pipe(
+      HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hello." }] }),
+      HttpClient.execute,
+    );
+    const events = yield* HttpClient.get("/threads/main/events").pipe(
+      Effect.flatMap((response) => response.json),
+      Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+      Effect.map(({ events }) => events),
+      Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+      Effect.retry(Schedule.spaced(Duration.millis(100))),
+      Effect.timeout(Duration.seconds(30)),
+    );
+
+    expect(connected.status).toBe(204);
+    expect(events.find(({ type }) => type === "model-responded")?.data).toMatchObject({
+      api: "claude-code",
+      provider: "anthropic",
+      content: [
+        {
+          type: "text",
+          text: "Hi.",
+          providerData: { claudeCode: { session: expect.any(String) } },
+        },
+      ],
+    });
+    expect(events.at(-1)?.data).toEqual({ reason: "done" });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Effect.gen(function* () {
+        const { url } = yield* startEmulator([
+          { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+        ]);
+        return LumkinOnClaude(url, yield* withHome);
+      }).pipe(Layer.unwrap),
+    ),
+  ),
+);

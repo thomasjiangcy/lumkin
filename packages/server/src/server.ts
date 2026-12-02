@@ -9,6 +9,7 @@ import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#connections/claude-code.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { connected, Models } from "#model/models.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -191,6 +192,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const chatGpt = yield* ChatGpt;
     const openAiApi = yield* OpenAiApi;
     const anthropicApi = yield* AnthropicApi;
+    const claudePlan = yield* ClaudePlan;
     const claudeCode = yield* ClaudeCode;
     const { origin } = yield* publicUrl;
 
@@ -237,7 +239,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     // Messages that waited for it are worked on now.
     const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
     // The one connected last is used. The others are forgotten, so none is used by mistake.
-    const connections = { chatGpt, openAiApi, anthropicApi };
+    const connections = { chatGpt, openAiApi, anthropicApi, claudePlan };
     const forgetAllBut = (kept: keyof typeof connections) =>
       Effect.all(
         Object.entries(connections)
@@ -295,6 +297,11 @@ const ConnectionHandlers = HttpApiBuilder.group(
         openAiApi
           .connect(payload)
           .pipe(Effect.andThen(forgetAllBut("openAiApi")), Effect.andThen(changed), Effect.orDie),
+      )
+      .handle("connectClaude", ({ payload }) =>
+        claudePlan
+          .connect(payload)
+          .pipe(Effect.andThen(forgetAllBut("claudePlan")), Effect.andThen(changed), Effect.orDie),
       )
       .handle("connectAnthropic", ({ payload }) =>
         anthropicApi

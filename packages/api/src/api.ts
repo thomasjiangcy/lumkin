@@ -220,6 +220,11 @@ export const ClaudeStatus = Schema.Struct({
   plan: Schema.NullOr(Schema.String),
 });
 
+/** The owner's Claude plan, as the model. The model is optional: left out, the one Lumkin uses by default. */
+export const ClaudePlanConnection = Schema.Struct({
+  model: Schema.optionalKey(Schema.NonEmptyString),
+});
+
 /** Signing in to what Lumkin uses, such as a model provider. */
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
@@ -262,6 +267,10 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
         ),
       },
     }),
+  )
+  .add(
+    // The model is the owner's Claude plan from then on, through the Claude Code signed in here.
+    HttpApiEndpoint.post("connectClaude", "/connections/claude", { payload: ClaudePlanConnection }),
   )
   .add(
     // The model is asked through it from then on, in place of whatever was connected before.

@@ -11,6 +11,7 @@ import {
   SendMessage,
   StartSignIn,
   StopTurn,
+  UseClaude,
 } from "./conversation-page.ts";
 import { OpenConversation } from "./open-conversation.ts";
 import { CreatePasskey, SetupPage } from "./setup-page.ts";
@@ -39,6 +40,7 @@ const page = (root: HTMLElement) => {
         ReadMain.layer,
         SendMessage.layer,
         StopTurn.layer,
+        UseClaude.layer,
         StartSignIn.layer,
         CheckClaude.layer,
         ConnectKey.layer,
