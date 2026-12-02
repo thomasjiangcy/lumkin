@@ -379,6 +379,11 @@
     font-size: 0.875rem;
   }
 
+  /* Over a sign-in's steps, it starts where their words and the plan's name do. */
+  .ask-row + .ask-flag {
+    padding-left: 2rem;
+  }
+
   .ask-note {
     margin: 0;
     color: var(--ink-3);
@@ -443,7 +448,7 @@
     }
   }
 
-  /* A sign-in's two steps, numbered quietly in the margin. */
+  /* A sign-in's two steps, numbered quietly under the plan's mark, their words under its name. */
   .steps {
     display: flex;
     flex-direction: column;
@@ -455,15 +460,17 @@
 
     > li {
       display: grid;
-      grid-template-columns: 1.25rem 1fr;
+      grid-template-columns: 1.125rem 1fr;
       align-items: start;
-      column-gap: 0.5rem;
+      column-gap: 0.625rem;
+      padding-left: 0.25rem;
       counter-increment: step;
 
       &::before {
         content: counter(step);
         grid-row: span 2;
         padding-top: 0.6rem;
+        text-align: center;
         color: var(--ink-3);
         font-size: 0.8125rem;
         font-variant-numeric: tabular-nums;
@@ -611,6 +618,24 @@
     &.flagged {
       color: var(--danger);
     }
+  }
+
+  /* Claude Code's own sign-in, running on the server, in a terminal of its own. */
+  .terminal {
+    --term-bg: #161b26;
+    --term-fg: #d8dde8;
+    --term-cursor: #d8dde8;
+    --term-font-family: var(--font-mono);
+    --term-font-size: 0.78125rem;
+
+    box-sizing: border-box;
+    height: 15rem;
+    margin-top: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.625rem;
+    background: #161b26;
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
   }
 
   .logo {

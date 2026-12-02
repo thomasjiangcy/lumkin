@@ -3,9 +3,10 @@
  * specific either is, so a page never has to fight the base. Each page's rules are scoped to its
  * root element, so pages can't reach into each other.
  */
-@layer tokens, base, pages;
+@layer tokens, terminal, base, pages;
 
 @import "./fonts.css";
+@import "@wterm/dom/css" layer(terminal);
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
 @import "./passkey-page.css" layer(pages);

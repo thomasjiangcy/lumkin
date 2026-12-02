@@ -7,6 +7,8 @@ allowBuilds:
   # Its install script only checks its binary, which arrives as a platform package anyway.
   esbuild: false
   lefthook: true
+  # Its install script only checks for its prebuilt binary, which it ships for each platform Lumkin runs on.
+  node-pty: false
 
 # Only the Redis module needs this peer, and Lumkin does not use it.
 packageExtensions:

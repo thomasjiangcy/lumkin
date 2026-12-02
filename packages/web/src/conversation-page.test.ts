@@ -9,6 +9,7 @@ import {
   ConversationPage,
   ConversationPageMessage,
   CheckClaude,
+  ClaudeSignIn,
   ConnectKey,
   FinishSignIn,
   FollowLatest,
@@ -442,6 +443,91 @@ it.live("checks Claude Code once Anthropic is picked, and says whether it's sign
       .toHaveCount(1)
       .expect(tryAgain)
       .toBeAbsent();
+  }),
+);
+
+const claudeSignIn = HtmlLocator.role("button", { name: "Sign in" });
+const cancel = HtmlLocator.role("button", { name: "Cancel" });
+const signedOut = Locator.text("Claude Code here isn't signed in");
+
+it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(Locator.text("Sign in opens Claude Code's own sign-in", { exact: false }))
+      .toHaveCount(1)
+      .click(claudeSignIn)
+      .expectMount(ClaudeSignIn())
+      .expect(Locator.text("Signing in to Claude Code here"))
+      .toHaveCount(1)
+      // Nothing to leave by while it runs, but Cancel.
+      .expect(back)
+      .toBeAbsent()
+      .expect(useAnthropicKey)
+      .toBeAbsent()
+      .mounted(ClaudeSignIn, 1000)
+      .expectExact(CheckClaude.make())
+      .resolve(
+        CheckClaude,
+        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
+      )
+      .expect(Locator.text("Signed in to Claude Code here"))
+      .toHaveCount(1)
+      .expect(cancel)
+      .toBeAbsent();
+  }),
+);
+
+it.live("says when Claude Code's sign-in can't open, and opens it again", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .click(claudeSignIn)
+      .expectMount(ClaudeSignIn())
+      .mounted(ClaudeSignIn, 4000)
+      .expect(Locator.text("Couldn't open Claude Code's sign-in"))
+      .toHaveCount(1)
+      .click(tryAgain)
+      .expectMount(ClaudeSignIn())
+      .mounted(ClaudeSignIn, 1000)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(signedOut)
+      .toHaveCount(1);
+  }),
+);
+
+it.live("cancels Claude Code's sign-in, and checks again", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .expectMount(FollowLatest({ room: null }))
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .click(claudeSignIn)
+      .expectMount(ClaudeSignIn())
+      .click(cancel)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
+      .expect(signedOut)
+      .toHaveCount(1)
+      .expect(claudeSignIn)
+      .toHaveCount(1);
   }),
 );
 
