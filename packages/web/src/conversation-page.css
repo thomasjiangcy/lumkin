@@ -233,7 +233,7 @@
     font-size: 0.86em;
   }
 
-  /* A line for each tool, which opens to show what the tool gave back. */
+  /* A line for each tool, which opens to show it in full and what the tool gave back. */
   .tool {
     margin-top: 1rem;
 
@@ -271,6 +271,20 @@
     code {
       color: var(--ink);
     }
+
+    /* Opened, the line runs on in full. */
+    .open > & {
+      align-items: flex-start;
+
+      .label {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .chevron {
+        margin-top: 0.25rem;
+      }
+    }
   }
 
   .chevron {
@@ -282,7 +296,7 @@
       transform 300ms var(--ease),
       opacity 300ms var(--ease);
 
-    .done & {
+    .opens & {
       opacity: 0.7;
     }
 

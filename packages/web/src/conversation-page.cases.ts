@@ -140,6 +140,38 @@ const working = [
   started("call-working", reading, asked + 1600),
 ];
 
+// Lines too long for one line: a search that's done, and a command still running.
+const searchingLong: Tool = [
+  "web_search",
+  {
+    objective:
+      "Find today's current weather and forecast for San Francisco, California, including rain timing",
+    queries: ["sf weather today", "san francisco forecast"],
+  },
+  "[1] San Francisco, CA 7-Day Forecast\nhttps://forecast.weather.gov/MapClick.php?lat=37.7749&lon=-122.4194\nRain likely before 11am, then a chance of showers. High near 59.",
+];
+const sizing: Tool = [
+  "shell",
+  {
+    command:
+      "du -sh ~/Pictures/2026 ~/Pictures/Lightroom ~/Downloads/*.zip ~/Movies/Exports | sort -rh | head -5",
+  },
+  "",
+];
+const longLines = [
+  ...history,
+  input(99, "What's the weather in SF today, and how much space do my photos take?", asked),
+  responded([call("call-long-search", searchingLong)], asked + 1500),
+  started("call-long-search", searchingLong, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-long-search", content: text(searchingLong[2]), isError: false },
+    createdAt: asked + 4000,
+  } satisfies Unnumbered,
+  responded([call("call-long-sizing", sizing)], asked + 6000),
+  started("call-long-sizing", sizing, asked + 6100),
+];
+
 const failed = [
   ...history,
   input(99, "Read me the trip notes", asked),
@@ -499,6 +531,13 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   conversation: { props, layer: showing(history) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
+  "long-lines": { props, layer: showing(longLines) },
+  // Opened, each line runs on in full; the running one has nothing under it yet.
+  "long-lines-open": {
+    props,
+    model: model({ open: ["tool-call-long-search", "tool-call-long-sizing"] }),
+    layer: showing(longLines),
+  },
   stopped: { props, layer: showing(stopped) },
   // A search that needs web search connected first, with its card under it.
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
