@@ -194,7 +194,9 @@ it.live("runs the tool the model calls and sends its result back", () =>
       "done",
     ]);
     const [asked, answered] = yield* calls(url);
-    expect(asked).toMatchObject({ tools: ["current_time", "read_output", "grep_output"] });
+    expect(asked).toMatchObject({
+      tools: ["current_time", "read_output", "grep_output", "web_fetch"],
+    });
     expect(JSON.stringify(answered)).toContain("2026-11-26T12:00:00.000Z");
   }).pipe(Effect.scoped, Effect.provide([NewData, TestClock.layer()])),
 );

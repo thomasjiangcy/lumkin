@@ -286,6 +286,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "current_time",
       "read_output",
       "grep_output",
+      "web_fetch",
     ]);
 
     const tools = toolsIn(yield* Environment);
@@ -295,6 +296,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "current_time",
       "read_output",
       "grep_output",
+      "web_fetch",
       "read_file",
       "write_file",
       "edit_file",

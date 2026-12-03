@@ -1,4 +1,5 @@
 import { Context, Effect } from "effect";
+import type { HttpClient } from "effect/http";
 
 import { Environment } from "#environment/environment.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
@@ -8,13 +9,26 @@ import { grepOutput } from "./grep-output.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { shell } from "./shell.ts";
+import { publicWeb, webFetch } from "./web-fetch.ts";
 import { writeFile } from "./write-file.ts";
 import type { Arguments, Tool } from "./tool.ts";
 
 /** A tool as the thread runs it, where long results are kept in the output store. */
 export type RegisteredTool = Tool<Arguments, OutputStore>;
 
-const noEnvironment: ReadonlyArray<RegisteredTool> = [currentTime, readOutput, grepOutput];
+const onPublicWeb = <Parameters extends Arguments, R>(
+  tool: Tool<Parameters, R>,
+): Tool<Parameters, Exclude<R, HttpClient.HttpClient>> => ({
+  ...tool,
+  run: (args, context) => Effect.provide(tool.run(args, context), publicWeb),
+});
+
+const noEnvironment: ReadonlyArray<RegisteredTool> = [
+  currentTime,
+  readOutput,
+  grepOutput,
+  onPublicWeb(webFetch),
+];
 
 /** The tools offered to the model. Tests register their own. */
 export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
