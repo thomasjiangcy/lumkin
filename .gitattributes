@@ -1,0 +1,2 @@
+# pnpm checks patches byte for byte, and some patched files have Windows line endings.
+patches/*.patch -text

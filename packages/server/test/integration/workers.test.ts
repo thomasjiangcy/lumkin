@@ -106,7 +106,7 @@ it.live("answers a message sent through the API", () =>
 
     // Without an environment, no tool acts on files or runs commands.
     expect((yield* calls(url))[0]).toMatchObject({
-      tools: ["current_time", "read_output", "grep_output"],
+      tools: ["current_time", "read_output", "grep_output", "web_fetch"],
     });
   }).pipe(Effect.scoped),
 );
@@ -147,6 +147,7 @@ it.live("runs commands in the environment, when there is one", () =>
         "current_time",
         "read_output",
         "grep_output",
+        "web_fetch",
         "read_file",
         "write_file",
         "edit_file",

@@ -1,0 +1,14 @@
+diff --git a/lib/index.d.ts b/lib/index.d.ts
+index 988c25a66fca1e5a4d2200e6f7af41261f3b5d1f..78591bf961d37e04faec45d6ba20bfdbcd197cbf 100644
+--- a/lib/index.d.ts
++++ b/lib/index.d.ts
+@@ -1,5 +1,3 @@
+-declare module 'domino' {
+-  function createDOMImplementation(): DOMImplementation;
+-  function createDocument(html?: string, force?: boolean): Document;
+-  function createWindow(html?: string, address?: string): Window;
+-}
+\ No newline at end of file
++export function createDOMImplementation(): DOMImplementation;
++export function createDocument(html?: string, force?: boolean): Document;
++export function createWindow(html?: string, address?: string): Window;

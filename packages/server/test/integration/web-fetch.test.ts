@@ -1,0 +1,116 @@
+import { createServer, type ServerResponse } from "node:http";
+
+import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
+import { expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+
+import { makeWebFetch, webFetch } from "#tools/web-fetch.ts";
+
+const page = `<!doctype html><html><head><title>Plans</title>
+<style>.plan{color:red}</style><script>window.bundle = "code";</script></head><body>
+<nav><a href="../index">All docs</a></nav>
+<h1>Plans</h1>
+<p>Read the <a href="next">next page</a> or <a href="https://example.com/x">elsewhere</a>.</p>
+<img src="data:image/png;base64,AAAA" alt="Logo"><img src="/chart.png" alt="Chart">
+<table><thead><tr><th>Plan</th><th>Price</th></tr></thead>
+<tbody><tr><td>Free</td><td>$0</td></tr></tbody></table>
+<template><p>Template</p></template><svg><text>Drawing</text></svg>
+</body></html>`;
+
+const routes: Record<string, (response: ServerResponse) => void> = {
+  "/old": (response) => response.writeHead(302, { location: "/docs/plans" }).end(),
+  "/docs/plans": (response) =>
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page),
+  "/complex": (response) =>
+    response
+      .writeHead(200, { "content-type": "text/html" })
+      .end("<table><tr><td><style>.plan{color:red}</style><ul><li>One</li></ul></td></tr></table>"),
+  "/notes.txt": (response) =>
+    response.writeHead(200, { "content-type": "text/plain" }).end("Just text.\n"),
+  "/photo.png": (response) =>
+    response.writeHead(200, { "content-type": "image/png" }).end(Buffer.from([0x89, 0x50])),
+};
+
+const startServer = Effect.acquireRelease(
+  Effect.promise(
+    () =>
+      new Promise<ReturnType<typeof createServer>>((listening) => {
+        const server = createServer((request, response) =>
+          (routes[request.url ?? ""] ?? ((missing) => missing.writeHead(404).end()))(response),
+        );
+        server.listen(0, "127.0.0.1", () => listening(server));
+      }),
+  ),
+  (server) =>
+    Effect.sync(() => {
+      server.closeAllConnections();
+      server.close();
+    }),
+).pipe(
+  Effect.map((server) => {
+    const address = server.address();
+    return typeof address === "object" && address !== null ? address.port : 0;
+  }),
+);
+
+const context = { threadId: 1, callId: "call_0" };
+
+// This machine is out of reach for the real tool, so the test server is reached without its guard.
+const reachingAnything = makeWebFetch(NodeHttpClient.layerNodeHttp);
+
+const fetched = (url: string) =>
+  reachingAnything
+    .run({ url }, context)
+    .pipe(
+      Effect.map((content) => content.map((part) => ("text" in part ? part.text : "")).join("")),
+    );
+
+const failure = (url: string, tool = reachingAnything) =>
+  Effect.map(Effect.flip(tool.run({ url }, context)), ({ message }) => message);
+
+it.live("turns a page into Markdown, following redirects and making links absolute", () =>
+  Effect.gen(function* () {
+    const port = yield* startServer;
+    const base = `http://127.0.0.1:${port}`;
+
+    expect(yield* fetched(`${base}/old`)).toBe(
+      [
+        "Plans",
+        "",
+        `[All docs](${base}/index)`,
+        "",
+        "# Plans",
+        "",
+        `Read the [next page](${base}/docs/next) or [elsewhere](https://example.com/x).`,
+        "",
+        `Logo![Chart](${base}/chart.png)`,
+        "",
+        "| Plan | Price |",
+        "| --- | --- |",
+        "| Free | $0  |",
+      ].join("\n"),
+    );
+    // A table holding a list can't be Markdown, so it stays HTML, without its styles.
+    const complex = yield* fetched(`${base}/complex`);
+    expect(complex).toContain("<li>One</li>");
+    expect(complex).not.toContain("color");
+    expect(yield* fetched(`${base}/notes.txt`)).toBe("Just text.\n");
+    expect(yield* failure(`${base}/photo.png`)).toBe(`${base}/photo.png is image/png, not text.`);
+    expect(yield* failure(`${base}/gone`)).toBe(`${base}/gone answered with status 404.`);
+    expect(yield* failure("file:///etc/passwd")).toBe(
+      "file:///etc/passwd isn't an http or https URL.",
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("won't reach this machine or the local network", () =>
+  Effect.gen(function* () {
+    const port = yield* startServer;
+
+    for (const host of ["127.0.0.1", "localhost", "[::1]", "10.0.0.1", "169.254.169.254"]) {
+      expect(yield* failure(`http://${host}:${port}/docs/plans`, webFetch)).toMatch(
+        /is not allowed/,
+      );
+    }
+  }).pipe(Effect.scoped),
+);

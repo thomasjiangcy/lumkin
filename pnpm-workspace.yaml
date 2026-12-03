@@ -17,6 +17,8 @@ packageExtensions:
       redis:
         optional: true
 
-# Claude Code sends a role: "system" turn, which the emulator turns down until vercel-labs/emulate#435 is fixed.
 patchedDependencies:
+  # Its types are declared for "domino", the name it was forked from, so they are never found.
+  "@mixmark-io/domino@2.2.0": patches/@mixmark-io__domino@2.2.0.patch
+  # Claude Code sends a role: "system" turn, which the emulator turns down until vercel-labs/emulate#435 is fixed.
   emulate@0.15.0: patches/emulate@0.15.0.patch
