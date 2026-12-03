@@ -37,7 +37,7 @@ const asked = {
 
 const thread = {
   waiting: [],
-  connections: { model: { connected: true } },
+  connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -82,7 +82,7 @@ it.live("greets the owner before anything has been said", () =>
       .loaded("thread", {
         events: [],
         waiting: [],
-        connections: { model: { connected: true } },
+        connections: { model: { connected: true }, search: { connected: false } },
         connected: true,
       })
       .expectMount(FollowLatest({ room: null }))
@@ -116,7 +116,7 @@ const send = HtmlLocator.role("button", { name: "Send" });
 const empty = {
   events: [],
   waiting: [],
-  connections: { model: { connected: true } },
+  connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
 };
 
@@ -184,7 +184,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     const sent = {
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
-      connections: { model: { connected: true } },
+      connections: { model: { connected: true }, search: { connected: false } },
       connected: true,
     };
 
@@ -301,7 +301,10 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickOpenAi)
       .click(signIn)
@@ -363,7 +366,10 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickOpenAi)
       .click(back)
@@ -423,7 +429,10 @@ it.live("checks Claude Code once Anthropic is picked, and says whether it's sign
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -458,7 +467,10 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -492,7 +504,10 @@ it.live("says when Claude Code's sign-in can't open, and opens it again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -517,7 +532,10 @@ it.live("cancels Claude Code's sign-in, and checks again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -541,7 +559,10 @@ it.live("uses the Claude plan once Claude Code is signed in, and greets", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -588,7 +609,10 @@ it.live("downloads Claude Code the first time, showing how far it has come, then
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -624,7 +648,10 @@ it.live("says when Claude Code's download failed, and downloads it again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -655,7 +682,10 @@ it.live("offers to check Claude Code again when it can't be asked", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -679,7 +709,10 @@ it.live("connects an Anthropic API key, from under the Claude plan", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
-      .loaded("thread", { ...empty, connections: { model: { connected: false } } })
+      .loaded("thread", {
+        ...empty,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
       .expectMount(FollowLatest({ room: null }))
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())

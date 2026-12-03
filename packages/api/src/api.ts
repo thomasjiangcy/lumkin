@@ -184,9 +184,10 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
-/** Whether each thing Lumkin uses is connected. For now, only the model it thinks with. */
+/** Whether each thing Lumkin uses is connected: the model it thinks with, and the web search. */
 export const Connections = Schema.Struct({
   model: Schema.Struct({ connected: Schema.Boolean }),
+  search: Schema.Struct({ connected: Schema.Boolean }),
 });
 
 /**
@@ -211,6 +212,11 @@ export const AnthropicConnection = Schema.Struct({
   model: Schema.optionalKey(Schema.NonEmptyString),
   // How many tokens a prompt can have, for a model Lumkin doesn't know.
   contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+});
+
+/** Parallel's API, which Lumkin searches the web with, connected with a key. */
+export const ParallelConnection = Schema.Struct({
+  key: Schema.Redacted(Schema.NonEmptyString),
 });
 
 /**
@@ -296,6 +302,12 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     // The same, for Anthropic.
     HttpApiEndpoint.post("connectAnthropic", "/connections/anthropic", {
       payload: AnthropicConnection,
+    }),
+  )
+  .add(
+    // The web is searched through it from then on. Nothing checks the key first.
+    HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
+      payload: ParallelConnection,
     }),
   )
   // On the endpoints added before it.

@@ -43,7 +43,7 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
           let thread: typeof Thread.Type = {
             events: [],
             waiting: [],
-            connections: { model: { connected: true } },
+            connections: { model: { connected: true }, search: { connected: false } },
             connected: false,
           };
           let read = false;

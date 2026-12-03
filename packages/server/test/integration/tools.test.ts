@@ -1,19 +1,21 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
+import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import { layer as localEnvironment } from "#environment/local.ts";
+import { Search } from "#search/search.ts";
 import { layer as localOutputs } from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { editFile } from "#tools/edit-file.ts";
 import { grepOutput } from "#tools/grep-output.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { ToolRegistry, toolsIn } from "#tools/registry.ts";
+import { toolsFor } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import { writeFile } from "#tools/write-file.ts";
+import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -278,18 +280,18 @@ it.live("finds text that differs only in trailing spaces or typographic quotes a
   }).pipe(Effect.provide(Local)),
 );
 
-const registered = Effect.service(ToolRegistry);
-
 it.live("offers the tools that act in an environment only when there is one", () =>
   Effect.gen(function* () {
-    expect((yield* registered).map(({ name }) => name)).toEqual([
+    const search = yield* Search;
+    expect(toolsFor(search, Option.none()).map(({ name }) => name)).toEqual([
       "current_time",
       "read_output",
       "grep_output",
       "web_fetch",
+      "web_search",
     ]);
 
-    const tools = toolsIn(yield* Environment);
+    const tools = toolsFor(search, Option.some(yield* Environment));
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -297,6 +299,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "read_output",
       "grep_output",
       "web_fetch",
+      "web_search",
       "read_file",
       "write_file",
       "edit_file",
@@ -306,5 +309,5 @@ it.live("offers the tools that act in an environment only when there is one", ()
     expect(yield* shown(run?.run({ command: "echo here" }, context) ?? Effect.succeed([]))).toBe(
       "here\n[Exit code 0.]",
     );
-  }).pipe(Effect.provide(Local)),
+  }).pipe(Effect.provide(Layer.merge(Local, inNewDataDirectory(ServerDatabase)))),
 );

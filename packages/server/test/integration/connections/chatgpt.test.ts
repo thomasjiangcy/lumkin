@@ -24,7 +24,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory } from "../new-database.ts";
+import { inNewDataDirectory, ServerSearch } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 
 /** Lumkin, signing in to ChatGPT at `issuerUrl`, and asking the model at `modelUrl` with it. */
@@ -44,6 +44,7 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
                     openAiApi,
                     anthropicApi,
                     ClaudePlanKept,
+                    ServerSearch,
                     ClaudeCodeBundled,
                   ),
                 ),
@@ -247,13 +248,19 @@ const finishedTurns = (count: number) =>
 it.live("has no model until signed in, and answers what was sent meanwhile", () =>
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      expect(yield* connections).toEqual({ model: { connected: false } });
+      expect(yield* connections).toEqual({
+        model: { connected: false },
+        search: { connected: false },
+      });
 
       yield* send;
 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* connections).toEqual({ model: { connected: true } });
+      expect(yield* connections).toEqual({
+        model: { connected: true },
+        search: { connected: false },
+      });
 
       yield* finishedTurns(1);
       // Later, with a token refreshed for it.

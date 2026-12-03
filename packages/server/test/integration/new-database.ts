@@ -8,7 +8,9 @@ import { ClaudePlanKept } from "#connections/claude-plan.ts";
 import { layer as ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
+import { ParallelKept } from "#connections/parallel.ts";
 import { ConnectedModels } from "#model/models.ts";
+import { layer as search } from "#search/search.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 
@@ -40,10 +42,19 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 export const NewDatabase = inNewDataDirectory(Database);
 
 /**
- * The database, with what the server keeps in it besides: the model's connections, and the model
- * they connect, as Lumkin has them. Nothing here connects one, so the model is never asked. Claude
- * Code comes too, unasked.
+ * The database, with what the server keeps in it besides: the connections, and the model and web
+ * search they connect, as Lumkin has them. Nothing here connects one, so neither is ever asked.
+ * Claude Code comes too, unasked.
  */
+/**
+ * Web search as Lumkin has it, asking Parallel's API at `parallelUrl`, or Parallel itself. Nothing
+ * is connected until a test connects it.
+ */
+export const searchAt = (parallelUrl?: string) =>
+  search(parallelUrl).pipe(Layer.provideMerge(ParallelKept));
+
+export const ServerSearch = searchAt();
+
 export const ServerDatabase = ConnectedModels.pipe(
   Layer.provide(ClaudeConversations()),
   Layer.provideMerge(
@@ -52,6 +63,7 @@ export const ServerDatabase = ConnectedModels.pipe(
       OpenAiApiKept,
       AnthropicApiKept,
       ClaudePlanKept,
+      ServerSearch,
       ClaudeCodeBundled,
     ),
   ),

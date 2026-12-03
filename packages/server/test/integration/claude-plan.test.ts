@@ -37,7 +37,7 @@ import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
-import { inNewDataDirectory } from "./new-database.ts";
+import { inNewDataDirectory, ServerSearch } from "./new-database.ts";
 
 /**
  * Claude Code conversations through the Claude Code the Agent SDK installs, asking the emulator at
@@ -267,6 +267,7 @@ const LumkinOnClaude = (
                     OpenAiApiKept,
                     AnthropicApiKept,
                     ClaudePlanKept,
+                    ServerSearch,
                     Layer.fresh(ClaudeCodeBundled),
                   ),
                 ),
