@@ -23,7 +23,7 @@ import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
-import { calls, startEmulator } from "../emulator.ts";
+import { calls, setRules, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, ServerSearch } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 
@@ -273,6 +273,45 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
         "authorization_code",
         "refresh_token",
       ]);
+    }),
+  ),
+);
+
+it.live("keeps the summaries of the plan's model's thinking", () =>
+  withIssuer((issuer, modelUrl) =>
+    Effect.gen(function* () {
+      const thought = "**Greeting back**\n\nThey said hello, so I'll say hi.";
+      yield* setRules(modelUrl, [
+        {
+          id: "reply",
+          reply: [
+            { type: "reasoning", text: thought },
+            { type: "text", text: "Hi." },
+          ],
+        },
+      ]);
+      yield* finish(issuer.signIn(yield* startSignIn));
+      yield* send;
+      yield* finishedTurns(1);
+      const { events } = yield* HttpClient.get("/threads/main/events").pipe(
+        Effect.flatMap(
+          HttpIncomingMessage.schemaBodyJson(
+            Schema.Struct({ events: Schema.Array(Schema.Unknown) }),
+          ),
+        ),
+      );
+
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          type: "model-responded",
+          data: expect.objectContaining({
+            content: [
+              expect.objectContaining({ type: "thinking", thinking: thought }),
+              expect.objectContaining({ type: "text", text: "Hi." }),
+            ],
+          }),
+        }),
+      );
     }),
   ),
 );
