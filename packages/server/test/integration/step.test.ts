@@ -1,5 +1,16 @@
 import { expect, it } from "@effect/vitest";
-import { Clock, DateTime, Deferred, Duration, Effect, Layer, Option, Ref, Schema } from "effect";
+import {
+  Clock,
+  DateTime,
+  Deferred,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Ref,
+  Schema,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 
 import { claimThread, releaseClaim } from "#thread/claims.ts";
@@ -10,6 +21,8 @@ import { inMemory as Summaries } from "#thread/summaries.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
 import { Outputs } from "#tools/outputs/local.ts";
+import { Files } from "#files/local.ts";
+import { upload } from "#files/uploads.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
@@ -19,7 +32,7 @@ import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
 const NewData = Layer.mergeAll(
-  inNewDataDirectory(Layer.merge(Database, Outputs)),
+  inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files)),
   toListeners,
   Summaries,
 );
@@ -111,6 +124,42 @@ it.live("records the reply and its reasoning, and sends both back", () =>
         { role: "user", parts: [{ type: "text", text: "Hi." }] },
         { role: "assistant", parts: [{ type: "text", text: "Hello." }] },
         { role: "user", parts: [{ type: "text", text: "Again." }] },
+      ],
+    });
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("sends the model the files a message has", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "A cat." }] },
+    ]);
+    const picture = yield* upload(Stream.make(new TextEncoder().encode("a picture")), "image/png");
+    const notes = yield* upload(Stream.make(new TextEncoder().encode("Book seats.")), "text/plain");
+
+    yield* addInput({
+      threadId: 1,
+      data: {
+        content: [
+          { type: "text", text: "What's this?" },
+          { type: "file", ...picture, name: "cat.png" },
+          { type: "file", ...notes, name: "notes.txt" },
+        ],
+      },
+    }).pipe(Effect.andThen(iterate), Effect.provide(emulatedModel(url)));
+
+    expect((yield* calls(url))[0]).toMatchObject({
+      messages: [
+        { role: "developer" },
+        {
+          role: "user",
+          parts: [
+            { type: "text", text: "What's this?" },
+            { type: "text", text: 'The file "cat.png" (image/png, 9 bytes):' },
+            { type: "file", mediaType: "image/png", bytes: 9 },
+            { type: "text", text: 'The file "notes.txt" (text/plain, 11 bytes):\nBook seats.' },
+          ],
+        },
       ],
     });
   }).pipe(Effect.scoped, Effect.provide(NewData)),

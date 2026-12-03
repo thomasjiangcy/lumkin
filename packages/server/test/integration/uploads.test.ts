@@ -103,3 +103,55 @@ it.live("fills in an uploaded file's media type and size in a message", () =>
     });
   }).pipe(Effect.provide(TestServer)),
 );
+
+const download = (path: string) =>
+  HttpClient.get(path).pipe(
+    Effect.flatMap((response) =>
+      Effect.map(response.text, (body) => ({
+        status: response.status,
+        body,
+        type: response.headers["content-type"],
+        disposition: response.headers["content-disposition"],
+        policy: response.headers["content-security-policy"],
+        sniff: response.headers["x-content-type-options"],
+      })),
+    ),
+  );
+
+it.live("gives a file back, showing only pictures in place and sandboxed", () =>
+  Effect.gen(function* () {
+    yield* upload("a picture", "image/png");
+    yield* upload("<script>", "text/html");
+
+    expect(yield* download(`/files/${sha256("a picture")}`)).toEqual({
+      status: 200,
+      body: "a picture",
+      type: "image/png",
+      disposition: "inline",
+      policy: "sandbox; default-src 'none'",
+      sniff: "nosniff",
+    });
+    expect(yield* download(`/files/${sha256("<script>")}?name=page%20one.html`)).toMatchObject({
+      status: 200,
+      body: "<script>",
+      type: "text/html",
+      disposition: "attachment; filename*=UTF-8''page%20one.html",
+      policy: "sandbox; default-src 'none'",
+    });
+    expect((yield* download(`/files/${sha256("never sent")}`)).status).toBe(404);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("refuses a message with more than ten files", () =>
+  Effect.gen(function* () {
+    yield* upload("a picture", "image/png");
+    const file = { type: "file", hash: sha256("a picture") };
+
+    expect((yield* post("/threads/main/messages", { content: Array(10).fill(file) })).status).toBe(
+      202,
+    );
+    expect((yield* post("/threads/main/messages", { content: Array(11).fill(file) })).status).toBe(
+      400,
+    );
+  }).pipe(Effect.provide(TestServer)),
+);

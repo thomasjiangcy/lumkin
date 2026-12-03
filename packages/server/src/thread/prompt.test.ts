@@ -3,6 +3,8 @@ import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
 import { buildPrompt, stoppedNote, summarised } from "./prompt.ts";
+import type { Loaded } from "./attachments.ts";
+import type { Page } from "#tools/pages.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
   events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
@@ -226,5 +228,51 @@ it("starts from the latest summary, and leaves out what it covers", () => {
       { role: "user", content: [text(summarised("Train booked.")), text("And the hotel.")] },
       { role: "assistant", content: [text("Which nights?")] },
     ]).content,
+  );
+});
+
+it("gives the model a file itself, a page of its text, or only its name", () => {
+  const picture = new Uint8Array([1, 2, 3]);
+  const file = (hash: string, mediaType: string, name: string) =>
+    ({ type: "file", hash, mediaType, size: 3, name }) as const;
+  const events = log([
+    {
+      type: "input",
+      data: {
+        queueId: 1,
+        receivedAt: 0,
+        content: [
+          text("Have a look."),
+          file("picture", "image/png", "cat.png"),
+          file("notes", "text/markdown", "notes.md"),
+          file("long", "text/csv", "data.csv"),
+          file("archive", "application/zip", "photos.zip"),
+        ],
+      },
+    },
+  ]);
+  const files: Loaded = new Map<string, Uint8Array | Page>([
+    ["picture", picture],
+    ["notes", { lines: ["# Trip", "Book seats."], next: undefined }],
+    ["long", { lines: ["a,b", "1,2"], next: 3 }],
+  ]);
+
+  expect(buildPrompt(events, "Be brief.", { files }).content[1]).toEqual(
+    Prompt.makeMessage("user", {
+      content: [
+        Prompt.makePart("text", { text: "Have a look." }),
+        Prompt.makePart("text", { text: 'The file "cat.png" (image/png, 3 bytes):' }),
+        Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
+        Prompt.makePart("text", {
+          text: 'The file "notes.md" (text/markdown, 3 bytes):\n# Trip\nBook seats.',
+        }),
+        Prompt.makePart("text", {
+          text: 'The file "data.csv" (text/csv, 3 bytes):\na,b\n1,2\n[Lines 1–2 shown. The rest can\'t be shown yet.]',
+        }),
+        Prompt.makePart("text", {
+          text: 'The file "photos.zip" (application/zip, 3 bytes) can\'t be shown yet.',
+        }),
+      ],
+    }),
   );
 });

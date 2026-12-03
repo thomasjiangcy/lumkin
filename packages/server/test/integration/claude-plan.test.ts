@@ -808,3 +808,37 @@ it.live(
       ),
     ),
 );
+
+it.live("gives Claude Code pictures and PDFs as themselves", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+    // One red pixel. Claude Code reads a picture's size from its header.
+    const picture = new Uint8Array([
+      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0,
+      0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 0, 0, 3, 1,
+      1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ]);
+    const document = new TextEncoder().encode("a document");
+
+    yield* ask([
+      system,
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "What are these?" },
+          { type: "file", mediaType: "image/png", data: picture, fileName: "cat.png" },
+          { type: "file", mediaType: "application/pdf", data: document },
+        ],
+      },
+    ]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    const told = (yield* calls(url))[0]?.messages.find(({ role }: any) => role === "user");
+
+    expect(told?.parts.slice(0, 3)).toMatchObject([
+      { type: "text", text: "What are these?" },
+      { type: "file", mediaType: "image/png", bytes: picture.length },
+      { type: "file", mediaType: "application/pdf", bytes: document.length },
+    ]);
+  }).pipe(Effect.scoped),
+);

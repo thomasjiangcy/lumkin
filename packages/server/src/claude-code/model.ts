@@ -197,16 +197,55 @@ const asHistory = (message: Prompt.Message) => {
   }
 };
 
+type Block = Exclude<SDKUserMessage["message"]["content"], string>[number];
+
+const base64 = (data: Prompt.FilePart["data"]) =>
+  data instanceof Uint8Array ? Buffer.from(data).toString("base64") : String(data);
+
+/** A picture or a PDF, as Claude Code takes it. Anything else was already put into words. */
+const fileBlock = ({ mediaType, data }: Prompt.FilePart): Array<Block> =>
+  mediaType === "application/pdf"
+    ? [{ type: "document", source: { type: "base64", media_type: mediaType, data: base64(data) } }]
+    : mediaType === "image/png" ||
+        mediaType === "image/jpeg" ||
+        mediaType === "image/gif" ||
+        mediaType === "image/webp"
+      ? [{ type: "image", source: { type: "base64", media_type: mediaType, data: base64(data) } }]
+      : [];
+
+/** The owner's latest words, and the files with them, in order. */
+const saidWith = (latest: ReadonlyArray<Prompt.Message>) => {
+  const blocks: Array<Block> = [];
+  let words: Array<string> = [];
+  const flush = () => {
+    if (words.length > 0) {
+      blocks.push({ type: "text", text: words.join("\n\n") });
+      words = [];
+    }
+  };
+
+  for (const message of latest) {
+    for (const part of message.role === "user" ? message.content : []) {
+      if (part.type === "text") {
+        words.push(part.text);
+      } else {
+        flush();
+        blocks.push(...fileBlock(part));
+      }
+    }
+  }
+  flush();
+
+  return blocks;
+};
+
 /**
- * What Claude Code is told: the owner's latest words, after anything else it hasn't seen, which is
- * marked as what came before so that it isn't taken as a new request.
+ * What Claude Code is told: the owner's latest words and files, after anything else it hasn't seen,
+ * which is marked as what came before so that it isn't taken as a new request.
  */
-const toRequest = (after: ReadonlyArray<Prompt.Message>) => {
+const toRequest = (after: ReadonlyArray<Prompt.Message>): Array<Block> => {
   const lastOther = after.findLastIndex((message) => message.role !== "user");
-  const said = after
-    .slice(lastOther + 1)
-    .flatMap((message) => (message.role === "user" ? texts(message.content) : []))
-    .join("\n\n");
+  const said = saidWith(after.slice(lastOther + 1));
 
   if (lastOther < 0) {
     return said;
@@ -223,7 +262,11 @@ const toRequest = (after: ReadonlyArray<Prompt.Message>) => {
       earlier,
   );
 
-  return said === "" ? checkpoint : `${checkpoint}\n\n${said}`;
+  const [first, ...rest] = said;
+
+  return first?.type === "text"
+    ? [{ type: "text", text: `${checkpoint}\n\n${first.text}` }, ...rest]
+    : [{ type: "text", text: checkpoint }, ...said];
 };
 
 const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
@@ -303,10 +346,12 @@ const userContent = (
   results: ReadonlyArray<Prompt.ToolResultPart>,
   rest: ReadonlyArray<Prompt.Message>,
 ): SDKUserMessage["message"]["content"] => {
-  const text = toRequest(rest);
+  const request = toRequest(rest);
+  const only = request[0];
 
-  return results.length === 0
-    ? text
+  // Words alone go as they are.
+  return results.length === 0 && request.length <= 1 && (only === undefined || only.type === "text")
+    ? (only?.text ?? "")
     : [
         ...results.map((result) => ({
           type: "tool_result" as const,
@@ -314,7 +359,7 @@ const userContent = (
           content: resultText(result),
           is_error: result.isFailure,
         })),
-        ...(text === "" ? [] : [{ type: "text" as const, text }]),
+        ...request,
       ];
 };
 

@@ -6,6 +6,7 @@ import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
+import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
 
 /**
@@ -171,7 +172,10 @@ const summarise = Effect.fn("thread.summarise")(function* (
   const covered = events.filter((event) => event.id <= upTo || event.type === "compacted");
   const after = covered.findLast((event) => event.type === "compacted")?.id;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(covered, request.instructions, after === undefined ? firstAsk : updateAsk),
+    prompt: buildPrompt(covered, request.instructions, {
+      ask: after === undefined ? firstAsk : updateAsk,
+      files: yield* loadFiles(inPrompt(covered).kept),
+    }),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",
     disableToolCallResolution: true,

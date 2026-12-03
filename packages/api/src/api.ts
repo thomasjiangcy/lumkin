@@ -45,9 +45,19 @@ const FileReference = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
 });
 
+/** The most files one message can have. */
+export const filesPerMessage = 10;
+
 /** What someone writes, and the files they attach. */
 const Message = Schema.Struct({
-  content: Schema.Array(Schema.Union([Text, FileReference])).check(Schema.isMinLength(1)),
+  content: Schema.Array(Schema.Union([Text, FileReference])).check(
+    Schema.isMinLength(1),
+    Schema.makeFilter(
+      (content) =>
+        content.filter((part) => part.type === "file").length <= filesPerMessage ||
+        `At most ${filesPerMessage} files`,
+    ),
+  ),
 });
 
 /**
@@ -145,6 +155,14 @@ const FilesGroup = HttpApiGroup.make("files")
       headers: { "content-type": Schema.String },
       success: Upload.pipe(HttpApiSchema.status(201)),
       error: TooLarge,
+    }),
+  )
+  .add(
+    // The file's contents. Only pictures are shown in place; anything else downloads, as `name`.
+    HttpApiEndpoint.get("download", "/files/:hash", {
+      params: { hash: Schema.String },
+      query: { name: Schema.optionalKey(Schema.String) },
+      error: HttpApiError.NotFoundNoContent,
     }),
   )
   // On the endpoints added before it.

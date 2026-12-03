@@ -2,13 +2,45 @@ import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import type { Content, File } from "@lumkin/api/content.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
+import { formatPage } from "#tools/pages.ts";
+import type { Loaded } from "./attachments.ts";
 import type { Event } from "./events.ts";
 
 type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };
 
-const describeFile = ({ name, mediaType, size }: typeof File.Type) =>
-  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size} bytes) can't be shown yet.`;
+const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
+  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size} bytes)`;
+
+const describeFile = (file: typeof File.Type) => `${nameOf(file)} can't be shown yet.`;
+
+/** A file as the model is given it, under its name: itself, a page of its text, or the name alone. */
+const fileParts = (file: typeof File.Type, files: Loaded): Array<Prompt.UserMessagePartEncoded> => {
+  const loaded = files.get(file.hash);
+
+  if (loaded instanceof Uint8Array) {
+    return [
+      { type: "text", text: `${nameOf(file)}:` },
+      {
+        type: "file",
+        mediaType: file.mediaType,
+        data: loaded,
+        ...(file.name === undefined ? {} : { fileName: file.name }),
+      },
+    ];
+  }
+
+  if (loaded !== undefined) {
+    const shown =
+      loaded.next === undefined
+        ? formatPage(loaded)
+        : `${loaded.lines.join("\n")}\n[Lines 1–${loaded.next - 1} shown. The rest can't be shown yet.]`;
+
+    return [{ type: "text", text: `${nameOf(file)}:\n${shown}` }];
+  }
+
+  return [{ type: "text", text: describeFile(file) }];
+};
 
 /** Where a turn was stopped. Without it, the model would take what it was doing as still to do. */
 export const stoppedNote =
@@ -53,7 +85,7 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
 export const buildPrompt = (
   events: ReadonlyArray<Event>,
   instructions: string,
-  ask?: string,
+  { ask, files = new Map() }: { readonly ask?: string; readonly files?: Loaded } = {},
 ): Prompt.Prompt => {
   const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
   let calls: ReadonlyArray<ToolCall> = [];
@@ -62,13 +94,11 @@ export const buildPrompt = (
   let lastUser: { role: "user"; content: Array<Prompt.UserMessagePartEncoded> } | undefined;
 
   // Next to each other, they are one message, since some providers refuse two in a row.
-  const addUser = (texts: ReadonlyArray<string>) => {
-    const parts = texts.map((text) => ({ type: "text" as const, text }));
-
+  const addUser = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) => {
     if (lastUser !== undefined && messages.at(-1) === lastUser) {
       lastUser.content.push(...parts);
     } else {
-      lastUser = { role: "user", content: parts };
+      lastUser = { role: "user", content: [...parts] };
       messages.push(lastUser);
     }
   };
@@ -107,14 +137,18 @@ export const buildPrompt = (
   const { summary, kept } = inPrompt(events);
 
   if (summary !== undefined) {
-    addUser([summarised(summary)]);
+    addUser([{ type: "text", text: summarised(summary) }]);
   }
 
   for (const event of kept) {
     switch (event.type) {
       case "input": {
         answerCalls();
-        addUser(toText(event.data.content));
+        addUser(
+          event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
+            part.type === "text" ? [part] : fileParts(part, files),
+          ),
+        );
         break;
       }
       case "model-responded": {
@@ -164,7 +198,7 @@ export const buildPrompt = (
       case "turn-finished": {
         if (event.data.reason === "stopped") {
           answerCalls();
-          addUser([stoppedNote]);
+          addUser([{ type: "text", text: stoppedNote }]);
         }
         break;
       }
@@ -178,7 +212,7 @@ export const buildPrompt = (
   answerCalls();
 
   if (ask !== undefined) {
-    addUser([ask]);
+    addUser([{ type: "text", text: ask }]);
   }
 
   return Prompt.make(messages);
