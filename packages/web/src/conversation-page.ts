@@ -791,7 +791,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
 
       return h.div
         .key(item.key)
-        .class("tool", "thought", more && "done", isOpen && "open")
+        .class("tool", "thought", more && "opens", isOpen && "open")
         .children(
           h.button
             .class("tool-head")
@@ -806,20 +806,23 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
       const done = item.state === "done";
       const stopped = item.state === "stopped";
       const skipped = item.state === "skipped";
-      const isOpen = done && open.includes(item.key);
+      // Before it's done, there's only the line itself to read in full.
+      const opens = done || (item.words.code ?? "") !== "";
+      const isOpen = opens && open.includes(item.key);
 
       return h.div
         .key(item.key)
         .class(
           "tool",
-          done ? "done" : (item.state === "asked" || item.state === "running") && "running",
+          (item.state === "asked" || item.state === "running") && "running",
+          opens && "opens",
           isOpen && "open",
         )
         .children(
           h.button
             .class("tool-head")
             .attrs({ type: "button", "aria-expanded": String(isOpen) })
-            .disabled(!done)
+            .disabled(!opens)
             .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
             .children(
               h.span
@@ -832,7 +835,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
                 ),
               Chevron(h),
             ),
-          isOpen && h.pre.class("tool-output").children(item.output),
+          isOpen && done && h.pre.class("tool-output").children(item.output),
         );
     }
     case "connected":

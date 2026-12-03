@@ -117,6 +117,54 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
   }),
 );
 
+it.live("opens a tool's line before it's done, to read the line in full", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const command = "du -sh ~/Pictures/2026 ~/Pictures/Lightroom | sort -rh";
+    const running = HtmlLocator.role("button", { name: `Running ${command}` });
+    const started = (id: number, toolCallId: string, name: string) => ({
+      type: "tool-started" as const,
+      data: { toolCallId, name, arguments: {} },
+      id,
+      threadId: 1,
+      createdAt: props.now,
+    });
+
+    scene
+      .loaded("thread", {
+        ...thread,
+        events: [
+          { ...asked, id: 1, threadId: 1, createdAt: props.now },
+          {
+            type: "model-responded" as const,
+            data: {
+              api: "a",
+              provider: "p",
+              model: "m",
+              content: [
+                { type: "toolCall" as const, id: "call-1", name: "shell", arguments: { command } },
+                { type: "toolCall" as const, id: "call-2", name: "current_time", arguments: {} },
+              ],
+              usage,
+              stopReason: "toolUse" as const,
+            },
+            id: 2,
+            threadId: 1,
+            createdAt: props.now,
+          },
+          started(3, "call-1", "shell"),
+          started(4, "call-2", "current_time"),
+        ],
+      })
+      .expectMount(FollowLatest({ room: null }))
+      .expect(HtmlLocator.role("button", { name: "Checking the time" }))
+      .toBeDisabled()
+      .click(running)
+      .expect(running)
+      .toHaveAttributes({ "aria-expanded": "true" });
+  }),
+);
+
 it.live(
   "shows a thought under its heading, opens it to its words, and can't open one with none",
   () =>
