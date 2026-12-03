@@ -1889,14 +1889,10 @@ export const ConversationPage = Html.component({
     const projected = loaded
       ? project(thread.value.events, thread.value.waiting, h.props.timeZone, thread.value.asks)
       : { items: [], working: false };
-    const items = withSent(
-      withConnected(projected.items, connected),
-      sent,
-      h.props.now,
-      h.props.timeZone,
-    );
+    const shown = withConnected(projected.items, connected);
+    const items = withSent(shown, sent, h.props.now, h.props.timeZone);
     // A message on its way to Lumkin counts as work.
-    const working = projected.working || items.length > projected.items.length;
+    const working = projected.working || items.length > shown.length;
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
     const groups = exchanges(items);
