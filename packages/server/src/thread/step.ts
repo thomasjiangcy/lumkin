@@ -160,7 +160,8 @@ const nextWait = (failure: Failure, errors: number) => {
 };
 
 /**
- * Runs the tool calls still waiting, or else calls the model and records its reply. Before the
+ * Runs the tool calls still waiting, or else calls the model and records its reply. A call that
+ * needs the owner to connect something leaves the turn waiting for them. Before the
  * call, takes in a summary made in the background, or compacts the thread if it has grown far too
  * long, or once if the provider finds it too long. After a reply, starts a summary in the
  * background once the thread has grown long. Retries a failed call a few times before giving up.
@@ -171,9 +172,8 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const waiting = callsToRun(yield* readEvents(claim.threadId), tools);
 
   if (waiting.length > 0) {
-    yield* runCalls(claim, waiting, tools);
-
-    return "continue";
+    // The turn waits for the owner's answer, with no worker on it.
+    return (yield* runCalls(claim, waiting, tools)) ? "waiting" : "continue";
   }
 
   const request: Request = { instructions, tools };

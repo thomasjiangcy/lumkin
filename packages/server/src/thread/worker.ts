@@ -1,6 +1,7 @@
 import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { declinedResult } from "@lumkin/api";
 import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import {
@@ -11,14 +12,20 @@ import {
   releaseClaim,
   renewClaim,
 } from "./claims.ts";
+import { takeAnswered } from "./asks.ts";
 import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { Stops } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
 
-/** "done" or "failed" ends the turn, unless more input is waiting. */
-export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
+/**
+ * "done" or "failed" ends the turn, unless more input is waiting. "waiting" leaves it waiting for
+ * the owner to answer an ask.
+ */
+export type Step<E, R> = (
+  claim: Claim,
+) => Effect.Effect<"continue" | "waiting" | "done" | "failed", E, R>;
 
 // One transaction, so that an input cannot arrive between checking and finishing.
 const finishTurn = Effect.fn("worker.finishTurn")(function* (
@@ -80,15 +87,58 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
   }
 });
 
+/**
+ * Finishes the calls whose asks the owner answered: going on without what was asked for, or
+ * stopping the turn. Returns whether the turn was stopped.
+ */
+const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Claim) {
+  const sql = yield* SqlClient.SqlClient;
+
+  const answered = yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const answered = yield* takeAnswered(claim.threadId);
+
+      for (const { toolCallId, capability, answer } of answered) {
+        if (answer === "declined") {
+          yield* appendInTransaction(claim, {
+            type: "tool-finished",
+            data: {
+              toolCallId,
+              content: text(declinedResult(capability)),
+              isError: true,
+            },
+          });
+        }
+      }
+
+      return answered;
+    }),
+  );
+
+  if (answered.length > 0) {
+    yield* threadChanged(claim.threadId);
+  }
+  if (answered.some(({ answer }) => answer === "stopped")) {
+    yield* endStopped(claim);
+    return true;
+  }
+
+  return false;
+});
+
 export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
+  if (yield* finishAnswered(claim)) {
+    return;
+  }
+
   yield* takeInputs(claim);
 
   const outcome = yield* step(claim);
 
-  if (outcome !== "continue") {
+  if (outcome === "done" || outcome === "failed") {
     yield* finishTurn(claim, outcome);
   }
 });

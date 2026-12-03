@@ -4,7 +4,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { Parallel } from "#connections/parallel.ts";
 import { parallel } from "./parallel.ts";
-import { Search, SearchFailed } from "./search.ts";
+import { NoKey, Search } from "./search.ts";
 
 /** Searching with whichever provider is connected. `parallelUrl` is where Parallel's API is, given for tests. */
 export const layer = (parallelUrl = "https://api.parallel.ai") =>
@@ -22,11 +22,18 @@ export const layer = (parallelUrl = "https://api.parallel.ai") =>
           Effect.flatMap(
             connected,
             Option.match({
-              onNone: () =>
-                Effect.fail(new SearchFailed({ message: "No search provider is connected yet." })),
+              onNone: () => Effect.fail(new NoKey()),
               onSome: (key) => parallel(parallelUrl, key)(request),
             }),
           ).pipe(Effect.provideService(HttpClient.HttpClient, client)),
+        checkParallel: (key) =>
+          parallel(
+            parallelUrl,
+            key,
+          )({ objective: "Check that the key works.", queries: ["Lumkin"] }).pipe(
+            Effect.asVoid,
+            Effect.provideService(HttpClient.HttpClient, client),
+          ),
       });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));

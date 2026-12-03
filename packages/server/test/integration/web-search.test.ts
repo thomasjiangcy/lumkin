@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Redacted, Schedule, Schema } from "effect";
+import { Duration, Effect, Layer, Predicate, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { declinedResult } from "@lumkin/api";
+import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
 import { Files } from "#files/local.ts";
@@ -16,6 +18,7 @@ import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { Outputs } from "#tools/outputs/local.ts";
+import { NotConnected } from "#tools/tool.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
@@ -88,7 +91,7 @@ it.live("searches with Parallel once it's connected", () =>
       const search = webSearch.run(request, context);
 
       expect(yield* connected).toBe(false);
-      expect((yield* Effect.flip(search)).message).toBe("No search provider is connected yet.");
+      expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
 
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
@@ -108,21 +111,49 @@ const connections = HttpClient.get("/connections").pipe(
   Effect.flatMap(Schema.decodeUnknownEffect(Connections)),
 );
 
-const Events = Schema.Struct({
+const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
+  asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, capability: Schema.String })),
 });
 
-/** The main thread's events, once its turn has finished. */
-const finishedTurn = HttpClient.get("/threads/main/events").pipe(
+const read = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap((response) => response.json),
-  Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-  Effect.map(({ events }) => events),
-  Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-  Effect.retry(Schedule.spaced(Duration.millis(50))),
-  Effect.timeout(Duration.seconds(10)),
+  Effect.flatMap(Schema.decodeUnknownEffect(Read)),
 );
 
-it.live("searches the web for the model, once the owner connects Parallel", () =>
+const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(Schedule.spaced(Duration.millis(50))),
+    Effect.timeout(Duration.seconds(10)),
+  );
+
+/** The main thread's events, once its turn has finished. */
+const finishedTurn = soon(
+  read.pipe(
+    Effect.map(({ events }) => events),
+    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+  ),
+);
+
+/** The call the main thread's turn is waiting on the owner for. */
+const asked = soon(
+  read.pipe(
+    Effect.map(({ asks }) => asks[0]),
+    Effect.filterOrFail(Predicate.isNotUndefined),
+  ),
+);
+
+const post = (path: string, body: unknown = {}) =>
+  HttpClientRequest.post(path).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
+
+const send = (text: string) =>
+  post("/threads/main/messages", { content: [{ type: "text", text }] });
+
+const finished = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
+  events.find(({ type }) => type === "tool-finished")?.data;
+
+/** A server and its workers, with the model searching once and then answering. */
+const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const parallelUrl = yield* startParallel;
     const { url } = yield* startEmulator([
@@ -134,27 +165,7 @@ it.live("searches the web for the model, once the owner connects Parallel", () =
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ]);
 
-    yield* Effect.gen(function* () {
-      expect((yield* connections).search.connected).toBe(false);
-
-      yield* HttpClientRequest.post("/connections/parallel").pipe(
-        HttpClientRequest.bodyJsonUnsafe({ key: "test" }),
-        HttpClient.execute,
-      );
-      expect((yield* connections).search.connected).toBe(true);
-
-      yield* HttpClientRequest.post("/threads/main/messages").pipe(
-        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "What's new?" }] }),
-        HttpClient.execute,
-      );
-      const events = yield* finishedTurn;
-
-      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
-        toolCallId: expect.any(String),
-        content: [{ type: "text", text: found }],
-        isError: false,
-      });
-    }).pipe(
+    return yield* test.pipe(
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
@@ -176,5 +187,82 @@ it.live("searches the web for the model, once the owner connects Parallel", () =
         ),
       ),
     );
-  }).pipe(Effect.scoped),
+  }).pipe(Effect.scoped);
+
+it.live("asks the owner to connect search, and searches once they do", () =>
+  serving(
+    Effect.gen(function* () {
+      expect((yield* connections).search.connected).toBe(false);
+
+      yield* send("What's new?");
+      const { toolCallId, capability } = yield* asked;
+
+      expect(capability).toBe("search");
+      expect((yield* read).events.at(-1)?.type).toBe("tool-started");
+
+      yield* post("/connections/parallel", { key: "test" });
+      const events = yield* finishedTurn;
+
+      expect((yield* connections).search.connected).toBe(true);
+      expect((yield* read).asks).toEqual([]);
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: found }],
+        isError: false,
+      });
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+    }),
+  ),
+);
+
+const declined = [{ type: "text", text: declinedResult("search") }];
+
+it.live("goes on without searching when the owner says not now", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId } = yield* asked;
+
+      yield* post(`/threads/main/asks/${toolCallId}/decline`);
+      const events = yield* finishedTurn;
+
+      expect(finished(events)).toEqual({ toolCallId, content: declined, isError: true });
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+      expect((yield* read).asks).toEqual([]);
+    }),
+  ),
+);
+
+it.live("takes a new message as not now", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId } = yield* asked;
+
+      yield* send("Never mind.");
+      const events = yield* finishedTurn;
+
+      expect(finished(events)).toEqual({ toolCallId, content: declined, isError: true });
+      expect(events.filter(({ type }) => type === "input")).toHaveLength(2);
+    }),
+  ),
+);
+
+it.live("ends the turn when stopped while asking", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId } = yield* asked;
+
+      yield* post("/threads/main/stop");
+      const events = yield* finishedTurn;
+
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: stoppedResult }],
+        isError: true,
+      });
+      expect(events.at(-1)?.data).toEqual({ reason: "stopped" });
+    }),
+  ),
 );

@@ -5,6 +5,8 @@ import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
+import { declinedResult } from "@lumkin/api";
+
 import {
   ConversationPage,
   ConversationPageMessage,
@@ -13,6 +15,8 @@ import {
   WaitForClaudeDownload,
   ClaudeSignIn,
   ConnectKey,
+  ConnectSearch,
+  DeclineAsks,
   FinishSignIn,
   FollowLatest,
   latest,
@@ -37,6 +41,7 @@ const asked = {
 
 const thread = {
   waiting: [],
+  asks: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
   events: [
@@ -82,6 +87,7 @@ it.live("greets the owner before anything has been said", () =>
       .loaded("thread", {
         events: [],
         waiting: [],
+        asks: [],
         connections: { model: { connected: true }, search: { connected: false } },
         connected: true,
       })
@@ -116,6 +122,7 @@ const send = HtmlLocator.role("button", { name: "Send" });
 const empty = {
   events: [],
   waiting: [],
+  asks: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
 };
@@ -184,6 +191,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     const sent = {
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
+      asks: [],
       connections: { model: { connected: true }, search: { connected: false } },
       connected: true,
     };
@@ -880,5 +888,151 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
       .toHaveCount(1)
       .expect(Locator.text(message))
       .toHaveCount(1);
+  }),
+);
+
+const searching = {
+  type: "toolCall" as const,
+  id: "call-search",
+  name: "web_search",
+  arguments: { objective: "Kyoto concerts this weekend", queries: ["Kyoto Concert Hall"] },
+};
+
+const waitingToSearch = {
+  ...empty,
+  asks: [{ toolCallId: "call-search", capability: "search" as const }],
+  events: [
+    { ...asked, id: 1, threadId: 1, createdAt: props.now },
+    {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [searching],
+        usage,
+        stopReason: "toolUse" as const,
+      },
+      id: 2,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "tool-started" as const,
+      data: { toolCallId: "call-search", name: "web_search", arguments: searching.arguments },
+      id: 3,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
+const searched = {
+  ...waitingToSearch,
+  asks: [],
+  events: [
+    ...waitingToSearch.events,
+    {
+      type: "tool-finished" as const,
+      data: {
+        toolCallId: "call-search",
+        content: [{ type: "text" as const, text: "[1] Kyoto Concert Hall" }],
+        isError: false,
+      },
+      id: 4,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
+const skipped = {
+  ...searched,
+  events: [
+    ...waitingToSearch.events,
+    {
+      type: "tool-finished" as const,
+      data: {
+        toolCallId: "call-search",
+        content: [{ type: "text" as const, text: declinedResult("search") }],
+        isError: true,
+      },
+      id: 4,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
+const searchKeyBox = HtmlLocator.placeholder("Paste your Parallel API key");
+const connectSearch = HtmlLocator.role("button", { name: "Connect" });
+const notNow = HtmlLocator.role("button", { name: "Not now" });
+const searchConnected = Locator.text("Connected web search, with Parallel");
+
+it.live(
+  "asks for a Parallel key under the search that needs it, and says once it's connected",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ConversationPage, props);
+
+      scene
+        .loaded("thread", waitingToSearch)
+        .expectMount(FollowLatest({ room: null }))
+        .expect(Locator.text("Connect web search to look this up"))
+        .toHaveCount(1)
+        .expect(HtmlLocator.role("link", { name: "Get a key from Parallel" }))
+        .toHaveAttribute("href", "https://platform.parallel.ai")
+        .expect(connectSearch)
+        .toBeDisabled()
+        .type(searchKeyBox, "pk-wrong")
+        .click(connectSearch)
+        .expectExact(ConnectSearch.make({ key: "pk-wrong" }))
+        .resolve(ConnectSearch, ConversationPageMessage.FailedSearchKey({ failure: "refused" }))
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(
+          "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
+        )
+        .type(searchKeyBox, "pk-right")
+        .expect(HtmlLocator.role("alert"))
+        .toBeAbsent()
+        .click(connectSearch)
+        .expectExact(ConnectSearch.make({ key: "pk-right" }))
+        .resolve(ConnectSearch, ConversationPageMessage.ConnectedSearch())
+        .loaded("thread", searched)
+        .expect(searchConnected)
+        .toHaveCount(1)
+        .expect(searchKeyBox)
+        .toBeAbsent()
+        .expect(
+          HtmlLocator.role("button", { name: "Searched the web for Kyoto concerts this weekend" }),
+        )
+        .toHaveCount(1);
+    }),
+);
+
+it.live("goes on without searching when the owner says not now", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", waitingToSearch)
+      .expectMount(FollowLatest({ room: null }))
+      .click(notNow)
+      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
+      .expect(HtmlLocator.role("button", { name: "Skipping…" }))
+      .toBeDisabled()
+      .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: false }))
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't go through. Check your connection, and try again.")
+      .click(notNow)
+      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
+      .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: true }))
+      .loaded("thread", skipped)
+      .expect(searchKeyBox)
+      .toBeAbsent()
+      .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
+      .toHaveCount(1)
+      .expect(searchConnected)
+      .toBeAbsent();
   }),
 );

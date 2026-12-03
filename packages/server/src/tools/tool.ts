@@ -2,6 +2,7 @@ import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
 import type { Content } from "@lumkin/api/content.ts";
+import type { Capability } from "#thread/asks.ts";
 
 /** What Lumkin knows about a run, as opposed to the arguments, which the model chose. */
 export type ToolContext = {
@@ -12,6 +13,11 @@ export type ToolContext = {
 
 /** The tool ran and failed in a way the model should hear about. */
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{ readonly message: string }> {}
+
+/** The tool can't run until the owner connects `capability`, so the owner is asked. */
+export class NotConnected extends Data.TaggedError("NotConnected")<{
+  readonly capability: Capability;
+}> {}
 
 /** Arguments arrive as JSON, so decoding them needs no services. */
 export type Arguments = Schema.Top & {
@@ -36,7 +42,7 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
   run(
     args: Parameters["Type"],
     context: ToolContext,
-  ): Effect.Effect<typeof Content.Type, ToolFailed, R>;
+  ): Effect.Effect<typeof Content.Type, ToolFailed | NotConnected, R>;
 };
 
 export const text = (text: string): typeof Content.Type => [{ type: "text", text }];

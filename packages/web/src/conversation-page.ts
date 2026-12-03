@@ -4,13 +4,14 @@ import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "eff
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
+import { Ask, capabilityWords, ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import {
   dayOf,
   exchanges,
   project,
+  withConnected,
   withSent,
   type Item,
   type ToolWords,
@@ -21,14 +22,15 @@ import { logos } from "./logos.ts";
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
+  asks: Schema.Array(Ask),
   connections: Connections,
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
 });
 
 /**
- * The main thread, kept up to date: its events, the messages still waiting, and whether the model
- * is connected. It reads them each time `/updates` says to, taking only the events after the last
+ * The main thread, kept up to date: its events, the messages still waiting, what it asks the owner
+ * to connect, and whether the model is connected. It reads them each time `/updates` says to, taking only the events after the last
  * it has. Connections are read with the thread, since a failed turn can mean a sign-in has lapsed.
  */
 export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
@@ -43,6 +45,7 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
           let thread: typeof Thread.Type = {
             events: [],
             waiting: [],
+            asks: [],
             connections: { model: { connected: true }, search: { connected: false } },
             connected: false,
           };
@@ -57,11 +60,12 @@ export class ReadMain extends Query.StreamService<ReadMain>()("conversation/Read
               lumkin.connections.list(),
             ]),
           ).pipe(
-            Effect.map(([{ events, waiting }, connections]) => {
+            Effect.map(([{ events, waiting, asks }, connections]) => {
               read = true;
               thread = {
                 events: [...thread.events, ...events],
                 waiting,
+                asks,
                 connections,
                 connected: true,
               };
@@ -150,6 +154,12 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
+  UpdatedSearchKey: { text: Schema.String },
+  RequestedConnectSearch: { key: Schema.String, toolCallId: Schema.String },
+  ConnectedSearch: {},
+  FailedSearchKey: { failure: Schema.Literals(["refused", "unavailable", "failed"]) },
+  RequestedDecline: { toolCallIds: Schema.Array(Schema.String) },
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -276,7 +286,58 @@ export class ConnectKey extends Command.Service<ConnectKey>()("conversation/Conn
   );
 }
 
-/** Asks whether the Claude Code on Lumkin's machine is signed in to a plan. */
+/** Connects web search with a Parallel key, which the server tries first. Searches waiting on it go on. */
+export class ConnectSearch extends Command.Service<ConnectSearch>()("conversation/ConnectSearch", {
+  args: { key: Schema.String },
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ key }) =>
+        lumkin.connections.connectParallel({ payload: { key: Redacted.make(key.trim()) } }).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.ConnectedSearch(),
+            onFailure: (error) =>
+              ConversationPageMessage.FailedSearchKey({
+                failure:
+                  error._tag === "BadRequest"
+                    ? "refused"
+                    : error._tag === "ServiceUnavailable"
+                      ? "unavailable"
+                      : "failed",
+              }),
+          }),
+        );
+    }),
+  );
+}
+
+/** Goes on without what the calls asked for. One answered already counts. */
+export class DeclineAsks extends Command.Service<DeclineAsks>()("conversation/DeclineAsks", {
+  args: { toolCallIds: Schema.Array(Schema.String) },
+  success: ConversationPageMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ toolCallIds }) =>
+        Effect.forEach(toolCallIds, (toolCallId) =>
+          lumkin.threads
+            .decline({ params: { id: "main", toolCallId } })
+            .pipe(Effect.catchTag("NotFound", () => Effect.void)),
+        ).pipe(
+          Effect.match({
+            onSuccess: () => ConversationPageMessage.FinishedDecline({ declined: true }),
+            onFailure: () => ConversationPageMessage.FinishedDecline({ declined: false }),
+          }),
+        );
+    }),
+  );
+}
+
 /** What the page hears of the Claude Code on Lumkin's machine, or of its download. */
 const heardOf = (status: typeof ClaudeStatus.Type) => {
   switch (status._tag) {
@@ -726,11 +787,16 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
     case "tool": {
       const done = item.state === "done";
       const stopped = item.state === "stopped";
+      const skipped = item.state === "skipped";
       const isOpen = done && open.includes(item.key);
 
       return h.div
         .key(item.key)
-        .class("tool", done ? "done" : !stopped && "running", isOpen && "open")
+        .class(
+          "tool",
+          done ? "done" : (item.state === "asked" || item.state === "running") && "running",
+          isOpen && "open",
+        )
         .children(
           h.button
             .class("tool-head")
@@ -744,12 +810,22 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
                   Words(h, item.words, done),
                   item.failed && h.span.class("flag").children(" · failed"),
                   stopped && h.span.class("aside").children(" · stopped"),
+                  skipped && h.span.class("aside").children(" · skipped"),
                 ),
               Chevron(h),
             ),
           isOpen && h.pre.class("tool-output").children(item.output),
         );
     }
+    case "connected":
+      return h.p
+        .key(item.key)
+        .class("connected-line")
+        .attr("role", "status")
+        .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
+    // Drawn by the page, which holds what's typed into it.
+    case "ask":
+      return null;
     case "pending":
       return h.div
         .key(item.key)
@@ -866,25 +942,103 @@ const Logo = (h: H, logo: keyof typeof logos) =>
       logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
     );
 
+const Check = (h: H) =>
+  h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
+    h.path.attrs({
+      d: "M3.5 8.5l3 3 6-7",
+      stroke: "currentColor",
+      "stroke-width": "1.8",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }),
+  );
+
 /** Where the buttons were, once the model is connected. */
 const Connected = (h: H) =>
-  h.div.class("ask-actions").children(
-    h.span
-      .class("connected")
-      .attr("role", "status")
-      .children(
-        h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
-          h.path.attrs({
-            d: "M3.5 8.5l3 3 6-7",
-            stroke: "currentColor",
-            "stroke-width": "1.8",
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-          }),
+  h.div
+    .class("ask-actions")
+    .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
+
+/** The key typed into the card that asks for web search, and how connecting it went. */
+const SearchKey = Schema.Struct({
+  key: Schema.String,
+  connecting: Schema.Boolean,
+  failure: Schema.NullOr(Schema.Literals(["refused", "unavailable", "failed"])),
+});
+type SearchKey = typeof SearchKey.Type;
+
+const failureWords: Readonly<Record<NonNullable<SearchKey["failure"]>, string>> = {
+  refused: "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
+  unavailable: "Parallel didn't answer. Try again in a moment.",
+  failed: "That didn't go through. Check your connection, and try again.",
+};
+
+/**
+ * Under the search that needs it, asks for a Parallel key, saying what Parallel costs. Not now goes
+ * on without searching. What's typed goes to the server, never to the model.
+ */
+const SearchAsk = (
+  h: H,
+  ask: Extract<Item, { kind: "ask" }>,
+  { key, connecting, failure }: SearchKey,
+  declining: boolean,
+) => {
+  const title = `${ask.key}-title`;
+  const placeholder = "Paste your Parallel API key";
+  const busy = connecting || declining;
+
+  return h.form
+    .key(ask.key)
+    .class("ask", "paper", failure === "refused" && "rejected")
+    .attrs({ "aria-labelledby": title })
+    .on(
+      "submit",
+      ConversationPageMessage.RequestedConnectSearch({
+        key: ask.key,
+        toolCallId: ask.toolCallIds[0] ?? "",
+      }),
+    )
+    .children(
+      h.p.class("ask-title").attr("id", title).children("Connect web search to look this up"),
+      h.p
+        .class("ask-facts")
+        .children(
+          "Lumkin searches with Parallel. Free to start, no card needed. Later, adding a card keeps about 5,000 searches a month free.",
         ),
-        "Connected",
+      h.a
+        .class("button", "ask-open")
+        .attrs({ href: "https://platform.parallel.ai", target: "_blank", rel: "noreferrer" })
+        .children("Get a key from Parallel", External(h)),
+      h.input
+        .class("ask-key")
+        .attrs({
+          type: "password",
+          placeholder,
+          "aria-label": placeholder,
+          autocomplete: "off",
+          spellcheck: "false",
+        })
+        .value(key)
+        .disabled(busy)
+        .on("input", ({ value }) => ConversationPageMessage.UpdatedSearchKey({ text: value })),
+      failure !== null &&
+        h.p.class("ask-flag").attr("role", "alert").children(failureWords[failure]),
+      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+      h.div.class("ask-actions").children(
+        h.button
+          .class("button", "quiet")
+          .attr("type", "button")
+          .disabled(busy)
+          .on("click", ConversationPageMessage.RequestedDecline({ toolCallIds: ask.toolCallIds }))
+          .children(declining ? "Skipping…" : "Not now"),
+        h.button
+          .class("button", "primary")
+          .attr("type", "submit")
+          .disabled(busy || key.trim() === "")
+          .children(connecting ? "Connecting…" : "Connect"),
       ),
-  );
+    );
+};
 
 /** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
 type Claude = {
@@ -1453,6 +1607,17 @@ export const ConversationPage = Html.component({
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     // Asked to connect the model again after a turn failed, though it's still connected.
     reconnecting: Schema.Boolean,
+    searchKey: SearchKey,
+    // Said Not now, and not yet heard back.
+    declining: Schema.Boolean,
+    // The ask last answered by connecting it here, said where it was. Only on the page.
+    connected: Schema.NullOr(
+      Schema.Struct({
+        key: Schema.String,
+        toolCallId: Schema.String,
+        capability: Ask.fields.capability,
+      }),
+    ),
   }),
   message: ConversationPageMessage,
   queries: {
@@ -1473,6 +1638,9 @@ export const ConversationPage = Html.component({
     keying: null,
     welcome: null,
     reconnecting: false,
+    searchKey: { key: "", connecting: false, failure: null },
+    declining: false,
+    connected: null,
   }),
   update: {
     ClickedTool: ($, { key }) =>
@@ -1665,6 +1833,37 @@ export const ConversationPage = Html.component({
             claude: null,
             keying: null,
           }),
+    UpdatedSearchKey: ($, { text }) =>
+      $.evolve({ searchKey: (searchKey) => ({ ...searchKey, key: text, failure: null }) }),
+    RequestedConnectSearch: ($, { key, toolCallId }) => {
+      const searchKey = $.model.searchKey;
+
+      return searchKey.connecting || searchKey.key.trim() === ""
+        ? $.model
+        : $.evolve({
+            searchKey: { ...searchKey, connecting: true, failure: null },
+            connected: { key, toolCallId, capability: "search" },
+          }).run(ConnectSearch.make({ key: searchKey.key }));
+    },
+    ConnectedSearch: ($) => $.evolve({ searchKey: { key: "", connecting: false, failure: null } }),
+    FailedSearchKey: ($, { failure }) =>
+      $.evolve({
+        searchKey: (searchKey) => ({ ...searchKey, connecting: false, failure }),
+        connected: null,
+      }),
+    RequestedDecline: ($, { toolCallIds }) =>
+      $.model.declining
+        ? $.model
+        : $.evolve({
+            declining: true,
+            searchKey: (searchKey) => ({ ...searchKey, failure: null }),
+          }).run(DeclineAsks.make({ toolCallIds })),
+    // A failure is said in the card, where Not now was pressed.
+    FinishedDecline: ($, { declined }) =>
+      $.evolve({
+        declining: false,
+        searchKey: (searchKey) => ({ ...searchKey, failure: declined ? null : "failed" }),
+      }),
   },
   view: (
     h,
@@ -1680,14 +1879,22 @@ export const ConversationPage = Html.component({
       keying,
       welcome,
       reconnecting,
+      searchKey,
+      declining,
+      connected,
     },
   ) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
     const projected = loaded
-      ? project(thread.value.events, thread.value.waiting, h.props.timeZone)
+      ? project(thread.value.events, thread.value.waiting, h.props.timeZone, thread.value.asks)
       : { items: [], working: false };
-    const items = withSent(projected.items, sent, h.props.now, h.props.timeZone);
+    const items = withSent(
+      withConnected(projected.items, connected),
+      sent,
+      h.props.now,
+      h.props.timeZone,
+    );
     // A message on its way to Lumkin counts as work.
     const working = projected.working || items.length > projected.items.length;
     const clock = h.props;
@@ -1763,7 +1970,11 @@ export const ConversationPage = Html.component({
                   .key(group.key)
                   .class("exchange", group.key === room && "room")
                   .children(
-                    group.items.map((item) => Line(h, item, clock, open)),
+                    group.items.map((item) =>
+                      item.kind === "ask"
+                        ? SearchAsk(h, item, searchKey, declining)
+                        : Line(h, item, clock, open),
+                    ),
                     group === last && modelCard,
                   ),
               ),

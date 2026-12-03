@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
+import { answerAsks, openAsks } from "./asks.ts";
 import { readEvents, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
@@ -96,6 +97,8 @@ export const sendMessage = Effect.fn("threads.send")(function* (
           const before = yield* sentBefore(idempotencyKey);
 
           if (Option.isNone(before)) {
+            // Writing again is going on without what was asked for.
+            yield* answerAsks(threadId, "declined");
             return yield* receive(threadId, content, idempotencyKey);
           }
           if (before.value.threadId !== threadId) {
@@ -111,8 +114,9 @@ export const sendMessage = Effect.fn("threads.send")(function* (
 });
 
 /**
- * Its events, then the inputs still waiting, as one consistent view. With `after`, only the
- * events after the one with that id, and still every waiting input.
+ * Its events, then the inputs still waiting and what it's asking the owner to connect, as one
+ * consistent view. With `after`, only the events after the one with that id, and still every
+ * waiting input and open ask.
  */
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
@@ -124,6 +128,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number,
       return {
         events: yield* readEvents(threadId, after),
         waiting: yield* waitingInputs(threadId),
+        asks: yield* openAsks(threadId),
       };
     }),
   );

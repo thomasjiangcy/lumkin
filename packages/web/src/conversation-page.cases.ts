@@ -1,6 +1,7 @@
 import { Case } from "@effect/ui/testing";
 import { Stream, type Schema } from "effect";
 
+import { declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ConversationPage, ReadMain } from "./conversation-page.ts";
 
@@ -183,11 +184,105 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-const showing = (events: ReadonlyArray<Unnumbered>, connected = true, model = true) =>
+const searching: Tool = [
+  "web_search",
+  {
+    objective: "Find what's on at Kyoto Concert Hall this weekend",
+    queries: ["Kyoto Concert Hall this weekend"],
+  },
+  "[1] Kyoto Concert Hall: Concerts this week\nhttps://www.kyoto-ongakudo.jp/",
+];
+const concerts = "Kyoto Concert Hall";
+
+// The search waits for the owner to connect it.
+const askingToSearch = [
+  ...history,
+  input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
+  responded([call("call-search", searching)], asked + 1500),
+  started("call-search", searching, asked + 1600),
+];
+const searchAsks = [{ toolCallId: "call-search", capability: "search" as const }];
+
+// Connected from the card, and the same search ran.
+const searched = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    createdAt: asked + 30_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      `On Saturday the Kyoto Symphony plays Sibelius at 2pm in the main hall. Sunday has a chamber recital in Ensemble Hall Murata at 3pm. Both are listed on ${concerts}'s site.`,
+    ),
+    asked + 34_000,
+  ),
+  finished("done", asked + 34_100),
+];
+
+// Not now, and the model answered without searching.
+const declinedSearch = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      "I can't look that up without web search. Kyoto Concert Hall's own site lists the weekend's concerts, under Schedule.",
+    ),
+    asked + 23_000,
+  ),
+  finished("done", asked + 23_100),
+];
+
+// A new message while the card was open, which counts as Not now.
+const messagedWhileAsking = [
+  ...askingToSearch,
+  input(100, "Actually, never mind. What's left to pack?", asked + 15_000),
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 15_100,
+  } satisfies Unnumbered,
+  responded(
+    text("Nothing is in the notes about packing yet. Want me to start a list?"),
+    asked + 18_000,
+  ),
+  finished("done", asked + 18_100),
+];
+
+// Stopped while the card was open.
+const stoppedWhileAsking = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(stoppedResult), isError: true },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  finished("stopped", asked + 20_000),
+];
+
+const showing = (
+  events: ReadonlyArray<Unnumbered>,
+  connected = true,
+  model = true,
+  asks: ReadonlyArray<{ toolCallId: string; capability: "search" }> = [],
+) =>
   ReadMain.toLayer(() =>
     Stream.make({
       events: log(events),
       waiting: [],
+      asks,
       connections: { model: { connected: model }, search: { connected: false } },
       connected,
     }),
@@ -208,6 +303,16 @@ const model = (changes: Partial<Model>): Model => ({
   keying: null,
   welcome: null,
   reconnecting: false,
+  searchKey: { key: "", connecting: false, failure: null },
+  declining: false,
+  connected: null,
+  ...changes,
+});
+
+const searchKey = (changes: Partial<Model["searchKey"]>): Model["searchKey"] => ({
+  key: "",
+  connecting: false,
+  failure: null,
   ...changes,
 });
 
@@ -360,6 +465,54 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   stopped: { props, layer: showing(stopped) },
+  // A search that needs web search connected first, with its card under it.
+  "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
+  "search-ask-connecting": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", connecting: true }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-refused": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "refused" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-unavailable": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "unavailable" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-failed": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "failed" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-typed": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-declining": {
+    props,
+    model: model({ declining: true }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-decline-failed": {
+    props,
+    model: model({ searchKey: searchKey({ failure: "failed" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-declined": { props, layer: showing(declinedSearch) },
+  "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
+  "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
+  // Connected from the card: it's a line now, and the search ran.
+  "search-connected": {
+    props,
+    model: model({
+      connected: { key: "ask-call-search", toolCallId: "call-search", capability: "search" },
+    }),
+    layer: showing(searched),
+  },
   // Why a turn failed, from the last model call's error.
   "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
   "failed-plan-limit-weekly": {
