@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (2026-12-03)
+
+### Added
+
+- Say why a turn failed, on the conversation page ([#74](https://github.com/thomasjiangcy/lumkin/pull/74))
+- Edit files by replacing exact text ([#75](https://github.com/thomasjiangcy/lumkin/pull/75))
+- Fetch web pages as Markdown ([#76](https://github.com/thomasjiangcy/lumkin/pull/76))
+- Search the web with Parallel ([#77](https://github.com/thomasjiangcy/lumkin/pull/77))
+- Ask to connect web search in the conversation ([#78](https://github.com/thomasjiangcy/lumkin/pull/78))
+
 ## 0.5.0 (2026-12-02)
 
 ### Added
