@@ -133,6 +133,9 @@ const lastSaid =
 const asked = today + (8 * 60 + 14) * minute;
 const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
 
+// Taken in, and nothing from the model yet.
+const waiting = [...history, input(99, "What's still missing from the notes?", asked)];
+
 const working = [
   ...history,
   input(99, "What's still missing from the notes?", asked),
@@ -363,6 +366,7 @@ const model = (changes: Partial<Model>): Model => ({
   sent: [],
   count: 0,
   atLatest: true,
+  waited: null,
   stopping: false,
   provider: null,
   signingIn: null,
@@ -529,6 +533,7 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     layer: showing([]),
   },
   conversation: { props, layer: showing(history) },
+  waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   "long-lines": { props, layer: showing(longLines) },

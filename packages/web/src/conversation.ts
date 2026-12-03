@@ -277,7 +277,8 @@ export const project = (
     last?.kind !== "ask" &&
     !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
   ) {
-    items.push({ kind: "pending", key: "pending" });
+    // Keyed by its place, so each wait is a line of its own.
+    items.push({ kind: "pending", key: `pending-${items.length}` });
   }
 
   return { items, working };
@@ -389,7 +390,7 @@ export const withSent = (
     day = on;
     return [{ kind: "day", key: `day-${on}`, day: on }, you];
   });
-  // Ahead of Lumkin's light, where the thread puts a message that waits.
+  // Ahead of Lumkin's flame, where the thread puts a message that waits.
   const working = shown.at(-1)?.kind === "pending" ? 1 : 0;
 
   return [

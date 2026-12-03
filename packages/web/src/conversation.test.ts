@@ -124,7 +124,7 @@ describe("project", () => {
     const after = project([input(7, "Hello")], [], zone);
 
     expect(before.items.map(({ key }) => key)).toEqual(after.items.map(({ key }) => key));
-    expect(after.items.at(-1)).toEqual({ kind: "pending", key: "pending" });
+    expect(after.items.at(-1)).toEqual({ kind: "pending", key: "pending-2" });
     expect(after.working).toBe(true);
   });
 

@@ -87,6 +87,7 @@ button {
 /* Lumkin's mark: a flame, brighter at its heart, with two eyes. */
 .flame {
   flex: none;
+  transform-origin: 50% 87.5%;
 
   .outer {
     fill: var(--flame);
@@ -100,7 +101,11 @@ button {
     fill: var(--flame-eye);
   }
 
-  /* While Lumkin works, its tips sway and its heart glows. Safari can't animate a shape, so there only the heart glows. */
+  /* While Lumkin works, it leans from its base as its tips sway, and its heart glows. Safari can't animate a shape, so there it only leans and glows. */
+  .working & {
+    animation: flame-lean 2.4s ease-in-out infinite;
+  }
+
   .working & .outer {
     animation: flame-sway 2.4s ease-in-out infinite;
   }
@@ -123,6 +128,20 @@ button {
   }
   75% {
     d: var(--right);
+  }
+}
+
+@keyframes flame-lean {
+  0%,
+  50%,
+  100% {
+    rotate: 0deg;
+  }
+  25% {
+    rotate: -5deg;
+  }
+  75% {
+    rotate: 5deg;
   }
 }
 

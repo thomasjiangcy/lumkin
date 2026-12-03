@@ -22,7 +22,7 @@ const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
         Effect.option,
       );
 
-// Pages may only run their own files, use their own fonts, and only talk to Lumkin. The terminal
+// Pages may only run their own files, use their own fonts and pictures, and only talk to Lumkin. The terminal
 // Claude Code signs in through is WebAssembly, which needs leave to compile, and it draws its rows
 // with style attributes. Lumkin itself never puts HTML into a page.
 const policy = [
@@ -31,6 +31,7 @@ const policy = [
   "style-src 'self'",
   "style-src-attr 'unsafe-inline'",
   "font-src 'self'",
+  "img-src 'self'",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -60,10 +61,11 @@ const contentTypes: Record<string, string> = {
   css: "text/css; charset=utf-8",
   woff2: "font/woff2",
   wasm: "application/wasm",
+  svg: "image/svg+xml",
 };
 
 // Only a plain file name, so that nothing outside the assets can be asked for.
-const assetName = /^[\w-]+\.(js|css|woff2|wasm)$/;
+const assetName = /^[\w-]+\.(js|css|woff2|wasm|svg)$/;
 
 const asset = Effect.gen(function* () {
   const { name = "" } = yield* HttpRouter.params;
