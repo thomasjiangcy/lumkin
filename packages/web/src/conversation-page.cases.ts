@@ -188,7 +188,7 @@ const showing = (events: ReadonlyArray<Unnumbered>, connected = true, model = tr
     Stream.make({
       events: log(events),
       waiting: [],
-      connections: { model: { connected: model } },
+      connections: { model: { connected: model }, search: { connected: false } },
       connected,
     }),
   );

@@ -7,18 +7,17 @@ import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
-import { ToolRegistry, toolsIn } from "#tools/registry.ts";
+import { Search } from "#search/search.ts";
+import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 
 /** How many threads are worked on at once. */
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
-/**
- * One step, with the model connected now and the tools for the thread's environment, if it has
- * one.
- */
+/** One step, with the model connected now, and tools for the thread's environment, if it has one. */
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const environments = yield* Environments;
   const environment = yield* environments.forThread(claim.threadId);
+  const search = yield* Search;
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
   if (Option.isNone(model)) {
@@ -26,10 +25,11 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     return yield* Effect.die(new Error("No model is connected"));
   }
 
-  return yield* Option.match(environment, {
-    onNone: () => step(claim),
-    onSome: (environment) => Effect.provideService(step(claim), ToolRegistry, toolsIn(environment)),
-  }).pipe(Effect.provide(model.value), Effect.provideService(CurrentThread, claim.threadId));
+  return yield* step(claim).pipe(
+    Effect.provideService(ToolRegistry, toolsFor(search, environment)),
+    Effect.provide(model.value),
+    Effect.provideService(CurrentThread, claim.threadId),
+  );
 });
 
 /** Takes messages from the queue and works on their threads, until the server stops. */

@@ -11,7 +11,9 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { Parallel } from "#connections/parallel.ts";
 import { connected, Models } from "#model/models.ts";
+import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
@@ -194,6 +196,8 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const anthropicApi = yield* AnthropicApi;
     const claudePlan = yield* ClaudePlan;
     const claudeCode = yield* ClaudeCode;
+    const parallel = yield* Parallel;
+    const search = yield* Search;
     const { origin } = yield* publicUrl;
 
     // Claude Code's output goes to the page, and what the page sends goes back, neither read.
@@ -250,9 +254,12 @@ const ConnectionHandlers = HttpApiBuilder.group(
 
     return handlers
       .handle("list", () =>
-        Effect.map(connected, (model) => ({ model: { connected: model } })).pipe(
-          Effect.provideService(Models, models),
-        ),
+        Effect.all({
+          model: Effect.map(Effect.provideService(connected, Models, models), (connected) => ({
+            connected,
+          })),
+          search: Effect.map(search.connected, (connected) => ({ connected })),
+        }),
       )
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
@@ -321,6 +328,11 @@ const ConnectionHandlers = HttpApiBuilder.group(
             Effect.andThen(changed),
             Effect.orDie,
           ),
+      )
+      .handle("connectParallel", ({ payload }) =>
+        parallel
+          .connect(payload.key)
+          .pipe(Effect.andThen(send({ type: "connections-changed" })), Effect.orDie),
       );
   }),
 );

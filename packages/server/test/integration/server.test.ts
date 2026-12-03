@@ -15,7 +15,7 @@ import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
 import { Database } from "#database/database.ts";
-import { ServerDatabase } from "./new-database.ts";
+import { ServerDatabase, ServerSearch } from "./new-database.ts";
 import { Files } from "#files/local.ts";
 import { Server } from "#server.ts";
 
@@ -36,6 +36,7 @@ const DefaultModel = ConnectedModels.pipe(
       OpenAiApiKept,
       AnthropicApiKept,
       ClaudePlanKept,
+      ServerSearch,
       ClaudeCodeBundled,
     ),
   ),

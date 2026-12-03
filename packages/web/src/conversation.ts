@@ -73,6 +73,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Editing", did: "Edited", code: arg("path") };
     case "web_fetch":
       return { doing: "Fetching", did: "Fetched", code: arg("url") };
+    case "web_search":
+      return {
+        doing: "Searching the web for",
+        did: "Searched the web for",
+        code: arg("objective"),
+      };
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "read_output":
