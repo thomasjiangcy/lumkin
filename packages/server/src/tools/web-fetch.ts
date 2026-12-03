@@ -1,10 +1,9 @@
-import { gfm } from "@joplin/turndown-plugin-gfm";
-import { createDocument } from "@mixmark-io/domino";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { Defuddle } from "defuddle/node";
+import { parseHTML } from "linkedom";
 import { globalHttpAgent, globalHttpsAgent } from "request-filtering-agent";
-import TurndownService from "turndown";
 
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -17,40 +16,24 @@ const publicWeb = NodeHttpClient.layerNodeHttpNoAgent.pipe(
   ),
 );
 
-const absolute = (url: string, base: string) => URL.parse(url, base)?.href ?? url;
+/** The page's main content, under its title and where it's from, without menus, sidebars or footers. */
+const read = (html: string, url: string) =>
+  Effect.tryPromise({
+    // Defuddle can fetch transcripts and comments itself, which would get past the guard above.
+    try: () => Defuddle(parseHTML(html).document, url, { markdown: true, useAsync: false }),
+    catch: (error) =>
+      new ToolFailed({
+        message: `Couldn't read ${url}: ${error instanceof Error ? error.message : String(error)}`,
+      }),
+  }).pipe(
+    Effect.map(({ title, site, author, published, content }) => {
+      const from = [...new Set([site, author, published])].filter((part) => part !== "");
 
-const toMarkdown = (html: string, base: string) => {
-  // Removed from the page itself, since a table too complex for Markdown is kept as HTML.
-  const page = createDocument(html);
-  for (const node of page.querySelectorAll("script, style, template, svg")) {
-    node.remove();
-  }
-
-  return new TurndownService({
-    headingStyle: "atx",
-    codeBlockStyle: "fenced",
-    bulletListMarker: "-",
-  })
-    .use(gfm)
-    .addRule("link", {
-      filter: (node) => node.nodeName === "A" && node.getAttribute("href") !== null,
-      replacement: (content, node) =>
-        `[${content}](${absolute(node.getAttribute("href") ?? "", base).replace(/[()]/g, "\\$&")})`,
-    })
-    .addRule("image", {
-      filter: "img",
-      replacement: (_, node) => {
-        const alt = node.getAttribute("alt") ?? "";
-        const src = node.getAttribute("src") ?? "";
-
-        return src === "" || src.startsWith("data:")
-          ? alt
-          : `![${alt}](${absolute(src, base).replace(/[()]/g, "\\$&")})`;
-      },
-    })
-    .turndown(page)
-    .trim();
-};
+      return [title === "" ? "" : `# ${title}`, from.join(" · "), content.trim()]
+        .filter((part) => part !== "")
+        .join("\n\n");
+    }),
+  );
 
 const decode = (bytes: Uint8Array, charset: string | undefined) => {
   try {
@@ -65,7 +48,7 @@ export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
   makeTool({
     name: "web_fetch",
     description:
-      "Fetches a web page and returns it as Markdown, with its links made absolute. Text that isn't HTML comes back as it is. Only public addresses can be reached.",
+      "Fetches a web page and returns its main content as Markdown, under its title, without menus, sidebars or footers. Text that isn't HTML comes back as it is. Only public addresses can be reached.",
     parameters: Schema.Struct({
       url: Schema.String.annotate({ description: "An http or https URL." }),
     }),
@@ -135,7 +118,7 @@ export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
 
         const charset = parameters.find((part) => part.startsWith("charset="))?.slice(8);
         const body = decode(Buffer.concat(chunks), charset);
-        const page = html ? toMarkdown(body, response.request.url) : body;
+        const page = html ? yield* read(body, response.request.url) : body;
 
         return text(page.trim() === "" ? "[The page has no text.]" : page);
       }).pipe(Effect.provide(web)),
