@@ -84,6 +84,54 @@ button {
   }
 }
 
+/* Lumkin's mark: a flame, brighter at its heart, with two eyes. */
+.flame {
+  flex: none;
+
+  .outer {
+    fill: var(--flame);
+  }
+
+  .heart {
+    fill: var(--flame-heart);
+  }
+
+  .eyes {
+    fill: var(--flame-eye);
+  }
+
+  /* While Lumkin works, its tips sway and its heart glows. Safari can't animate a shape, so there only the heart glows. */
+  .working & .outer {
+    animation: flame-sway 2.4s ease-in-out infinite;
+  }
+
+  .working & .heart {
+    animation:
+      flame-sway 2.4s ease-in-out infinite,
+      flame-glow 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes flame-sway {
+  0%,
+  50%,
+  100% {
+    d: var(--rest);
+  }
+  25% {
+    d: var(--left);
+  }
+  75% {
+    d: var(--right);
+  }
+}
+
+@keyframes flame-glow {
+  50% {
+    opacity: 0.72;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

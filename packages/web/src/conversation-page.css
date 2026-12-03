@@ -978,7 +978,7 @@
   }
 }
 
-/* Keyframe names aren't scoped, so each is used by this page only. */
+/* Keyframe names aren't scoped. Each is this page's own, which the brand board shows too. */
 @keyframes breathe {
   0%,
   100% {
