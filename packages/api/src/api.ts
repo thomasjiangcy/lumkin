@@ -76,6 +76,12 @@ const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 /** A message no worker has taken into the thread yet. */
 export const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
+/** What a tool can need the owner to connect. */
+export const Capability = Schema.Literals(["search"]);
+
+/** A tool call waiting for the owner to connect `capability`, and its turn with it. */
+export const Ask = Schema.Struct({ toolCallId: Schema.String, capability: Capability });
+
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.post("send", "/threads/:id/messages", {
@@ -94,7 +100,11 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       params: thread,
       // The id of the last event a reader has, to be given only the ones after it.
       query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
-      success: Schema.Struct({ events: Schema.Array(PlainEvent), waiting: Schema.Array(Waiting) }),
+      success: Schema.Struct({
+        events: Schema.Array(PlainEvent),
+        waiting: Schema.Array(Waiting),
+        asks: Schema.Array(Ask),
+      }),
       error: HttpApiError.NotFoundNoContent,
     }),
   )
@@ -102,6 +112,13 @@ const ThreadsGroup = HttpApiGroup.make("threads")
     // Ends the turn at once, as "stopped". Messages still waiting start the next one. Does nothing
     // if the thread isn't working.
     HttpApiEndpoint.post("stop", "/threads/:id/stop", { params: thread }),
+  )
+  .add(
+    // The turn goes on without what the call asked for. Sending a message does the same.
+    HttpApiEndpoint.post("decline", "/threads/:id/asks/:toolCallId/decline", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: HttpApiError.NotFoundNoContent,
+    }),
   )
   // On the endpoints added before it.
   .middleware(SignedIn);
@@ -305,9 +322,12 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     }),
   )
   .add(
-    // The web is searched through it from then on. Nothing checks the key first.
+    // The web is searched through it from then on, after one search shows Parallel takes the key.
+    // Searches waiting for it go on. BadRequest: Parallel turned the key down. ServiceUnavailable:
+    // Parallel couldn't be asked.
     HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
       payload: ParallelConnection,
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
     }),
   )
   // On the endpoints added before it.

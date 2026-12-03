@@ -4,6 +4,7 @@ import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
+import { answerAsks, openAsk } from "#thread/asks.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
@@ -48,6 +49,21 @@ it.live("claims a thread with something to do", () =>
       threadId: 1,
       data: { content: [{ type: "text", text: "the next turn" }] },
     });
+    expect(yield* claimed).toBe(1);
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("leaves a thread waiting on the owner unclaimed, until they answer", () =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "search" }] } });
+    const claim = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(claim);
+    yield* openAsk(1, "call_0", "search");
+    yield* releaseClaim(claim);
+
+    expect(yield* claimed).toBeUndefined();
+
+    yield* answerAsks(1, "declined");
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

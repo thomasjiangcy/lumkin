@@ -15,7 +15,10 @@ const expiry = Effect.map(Clock.currentTimeMillis, (now) => ({
   expiresAt: now + Duration.toMillis(claimLasts),
 }));
 
-/** Takes the thread that has something to do, is not claimed, and was active longest ago. */
+/**
+ * Takes the thread that has something to do, is not claimed, isn't waiting for the owner, and was
+ * active longest ago.
+ */
 export const claimThread = Effect.fn("claims.claim")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { now, expiresAt } = yield* expiry;
@@ -38,6 +41,10 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
       where not exists (
         select 1 from claims
         where claims.thread_id = ready.thread_id and claims.expires_at > ${now}
+      )
+      -- Its turn waits for the owner, until they answer or connect what was asked for.
+      and not exists (
+        select 1 from asks where asks.thread_id = ready.thread_id and asks.answer is null
       )
       order by latest.id
       limit 1

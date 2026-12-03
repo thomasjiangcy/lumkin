@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { type Found, Search } from "#search/search.ts";
-import { makeTool, text, ToolFailed } from "./tool.ts";
+import { makeTool, NotConnected, text, ToolFailed } from "./tool.ts";
 
 const shown = ({ url, title, published, excerpts }: Found, index: number) =>
   [
@@ -33,9 +33,11 @@ export const webSearch = makeTool({
   run: (request) =>
     Effect.gen(function* () {
       const { search } = yield* Search;
-      const found = yield* Effect.mapError(
-        search(request),
-        ({ message }) => new ToolFailed({ message }),
+      const found = yield* search(request).pipe(
+        Effect.catchTags({
+          SearchFailed: ({ message }) => new ToolFailed({ message }),
+          NoKey: () => new NotConnected({ capability: "search" }),
+        }),
       );
 
       return text(found.length === 0 ? "[Nothing was found.]" : found.map(shown).join("\n\n"));

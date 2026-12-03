@@ -183,11 +183,53 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
-const showing = (events: ReadonlyArray<Unnumbered>, connected = true, model = true) =>
+const searching: Tool = [
+  "web_search",
+  {
+    objective: "Find what's on at Kyoto Concert Hall this weekend",
+    queries: ["Kyoto Concert Hall this weekend"],
+  },
+  "[1] Kyoto Concert Hall: Concerts this week\nhttps://www.kyoto-ongakudo.jp/",
+];
+const concerts = "Kyoto Concert Hall";
+
+// The search waits for the owner to connect it.
+const askingToSearch = [
+  ...history,
+  input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
+  responded([call("call-search", searching)], asked + 1500),
+  started("call-search", searching, asked + 1600),
+];
+const searchAsks = [{ toolCallId: "call-search", capability: "search" as const }];
+
+// Connected from the card, and the same search ran.
+const searched = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    createdAt: asked + 30_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      `On Saturday the Kyoto Symphony plays Sibelius at 2pm in the main hall. Sunday has a chamber recital in Ensemble Hall Murata at 3pm. Both are listed on ${concerts}'s site.`,
+    ),
+    asked + 34_000,
+  ),
+  finished("done", asked + 34_100),
+];
+
+const showing = (
+  events: ReadonlyArray<Unnumbered>,
+  connected = true,
+  model = true,
+  asks: ReadonlyArray<{ toolCallId: string; capability: "search" }> = [],
+) =>
   ReadMain.toLayer(() =>
     Stream.make({
       events: log(events),
       waiting: [],
+      asks,
       connections: { model: { connected: model }, search: { connected: false } },
       connected,
     }),
@@ -208,6 +250,16 @@ const model = (changes: Partial<Model>): Model => ({
   keying: null,
   welcome: null,
   reconnecting: false,
+  searchKey: { key: "", connecting: false, failure: null },
+  declining: false,
+  connected: null,
+  ...changes,
+});
+
+const searchKey = (changes: Partial<Model["searchKey"]>): Model["searchKey"] => ({
+  key: "",
+  connecting: false,
+  failure: null,
   ...changes,
 });
 
@@ -360,6 +412,31 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   stopped: { props, layer: showing(stopped) },
+  // A search that needs web search connected first, with its card under it.
+  "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
+  "search-ask-connecting": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", connecting: true }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-refused": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "refused" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-failed": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "failed" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  // Connected from the card: it's a line now, and the search ran.
+  "search-connected": {
+    props,
+    model: model({
+      connected: { key: "ask-call-search", toolCallId: "call-search", capability: "search" },
+    }),
+    layer: showing(searched),
+  },
   // Why a turn failed, from the last model call's error.
   "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
   "failed-plan-limit-weekly": {

@@ -1,10 +1,11 @@
 import { DateTime, Predicate } from "effect";
 
-import type { Waiting as WaitingMessage } from "@lumkin/api";
+import type { Ask as AskSchema, Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
 type Waiting = typeof WaitingMessage.Type;
+type Ask = typeof AskSchema.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
 
 /** What a tool line says while the tool runs, and once it has. `code` is shown as code after. */
@@ -29,11 +30,21 @@ export type Item =
       readonly kind: "tool";
       readonly key: string;
       readonly words: ToolWords;
-      // Asked for, then running, then done or stopped partway. Only a done tool has output.
-      readonly state: "asked" | "running" | "done" | "stopped";
+      // Asked for, then running, then done or stopped partway. Only a done tool has output. One
+      // waiting needs the owner to connect something first.
+      readonly state: "asked" | "running" | "waiting" | "done" | "stopped";
       readonly output: string;
       readonly failed: boolean;
     }
+  // Under the calls waiting on it, asking the owner to connect what they need.
+  | {
+      readonly kind: "ask";
+      readonly key: string;
+      readonly capability: Ask["capability"];
+      readonly toolCallIds: ReadonlyArray<string>;
+    }
+  // Where an ask was, once the owner connected what it asked for from this page.
+  | { readonly kind: "connected"; readonly key: string; readonly capability: Ask["capability"] }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
   | { readonly kind: "stopped"; readonly key: string };
@@ -101,14 +112,15 @@ export const dayOf = (time: number, timeZone: string) =>
 type Tool = Extract<Item, { kind: "tool" }>;
 
 /**
- * What the page shows, built from the thread's events and the messages still waiting. Failed
- * model calls are retried and never shown, and neither is the model's thinking. A waiting
- * message is shown the same as one taken in.
+ * What the page shows, built from the thread's events, the messages still waiting, and what the
+ * thread is asking the owner to connect. Failed model calls are retried and never shown, and
+ * neither is the model's thinking. A waiting message is shown the same as one taken in.
  */
 export const project = (
   events: ReadonlyArray<PlainEvent>,
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
+  asks: ReadonlyArray<Ask> = [],
 ): Conversation => {
   const items: Array<Item> = [];
   const tools = new Map<string, number>();
@@ -199,17 +211,66 @@ export const project = (
     }
   }
 
+  // One card for all the calls that need the same thing, after the last of them.
+  const first = asks.find(({ toolCallId }) => tools.has(toolCallId));
+  const asking = asks.filter(
+    ({ toolCallId, capability }) => tools.has(toolCallId) && capability === first?.capability,
+  );
+  for (const { toolCallId } of asking) {
+    updateTool(toolCallId, (tool) => ({ ...tool, state: "waiting" }));
+  }
+  if (first !== undefined) {
+    const after = Math.max(...asking.map(({ toolCallId }) => tools.get(toolCallId) ?? 0));
+    items.splice(after + 1, 0, {
+      kind: "ask",
+      key: `ask-${first.toolCallId}`,
+      capability: first.capability,
+      toolCallIds: asking.map(({ toolCallId }) => toolCallId),
+    });
+  }
+
   for (const message of waiting) {
     you(message.id, message.content, message.createdAt);
   }
 
-  // A running tool already says that Lumkin is working.
+  // A running tool already says that Lumkin is working, and an ask that it waits on the owner.
   const last = items.at(-1);
-  if (working && !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))) {
+  if (
+    working &&
+    last?.kind !== "ask" &&
+    !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
+  ) {
     items.push({ kind: "pending", key: "pending" });
   }
 
   return { items, working };
+};
+
+/** An ask the owner answered by connecting from this page, and the first call it was for. */
+export interface Connected {
+  readonly key: string;
+  readonly toolCallId: string;
+  readonly capability: Ask["capability"];
+}
+
+/**
+ * The items, with the ask that was connected from this page said to be connected, ahead of the
+ * first call it was for, where it stays once the thread no longer asks.
+ */
+export const withConnected = (
+  items: ReadonlyArray<Item>,
+  connected: Connected | null,
+): ReadonlyArray<Item> => {
+  if (connected === null) {
+    return items;
+  }
+  const { key, toolCallId, capability } = connected;
+  const without = items.filter((item) => item.key !== key);
+  const at = without.findIndex((item) => item.key === `tool-${toolCallId}`);
+
+  return at === -1
+    ? without
+    : [...without.slice(0, at), { kind: "connected", key, capability }, ...without.slice(at)];
 };
 
 /** A message and what came of it: from the message, or the day line before it, to the next. */

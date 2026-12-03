@@ -10,6 +10,7 @@ import { passkeys } from "./0008-passkeys.ts";
 import { sessions } from "./0009-sessions.ts";
 import { mainThread } from "./0010-main-thread.ts";
 import { secrets } from "./0011-secrets.ts";
+import { asks } from "./0012-asks.ts";
 
 /**
  * Applied in this order. Only add to the end. Databases record each migration's `name`, so a name
@@ -27,4 +28,5 @@ export const migrations: ReadonlyArray<Migration> = [
   sessions,
   mainThread,
   secrets,
+  asks,
 ];

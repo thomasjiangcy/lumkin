@@ -4,6 +4,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { text } from "#tools/tool.ts";
+import { type Capability, openAsk } from "./asks.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
 
@@ -101,33 +102,41 @@ export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<str
 const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
+type Ran =
+  | { readonly content: typeof Content.Type; readonly isError: boolean }
+  | { readonly asked: Capability };
+
+const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
+
 // What it was asked and what it returned stay out of telemetry, since they can be private.
 const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: string) =>
   tool.run(args, { threadId, callId }).pipe(
     Effect.timeout(toolLasts),
-    Effect.map((content) => ({ content, isError: false })),
+    Effect.map((content): Ran => ({ content, isError: false })),
     Effect.catchTags({
-      ToolFailed: ({ message }) => Effect.succeed({ content: text(message), isError: true }),
+      ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),
+      NotConnected: ({ capability }) => Effect.succeed<Ran>({ asked: capability }),
       TimeoutError: () =>
-        Effect.succeed({
+        Effect.succeed<Ran>({
           content: text(`No result within ${Duration.format(toolLasts)}.`),
           isError: true,
         }),
     }),
     // A bug is for us to fix, so its details go to the logs rather than to the model.
     Effect.catchDefect((defect) =>
-      Effect.as(Effect.logError("Tool failed", Cause.die(defect)), {
-        content: text("The tool failed unexpectedly."),
-        isError: true,
-      }),
+      Effect.as(Effect.logError("Tool failed", Cause.die(defect)), failedUnexpectedly),
     ),
-    Effect.flatMap(({ content, isError }) =>
-      Effect.map(spill({ threadId, callId }, content), (shown) => ({
-        content: shown,
-        isError,
-      })),
+    Effect.flatMap((result) =>
+      "asked" in result
+        ? Effect.succeed<Ran>(result)
+        : Effect.map(spill({ threadId, callId }, result.content), (shown): Ran => ({
+            content: shown,
+            isError: result.isError,
+          })),
     ),
-    Effect.tap(({ isError }) => Effect.annotateCurrentSpan("tool.error", isError)),
+    Effect.tap((result) =>
+      Effect.annotateCurrentSpan("tool.error", "isError" in result && result.isError),
+    ),
     Effect.withSpan("thread.runTool", {
       attributes: {
         "tool.name": tool.name,
@@ -137,7 +146,10 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: 
     }),
   );
 
-// Interruption is not caught, so a call stopped partway stays started without a finish.
+/**
+ * Returns whether the owner was asked to connect something for it. Then it stays started without a
+ * finish, like a call stopped partway, until the owner answers. Interruption is not caught.
+ */
 const runCall = Effect.fnUntraced(function* (
   claim: Claim,
   call: Call,
@@ -151,13 +163,15 @@ const runCall = Effect.fnUntraced(function* (
   const tool = toolNamed(tools, call.name);
 
   if (tool === undefined) {
-    return yield* finish(text(`There is no tool named ${call.name}.`), true);
+    yield* finish(text(`There is no tool named ${call.name}.`), true);
+    return false;
   }
 
   const args = yield* Effect.result(decodeArguments(tool, call.arguments));
 
   if (Result.isFailure(args)) {
-    return yield* finish(text(`The arguments don't fit: ${args.failure.message}`), true);
+    yield* finish(text(`The arguments don't fit: ${args.failure.message}`), true);
+    return false;
   }
 
   yield* appendEvent(claim, {
@@ -165,19 +179,39 @@ const runCall = Effect.fnUntraced(function* (
     data: { toolCallId: call.id, name: call.name, arguments: call.arguments },
   });
 
-  const { content, isError } = yield* runTool(tool, args.success, claim.threadId, call.id);
+  const result = yield* runTool(tool, args.success, claim.threadId, call.id);
 
-  return yield* finish(content, isError);
+  if ("asked" in result) {
+    yield* openAsk(claim.threadId, call.id, result.asked);
+    return true;
+  }
+
+  yield* finish(result.content, result.isError);
+  return false;
 });
 
-/** All at once if they can run in parallel, otherwise one at a time in the order the model asked. */
+/**
+ * All at once if they can run in parallel, otherwise one at a time in the order the model asked,
+ * stopping at one the owner was asked about. Returns whether the owner was asked about any.
+ */
 export const runCalls = Effect.fn("thread.runCalls")(function* (
   claim: Claim,
   calls: ReadonlyArray<Call>,
   tools: ReadonlyArray<RegisteredTool>,
 ) {
-  yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
-    concurrency: inParallel(calls, tools) ? "unbounded" : 1,
-    discard: true,
-  });
+  if (inParallel(calls, tools)) {
+    const asked = yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
+      concurrency: "unbounded",
+    });
+
+    return asked.some(Boolean);
+  }
+
+  for (const call of calls) {
+    if (yield* runCall(claim, call, tools)) {
+      return true;
+    }
+  }
+
+  return false;
 });

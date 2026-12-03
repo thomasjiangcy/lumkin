@@ -331,6 +331,40 @@
     }
   }
 
+  /* Under the call that waits on it. */
+  .tool + .ask {
+    margin-top: 0.5rem;
+  }
+
+  /* What a provider costs, under the title of an ask for one. */
+  .ask-facts {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    text-wrap: pretty;
+  }
+
+  /* Said in place of an ask, once the owner connected what it asked for. */
+  .connected-line {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    margin: 1rem 0 0;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    animation: arrive 260ms var(--ease) both;
+
+    + .tool {
+      margin-top: 0.125rem;
+    }
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--warm);
+    }
+  }
+
   /* One step of the card. The next fades in where it was, on the same paper. */
   .step {
     display: flex;
@@ -502,6 +536,10 @@
 
     &.waiting {
       opacity: 0.6;
+    }
+
+    .ask > & {
+      align-self: flex-start;
     }
 
     .external {

@@ -16,6 +16,8 @@ import { connected, Models } from "#model/models.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
+import { answerAsks, closeAsks } from "#thread/asks.ts";
+import { threadChanged } from "#thread/events.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
@@ -128,8 +130,9 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     .handle("read", ({ params, query }) =>
       Effect.map(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
-        ({ events, waiting }) => ({
+        ({ events, waiting, asks }) => ({
           events,
+          asks,
           waiting: waiting.map(({ id, data, createdAt }) => ({
             id,
             content: data.content,
@@ -142,10 +145,30 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("stop", ({ params }) =>
-      Effect.all([threadId(params.id), Stops]).pipe(
-        Effect.flatMap(([id, { stop }]) => stop(id)),
-        Effect.orDie,
-      ),
+      Effect.gen(function* () {
+        const id = yield* threadId(params.id);
+        const { stop } = yield* Stops;
+        const { wake } = yield* Wakeup;
+
+        // A turn waiting on the owner has no worker on it, so one is woken to end it.
+        if (yield* answerAsks(id, "stopped")) {
+          yield* wake;
+        }
+        yield* stop(id);
+      }).pipe(Effect.orDie),
+    )
+    .handle("decline", ({ params }) =>
+      Effect.gen(function* () {
+        const { wake } = yield* Wakeup;
+        const id = yield* Effect.orDie(threadId(params.id));
+        const answered = yield* Effect.orDie(answerAsks(id, "declined", params.toolCallId));
+
+        if (!answered) {
+          return yield* new HttpApiError.NotFound();
+        }
+        yield* wake;
+        yield* threadChanged(id);
+      }),
     ),
 );
 
@@ -330,9 +353,27 @@ const ConnectionHandlers = HttpApiBuilder.group(
           ),
       )
       .handle("connectParallel", ({ payload }) =>
-        parallel
-          .connect(payload.key)
-          .pipe(Effect.andThen(send({ type: "connections-changed" })), Effect.orDie),
+        Effect.gen(function* () {
+          yield* search.checkParallel(payload.key).pipe(
+            Effect.catchTags({
+              NoKey: () => Effect.fail(new HttpApiError.BadRequest()),
+              SearchFailed: ({ message }) =>
+                Effect.andThen(
+                  Effect.logWarning(`Couldn't check the Parallel key: ${message}`),
+                  Effect.fail(new HttpApiError.ServiceUnavailable()),
+                ),
+            }),
+          );
+          yield* Effect.orDie(parallel.connect(payload.key));
+
+          // Searches that were waiting for it go on.
+          const waited = yield* Effect.orDie(closeAsks("search"));
+          yield* send({ type: "connections-changed" });
+          if (waited.length > 0) {
+            yield* wake;
+            yield* Effect.forEach(waited, threadChanged, { discard: true });
+          }
+        }),
       );
   }),
 );

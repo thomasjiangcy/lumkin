@@ -53,6 +53,7 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
       body: {
         events: [],
         waiting: [{ id: 1, content: message("Hi.").content, createdAt: expect.any(Number) }],
+        asks: [],
       },
     };
 
@@ -60,7 +61,7 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
     expect(yield* read("main")).toEqual(waiting);
     // In the test database the main thread is 1, and 2 is another.
     expect(yield* read(1)).toEqual(waiting);
-    expect((yield* read(2)).body).toEqual({ events: [], waiting: [] });
+    expect((yield* read(2)).body).toEqual({ events: [], waiting: [], asks: [] });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -91,6 +92,7 @@ it.live("adds a message to a thread, and shows it once taken", () =>
           },
         ],
         waiting: [],
+        asks: [],
       },
     });
   }).pipe(Effect.provide(TestServer)),
@@ -110,7 +112,7 @@ it.live("gives a reader only the events after the last it has, and all that's wa
       events: [{ id: 2, data: { content: message("Two.").content } }],
       waiting,
     });
-    expect((yield* read("main", "?after=2")).body).toEqual({ events: [], waiting });
+    expect((yield* read("main", "?after=2")).body).toEqual({ events: [], waiting, asks: [] });
     expect((yield* read("main", "?after=soon")).status).toBe(400);
   }).pipe(Effect.provide(TestServer)),
 );
