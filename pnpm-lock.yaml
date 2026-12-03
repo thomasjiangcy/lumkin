@@ -211,6 +211,7 @@ settings:
 packageExtensionsChecksum: sha256-szM874KBbSxTYSFw7iIzEUKof84HNiD4esRjMM2jF0w=
 
 patchedDependencies:
+  '@mixmark-io/domino@2.2.0': 539b4def31f2b799dfe03b510f78818557cca1191081aaf0a411b18ee1509e36
   emulate@0.15.0: 12abc374f7b6db5098508a13f53cd768c8900a5aa5e89d6ac1ccae4ef4f5cb3f
 
 importers:
@@ -291,7 +292,7 @@ importers:
         version: link:../api
       '@mixmark-io/domino':
         specifier: 2.2.0
-        version: 2.2.0
+        version: 2.2.0(patch_hash=539b4def31f2b799dfe03b510f78818557cca1191081aaf0a411b18ee1509e36)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -3047,7 +3048,7 @@ snapshots:
 
   '@levischuck/tiny-cbor@0.2.11': {}
 
-  '@mixmark-io/domino@2.2.0': {}
+  '@mixmark-io/domino@2.2.0(patch_hash=539b4def31f2b799dfe03b510f78818557cca1191081aaf0a411b18ee1509e36)': {}
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.7)':
     dependencies:
@@ -4489,7 +4490,7 @@ snapshots:
 
   turndown@7.2.5:
     dependencies:
-      '@mixmark-io/domino': 2.2.0
+      '@mixmark-io/domino': 2.2.0(patch_hash=539b4def31f2b799dfe03b510f78818557cca1191081aaf0a411b18ee1509e36)
 
   type-is@2.1.0:
     dependencies:
