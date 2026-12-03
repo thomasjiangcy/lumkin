@@ -17,7 +17,7 @@ import {
   type ToolWords,
   type Why,
 } from "./conversation.ts";
-import { Flame, smallFlame } from "./flame.ts";
+import { Flame } from "./flame.ts";
 import { logos } from "./logos.ts";
 
 const Thread = Schema.Struct({
@@ -1539,10 +1539,15 @@ const Composer = (
   atLatest: boolean,
   // Lumkin is working and nothing is written, so the button stops it rather than sends.
   stops: boolean,
+  offline: boolean,
 ) =>
   h.div.class("dock").children(
     Jump(h, !atLatest),
     notice !== null && h.p.class("notice").attr("role", "alert").children(notice),
+    h.p
+      .class("status")
+      .attr("role", "status")
+      .children(offline && "Reconnecting"),
     h.form
       .class("composer", "paper")
       .on("submit", ConversationPageMessage.RequestedSend())
@@ -1971,13 +1976,6 @@ export const ConversationPage = Html.component({
         loaded && items.length === 0 && "empty",
       )
       .children(
-        h.header.class("top").children(
-          h.span.class("mark").children(Flame(h, smallFlame), "lumkin"),
-          h.span
-            .class("status")
-            .attr("role", "status")
-            .children(offline && "Reconnecting"),
-        ),
         (loaded
           ? scroller.onMount(
               FollowLatest({ room }).pipe(
@@ -1999,6 +1997,7 @@ export const ConversationPage = Html.component({
                     welcome === "going" && "arrives",
                   )
                   .children(
+                    Flame(h),
                     h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
                     h.p(
                       introduces
@@ -2025,7 +2024,15 @@ export const ConversationPage = Html.component({
               ),
             ),
         ),
-        Composer(h, draft, h.props.enterSends, notice, atLatest, working && draft.trim() === ""),
+        Composer(
+          h,
+          draft,
+          h.props.enterSends,
+          notice,
+          atLatest,
+          working && draft.trim() === "",
+          offline,
+        ),
       );
   },
 });
