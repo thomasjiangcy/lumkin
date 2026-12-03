@@ -31,6 +31,13 @@ export type Item =
       readonly time: number | null;
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
+  // What the model thought, under the heading its summary starts with, when it has one.
+  | {
+      readonly kind: "thought";
+      readonly key: string;
+      readonly heading: string | null;
+      readonly text: string;
+    }
   | {
       readonly kind: "tool";
       readonly key: string;
@@ -110,6 +117,16 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
   }
 };
 
+/** A thinking summary's own heading, such as `**Planning the search**`, and the rest of it. */
+export const thoughtOf = (thinking: string) => {
+  const [first = "", ...rest] = thinking.trim().split("\n");
+  const heading = /^\*\*(.+)\*\*$/.exec(first.trim())?.[1] ?? /^#+\s+(.+)$/.exec(first.trim())?.[1];
+
+  return heading === undefined
+    ? { heading: null, text: thinking.trim() }
+    : { heading: heading.trim(), text: rest.join("\n").trim() };
+};
+
 /** When the day that `time` is in began, in `timeZone`. */
 export const dayOf = (time: number, timeZone: string) =>
   DateTime.toEpochMillis(DateTime.startOf(DateTime.makeZonedUnsafe(time, { timeZone }), "day"));
@@ -118,8 +135,9 @@ type Tool = Extract<Item, { kind: "tool" }>;
 
 /**
  * What the page shows, built from the thread's events, the messages still waiting, and what the
- * thread is asking the owner to connect. Failed model calls are retried and never shown, and
- * neither is the model's thinking. A waiting message is shown the same as one taken in.
+ * thread is asking the owner to connect. Failed model calls are retried and never shown. Thinking
+ * is shown only when the provider gave its words. A waiting message is shown the same as one taken
+ * in.
  */
 export const project = (
   events: ReadonlyArray<PlainEvent>,
@@ -173,6 +191,13 @@ export const project = (
           break;
         }
         event.data.content.forEach((part, index) => {
+          if (part.type === "thinking" && part.thinking.trim() !== "") {
+            items.push({
+              kind: "thought",
+              key: `thought-${event.id}-${index}`,
+              ...thoughtOf(part.thinking),
+            });
+          }
           if (part.type === "text" && part.text.trim() !== "") {
             items.push({ kind: "said", key: `said-${event.id}-${index}`, text: part.text });
           }

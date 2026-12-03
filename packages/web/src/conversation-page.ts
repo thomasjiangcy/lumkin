@@ -784,6 +784,24 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
         .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
     case "said":
       return h.div.key(item.key).class("said").children(Said(h, item.text));
+    // Opens like a tool line. Under a heading alone, there's nothing more to show.
+    case "thought": {
+      const more = item.text !== "";
+      const isOpen = more && open.includes(item.key);
+
+      return h.div
+        .key(item.key)
+        .class("tool", "thought", more && "done", isOpen && "open")
+        .children(
+          h.button
+            .class("tool-head")
+            .attrs({ type: "button", "aria-expanded": String(isOpen) })
+            .disabled(!more)
+            .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
+            .children(h.span.class("label").children(item.heading ?? "Thought"), Chevron(h)),
+          isOpen && h.div.class("thought-text").children(Said(h, item.text)),
+        );
+    }
     case "tool": {
       const done = item.state === "done";
       const stopped = item.state === "stopped";

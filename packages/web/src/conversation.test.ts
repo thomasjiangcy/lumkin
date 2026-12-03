@@ -71,6 +71,7 @@ describe("project", () => {
       items: [
         { kind: "day", key: `day-${midnight}`, day: midnight },
         { kind: "you", key: "you-1", text: "What's in my notes?", time: morning },
+        { kind: "thought", key: "thought-2-0", heading: null, text: "Let me look." },
         {
           kind: "tool",
           key: "tool-call-1",
@@ -83,6 +84,37 @@ describe("project", () => {
       ],
       working: false,
     });
+  });
+
+  it("takes a thought's heading from its first line, and leaves out thoughts with no words", () => {
+    const events = [
+      input(1, "Any concerts?"),
+      responded([
+        {
+          type: "thinking",
+          thinking: "**Searching for concert listings**\n\nI'll look up this week.",
+        },
+        { type: "thinking", thinking: "## Picking venues\nOnly nearby ones." },
+        { type: "thinking", thinking: "  " },
+        ...text("Here's what's on."),
+      ]),
+      finished("done"),
+    ];
+
+    expect(project(events, [], zone).items.filter((item) => item.kind === "thought")).toEqual([
+      {
+        kind: "thought",
+        key: expect.stringMatching(/-0$/),
+        heading: "Searching for concert listings",
+        text: "I'll look up this week.",
+      },
+      {
+        kind: "thought",
+        key: expect.stringMatching(/-1$/),
+        heading: "Picking venues",
+        text: "Only nearby ones.",
+      },
+    ]);
   });
 
   it("shows a waiting message as taken in, under the same key, and that Lumkin is working", () => {

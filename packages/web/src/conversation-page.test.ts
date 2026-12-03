@@ -117,6 +117,56 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
   }),
 );
 
+it.live(
+  "shows a thought under its heading, opens it to its words, and can't open one with none",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ConversationPage, props);
+      const thinking = (thinking: string) => ({ type: "thinking" as const, thinking });
+      const searching = HtmlLocator.role("button", { name: "Searching for concert listings" });
+      const words = Locator.text("I'll look up this week.");
+
+      scene
+        .loaded("thread", {
+          ...thread,
+          events: [
+            { ...asked, id: 1, threadId: 1, createdAt: props.now },
+            {
+              type: "model-responded" as const,
+              data: {
+                api: "a",
+                provider: "p",
+                model: "m",
+                content: [
+                  thinking("**Searching for concert listings**\n\nI'll look up this week."),
+                  thinking("**Picking venues**"),
+                  thinking(""),
+                  { type: "text" as const, text: "Here's what's on." },
+                ],
+                usage,
+                stopReason: "stop" as const,
+              },
+              id: 2,
+              threadId: 1,
+              createdAt: props.now,
+            },
+          ],
+        })
+        .expectMount(FollowLatest({ room: null }))
+        .expect(words)
+        .toBeAbsent()
+        .expect(HtmlLocator.role("button", { name: "Picking venues" }))
+        .toBeDisabled()
+        .expect(HtmlLocator.role("button", { name: "Thought" }))
+        .toBeAbsent()
+        .click(searching)
+        .expect(searching)
+        .toHaveAttributes({ "aria-expanded": "true" })
+        .expect(words)
+        .toHaveCount(1);
+    }),
+);
+
 const box = HtmlLocator.role("textbox", { name: "Write to Lumkin" });
 const send = HtmlLocator.role("button", { name: "Send" });
 const empty = {

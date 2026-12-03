@@ -220,6 +220,41 @@ const searched = [
   finished("done", asked + 34_100),
 ];
 
+// Thought before searching and again before answering, from the Claude plan's summaries.
+const thinking = (thinking: string): Part => ({ type: "thinking", thinking });
+const thought = [
+  ...history,
+  input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
+  responded(
+    [
+      thinking(
+        "**Searching for concert listings**\n\nThe owner wants this weekend's concerts at Kyoto Concert Hall. The hall's own site lists them, so I'll search for its schedule rather than a ticketing site.",
+      ),
+      call("call-search", searching),
+    ],
+    asked + 1500,
+  ),
+  started("call-search", searching, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    createdAt: asked + 4000,
+  } satisfies Unnumbered,
+  responded(
+    [
+      thinking(
+        "**Picking out the weekend**\n\nThe schedule has Saturday's symphony in the main hall and Sunday's recital in Ensemble Hall Murata. Friday's event is a rehearsal, so I'll leave it out.",
+      ),
+      thinking("**Checking times**"),
+      ...text(
+        `On Saturday the Kyoto Symphony plays Sibelius at 2pm in the main hall. Sunday has a chamber recital in Ensemble Hall Murata at 3pm. Both are listed on ${concerts}'s site.`,
+      ),
+    ],
+    asked + 8000,
+  ),
+  finished("done", asked + 8100),
+];
+
 // Not now, and the model answered without searching.
 const declinedSearch = [
   ...askingToSearch,
@@ -680,6 +715,12 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     layer: showing(working),
   },
   offline: { props, layer: showing(history, false) },
+  thought: { props, layer: showing(thought) },
+  "thought-open": {
+    props,
+    model: model({ open: [`thought-${history.length + 2}-0`] }),
+    layer: showing(thought),
+  },
   "tool-open": { props, model: model({ open: ["tool-call-3-0"] }), layer: showing(history) },
   writing: {
     props,
