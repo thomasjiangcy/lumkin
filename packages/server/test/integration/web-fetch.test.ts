@@ -4,7 +4,7 @@ import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { publicWeb, webFetch } from "#tools/web-fetch.ts";
+import { makeWebFetch, webFetch } from "#tools/web-fetch.ts";
 
 const page = `<!doctype html><html><head><title>Plans</title>
 <style>.plan{color:red}</style><script>window.bundle = "code";</script></head><body>
@@ -55,15 +55,18 @@ const startServer = Effect.acquireRelease(
 
 const context = { threadId: 1, callId: "call_0" };
 
+// This machine is out of reach for the real tool, so the test server is reached without its guard.
+const reachingAnything = makeWebFetch(NodeHttpClient.layerNodeHttp);
+
 const fetched = (url: string) =>
-  webFetch
+  reachingAnything
     .run({ url }, context)
     .pipe(
       Effect.map((content) => content.map((part) => ("text" in part ? part.text : "")).join("")),
     );
 
-const failure = (url: string) =>
-  Effect.map(Effect.flip(webFetch.run({ url }, context)), ({ message }) => message);
+const failure = (url: string, tool = reachingAnything) =>
+  Effect.map(Effect.flip(tool.run({ url }, context)), ({ message }) => message);
 
 it.live("turns a page into Markdown, following redirects and making links absolute", () =>
   Effect.gen(function* () {
@@ -97,7 +100,7 @@ it.live("turns a page into Markdown, following redirects and making links absolu
     expect(yield* failure("file:///etc/passwd")).toBe(
       "file:///etc/passwd isn't an http or https URL.",
     );
-  }).pipe(Effect.scoped, Effect.provide(NodeHttpClient.layerNodeHttp)),
+  }).pipe(Effect.scoped),
 );
 
 it.live("won't reach this machine or the local network", () =>
@@ -105,7 +108,9 @@ it.live("won't reach this machine or the local network", () =>
     const port = yield* startServer;
 
     for (const host of ["127.0.0.1", "localhost", "[::1]", "10.0.0.1", "169.254.169.254"]) {
-      expect(yield* failure(`http://${host}:${port}/docs/plans`)).toMatch(/is not allowed/);
+      expect(yield* failure(`http://${host}:${port}/docs/plans`, webFetch)).toMatch(
+        /is not allowed/,
+      );
     }
-  }).pipe(Effect.scoped, Effect.provide(publicWeb)),
+  }).pipe(Effect.scoped),
 );
