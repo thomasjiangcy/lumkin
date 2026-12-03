@@ -10,7 +10,7 @@ import { ChatGptSignIn } from "#connections/chatgpt.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ParallelKept } from "#connections/parallel.ts";
 import { ConnectedModels } from "#model/models.ts";
-import { layer as search } from "#search/search.ts";
+import { layer as search } from "#search/connected.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 

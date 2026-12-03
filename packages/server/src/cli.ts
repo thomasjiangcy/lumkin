@@ -20,7 +20,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ParallelKept } from "#connections/parallel.ts";
 import { ConnectedModels } from "#model/models.ts";
-import { ConnectedSearch } from "#search/search.ts";
+import { ConnectedSearch } from "#search/connected.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
