@@ -5,9 +5,6 @@ import { Ask, Capability } from "@lumkin/api";
 
 export type Capability = typeof Capability.Type;
 
-/** How each is named to the model. */
-export const capabilityWords: Record<Capability, string> = { search: "web search" };
-
 const Answered = Schema.Struct({
   toolCallId: Schema.String,
   capability: Capability,

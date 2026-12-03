@@ -1,6 +1,7 @@
 import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { declinedResult } from "@lumkin/api";
 import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import {
@@ -11,7 +12,7 @@ import {
   releaseClaim,
   renewClaim,
 } from "./claims.ts";
-import { capabilityWords, takeAnswered } from "./asks.ts";
+import { takeAnswered } from "./asks.ts";
 import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
@@ -103,7 +104,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
             type: "tool-finished",
             data: {
               toolCallId,
-              content: text(`The owner chose not to connect ${capabilityWords[capability]}.`),
+              content: text(declinedResult(capability)),
               isError: true,
             },
           });

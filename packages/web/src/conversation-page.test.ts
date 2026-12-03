@@ -5,6 +5,8 @@ import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
+import { declinedResult } from "@lumkin/api";
+
 import {
   ConversationPage,
   ConversationPageMessage,
@@ -944,6 +946,24 @@ const searched = {
   ],
 };
 
+const skipped = {
+  ...searched,
+  events: [
+    ...waitingToSearch.events,
+    {
+      type: "tool-finished" as const,
+      data: {
+        toolCallId: "call-search",
+        content: [{ type: "text" as const, text: declinedResult("search") }],
+        isError: true,
+      },
+      id: 4,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
 const searchKeyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connectSearch = HtmlLocator.role("button", { name: "Connect" });
 const notNow = HtmlLocator.role("button", { name: "Not now" });
@@ -967,7 +987,7 @@ it.live(
         .type(searchKeyBox, "pk-wrong")
         .click(connectSearch)
         .expectExact(ConnectSearch.make({ key: "pk-wrong" }))
-        .resolve(ConnectSearch, ConversationPageMessage.FailedSearchKey({ refused: true }))
+        .resolve(ConnectSearch, ConversationPageMessage.FailedSearchKey({ failure: "refused" }))
         .expect(HtmlLocator.role("alert"))
         .toHaveText(
           "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
@@ -999,15 +1019,19 @@ it.live("goes on without searching when the owner says not now", () =>
       .expectMount(FollowLatest({ room: null }))
       .click(notNow)
       .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
+      .expect(HtmlLocator.role("button", { name: "Skipping…" }))
+      .toBeDisabled()
       .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: false }))
       .expect(HtmlLocator.role("alert"))
-      .toHaveText("That didn't reach Lumkin. Check your connection, and try again.")
+      .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
       .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
       .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: true }))
-      .loaded("thread", { ...waitingToSearch, asks: [] })
+      .loaded("thread", skipped)
       .expect(searchKeyBox)
       .toBeAbsent()
+      .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
+      .toHaveCount(1)
       .expect(searchConnected)
       .toBeAbsent();
   }),

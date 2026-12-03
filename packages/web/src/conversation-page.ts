@@ -4,7 +4,7 @@ import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "eff
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Ask, ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
+import { Ask, capabilityWords, ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import {
@@ -157,7 +157,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   UpdatedSearchKey: { text: Schema.String },
   RequestedConnectSearch: { key: Schema.String, toolCallId: Schema.String },
   ConnectedSearch: {},
-  FailedSearchKey: { refused: Schema.Boolean },
+  FailedSearchKey: { failure: Schema.Literals(["refused", "unavailable", "failed"]) },
   RequestedDecline: { toolCallIds: Schema.Array(Schema.String) },
   FinishedDecline: { declined: Schema.Boolean },
 });
@@ -300,7 +300,14 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("conversatio
           Effect.match({
             onSuccess: () => ConversationPageMessage.ConnectedSearch(),
             onFailure: (error) =>
-              ConversationPageMessage.FailedSearchKey({ refused: error._tag === "BadRequest" }),
+              ConversationPageMessage.FailedSearchKey({
+                failure:
+                  error._tag === "BadRequest"
+                    ? "refused"
+                    : error._tag === "ServiceUnavailable"
+                      ? "unavailable"
+                      : "failed",
+              }),
           }),
         );
     }),
@@ -780,13 +787,14 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
     case "tool": {
       const done = item.state === "done";
       const stopped = item.state === "stopped";
+      const skipped = item.state === "skipped";
       const isOpen = done && open.includes(item.key);
 
       return h.div
         .key(item.key)
         .class(
           "tool",
-          done ? "done" : !stopped && item.state !== "waiting" && "running",
+          done ? "done" : (item.state === "asked" || item.state === "running") && "running",
           isOpen && "open",
         )
         .children(
@@ -802,6 +810,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
                   Words(h, item.words, done),
                   item.failed && h.span.class("flag").children(" · failed"),
                   stopped && h.span.class("aside").children(" · stopped"),
+                  skipped && h.span.class("aside").children(" · skipped"),
                 ),
               Chevron(h),
             ),
@@ -950,17 +959,19 @@ const Connected = (h: H) =>
     .class("ask-actions")
     .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
 
-const capabilityWords: Readonly<Record<typeof Ask.Type.capability, string>> = {
-  search: "web search",
-};
-
 /** The key typed into the card that asks for web search, and how connecting it went. */
 const SearchKey = Schema.Struct({
   key: Schema.String,
   connecting: Schema.Boolean,
-  failure: Schema.NullOr(Schema.Literals(["refused", "failed"])),
+  failure: Schema.NullOr(Schema.Literals(["refused", "unavailable", "failed"])),
 });
 type SearchKey = typeof SearchKey.Type;
+
+const failureWords: Readonly<Record<NonNullable<SearchKey["failure"]>, string>> = {
+  refused: "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
+  unavailable: "Parallel didn't answer. Try again in a moment.",
+  failed: "That didn't go through. Check your connection, and try again.",
+};
 
 /**
  * Under the search that needs it, asks for a Parallel key, saying what Parallel costs. Not now goes
@@ -1011,14 +1022,7 @@ const SearchAsk = (
         .disabled(busy)
         .on("input", ({ value }) => ConversationPageMessage.UpdatedSearchKey({ text: value })),
       failure !== null &&
-        h.p
-          .class("ask-flag")
-          .attr("role", "alert")
-          .children(
-            failure === "refused"
-              ? "Parallel didn't accept that key. Copy it again from Parallel, and paste it here."
-              : "That didn't go through. Check your connection, and try again.",
-          ),
+        h.p.class("ask-flag").attr("role", "alert").children(failureWords[failure]),
       h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
       h.div.class("ask-actions").children(
         h.button
@@ -1026,7 +1030,7 @@ const SearchAsk = (
           .attr("type", "button")
           .disabled(busy)
           .on("click", ConversationPageMessage.RequestedDecline({ toolCallIds: ask.toolCallIds }))
-          .children("Not now"),
+          .children(declining ? "Skipping…" : "Not now"),
         h.button
           .class("button", "primary")
           .attr("type", "submit")
@@ -1842,23 +1846,23 @@ export const ConversationPage = Html.component({
           }).run(ConnectSearch.make({ key: searchKey.key }));
     },
     ConnectedSearch: ($) => $.evolve({ searchKey: { key: "", connecting: false, failure: null } }),
-    FailedSearchKey: ($, { refused }) =>
+    FailedSearchKey: ($, { failure }) =>
       $.evolve({
-        searchKey: (searchKey) => ({
-          ...searchKey,
-          connecting: false,
-          failure: refused ? "refused" : "failed",
-        }),
+        searchKey: (searchKey) => ({ ...searchKey, connecting: false, failure }),
         connected: null,
       }),
     RequestedDecline: ($, { toolCallIds }) =>
       $.model.declining
         ? $.model
-        : $.evolve({ declining: true, notice: null }).run(DeclineAsks.make({ toolCallIds })),
+        : $.evolve({
+            declining: true,
+            searchKey: (searchKey) => ({ ...searchKey, failure: null }),
+          }).run(DeclineAsks.make({ toolCallIds })),
+    // A failure is said in the card, where Not now was pressed.
     FinishedDecline: ($, { declined }) =>
       $.evolve({
         declining: false,
-        notice: declined ? null : "That didn't reach Lumkin. Check your connection, and try again.",
+        searchKey: (searchKey) => ({ ...searchKey, failure: declined ? null : "failed" }),
       }),
   },
   view: (

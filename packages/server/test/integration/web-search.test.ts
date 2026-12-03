@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Layer, Predicate, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { declinedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
@@ -214,7 +215,7 @@ it.live("asks the owner to connect search, and searches once they do", () =>
   ),
 );
 
-const declined = [{ type: "text", text: "The owner chose not to connect web search." }];
+const declined = [{ type: "text", text: declinedResult("search") }];
 
 it.live("goes on without searching when the owner says not now", () =>
   serving(

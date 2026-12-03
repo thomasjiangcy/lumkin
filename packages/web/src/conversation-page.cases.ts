@@ -1,6 +1,7 @@
 import { Case } from "@effect/ui/testing";
 import { Stream, type Schema } from "effect";
 
+import { declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ConversationPage, ReadMain } from "./conversation-page.ts";
 
@@ -219,6 +220,58 @@ const searched = [
   finished("done", asked + 34_100),
 ];
 
+// Not now, and the model answered without searching.
+const declinedSearch = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      "I can't look that up without web search. Kyoto Concert Hall's own site lists the weekend's concerts, under Schedule.",
+    ),
+    asked + 23_000,
+  ),
+  finished("done", asked + 23_100),
+];
+
+// A new message while the card was open, which counts as Not now.
+const messagedWhileAsking = [
+  ...askingToSearch,
+  input(100, "Actually, never mind. What's left to pack?", asked + 15_000),
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 15_100,
+  } satisfies Unnumbered,
+  responded(
+    text("Nothing is in the notes about packing yet. Want me to start a list?"),
+    asked + 18_000,
+  ),
+  finished("done", asked + 18_100),
+];
+
+// Stopped while the card was open.
+const stoppedWhileAsking = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(stoppedResult), isError: true },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  finished("stopped", asked + 20_000),
+];
+
 const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
@@ -424,11 +477,34 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "refused" }) }),
     layer: showing(askingToSearch, true, true, searchAsks),
   },
+  "search-ask-unavailable": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "unavailable" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
   "search-ask-failed": {
     props,
     model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "failed" }) }),
     layer: showing(askingToSearch, true, true, searchAsks),
   },
+  "search-ask-typed": {
+    props,
+    model: model({ searchKey: searchKey({ key: "pk_live_8f2c" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-declining": {
+    props,
+    model: model({ declining: true }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-ask-decline-failed": {
+    props,
+    model: model({ searchKey: searchKey({ failure: "failed" }) }),
+    layer: showing(askingToSearch, true, true, searchAsks),
+  },
+  "search-declined": { props, layer: showing(declinedSearch) },
+  "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
+  "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
   // Connected from the card: it's a line now, and the search ran.
   "search-connected": {
     props,

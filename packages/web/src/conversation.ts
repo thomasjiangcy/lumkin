@@ -1,6 +1,11 @@
 import { DateTime, Predicate } from "effect";
 
-import type { Ask as AskSchema, Waiting as WaitingMessage } from "@lumkin/api";
+import {
+  type Ask as AskSchema,
+  Capability,
+  declinedResult,
+  type Waiting as WaitingMessage,
+} from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
@@ -31,8 +36,8 @@ export type Item =
       readonly key: string;
       readonly words: ToolWords;
       // Asked for, then running, then done or stopped partway. Only a done tool has output. One
-      // waiting needs the owner to connect something first.
-      readonly state: "asked" | "running" | "waiting" | "done" | "stopped";
+      // waiting needs the owner to connect something first, and is skipped if they don't.
+      readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
       readonly output: string;
       readonly failed: boolean;
     }
@@ -192,9 +197,16 @@ export const project = (
         updateTool(event.data.toolCallId, (tool) => {
           const output = textOf(event.data.content);
 
-          return event.data.isError && output === stoppedResult
-            ? { ...tool, state: "stopped" }
-            : { ...tool, state: "done", output, failed: event.data.isError };
+          if (event.data.isError && output === stoppedResult) {
+            return { ...tool, state: "stopped" };
+          }
+          if (
+            event.data.isError &&
+            Capability.literals.some((capability) => output === declinedResult(capability))
+          ) {
+            return { ...tool, state: "skipped" };
+          }
+          return { ...tool, state: "done", output, failed: event.data.isError };
         });
         break;
       case "turn-finished":
