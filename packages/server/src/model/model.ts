@@ -57,6 +57,8 @@ export const openAi = (options: {
   readonly apiUrl?: string;
   /** Changes each request, such as to sign it. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
+  /** Left out, the model reasons as OpenAI sees fit and says nothing of it. */
+  readonly reasoning?: (typeof OpenAiLanguageModel.Config.Service)["reasoning"];
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
@@ -66,7 +68,10 @@ export const openAi = (options: {
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
     // OpenAI keeps responses on its side unless told not to.
-    OpenAiLanguageModel.layer({ model: options.model, config: { store: false } }),
+    OpenAiLanguageModel.layer({
+      model: options.model,
+      config: { store: false, reasoning: options.reasoning },
+    }),
   ).pipe(
     Layer.provide(
       OpenAiClient.layer({
@@ -118,6 +123,8 @@ export const chatGpt = (options: {
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
+      // Not on an API key, where OpenAI turns down every request if the organization isn't verified.
+      reasoning: { summary: "auto" },
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
           // Lumkin's own fault, not the request's.
