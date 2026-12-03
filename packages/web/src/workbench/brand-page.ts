@@ -2,7 +2,7 @@ import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
-import { Flame, smallFlame } from "./flame.ts";
+import { Flame, smallFlame } from "../flame.ts";
 
 const BrandPageMessage = UiSchema.TaggedEnum({});
 

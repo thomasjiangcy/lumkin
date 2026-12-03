@@ -11,4 +11,3 @@
 @import "./base.css" layer(base);
 @import "./passkey-page.css" layer(pages);
 @import "./conversation-page.css" layer(pages);
-@import "./brand-page.css" layer(pages);

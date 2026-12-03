@@ -1,0 +1,6 @@
+/*
+ * The workbench's stylesheet: the app's, then the pages parked here, which are never shipped. A page
+ * that ships moves out of this folder and its stylesheet into the app's.
+ */
+@import "../styles.css";
+@import "./brand-page.css" layer(pages);
