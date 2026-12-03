@@ -964,6 +964,20 @@ const skipped = {
   ],
 };
 
+const answered = {
+  ...searched,
+  events: [
+    ...searched.events,
+    {
+      type: "turn-finished" as const,
+      data: { reason: "done" as const },
+      id: 5,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+
 const searchKeyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connectSearch = HtmlLocator.role("button", { name: "Connect" });
 const notNow = HtmlLocator.role("button", { name: "Not now" });
@@ -1006,7 +1020,13 @@ it.live(
         .expect(
           HtmlLocator.role("button", { name: "Searched the web for Kyoto concerts this weekend" }),
         )
-        .toHaveCount(1);
+        .toHaveCount(1)
+        .loaded("thread", answered)
+        // The turn is over, so the button sends again.
+        .expect(stop)
+        .toBeAbsent()
+        .expect(send)
+        .toBeDisabled();
     }),
 );
 
