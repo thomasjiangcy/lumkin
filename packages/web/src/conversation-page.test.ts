@@ -18,6 +18,7 @@ import {
   ConnectSearch,
   DeclineAsks,
   FinishSignIn,
+  Counting,
   FollowLatest,
   latest,
   SendMessage,
@@ -104,6 +105,7 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
     scene
       .loaded("thread", thread)
       .expectMount(FollowLatest({ room: null }))
+      .expectMount(Counting())
       .expect(output)
       .toBeAbsent()
       .click(tool)
@@ -201,6 +203,7 @@ it.live(
           ],
         })
         .expectMount(FollowLatest({ room: null }))
+        .expectMount(Counting())
         .expect(words)
         .toBeAbsent()
         .expect(HtmlLocator.role("button", { name: "Picking venues" }))
@@ -305,6 +308,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .toHaveCount(1)
       // The thread may have it before the server's answer is back.
       .loaded("thread", sent)
+      .expectMount(Counting())
       .expect(said)
       .toHaveCount(1)
       .resolve(
@@ -357,6 +361,13 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
     scene
       .loaded("thread", thread)
       .expectMount(FollowLatest({ room: null }))
+      .expectMount(Counting())
+      .expect(Locator.text("Thinking"))
+      .toHaveCount(1)
+      // Once it's slow, it says for how long.
+      .mounted(Counting, 5)
+      .expect(Locator.text("Thinking · 5s"))
+      .toHaveCount(1)
       .expect(send)
       .toBeAbsent()
       // Something written is sent, never stopped.
@@ -1111,6 +1122,7 @@ it.live(
         .expectExact(ConnectSearch.make({ key: "pk-right" }))
         .resolve(ConnectSearch, ConversationPageMessage.ConnectedSearch())
         .loaded("thread", searched)
+        .expectMount(Counting())
         .expect(searchConnected)
         .toHaveCount(1)
         .expect(searchKeyBox)
@@ -1146,6 +1158,7 @@ it.live("goes on without searching when the owner says not now", () =>
       .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
       .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: true }))
       .loaded("thread", skipped)
+      .expectMount(Counting())
       .expect(searchKeyBox)
       .toBeAbsent()
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))

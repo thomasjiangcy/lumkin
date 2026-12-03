@@ -12,7 +12,7 @@
     height: 100dvh;
   }
 
-  /* The name, and Lumkin's light, which breathes while it works. */
+  /* The name, and Lumkin's flame, which sways while it works. */
   .top {
     flex: none;
     display: flex;
@@ -22,7 +22,7 @@
     padding-inline: max(1.5rem, env(safe-area-inset-left)) max(1.5rem, env(safe-area-inset-right));
   }
 
-  /* Shown while the page can't reach Lumkin, beside the light, which dims. */
+  /* Shown while the page can't reach Lumkin, beside the flame, which dims. */
   .status {
     color: var(--ink-2);
     font-size: 0.8125rem;
@@ -38,31 +38,30 @@
     }
   }
 
+  /* The flame stands on the baseline and rises a little past the tall letters, as a centred flame doesn't. */
   .mark {
     display: inline-flex;
-    align-items: center;
-    gap: 0.5625rem;
+    align-items: baseline;
+    gap: 0.5rem;
     font-size: 0.9375rem;
     font-weight: 500;
     letter-spacing: -0.01em;
+
+    .flame {
+      width: 1em;
+      height: 1em;
+      translate: 0 0.08em;
+      transition: opacity 300ms var(--ease);
+    }
   }
 
-  .light {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--warm);
-    transition: opacity 300ms var(--ease);
-  }
-
-  :scope.offline .mark .light {
+  :scope.offline .mark .flame {
     opacity: 0.3;
-    animation: none;
-  }
 
-  :scope.working .mark .light,
-  .pending .light {
-    animation: breathe 2.2s ease-in-out infinite;
+    &,
+    & path {
+      animation: none;
+    }
   }
 
   /* Its height is what a message sent here gets as room below it (`cqh`). */
@@ -751,11 +750,23 @@
     height: 1.125rem;
   }
 
+  /* The flame's weight is in its round body, so it drops below the word until their middles meet. */
   .pending {
     display: flex;
-    align-items: center;
+    align-items: baseline;
+    gap: 0.5rem;
     height: 1.75rem;
     margin-top: 1rem;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    animation: rise 300ms var(--ease) both;
+
+    .flame {
+      width: 1.5rem;
+      height: 1.5rem;
+      translate: 0 0.29rem;
+    }
   }
 
   .stopped {
@@ -979,18 +990,6 @@
 }
 
 /* Keyframe names aren't scoped. Each is this page's own, which the brand board shows too. */
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.78);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-}
-
 @keyframes wait {
   0%,
   100% {

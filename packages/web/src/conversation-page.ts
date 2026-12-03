@@ -17,6 +17,7 @@ import {
   type ToolWords,
   type Why,
 } from "./conversation.ts";
+import { Flame, smallFlame } from "./flame.ts";
 import { logos } from "./logos.ts";
 
 const Thread = Schema.Struct({
@@ -119,6 +120,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledConversation: { atLatest: Schema.Boolean },
+  Waited: { key: Schema.String, seconds: Schema.Int },
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
@@ -561,6 +563,11 @@ const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
  * comes of it, and stays put while that arrives. Whatever arrives rises in. It reports whether
  * the latest is in view, for the button that jumps there.
  */
+/** The seconds since the line it's on appeared. */
+export const Counting = Mount.makeStream("Counting", {}, () =>
+  Stream.fromSchedule(Schedule.spaced("1 second")).pipe(Stream.map((count) => count + 1)),
+);
+
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
   // The key of the exchange that has room below it, once there is one.
@@ -773,6 +780,26 @@ const Said = (h: H, text: string) => {
   return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document);
 };
 
+const lasted = (seconds: number) =>
+  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+/** Lumkin's flame while it waits on the model, and once that's slow, for how long. */
+const Thinking = (
+  h: H,
+  key: string,
+  waited: { readonly key: string; readonly seconds: number } | null,
+) => {
+  const seconds = waited?.key === key ? waited.seconds : 0;
+
+  return h.div
+    .key(key)
+    .class("pending")
+    .onMount(
+      Counting().pipe(Mount.map((seconds) => ConversationPageMessage.Waited({ key, seconds }))),
+    )
+    .children(Flame(h), h.span.children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`));
+};
+
 const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
   switch (item.kind) {
     case "day":
@@ -844,14 +871,10 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
         .class("connected-line")
         .attr("role", "status")
         .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
-    // Drawn by the page, which holds what's typed into it.
+    // Drawn by the page, which holds what's typed into it, and how long Lumkin has been thinking.
     case "ask":
-      return null;
     case "pending":
-      return h.div
-        .key(item.key)
-        .class("pending")
-        .children(h.span.class("light").attrs({ role: "img", "aria-label": "Lumkin is working" }));
+      return null;
     case "failed":
       return h.p
         .key(item.key)
@@ -1586,6 +1609,8 @@ export const ConversationPage = Html.component({
     ),
     // Whether the latest is in view.
     atLatest: Schema.Boolean,
+    // How long Lumkin has been thinking, on the line that says so.
+    waited: Schema.NullOr(Schema.Struct({ key: Schema.String, seconds: Schema.Int })),
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
     // The provider picked for the model, once the owner has picked one.
@@ -1652,6 +1677,7 @@ export const ConversationPage = Html.component({
     sent: [],
     count: 0,
     atLatest: true,
+    waited: null,
     stopping: false,
     provider: null,
     signingIn: null,
@@ -1697,6 +1723,7 @@ export const ConversationPage = Html.component({
         notice: "That didn't send. Check your connection, and try again.",
       }),
     ScrolledConversation: ($, { atLatest }) => $.evolve({ atLatest }),
+    Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
     ClickedJumpToLatest: ($) =>
       $.run(
         HtmlCommand.scrollIntoView(latest, () => Component.noop, {
@@ -1894,6 +1921,7 @@ export const ConversationPage = Html.component({
       notice,
       sent,
       atLatest,
+      waited,
       provider,
       signingIn,
       claude,
@@ -1944,9 +1972,7 @@ export const ConversationPage = Html.component({
       )
       .children(
         h.header.class("top").children(
-          h.span
-            .class("mark")
-            .children(h.span.class("light").attr("aria-hidden", "true"), "lumkin"),
+          h.span.class("mark").children(Flame(h, smallFlame), "lumkin"),
           h.span
             .class("status")
             .attr("role", "status")
@@ -1990,7 +2016,9 @@ export const ConversationPage = Html.component({
                     group.items.map((item) =>
                       item.kind === "ask"
                         ? SearchAsk(h, item, searchKey, declining)
-                        : Line(h, item, clock, open),
+                        : item.kind === "pending"
+                          ? Thinking(h, item.key, waited)
+                          : Line(h, item, clock, open),
                     ),
                     group === last && modelCard,
                   ),
