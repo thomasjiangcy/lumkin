@@ -16,21 +16,19 @@
     "@effect/ai-openai": "4.1.7",
     "@effect/platform-node": "4.1.7",
     "@effect/sql-sqlite-node": "4.1.7",
-    "@joplin/turndown-plugin-gfm": "1.0.71",
     "@lumkin/api": "workspace:*",
-    "@mixmark-io/domino": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@sentry/effect": "11.17.0",
     "@simplewebauthn/server": "14.1.0",
+    "defuddle": "0.19.13",
     "effect": "4.1.7",
+    "linkedom": "0.18.15",
     "node-pty": "1.2.0-beta.18",
-    "request-filtering-agent": "3.3.1",
-    "turndown": "7.2.5"
+    "request-filtering-agent": "3.3.1"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",
     "@stdy/cli": "0.22.2",
-    "@types/turndown": "5.0.6",
     "emulate": "0.15.0",
     "playwright-core": "1.65.1",
     "vitest": "5.1.1"

@@ -6,25 +6,26 @@ import { Effect } from "effect";
 
 import { makeWebFetch, webFetch } from "#tools/web-fetch.ts";
 
-const page = `<!doctype html><html><head><title>Plans</title>
+const page = `<!doctype html><html><head><title>Plans · Example Docs</title>
+<meta property="og:site_name" content="Example Docs">
 <style>.plan{color:red}</style><script>window.bundle = "code";</script></head><body>
-<nav><a href="../index">All docs</a></nav>
+<header><nav><a href="../index">All docs</a> <a href="../pricing">Pricing</a> <a href="../login">Sign in</a></nav></header>
+<aside class="sidebar"><ul><li><a href="intro">Introduction</a></li><li><a href="setup">Setup</a></li></ul></aside>
+<main><article>
 <h1>Plans</h1>
+<p>Every plan comes with the same tools, and you can change plans whenever you like. Paid plans add more room for files, and a longer history of what was said.</p>
 <p>Read the <a href="next">next page</a> or <a href="https://example.com/x">elsewhere</a>.</p>
-<img src="data:image/png;base64,AAAA" alt="Logo"><img src="/chart.png" alt="Chart">
+<img src="/chart.png" alt="Chart">
 <table><thead><tr><th>Plan</th><th>Price</th></tr></thead>
-<tbody><tr><td>Free</td><td>$0</td></tr></tbody></table>
-<template><p>Template</p></template><svg><text>Drawing</text></svg>
+<tbody><tr><td>Free</td><td>$0</td></tr><tr><td>Plus</td><td>$8</td></tr></tbody></table>
+</article></main>
+<footer><p>© 2026 Example</p><a href="/privacy">Privacy</a></footer>
 </body></html>`;
 
 const routes: Record<string, (response: ServerResponse) => void> = {
   "/old": (response) => response.writeHead(302, { location: "/docs/plans" }).end(),
   "/docs/plans": (response) =>
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page),
-  "/complex": (response) =>
-    response
-      .writeHead(200, { "content-type": "text/html" })
-      .end("<table><tr><td><style>.plan{color:red}</style><ul><li>One</li></ul></td></tr></table>"),
   "/notes.txt": (response) =>
     response.writeHead(200, { "content-type": "text/plain" }).end("Just text.\n"),
   "/photo.png": (response) =>
@@ -68,39 +69,38 @@ const fetched = (url: string) =>
 const failure = (url: string, tool = reachingAnything) =>
   Effect.map(Effect.flip(tool.run({ url }, context)), ({ message }) => message);
 
-it.live("turns a page into Markdown, following redirects and making links absolute", () =>
-  Effect.gen(function* () {
-    const port = yield* startServer;
-    const base = `http://127.0.0.1:${port}`;
+it.live(
+  "turns a page's main content into Markdown, following redirects and making links absolute",
+  () =>
+    Effect.gen(function* () {
+      const port = yield* startServer;
+      const base = `http://127.0.0.1:${port}`;
 
-    expect(yield* fetched(`${base}/old`)).toBe(
-      [
-        "Plans",
-        "",
-        `[All docs](${base}/index)`,
-        "",
-        "# Plans",
-        "",
-        `Read the [next page](${base}/docs/next) or [elsewhere](https://example.com/x).`,
-        "",
-        `Logo![Chart](${base}/chart.png)`,
-        "",
-        "| Plan | Price |",
-        "| --- | --- |",
-        "| Free | $0  |",
-      ].join("\n"),
-    );
-    // A table holding a list can't be Markdown, so it stays HTML, without its styles.
-    const complex = yield* fetched(`${base}/complex`);
-    expect(complex).toContain("<li>One</li>");
-    expect(complex).not.toContain("color");
-    expect(yield* fetched(`${base}/notes.txt`)).toBe("Just text.\n");
-    expect(yield* failure(`${base}/photo.png`)).toBe(`${base}/photo.png is image/png, not text.`);
-    expect(yield* failure(`${base}/gone`)).toBe(`${base}/gone answered with status 404.`);
-    expect(yield* failure("file:///etc/passwd")).toBe(
-      "file:///etc/passwd isn't an http or https URL.",
-    );
-  }).pipe(Effect.scoped),
+      expect(yield* fetched(`${base}/old`)).toBe(
+        [
+          "# Plans",
+          "",
+          "Example Docs",
+          "",
+          "Every plan comes with the same tools, and you can change plans whenever you like. Paid plans add more room for files, and a longer history of what was said.",
+          "",
+          `Read the [next page](${base}/docs/next) or [elsewhere](https://example.com/x).`,
+          "",
+          `![Chart](${base}/chart.png)`,
+          "",
+          "| Plan | Price |",
+          "| --- | --- |",
+          "| Free | $0 |",
+          "| Plus | $8 |",
+        ].join("\n"),
+      );
+      expect(yield* fetched(`${base}/notes.txt`)).toBe("Just text.\n");
+      expect(yield* failure(`${base}/photo.png`)).toBe(`${base}/photo.png is image/png, not text.`);
+      expect(yield* failure(`${base}/gone`)).toBe(`${base}/gone answered with status 404.`);
+      expect(yield* failure("file:///etc/passwd")).toBe(
+        "file:///etc/passwd isn't an http or https URL.",
+      );
+    }).pipe(Effect.scoped),
 );
 
 it.live("won't reach this machine or the local network", () =>
