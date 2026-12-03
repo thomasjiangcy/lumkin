@@ -26,6 +26,11 @@
   --warm: light-dark(#e58f6e, #f3dba0);
   --danger: light-dark(#a4452f, #f2a99a);
 
+  /* The flame's own colours, used by the logo and nothing else. */
+  --flame: light-dark(#d9714d, #e58f6e);
+  --flame-heart: light-dark(#f3c27a, #f3dba0);
+  --flame-eye: light-dark(#3b2a25, #2e211d);
+
   /*
    * What makes a control look slightly raised: a light line along its top, a dark line under it, and
    * a small shadow. The last two are for controls filled with the accent colour.
