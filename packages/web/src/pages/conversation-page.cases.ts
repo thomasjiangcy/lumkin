@@ -3,7 +3,8 @@ import { Stream, type Schema } from "effect";
 
 import { declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
-import { ConversationPage, ReadMain } from "./conversation-page.ts";
+import { ReadMain } from "#queries/read-main.ts";
+import { ConversationPage } from "./conversation-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server numbers it.
