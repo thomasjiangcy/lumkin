@@ -1,6 +1,7 @@
-import { Effect, Stream } from "effect";
+import { Effect, Option, Stream } from "effect";
 
 import type { File } from "@lumkin/api/content.ts";
+import { Environments } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
@@ -32,6 +33,65 @@ export const shownAs = ({ mediaType, size }: Attached) =>
         ? "page"
         : "named";
 
+/**
+ * Where a file is copied in the thread's workspace, by its hash and name, so the same file is
+ * always in the same place and the prompt can say where without looking.
+ */
+export const workspacePath = ({
+  hash,
+  name,
+}: {
+  readonly hash: string;
+  readonly name?: string;
+}) => {
+  const safe = Array.from(name ?? "", (character) =>
+    character < " " || character === "/" || character === "\\" ? "_" : character,
+  ).join("");
+
+  return `attachments/${hash.slice(0, 8)}/${safe === "" || safe === "." || safe === ".." ? "file" : safe}`;
+};
+
+const filesIn = (events: ReadonlyArray<Event>) =>
+  new Map(
+    events.flatMap((event) =>
+      event.type === "input"
+        ? event.data.content.flatMap((part) => (part.type === "file" ? [[part.hash, part]] : []))
+        : [],
+    ),
+  );
+
+/**
+ * Copies the files in `events` into the thread's workspace, if it has one, for its tools to use. A
+ * file that can't be copied is left out.
+ */
+export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
+  threadId: number,
+  events: ReadonlyArray<Event>,
+) {
+  const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
+  const files = filesIn(events);
+
+  if (Option.isNone(environment) || files.size === 0) {
+    return;
+  }
+
+  const store = yield* FileStore;
+
+  yield* Effect.forEach(
+    files.values(),
+    (file) =>
+      environment.value.writeFile(workspacePath(file), store.get(file.hash)).pipe(
+        Effect.catchTag("FileError", (error) =>
+          Effect.logWarning("Couldn't copy an attached file to the workspace", {
+            hash: file.hash,
+            error,
+          }),
+        ),
+      ),
+    { concurrency: 4, discard: true },
+  );
+});
+
 const join = (chunks: ReadonlyArray<Uint8Array>) => {
   const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
   let at = 0;
@@ -50,13 +110,7 @@ const join = (chunks: ReadonlyArray<Uint8Array>) => {
  */
 export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: ReadonlyArray<Event>) {
   const store = yield* FileStore;
-  const files = new Map(
-    events.flatMap((event) =>
-      event.type === "input"
-        ? event.data.content.flatMap((part) => (part.type === "file" ? [[part.hash, part]] : []))
-        : [],
-    ),
-  );
+  const files = filesIn(events);
   const loaded = new Map<string, Uint8Array | Page>();
 
   yield* Effect.forEach(

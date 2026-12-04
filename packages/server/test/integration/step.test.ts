@@ -27,6 +27,7 @@ import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
+import { none } from "#environment/environments.ts";
 import { toListeners } from "#updates.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
@@ -35,6 +36,7 @@ const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files)),
   toListeners,
   Summaries,
+  none,
 );
 
 const say = (text: string) =>

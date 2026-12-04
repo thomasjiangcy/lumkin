@@ -2,6 +2,7 @@ import { Cause, Clock, DateTime, Duration, Effect, Result, Schema } from "effect
 import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
+import { readFile } from "#tools/read-file.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, runCalls } from "./calls.ts";
@@ -102,6 +103,7 @@ const call = Effect.fnUntraced(function* (
   const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(events, request.instructions, {
       files: yield* loadFiles(inPrompt(events).kept),
+      workspace: request.workspace,
     }),
     toolkit: toToolkit(request.tools),
     // Lumkin runs the calls itself, after recording them.
@@ -180,7 +182,11 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     return (yield* runCalls(claim, waiting, tools)) ? "waiting" : "continue";
   }
 
-  const request: Request = { instructions, tools };
+  const request: Request = {
+    instructions,
+    tools,
+    workspace: tools.some(({ name }) => name === readFile.name),
+  };
   // Compacting again in the same step wouldn't make the prompt any shorter.
   let compacted = yield* compact(claim, yield* readEvents(claim.threadId), request);
 
