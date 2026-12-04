@@ -678,6 +678,25 @@ export const Counting = Mount.makeStream("Counting", {}, () =>
   Stream.fromSchedule(Schedule.spaced("1 second")).pipe(Stream.map((count) => count + 1)),
 );
 
+/** Files pasted into the message box. A paste of only text goes into the box as usual. */
+export const PastedFiles = Mount.makeStream("PastedFiles", {}, (box: HTMLElement) =>
+  Stream.callback<ReadonlyArray<File>>(
+    Effect.fnUntraced(function* (queue) {
+      const pasted = (event: ClipboardEvent) => {
+        const files = [...(event.clipboardData?.files ?? [])];
+
+        if (files.length > 0) {
+          event.preventDefault();
+          Queue.offerUnsafe(queue, files);
+        }
+      };
+
+      box.addEventListener("paste", pasted);
+      yield* Effect.addFinalizer(() => Effect.sync(() => box.removeEventListener("paste", pasted)));
+    }),
+  ),
+);
+
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
   // The key of the exchange that has room below it, once there is one.
@@ -1824,6 +1843,11 @@ const Composer = (
                 autocomplete: "off",
               })
               .value(draft)
+              .onMount(
+                PastedFiles().pipe(
+                  Mount.map((files) => ConversationPageMessage.PickedFiles({ files })),
+                ),
+              )
               .on("input", ({ value }) => ConversationPageMessage.UpdatedDraft({ text: value }))
               .on(
                 "keydown",
@@ -2024,7 +2048,7 @@ export const ConversationPage = Html.component({
                   ...file,
                   hash,
                   progress: null,
-                  preview: file.preview === null ? null : `/files/${hash}`,
+                  preview: pictures.has(file.mediaType) ? `/files/${hash}` : null,
                 }
               : file,
           ),
@@ -2386,7 +2410,6 @@ export const ConversationPage = Html.component({
               ),
             ),
         ),
-        dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
         Composer(
           h,
           draft,
@@ -2397,6 +2420,7 @@ export const ConversationPage = Html.component({
           working && draft.trim() === "" && attached.length === 0,
           offline,
         ),
+        dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
       );
   },
 });
