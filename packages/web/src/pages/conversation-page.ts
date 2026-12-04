@@ -25,7 +25,9 @@ import {
   type ToolWords,
   type Why,
 } from "#domain/conversation.ts";
+import { SearchAsk } from "#conversation/components/search-ask.ts";
 import { Flame } from "#components/flame.ts";
+import { External } from "#components/icons.ts";
 import { logos } from "#components/logos.ts";
 import { ReadMain } from "#queries/read-main.ts";
 
@@ -110,12 +112,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
-  UpdatedSearchKey: { text: Schema.String },
-  RequestedConnectSearch: { key: Schema.String, toolCallId: Schema.String },
-  ConnectedSearch: {},
-  FailedSearchKey: { failure: Schema.Literals(["refused", "unavailable", "failed"]) },
-  RequestedDecline: { toolCallIds: Schema.Array(Schema.String) },
-  FinishedDecline: { declined: Schema.Boolean },
+  ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -313,57 +310,6 @@ export class ConnectKey extends Command.Service<ConnectKey>()("conversation/Conn
 }
 
 /** Connects web search with a Parallel key, which the server tries first. Searches waiting on it go on. */
-export class ConnectSearch extends Command.Service<ConnectSearch>()("conversation/ConnectSearch", {
-  args: { key: Schema.String },
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return ({ key }) =>
-        lumkin.connections.connectParallel({ payload: { key: Redacted.make(key.trim()) } }).pipe(
-          Effect.match({
-            onSuccess: () => ConversationPageMessage.ConnectedSearch(),
-            onFailure: (error) =>
-              ConversationPageMessage.FailedSearchKey({
-                failure:
-                  error._tag === "BadRequest"
-                    ? "refused"
-                    : error._tag === "ServiceUnavailable"
-                      ? "unavailable"
-                      : "failed",
-              }),
-          }),
-        );
-    }),
-  );
-}
-
-/** Goes on without what the calls asked for. One answered already counts. */
-export class DeclineAsks extends Command.Service<DeclineAsks>()("conversation/DeclineAsks", {
-  args: { toolCallIds: Schema.Array(Schema.String) },
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return ({ toolCallIds }) =>
-        Effect.forEach(toolCallIds, (toolCallId) =>
-          lumkin.threads
-            .decline({ params: { id: "main", toolCallId } })
-            .pipe(Effect.catchTag("NotFound", () => Effect.void)),
-        ).pipe(
-          Effect.match({
-            onSuccess: () => ConversationPageMessage.FinishedDecline({ declined: true }),
-            onFailure: () => ConversationPageMessage.FinishedDecline({ declined: false }),
-          }),
-        );
-    }),
-  );
-}
-
 /** What the page hears of the Claude Code on Lumkin's machine, or of its download. */
 const heardOf = (status: typeof ClaudeStatus.Type) => {
   switch (status._tag) {
@@ -1053,87 +999,6 @@ const Connected = (h: H) =>
     .class("ask-actions")
     .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
 
-/** The key typed into the card that asks for web search, and how connecting it went. */
-const SearchKey = Schema.Struct({
-  key: Schema.String,
-  connecting: Schema.Boolean,
-  failure: Schema.NullOr(Schema.Literals(["refused", "unavailable", "failed"])),
-});
-type SearchKey = typeof SearchKey.Type;
-
-const failureWords: Readonly<Record<NonNullable<SearchKey["failure"]>, string>> = {
-  refused: "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
-  unavailable: "Parallel didn't answer. Try again in a moment.",
-  failed: "That didn't go through. Check your connection, and try again.",
-};
-
-/**
- * Under the search that needs it, asks for a Parallel key, saying what Parallel costs. Not now goes
- * on without searching. What's typed goes to the server, never to the model.
- */
-const SearchAsk = (
-  h: H,
-  ask: Extract<Item, { kind: "ask" }>,
-  { key, connecting, failure }: SearchKey,
-  declining: boolean,
-) => {
-  const title = `${ask.key}-title`;
-  const placeholder = "Paste your Parallel API key";
-  const busy = connecting || declining;
-
-  return h.form
-    .key(ask.key)
-    .class("ask", "paper", failure === "refused" && "rejected")
-    .attrs({ "aria-labelledby": title })
-    .on(
-      "submit",
-      ConversationPageMessage.RequestedConnectSearch({
-        key: ask.key,
-        toolCallId: ask.toolCallIds[0] ?? "",
-      }),
-    )
-    .children(
-      h.p.class("ask-title").attr("id", title).children("Connect web search to look this up"),
-      h.p
-        .class("ask-facts")
-        .children(
-          "Lumkin searches with Parallel. Free to start, no card needed. Later, adding a card keeps about 5,000 searches a month free.",
-        ),
-      h.a
-        .class("button", "ask-open")
-        .attrs({ href: "https://platform.parallel.ai", target: "_blank", rel: "noreferrer" })
-        .children("Get a key from Parallel", External(h)),
-      h.input
-        .class("ask-key")
-        .attrs({
-          type: "password",
-          placeholder,
-          "aria-label": placeholder,
-          autocomplete: "off",
-          spellcheck: "false",
-        })
-        .value(key)
-        .disabled(busy)
-        .on("input", ({ value }) => ConversationPageMessage.UpdatedSearchKey({ text: value })),
-      failure !== null &&
-        h.p.class("ask-flag").attr("role", "alert").children(failureWords[failure]),
-      h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
-      h.div.class("ask-actions").children(
-        h.button
-          .class("button", "quiet")
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", ConversationPageMessage.RequestedDecline({ toolCallIds: ask.toolCallIds }))
-          .children(declining ? "Skipping…" : "Not now"),
-        h.button
-          .class("button", "primary")
-          .attr("type", "submit")
-          .disabled(busy || key.trim() === "")
-          .children(connecting ? "Connecting…" : "Connect"),
-      ),
-    );
-};
-
 /** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
 type Claude = {
   readonly state:
@@ -1535,20 +1400,6 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
 };
 
 /** An arrow out of the box, for a link that opens in a new tab. */
-const External = (h: H) =>
-  h.svg
-    .class("external")
-    .attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M6 4h6v6M12 4l-7.5 7.5",
-        stroke: "currentColor",
-        "stroke-width": "1.5",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      }),
-    );
-
 const Arrow = (h: H, d: string) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
@@ -1862,9 +1713,6 @@ export const ConversationPage = Html.component({
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     // Asked to connect the model again after a turn failed, though it's still connected.
     reconnecting: Schema.Boolean,
-    searchKey: SearchKey,
-    // Said Not now, and not yet heard back.
-    declining: Schema.Boolean,
     // The ask last answered by connecting it here, said where it was. Only on the page.
     connected: Schema.NullOr(
       Schema.Struct({
@@ -1897,8 +1745,6 @@ export const ConversationPage = Html.component({
     keying: null,
     welcome: null,
     reconnecting: false,
-    searchKey: { key: "", connecting: false, failure: null },
-    declining: false,
     connected: null,
   }),
   update: {
@@ -2180,37 +2026,9 @@ export const ConversationPage = Html.component({
             claude: null,
             keying: null,
           }),
-    UpdatedSearchKey: ($, { text }) =>
-      $.evolve({ searchKey: (searchKey) => ({ ...searchKey, key: text, failure: null }) }),
-    RequestedConnectSearch: ($, { key, toolCallId }) => {
-      const searchKey = $.model.searchKey;
-
-      return searchKey.connecting || searchKey.key.trim() === ""
-        ? $.model
-        : $.evolve({
-            searchKey: { ...searchKey, connecting: true, failure: null },
-            connected: { key, toolCallId, capability: "search" },
-          }).run(ConnectSearch.make({ key: searchKey.key }));
-    },
-    ConnectedSearch: ($) => $.evolve({ searchKey: { key: "", connecting: false, failure: null } }),
-    FailedSearchKey: ($, { failure }) =>
-      $.evolve({
-        searchKey: (searchKey) => ({ ...searchKey, connecting: false, failure }),
-        connected: null,
-      }),
-    RequestedDecline: ($, { toolCallIds }) =>
-      $.model.declining
-        ? $.model
-        : $.evolve({
-            declining: true,
-            searchKey: (searchKey) => ({ ...searchKey, failure: null }),
-          }).run(DeclineAsks.make({ toolCallIds })),
-    // A failure is said in the card, where Not now was pressed.
-    FinishedDecline: ($, { declined }) =>
-      $.evolve({
-        declining: false,
-        searchKey: (searchKey) => ({ ...searchKey, failure: declined ? null : "failed" }),
-      }),
+    // Said where the ask was, until the thread catches up.
+    ConnectedSearch: ($, { key, toolCallId }) =>
+      $.evolve({ connected: { key, toolCallId, capability: "search" } }),
   },
   view: (
     h,
@@ -2229,8 +2047,6 @@ export const ConversationPage = Html.component({
       keying,
       welcome,
       reconnecting,
-      searchKey,
-      declining,
       connected,
     },
   ) => {
@@ -2314,7 +2130,17 @@ export const ConversationPage = Html.component({
                   .children(
                     group.items.map((item) =>
                       item.kind === "ask"
-                        ? SearchAsk(h, item, searchKey, declining)
+                        ? SearchAsk(h, {
+                            key: item.key,
+                            props: { id: item.key, toolCallIds: item.toolCallIds },
+                            onEmit: {
+                              Connected: () =>
+                                ConversationPageMessage.ConnectedSearch({
+                                  key: item.key,
+                                  toolCallId: item.toolCallIds[0] ?? "",
+                                }),
+                            },
+                          })
                         : item.kind === "pending"
                           ? Thinking(h, item.key, waited)
                           : Line(h, item, clock, open),

@@ -1,5 +1,6 @@
 import { Case } from "@effect/ui/testing";
-import { Stream, type Schema } from "effect";
+import { Layer, Stream, type Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 import { declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
@@ -416,14 +417,18 @@ const showing = (
   model = true,
   asks: ReadonlyArray<{ toolCallId: string; capability: "search" }> = [],
 ) =>
-  ReadMain.toLayer(() =>
-    Stream.make({
-      events: log(events),
-      waiting: [],
-      asks,
-      connections: { model: { connected: model }, search: { connected: false } },
-      connected,
-    }),
+  Layer.merge(
+    ReadMain.toLayer(() =>
+      Stream.make({
+        events: log(events),
+        waiting: [],
+        asks,
+        connections: { model: { connected: model }, search: { connected: false } },
+        connected,
+      }),
+    ),
+    // For the cards' own commands, which no case runs.
+    FetchHttpClient.layer,
   );
 
 type Model = typeof ConversationPage.model.Type;
@@ -445,16 +450,7 @@ const model = (changes: Partial<Model>): Model => ({
   keying: null,
   welcome: null,
   reconnecting: false,
-  searchKey: { key: "", connecting: false, failure: null },
-  declining: false,
   connected: null,
-  ...changes,
-});
-
-const searchKey = (changes: Partial<Model["searchKey"]>): Model["searchKey"] => ({
-  key: "",
-  connecting: false,
-  failure: null,
   ...changes,
 });
 
@@ -617,41 +613,6 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   stopped: { props, layer: showing(stopped) },
   // A search that needs web search connected first, with its card under it.
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
-  "search-ask-connecting": {
-    props,
-    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", connecting: true }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-refused": {
-    props,
-    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "refused" }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-unavailable": {
-    props,
-    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "unavailable" }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-failed": {
-    props,
-    model: model({ searchKey: searchKey({ key: "pk_live_8f2c", failure: "failed" }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-typed": {
-    props,
-    model: model({ searchKey: searchKey({ key: "pk_live_8f2c" }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-declining": {
-    props,
-    model: model({ declining: true }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
-  "search-ask-decline-failed": {
-    props,
-    model: model({ searchKey: searchKey({ failure: "failed" }) }),
-    layer: showing(askingToSearch, true, true, searchAsks),
-  },
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
   "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
