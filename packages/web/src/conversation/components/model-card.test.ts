@@ -6,7 +6,6 @@ import { Effect } from "effect";
 import {
   CardLeaves,
   CheckClaude,
-  ClaudeSignIn,
   ConnectKey,
   FinishSignIn,
   ModelCardEvents,
@@ -17,6 +16,7 @@ import {
   UseClaude,
   WaitForClaudeDownload,
 } from "./model-card.ts";
+import { ClaudeSignIn } from "./claude-plan.ts";
 
 const providers = { start: "providers" as const, welcome: null };
 const claude = { start: "claude" as const, welcome: null };
