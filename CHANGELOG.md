@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0 (2026-12-04)
+
+### Added
+
+- Fetch only a page's main content, with Defuddle ([#81](https://github.com/thomasjiangcy/lumkin/pull/81))
+- Show the model's thinking in the conversation ([#82](https://github.com/thomasjiangcy/lumkin/pull/82))
+- Ask the ChatGPT plan's model for summaries of its thinking ([#83](https://github.com/thomasjiangcy/lumkin/pull/83))
+- Open a tool's line to read it in full ([#84](https://github.com/thomasjiangcy/lumkin/pull/84))
+- A brand board, and the flame as Lumkin's mark ([#85](https://github.com/thomasjiangcy/lumkin/pull/85))
+- Put the flame in the app ([#86](https://github.com/thomasjiangcy/lumkin/pull/86))
+- Drop the top bar, and greet with the flame ([#87](https://github.com/thomasjiangcy/lumkin/pull/87))
+- Let the model see the files a message has ([#88](https://github.com/thomasjiangcy/lumkin/pull/88))
+- Attach files to a message from the page ([#89](https://github.com/thomasjiangcy/lumkin/pull/89))
+- Attach files pasted into the message box ([#90](https://github.com/thomasjiangcy/lumkin/pull/90))
+- Copy a message's files into the thread's workspace ([#91](https://github.com/thomasjiangcy/lumkin/pull/91))
+
+### Fixed
+
+- Show Send again once a turn ends after connecting search ([#80](https://github.com/thomasjiangcy/lumkin/pull/80))
+
 ## 0.6.0 (2026-12-03)
 
 ### Added
