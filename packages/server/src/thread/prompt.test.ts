@@ -276,3 +276,45 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
     }),
   );
 });
+
+it("tells the model where each file's copy is, when it can read them in a workspace", () => {
+  const picture = new Uint8Array([1, 2, 3]);
+  const file = (hash: string, mediaType: string, name: string) =>
+    ({ type: "file", hash, mediaType, size: 3, name }) as const;
+  const events = log([
+    {
+      type: "input",
+      data: {
+        queueId: 1,
+        receivedAt: 0,
+        content: [
+          file("9f86d081884c", "image/png", "cat.png"),
+          file("60303ae22b99", "text/csv", "data.csv"),
+          file("fd61a03af4f7", "application/zip", "photos.zip"),
+        ],
+      },
+    },
+  ]);
+  const files: Loaded = new Map<string, Uint8Array | Page>([
+    ["9f86d081884c", picture],
+    ["60303ae22b99", { lines: ["a,b", "1,2"], next: 3 }],
+  ]);
+
+  expect(buildPrompt(events, "Be brief.", { files, workspace: true }).content[1]).toEqual(
+    Prompt.makeMessage("user", {
+      content: [
+        Prompt.makePart("text", {
+          text: 'The file "cat.png" (image/png, 3 bytes), at attachments/9f86d081/cat.png:',
+        }),
+        Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
+        // As read_file gives a page, so the model reads on from there.
+        Prompt.makePart("text", {
+          text: 'The file "data.csv" (text/csv, 3 bytes), at attachments/60303ae2/data.csv:\na,b\n1,2\n[Lines 1–2 shown. More from offset 3.]',
+        }),
+        Prompt.makePart("text", {
+          text: 'The file "photos.zip" (application/zip, 3 bytes) is at attachments/fd61a03a/photos.zip.',
+        }),
+      ],
+    }),
+  );
+});

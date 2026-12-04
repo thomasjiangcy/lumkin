@@ -4,7 +4,8 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { FileStore } from "#files/store.ts";
 import { layer } from "#files/local.ts";
-import { loadFiles } from "#thread/attachments.ts";
+import { localIn, none } from "#environment/environments.ts";
+import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
 
 const Local = Effect.gen(function* () {
@@ -22,7 +23,9 @@ const put = (bytes: Uint8Array) =>
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
-const sent = (files: ReadonlyArray<{ hash: string; mediaType: string; size: number }>): Event => ({
+const sent = (
+  files: ReadonlyArray<{ hash: string; mediaType: string; size: number; name?: string }>,
+): Event => ({
   id: 1,
   threadId: 1,
   createdAt: 0,
@@ -62,4 +65,34 @@ it.live("loads pictures whole and a page of text, and only names the rest", () =
     expect(loaded.get(long.hash)).toMatchObject({ next: 1001 });
     expect([...loaded.keys()].toSorted()).toEqual([long.hash, notes.hash, picture.hash].toSorted());
   }).pipe(Effect.provide(Local)),
+);
+
+it.live("copies the files a message has into the thread's workspace, under their hash", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const workspace = yield* fs.makeTempDirectoryScoped();
+    const notes = yield* put(encode("# Trip\nBook seats."));
+    const sneaky = yield* put(encode("not outside"));
+    const unnamed = yield* put(encode("no name"));
+    const files = [
+      { ...notes, mediaType: "text/markdown", name: "notes.md" },
+      { ...sneaky, mediaType: "text/plain", name: "../../escape.txt" },
+      { ...unnamed, mediaType: "text/plain" },
+    ];
+
+    yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
+
+    expect(files.map(workspacePath)).toEqual([
+      `attachments/${notes.hash.slice(0, 8)}/notes.md`,
+      `attachments/${sneaky.hash.slice(0, 8)}/.._.._escape.txt`,
+      `attachments/${unnamed.hash.slice(0, 8)}/file`,
+    ]);
+    expect(
+      yield* Effect.forEach(files, (file) =>
+        fs.readFileString(`${workspace}/${workspacePath(file)}`),
+      ),
+    ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
+    // Without a workspace, there's nowhere to copy them, and nothing goes wrong.
+    yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(none));
+  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer])),
 );

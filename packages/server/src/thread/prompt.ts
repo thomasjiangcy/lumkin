@@ -3,7 +3,7 @@ import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 import type { Content, File } from "@lumkin/api/content.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { formatPage } from "#tools/pages.ts";
-import type { Loaded } from "./attachments.ts";
+import { type Loaded, workspacePath } from "./attachments.ts";
 import type { Event } from "./events.ts";
 
 type ToolCall = { readonly id: string; readonly name: string };
@@ -14,13 +14,21 @@ const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
 
 const describeFile = (file: typeof File.Type) => `${nameOf(file)} can't be shown yet.`;
 
-/** A file as the model is given it, under its name: itself, a page of its text, or the name alone. */
-const fileParts = (file: typeof File.Type, files: Loaded): Array<Prompt.UserMessagePartEncoded> => {
+/**
+ * A file as the model is given it, under its name: itself, a page of its text, or the name alone.
+ * With a `workspace`, it's also told where the file's copy is, to read on or work with.
+ */
+const fileParts = (
+  file: typeof File.Type,
+  files: Loaded,
+  workspace: boolean,
+): Array<Prompt.UserMessagePartEncoded> => {
   const loaded = files.get(file.hash);
+  const head = workspace ? `${nameOf(file)}, at ${workspacePath(file)}:` : `${nameOf(file)}:`;
 
   if (loaded instanceof Uint8Array) {
     return [
-      { type: "text", text: `${nameOf(file)}:` },
+      { type: "text", text: head },
       {
         type: "file",
         mediaType: file.mediaType,
@@ -32,14 +40,19 @@ const fileParts = (file: typeof File.Type, files: Loaded): Array<Prompt.UserMess
 
   if (loaded !== undefined) {
     const shown =
-      loaded.next === undefined
+      loaded.next === undefined || workspace
         ? formatPage(loaded)
         : `${loaded.lines.join("\n")}\n[Lines 1–${loaded.next - 1} shown. The rest can't be shown yet.]`;
 
-    return [{ type: "text", text: `${nameOf(file)}:\n${shown}` }];
+    return [{ type: "text", text: `${head}\n${shown}` }];
   }
 
-  return [{ type: "text", text: describeFile(file) }];
+  return [
+    {
+      type: "text",
+      text: workspace ? `${nameOf(file)} is at ${workspacePath(file)}.` : describeFile(file),
+    },
+  ];
 };
 
 /** Where a turn was stopped. Without it, the model would take what it was doing as still to do. */
@@ -85,7 +98,11 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
 export const buildPrompt = (
   events: ReadonlyArray<Event>,
   instructions: string,
-  { ask, files = new Map() }: { readonly ask?: string; readonly files?: Loaded } = {},
+  {
+    ask,
+    files = new Map(),
+    workspace = false,
+  }: { readonly ask?: string; readonly files?: Loaded; readonly workspace?: boolean } = {},
 ): Prompt.Prompt => {
   const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
   let calls: ReadonlyArray<ToolCall> = [];
@@ -146,7 +163,7 @@ export const buildPrompt = (
         answerCalls();
         addUser(
           event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
-            part.type === "text" ? [part] : fileParts(part, files),
+            part.type === "text" ? [part] : fileParts(part, files, workspace),
           ),
         );
         break;

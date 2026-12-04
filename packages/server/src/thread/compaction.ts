@@ -146,6 +146,8 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
 export interface Request {
   readonly instructions: string;
   readonly tools: ReadonlyArray<RegisteredTool>;
+  /** The thread has a workspace with its files copied in, and the model can read them there. */
+  readonly workspace: boolean;
 }
 
 // How much of the latest to keep as it was.
@@ -175,6 +177,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
     prompt: buildPrompt(covered, request.instructions, {
       ask: after === undefined ? firstAsk : updateAsk,
       files: yield* loadFiles(inPrompt(covered).kept),
+      workspace: request.workspace,
     }),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",

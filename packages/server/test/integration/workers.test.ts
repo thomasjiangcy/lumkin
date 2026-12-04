@@ -111,6 +111,53 @@ it.live("answers a message sent through the API", () =>
   }).pipe(Effect.scoped),
 );
 
+it.live("copies a message's files into the workspace, where the model reads on in them", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([]);
+    const rows = Array.from({ length: 1500 }, (_, row) => `${row}`).join("\n");
+
+    yield* Effect.gen(function* () {
+      const { hash } = yield* HttpClientRequest.post("/files").pipe(
+        HttpClientRequest.bodyText(rows, "text/csv"),
+        HttpClient.execute,
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ hash: Schema.String }))),
+      );
+      const path = `attachments/${hash.slice(0, 8)}/rows.csv`;
+
+      yield* setRules(url, [
+        {
+          id: "read on",
+          match: { hasToolResult: false },
+          reply: [{ type: "tool_call", name: "read_file", arguments: { path, offset: 1001 } }],
+        },
+        answer,
+      ]);
+      yield* HttpClientRequest.post("/threads/main/messages").pipe(
+        HttpClientRequest.bodyJsonUnsafe({
+          content: [{ type: "file", hash, name: "rows.csv" }],
+        }),
+        HttpClient.execute,
+      );
+      const events = yield* finishedTurn;
+
+      expect(yield* fs.readFileString(`${directory}/${path}`)).toBe(rows);
+      // The first page came with the message, and where the rest is.
+      expect((yield* calls(url))[0].messages.at(-1).parts.at(-1).text).toMatch(
+        new RegExp(
+          `^The file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]$`,
+        ),
+      );
+      expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
+        content: [{ type: "text", text: expect.stringMatching(/^1000\n1001\n[^]*\n1499$/) }],
+        isError: false,
+      });
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.live("runs commands in the environment, when there is one", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

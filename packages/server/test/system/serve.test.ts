@@ -227,7 +227,10 @@ it.live(
         role: "user",
         parts: [
           { type: "text", text: "Here are my notes." },
-          { type: "text", text: 'The file "notes.txt" (text/plain, 11 bytes):\nBook seats.' },
+          {
+            type: "text",
+            text: 'The file "notes.txt" (text/plain, 11 bytes), at attachments/67f316b9/notes.txt:\nBook seats.',
+          },
         ],
       });
       // It stops without waiting for the page to stop listening.
