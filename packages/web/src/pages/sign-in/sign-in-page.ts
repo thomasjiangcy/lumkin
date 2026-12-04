@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { AuthenticationResponse } from "@lumkin/api/login.ts";
 
-import { OpenConversation } from "./open-conversation.ts";
+import { OpenConversation } from "#pages/open-conversation.ts";
 
 const Outcome = Schema.Literals(["done", "refused", "cancelled"]);
 

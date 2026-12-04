@@ -4,7 +4,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { SignInPage, SignInPageMessage, UsePasskey } from "./sign-in-page.ts";
-import { OpenConversation } from "./open-conversation.ts";
+import { OpenConversation } from "#pages/open-conversation.ts";
 
 const signIn = HtmlLocator.role("button", { name: "Sign in" });
 const status = HtmlLocator.role("status");

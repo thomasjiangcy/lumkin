@@ -9,17 +9,17 @@ import {
   ConnectSearch,
   DeclineAsks,
   FinishSignIn,
-  ReadMain,
   RetryClaudeDownload,
   SendMessage,
   UploadFile,
   StartSignIn,
   StopTurn,
   UseClaude,
-} from "./conversation-page.ts";
-import { OpenConversation } from "./open-conversation.ts";
-import { CreatePasskey, SetupPage } from "./setup-page.ts";
-import { SignInPage, UsePasskey } from "./sign-in-page.ts";
+} from "#pages/conversation-page.ts";
+import { OpenConversation } from "#pages/open-conversation.ts";
+import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
+import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
+import { ReadMain } from "#queries/read-main.ts";
 
 const root = document.getElementById("root");
 

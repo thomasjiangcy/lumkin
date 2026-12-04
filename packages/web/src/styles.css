@@ -9,5 +9,5 @@
 @import "@wterm/dom/css" layer(terminal);
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
-@import "./passkey-page.css" layer(pages);
-@import "./conversation-page.css" layer(pages);
+@import "./pages/passkey-page.css" layer(pages);
+@import "./pages/conversation-page.css" layer(pages);

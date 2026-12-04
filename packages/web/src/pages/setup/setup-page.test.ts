@@ -4,7 +4,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { CreatePasskey, SetupPage, SetupPageMessage } from "./setup-page.ts";
-import { OpenConversation } from "./open-conversation.ts";
+import { OpenConversation } from "#pages/open-conversation.ts";
 
 const create = HtmlLocator.role("button", { name: "Create a passkey" });
 const status = HtmlLocator.role("status");
