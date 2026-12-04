@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 import { Layer, Stream, type Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { declinedResult } from "@lumkin/api";
+import { type Ask, declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ReadMain } from "#queries/read-main.ts";
 import { ConversationPage } from "./conversation-page.ts";
@@ -344,6 +344,104 @@ const stoppedWhileAsking = [
   finished("stopped", asked + 20_000),
 ];
 
+const toolDone = (id: string, output: string, at: number, isError = false): Unnumbered => ({
+  type: "tool-finished",
+  data: { toolCallId: id, content: text(output), isError },
+  createdAt: at,
+});
+
+const gmailTools: Tool = [
+  "mcp_tools",
+  { server: "gmail" },
+  "# gmail · you@gmail.com\n\n- search_threads: Searches your mail.\n- get_thread: Reads a thread.",
+];
+const gmailSearch: Tool = [
+  "mcp_call",
+  {
+    server: "gmail",
+    account: "you@gmail.com",
+    tool: "search_threads",
+    arguments: { query: "from:accountant newer_than:7d" },
+  },
+  "2 threads: Year-end paperwork (Mon), Invoice 2026-118 (Wed)",
+];
+
+// Gmail is asked for the first time, and waits for the owner to connect Google.
+const askingForGmail = [
+  ...history,
+  input(99, "Anything from my accountant this week?", asked),
+  responded([call("call-gmail", gmailTools)], asked + 1500),
+  started("call-gmail", gmailTools, asked + 1600),
+];
+const gmailAsks = [{ toolCallId: "call-gmail", capability: "google" as const, clientSaved: false }];
+
+// Connected from the card: the same call ran, then the search.
+const lookedInGmail = [
+  ...askingForGmail,
+  toolDone("call-gmail", gmailTools[2], asked + 90_000),
+  responded([call("call-gmail-search", gmailSearch)], asked + 92_000),
+  started("call-gmail-search", gmailSearch, asked + 92_100),
+  toolDone("call-gmail-search", gmailSearch[2], asked + 93_000),
+  responded(
+    text(
+      "Two emails from Mariko Sato this week: on Monday she asked for your year-end paperwork by 15 December, and on Wednesday she sent invoice 2026-118 for ¥55,000.",
+    ),
+    asked + 96_000,
+  ),
+  finished("done", asked + 96_100),
+];
+
+// Not now: the model answers without Gmail.
+const declinedGmail = [
+  ...askingForGmail,
+  toolDone("call-gmail", declinedResult("google"), asked + 20_000, true),
+  responded(
+    text("I can't look without Gmail connected. Ask me again whenever you'd like to set it up."),
+    asked + 22_000,
+  ),
+  finished("done", asked + 22_100),
+];
+
+const addAccount: Tool = ["connect_google", {}, "Connected you@work.com."];
+
+// The owner asks to add another account, and only signing in is left.
+const addingAccount = [
+  ...lookedInGmail,
+  input(100, "Add my work Google account too", asked + 120_000),
+  responded([call("call-add", addAccount)], asked + 121_500),
+  started("call-add", addAccount, asked + 121_600),
+];
+const addAsks = [{ toolCallId: "call-add", capability: "google" as const, clientSaved: true }];
+
+const addedAccount = [
+  ...addingAccount,
+  toolDone("call-add", addAccount[2], asked + 150_000),
+  responded(text("Done. I can look in both now: you@gmail.com and you@work.com."), asked + 152_000),
+  finished("done", asked + 152_100),
+];
+
+const calendarToday: Tool = [
+  "mcp_call",
+  { server: "calendar", account: "you@gmail.com", tool: "list_events", arguments: {} },
+  "",
+];
+
+// Google stopped letting Lumkin into an account, so it asks to sign in to it again.
+const signingInAgain = [
+  ...history,
+  input(99, "What's on my calendar today?", asked),
+  responded([call("call-calendar", calendarToday)], asked + 1500),
+  started("call-calendar", calendarToday, asked + 1600),
+];
+const againAsks = [
+  {
+    toolCallId: "call-calendar",
+    capability: "google" as const,
+    clientSaved: true,
+    account: "you@gmail.com",
+  },
+];
+
 // Pictures are served from src/workbench/files while `pnpm workbench` runs.
 const file = (hash: string, name: string, mediaType: string, size: number) => ({
   type: "file" as const,
@@ -415,7 +513,7 @@ const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
   model = true,
-  asks: ReadonlyArray<{ toolCallId: string; capability: "search" }> = [],
+  asks: ReadonlyArray<typeof Ask.Type> = [],
 ) =>
   Layer.merge(
     ReadMain.toLayer(() =>
@@ -749,4 +847,37 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     model: model({ draft: "Which of these", dropping: true }),
     layer: showing(history),
   },
+  // Gmail asked for the first time: Lumkin's client is made, then the account signs in.
+  "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
+  "google-ask-signing-in": {
+    props,
+    layer: showing(askingForGmail, true, true, [{ ...gmailAsks[0]!, clientSaved: true }]),
+  },
+  "google-connected": {
+    props,
+    model: model({
+      connected: {
+        key: "ask-call-gmail",
+        toolCallId: "call-gmail",
+        capability: "google",
+        account: "you@gmail.com",
+      },
+    }),
+    layer: showing(lookedInGmail),
+  },
+  "google-declined": { props, layer: showing(declinedGmail) },
+  "google-another-account": { props, layer: showing(addingAccount, true, true, addAsks) },
+  "google-another-account-connected": {
+    props,
+    model: model({
+      connected: {
+        key: "ask-call-add",
+        toolCallId: "call-add",
+        capability: "google",
+        account: "you@work.com",
+      },
+    }),
+    layer: showing(addedAccount),
+  },
+  "google-sign-in-again": { props, layer: showing(signingInAgain, true, true, againAsks) },
 });
