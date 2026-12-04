@@ -444,30 +444,9 @@ const model = (changes: Partial<Model>): Model => ({
   atLatest: true,
   waited: null,
   stopping: false,
-  provider: null,
-  signingIn: null,
-  claude: null,
-  keying: null,
   welcome: null,
-  reconnecting: false,
+  reconnecting: null,
   connected: null,
-  ...changes,
-});
-
-const link = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client";
-const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
-const keying = (changes: Partial<NonNullable<Model["keying"]>>): Model["keying"] => ({
-  key: "",
-  connecting: false,
-  failed: false,
-  ...changes,
-});
-
-const signingIn = (changes: Partial<NonNullable<Model["signingIn"]>>): Model["signingIn"] => ({
-  url: link,
-  answer: "",
-  finishing: false,
-  failed: false,
   ...changes,
 });
 
@@ -476,129 +455,6 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
   // Before a model is connected: the first card, and a message sent meanwhile waits.
   "needs-model": { props, layer: showing([], true, false) },
-  // Picked a provider: OpenAI's plan, or its key under it. Anthropic's key, straight away.
-  openai: { props, model: model({ provider: "openai" }), layer: showing([], true, false) },
-  "anthropic-key": {
-    props,
-    model: model({ provider: "anthropic", keying: keying({}) }),
-    layer: showing([], true, false),
-  },
-  "claude-checking": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "checking", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "claude-downloading-starting": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "downloading", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "claude-downloading": {
-    props,
-    model: model({
-      provider: "anthropic",
-      claude: {
-        state: "downloading",
-        plan: null,
-        download: { received: 58_000_000, total: 141_000_000 },
-      },
-    }),
-    layer: showing([], true, false),
-  },
-  "claude-download-failed": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "download-failed", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "claude-signed-out": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "signed-out", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "claude-signed-in": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "signed-in", plan: "Claude Max" } }),
-    layer: showing([], true, false),
-  },
-  "claude-no-sign-in": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "no-sign-in", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "claude-unavailable": {
-    props,
-    model: model({ provider: "anthropic", claude: { state: "unavailable", plan: null } }),
-    layer: showing([], true, false),
-  },
-  "anthropic-key-typed": {
-    props,
-    model: model({ provider: "anthropic", keying: keying({ key: "sk-ant-api03-Hd8" }) }),
-    layer: showing([], true, false),
-  },
-  "signing-in-link-coming": {
-    props,
-    model: model({ provider: "openai", signingIn: signingIn({ url: null }) }),
-    layer: showing([], true, false),
-  },
-  "signing-in": {
-    props,
-    model: model({ provider: "openai", signingIn: signingIn({}) }),
-    layer: showing([], true, false),
-  },
-  "signing-in-pasted": {
-    props: { ...props, enterSends: false },
-    model: model({ provider: "openai", signingIn: signingIn({ answer: pasted }) }),
-    layer: showing([], true, false),
-  },
-  "signing-in-finishing": {
-    props,
-    model: model({ provider: "openai", signingIn: signingIn({ answer: pasted, finishing: true }) }),
-    layer: showing([], true, false),
-  },
-  "signing-in-failed": {
-    props,
-    model: model({ provider: "openai", signingIn: signingIn({ url: link, failed: true }) }),
-    layer: showing([], true, false),
-  },
-  keying: {
-    props,
-    model: model({ provider: "openai", keying: keying({}) }),
-    layer: showing([], true, false),
-  },
-  "keying-typed": {
-    props,
-    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2" }) }),
-    layer: showing([], true, false),
-  },
-  "keying-connecting": {
-    props,
-    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", connecting: true }) }),
-    layer: showing([], true, false),
-  },
-  "keying-failed": {
-    props,
-    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
-    layer: showing([], true, false),
-  },
-  // Just connected: the card says so a moment, before it goes and the greeting comes.
-  "connected-plan": {
-    props,
-    model: model({
-      provider: "openai",
-      signingIn: signingIn({ answer: pasted, finishing: true }),
-      welcome: "connected",
-    }),
-    layer: showing([]),
-  },
-  "connected-key": {
-    props,
-    model: model({
-      provider: "anthropic",
-      keying: keying({ key: "sk-ant-api03-Hd8", connecting: true }),
-      welcome: "connected",
-    }),
-    layer: showing([]),
-  },
   conversation: { props, layer: showing(history) },
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
@@ -652,11 +508,7 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   },
   "failed-plan-signing-in-again": {
     props,
-    model: model({
-      reconnecting: true,
-      provider: "anthropic",
-      claude: { state: "signed-out", plan: null },
-    }),
+    model: model({ reconnecting: "claude" }),
     layer: showing(
       failedWith({
         message: "Claude Code here isn't signed in to the Claude plan any more.",
@@ -681,7 +533,7 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   },
   "failed-connecting-again": {
     props,
-    model: model({ reconnecting: true }),
+    model: model({ reconnecting: "providers" }),
     layer: showing(
       failedWith(
         {

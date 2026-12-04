@@ -10,24 +10,16 @@ import { declinedResult } from "@lumkin/api";
 import {
   ConversationPage,
   ConversationPageMessage,
-  CheckClaude,
-  RetryClaudeDownload,
-  WaitForClaudeDownload,
-  ClaudeSignIn,
-  ConnectKey,
-  FinishSignIn,
   Counting,
   FollowLatest,
   latest,
   PastedFiles,
   SendMessage,
-  StartSignIn,
   UploadFile,
   StopTurn,
-  UseClaude,
-  CardLeaves,
   WaitToWelcome,
 } from "./conversation-page.ts";
+import { ModelCard, ModelCardEvents } from "#conversation/components/model-card.ts";
 import { SearchAsk, SearchAskEvents } from "#conversation/components/search-ask.ts";
 
 const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
@@ -582,19 +574,9 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
   }),
 );
 
-const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
-const pickAnthropic = HtmlLocator.role("button", { name: "Anthropic Claude plan or API key" });
-const back = HtmlLocator.role("button", { name: "Back" });
-const signIn = HtmlLocator.role("button", { name: "Sign in" });
 const heading = HtmlLocator.role("heading");
-const connected = Locator.text("Connected");
-const openSignIn = HtmlLocator.role("link", { name: "Sign in to ChatGPT" });
-const pasted = HtmlLocator.role("textbox", { name: "http://127.0.0.1:1455/auth/callback?…" });
-const finish = HtmlLocator.role("button", { name: "Finish" });
-const link = (n: number) => `https://auth.openai.com/api/accounts/authorize?state=${n}`;
-const address = "http://127.0.0.1:1455/auth/callback?code=ac_1&state=1";
 
-it.live("signs in to ChatGPT with the address pasted back, with a new link if it fails", () =>
+it.live("welcomes the owner once the card says the model is connected, then lets the card go", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
@@ -605,43 +587,12 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
         connections: { model: { connected: false }, search: { connected: false } },
       })
       .expectMount(FollowLatest({ room: null }))
-      .click(pickOpenAi)
-      .click(signIn)
-      .expectExact(StartSignIn.make())
-      .expect(pasted)
-      .toBeDisabled()
-      .resolve(StartSignIn, ConversationPageMessage.GotSignInLink({ url: link(1) }))
-      .expect(openSignIn)
-      .toHaveAttributes({ href: link(1), target: "_blank" })
-      .expect(finish)
-      .toBeDisabled()
-      .type(pasted, address)
-      .click(finish)
-      .expectExact(FinishSignIn.make({ address }))
-      .expect(HtmlLocator.role("button", { name: "Signing in…" }))
-      .toBeDisabled()
-      .resolve(FinishSignIn, ConversationPageMessage.FailedSignIn())
-      // Each link works once.
-      .expectExact(StartSignIn.make())
-      .expect(HtmlLocator.role("alert"))
-      .toHaveText("That didn't work. Sign in to ChatGPT again, and paste what it ends on.")
-      .expect(pasted)
-      .toHaveValue("")
-      .resolve(StartSignIn, ConversationPageMessage.GotSignInLink({ url: link(2) }))
-      .expect(openSignIn)
-      .toHaveAttributes({ href: link(2) })
-      .type(pasted, address)
-      .click(finish)
-      .expectExact(FinishSignIn.make({ address }))
-      .resolve(FinishSignIn, ConversationPageMessage.SignedIn())
+      .expect(heading)
+      .toHaveText("Hi, I'm Lumkin.")
+      .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
       .loaded("thread", empty)
-      .expect(connected)
-      .toHaveText("Connected")
-      .expect(finish)
-      .toBeAbsent()
       // A moment later, the old words fade, then the card goes as the greeting comes.
       .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .expectMount(CardLeaves({ going: false }))
       .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
       .expect(heading)
       .toHaveText("Hi, I'm Lumkin.")
@@ -649,412 +600,9 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
       .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
       .expect(heading)
       .toHaveText("Good morning.")
-      .expectMount(CardLeaves({ going: true }))
-      .mounted(CardLeaves)
-      .expect(connected)
-      .toBeAbsent();
-  }),
-);
-
-const useKey = HtmlLocator.role("button", { name: "Or use an OpenAI API key" });
-const keyBox = HtmlLocator.placeholder("Paste your OpenAI API key");
-const connect = HtmlLocator.role("button", { name: "Connect" });
-
-it.live("connects an OpenAI API key instead, and can go back to the plan and the providers", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickOpenAi)
-      .click(back)
-      .expect(signIn)
-      .toBeAbsent()
-      .click(pickOpenAi)
-      .click(useKey)
-      .expect(signIn)
-      .toBeAbsent()
-      .click(back)
-      .click(useKey)
-      .expect(connect)
-      .toBeDisabled()
-      .type(keyBox, "sk-test")
-      .click(connect)
-      .expectExact(ConnectKey.make({ provider: "openai", key: "sk-test" }))
-      .expect(HtmlLocator.role("button", { name: "Connecting…" }))
-      .toBeDisabled()
-      .resolve(ConnectKey, ConversationPageMessage.FailedKey())
-      .expect(HtmlLocator.role("alert"))
-      .toHaveText("That didn't go through. Check your connection, and try again.")
-      // What was typed stays, to try again.
-      .expect(keyBox)
-      .toHaveValue("sk-test")
-      .click(connect)
-      .expectExact(ConnectKey.make({ provider: "openai", key: "sk-test" }))
-      .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
-      .loaded("thread", empty)
-      .expect(connected)
-      .toHaveText("Connected")
-      // A moment later, the old words fade, then the card goes as the greeting comes.
-      .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .expectMount(CardLeaves({ going: false }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .childEmit(ModelCard, "providers", ModelCardEvents.Left())
       .expect(heading)
-      .toHaveText("Hi, I'm Lumkin.")
-      .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expect(heading)
-      .toHaveText("Good morning.")
-      .expectMount(CardLeaves({ going: true }))
-      .mounted(CardLeaves)
-      .expect(connected)
-      .toBeAbsent()
-      .expect(keyBox)
-      .toBeAbsent();
-  }),
-);
-
-const anthropicKeyBox = HtmlLocator.placeholder("Paste your Anthropic API key");
-const useAnthropicKey = HtmlLocator.role("button", { name: "Or use an Anthropic API key" });
-const checking = Locator.text("Checking Claude Code…");
-const tryAgain = HtmlLocator.role("button", { name: "Try again" });
-
-it.live("checks Claude Code once Anthropic is picked, and says whether it's signed in", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .expect(checking)
-      .toHaveCount(1)
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(Locator.text("Claude Code here isn't signed in"))
-      .toHaveCount(1)
-      // Checked again each time it's opened.
-      .click(back)
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(
-        CheckClaude,
-        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
-      )
-      .expect(Locator.text("Claude Max"))
-      .toHaveCount(1)
-      .expect(Locator.text("Signed in to Claude Code here"))
-      .toHaveCount(1)
-      .expect(tryAgain)
-      .toBeAbsent();
-  }),
-);
-
-const claudeSignIn = HtmlLocator.role("button", { name: "Sign in" });
-const cancel = HtmlLocator.role("button", { name: "Cancel" });
-const signedOut = Locator.text("Claude Code here isn't signed in");
-
-it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(Locator.text("Sign in opens Claude Code's own sign-in", { exact: false }))
-      .toHaveCount(1)
-      .click(claudeSignIn)
-      .expectMount(ClaudeSignIn())
-      .expect(Locator.text("Signing in to Claude Code here"))
-      .toHaveCount(1)
-      // Nothing to leave by while it runs, but Cancel.
-      .expect(back)
-      .toBeAbsent()
-      .expect(useAnthropicKey)
-      .toBeAbsent()
-      .mounted(ClaudeSignIn, 1000)
-      .expectExact(CheckClaude.make())
-      .resolve(
-        CheckClaude,
-        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
-      )
-      .expect(Locator.text("Signed in to Claude Code here"))
-      .toHaveCount(1)
-      .expect(cancel)
-      .toBeAbsent();
-  }),
-);
-
-it.live("says when Claude Code's sign-in can't open, and opens it again", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .click(claudeSignIn)
-      .expectMount(ClaudeSignIn())
-      .mounted(ClaudeSignIn, 4000)
-      .expect(Locator.text("Couldn't open Claude Code's sign-in"))
-      .toHaveCount(1)
-      .click(tryAgain)
-      .expectMount(ClaudeSignIn())
-      .mounted(ClaudeSignIn, 1000)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(signedOut)
-      .toHaveCount(1);
-  }),
-);
-
-it.live("cancels Claude Code's sign-in, and checks again", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .click(claudeSignIn)
-      .expectMount(ClaudeSignIn())
-      .click(cancel)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(signedOut)
-      .toHaveCount(1)
-      .expect(claudeSignIn)
-      .toHaveCount(1);
-  }),
-);
-
-const useIt = HtmlLocator.role("button", { name: "Use it" });
-
-it.live("uses the Claude plan once Claude Code is signed in, and greets", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(
-        CheckClaude,
-        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
-      )
-      .click(useIt)
-      .expectExact(UseClaude.make())
-      .expect(HtmlLocator.role("button", { name: "Connecting…" }))
-      .toBeDisabled()
-      .expect(back)
-      .toBeDisabled()
-      // Not connected: it says so, and Use it comes back.
-      .resolve(UseClaude, ConversationPageMessage.FailedUseClaude())
-      .expect(HtmlLocator.role("alert"))
-      .toHaveText("That didn't connect. Check your connection, and try again.")
-      .click(useIt)
-      .expectExact(UseClaude.make())
-      .resolve(UseClaude, ConversationPageMessage.UsedClaude())
-      .loaded("thread", empty)
-      .expect(connected)
-      .toHaveText("Connected")
-      .expect(useIt)
-      .toBeAbsent()
-      .expect(back)
-      .toBeAbsent()
-      .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .expectMount(CardLeaves({ going: false }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expect(heading)
-      .toHaveText("Good morning.")
-      .expectMount(CardLeaves({ going: true }))
-      .mounted(CardLeaves)
-      .expect(connected)
-      .toBeAbsent();
-  }),
-);
-
-it.live("downloads Claude Code the first time, showing how far it has come, then checks it", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.DownloadingClaude({ received: 0, total: null }))
-      .expect(Locator.text("Downloading Claude Code…"))
-      .toHaveCount(1)
-      .expect(Locator.text("Only the first time, about 140 MB.", { exact: false }))
-      .toHaveCount(1)
-      .expectExact(WaitForClaudeDownload.make())
-      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
-      .expectExact(CheckClaude.make())
-      .resolve(
-        CheckClaude,
-        ConversationPageMessage.DownloadingClaude({ received: 58_000_000, total: 141_000_000 }),
-      )
-      .expect(Locator.text("Downloading Claude Code · 58 of 141 MB"))
-      .toHaveCount(1)
-      .expect(HtmlLocator.role("progressbar"))
-      .toHaveAttributes({ value: "58000000", max: "141000000" })
-      .expectExact(WaitForClaudeDownload.make())
-      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(signedOut)
-      .toHaveCount(1)
-      .expect(HtmlLocator.role("progressbar"))
-      .toBeAbsent();
-  }),
-);
-
-it.live("says when Claude Code's download failed, and downloads it again", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.FailedClaudeDownload())
-      .expect(Locator.text("Couldn't download Claude Code"))
-      .toHaveCount(1)
-      .expect(Locator.text("Lumkin gets it from Anthropic", { exact: false }))
-      .toHaveCount(1)
-      .click(tryAgain)
-      .expectExact(RetryClaudeDownload.make())
-      .expect(Locator.text("Downloading Claude Code…"))
-      .toHaveCount(1)
-      .resolve(
-        RetryClaudeDownload,
-        ConversationPageMessage.DownloadingClaude({ received: 0, total: null }),
-      )
-      .expectExact(WaitForClaudeDownload.make())
-      .resolve(WaitForClaudeDownload, ConversationPageMessage.WaitedForClaudeDownload())
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(signedOut)
-      .toHaveCount(1);
-  }),
-);
-
-it.live("offers to check Claude Code again when it can't be asked", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.FailedCheckClaude())
-      .expect(Locator.text("Couldn't check Claude Code"))
-      .toHaveCount(1)
-      .click(tryAgain)
-      .expectExact(CheckClaude.make())
-      .expect(checking)
-      .toHaveCount(1)
-      .expect(tryAgain)
-      .toBeAbsent()
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(Locator.text("Claude Code here isn't signed in"))
-      .toHaveCount(1);
-  }),
-);
-
-it.live("connects an Anthropic API key, from under the Claude plan", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ConversationPage, props);
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        connections: { model: { connected: false }, search: { connected: false } },
-      })
-      .expectMount(FollowLatest({ room: null }))
-      .click(pickAnthropic)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .click(useAnthropicKey)
-      .type(anthropicKeyBox, "sk-ant-test")
-      // Back to the plan, with nothing kept.
-      .click(back)
-      .expect(anthropicKeyBox)
-      .toBeAbsent()
-      .click(useAnthropicKey)
-      .expect(anthropicKeyBox)
-      .toHaveValue("")
-      .type(anthropicKeyBox, "sk-ant-test")
-      .click(connect)
-      .expectExact(ConnectKey.make({ provider: "anthropic", key: "sk-ant-test" }))
-      .expect(back)
-      .toBeDisabled()
-      .resolve(ConnectKey, ConversationPageMessage.ConnectedKey())
-      .loaded("thread", empty)
-      .expect(connected)
-      .toHaveText("Connected")
-      .expect(back)
-      .toBeAbsent()
-      .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .expectMount(CardLeaves({ going: false }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expectMount(CardLeaves({ going: true }))
-      .mounted(CardLeaves)
-      .expect(anthropicKeyBox)
-      .toBeAbsent();
+      .toHaveText("Good morning.");
   }),
 );
 
@@ -1122,35 +670,14 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
         Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
       )
       .toHaveCount(1)
-      .expect(signedOut)
-      .toBeAbsent()
+      // The card opens at Claude's plan.
       .click(signInAgain)
-      .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ConversationPageMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(signedOut)
-      .toHaveCount(1)
-      .click(claudeSignIn)
-      .expectMount(ClaudeSignIn())
-      .mounted(ClaudeSignIn, 1000)
-      .expectExact(CheckClaude.make())
-      .resolve(
-        CheckClaude,
-        ConversationPageMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }),
-      )
-      .click(useIt)
-      .expectExact(UseClaude.make())
-      .resolve(UseClaude, ConversationPageMessage.UsedClaude())
-      .expect(connected)
-      .toHaveText("Connected")
+      .childEmit(ModelCard, "claude", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .expectMount(CardLeaves({ going: false }))
       .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
       .expectExact(WaitToWelcome.make({ ms: 220 }))
       .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
-      .expectMount(CardLeaves({ going: true }))
-      .mounted(CardLeaves)
-      .expect(connected)
-      .toBeAbsent();
+      .childEmit(ModelCard, "claude", ModelCardEvents.Left());
   }),
 );
 
@@ -1165,11 +692,14 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
       .expectMount(FollowLatest({ room: null }))
       .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
       .toHaveCount(1)
-      .expect(pickAnthropic)
-      .toBeAbsent()
+      // The card opens at the providers.
       .click(HtmlLocator.role("button", { name: "Connect it again" }))
-      .expect(pickAnthropic)
-      .toHaveCount(1);
+      .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
+      .expectExact(WaitToWelcome.make({ ms: 900 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .expectExact(WaitToWelcome.make({ ms: 220 }))
+      .resolve(WaitToWelcome, ConversationPageMessage.WaitedToWelcome())
+      .childEmit(ModelCard, "providers", ModelCardEvents.Left());
   }),
 );
 

@@ -2,18 +2,7 @@ import { BrowserHost } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import {
-  ConversationPage,
-  CheckClaude,
-  ConnectKey,
-  FinishSignIn,
-  RetryClaudeDownload,
-  SendMessage,
-  UploadFile,
-  StartSignIn,
-  StopTurn,
-  UseClaude,
-} from "#pages/conversation-page.ts";
+import { ConversationPage, SendMessage, UploadFile, StopTurn } from "#pages/conversation-page.ts";
 import { OpenConversation } from "#pages/open-conversation.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
@@ -38,18 +27,7 @@ const page = (root: HTMLElement) => {
     return Clock.currentTimeMillis.pipe(
       Effect.map((now) => BrowserHost.mount(ConversationPage, { now, timeZone, enterSends }, root)),
       Layer.unwrap,
-      Layer.provide([
-        ReadMain.layer,
-        RetryClaudeDownload.layer,
-        SendMessage.layer,
-        UploadFile.layer,
-        StopTurn.layer,
-        UseClaude.layer,
-        StartSignIn.layer,
-        CheckClaude.layer,
-        ConnectKey.layer,
-        FinishSignIn.layer,
-      ]),
+      Layer.provide([ReadMain.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
     );
   }
 

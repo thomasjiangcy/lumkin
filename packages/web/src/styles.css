@@ -10,5 +10,6 @@
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
 @import "./conversation/components/ask.css" layer(components);
+@import "./conversation/components/model-card.css" layer(components);
 @import "./pages/passkey-page.css" layer(pages);
 @import "./pages/conversation-page.css" layer(pages);
