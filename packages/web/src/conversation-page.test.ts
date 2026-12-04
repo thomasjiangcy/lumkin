@@ -23,6 +23,7 @@ import {
   latest,
   SendMessage,
   StartSignIn,
+  UploadFile,
   StopTurn,
   UseClaude,
   CardLeaves,
@@ -239,7 +240,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toBeDisabled()
       .type(box, "  Book the train  ")
       .keydown(box, "Enter")
-      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train" }))
+      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train", files: [] }))
       .expect(box)
       .toHaveValue("")
       .expect(Locator.text("Book the train"))
@@ -257,6 +258,158 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
   }),
 );
 
+const picture = new File(["dusk"], "dusk.jpg", { type: "image/jpeg" });
+const notes = new File(["eggs"], "notes.txt", { type: "text/plain" });
+const attach = HtmlLocator.label("Attach files");
+const thumbnail = HtmlLocator.role("img", { name: "dusk.jpg" });
+const uploadPicture = UploadFile.make({ key: "file-1", file: picture });
+const uploadNotes = UploadFile.make({ key: "file-2", file: notes });
+const sentPicture = {
+  type: "file" as const,
+  hash: "h1",
+  name: "dusk.jpg",
+  mediaType: "image/jpeg",
+  size: 4,
+};
+const sentNotes = {
+  type: "file" as const,
+  hash: "h2",
+  name: "notes.txt",
+  mediaType: "text/plain",
+  size: 4,
+};
+
+it.live("uploads files as they're attached, and sends them with what's written", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .change(attach, { files: [picture, notes] })
+      .expectExact(uploadPicture, uploadNotes)
+      .next(
+        uploadPicture,
+        ConversationPageMessage.ShowedPreview({ key: "file-1", url: "blob:dusk" }),
+      )
+      .expect(thumbnail)
+      .toHaveAttributes({ src: "blob:dusk" })
+      .next(
+        uploadPicture,
+        ConversationPageMessage.UploadProgressed({ key: "file-1", progress: 0.5 }),
+      )
+      .expect(HtmlLocator.role("progressbar", { name: "Uploading dusk.jpg" }))
+      .toHaveCount(1)
+      .type(box, "Which is better?")
+      // Not until every file is up.
+      .expect(send)
+      .toBeDisabled()
+      .next(uploadPicture, ConversationPageMessage.Uploaded({ key: "file-1", hash: "h1" }))
+      .end(uploadPicture)
+      // Shown from Lumkin once it has it, as it will be once sent.
+      .expect(thumbnail)
+      .toHaveAttributes({ src: "/files/h1" })
+      .next(uploadNotes, ConversationPageMessage.Uploaded({ key: "file-2", hash: "h2" }))
+      .end(uploadNotes)
+      .expect(HtmlLocator.role("progressbar"))
+      .toHaveCount(0)
+      .click(send)
+      .expectExact(
+        SendMessage.make({
+          key: "sent-1",
+          text: "Which is better?",
+          files: [sentPicture, sentNotes],
+        }),
+      )
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
+      // In the message now, and no longer in the box.
+      .expect(HtmlLocator.role("link", { name: "Open dusk.jpg" }))
+      .toHaveAttributes({ href: "/files/h1" })
+      .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
+      .toHaveCount(0)
+      .resolve(
+        SendMessage,
+        ConversationPageMessage.FailedSendMessage({ key: "sent-1", text: "Which is better?" }),
+      )
+      // Back in the box with what was written, ready to send again.
+      .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("button", { name: "Remove notes.txt" }))
+      .toHaveCount(1)
+      .expect(send)
+      .toBeDisabled(false);
+  }),
+);
+
+it.live("sends files alone, dropped anywhere on the page", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const dropped = UploadFile.make({ key: "file-1", file: notes });
+
+    scene
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .fire(box, "dragenter")
+      .expect(Locator.text("Drop files to attach them"))
+      .toHaveCount(1)
+      .drop(box, { files: [notes] })
+      .expectExact(dropped)
+      .expect(Locator.text("Drop files to attach them"))
+      .toBeAbsent()
+      .next(dropped, ConversationPageMessage.Uploaded({ key: "file-1", hash: "h2" }))
+      .end(dropped)
+      .click(send)
+      .expectExact(
+        SendMessage.make({
+          key: "sent-1",
+          text: "",
+          files: [{ ...sentNotes }],
+        }),
+      )
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
+      .expect(HtmlLocator.role("link", { name: "Download notes.txt" }))
+      .toHaveAttributes({ href: "/files/h2?name=notes.txt", download: "notes.txt" })
+      .resolve(
+        SendMessage,
+        ConversationPageMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: 1,
+          time: props.now,
+        }),
+      )
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }));
+  }),
+);
+
+it.live("stops an upload when its file is removed, and won't send with a file that failed", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .change(attach, { files: [picture, notes] })
+      .expectExact(uploadPicture, uploadNotes)
+      .click(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
+      .expectExact(uploadNotes)
+      .expect(thumbnail)
+      .toHaveCount(0)
+      .next(
+        uploadNotes,
+        ConversationPageMessage.FailedUpload({ key: "file-2", failure: "Too large: at most 1 GB" }),
+      )
+      .end(uploadNotes)
+      .expect(Locator.text("Too large: at most 1 GB"))
+      .toHaveCount(1)
+      .type(box, "Here it is")
+      .expect(send)
+      .toBeDisabled()
+      .click(HtmlLocator.role("button", { name: "Remove notes.txt" }))
+      .expect(send)
+      .toBeDisabled(false);
+  }),
+);
+
 it.live("starts a new line with Enter on a phone, and sends with the button", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, { ...props, enterSends: false });
@@ -270,7 +423,7 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
       .expect(box)
       .toHaveValue("Book the train")
       .click(send)
-      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train" }))
+      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train", files: [] }))
       .resolve(
         SendMessage,
         ConversationPageMessage.SucceededSendMessage({
@@ -302,7 +455,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .expectMount(FollowLatest({ room: null }))
       .type(box, "What's in my notes?")
       .click(send)
-      .expectExact(SendMessage.make({ key: "sent-1", text: "What's in my notes?" }))
+      .expectExact(SendMessage.make({ key: "sent-1", text: "What's in my notes?", files: [] }))
       .expectMount(FollowLatest({ room: "exchange-sent-1" }))
       .expect(said)
       .toHaveCount(1)

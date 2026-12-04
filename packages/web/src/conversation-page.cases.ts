@@ -342,6 +342,73 @@ const stoppedWhileAsking = [
   finished("stopped", asked + 20_000),
 ];
 
+// Pictures are served from src/workbench/files while `pnpm workbench` runs.
+const file = (hash: string, name: string, mediaType: string, size: number) => ({
+  type: "file" as const,
+  hash,
+  name,
+  mediaType,
+  size,
+});
+const dusk = file("dusk", "asama-at-dusk.jpg", "image/jpeg", 2_400_000);
+const larches = file("larches", "larches.jpg", "image/jpeg", 3_100_000);
+const quote = file("quote", "hotel-quote.pdf", "application/pdf", 184_000);
+const packing = file("packing", "packing-list.txt", "text/plain", 1_200);
+
+const withFiles = (
+  queueId: number,
+  said: string,
+  files: ReadonlyArray<ReturnType<typeof file>>,
+  at: number,
+): Unnumbered => ({
+  type: "input",
+  data: { queueId, receivedAt: at, content: [...(said === "" ? [] : text(said)), ...files] },
+  createdAt: at,
+});
+
+const sentFiles = [
+  ...history,
+  withFiles(
+    20,
+    "Which of these has the better view from the room? The quote is for the lakeside one.",
+    [dusk, larches, quote],
+    today + (8 * 60 + 9) * minute,
+  ),
+  responded(
+    text(
+      "The first, looking across the lake to Asama. The quote is ¥38,000 a night with breakfast, and the room faces the lake, so that's the view you'd get.",
+    ),
+    today + (8 * 60 + 9) * minute + 6000,
+  ),
+  finished("done", today + (8 * 60 + 9) * minute + 6100),
+  withFiles(21, "", [packing], today + (8 * 60 + 12) * minute),
+  responded(
+    text(
+      "Got the packing list. It has no warm layers yet, and Karuizawa is near freezing at night in December.",
+    ),
+    today + (8 * 60 + 12) * minute + 4000,
+  ),
+  finished("done", today + (8 * 60 + 12) * minute + 4100),
+];
+
+type Attached = Model["attached"][number];
+const attaching = (
+  key: string,
+  from: ReturnType<typeof file>,
+  changes: Partial<Attached> = {},
+): Attached => ({
+  key,
+  name: from.name,
+  mediaType: from.mediaType,
+  size: from.size,
+  preview: from.mediaType.startsWith("image/") ? `/files/${from.hash}` : null,
+  progress: null,
+  hash: from.hash,
+  failure: null,
+  ...changes,
+});
+const video = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
+
 const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
@@ -365,6 +432,9 @@ const model = (changes: Partial<Model>): Model => ({
   notice: null,
   sent: [],
   count: 0,
+  attached: [],
+  attachedCount: 0,
+  dropping: false,
   atLatest: true,
   waited: null,
   stopping: false,
@@ -786,7 +856,13 @@ export const ConversationPageCases = Case.make(ConversationPage, {
     props,
     model: model({
       sent: [
-        { key: "sent-1", text: "What's still missing from the notes?", queueId: null, time: null },
+        {
+          key: "sent-1",
+          text: "What's still missing from the notes?",
+          files: [],
+          queueId: null,
+          time: null,
+        },
       ],
       count: 1,
     }),
@@ -795,10 +871,68 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   "just-sent": {
     props,
     model: model({
-      sent: [{ key: "sent-1", text: lastSaid, queueId: 3, time: today + (8 * 60 + 4) * minute }],
+      sent: [
+        {
+          key: "sent-1",
+          text: lastSaid,
+          files: [],
+          queueId: 3,
+          time: today + (8 * 60 + 4) * minute,
+        },
+      ],
       count: 1,
     }),
     layer: showing(history),
   },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
+  // Files sent: pictures to open, other files to download, and a message that's only a file.
+  "sent-files": { props, layer: showing(sentFiles) },
+  // Attached while writing: one picture up, one on its way, and a PDF nearly there.
+  attaching: {
+    props,
+    model: model({
+      draft: "Which of these has the better view from the room?",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", larches, { progress: 0.35, hash: null }),
+        attaching("file-3", quote, { progress: 0.8, hash: null }),
+      ],
+    }),
+    layer: showing(history),
+  },
+  attached: {
+    props,
+    model: model({
+      draft: "Which of these has the better view from the room?",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", larches),
+        attaching("file-3", quote),
+        attaching("file-4", packing),
+      ],
+    }),
+    layer: showing(history),
+  },
+  // Nothing written: the files are the message.
+  "attached-only": {
+    props,
+    model: model({ attached: [attaching("file-1", packing)] }),
+    layer: showing(history),
+  },
+  "attach-failed": {
+    props,
+    model: model({
+      draft: "Here's the walk to the onsen",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", video, { hash: null, failure: "Too large: at most 1 GB" }),
+      ],
+    }),
+    layer: showing(history),
+  },
+  dropping: {
+    props,
+    model: model({ draft: "Which of these", dropping: true }),
+    layer: showing(history),
+  },
 });

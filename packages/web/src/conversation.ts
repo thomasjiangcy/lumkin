@@ -6,12 +6,13 @@ import {
   declinedResult,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
-import type { Content } from "@lumkin/api/content.ts";
+import type { Content, File } from "@lumkin/api/content.ts";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type Ask = typeof AskSchema.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
+export type Attachment = typeof File.Type;
 
 /** What a tool line says while the tool runs, and once it has. `code` is shown as code after. */
 export interface ToolWords {
@@ -28,6 +29,7 @@ export type Item =
       readonly kind: "you";
       readonly key: string;
       readonly text: string;
+      readonly files: ReadonlyArray<Attachment>;
       readonly time: number | null;
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
@@ -78,6 +80,8 @@ export interface Conversation {
 
 const textOf = (content: Content) =>
   content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+
+const filesOf = (content: Content) => content.filter((part) => part.type === "file");
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -157,7 +161,13 @@ export const project = (
       day = dayOf(time, timeZone);
       items.push({ kind: "day", key: `day-${day}`, day });
     }
-    items.push({ kind: "you", key: `you-${queueId}`, text: textOf(content), time });
+    items.push({
+      kind: "you",
+      key: `you-${queueId}`,
+      text: textOf(content),
+      files: filesOf(content),
+      time,
+    });
     working = true;
   };
 
@@ -347,6 +357,7 @@ export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> =
 export interface Sent {
   readonly key: string;
   readonly text: string;
+  readonly files: ReadonlyArray<Attachment>;
   readonly queueId: number | null;
   // When the server received it.
   readonly time: number | null;
@@ -383,7 +394,13 @@ export const withSent = (
   let day = shown.findLast((item) => item.kind === "day")?.day;
   const waiting = [...unclaimed].flatMap((each): Array<Item> => {
     const on = dayOf(each.time ?? now, timeZone);
-    const you: Item = { kind: "you", key: each.key, text: each.text, time: each.time };
+    const you: Item = {
+      kind: "you",
+      key: each.key,
+      text: each.text,
+      files: each.files,
+      time: each.time,
+    };
     if (on === day) {
       return [you];
     }

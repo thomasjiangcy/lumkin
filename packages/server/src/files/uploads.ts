@@ -1,12 +1,12 @@
 import { Clock, Context, Data, Effect, Option, Schema, Stream } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Upload } from "@lumkin/api";
+import { maxUploadBytes, Upload } from "@lumkin/api";
 import { FileStore } from "./store.ts";
 
 /** Larger uploads are refused. Tests set their own. */
 export const MaxUploadBytes = Context.Reference<number>("lumkin/MaxUploadBytes", {
-  defaultValue: () => 1024 ** 3,
+  defaultValue: () => maxUploadBytes,
 });
 
 export class UploadTooLarge extends Data.TaggedError("UploadTooLarge")<{

@@ -4,7 +4,17 @@ import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "eff
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Ask, capabilityWords, ClaudeStatus, Connections, LumkinApi, Waiting } from "@lumkin/api";
+import {
+  Ask,
+  capabilityWords,
+  ClaudeStatus,
+  Connections,
+  filesPerMessage,
+  LumkinApi,
+  maxUploadBytes,
+  Waiting,
+} from "@lumkin/api";
+import { File as FilePart } from "@lumkin/api/content.ts";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 import {
@@ -13,6 +23,7 @@ import {
   project,
   withConnected,
   withSent,
+  type Attachment,
   type Item,
   type ToolWords,
   type Why,
@@ -113,9 +124,38 @@ const providerNames: Readonly<Record<Provider, string>> = {
   anthropic: "Anthropic",
 };
 
+/** A file attached to the message being written. */
+const Attached = Schema.Struct({
+  key: Schema.String,
+  name: Schema.String,
+  mediaType: Schema.String,
+  size: Schema.Int,
+  // A picture's own pixels, shown while it's attached.
+  preview: Schema.NullOr(Schema.String),
+  // How much of it the server has, from 0 to 1, until it has it all.
+  progress: Schema.NullOr(Schema.Finite),
+  hash: Schema.NullOr(Schema.String),
+  // Why it couldn't be attached, such as being too large.
+  failure: Schema.NullOr(Schema.String),
+});
+type Attached = typeof Attached.Type;
+
+// Something to send, and nothing still on its way up or turned down.
+const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
+  (draft.trim() !== "" || attached.length > 0) &&
+  attached.every((file) => file.hash !== null && file.failure === null);
+
 export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
   UpdatedDraft: { text: Schema.String },
+  RemovedFile: { key: Schema.String },
+  PickedFiles: { files: Schema.Array(Schema.instanceOf(File)) },
+  DraggedFilesIn: {},
+  DraggedFilesOut: {},
+  ShowedPreview: { key: Schema.String, url: Schema.String },
+  UploadProgressed: { key: Schema.String, progress: Schema.Finite },
+  Uploaded: { key: Schema.String, hash: Schema.String },
+  FailedUpload: { key: Schema.String, failure: Schema.String },
   RequestedSend: {},
   SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
@@ -166,8 +206,8 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
 export class SendMessage extends Command.Service<SendMessage>()("conversation/SendMessage", {
-  // The key it's shown under on the page, and what it says.
-  args: { key: Schema.String, text: Schema.String },
+  // The key it's shown under on the page, what it says, and the files it has.
+  args: { key: Schema.String, text: Schema.String, files: Schema.Array(FilePart) },
   success: ConversationPageMessage,
   // One at a time, so messages arrive in the order they were sent.
   mode: "queue",
@@ -176,7 +216,7 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ key: shown, text }) => {
+      return ({ key: shown, text, files }) => {
         // The same key on each try, so a message whose answer was lost isn't added twice.
         const key = crypto.randomUUID();
 
@@ -184,7 +224,16 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
           .send({
             params: { id: "main" },
             headers: { "idempotency-key": key },
-            payload: { content: [{ type: "text", text }] },
+            payload: {
+              content: [
+                ...(text === "" ? [] : [{ type: "text" as const, text }]),
+                ...files.map(({ hash, name }) => ({
+                  type: "file" as const,
+                  hash,
+                  ...(name === undefined ? {} : { name }),
+                })),
+              ],
+            },
           })
           .pipe(
             Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
@@ -200,6 +249,67 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
           );
       };
     }),
+  );
+}
+
+const pictures = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+const tooLarge = `Too large: at most ${maxUploadBytes / 1024 ** 3} GB`;
+
+/**
+ * Uploads a file attached to the message being written, saying how much is up as it goes. A
+ * picture is shown from the file itself until it's up. Fetch can't tell how much of a body it has
+ * sent, so this uses XMLHttpRequest.
+ */
+export class UploadFile extends Command.Service<UploadFile>()("conversation/UploadFile", {
+  args: { key: Schema.String, file: Schema.instanceOf(File) },
+  success: ConversationPageMessage,
+  stream: true,
+  group: ["key"],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ key, file }) =>
+      Stream.callback<typeof ConversationPageMessage.Type>(
+        Effect.fnUntraced(function* (queue) {
+          const request = new XMLHttpRequest();
+          const say = (message: typeof ConversationPageMessage.Type) =>
+            Queue.offerUnsafe(queue, message);
+          const failed = (failure: string) => {
+            say(ConversationPageMessage.FailedUpload({ key, failure }));
+            Queue.endUnsafe(queue);
+          };
+
+          if (pictures.has(file.type)) {
+            const url = URL.createObjectURL(file);
+            say(ConversationPageMessage.ShowedPreview({ key, url }));
+            yield* Effect.addFinalizer(() => Effect.sync(() => URL.revokeObjectURL(url)));
+          }
+
+          request.upload.addEventListener("progress", ({ loaded, total }) =>
+            say(ConversationPageMessage.UploadProgressed({ key, progress: loaded / total })),
+          );
+          request.addEventListener("load", () => {
+            if (request.status === 201) {
+              say(
+                ConversationPageMessage.Uploaded({ key, hash: JSON.parse(request.response).hash }),
+              );
+              return Queue.endUnsafe(queue);
+            }
+            failed(
+              request.status === 413 ? tooLarge : "Couldn't upload. Remove it, and try again.",
+            );
+          });
+          request.addEventListener("error", () =>
+            failed("Couldn't upload. Check your connection, remove it, and try again."),
+          );
+          request.open("POST", "/files");
+          request.setRequestHeader("content-type", file.type || "application/octet-stream");
+          request.send(file);
+
+          yield* Effect.addFinalizer(() => Effect.sync(() => request.abort()));
+        }),
+      ),
+    ),
   );
 }
 
@@ -807,8 +917,15 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
     case "you":
       return h.div
         .key(item.key)
-        .class("you", "paper")
-        .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
+        .class("you")
+        .children(
+          item.files.length > 0 &&
+            h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
+          (item.text !== "" || item.files.length === 0) &&
+            h.div
+              .class("bubble", "paper")
+              .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
+        );
     case "said":
       return h.div.key(item.key).class("said").children(Said(h, item.text));
     // Opens like a tool line. Under a heading alone, there's nothing more to show.
@@ -1530,10 +1647,137 @@ const Jump = (h: H, shown: boolean) =>
     .on("click", ConversationPageMessage.ClickedJumpToLatest())
     .children(Arrow(h, down));
 
+const sizeOf = (bytes: number) =>
+  bytes < 1000
+    ? `${bytes} B`
+    : bytes < 1_000_000
+      ? `${Math.round(bytes / 1000)} KB`
+      : `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`;
+
+const kindOf = (mediaType: string, name: string | undefined) => {
+  const extension = name?.includes(".") ? name.split(".").at(-1)?.toUpperCase() : undefined;
+
+  return mediaType === "application/pdf"
+    ? "PDF"
+    : (extension ?? (mediaType.startsWith("text/") ? "Text" : "File"));
+};
+
+const Plus = (h: H) =>
+  h.svg
+    .attrs({ width: "18", height: "18", viewBox: "0 0 18 18", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M9 3.5v11M3.5 9h11",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round",
+      }),
+    );
+
+const Page = (h: H) =>
+  h.svg
+    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M9 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6L9 2Zm0 0v4h4",
+        stroke: "currentColor",
+        "stroke-width": "1.3",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+const Cross = (h: H) =>
+  h.svg
+    .attrs({ width: "10", height: "10", viewBox: "0 0 10 10", fill: "none", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M2 2l6 6M8 2 2 8",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round",
+      }),
+    );
+
+/** A file's name, and what kind it is and how big, or what went wrong. */
+const FileWords = (h: H, name: string, below: string, failed = false) =>
+  h.span
+    .class("file-words")
+    .children(
+      h.span.class("file-name").children(name),
+      h.span.class("file-meta", failed && "unattached").children(below),
+    );
+
+/** A file in a message sent: a picture opens full size, anything else downloads. */
+const SentFile = (h: H, file: Attachment) => {
+  const href = `/files/${file.hash}`;
+  const name = file.name ?? "Untitled";
+
+  return pictures.has(file.mediaType)
+    ? h.a
+        .key(file.hash)
+        .class("shot")
+        .attrs({ href, target: "_blank", rel: "noopener", "aria-label": `Open ${name}` })
+        .children(h.img.attrs({ src: href, alt: name, loading: "lazy" }))
+    : h.a
+        .key(file.hash)
+        .class("file", "paper")
+        .attrs({
+          href: `${href}?name=${encodeURIComponent(name)}`,
+          download: name,
+          title: name,
+          "aria-label": `Download ${name}`,
+        })
+        .children(
+          h.span.class("file-mark").children(Page(h)),
+          FileWords(h, name, `${kindOf(file.mediaType, file.name)} · ${sizeOf(file.size)}`),
+        );
+};
+
+/** A file attached to the message being written: on its way up, up, or turned down. */
+const AttachedFile = (h: H, file: Attached) => {
+  const uploading = file.progress !== null;
+  const failed = file.failure !== null;
+  const shownAsPicture = file.preview !== null && !failed;
+
+  return h.div
+    .key(file.key)
+    .class(
+      "attached",
+      shownAsPicture ? "picture" : "file",
+      uploading && "uploading",
+      failed && "unattached",
+    )
+    .attr("title", file.name)
+    .children(
+      shownAsPicture
+        ? h.img.attrs({ src: file.preview ?? "", alt: file.name })
+        : [
+            h.span.class("file-mark").children(Page(h)),
+            FileWords(
+              h,
+              file.name,
+              file.failure ?? `${kindOf(file.mediaType, file.name)} · ${sizeOf(file.size)}`,
+              failed,
+            ),
+          ],
+      uploading &&
+        h.span
+          .class("progress")
+          .attrs({ role: "progressbar", "aria-label": `Uploading ${file.name}` })
+          .style({ "--progress": String(file.progress) }),
+      h.button
+        .class("remove")
+        .attrs({ type: "button", "aria-label": `Remove ${file.name}` })
+        .on("click", ConversationPageMessage.RemovedFile({ key: file.key }))
+        .children(Cross(h)),
+    );
+};
+
 /** The message box. It grows with what's written in it, up to a few lines. */
 const Composer = (
   h: H,
   draft: string,
+  attached: ReadonlyArray<Attached>,
   enterSends: boolean,
   notice: string | null,
   atLatest: boolean,
@@ -1552,6 +1796,21 @@ const Composer = (
       .class("composer", "paper")
       .on("submit", ConversationPageMessage.RequestedSend())
       .children(
+        attached.length > 0 &&
+          h.div.class("attachments").children(attached.map((file) => AttachedFile(h, file))),
+        h.label
+          .class("button", "quiet", "attach")
+          .attr("title", "Attach files")
+          .children(
+            Plus(h),
+            h.input
+              .class("hidden-input")
+              .attrs({ type: "file", multiple: "", "aria-label": "Attach files" })
+              .value("")
+              .on("change", ({ files }) =>
+                files.length > 0 ? ConversationPageMessage.PickedFiles({ files }) : undefined,
+              ),
+          ),
         // The hidden copy of the text sizes the box, since a textarea doesn't grow by itself.
         h.div
           .class("grows")
@@ -1579,7 +1838,7 @@ const Composer = (
         h.button
           .class("button", "primary", "send", stops && "stops")
           .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })
-          .disabled(!stops && draft.trim() === "")
+          .disabled(!stops && !canSend(draft, attached))
           .on("click", () => (stops ? ConversationPageMessage.RequestedStop() : undefined))
           .children(Arrow(h, up), Square(h)),
       ),
@@ -1608,10 +1867,17 @@ export const ConversationPage = Html.component({
       Schema.Struct({
         key: Schema.String,
         text: Schema.String,
+        files: Schema.Array(FilePart),
         queueId: Schema.NullOr(Schema.Int),
         time: Schema.NullOr(Schema.Number),
       }),
     ),
+    // The files attached to the message being written, in the order they were added.
+    attached: Schema.Array(Attached),
+    // How many files this page has had attached, which names the next.
+    attachedCount: Schema.Int,
+    // Files are being dragged over the page.
+    dropping: Schema.Boolean,
     // Whether the latest is in view.
     atLatest: Schema.Boolean,
     // How long Lumkin has been thinking, on the line that says so.
@@ -1681,6 +1947,9 @@ export const ConversationPage = Html.component({
     notice: null,
     sent: [],
     count: 0,
+    attached: [],
+    attachedCount: 0,
+    dropping: false,
     atLatest: true,
     waited: null,
     stopping: false,
@@ -1700,33 +1969,120 @@ export const ConversationPage = Html.component({
         open: (open) => (open.includes(key) ? open.filter((each) => each !== key) : [...open, key]),
       }),
     UpdatedDraft: ($, { text }) => $.evolve({ draft: text }),
+    RemovedFile: ($, { key }) =>
+      $.evolve({ attached: (attached) => attached.filter((file) => file.key !== key) }).run(
+        Command.interrupt(UploadFile, { key }),
+      ),
+    // Up to the most a message can have. Each starts uploading at once.
+    PickedFiles: ($, { files }) => {
+      const taken = files
+        .slice(0, Math.max(filesPerMessage - $.model.attached.length, 0))
+        .map((file, index) => ({ key: `file-${$.model.attachedCount + index + 1}`, file }));
+      const fits = taken.filter(({ file }) => file.size <= maxUploadBytes);
+
+      return $.evolve({
+        dropping: false,
+        attachedCount: (count) => count + taken.length,
+        notice: (notice) =>
+          taken.length < files.length
+            ? `A message can have at most ${filesPerMessage} files.`
+            : notice,
+        attached: (attached) => [
+          ...attached,
+          ...taken.map(({ key, file }) => ({
+            key,
+            name: file.name,
+            mediaType: file.type || "application/octet-stream",
+            size: file.size,
+            preview: null,
+            progress: file.size <= maxUploadBytes ? 0 : null,
+            hash: null,
+            failure: file.size <= maxUploadBytes ? null : tooLarge,
+          })),
+        ],
+      }).run(...fits.map(({ key, file }) => UploadFile.make({ key, file })));
+    },
+    DraggedFilesIn: ($) => $.evolve({ dropping: true }),
+    DraggedFilesOut: ($) => $.evolve({ dropping: false }),
+    ShowedPreview: ($, { key, url }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) => (file.key === key ? { ...file, preview: url } : file)),
+      }),
+    UploadProgressed: ($, { key, progress }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) => (file.key === key ? { ...file, progress } : file)),
+      }),
+    // A picture is shown from Lumkin from now on, as it will be once sent.
+    Uploaded: ($, { key, hash }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) =>
+            file.key === key
+              ? {
+                  ...file,
+                  hash,
+                  progress: null,
+                  preview: file.preview === null ? null : `/files/${hash}`,
+                }
+              : file,
+          ),
+      }),
+    FailedUpload: ($, { key, failure }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) =>
+            file.key === key ? { ...file, progress: null, failure, preview: null } : file,
+          ),
+      }),
     // Lumkin may be working on an earlier one. A message sent meanwhile waits its turn.
     RequestedSend: ($) => {
       const text = $.model.draft.trim();
-
       const key = `sent-${$.model.count + 1}`;
+      const files = $.model.attached.flatMap(({ hash, name, mediaType, size }) =>
+        hash === null ? [] : [{ type: "file" as const, hash, name, mediaType, size }],
+      );
 
       // Shown at once, at the top, before the server has it.
-      return text === ""
+      return !canSend($.model.draft, $.model.attached)
         ? $.model
         : $.evolve({
             draft: "",
+            attached: [],
             notice: null,
-            sent: (sent) => [...sent, { key, text, queueId: null, time: null }],
+            sent: (sent) => [...sent, { key, text, files, queueId: null, time: null }],
             count: (count) => count + 1,
-          }).run(SendMessage.make({ key, text }));
+          }).run(SendMessage.make({ key, text, files }));
     },
     SucceededSendMessage: ($, { key, queueId, time }) =>
       $.evolve({
         sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
       }),
     // Taken off the page, and put back in the box, ahead of anything written since.
-    FailedSendMessage: ($, { key, text }) =>
-      $.evolve({
+    FailedSendMessage: ($, { key, text }) => {
+      const files = $.model.sent.find((each) => each.key === key)?.files ?? [];
+
+      return $.evolve({
         sent: (sent) => sent.filter((each) => each.key !== key),
         draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
+        attachedCount: (count) => count + files.length,
+        attached: (attached) => [
+          ...files.map((file, index) => ({
+            key: `file-${$.model.attachedCount + index + 1}`,
+            name: file.name ?? "Untitled",
+            mediaType: file.mediaType,
+            size: file.size,
+            preview: pictures.has(file.mediaType) ? `/files/${file.hash}` : null,
+            progress: null,
+            hash: file.hash,
+            failure: null,
+          })),
+          ...attached,
+        ],
         notice: "That didn't send. Check your connection, and try again.",
-      }),
+      });
+    },
     ScrolledConversation: ($, { atLatest }) => $.evolve({ atLatest }),
     Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
     ClickedJumpToLatest: ($) =>
@@ -1925,6 +2281,8 @@ export const ConversationPage = Html.component({
       draft,
       notice,
       sent,
+      attached,
+      dropping,
       atLatest,
       waited,
       provider,
@@ -1975,6 +2333,10 @@ export const ConversationPage = Html.component({
         offline && "offline",
         loaded && items.length === 0 && "empty",
       )
+      .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
+      .on("dragenter", ConversationPageMessage.DraggedFilesIn())
+      .on("dragleave", ConversationPageMessage.DraggedFilesOut())
+      .on("drop", ({ files }) => ConversationPageMessage.PickedFiles({ files }))
       .children(
         (loaded
           ? scroller.onMount(
@@ -2024,13 +2386,15 @@ export const ConversationPage = Html.component({
               ),
             ),
         ),
+        dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
         Composer(
           h,
           draft,
+          attached,
           h.props.enterSends,
           notice,
           atLatest,
-          working && draft.trim() === "",
+          working && draft.trim() === "" && attached.length === 0,
           offline,
         ),
       );

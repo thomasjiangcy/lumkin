@@ -70,7 +70,7 @@ describe("project", () => {
     expect(project(events, [], zone)).toEqual({
       items: [
         { kind: "day", key: `day-${midnight}`, day: midnight },
-        { kind: "you", key: "you-1", text: "What's in my notes?", time: morning },
+        { kind: "you", key: "you-1", text: "What's in my notes?", files: [], time: morning },
         { kind: "thought", key: "thought-2-0", heading: null, text: "Let me look." },
         {
           kind: "tool",
