@@ -1,0 +1,106 @@
+/* Connecting Google: making Lumkin a client the first time, then signing in each account. */
+@scope (.google-ask) {
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+
+    > li {
+      display: grid;
+      grid-template-columns: 1.125rem 1fr;
+      align-items: start;
+      row-gap: 0.375rem;
+      column-gap: 0.625rem;
+      padding-left: 0.25rem;
+      counter-increment: step;
+
+      &::before {
+        content: counter(step);
+        grid-row: span 4;
+        padding-top: 0.6rem;
+        text-align: center;
+        color: var(--ink-3);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      > * {
+        grid-column: 2;
+      }
+
+      > .ask-open {
+        justify-self: start;
+      }
+
+      > .ask-note:first-child {
+        padding-top: 0.5rem;
+      }
+    }
+  }
+
+  .ask-key {
+    margin-top: 0;
+  }
+
+  /* The return address, to copy into the client in Google Cloud. */
+  .address {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding-left: 0.75rem;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+
+    code {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .copy svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  /* Signing in opens Google's page in a new tab, from a link that looks like the card's main button. */
+  a.primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    text-decoration: none;
+
+    .external {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .connected {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.5rem;
+    padding-inline: 0.75rem 0.25rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    animation: arrive 260ms var(--ease) both;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--warm);
+    }
+  }
+}

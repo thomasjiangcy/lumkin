@@ -11,6 +11,7 @@
 @import "./base.css" layer(base);
 @import "./conversation/components/ask.css" layer(components);
 @import "./conversation/components/model-card.css" layer(components);
+@import "./conversation/components/google-ask.css" layer(components);
 @import "./conversation/components/attachments.css" layer(components);
 @import "./conversation/components/composer.css" layer(components);
 @import "./pages/passkey-page.css" layer(pages);

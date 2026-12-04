@@ -90,11 +90,12 @@ const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 export const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
 /** What a tool can need the owner to connect. */
-export const Capability = Schema.Literals(["search"]);
+export const Capability = Schema.Literals(["search", "google"]);
 
 /** How each is named, to the owner and to the model. */
 export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> = {
   search: "web search",
+  google: "Google",
 };
 
 /** What a call that asked for `capability` gives back when the owner goes on without it. */
@@ -102,7 +103,14 @@ export const declinedResult = (capability: typeof Capability.Type) =>
   `The owner chose not to connect ${capabilityWords[capability]}.`;
 
 /** A tool call waiting for the owner to connect `capability`, and its turn with it. */
-export const Ask = Schema.Struct({ toolCallId: Schema.String, capability: Capability });
+export const Ask = Schema.Struct({
+  toolCallId: Schema.String,
+  capability: Capability,
+  // For Google: whether the owner has made Lumkin's client already, so only signing in is left.
+  clientSaved: Schema.optionalKey(Schema.Boolean),
+  // For Google: an account whose sign-in lapsed, to sign in to again.
+  account: Schema.optionalKey(Schema.String),
+});
 
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
