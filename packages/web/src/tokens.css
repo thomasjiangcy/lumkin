@@ -45,6 +45,9 @@
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-serif: "Instrument Serif", georgia, serif;
   --font-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
+
+  /* How things move: quick to start, settling slowly. */
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
 :root[data-theme="light"] {

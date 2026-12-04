@@ -1,0 +1,266 @@
+/* The card that connects a model, on the same paper as the other asks. */
+@scope (.model-card) {
+  /* One step of the card. The next fades in where it was, on the same paper. */
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    animation: arrive 220ms var(--ease) both;
+  }
+
+  /* The title, with the way back a step before it, in the card's margin. */
+  .ask-head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: -0.5rem;
+  }
+
+  .ask-back {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    color: var(--ink-3);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+      color: var(--ink);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  /* Over a sign-in's steps, it starts where their words and the plan's name do. */
+  .ask-row + .ask-flag {
+    padding-left: 2rem;
+  }
+
+  /* Under the plan, it starts where the plan's name does. */
+  .ask-row ~ .ask-note {
+    padding-left: 2rem;
+  }
+
+  /* Where the buttons were, the size of one, once it worked. */
+  .connected {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.5rem;
+    padding-inline: 0.75rem 0.25rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    animation: arrive 260ms var(--ease) both;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+      color: var(--warm);
+    }
+  }
+
+  /* A sign-in's two steps, numbered quietly under the plan's mark, their words under its name. */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+
+    > li {
+      display: grid;
+      grid-template-columns: 1.125rem 1fr;
+      align-items: start;
+      column-gap: 0.625rem;
+      padding-left: 0.25rem;
+      counter-increment: step;
+
+      &::before {
+        content: counter(step);
+        grid-row: span 2;
+        padding-top: 0.6rem;
+        text-align: center;
+        color: var(--ink-3);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      > * {
+        grid-column: 2;
+      }
+    }
+
+    .ask-note {
+      padding-top: 0.5rem;
+    }
+  }
+
+  /* Another way to connect, offered quietly under the plan. */
+  .ask-other {
+    align-self: flex-start;
+    margin-left: 0.25rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  /* The providers to pick from, each a row set into the paper and pressed whole. */
+  .providers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-top: 0.25rem;
+  }
+
+  .provider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    padding: 0.5rem 0.75rem 0.5rem 0.875rem;
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+    text-align: left;
+    transition: transform 140ms var(--ease);
+
+    &:hover {
+      background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+    }
+
+    &:active {
+      transform: translateY(1px);
+    }
+
+    .logo {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    > svg:last-child {
+      flex: none;
+      color: var(--ink-3);
+    }
+  }
+
+  .provider-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .provider-name {
+    font-size: 0.96875rem;
+    font-weight: 500;
+  }
+
+  .provider-ways {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+
+  /* The plan, by its mark and name, beside the card's button. */
+  .ask-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .plan {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding-inline: 0.25rem;
+  }
+
+  .plan-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .plan-status {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+
+    &.flagged {
+      color: var(--danger);
+    }
+  }
+
+  /* How much of Claude Code has downloaded, where the plan's action goes once it's here. Set into
+     the paper like the card's other wells. */
+  .download {
+    flex: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 6rem;
+    height: 0.375rem;
+    margin: 0;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
+
+    &::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    &::-webkit-progress-value {
+      border-radius: 999px;
+      background: var(--warm);
+      transition: width 300ms var(--ease);
+    }
+
+    &::-moz-progress-bar {
+      border-radius: 999px;
+      background: var(--warm);
+    }
+  }
+
+  /* Claude Code's own sign-in, running on the server, in a terminal of its own. */
+  .terminal {
+    --term-bg: #161b26;
+    --term-fg: #d8dde8;
+    --term-cursor: #d8dde8;
+    --term-font-family: var(--font-mono);
+    --term-font-size: 0.78125rem;
+
+    box-sizing: border-box;
+    height: 15rem;
+    margin-top: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.625rem;
+    background: #161b26;
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
+  }
+
+  .logo {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}

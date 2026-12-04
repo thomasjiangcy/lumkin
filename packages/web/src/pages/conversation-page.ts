@@ -1,17 +1,10 @@
 import { Command, Component, Mount, UiSchema, type View } from "@effect/ui";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
-import { DateTime, Effect, Queue, Redacted, Schedule, Schema, Stream } from "effect";
+import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import {
-  Ask,
-  capabilityWords,
-  ClaudeStatus,
-  filesPerMessage,
-  LumkinApi,
-  maxUploadBytes,
-} from "@lumkin/api";
+import { Ask, capabilityWords, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
 import { File as FilePart } from "@lumkin/api/content.ts";
 
 import {
@@ -27,18 +20,10 @@ import {
 } from "#domain/conversation.ts";
 import { SearchAsk } from "#conversation/components/search-ask.ts";
 import { Flame } from "#components/flame.ts";
-import { External } from "#components/icons.ts";
-import { logos } from "#components/logos.ts";
+import { Arrow, Check } from "#components/icons.ts";
+import { ModelCard } from "#conversation/components/model-card.ts";
+import { providerNames } from "#domain/providers.ts";
 import { ReadMain } from "#queries/read-main.ts";
-
-/** Who the model comes from. The owner picks one before connecting it. */
-const Provider = Schema.Literals(["openai", "anthropic"]);
-type Provider = typeof Provider.Type;
-
-const providerNames: Readonly<Record<Provider, string>> = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-};
 
 /** A file attached to the message being written. */
 const Attached = Schema.Struct({
@@ -80,35 +65,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   ClickedJumpToLatest: {},
   RequestedStop: {},
   FinishedStop: { stopped: Schema.Boolean },
-  RequestedSignIn: {},
-  GotSignInLink: { url: Schema.String },
-  UpdatedSignInAnswer: { text: Schema.String },
-  RequestedFinishSignIn: {},
-  FailedSignIn: {},
-  FailedSignInLink: {},
-  SignedIn: {},
-  RequestedCancelSignIn: {},
-  PickedProvider: { provider: Provider },
-  RequestedProviders: {},
-  RequestedKey: {},
-  UpdatedKey: { text: Schema.String },
-  RequestedConnectKey: {},
-  ConnectedKey: {},
-  FailedKey: {},
-  RequestedCancelKey: {},
-  RequestedCheckClaude: {},
-  CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
-  FailedCheckClaude: {},
-  DownloadingClaude: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
-  WaitedForClaudeDownload: {},
-  FailedClaudeDownload: {},
-  RequestedRetryClaudeDownload: {},
-  RequestedClaudeSignIn: {},
-  ClosedClaudeSignIn: { code: Schema.Int },
-  RequestedCancelClaudeSignIn: {},
-  RequestedUseClaude: {},
-  UsedClaude: {},
-  FailedUseClaude: {},
+  ConnectedModel: {},
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
@@ -243,284 +200,9 @@ export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn
   );
 }
 
-/** Asks the server where the owner signs in to ChatGPT. Each link works once. */
-export class StartSignIn extends Command.Service<StartSignIn>()("conversation/StartSignIn", {
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return () =>
-        lumkin.connections.signInToChatGpt().pipe(
-          Effect.match({
-            onSuccess: ({ url }) => ConversationPageMessage.GotSignInLink({ url }),
-            onFailure: () => ConversationPageMessage.FailedSignInLink(),
-          }),
-        );
-    }),
-  );
-}
-
-/** Finishes signing in to ChatGPT, with the address the owner's browser ended up on. */
-export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/FinishSignIn", {
-  args: { address: Schema.String },
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return ({ address }) =>
-        lumkin.connections.finishChatGpt({ payload: { address: Redacted.make(address) } }).pipe(
-          Effect.match({
-            onSuccess: () => ConversationPageMessage.SignedIn(),
-            onFailure: () => ConversationPageMessage.FailedSignIn(),
-          }),
-        );
-    }),
-  );
-}
-
-/** Connects the model with a provider's API key. Nothing checks it: the first call shows if it works. */
-export class ConnectKey extends Command.Service<ConnectKey>()("conversation/ConnectKey", {
-  args: { provider: Provider, key: Schema.String },
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return ({ provider, key }) => {
-        const payload = { key: Redacted.make(key.trim()) };
-
-        return (
-          provider === "openai"
-            ? lumkin.connections.connectOpenAi({ payload })
-            : lumkin.connections.connectAnthropic({ payload })
-        ).pipe(
-          Effect.match({
-            onSuccess: () => ConversationPageMessage.ConnectedKey(),
-            onFailure: () => ConversationPageMessage.FailedKey(),
-          }),
-        );
-      };
-    }),
-  );
-}
-
-/** Connects web search with a Parallel key, which the server tries first. Searches waiting on it go on. */
-/** What the page hears of the Claude Code on Lumkin's machine, or of its download. */
-const heardOf = (status: typeof ClaudeStatus.Type) => {
-  switch (status._tag) {
-    case "Ready":
-      return ConversationPageMessage.CheckedClaude({
-        signedIn: status.signedIn,
-        plan: status.plan,
-      });
-    case "Downloading":
-      return ConversationPageMessage.DownloadingClaude({
-        received: status.received,
-        total: status.total,
-      });
-    case "DownloadFailed":
-      return ConversationPageMessage.FailedClaudeDownload();
-  }
-};
-
-/**
- * Asks whether the Claude Code on Lumkin's machine is signed in to a plan. A release downloads it
- * the first time, and answers how that's going.
- */
-export class CheckClaude extends Command.Service<CheckClaude>()("conversation/CheckClaude", {
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return () =>
-        lumkin.connections.claudeStatus().pipe(
-          Effect.match({
-            onSuccess: heardOf,
-            onFailure: () => ConversationPageMessage.FailedCheckClaude(),
-          }),
-        );
-    }),
-  );
-}
-
-/** Downloads Claude Code again, after its download failed. */
-export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
-  "conversation/RetryClaudeDownload",
-  { success: ConversationPageMessage },
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return () =>
-        lumkin.connections.retryClaudeDownload().pipe(
-          Effect.match({
-            onSuccess: heardOf,
-            onFailure: () => ConversationPageMessage.FailedClaudeDownload(),
-          }),
-        );
-    }),
-  );
-}
-
-/** Waits before asking again how Claude Code's download is going. */
-export const WaitForClaudeDownload = Command.make("WaitForClaudeDownload", {}, () =>
-  Effect.as(Effect.sleep(2000), ConversationPageMessage.WaitedForClaudeDownload()),
-);
-
-/** Makes the owner's Claude plan the model, through the Claude Code signed in on Lumkin's machine. */
-export class UseClaude extends Command.Service<UseClaude>()("conversation/UseClaude", {
-  success: ConversationPageMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return () =>
-        lumkin.connections.connectClaude({ payload: {} }).pipe(
-          Effect.match({
-            onSuccess: () => ConversationPageMessage.UsedClaude(),
-            onFailure: () => ConversationPageMessage.FailedUseClaude(),
-          }),
-        );
-    }),
-  );
-}
-
 /** Waits a moment while the page says the model is connected. */
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
   Effect.as(Effect.sleep(ms), ConversationPageMessage.WaitedToWelcome()),
-);
-
-/**
- * Claude Code's own sign-in, running on Lumkin's machine, shown in a terminal: what it prints comes
- * here as it is, and what's typed goes back. Ends with the socket's close code once it's over.
- */
-export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement) =>
-  Effect.callback<number>((resume) => {
-    let socket: WebSocket | undefined;
-    let terminal: { destroy(): void } | undefined;
-
-    // A tap opens a link, not only Cmd- or Ctrl-click, so it works on a phone.
-    const openLink = (event: MouseEvent) => {
-      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (link instanceof HTMLAnchorElement) {
-        event.preventDefault();
-        event.stopPropagation();
-        window.open(link.href, "_blank", "noopener,noreferrer");
-      }
-    };
-    element.addEventListener("click", openLink, true);
-
-    // Loaded only now, so the page stays small for everyone else.
-    Promise.all([import("@wterm/dom"), import("@wterm/ghostty")])
-      .then(async ([{ WTerm }, { GhosttyCore }]) => {
-        const send = (message: object) => {
-          if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-        };
-        const term = new WTerm(element, {
-          core: await GhosttyCore.load(),
-          autoResize: true,
-          onData: (input) => send({ input }),
-          onResize: (columns, rows) => send({ columns, rows }),
-        });
-        terminal = term;
-        await term.init();
-        const scheme = location.protocol === "https:" ? "wss" : "ws";
-        const query = `columns=${term.cols}&rows=${term.rows}`;
-        socket = new WebSocket(`${scheme}://${location.host}/connections/claude/sign-in?${query}`);
-        socket.binaryType = "arraybuffer";
-        socket.addEventListener("message", (event) => term.write(event.data));
-        socket.addEventListener("close", (event) => resume(Effect.succeed(event.code)));
-        term.focus();
-      })
-      .catch(() => resume(Effect.succeed(4000)));
-
-    return Effect.sync(() => {
-      element.removeEventListener("click", openLink, true);
-      socket?.close();
-      terminal?.destroy();
-    });
-  }),
-);
-
-/**
- * Takes the model card away once it has said it's connected. It's drawn where it was, out of the
- * way, as it fades, while the greeting above it slides down into its place.
- */
-export const CardLeaves = Mount.make(
-  "CardLeaves",
-  { args: { going: Schema.Boolean } },
-  (card: HTMLElement, _args, changes) =>
-    Effect.gen(function* () {
-      const column = card.parentElement;
-      const hello = column?.querySelector<HTMLElement>(":scope > .hello") ?? null;
-      // Read before anything changes, which is while it isn't going yet.
-      let at = card.getBoundingClientRect();
-      let before = hello?.getBoundingClientRect().top ?? 0;
-
-      yield* Stream.runForEach(
-        Stream.takeUntil(changes, ({ going }) => going),
-        ({ going }) =>
-          Effect.sync(() => {
-            if (!going) {
-              at = card.getBoundingClientRect();
-              before = hello?.getBoundingClientRect().top ?? 0;
-            }
-          }),
-      );
-
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // It travels further than anything else on the page, so it eases in as well as out.
-      const settle = "cubic-bezier(0.45, 0, 0.2, 1)";
-      const moves = still ? 1 : 620;
-      let by = 0;
-
-      if (column !== null && hello !== null) {
-        const inside = column.getBoundingClientRect();
-        column.style.position = "relative";
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => column.style.removeProperty("position")),
-        );
-        Object.assign(card.style, {
-          position: "absolute",
-          top: `${at.top - inside.top}px`,
-          left: `${at.left - inside.left}px`,
-          width: `${at.width}px`,
-          boxSizing: "border-box",
-          margin: "0",
-          // Its way in holds its opacity and transform, so it ends for these to move.
-          animation: "none",
-        });
-        by = before - hello.getBoundingClientRect().top;
-        if (!still) {
-          hello.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], {
-            duration: moves,
-            easing: settle,
-          });
-        }
-      }
-
-      card.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: still ? 1 : 340,
-        easing: ease,
-        fill: "forwards",
-      });
-      if (!still) {
-        card.animate(
-          [{ transform: "none" }, { transform: `translateY(${-by * 0.35}px) scale(0.98)` }],
-          { duration: moves, easing: settle, fill: "forwards" },
-        );
-      }
-      yield* Effect.sleep(moves);
-    }),
 );
 
 // How close to the end still counts as at the latest, in pixels.
@@ -956,463 +638,6 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   }
 };
 
-/**
- * How signing in to ChatGPT goes. Lumkin may run on another machine, where OpenAI's sign-in can't
- * hand back to it by itself, so the owner brings back the address it ends on.
- */
-const signInWords = {
-  open: "Sign in to ChatGPT",
-  answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
-  placeholder: "http://127.0.0.1:1455/auth/callback?…",
-};
-
-/** A sign-in under way: the link once the server has made it, and what's pasted back. */
-interface SigningIn {
-  readonly url: string | null;
-  readonly answer: string;
-  readonly finishing: boolean;
-  readonly failed: boolean;
-}
-
-const Logo = (h: H, logo: keyof typeof logos) =>
-  h.svg
-    .class("logo")
-    .attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" })
-    .children(
-      logos[logo].map((d) => h.path.attrs({ d, fill: "currentColor", "fill-rule": "evenodd" })),
-    );
-
-const Check = (h: H) =>
-  h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
-    h.path.attrs({
-      d: "M3.5 8.5l3 3 6-7",
-      stroke: "currentColor",
-      "stroke-width": "1.8",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    }),
-  );
-
-/** Where the buttons were, once the model is connected. */
-const Connected = (h: H) =>
-  h.div
-    .class("ask-actions")
-    .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
-
-/** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
-type Claude = {
-  readonly state:
-    | "checking"
-    | "downloading"
-    | "download-failed"
-    | "signed-out"
-    | "signing-in"
-    | "signed-in"
-    | "connecting"
-    | "unavailable"
-    | "no-sign-in";
-  readonly plan: string | null;
-  // How much of Claude Code has come, in bytes, while it downloads.
-  readonly download?: { readonly received: number; readonly total: number };
-};
-
-/** An API key being given, in place of a plan. */
-interface Keying {
-  readonly key: string;
-  readonly connecting: boolean;
-  readonly failed: boolean;
-}
-
-/**
- * Asks for a model to think with. Nothing else can happen without one, so it can't be put off. The
- * owner picks a provider first, then how to connect it: OpenAI's ChatGPT plan, or an API key.
- * Once signing in, the plan stays shown, with the steps under it.
- */
-const ModelAsk = (
-  h: H,
-  provider: Provider | null,
-  steps: SigningIn | null,
-  keying: Keying | null,
-  claude: Claude | null,
-  done: boolean,
-) => {
-  const title = "model-ask-title";
-
-  // Each step is keyed, so a new one fades in. The card keeps its key, so it doesn't rise again.
-  if (provider === null) {
-    return h.form
-      .key("model-ask")
-      .class("ask", "paper")
-      .attrs({ "aria-labelledby": title })
-      .children(
-        h.div
-          .key("providers")
-          .class("step")
-          .children(
-            h.p.class("ask-title").attr("id", title).children("Which provider should Lumkin use?"),
-            h.div
-              .class("providers")
-              .children(
-                ProviderChoice(h, "openai", "ChatGPT plan or API key"),
-                ProviderChoice(h, "anthropic", "Claude plan or API key"),
-              ),
-          ),
-      );
-  }
-
-  if (keying !== null) {
-    return KeyAsk(h, title, provider, keying, done);
-  }
-
-  if (provider === "anthropic" && claude !== null) {
-    return ClaudeAsk(h, title, claude, done);
-  }
-
-  const plan = h.div
-    .class("plan")
-    .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
-
-  return h.form
-    .key("model-ask")
-    .class("ask", "paper", steps?.failed && "rejected")
-    .attrs({ "aria-labelledby": title })
-    .on(
-      "submit",
-      steps === null
-        ? ConversationPageMessage.RequestedSignIn()
-        : ConversationPageMessage.RequestedFinishSignIn(),
-    )
-    .children(
-      h.div
-        .key("openai")
-        .class("step")
-        .children(
-          AskHead(
-            h,
-            title,
-            "Sign in with a plan you already have",
-            // Signing in has its own way back, under it.
-            steps === null && ConversationPageMessage.RequestedProviders(),
-          ),
-          steps === null
-            ? h.div
-                .class("ask-row")
-                .children(
-                  plan,
-                  h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
-                )
-            : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps, done)],
-          steps === null &&
-            h.button
-              .class("ask-other")
-              .attr("type", "button")
-              .on("click", ConversationPageMessage.RequestedKey())
-              .children("Or use an OpenAI API key"),
-        ),
-    );
-};
-
-const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
-
-const claudeStatus: Readonly<Record<Claude["state"], string>> = {
-  checking: "Checking Claude Code…",
-  downloading: "Downloading Claude Code…",
-  "download-failed": "Couldn't download Claude Code",
-  "signed-out": "Claude Code here isn't signed in",
-  "signing-in": "Signing in to Claude Code here",
-  "signed-in": "Signed in to Claude Code here",
-  connecting: "Signed in to Claude Code here",
-  unavailable: "Couldn't check Claude Code",
-  "no-sign-in": "Couldn't open Claude Code's sign-in",
-};
-
-/** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
-const ClaudeAsk = (h: H, title: string, claude: Claude, done: boolean) => {
-  const signingIn = claude.state === "signing-in";
-  const flagged =
-    claude.state === "unavailable" ||
-    claude.state === "no-sign-in" ||
-    claude.state === "download-failed";
-  const download = claude.state === "downloading" ? claude.download : undefined;
-  const plan = h.div.class("plan").children(
-    Logo(h, "anthropic"),
-    h.span.class("plan-text").children(
-      h.span.class("plan-name").children(claude.plan ?? "Claude"),
-      h.span
-        .class("plan-status", flagged && "flagged")
-        .attr("role", "status")
-        .children(
-          download === undefined
-            ? claudeStatus[claude.state]
-            : `Downloading Claude Code · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
-        ),
-    ),
-  );
-  const action =
-    claude.state === "downloading"
-      ? h.progress.class("download").attrs({
-          max: String(download?.total ?? 1),
-          ...(download === undefined ? {} : { value: String(download.received) }),
-          "aria-label": "Claude Code's download",
-        })
-      : claude.state === "unavailable" || claude.state === "download-failed"
-        ? h.button
-            .class("button")
-            .attr("type", "button")
-            .on(
-              "click",
-              claude.state === "unavailable"
-                ? ConversationPageMessage.RequestedCheckClaude()
-                : ConversationPageMessage.RequestedRetryClaudeDownload(),
-            )
-            .children("Try again")
-        : claude.state === "no-sign-in"
-          ? h.button
-              .class("button")
-              .attr("type", "button")
-              .on("click", ConversationPageMessage.RequestedClaudeSignIn())
-              .children("Try again")
-          : claude.state === "signed-out"
-            ? h.button
-                .class("button", "primary")
-                .attr("type", "button")
-                .on("click", ConversationPageMessage.RequestedClaudeSignIn())
-                .children("Sign in")
-            : (claude.state === "signed-in" || claude.state === "connecting") &&
-              !done &&
-              h.button
-                .class("button", "primary")
-                .attr("type", "button")
-                .disabled(claude.state === "connecting")
-                .on("click", ConversationPageMessage.RequestedUseClaude())
-                .children(claude.state === "connecting" ? "Connecting…" : "Use it");
-
-  return h.form
-    .key("model-ask")
-    .class("ask", "paper")
-    .attrs({ "aria-labelledby": title })
-    .children(
-      h.div
-        .key("anthropic")
-        .class("step")
-        .children(
-          AskHead(
-            h,
-            title,
-            "Sign in with a plan you already have",
-            !signingIn && !done && ConversationPageMessage.RequestedProviders(),
-            claude.state === "connecting",
-          ),
-          h.div.class("ask-row").children(plan, action),
-          claude.state === "downloading" &&
-            h.p
-              .class("ask-note")
-              .children("Only the first time, about 140 MB. Lumkin keeps it with its own data."),
-          claude.state === "download-failed" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Lumkin gets it from Anthropic, at downloads.claude.ai. Check that this server can reach it.",
-              ),
-          done && Connected(h),
-          claude.state === "signed-out" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Sign in opens Claude Code's own sign-in, running on your server. What you type there goes to Claude Code, and Lumkin keeps none of it.",
-              ),
-          signingIn && [
-            h.div
-              .key("claude-sign-in")
-              .class("terminal")
-              .attr("aria-label", "Claude Code's sign-in")
-              .onMount(
-                ClaudeSignIn().pipe(
-                  Mount.map((code) => ConversationPageMessage.ClosedClaudeSignIn({ code })),
-                ),
-              ),
-            h.div
-              .class("ask-actions")
-              .children(
-                h.button
-                  .class("button", "quiet")
-                  .attr("type", "button")
-                  .on("click", ConversationPageMessage.RequestedCancelClaudeSignIn())
-                  .children("Cancel"),
-              ),
-          ],
-          !signingIn &&
-            !done &&
-            h.button
-              .class("ask-other")
-              .attr("type", "button")
-              .disabled(claude.state === "connecting")
-              .on("click", ConversationPageMessage.RequestedKey())
-              .children("Or use an Anthropic API key"),
-        ),
-    );
-};
-
-/** A provider, pressed whole: its mark, its name and the ways it connects. */
-const ProviderChoice = (h: H, provider: Provider, ways: string) =>
-  h.button
-    .class("provider")
-    .attr("type", "button")
-    .on("click", ConversationPageMessage.PickedProvider({ provider }))
-    .children(
-      Logo(h, provider),
-      h.span.class("provider-text").children(
-        h.span.class("provider-name").children(providerNames[provider]),
-        // Read as two words, not one. In the flex row, it takes no room.
-        " ",
-        h.span.class("provider-ways").children(ways),
-      ),
-      Arrow(h, "M6 3.5 10.5 8 6 12.5"),
-    );
-
-/** The card's title, with a way back a step before it when there is one. */
-const AskHead = (
-  h: H,
-  id: string,
-  title: string,
-  back: typeof ConversationPageMessage.Type | false,
-  disabled = false,
-) =>
-  h.div
-    .class("ask-head")
-    .children(
-      back !== false &&
-        h.button
-          .class("ask-back")
-          .attrs({ type: "button", "aria-label": "Back" })
-          .disabled(disabled)
-          .on("click", back)
-          .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
-      h.p.class("ask-title").attr("id", id).children(title),
-    );
-
-/** What's typed goes to the server, never to the model. */
-const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
-  const name = providerNames[provider];
-  const placeholder = `Paste your ${name} API key`;
-
-  return h.form
-    .key("model-ask")
-    .class("ask", "paper", keying.failed && "rejected")
-    .attrs({ "aria-labelledby": title })
-    .on("submit", ConversationPageMessage.RequestedConnectKey())
-    .children(
-      h.div
-        .key(`${provider}-key`)
-        .class("step")
-        .children(
-          AskHead(
-            h,
-            title,
-            `Give Lumkin an ${name} API key`,
-            !done && ConversationPageMessage.RequestedCancelKey(),
-            keying.connecting,
-          ),
-          keying.failed &&
-            h.p
-              .class("ask-flag")
-              .attr("role", "alert")
-              .children("That didn't go through. Check your connection, and try again."),
-          h.input
-            .class("ask-key")
-            .attrs({
-              type: "password",
-              placeholder,
-              "aria-label": placeholder,
-              autocomplete: "off",
-              spellcheck: "false",
-            })
-            .value(keying.key)
-            .disabled(keying.connecting)
-            .on("input", ({ value }) => ConversationPageMessage.UpdatedKey({ text: value })),
-          h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
-          done
-            ? Connected(h)
-            : h.div.class("ask-actions").children(
-                h.button
-                  .class("button", "primary")
-                  .attr("type", "submit")
-                  .disabled(keying.connecting || keying.key.trim() === "")
-                  .children(keying.connecting ? "Connecting…" : "Connect"),
-              ),
-        ),
-    );
-};
-
-/** The plan's page opens in a new tab, and what it ends on comes back here. */
-const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
-  const words = signInWords;
-  const ready = signingIn.url !== null && !signingIn.finishing;
-
-  return [
-    signingIn.failed &&
-      h.p
-        .class("ask-flag")
-        .attr("role", "alert")
-        .children(`That didn't work. ${words.open} again, and paste what it ends on.`),
-    h.ol.class("steps").children(
-      h.li.children(
-        signingIn.url === null
-          ? h.span.class("button", "ask-open", "waiting").children("Getting a link…")
-          : h.a
-              .class("button", "ask-open")
-              .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
-              .children(words.open, External(h)),
-      ),
-      h.li.children(
-        h.p.class("ask-note").children(words.answer),
-        h.input
-          .class("ask-key")
-          .attrs({
-            type: "text",
-            placeholder: words.placeholder,
-            "aria-label": words.placeholder,
-            autocomplete: "off",
-            autocapitalize: "off",
-            spellcheck: "false",
-          })
-          .value(signingIn.answer)
-          .disabled(!ready)
-          .on("input", ({ value }) => ConversationPageMessage.UpdatedSignInAnswer({ text: value })),
-      ),
-    ),
-    done
-      ? Connected(h)
-      : h.div.class("ask-actions").children(
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(signingIn.finishing)
-            .on("click", ConversationPageMessage.RequestedCancelSignIn())
-            .children("Back"),
-          h.button
-            .class("button", "primary")
-            .attr("type", "submit")
-            .disabled(!ready || signingIn.answer.trim() === "")
-            .children(signingIn.finishing ? "Signing in…" : "Finish"),
-        ),
-  ];
-};
-
-/** An arrow out of the box, for a link that opens in a new tab. */
-const Arrow = (h: H, d: string) =>
-  h.svg
-    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d,
-        stroke: "currentColor",
-        "stroke-width": "1.8",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      }),
-    );
-
 const Square = (h: H) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true" })
@@ -1673,46 +898,12 @@ export const ConversationPage = Html.component({
     waited: Schema.NullOr(Schema.Struct({ key: Schema.String, seconds: Schema.Int })),
     // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
-    // The provider picked for the model, once the owner has picked one.
-    provider: Schema.NullOr(Provider),
-    // Signing in to ChatGPT, for the model, if under way.
-    signingIn: Schema.NullOr(
-      Schema.Struct({
-        url: Schema.NullOr(Schema.String),
-        answer: Schema.String,
-        finishing: Schema.Boolean,
-        failed: Schema.Boolean,
-      }),
-    ),
-    // Claude Code on the server, once Anthropic is picked.
-    claude: Schema.NullOr(
-      Schema.Struct({
-        state: Schema.Literals([
-          "checking",
-          "downloading",
-          "download-failed",
-          "signed-out",
-          "signing-in",
-          "signed-in",
-          "connecting",
-          "unavailable",
-          "no-sign-in",
-        ]),
-        plan: Schema.NullOr(Schema.String),
-        download: Schema.optionalKey(
-          Schema.Struct({ received: Schema.Number, total: Schema.Number }),
-        ),
-      }),
-    ),
-    // Giving an API key for the model, if under way.
-    keying: Schema.NullOr(
-      Schema.Struct({ key: Schema.String, connecting: Schema.Boolean, failed: Schema.Boolean }),
-    ),
     // Just connected the model from this page: the card says so, the old words fade, and then the
     // card goes as the greeting arrives. Only on the page: it isn't kept anywhere.
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
-    // Asked to connect the model again after a turn failed, though it's still connected.
-    reconnecting: Schema.Boolean,
+    // Asked to connect the model again after a turn failed, though it's still connected: from the
+    // providers, or Claude's plan when its sign-in has lapsed.
+    reconnecting: Schema.NullOr(Schema.Literals(["providers", "claude"])),
     // The ask last answered by connecting it here, said where it was. Only on the page.
     connected: Schema.NullOr(
       Schema.Struct({
@@ -1739,12 +930,8 @@ export const ConversationPage = Html.component({
     atLatest: true,
     waited: null,
     stopping: false,
-    provider: null,
-    signingIn: null,
-    claude: null,
-    keying: null,
     welcome: null,
-    reconnecting: false,
+    reconnecting: null,
     connected: null,
   }),
   update: {
@@ -1884,148 +1071,17 @@ export const ConversationPage = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
-    RequestedSignIn: ($) =>
-      $.evolve({
-        notice: null,
-        signingIn: {
-          url: null,
-          answer: "",
-          finishing: false,
-          failed: false,
-        },
-      }).run(StartSignIn.make()),
-    GotSignInLink: ($, { url }) =>
-      $.evolve({ signingIn: (signingIn) => signingIn && { ...signingIn, url } }),
-    UpdatedSignInAnswer: ($, { text }) =>
-      $.evolve({
-        signingIn: (signingIn) => signingIn && { ...signingIn, answer: text, failed: false },
-      }),
-    RequestedFinishSignIn: ($) => {
-      const signingIn = $.model.signingIn;
-
-      return signingIn === null ||
-        signingIn.url === null ||
-        signingIn.finishing ||
-        signingIn.answer.trim() === ""
-        ? $.model
-        : $.evolve({ signingIn: { ...signingIn, finishing: true } }).run(
-            FinishSignIn.make({ address: signingIn.answer }),
-          );
-    },
-    // Each link works once, so a new one is needed.
-    FailedSignIn: ($) =>
-      $.evolve({
-        signingIn: (signingIn) =>
-          signingIn && { ...signingIn, url: null, answer: "", finishing: false, failed: true },
-      }).run(StartSignIn.make()),
-    FailedSignInLink: ($) =>
-      $.evolve({
-        signingIn: null,
-        notice: "That didn't start signing in. Check your connection, and try again.",
-      }),
     // The card stays, to say so, while the thread hears the same.
-    SignedIn: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
-    RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
-    PickedProvider: ($, { provider }) =>
-      provider === "anthropic"
-        ? $.evolve({ provider, claude: { state: "checking", plan: null } }).run(CheckClaude.make())
-        : $.evolve({ provider }),
-    RequestedProviders: ($) =>
-      $.evolve({ provider: null, signingIn: null, claude: null, keying: null }),
-    RequestedKey: ($) => $.evolve({ keying: { key: "", connecting: false, failed: false } }),
-    UpdatedKey: ($, { text }) =>
-      $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
-    RequestedConnectKey: ($) => {
-      const keying = $.model.keying;
-
-      const provider = $.model.provider;
-
-      return provider === null || keying === null || keying.connecting || keying.key.trim() === ""
-        ? $
-        : $.evolve({ keying: { ...keying, connecting: true } }).run(
-            ConnectKey.make({ provider, key: keying.key }),
-          );
-    },
-    ConnectedKey: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
-    FailedKey: ($) =>
-      $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
-    RequestedCancelKey: ($) => $.evolve({ keying: null }),
-    RequestedCheckClaude: ($) =>
-      $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
-    // Not if the owner went back meanwhile.
-    CheckedClaude: ($, { signedIn, plan }) =>
-      $.evolve({
-        claude: (claude) => claude && { state: signedIn ? "signed-in" : "signed-out", plan },
-      }),
-    RequestedClaudeSignIn: ($) =>
-      $.evolve({ claude: (claude) => claude && { ...claude, state: "signing-in" } }),
-    // Over, however it ended: Claude Code says whether it's signed in now.
-    ClosedClaudeSignIn: ($, { code }) =>
-      code === 4000
-        ? $.evolve({ claude: (claude) => claude && { ...claude, state: "no-sign-in" } })
-        : $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
-    RequestedUseClaude: ($) =>
-      $.evolve({ claude: (claude) => claude && { ...claude, state: "connecting" } }).run(
-        UseClaude.make(),
-      ),
-    UsedClaude: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
-    FailedUseClaude: ($) =>
-      $.evolve({
-        claude: (claude) => claude && { ...claude, state: "signed-in" },
-        notice: "That didn't connect. Check your connection, and try again.",
-      }),
-    RequestedCancelClaudeSignIn: ($) =>
-      $.evolve({ claude: { state: "checking", plan: null } }).run(CheckClaude.make()),
-    FailedCheckClaude: ($) =>
-      $.evolve({ claude: (claude) => claude && { state: "unavailable", plan: null } }),
-    // Asked again in a moment, while the owner is still on the step.
-    DownloadingClaude: ($, { received, total }) =>
-      $.model.claude === null
-        ? $.model
-        : $.evolve({
-            claude: {
-              state: "downloading",
-              plan: null,
-              ...(total === null ? {} : { download: { received, total } }),
-            },
-          }).run(WaitForClaudeDownload.make()),
-    WaitedForClaudeDownload: ($) =>
-      $.model.claude?.state === "downloading" ? $.run(CheckClaude.make()) : $.model,
-    FailedClaudeDownload: ($) =>
-      $.evolve({ claude: (claude) => claude && { state: "download-failed", plan: null } }),
-    RequestedRetryClaudeDownload: ($) =>
-      $.evolve({ claude: { state: "downloading", plan: null } }).run(RetryClaudeDownload.make()),
+    ConnectedModel: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     // The old words fade first, so they never change under the eye.
     WaitedToWelcome: ($) =>
       $.model.welcome === "connected"
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
-    Welcomed: ($) =>
-      $.evolve({
-        welcome: null,
-        provider: null,
-        signingIn: null,
-        claude: null,
-        keying: null,
-        reconnecting: false,
-      }),
+    Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
     // Claude Code's own sign-in, or the choice of provider, in the card below.
     RequestedReconnect: ($, { claude }) =>
-      claude
-        ? $.evolve({
-            reconnecting: true,
-            provider: "anthropic",
-            signingIn: null,
-            keying: null,
-            claude: { state: "checking", plan: null },
-          }).run(CheckClaude.make())
-        : $.evolve({
-            reconnecting: true,
-            provider: null,
-            signingIn: null,
-            claude: null,
-            keying: null,
-          }),
+      $.evolve({ reconnecting: claude ? "claude" : "providers" }),
     // Said where the ask was, until the thread catches up.
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
@@ -2041,10 +1097,6 @@ export const ConversationPage = Html.component({
       dropping,
       atLatest,
       waited,
-      provider,
-      signingIn,
-      claude,
-      keying,
       welcome,
       reconnecting,
       connected,
@@ -2068,15 +1120,18 @@ export const ConversationPage = Html.component({
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     const needsModel = loaded && !thread.value.connections.model.connected;
-    const card = ModelAsk(h, provider, signingIn, keying, claude, welcome !== null);
+    const start = reconnecting ?? "providers";
+    // Keyed by where it starts, so connecting again starts it there.
     const modelCard =
-      welcome !== null
-        ? card.onMount(
-            CardLeaves({ going: welcome === "going" }).pipe(
-              Mount.map(() => ConversationPageMessage.Welcomed()),
-            ),
-          )
-        : (needsModel || reconnecting) && card;
+      (needsModel || reconnecting !== null || welcome !== null) &&
+      ModelCard(h, {
+        key: start,
+        props: { start, welcome },
+        onEmit: {
+          Connected: () => ConversationPageMessage.ConnectedModel(),
+          Left: () => ConversationPageMessage.Welcomed(),
+        },
+      });
     // It says who it is once, before it can do anything. After that, it greets.
     const introduces = welcome === null ? needsModel : welcome !== "going";
 
