@@ -13,12 +13,12 @@ import {
   Counting,
   FollowLatest,
   latest,
-  PastedFiles,
   SendMessage,
   UploadFile,
   StopTurn,
   WaitToWelcome,
 } from "./conversation-page.ts";
+import { PastedFiles } from "#conversation/components/composer.ts";
 import { ModelCard, ModelCardEvents } from "#conversation/components/model-card.ts";
 import { SearchAsk, SearchAskEvents } from "#conversation/components/search-ask.ts";
 
