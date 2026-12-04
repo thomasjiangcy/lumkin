@@ -24,7 +24,7 @@ export type FileReference = {
   readonly name?: string;
 };
 
-const findFile = Effect.fnUntraced(function* (hash: string) {
+export const findFile = Effect.fnUntraced(function* (hash: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Schema.String,

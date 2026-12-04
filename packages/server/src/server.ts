@@ -19,7 +19,8 @@ import { Stops } from "#thread/stops.ts";
 import { answerAsks, closeAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
-import { fillInFiles, UploadTooLarge, upload } from "#files/uploads.ts";
+import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
+import { FileStore } from "#files/store.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
@@ -185,17 +186,49 @@ const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
   ),
 );
 
+// Pictures a browser only draws. Anything else is sent to be saved, never shown.
+const shownInPlace = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
 const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
   // Raw, so that the body is read as it arrives rather than all at once.
-  handlers.handleRaw("upload", ({ request, headers }) =>
-    upload(request.stream, headers["content-type"]).pipe(
-      Effect.catch((error) =>
-        error instanceof UploadTooLarge
-          ? Effect.fail(new TooLarge({ maxBytes: error.maxBytes }))
-          : Effect.die(error),
+  handlers
+    .handleRaw("upload", ({ request, headers }) =>
+      upload(request.stream, headers["content-type"]).pipe(
+        Effect.catch((error) =>
+          error instanceof UploadTooLarge
+            ? Effect.fail(new TooLarge({ maxBytes: error.maxBytes }))
+            : Effect.die(error),
+        ),
       ),
+    )
+    .handleRaw("download", ({ params, query }) =>
+      Effect.gen(function* () {
+        const found = yield* Effect.orDie(findFile(params.hash));
+
+        if (Option.isNone(found)) {
+          return yield* new HttpApiError.NotFound();
+        }
+
+        const { mediaType } = found.value;
+        const store = yield* FileStore;
+        const disposition = shownInPlace.has(mediaType) ? "inline" : "attachment";
+
+        return HttpServerResponse.stream(Stream.orDie(store.get(params.hash)), {
+          contentType: mediaType,
+          headers: {
+            "content-disposition":
+              query.name === undefined
+                ? disposition
+                : `${disposition}; filename*=UTF-8''${encodeURIComponent(query.name)}`,
+            // An uploaded page or drawing could otherwise run as Lumkin, with the owner signed in.
+            "content-security-policy": "sandbox; default-src 'none'",
+            "x-content-type-options": "nosniff",
+            // Kept under the hash of its contents, so it never changes.
+            "cache-control": "private, max-age=31536000, immutable",
+          },
+        });
+      }),
     ),
-  ),
 );
 
 // Long enough to approve in another tab, short enough not to leave a sign-in waiting all day.

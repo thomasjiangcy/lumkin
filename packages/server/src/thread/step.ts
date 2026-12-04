@@ -3,11 +3,13 @@ import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { ToolRegistry } from "#tools/registry.ts";
+import { FileStore } from "#files/store.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
-import { buildPrompt, toToolkit } from "./prompt.ts";
+import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
+import { loadFiles } from "./attachments.ts";
 
 // A placeholder until there is more to say.
 const instructions = `# About you
@@ -96,9 +98,11 @@ type Call = {
 const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
   request: Request,
-): Effect.fn.Return<Call, never, LanguageModel.LanguageModel> {
+): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore> {
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(events, request.instructions),
+    prompt: buildPrompt(events, request.instructions, {
+      files: yield* loadFiles(inPrompt(events).kept),
+    }),
     toolkit: toToolkit(request.tools),
     // Lumkin runs the calls itself, after recording them.
     disableToolCallResolution: true,
