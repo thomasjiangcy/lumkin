@@ -453,7 +453,7 @@ const model = (changes: Partial<Model>): Model => ({
 // Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
 export const ConversationPageCases = Case.make(ConversationPage, {
   empty: { props, layer: showing([]) },
-  // Before a model is connected: the first card, and a message sent meanwhile waits.
+  // Before a model is connected: the first card, with the message box closed until then.
   "needs-model": { props, layer: showing([], true, false) },
   conversation: { props, layer: showing(history) },
   waiting: { props, layer: showing(waiting) },

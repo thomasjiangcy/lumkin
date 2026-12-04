@@ -4,7 +4,14 @@ import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Ask, capabilityWords, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
+import {
+  Ask,
+  capabilityWords,
+  Connections,
+  filesPerMessage,
+  LumkinApi,
+  maxUploadBytes,
+} from "@lumkin/api";
 import { File as FilePart } from "@lumkin/api/content.ts";
 
 import {
@@ -595,6 +602,11 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   }
 };
 
+/** Loaded, and no model is connected yet. */
+const needsModel = (
+  thread: AsyncResult.AsyncResult<{ readonly connections: typeof Connections.Type }, unknown>,
+) => AsyncResult.isSuccess(thread) && !thread.value.connections.model.connected;
+
 const onComposer: ComposerMessages<typeof ConversationPageMessage.Type> = {
   typed: (text) => ConversationPageMessage.UpdatedDraft({ text }),
   picked: (files) => ConversationPageMessage.PickedFiles({ files }),
@@ -692,6 +704,9 @@ export const ConversationPage = Html.component({
       ),
     // Up to the most a message can have. Each starts uploading at once.
     PickedFiles: ($, { files }) => {
+      if (needsModel($.queries.thread)) {
+        return $.model;
+      }
       const taken = files
         .slice(0, Math.max(filesPerMessage - $.model.attached.length, 0))
         .map((file, index) => ({ key: `file-${$.model.attachedCount + index + 1}`, file }));
@@ -762,7 +777,7 @@ export const ConversationPage = Html.component({
       );
 
       // Shown at once, at the top, before the server has it.
-      return !canSend($.model.draft, $.model.attached)
+      return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
         ? $.model
         : $.evolve({
             draft: "",
@@ -853,10 +868,15 @@ export const ConversationPage = Html.component({
     const projected = loaded
       ? project(thread.value.events, thread.value.waiting, h.props.timeZone, thread.value.asks)
       : { items: [], working: false };
-    const shown = withConnected(projected.items, connected);
+    const closed = needsModel(thread);
+    // Nothing works on a message that waits for a model, so it isn't shown as thought about.
+    const shown = withConnected(
+      closed ? projected.items.filter((item) => item.kind !== "pending") : projected.items,
+      connected,
+    );
     const items = withSent(shown, sent, h.props.now, h.props.timeZone);
     // A message on its way to Lumkin counts as work.
-    const working = projected.working || items.length > shown.length;
+    const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
     const groups = exchanges(items);
@@ -865,11 +885,10 @@ export const ConversationPage = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
-    const needsModel = loaded && !thread.value.connections.model.connected;
     const start = reconnecting ?? "providers";
     // Keyed by where it starts, so connecting again starts it there.
     const modelCard =
-      (needsModel || reconnecting !== null || welcome !== null) &&
+      (closed || reconnecting !== null || welcome !== null) &&
       ModelCard(h, {
         key: start,
         props: { start, welcome },
@@ -879,90 +898,92 @@ export const ConversationPage = Html.component({
         },
       });
     // It says who it is once, before it can do anything. After that, it greets.
-    const introduces = welcome === null ? needsModel : welcome !== "going";
+    const introduces = welcome === null ? closed : welcome !== "going";
 
-    return h.div
-      .class(
-        "conversation",
-        working && "working",
-        offline && "offline",
-        loaded && items.length === 0 && "empty",
-      )
-      .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-      .on("dragenter", ConversationPageMessage.DraggedFilesIn())
-      .on("dragleave", ConversationPageMessage.DraggedFilesOut())
-      .on("drop", ({ files }) => ConversationPageMessage.PickedFiles({ files }))
-      .children(
-        (loaded
-          ? scroller.onMount(
-              FollowLatest({ room }).pipe(
-                Mount.map((atLatest) => ConversationPageMessage.ScrolledConversation({ atLatest })),
-              ),
-            )
-          : scroller
-        ).children(
-          h.div
-            .class("column")
-            .ref(latest)
-            .children(
-              loaded &&
-                items.length === 0 &&
-                h.div
-                  .class(
-                    "hello",
-                    welcome === "fading" && "leaves",
-                    welcome === "going" && "arrives",
-                  )
-                  .children(
-                    Flame(h),
-                    h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
-                    h.p(
-                      introduces
-                        ? "Connect a provider below, and we can get started."
-                        : "Tell me what's on your plate, or ask me anything.",
-                    ),
-                  ),
-              groups.length === 0 && modelCard,
-              // The card goes in the last exchange, so it shows in the room below a message sent here.
-              groups.map((group) =>
-                h.div
-                  .key(group.key)
-                  .class("exchange", group.key === room && "room")
-                  .children(
-                    group.items.map((item) =>
-                      item.kind === "ask"
-                        ? SearchAsk(h, {
-                            key: item.key,
-                            props: { id: item.key, toolCallIds: item.toolCallIds },
-                            onEmit: {
-                              Connected: () =>
-                                ConversationPageMessage.ConnectedSearch({
-                                  key: item.key,
-                                  toolCallId: item.toolCallIds[0] ?? "",
-                                }),
-                            },
-                          })
-                        : item.kind === "pending"
-                          ? Thinking(h, item.key, waited)
-                          : Line(h, item, clock, open),
-                    ),
-                    group === last && modelCard,
-                  ),
-              ),
+    const page = h.div.class(
+      "conversation",
+      working && "working",
+      offline && "offline",
+      loaded && items.length === 0 && "empty",
+    );
+
+    // Files can be dropped anywhere on it, once there's a model to send them to.
+    return (
+      closed
+        ? page
+        : page
+            .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
+            .on("dragenter", ConversationPageMessage.DraggedFilesIn())
+            .on("dragleave", ConversationPageMessage.DraggedFilesOut())
+            .on("drop", ({ files }) => ConversationPageMessage.PickedFiles({ files }))
+    ).children(
+      (loaded
+        ? scroller.onMount(
+            FollowLatest({ room }).pipe(
+              Mount.map((atLatest) => ConversationPageMessage.ScrolledConversation({ atLatest })),
             ),
-        ),
-        Composer(
-          h,
-          draft,
-          attached,
-          h.props.enterSends,
-          notice,
-          atLatest,
-          working && draft.trim() === "" && attached.length === 0,
-          offline,
-          onComposer,
-        ),
-        dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
-      );
+          )
+        : scroller
+      ).children(
+        h.div
+          .class("column")
+          .ref(latest)
+          .children(
+            loaded &&
+              items.length === 0 &&
+              h.div
+                .class("hello", welcome === "fading" && "leaves", welcome === "going" && "arrives")
+                .children(
+                  Flame(h),
+                  h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
+                  h.p(
+                    introduces
+                      ? "Connect a provider below, and we can get started."
+                      : "Tell me what's on your plate, or ask me anything.",
+                  ),
+                ),
+            groups.length === 0 && modelCard,
+            // The card goes in the last exchange, so it shows in the room below a message sent here.
+            groups.map((group) =>
+              h.div
+                .key(group.key)
+                .class("exchange", group.key === room && "room")
+                .children(
+                  group.items.map((item) =>
+                    item.kind === "ask"
+                      ? SearchAsk(h, {
+                          key: item.key,
+                          props: { id: item.key, toolCallIds: item.toolCallIds },
+                          onEmit: {
+                            Connected: () =>
+                              ConversationPageMessage.ConnectedSearch({
+                                key: item.key,
+                                toolCallId: item.toolCallIds[0] ?? "",
+                              }),
+                          },
+                        })
+                      : item.kind === "pending"
+                        ? Thinking(h, item.key, waited)
+                        : Line(h, item, clock, open),
+                  ),
+                  group === last && modelCard,
+                ),
+            ),
+          ),
+      ),
+      Composer(
+        h,
+        draft,
+        attached,
+        h.props.enterSends,
+        notice,
+        atLatest,
+        working && draft.trim() === "" && attached.length === 0,
+        offline,
+        closed,
+        onComposer,
+      ),
+      dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
+    );
   },
 });

@@ -576,6 +576,39 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
 
 const heading = HtmlLocator.role("heading");
 
+it.live("keeps the message box closed until a model is connected", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+    const waits = { ...empty, events: [{ ...asked, id: 1, threadId: 1, createdAt: props.now }] };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...waits,
+        connections: { model: { connected: false }, search: { connected: false } },
+      })
+      .expectMount(FollowLatest({ room: null }))
+      .expect(box)
+      .toBeDisabled()
+      .expect(box)
+      .toHaveAttributes({ placeholder: "Connect a provider to start" })
+      .expect(send)
+      .toBeDisabled()
+      // A message from before waits for the model, so nothing is thinking about it yet.
+      .expect(Locator.text("Thinking"))
+      .toBeAbsent()
+      .mounted(PastedFiles, [picture])
+      .loaded("thread", waits)
+      .expectMount(Counting())
+      .expect(box)
+      .toBeDisabled(false)
+      .expect(Locator.text("Thinking"))
+      .toHaveCount(1)
+      .expect(stop)
+      .toHaveCount(1);
+  }),
+);
+
 it.live("welcomes the owner once the card says the model is connected, then lets the card go", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);

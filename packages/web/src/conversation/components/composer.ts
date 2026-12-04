@@ -80,6 +80,8 @@ export const Composer = <M>(
   // Lumkin is working and nothing is written, so the button stops it rather than sends.
   stops: boolean,
   offline: boolean,
+  // No model is connected yet, so nothing can be written or sent.
+  closed: boolean,
   on: ComposerMessages<M>,
 ) =>
   h.div.class("dock").children(
@@ -106,6 +108,7 @@ export const Composer = <M>(
               .class("hidden-input")
               .attrs({ type: "file", multiple: "", "aria-label": "Attach files" })
               .value("")
+              .disabled(closed)
               .on("change", ({ files }) => (files.length > 0 ? on.picked(files) : undefined)),
           ),
         // The hidden copy of the text sizes the box, since a textarea doesn't grow by itself.
@@ -116,11 +119,12 @@ export const Composer = <M>(
             h.textarea
               .attrs({
                 rows: "1",
-                placeholder: "Write to Lumkin",
+                placeholder: closed ? "Connect a provider to start" : "Write to Lumkin",
                 "aria-label": "Write to Lumkin",
                 autocomplete: "off",
               })
               .value(draft)
+              .disabled(closed)
               .onMount(PastedFiles().pipe(Mount.map(on.picked)))
               .on("input", ({ value }) => on.typed(value))
               .on(
@@ -134,7 +138,7 @@ export const Composer = <M>(
         h.button
           .class("button", "primary", "send", stops && "stops")
           .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })
-          .disabled(!stops && !canSend(draft, attached))
+          .disabled(!stops && (closed || !canSend(draft, attached)))
           .on("click", () => (stops ? on.stop : undefined))
           .children(Arrow(h, up), Square(h)),
       ),
