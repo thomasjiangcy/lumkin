@@ -45,6 +45,9 @@ const FileReference = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
 });
 
+/** The largest file that can be uploaded. */
+export const maxUploadBytes = 1024 ** 3;
+
 /** The most files one message can have. */
 export const filesPerMessage = 10;
 

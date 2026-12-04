@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 import type { Page } from "playwright-core";
 
-import { setRules, startEmulator } from "../integration/emulator.ts";
+import { calls, setRules, startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
 import { run, serve } from "./lumkin.ts";
 
@@ -207,6 +207,28 @@ it.live(
 
         await page.getByText("Any time.", { exact: true }).waitFor();
         expect(await below(page, thanks)).toBeCloseTo(placed, 0);
+      });
+      // A file attached on the page goes up at once, and the model gets it with the message.
+      yield* setRules(emulator.url, [
+        { id: "read", match: {}, reply: [{ type: "text", text: "Read it." }] },
+      ]);
+      yield* Effect.promise(async () => {
+        await page.getByLabel("Attach files").setInputFiles({
+          name: "notes.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("Book seats."),
+        });
+        await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Here are my notes.");
+        await page.getByRole("button", { name: "Send" }).click();
+        await page.getByRole("link", { name: "Download notes.txt" }).waitFor();
+        await page.getByText("Read it.", { exact: true }).waitFor();
+      });
+      expect((yield* calls(emulator.url)).at(-1).messages.at(-1)).toMatchObject({
+        role: "user",
+        parts: [
+          { type: "text", text: "Here are my notes." },
+          { type: "text", text: 'The file "notes.txt" (text/plain, 11 bytes):\nBook seats.' },
+        ],
       });
       // It stops without waiting for the page to stop listening.
       expect((yield* stop).code).toBe(0);
