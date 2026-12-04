@@ -1,0 +1,104 @@
+/*
+ * A card asking the owner for something Lumkin waits on, on the same raised paper as the message
+ * box. What's typed in it goes to the server, never to the model. Where it sits is up to the page.
+ */
+@scope (.ask) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.875rem 0.875rem 0.75rem 1rem;
+    border-radius: 1rem;
+    animation: rise 300ms var(--ease) both;
+  }
+
+  .ask-title {
+    margin: 0;
+    font-size: 0.96875rem;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  /* What a provider costs, under the title of an ask for one. */
+  .ask-facts {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    text-wrap: pretty;
+  }
+
+  .ask-flag {
+    margin: -0.25rem 0 0;
+    color: var(--danger);
+    font-size: 0.875rem;
+  }
+
+  .ask-note {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+    text-wrap: pretty;
+  }
+
+  /* Set into the paper, where the card's raised controls sit on it. */
+  .ask-key {
+    box-sizing: border-box;
+    width: 100%;
+    height: 2.5rem;
+    margin-top: 0.25rem;
+    padding: 0 0.75rem;
+    border: none;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    caret-color: var(--warm);
+
+    &::placeholder {
+      color: var(--ink-3);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+
+    :scope.rejected & {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, transparent);
+    }
+  }
+
+  .ask-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  /* A link that looks like the card's buttons, opening another site in a new tab. */
+  .ask-open {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.375rem;
+    color: var(--ink);
+    text-decoration: none;
+
+    &.waiting {
+      opacity: 0.6;
+    }
+
+    :scope > & {
+      align-self: flex-start;
+    }
+
+    .external {
+      width: 0.875rem;
+      height: 0.875rem;
+      color: var(--ink-3);
+    }
+  }
+}

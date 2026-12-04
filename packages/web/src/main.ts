@@ -6,8 +6,6 @@ import {
   ConversationPage,
   CheckClaude,
   ConnectKey,
-  ConnectSearch,
-  DeclineAsks,
   FinishSignIn,
   RetryClaudeDownload,
   SendMessage,
@@ -50,8 +48,6 @@ const page = (root: HTMLElement) => {
         StartSignIn.layer,
         CheckClaude.layer,
         ConnectKey.layer,
-        ConnectSearch.layer,
-        DeclineAsks.layer,
         FinishSignIn.layer,
       ]),
     );

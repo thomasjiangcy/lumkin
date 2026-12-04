@@ -84,6 +84,23 @@ button {
   }
 }
 
+/* A way out that shouldn't draw the eye. */
+.button.quiet {
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+/* Raised paper, which your messages share with the message box and the cards. */
+.paper {
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--edge-light),
+    inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent),
+    0 1px 0 var(--edge-dark),
+    0 2px 5px -1px var(--lift);
+}
+
 /* Lumkin's mark: a flame, brighter at its heart, with two eyes. */
 .flame {
   flex: none;

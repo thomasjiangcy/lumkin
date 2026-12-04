@@ -15,8 +15,6 @@ import {
   WaitForClaudeDownload,
   ClaudeSignIn,
   ConnectKey,
-  ConnectSearch,
-  DeclineAsks,
   FinishSignIn,
   Counting,
   FollowLatest,
@@ -30,6 +28,7 @@ import {
   CardLeaves,
   WaitToWelcome,
 } from "./conversation-page.ts";
+import { SearchAsk, SearchAskEvents } from "#conversation/components/search-ask.ts";
 
 const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -1284,61 +1283,9 @@ const answered = {
   ],
 };
 
-const searchKeyBox = HtmlLocator.placeholder("Paste your Parallel API key");
-const connectSearch = HtmlLocator.role("button", { name: "Connect" });
-const notNow = HtmlLocator.role("button", { name: "Not now" });
 const searchConnected = Locator.text("Connected web search, with Parallel");
 
-it.live(
-  "asks for a Parallel key under the search that needs it, and says once it's connected",
-  () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ConversationPage, props);
-
-      scene
-        .expectMount(PastedFiles())
-        .loaded("thread", waitingToSearch)
-        .expectMount(FollowLatest({ room: null }))
-        .expect(Locator.text("Connect web search to look this up"))
-        .toHaveCount(1)
-        .expect(HtmlLocator.role("link", { name: "Get a key from Parallel" }))
-        .toHaveAttribute("href", "https://platform.parallel.ai")
-        .expect(connectSearch)
-        .toBeDisabled()
-        .type(searchKeyBox, "pk-wrong")
-        .click(connectSearch)
-        .expectExact(ConnectSearch.make({ key: "pk-wrong" }))
-        .resolve(ConnectSearch, ConversationPageMessage.FailedSearchKey({ failure: "refused" }))
-        .expect(HtmlLocator.role("alert"))
-        .toHaveText(
-          "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
-        )
-        .type(searchKeyBox, "pk-right")
-        .expect(HtmlLocator.role("alert"))
-        .toBeAbsent()
-        .click(connectSearch)
-        .expectExact(ConnectSearch.make({ key: "pk-right" }))
-        .resolve(ConnectSearch, ConversationPageMessage.ConnectedSearch())
-        .loaded("thread", searched)
-        .expectMount(Counting())
-        .expect(searchConnected)
-        .toHaveCount(1)
-        .expect(searchKeyBox)
-        .toBeAbsent()
-        .expect(
-          HtmlLocator.role("button", { name: "Searched the web for Kyoto concerts this weekend" }),
-        )
-        .toHaveCount(1)
-        .loaded("thread", answered)
-        // The turn is over, so the button sends again.
-        .expect(stop)
-        .toBeAbsent()
-        .expect(send)
-        .toBeDisabled();
-    }),
-);
-
-it.live("goes on without searching when the owner says not now", () =>
+it.live("puts a line in the ask's place once search is connected from it, and goes on", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
@@ -1346,20 +1293,38 @@ it.live("goes on without searching when the owner says not now", () =>
       .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
       .expectMount(FollowLatest({ room: null }))
-      .click(notNow)
-      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
-      .expect(HtmlLocator.role("button", { name: "Skipping…" }))
-      .toBeDisabled()
-      .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: false }))
-      .expect(HtmlLocator.role("alert"))
-      .toHaveText("That didn't go through. Check your connection, and try again.")
-      .click(notNow)
-      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search"] }))
-      .resolve(DeclineAsks, ConversationPageMessage.FinishedDecline({ declined: true }))
+      .expect(searchConnected)
+      .toBeAbsent()
+      .childEmit(SearchAsk, "ask-call-search", SearchAskEvents.Connected())
+      .expect(searchConnected)
+      .toHaveCount(1)
+      .loaded("thread", searched)
+      .expectMount(Counting())
+      .expect(searchConnected)
+      .toHaveCount(1)
+      .expect(
+        HtmlLocator.role("button", { name: "Searched the web for Kyoto concerts this weekend" }),
+      )
+      .toHaveCount(1)
+      .loaded("thread", answered)
+      // The turn is over, so the button sends again.
+      .expect(stop)
+      .toBeAbsent()
+      .expect(send)
+      .toBeDisabled();
+  }),
+);
+
+it.live("says the search was skipped once the owner says not now", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", waitingToSearch)
+      .expectMount(FollowLatest({ room: null }))
       .loaded("thread", skipped)
       .expectMount(Counting())
-      .expect(searchKeyBox)
-      .toBeAbsent()
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
       .toHaveCount(1)
       .expect(searchConnected)
