@@ -21,6 +21,7 @@ import {
   Counting,
   FollowLatest,
   latest,
+  PastedFiles,
   SendMessage,
   StartSignIn,
   UploadFile,
@@ -86,6 +87,7 @@ it.live("greets the owner before anything has been said", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         events: [],
         waiting: [],
@@ -104,6 +106,7 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", thread)
       .expectMount(FollowLatest({ room: null }))
       .expectMount(Counting())
@@ -134,6 +137,7 @@ it.live("opens a tool's line before it's done, to read the line in full", () =>
     });
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...thread,
         events: [
@@ -178,6 +182,7 @@ it.live(
       const words = Locator.text("I'll look up this week.");
 
       scene
+        .expectMount(PastedFiles())
         .loaded("thread", {
           ...thread,
           events: [
@@ -234,6 +239,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .expect(send)
@@ -284,6 +290,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .change(attach, { files: [picture, notes] })
@@ -347,6 +354,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
     const dropped = UploadFile.make({ key: "file-1", file: notes });
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .fire(box, "dragenter")
@@ -381,11 +389,29 @@ it.live("sends files alone, dropped anywhere on the page", () =>
   }),
 );
 
+it.live("attaches files pasted into the message box", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConversationPage, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .mounted(PastedFiles, [picture])
+      .expectExact(uploadPicture)
+      .next(uploadPicture, ConversationPageMessage.Uploaded({ key: "file-1", hash: "h1" }))
+      .end(uploadPicture)
+      .expect(thumbnail)
+      .toHaveAttributes({ src: "/files/h1" });
+  }),
+);
+
 it.live("stops an upload when its file is removed, and won't send with a file that failed", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .change(attach, { files: [picture, notes] })
@@ -415,6 +441,7 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
     const scene = yield* HtmlScene.make(ConversationPage, { ...props, enterSends: false });
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .type(box, "Book the train")
@@ -451,6 +478,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     };
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
       .type(box, "What's in my notes?")
@@ -512,6 +540,7 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", thread)
       .expectMount(FollowLatest({ room: null }))
       .expectMount(Counting())
@@ -571,6 +600,7 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -636,6 +666,7 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -699,6 +730,7 @@ it.live("checks Claude Code once Anthropic is picked, and says whether it's sign
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -737,6 +769,7 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -774,6 +807,7 @@ it.live("says when Claude Code's sign-in can't open, and opens it again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -802,6 +836,7 @@ it.live("cancels Claude Code's sign-in, and checks again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -829,6 +864,7 @@ it.live("uses the Claude plan once Claude Code is signed in, and greets", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -879,6 +915,7 @@ it.live("downloads Claude Code the first time, showing how far it has come, then
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -918,6 +955,7 @@ it.live("says when Claude Code's download failed, and downloads it again", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -952,6 +990,7 @@ it.live("offers to check Claude Code again when it can't be asked", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -979,6 +1018,7 @@ it.live("connects an Anthropic API key, from under the Claude plan", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
         connections: { model: { connected: false }, search: { connected: false } },
@@ -1051,6 +1091,7 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
     const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", failedWith({ ...limit, resetAt: props.now + 7 * hour }))
       .expectMount(FollowLatest({ room: null }))
       .expect(Locator.text("You've reached your Claude plan's usage limit.", { exact: false }))
@@ -1075,6 +1116,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
     };
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", failedWith(lapsed))
       .expectMount(FollowLatest({ room: null }))
       .expect(
@@ -1119,6 +1161,7 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
     const refused = { message: "InvalidKey", retryable: false, reason: "AuthenticationError" };
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", failedWith(refused, "openai-responses", "openai"))
       .expectMount(FollowLatest({ room: null }))
       .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
@@ -1137,6 +1180,7 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
     const message = "Invalid request. The model `gpt-0` does not exist.";
 
     scene
+      .expectMount(PastedFiles())
       .loaded(
         "thread",
         failedWith(
@@ -1252,6 +1296,7 @@ it.live(
       const scene = yield* HtmlScene.make(ConversationPage, props);
 
       scene
+        .expectMount(PastedFiles())
         .loaded("thread", waitingToSearch)
         .expectMount(FollowLatest({ room: null }))
         .expect(Locator.text("Connect web search to look this up"))
@@ -1298,6 +1343,7 @@ it.live("goes on without searching when the owner says not now", () =>
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
     scene
+      .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
       .expectMount(FollowLatest({ room: null }))
       .click(notNow)
