@@ -105,6 +105,11 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+
+    &:has(:disabled) {
+      opacity: 0.4;
+      pointer-events: none;
+    }
   }
 
   .hidden-input {
