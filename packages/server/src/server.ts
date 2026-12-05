@@ -9,7 +9,6 @@ import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Google } from "#connections/google.ts";
-import { GoogleSignIn } from "#connections/google-sign-in.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -18,7 +17,7 @@ import { connected, Models } from "#model/models.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { answerAsks, closeAsks } from "#thread/asks.ts";
+import { answerAsks, closeAsks, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
@@ -26,7 +25,7 @@ import { FileStore } from "#files/store.ts";
 import { inMemory as Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { endSession, sessionCookieOptions } from "#login/sessions.ts";
+import { endSession, isSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
 import { Pages } from "./pages.ts";
@@ -419,6 +418,85 @@ const ConnectionHandlers = HttpApiBuilder.group(
           : Effect.fail(new HttpApiError.BadRequest()),
       );
   }),
+);
+
+// Google sends the browser back to Lumkin's own address, so these are pages, not part of the API.
+const signedIn = Effect.gen(function* () {
+  const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
+
+  return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
+});
+
+/** Where Google sends the owner back to, which their client has to list. */
+const googleReturnAddress = Effect.map(
+  publicUrl,
+  ({ origin }) => `${origin}/connections/google/finish`,
+);
+
+/** Sends the owner to sign in to a Google account, in a tab of its own. */
+const startGoogleSignIn = Effect.gen(function* () {
+  if (!(yield* signedIn)) {
+    return HttpServerResponse.redirect("/sign-in");
+  }
+
+  const google = yield* Google;
+
+  return yield* google.signIn(yield* googleReturnAddress).pipe(
+    Effect.map(({ url }) => HttpServerResponse.redirect(url)),
+    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
+      Effect.succeed(
+        HttpServerResponse.text(`Lumkin can't sign in to Google yet: ${reason}.`, {
+          status: 400,
+        }),
+      ),
+    ),
+    Effect.orDie,
+  );
+});
+
+/** Keeps the account Google signed in, and answers the calls waiting for one. */
+const finishGoogleSignIn = Effect.gen(function* () {
+  if (!(yield* signedIn)) {
+    return HttpServerResponse.redirect("/sign-in");
+  }
+
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const google = yield* Google;
+  const { send } = yield* Updates;
+  const { wake } = yield* Wakeup;
+
+  return yield* google.finish(new URL(request.url, "http://lumkin").searchParams).pipe(
+    Effect.flatMap((account) =>
+      Effect.gen(function* () {
+        const waited = yield* connectedAsks("google", account);
+
+        yield* send({ type: "connections-changed" });
+        if (waited.length > 0) {
+          yield* wake;
+          yield* Effect.forEach(waited, threadChanged, { discard: true });
+        }
+
+        return HttpServerResponse.text(
+          `Connected ${account}. You can close this tab and go back to Lumkin.`,
+        );
+      }),
+    ),
+    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
+      Effect.as(
+        Effect.logWarning(`Google sign-in didn't finish: ${reason}`),
+        HttpServerResponse.text(
+          `Google didn't finish signing in: ${reason}. Go back to Lumkin and sign in again.`,
+          { status: 400 },
+        ),
+      ),
+    ),
+    Effect.orDie,
+  );
+});
+
+const GoogleSignIn = Layer.mergeAll(
+  HttpRouter.add("GET", "/connections/google/start", startGoogleSignIn),
+  HttpRouter.add("GET", "/connections/google/finish", finishGoogleSignIn),
 );
 
 const Routes = Layer.mergeAll(
