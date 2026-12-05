@@ -106,7 +106,7 @@ it.live("answers a message sent through the API", () =>
 
     // Without an environment, no tool acts on files or runs commands.
     expect((yield* calls(url))[0]).toMatchObject({
-      tools: ["current_time", "read_output", "grep_output", "web_fetch", "web_search"],
+      tools: ["current_time", "read_output", "grep_output", "web_fetch", "web_search", "codemode"],
     });
   }).pipe(Effect.scoped),
 );
@@ -196,6 +196,7 @@ it.live("runs commands in the environment, when there is one", () =>
         "grep_output",
         "web_fetch",
         "web_search",
+        "codemode",
         "read_file",
         "write_file",
         "edit_file",
@@ -320,8 +321,8 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // The first leaves the prompt under 80% of 1,000, so nothing starts in the background. The
-        // second, about 500 tokens, takes it past 95%.
+        // With the tools, the first leaves the prompt under 80% of 1,500, so nothing starts in the
+        // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
 
@@ -338,7 +339,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1000)));
+      }).pipe(Effect.provide(Lumkin(url, none, 1500)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -414,7 +415,7 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        // About 850 tokens of 1,000: under 95% before the reply, past 80% after it.
+        // With the tools, about 1,900 tokens of 2,100: under 95% before the reply, past 80% after it.
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
         yield* finishedTurn;
         // The summary was asked for after the reply, and is held once it's back. Nothing outside
@@ -438,7 +439,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1000)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2100)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

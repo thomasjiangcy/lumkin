@@ -1,13 +1,15 @@
 import { Config, Effect, Layer, Option } from "effect";
 
 import type { Claim } from "#thread/claims.ts";
-import { step } from "#thread/step.ts";
+import { Instructions, instructions, step } from "#thread/step.ts";
 import { inMemory as Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 
 /** How many threads are worked on at once. */
@@ -18,6 +20,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const environments = yield* Environments;
   const environment = yield* environments.forThread(claim.threadId);
   const search = yield* Search;
+  const mcp = yield* McpServers;
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
   if (Option.isNone(model)) {
@@ -25,8 +28,14 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     return yield* Effect.die(new Error("No model is connected"));
   }
 
+  const index = yield* servicesIndex;
+
   return yield* step(claim).pipe(
-    Effect.provideService(ToolRegistry, toolsFor(search, environment)),
+    Effect.provideService(ToolRegistry, toolsFor(search, mcp, environment)),
+    Effect.provideService(
+      Instructions,
+      index === "" ? instructions : `${instructions}\n\n${index}`,
+    ),
     Effect.provide(model.value),
     Effect.provideService(CurrentThread, claim.threadId),
   );
