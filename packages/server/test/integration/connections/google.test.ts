@@ -243,7 +243,14 @@ it.live("refreshes a token about to expire", () =>
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
-  asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, capability: Schema.String })),
+  asks: Schema.Array(
+    Schema.Struct({
+      toolCallId: Schema.String,
+      capability: Schema.String,
+      clientSaved: Schema.optionalKey(Schema.Boolean),
+      adding: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
 });
 
 const read = HttpClient.get("/threads/main/events").pipe(
@@ -301,8 +308,9 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       expect((yield* post("/connections/google/client", client)).status).toBe(204);
 
       yield* post("/threads/main/messages", { content: [{ type: "text", text: "My mail?" }] });
-      const { toolCallId, capability } = yield* asked;
-      expect(capability).toBe("google");
+      const ask = yield* asked;
+      const { toolCallId } = ask;
+      expect(ask).toEqual({ toolCallId, capability: "google", clientSaved: true, adding: false });
 
       const started = yield* redirected("/connections/google/start");
       expect(started.status).toBe(302);

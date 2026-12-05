@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import { LumkinApi, TooLarge } from "@lumkin/api";
+import { type Ask, LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
@@ -116,6 +116,18 @@ const SignInHandlers = HttpApiBuilder.group(
 
 const threadId = (id: number | "main") => (id === "main" ? mainThread() : Effect.succeed(id));
 
+// A Google ask says what's left to do: make the client, or sign in to one more account.
+const withGoogleFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
+  if (!asks.some(({ capability }) => capability === "google")) {
+    return asks;
+  }
+  const google = yield* Google;
+  const clientSaved = yield* google.clientSaved;
+  const adding = (yield* google.accounts).length > 0;
+
+  return asks.map((ask) => (ask.capability === "google" ? { ...ask, clientSaved, adding } : ask));
+});
+
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("send", ({ params, headers, payload }) =>
@@ -130,17 +142,18 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("read", ({ params, query }) =>
-      Effect.map(
+      Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
-        ({ events, waiting, asks }) => ({
-          events,
-          asks,
-          waiting: waiting.map(({ id, data, createdAt }) => ({
-            id,
-            content: data.content,
-            createdAt,
+        ({ events, waiting, asks }) =>
+          Effect.map(withGoogleFacts(asks), (asks) => ({
+            events,
+            asks,
+            waiting: waiting.map(({ id, data, createdAt }) => ({
+              id,
+              content: data.content,
+              createdAt,
+            })),
           })),
-        }),
       ).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,

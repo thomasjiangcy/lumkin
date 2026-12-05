@@ -24,7 +24,7 @@ import {
   type ToolWords,
   type Why,
 } from "#domain/conversation.ts";
-import { GoogleAskNoDeps } from "#conversation/components/google-ask.ts";
+import { GoogleAsk } from "#conversation/components/google-ask.ts";
 import { SearchAsk } from "#conversation/components/search-ask.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
@@ -58,7 +58,6 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
-  ConnectedGoogle: { key: Schema.String, toolCallId: Schema.String, account: Schema.String },
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
@@ -514,12 +513,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
         .key(item.key)
         .class("connected-line")
         .attr("role", "status")
-        .children(
-          Check(h),
-          item.capability === "google"
-            ? `Connected ${item.account ?? "Google"}`
-            : `Connected ${capabilityWords[item.capability]}, with Parallel`,
-        );
+        .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
     // Drawn by the page, which holds what's typed into it, and how long Lumkin has been thinking.
     case "ask":
     case "pending":
@@ -675,7 +669,6 @@ export const ConversationPage = Html.component({
         key: Schema.String,
         toolCallId: Schema.String,
         capability: Ask.fields.capability,
-        account: Schema.optionalKey(Schema.String),
       }),
     ),
   }),
@@ -854,8 +847,6 @@ export const ConversationPage = Html.component({
     // Said where the ask was, until the thread catches up.
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
-    ConnectedGoogle: ($, { key, toolCallId, account }) =>
-      $.evolve({ connected: { key, toolCallId, capability: "google", account } }),
   },
   view: (
     h,
@@ -961,23 +952,15 @@ export const ConversationPage = Html.component({
                 .children(
                   group.items.map((item) =>
                     item.kind === "ask" && item.capability === "google"
-                      ? GoogleAskNoDeps(h, {
+                      ? GoogleAsk(h, {
                           key: item.key,
                           props: {
                             id: item.key,
                             toolCallIds: item.toolCallIds,
-                            reason: item.reason,
                             clientSaved: item.clientSaved,
+                            adding: item.adding,
                             account: item.account,
                             returnAddress: `${location.origin}/connections/google/finish`,
-                          },
-                          onEmit: {
-                            Connected: ({ account }) =>
-                              ConversationPageMessage.ConnectedGoogle({
-                                key: item.key,
-                                toolCallId: item.toolCallIds[0] ?? "",
-                                account,
-                              }),
                           },
                         })
                       : item.kind === "ask"

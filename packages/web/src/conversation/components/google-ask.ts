@@ -1,35 +1,95 @@
-import { UiSchema } from "@effect/ui";
+import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Schema } from "effect";
+import { Effect, Redacted, Schema } from "effect";
+import { HttpApiClient } from "effect/http-api";
 
+import { LumkinApi } from "@lumkin/api";
 import { Check, External } from "#components/icons.ts";
-import { AskFlag, AskHead } from "./ask.ts";
+import { AskFlag, AskHead, declineAll } from "./ask.ts";
 
-const Reason = Schema.Literals(["gmail", "calendar", "another"]);
-const Flag = Schema.Literals(["notClientId", "unfinished", "failed"]);
+const Flag = Schema.Literals(["notClientId", "failed"]);
 
 export const GoogleAskMessage = UiSchema.TaggedEnum({
   UpdatedClientId: { text: Schema.String },
   UpdatedSecret: { text: Schema.String },
   RequestedSave: {},
+  SucceededSaveGoogleClient: {},
+  FailedSaveGoogleClient: { flag: Flag },
   RequestedSetup: {},
+  RequestedCopy: {},
+  SucceededCopyAddress: {},
   RequestedSignIn: {},
   RequestedDecline: {},
+  SucceededDeclineGoogleAsks: {},
+  FailedDeclineGoogleAsks: {},
 });
 
-export const GoogleAskEvents = UiSchema.TaggedEnum({ Connected: { account: Schema.String } });
+/** Keeps the owner's Google client, which every Google account signs in through. */
+export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
+  "conversation/SaveGoogleClient",
+  { args: { clientId: Schema.String, secret: Schema.String }, success: GoogleAskMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ clientId, secret }) =>
+        lumkin.connections
+          .saveGoogleClient({
+            payload: { clientId: clientId.trim(), secret: Redacted.make(secret.trim()) },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: () => GoogleAskMessage.SucceededSaveGoogleClient(),
+              onFailure: (error) =>
+                GoogleAskMessage.FailedSaveGoogleClient({
+                  flag: error._tag === "BadRequest" ? "notClientId" : "failed",
+                }),
+            }),
+          );
+    }),
+  );
+}
+
+export class CopyAddress extends Command.Service<CopyAddress>()("conversation/CopyAddress", {
+  args: { address: Schema.String },
+  success: GoogleAskMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ address }) =>
+      Effect.promise(() => navigator.clipboard.writeText(address)).pipe(
+        Effect.as(GoogleAskMessage.SucceededCopyAddress()),
+      ),
+    ),
+  );
+}
+
+export class DeclineGoogleAsks extends Command.Service<DeclineGoogleAsks>()(
+  "conversation/DeclineGoogleAsks",
+  { args: { toolCallIds: Schema.Array(Schema.String) }, success: GoogleAskMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      declineAll,
+      (decline) =>
+        ({ toolCallIds }) =>
+          decline(toolCallIds).pipe(
+            Effect.match({
+              onSuccess: () => GoogleAskMessage.SucceededDeclineGoogleAsks(),
+              onFailure: () => GoogleAskMessage.FailedDeclineGoogleAsks(),
+            }),
+          ),
+    ),
+  );
+}
 
 const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
   notClientId: "That isn't a client ID from Google. It ends in .apps.googleusercontent.com.",
-  unfinished: "Google didn't finish signing in. Sign in again, and allow what it asks.",
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
-const titles: Readonly<Record<typeof Reason.Type, string>> = {
-  gmail: "Connect Google to look in Gmail",
-  calendar: "Connect Google to check your calendar",
-  another: "Add another Google account",
-};
+// Lumkin's own page, which sends the owner on to Google's.
+const signInAddress = "/connections/google/start";
 
 const enableApis =
   "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com,calendarmcp.googleapis.com";
@@ -52,28 +112,50 @@ const Copy = <M>(h: Html.H<M>) =>
     }),
   );
 
-const Open = <M>(h: Html.H<M>, href: string, words: string, primary = false) =>
+const Open = <M>(h: Html.H<M>, href: string, words: string) =>
   h.a
-    .class("button", primary ? "primary" : "ask-open")
+    .class("button", "ask-open")
     .attrs({ href, target: "_blank", rel: "noreferrer" })
     .children(words, External(h));
 
+// Google's "G", in its standard colours.
+const GoogleG = <M>(h: Html.H<M>) =>
+  h.svg.attrs({ viewBox: "0 0 48 48", "aria-hidden": "true" }).children(
+    h.path.attrs({
+      fill: "#EA4335",
+      d: "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z",
+    }),
+    h.path.attrs({
+      fill: "#4285F4",
+      d: "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z",
+    }),
+    h.path.attrs({
+      fill: "#FBBC05",
+      d: "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z",
+    }),
+    h.path.attrs({
+      fill: "#34A853",
+      d: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z",
+    }),
+  );
+
 /**
- * Asks the owner to connect a Google account, under the Gmail or Calendar call that needs it, or
- * when they ask to add another. Google lets no app register by itself, so the first time the owner
- * makes Lumkin a client in their own Google Cloud and pastes it here. Then each account signs in
- * on Google's own page, in a new tab, which comes back to Lumkin.
+ * Asks the owner to connect a Google account, under the call that asked for it. Google lets no app
+ * register by itself, so the first time the owner makes Lumkin a client in their own Google Cloud
+ * and pastes it here. Then each account signs in on Google's own page, in a new tab. The thread
+ * hears once it has, and the card goes.
  */
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
   props: Schema.Struct({
     // Names the card on the page.
     id: Schema.String,
-    // The calls waiting on Google, oldest first. None when the owner asked to add an account.
+    // The calls waiting on Google, oldest first.
     toolCallIds: Schema.Array(Schema.String),
-    reason: Reason,
     // Whether the owner has made Lumkin's client already, so only signing in is left.
     clientSaved: Schema.Boolean,
+    // Whether an account is connected already, so this adds another.
+    adding: Schema.Boolean,
     // An account whose sign-in lapsed or was taken back, to sign in to again.
     account: Schema.NullOr(Schema.String),
     // Where Google sends the owner back to, which their client has to list.
@@ -84,15 +166,13 @@ export const GoogleAskNoDeps = Html.component({
     clientId: Schema.String,
     secret: Schema.String,
     saving: Schema.Boolean,
+    copied: Schema.Boolean,
     // Google's page is open in another tab.
     signingIn: Schema.Boolean,
     declining: Schema.Boolean,
     flag: Schema.NullOr(Flag),
-    // The account that signed in, once one has.
-    connected: Schema.NullOr(Schema.String),
   }),
   message: GoogleAskMessage,
-  events: GoogleAskEvents,
 }).make({
   init: ($) =>
     $.set({
@@ -100,25 +180,43 @@ export const GoogleAskNoDeps = Html.component({
       clientId: "",
       secret: "",
       saving: false,
+      copied: false,
       signingIn: false,
       declining: false,
       flag: null,
-      connected: null,
     }),
   update: {
     UpdatedClientId: ($, { text }) => $.evolve({ clientId: text, flag: null }),
     UpdatedSecret: ($, { text }) => $.evolve({ secret: text, flag: null }),
     RequestedSave: ($) =>
-      $.model.clientId.trim().endsWith(".apps.googleusercontent.com")
-        ? $.evolve({ step: "signIn", flag: null })
-        : $.evolve({ flag: "notClientId" }),
+      $.model.saving
+        ? $.model
+        : !$.model.clientId.trim().endsWith(".apps.googleusercontent.com")
+          ? $.evolve({ flag: "notClientId" })
+          : $.evolve({ saving: true, flag: null }).run(
+              SaveGoogleClient.make({ clientId: $.model.clientId, secret: $.model.secret }),
+            ),
+    SucceededSaveGoogleClient: ($) =>
+      $.evolve({ step: "signIn", saving: false, clientId: "", secret: "" }),
+    FailedSaveGoogleClient: ($, { flag }) => $.evolve({ saving: false, flag }),
     RequestedSetup: ($) => $.evolve({ step: "setup", signingIn: false, flag: null }),
+    RequestedCopy: ($) => $.run(CopyAddress.make({ address: $.props.returnAddress })),
+    SucceededCopyAddress: ($) => $.evolve({ copied: true }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, flag: null }),
-    RequestedDecline: ($) => $.evolve({ declining: true }),
+    RequestedDecline: ($) =>
+      $.model.declining
+        ? $.model
+        : $.evolve({ declining: true, flag: null }).run(
+            DeclineGoogleAsks.make({ toolCallIds: $.props.toolCallIds }),
+          ),
+    // The thread stops asking once it hears, and the card goes.
+    SucceededDeclineGoogleAsks: ($) => $.evolve({ declining: false }),
+    FailedDeclineGoogleAsks: ($) => $.evolve({ declining: false, flag: "failed" }),
   },
   view: (h, model) => {
-    const { reason, account, returnAddress, clientSaved } = h.props;
+    const { adding, account, returnAddress, clientSaved } = h.props;
     const title = `${h.props.id}-title`;
+    const named = adding ? "Add another Google account" : "Connect Google";
     const busy = model.saving || model.declining;
 
     const notNow = h.button
@@ -128,30 +226,13 @@ export const GoogleAskNoDeps = Html.component({
       .on("click", GoogleAskMessage.RequestedDecline())
       .children(model.declining ? "Skipping…" : "Not now");
 
-    if (model.connected !== null) {
-      return h.div
-        .class("ask", "google-ask", "paper")
-        .attrs({ "aria-labelledby": title })
-        .children(
-          AskHead(h, title, titles[reason], false),
-          h.div
-            .class("ask-actions")
-            .children(
-              h.span
-                .class("connected")
-                .attr("role", "status")
-                .children(Check(h), `Connected ${model.connected}`),
-            ),
-        );
-    }
-
     if (model.step === "setup") {
       return h.form
         .class("ask", "google-ask", "paper", model.flag === "notClientId" && "rejected")
         .attrs({ "aria-labelledby": title })
         .on("submit", GoogleAskMessage.RequestedSave())
         .children(
-          AskHead(h, title, titles[reason], false),
+          AskHead(h, title, named, false),
           h.p
             .class("ask-facts")
             .children(
@@ -179,15 +260,17 @@ export const GoogleAskNoDeps = Html.component({
                 .children(
                   "Pick Web application, tick Use this client for an AI-powered agent, and add this return address:",
                 ),
-              h.div
-                .class("address")
-                .children(
-                  h.code.children(returnAddress),
-                  h.button
-                    .class("button", "quiet", "copy")
-                    .attrs({ type: "button", "aria-label": "Copy the return address" })
-                    .children(Copy(h)),
-                ),
+              h.div.class("address").children(
+                h.code.children(returnAddress),
+                h.button
+                  .class("button", "quiet", "copy")
+                  .attrs({
+                    type: "button",
+                    "aria-label": model.copied ? "Copied" : "Copy the return address",
+                  })
+                  .on("click", GoogleAskMessage.RequestedCopy())
+                  .children(model.copied ? Check(h) : Copy(h)),
+              ),
             ),
             h.li.children(
               h.p.class("ask-note").children("Paste the client's ID and secret."),
@@ -231,11 +314,7 @@ export const GoogleAskNoDeps = Html.component({
     }
 
     const heading =
-      account !== null
-        ? `Sign in to ${account} again`
-        : clientSaved
-          ? titles[reason]
-          : "Sign in to Google";
+      account !== null ? `Sign in to ${account} again` : clientSaved ? named : "Sign in to Google";
 
     return h.div
       .class("ask", "google-ask", "paper")
@@ -266,12 +345,17 @@ export const GoogleAskNoDeps = Html.component({
           .children(
             notNow,
             model.signingIn
-              ? h.a
-                  .class("button", "ask-open")
-                  .attrs({ href: "#", target: "_blank", rel: "noreferrer" })
-                  .children("Open Google again", External(h))
-              : Open(h, "#", "Sign in with Google", true),
+              ? Open(h, signInAddress, "Open Google again")
+              : h.a
+                  .class("button", "google-sign-in")
+                  .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
+                  .on("click", GoogleAskMessage.RequestedSignIn())
+                  .children(GoogleG(h), "Sign in with Google"),
           ),
       );
   },
 });
+
+export const GoogleAsk = GoogleAskNoDeps.pipe(
+  Component.provide([SaveGoogleClient.layer, CopyAddress.layer, DeclineGoogleAsks.layer]),
+);

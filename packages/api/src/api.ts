@@ -108,12 +108,20 @@ export const connectedResult = (account: string | null) =>
     ? "The owner connected it."
     : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
 
+/** The account a call's result says the owner connected, if it says so. */
+export const connectedAccount = (result: string) =>
+  /^The owner connected (.+)\. Its services are listed in your instructions from now on\.$/.exec(
+    result,
+  )?.[1] ?? null;
+
 /** A tool call waiting for the owner to connect `capability`, and its turn with it. */
 export const Ask = Schema.Struct({
   toolCallId: Schema.String,
   capability: Capability,
   // For Google: whether the owner has made Lumkin's client already, so only signing in is left.
   clientSaved: Schema.optionalKey(Schema.Boolean),
+  // For Google: whether an account is connected already, so this adds another.
+  adding: Schema.optionalKey(Schema.Boolean),
   // For Google: an account whose sign-in lapsed, to sign in to again.
   account: Schema.optionalKey(Schema.String),
 });

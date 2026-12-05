@@ -5,6 +5,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { External } from "#components/icons.ts";
+import { declineAll } from "./ask.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
@@ -54,21 +55,17 @@ export class DeclineAsks extends Command.Service<DeclineAsks>()("conversation/De
   success: SearchAskMessage,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const lumkin = yield* HttpApiClient.make(LumkinApi);
-
-      return ({ toolCallIds }) =>
-        Effect.forEach(toolCallIds, (toolCallId) =>
-          lumkin.threads
-            .decline({ params: { id: "main", toolCallId } })
-            .pipe(Effect.catchTag("NotFound", () => Effect.void)),
-        ).pipe(
-          Effect.match({
-            onSuccess: () => SearchAskMessage.SucceededDeclineAsks(),
-            onFailure: () => SearchAskMessage.FailedDeclineAsks(),
-          }),
-        );
-    }),
+    Effect.map(
+      declineAll,
+      (decline) =>
+        ({ toolCallIds }) =>
+          decline(toolCallIds).pipe(
+            Effect.match({
+              onSuccess: () => SearchAskMessage.SucceededDeclineAsks(),
+              onFailure: () => SearchAskMessage.FailedDeclineAsks(),
+            }),
+          ),
+    ),
   );
 }
 

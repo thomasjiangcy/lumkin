@@ -5,8 +5,8 @@ import { GoogleAskNoDeps } from "./google-ask.ts";
 const props = {
   id: "ask-call-gmail",
   toolCallIds: ["call-gmail"],
-  reason: "gmail" as const,
   clientSaved: false,
+  adding: false,
   account: null,
   returnAddress: "https://lumkin.exe.xyz/connections/google/finish",
 };
@@ -15,10 +15,10 @@ const fresh = {
   clientId: "",
   secret: "",
   saving: false,
+  copied: false,
   signingIn: false,
   declining: false,
   flag: null,
-  connected: null,
 };
 const pasted = {
   ...fresh,
@@ -31,21 +31,16 @@ const saved = { ...props, clientSaved: true };
 // Each is at /__workbench/GoogleAsk/<key> while `pnpm workbench` runs.
 export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "1-setup": { props },
-  "1-setup-for-calendar": { props: { ...props, reason: "calendar" } },
   "2-pasted": { props, model: pasted },
   "2-not-a-client-id": { props, model: { ...pasted, clientId: "lumkin", flag: "notClientId" } },
   "2-saving": { props, model: { ...pasted, saving: true } },
+  "2-failed": { props, model: { ...pasted, flag: "failed" } },
   "3-sign-in": { props, model: signIn },
   "4-signing-in": { props, model: { ...signIn, signingIn: true } },
-  "4-unfinished": { props, model: { ...signIn, flag: "unfinished" } },
-  "5-connected": { props, model: { ...signIn, connected: "you@gmail.com" } },
+  copied: { props, model: { ...fresh, copied: true } },
   "another-account": {
-    props: { ...saved, id: "ask-another", toolCallIds: [], reason: "another" },
+    props: { ...saved, id: "ask-call-add", toolCallIds: ["call-add"], adding: true },
     model: { ...fresh, step: "signIn" },
-  },
-  "another-account-connected": {
-    props: { ...saved, id: "ask-another", toolCallIds: [], reason: "another" },
-    model: { ...fresh, step: "signIn", connected: "you@work.com" },
   },
   "sign-in-again": {
     props: { ...saved, account: "you@gmail.com" },

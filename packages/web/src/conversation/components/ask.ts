@@ -1,4 +1,8 @@
 import type { Html } from "@effect/ui/html";
+import { Effect } from "effect";
+import { HttpApiClient } from "effect/http-api";
+
+import { LumkinApi } from "@lumkin/api";
 
 import { Arrow, Check } from "#components/icons.ts";
 
@@ -31,3 +35,17 @@ export const Connected = <M>(h: Html.H<M>) =>
   h.div
     .class("ask-actions")
     .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
+
+/** Goes on without what the calls asked for. One answered already counts. */
+export const declineAll = Effect.map(
+  HttpApiClient.make(LumkinApi),
+  (lumkin) => (toolCallIds: ReadonlyArray<string>) =>
+    Effect.forEach(
+      toolCallIds,
+      (toolCallId) =>
+        lumkin.threads
+          .decline({ params: { id: "main", toolCallId } })
+          .pipe(Effect.catchTag("NotFound", () => Effect.void)),
+      { discard: true },
+    ),
+);
