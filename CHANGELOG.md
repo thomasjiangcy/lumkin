@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (2026-12-05)
+
+### Added
+
+- Draw connecting Google in the conversation, for review ([#100](https://github.com/thomasjiangcy/lumkin/pull/100))
+- Call connected services from scripts, with a codemode tool ([#101](https://github.com/thomasjiangcy/lumkin/pull/101))
+- Connect Google accounts, with a connect tool ([#102](https://github.com/thomasjiangcy/lumkin/pull/102))
+- Connect Google from the card in the conversation ([#103](https://github.com/thomasjiangcy/lumkin/pull/103))
+
+### Fixed
+
+- Close the message box until a model is connected ([#99](https://github.com/thomasjiangcy/lumkin/pull/99))
+
 ## 0.7.0 (2026-12-04)
 
 ### Added
