@@ -106,3 +106,9 @@ CREATE TABLE asks (
       created_at integer not null,
       unique (thread_id, tool_call_id)
     ) strict;
+
+CREATE TABLE mcp_servers (
+      name text primary key,
+      url text not null unique,
+      created_at integer not null
+    ) strict;
