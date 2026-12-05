@@ -77,6 +77,9 @@ export const make = Effect.gen(function* () {
 
   const keyOf = ({ name, account }: Server) => (account === null ? name : `${name} ${account}`);
 
+  const spanned = ({ name, account }: Server) =>
+    account === null ? { "mcp.server": name } : { "mcp.server": name, "mcp.account": account };
+
   const forget = (key: string, client: Promise<Client>) => {
     if (clients.get(key) === client) {
       clients.delete(key);
@@ -157,7 +160,7 @@ export const make = Effect.gen(function* () {
             return tools;
           }).pipe(
             Effect.tap((tools) => Effect.sync(() => listed.set(keyOf(server), tools))),
-            Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
+            Effect.withSpan("mcp.tools", { attributes: spanned(server) }),
           );
     },
     call: (server, tool, args) =>
@@ -173,7 +176,7 @@ export const make = Effect.gen(function* () {
         return result.data;
       }).pipe(
         Effect.withSpan("mcp.call", {
-          attributes: { "mcp.server": server.name, "mcp.tool": tool },
+          attributes: { ...spanned(server), "mcp.tool": tool },
         }),
       ),
   });
