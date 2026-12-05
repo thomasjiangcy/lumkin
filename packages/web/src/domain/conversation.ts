@@ -15,12 +15,24 @@ type Ask = typeof AskSchema.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
 export type Attachment = typeof File.Type;
 
-/** What a tool line says while the tool runs, and once it has. `code` is shown as code after. */
+/**
+ * What a tool line says while the tool runs, and once it has. `code` is shown as code after. In a
+ * turn's summary, `tally` counts the calls, or else `did` says it once.
+ */
 export interface ToolWords {
   readonly doing: string;
   readonly did: string;
   readonly code?: string;
+  readonly tally?: Tally;
 }
+
+export interface Tally {
+  readonly one: string;
+  readonly many: (count: number) => string;
+}
+
+const times = (count: number) => (count === 2 ? "twice" : `${count} times`);
+const counted = (one: string, many: (count: number) => string): Tally => ({ one, many });
 
 /** One thing on the page. Its key stays the same as more events arrive, so nothing shown moves. */
 export type Item =
@@ -71,7 +83,17 @@ export type Item =
     }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
-  | { readonly kind: "stopped"; readonly key: string };
+  | { readonly kind: "stopped"; readonly key: string }
+  // What Lumkin did for a message, as one line. While the turn runs, it took over the wait.
+  | {
+      readonly kind: "steps";
+      readonly key: string;
+      readonly steps: ReadonlyArray<Step>;
+      readonly running: boolean;
+      readonly pending: string | null;
+    };
+
+export type Step = Extract<Item, { kind: "thought" | "tool" | "said" }>;
 
 /** Why the last model call of a failed turn failed, and whose model it was. */
 export interface Why {
@@ -108,7 +130,11 @@ const scriptWords = (code: string): ToolWords => {
     .join(" and ");
 
   return used === ""
-    ? { doing: "Running a script", did: "Ran a script" }
+    ? {
+        doing: "Running a script",
+        did: "Ran a script",
+        tally: counted("ran a script", (n) => `ran ${n} scripts`),
+      }
     : { doing: `Using ${used}`, did: `Used ${used}` };
 };
 
@@ -118,20 +144,46 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
 
   switch (name) {
     case "shell":
-      return { doing: "Running", did: "Ran", code: arg("command") };
+      return {
+        doing: "Running",
+        did: "Ran",
+        code: arg("command"),
+        tally: counted("ran a command", (n) => `ran ${n} commands`),
+      };
     case "read_file":
-      return { doing: "Reading", did: "Read", code: arg("path") };
+      return {
+        doing: "Reading",
+        did: "Read",
+        code: arg("path"),
+        tally: counted("read a file", (n) => `read ${n} files`),
+      };
     case "write_file":
-      return { doing: "Writing", did: "Wrote", code: arg("path") };
+      return {
+        doing: "Writing",
+        did: "Wrote",
+        code: arg("path"),
+        tally: counted("wrote a file", (n) => `wrote ${n} files`),
+      };
     case "edit_file":
-      return { doing: "Editing", did: "Edited", code: arg("path") };
+      return {
+        doing: "Editing",
+        did: "Edited",
+        code: arg("path"),
+        tally: counted("edited a file", (n) => `edited ${n} files`),
+      };
     case "web_fetch":
-      return { doing: "Fetching", did: "Fetched", code: arg("url") };
+      return {
+        doing: "Fetching",
+        did: "Fetched",
+        code: arg("url"),
+        tally: counted("fetched a page", (n) => `fetched ${n} pages`),
+      };
     case "web_search":
       return {
         doing: "Searching the web for",
         did: "Searched the web for",
         code: arg("objective"),
+        tally: counted("searched the web", (n) => `searched the web ${times(n)}`),
       };
     case "connect":
       return { doing: "Connecting Google", did: "Connected Google" };
@@ -146,9 +198,15 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         doing: "Searching the output for",
         did: "Searched the output for",
         code: arg("pattern"),
+        tally: counted("searched the output", (n) => `searched the output ${times(n)}`),
       };
     default:
-      return { doing: "Using", did: "Used", code: name };
+      return {
+        doing: "Using",
+        did: "Used",
+        code: name,
+        tally: counted(`used ${name}`, () => `used ${name}`),
+      };
   }
 };
 
@@ -457,4 +515,106 @@ export const withSent = (
     ...waiting,
     ...shown.slice(shown.length - working),
   ];
+};
+
+const isStep = (item: Item): item is Step =>
+  item.kind === "thought" || item.kind === "tool" || item.kind === "said";
+
+// What came after a message: its steps folded into one line, and what's left after it.
+const fold = (stretch: ReadonlyArray<Item>, running: boolean): ReadonlyArray<Item> => {
+  const last = stretch.findLastIndex((item) => isStep(item) && item.kind !== "said");
+  if (last === -1) {
+    return stretch;
+  }
+  const inside = (item: Item, index: number) => isStep(item) && index <= last;
+  const steps = stretch.filter((item, index): item is Step => inside(item, index));
+  const pending = running ? stretch.find((item) => item.kind === "pending") : undefined;
+  const after = stretch.filter((item, index) => !inside(item, index) && item !== pending);
+
+  return [
+    {
+      kind: "steps",
+      key: `steps-${steps[0]?.key ?? ""}`,
+      steps,
+      running,
+      pending: pending?.key ?? null,
+    },
+    ...after,
+  ];
+};
+
+/**
+ * The items, with what Lumkin did for each message folded into one line: its thoughts, tool calls
+ * and what it said between them. Only the answer after the last of them stays out, with anything
+ * that needs the owner and how the turn ended.
+ */
+export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyArray<Item> => {
+  const all: Array<Item> = [];
+  let stretch: Array<Item> = [];
+
+  for (const item of items) {
+    if (item.kind === "you" || item.kind === "day") {
+      all.push(...fold(stretch, false), item);
+      stretch = [];
+    } else {
+      stretch.push(item);
+    }
+  }
+
+  return [...all, ...fold(stretch, working)];
+};
+
+/**
+ * The step a running turn shows: of the calls not done yet, one running, else one waiting on the
+ * owner, else the next to start. Without any, it's thinking.
+ */
+export const runningStep = (steps: ReadonlyArray<Step>) => {
+  const calls = steps.filter((step) => step.kind === "tool");
+
+  return (
+    calls.find(({ state }) => state === "running") ??
+    calls.find(({ state }) => state === "waiting") ??
+    calls.find(({ state }) => state === "asked") ??
+    null
+  );
+};
+
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+/**
+ * What a finished turn did, in a line: each kind of call counted, in the order it first came, the
+ * first three of them.
+ */
+export const summaryOf = (steps: ReadonlyArray<Step>) => {
+  const tallies = new Map<string, { readonly tally: Tally; count: number }>();
+
+  const count = (tally: Tally) => {
+    const found = tallies.get(tally.one);
+    if (found === undefined) {
+      tallies.set(tally.one, { tally, count: 1 });
+    } else {
+      found.count += 1;
+    }
+  };
+
+  for (const step of steps) {
+    if (step.kind === "tool") {
+      if (step.state === "skipped") {
+        const skipped = `skipped ${lowerFirst(step.words.doing.replace(/ for$/, ""))}`;
+        count(counted(skipped, () => skipped));
+        continue;
+      }
+      const did = lowerFirst(step.words.did);
+      count(step.words.tally ?? counted(did, () => did));
+    }
+  }
+
+  const parts = [...tallies.values()].map(({ tally, count }) =>
+    count === 1 ? tally.one : tally.many(count),
+  );
+  const shown =
+    parts.length > 3
+      ? `${parts.slice(0, 3).join(", ")} and ${parts.length - 3} more`
+      : parts.join(", ");
+  return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
 };

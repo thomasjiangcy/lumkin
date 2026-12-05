@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { connectedResult } from "@lumkin/api";
-import { project, toolWords } from "./conversation.ts";
+import { folded, project, runningStep, summaryOf, toolWords, type Step } from "./conversation.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server logs it.
@@ -76,7 +76,7 @@ describe("project", () => {
         {
           kind: "tool",
           key: "tool-call-1",
-          words: { doing: "Running", did: "Ran", code: "ls" },
+          words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
           state: "done",
           output: "trip.md",
           failed: false,
@@ -230,7 +230,7 @@ describe("project", () => {
       {
         kind: "tool",
         key: "tool-call-1",
-        words: { doing: "Running", did: "Ran", code: "ls" },
+        words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
         state: "stopped",
         output: "",
         failed: false,
@@ -255,5 +255,150 @@ describe("project", () => {
       "you",
       "pending",
     ]);
+  });
+});
+
+const call = (id: string, name: string) => ({
+  type: "toolCall" as const,
+  id,
+  name,
+  arguments: {},
+});
+
+const done = (toolCallId: string, isError = false) =>
+  logged({ type: "tool-finished", data: { toolCallId, content: text("ok"), isError } });
+
+describe("folded", () => {
+  it("folds a turn's thoughts, calls and what it said between them into one line, leaving the answer", () => {
+    const events = [
+      input(1, "Where should I stay?"),
+      responded(
+        [{ type: "thinking", thinking: "Search first." }, call("call-1", "web_search")],
+        "toolUse",
+      ),
+      done("call-1"),
+      responded([...text("Two look good. Checking one."), call("call-2", "web_fetch")], "toolUse"),
+      done("call-2"),
+      responded(text("Stay at Tombo-no-yu.")),
+      finished("done"),
+    ];
+    const { items, working } = project(events, [], zone);
+    const lines = folded(items, working);
+
+    expect(lines.map(({ kind }) => kind)).toEqual(["day", "you", "steps", "said"]);
+    expect(lines[2]).toMatchObject({
+      key: expect.stringMatching(/^steps-thought-/),
+      running: false,
+      pending: null,
+      steps: [{ kind: "thought" }, { kind: "tool" }, { kind: "said" }, { kind: "tool" }],
+    });
+    expect(lines[3]).toMatchObject({ text: "Stay at Tombo-no-yu." });
+  });
+
+  it("keeps the line's key as steps come in, and takes over the wait while the turn runs", () => {
+    const first = [
+      input(1, "Where should I stay?"),
+      responded([call("call-1", "web_search")], "toolUse"),
+    ];
+    const later = [...first, done("call-1")];
+    const lineOf = (events: ReadonlyArray<PlainEvent>) => {
+      const { items, working } = project(events, [], zone);
+      return folded(items, working);
+    };
+
+    expect(lineOf(first).at(-1)).toMatchObject({
+      key: "steps-tool-call-1",
+      running: true,
+      pending: null,
+    });
+    expect(lineOf(later).map(({ kind }) => kind)).toEqual(["day", "you", "steps"]);
+    expect(lineOf(later).at(-1)).toMatchObject({
+      key: "steps-tool-call-1",
+      running: true,
+      pending: expect.stringMatching(/^pending-/),
+    });
+  });
+
+  it("leaves a message with no steps as it was, and a line for each message's own steps", () => {
+    const events = [
+      input(1, "Hi"),
+      responded(text("Hello.")),
+      finished("done"),
+      input(2, "What time is it?"),
+      responded([call("call-1", "current_time")], "toolUse"),
+      done("call-1"),
+      responded(text("Eight.")),
+      finished("done"),
+    ];
+    const { items, working } = project(events, [], zone);
+
+    expect(folded(items, working).map(({ kind }) => kind)).toEqual([
+      "day",
+      "you",
+      "said",
+      "you",
+      "steps",
+      "said",
+    ]);
+  });
+});
+
+const tool = (name: string, args: object = {}, changes: object = {}): Step => ({
+  kind: "tool",
+  key: `tool-${name}`,
+  words: toolWords(name, args),
+  state: "done",
+  output: "",
+  failed: false,
+  ...changes,
+});
+
+describe("summaryOf", () => {
+  it("counts each kind of call in the order it first came, failed ones too", () => {
+    expect(
+      summaryOf([
+        tool("web_search"),
+        tool("web_fetch"),
+        tool("web_search"),
+        tool("web_fetch"),
+        tool("web_fetch", {}, { failed: true }),
+        tool("codemode", { code: "calendar.list_events({})" }),
+      ]),
+    ).toBe("Searched the web twice, fetched 3 pages, used your calendar");
+  });
+
+  it("names three kinds, then how many more", () => {
+    expect(
+      summaryOf([
+        tool("read_file"),
+        tool("web_search"),
+        tool("shell"),
+        tool("edit_file"),
+        tool("write_file"),
+        tool("read_file"),
+      ]),
+    ).toBe("Read 2 files, searched the web, ran a command and 2 more");
+  });
+
+  it("says a turn only thought it over, and what was skipped", () => {
+    expect(summaryOf([{ kind: "thought", key: "t", heading: null, text: "Hm." }])).toBe(
+      "Thought it over",
+    );
+    expect(summaryOf([tool("connect", {}, { state: "skipped" })])).toBe(
+      "Skipped connecting Google",
+    );
+  });
+});
+
+describe("runningStep", () => {
+  it("shows a running call over one waiting on the owner, over one not started", () => {
+    const asked = tool("web_fetch", {}, { state: "asked" });
+    const running = tool("shell", {}, { state: "running" });
+    const waiting = tool("connect", {}, { state: "waiting" });
+
+    expect(runningStep([tool("web_search"), asked, waiting, running])).toBe(running);
+    expect(runningStep([asked, waiting])).toBe(waiting);
+    expect(runningStep([tool("web_search"), asked])).toBe(asked);
+    expect(runningStep([tool("web_search")])).toBe(null);
   });
 });

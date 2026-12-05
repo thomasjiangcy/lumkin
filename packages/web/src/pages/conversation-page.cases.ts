@@ -1,5 +1,5 @@
 import { Case } from "@effect/ui/testing";
-import { Layer, Stream, type Schema } from "effect";
+import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { type Ask, connectedResult, declinedResult } from "@lumkin/api";
@@ -416,6 +416,143 @@ const addedAccount = [
   finished("done", asked + 152_100),
 ];
 
+// A turn of several steps: it thinks, searches, reads three pages (one fails), says what it found
+// so far, checks the calendar, and answers.
+const inns: Tool = [
+  "web_search",
+  {
+    objective: "Find quiet ryokan in Karuizawa with rooms free 12 to 14 December",
+    queries: ["Karuizawa ryokan December"],
+  },
+  "[1] Hoshino Onsen Tombo-no-yu\nhttps://www.hoshino-area.jp/\n[2] Shiotsubo Onsen Hotel\nhttps://www.shiotsubo.com/\n[3] Karuizawa Prince\nhttps://www.princehotels.com/karuizawa/",
+];
+const page = (url: string, output: string): Tool => ["web_fetch", { url }, output];
+const pages = [
+  page("https://www.hoshino-area.jp/", "Rooms free 12–14 Dec. ¥48,000 a night, with breakfast."),
+  page("https://www.shiotsubo.com/", "Rooms free 12–13 Dec only."),
+  page("https://www.princehotels.com/karuizawa/", "Fetch failed: 503 Service Unavailable"),
+];
+const week: Tool = [
+  "codemode",
+  {
+    code: 'return await calendar.list_events({ timeMin: "2026-12-12", timeMax: "2026-12-15" });',
+  },
+  '[Returned]\n[\n  "Dinner with Ken (Sat 12 Dec, 19:00)"\n]',
+];
+const planned = asked;
+const planning: Array<Unnumbered> = [
+  input(99, "Find somewhere quiet to stay in Karuizawa for the trip, and check I'm free.", planned),
+  responded(
+    [
+      thinking(
+        "**Looking for a ryokan**\n\nThe trip is 12 to 14 December. A quiet ryokan with an onsen fits better than a resort hotel, so I'll search for those first.",
+      ),
+      call("call-inns", inns),
+    ],
+    planned + 1500,
+  ),
+  started("call-inns", inns, planned + 1600),
+  toolDone("call-inns", inns[2], planned + 4000),
+  responded(
+    pages.map((tool, index) => call(`call-page-${index}`, tool)),
+    planned + 6000,
+  ),
+  ...pages.flatMap((tool, index) => [
+    started(`call-page-${index}`, tool, planned + 6100 + index * 1500),
+    toolDone(`call-page-${index}`, tool[2], planned + 7500 + index * 1500, index === 2),
+  ]),
+  responded(
+    [
+      ...text(
+        "Tombo-no-yu has rooms for both nights, and Shiotsubo only for the first. Let me check your calendar before suggesting one.",
+      ),
+      call("call-week", week),
+    ],
+    planned + 12_000,
+  ),
+  started("call-week", week, planned + 12_100),
+  toolDone("call-week", week[2], planned + 13_000),
+  responded(
+    text(
+      "**Hoshino Onsen Tombo-no-yu** has rooms free for both nights, 12 to 14 December, at ¥48,000 a night with breakfast. It's a quiet onsen ryokan a short bus ride from the station.\n\nYou're free apart from dinner with Ken on Saturday at 7pm, which is easy from there. Shall I add it to the notes?",
+    ),
+    planned + 16_000,
+  ),
+  finished("done", planned + 16_100),
+];
+const planningSteps = `steps-thought-${history.length + 2}-0`;
+// Up to the second page, still being read.
+const planningRunning = [...history, ...planning.slice(0, 7)];
+const planningDone = [...history, ...planning];
+
+// Each moment of the turn in turn, as the page would get it, over and over.
+const growing = (events: ReadonlyArray<Unnumbered>, from: number) =>
+  Layer.merge(
+    ReadMain.toLayer(() =>
+      Stream.range(from, events.length).pipe(
+        Stream.map((end) => ({
+          events: log(events.slice(0, end)),
+          waiting: [],
+          asks: [],
+          connections: { model: { connected: true }, search: { connected: true } },
+          connected: true,
+        })),
+        Stream.schedule(Schedule.spaced(Duration.millis(1400))),
+        Stream.forever,
+      ),
+    ),
+    FetchHttpClient.layer,
+  );
+
+// More kinds of call than the line says by name.
+const busy: Array<Unnumbered> = [
+  input(99, "Tidy up the trip notes and save the train times as a file.", asked),
+  responded(
+    [
+      call("call-busy-0", ["read_file", { path: "notes/karuizawa.md" }, note]),
+      call("call-busy-1", ["web_search", { objective: "Hakutaka 555 timetable" }, "…"]),
+      call("call-busy-2", ["shell", { command: "mkdir -p notes/trains" }, ""]),
+    ],
+    asked + 1500,
+  ),
+  toolDone("call-busy-0", note, asked + 2000),
+  toolDone("call-busy-1", "…", asked + 3000),
+  toolDone("call-busy-2", "", asked + 3500),
+  responded(
+    [
+      call("call-busy-3", ["edit_file", { path: "notes/karuizawa.md" }, "Edited."]),
+      call("call-busy-4", ["write_file", { path: "notes/trains/hakutaka.md" }, "Wrote 88 bytes."]),
+      call("call-busy-5", ["read_file", { path: "notes/trains/hakutaka.md" }, "…"]),
+    ],
+    asked + 5000,
+  ),
+  toolDone("call-busy-3", "Edited.", asked + 5500),
+  toolDone("call-busy-4", "Wrote 88 bytes.", asked + 5600),
+  toolDone("call-busy-5", "…", asked + 5700),
+  responded(
+    text("Tidied the notes, and the train times are in `notes/trains/hakutaka.md`."),
+    asked + 8000,
+  ),
+  finished("done", asked + 8100),
+];
+
+// Only thought before answering.
+const mused: Array<Unnumbered> = [
+  input(99, "Is three nights too long for Karuizawa in winter?", asked),
+  responded(
+    [
+      thinking(
+        "**Weighing the length**\n\nIn December most walks are open but the lake is quiet. Two nights covers the town, the onsen and Kumoba Pond; a third suits a slower trip.",
+      ),
+      ...text(
+        "Two nights is enough for the town, an onsen and Kumoba Pond. Three suits you if you'd rather go slowly.",
+      ),
+    ],
+    asked + 4000,
+  ),
+  finished("done", asked + 4100),
+];
+
 // Pictures are served from src/workbench/files while `pnpm workbench` runs.
 const file = (hash: string, name: string, mediaType: string, size: number) => ({
   type: "file" as const,
@@ -528,6 +665,22 @@ export const ConversationPageCases = Case.make(ConversationPage, {
   // Before a model is connected: the first card, with the message box closed until then.
   "needs-model": { props, layer: showing([], true, false) },
   conversation: { props, layer: showing(history) },
+  // A turn's steps as one line: changing as each comes in, then what it did.
+  "steps-live": { props, layer: growing([...history, ...planning], history.length + 1) },
+  "steps-running": { props, layer: showing(planningRunning) },
+  "steps-running-open": {
+    props,
+    model: model({ open: [planningSteps] }),
+    layer: showing(planningRunning),
+  },
+  "steps-done": { props, layer: showing(planningDone) },
+  "steps-done-open": {
+    props,
+    model: model({ open: [planningSteps] }),
+    layer: showing(planningDone),
+  },
+  "steps-many": { props, layer: showing([...history, ...busy]) },
+  "steps-thought-only": { props, layer: showing([...history, ...mused]) },
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
