@@ -171,8 +171,8 @@ it.live(
       yield* Effect.promise(async () => {
         await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Write a note.");
         await page.getByRole("button", { name: "Send" }).click();
-        await page.getByRole("button", { name: "Ran echo hi > note.txt" }).waitFor();
         await page.getByText("Done.", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Ran a command" }).waitFor();
       });
       const answered = yield* call(page, "GET", "/threads/main/events").pipe(
         Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),

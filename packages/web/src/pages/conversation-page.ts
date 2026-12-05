@@ -17,7 +17,10 @@ import { File as FilePart } from "@lumkin/api/content.ts";
 import {
   dayOf,
   exchanges,
+  folded,
   project,
+  runningStep,
+  summaryOf,
   withConnected,
   withSent,
   type Item,
@@ -419,21 +422,72 @@ const Said = (h: H, text: string) => {
 const lasted = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 
-/** Lumkin's flame while it waits on the model, and once that's slow, for how long. */
-const Thinking = (
-  h: H,
-  key: string,
-  waited: { readonly key: string; readonly seconds: number } | null,
-) => {
+type Waited = { readonly key: string; readonly seconds: number } | null;
+
+// Counted from when the wait began, so it goes on where it was when the line changes around it.
+const ThinkingWords = (h: H, key: string, waited: Waited) => {
   const seconds = waited?.key === key ? waited.seconds : 0;
 
-  return h.div
+  return h.span
     .key(key)
-    .class("pending")
     .onMount(
       Counting().pipe(Mount.map((seconds) => ConversationPageMessage.Waited({ key, seconds }))),
     )
-    .children(Flame(h), h.span.children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`));
+    .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
+};
+
+/** Lumkin's flame while it waits on the model, and once that's slow, for how long. */
+const Thinking = (h: H, key: string, waited: Waited) =>
+  h.div
+    .key(key)
+    .class("pending")
+    .children(Flame(h), ThinkingWords(h, key, waited));
+
+type Steps = Extract<Item, { kind: "steps" }>;
+
+/**
+ * What Lumkin did for a message, in one line that opens to each step. While the turn runs, the line
+ * is the step going on, beside the flame; once it's done, what it did.
+ */
+const StepsLine = (
+  h: H,
+  item: Steps,
+  clock: Clock,
+  open: ReadonlyArray<string>,
+  waited: Waited,
+) => {
+  const isOpen = open.includes(item.key);
+  const step = item.running ? runningStep(item.steps) : null;
+
+  return h.div
+    .key(item.key)
+    .class("tool", "steps", "opens", isOpen && "open")
+    .children(
+      h.button
+        .class("tool-head")
+        .attrs({ type: "button", "aria-expanded": String(isOpen) })
+        .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
+        .children(
+          item.running && Flame(h),
+          h.span
+            .class("label")
+            .children(
+              !item.running
+                ? summaryOf(item.steps)
+                : step !== null
+                  ? Words(h, step.words, false)
+                  : item.pending !== null
+                    ? ThinkingWords(h, item.pending, waited)
+                    : "Thinking",
+            ),
+          Chevron(h),
+        ),
+      isOpen &&
+        h.div
+          .class("steps-list")
+          .attrs({ role: "group", "aria-label": "Steps" })
+          .children(item.steps.map((step) => Line(h, step, clock, open))),
+    );
 };
 
 const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
@@ -482,12 +536,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
 
       return h.div
         .key(item.key)
-        .class(
-          "tool",
-          (item.state === "asked" || item.state === "running") && "running",
-          opens && "opens",
-          isOpen && "open",
-        )
+        .class("tool", opens && "opens", isOpen && "open")
         .children(
           h.button
             .class("tool-head")
@@ -517,6 +566,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
     // Drawn by the page, which holds what's typed into it, and how long Lumkin has been thinking.
     case "ask":
     case "pending":
+    case "steps":
       return null;
     case "failed":
       return h.p
@@ -880,7 +930,7 @@ export const ConversationPage = Html.component({
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
-    const groups = exchanges(items);
+    const groups = exchanges(folded(items, working));
     const last = groups.at(-1);
     const mine = sent.at(-1)?.key;
     const room =
@@ -977,7 +1027,9 @@ export const ConversationPage = Html.component({
                           })
                         : item.kind === "pending"
                           ? Thinking(h, item.key, waited)
-                          : Line(h, item, clock, open),
+                          : item.kind === "steps"
+                            ? StepsLine(h, item, clock, open, waited)
+                            : Line(h, item, clock, open),
                   ),
                   group === last && modelCard,
                 ),

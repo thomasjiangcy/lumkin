@@ -72,6 +72,13 @@ const thread = {
 
 const tool = HtmlLocator.role("button", { name: "Ran ls" });
 const output = Locator.text("trip.md");
+// A turn's steps, under its line once that's opened.
+const step = (name: string) =>
+  Locator.inside(
+    HtmlLocator.role("group", { name: "Steps" }),
+    HtmlLocator.role("button", { name }),
+  );
+const thinkingLine = HtmlLocator.role("button", { name: "Thinking" });
 
 it.live("greets the owner before anything has been said", () =>
   Effect.gen(function* () {
@@ -92,7 +99,7 @@ it.live("greets the owner before anything has been said", () =>
   }),
 );
 
-it.live("opens a tool's line to show what it gave back, and closes it again", () =>
+it.live("opens a turn's line to its steps, and a step to what it gave back, and closes it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
 
@@ -101,6 +108,11 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
       .loaded("thread", thread)
       .expectMount(FollowLatest({ room: null }))
       .expectMount(Counting())
+      .expect(tool)
+      .toBeAbsent()
+      .click(thinkingLine)
+      .expect(thinkingLine)
+      .toHaveAttributes({ "aria-expanded": "true" })
       .expect(output)
       .toBeAbsent()
       .click(tool)
@@ -114,11 +126,12 @@ it.live("opens a tool's line to show what it gave back, and closes it again", ()
   }),
 );
 
-it.live("opens a tool's line before it's done, to read the line in full", () =>
+it.live("says the running call on the turn's line, and opens a step before it's done", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ConversationPage, props);
     const command = "du -sh ~/Pictures/2026 ~/Pictures/Lightroom | sort -rh";
-    const running = HtmlLocator.role("button", { name: `Running ${command}` });
+    const line = HtmlLocator.role("button", { name: `Running ${command}` });
+    const running = step(`Running ${command}`);
     const started = (id: number, toolCallId: string, name: string) => ({
       type: "tool-started" as const,
       data: { toolCallId, name, arguments: {} },
@@ -155,7 +168,10 @@ it.live("opens a tool's line before it's done, to read the line in full", () =>
         ],
       })
       .expectMount(FollowLatest({ room: null }))
-      .expect(HtmlLocator.role("button", { name: "Checking the time" }))
+      .expect(line)
+      .toHaveCount(1)
+      .click(line)
+      .expect(step("Checking the time"))
       .toBeDisabled()
       .click(running)
       .expect(running)
@@ -201,6 +217,7 @@ it.live(
         })
         .expectMount(FollowLatest({ room: null }))
         .expectMount(Counting())
+        .click(thinkingLine)
         .expect(words)
         .toBeAbsent()
         .expect(HtmlLocator.role("button", { name: "Picking venues" }))
@@ -865,9 +882,8 @@ it.live("puts a line in the ask's place once search is connected from it, and go
       .expectMount(Counting())
       .expect(searchConnected)
       .toHaveCount(1)
-      .expect(
-        HtmlLocator.role("button", { name: "Searched the web for Kyoto concerts this weekend" }),
-      )
+      .click(thinkingLine)
+      .expect(step("Searched the web for Kyoto concerts this weekend"))
       .toHaveCount(1)
       .loaded("thread", answered)
       // The turn is over, so the button sends again.
@@ -888,6 +904,7 @@ it.live("says the search was skipped once the owner says not now", () =>
       .expectMount(FollowLatest({ room: null }))
       .loaded("thread", skipped)
       .expectMount(Counting())
+      .click(thinkingLine)
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
       .toHaveCount(1)
       .expect(searchConnected)
