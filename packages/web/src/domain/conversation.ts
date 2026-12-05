@@ -3,6 +3,7 @@ import { DateTime, Predicate } from "effect";
 import {
   type Ask as AskSchema,
   Capability,
+  connectedAccount,
   declinedResult,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
@@ -20,8 +21,6 @@ export interface ToolWords {
   readonly did: string;
   readonly code?: string;
 }
-
-export type GoogleReason = "gmail" | "calendar" | "another";
 
 /** One thing on the page. Its key stays the same as more events arrive, so nothing shown moves. */
 export type Item =
@@ -58,10 +57,10 @@ export type Item =
       readonly key: string;
       readonly capability: Ask["capability"];
       readonly toolCallIds: ReadonlyArray<string>;
-      // For Google: what the first call wanted it for, whether Lumkin's client is made, and an
-      // account to sign in to again.
-      readonly reason: GoogleReason;
+      // For Google: whether Lumkin's client is made, whether an account is connected already, and
+      // an account to sign in to again.
       readonly clientSaved: boolean;
+      readonly adding: boolean;
       readonly account: string | null;
     }
   // Where an ask was, once the owner connected what it asked for from this page.
@@ -69,7 +68,6 @@ export type Item =
       readonly kind: "connected";
       readonly key: string;
       readonly capability: Ask["capability"];
-      readonly account: string | null;
     }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
@@ -97,32 +95,21 @@ const filesOf = (content: Content) => content.filter((part) => part.type === "fi
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
 
-const serviceName = (server: string) =>
-  server === "gmail" ? "Gmail" : server === "calendar" ? "your calendar" : server;
+const serviceNames = [
+  ["gmail", "Gmail"],
+  ["calendar", "your calendar"],
+] as const;
 
-/** Plain words for a tool on an MCP server, for the Gmail and Calendar tools Lumkin uses most. */
-const mcpWords = (server: string, tool: string, args: unknown): ToolWords => {
-  const given = Predicate.hasProperty(args, "arguments") ? args.arguments : undefined;
-  const arg = (key: string) => (Predicate.hasProperty(given, key) ? asString(given[key]) : "");
+// Which services a script uses, from what it calls, until each call is a line of its own.
+const scriptWords = (code: string): ToolWords => {
+  const used = serviceNames
+    .filter(([service]) => new RegExp(`\\b${service}\\.\\w+\\s*\\(`).test(code))
+    .map(([, name]) => name)
+    .join(" and ");
 
-  switch (`${server}.${tool}`) {
-    case "gmail.search_threads":
-      return { doing: "Searching Gmail for", did: "Searched Gmail for", code: arg("query") };
-    case "gmail.get_thread":
-      return { doing: "Reading an email", did: "Read an email" };
-    case "gmail.create_draft":
-      return { doing: "Drafting an email", did: "Drafted an email" };
-    case "calendar.list_events":
-      return { doing: "Checking your calendar", did: "Checked your calendar" };
-    case "calendar.create_event":
-      return { doing: "Adding to your calendar", did: "Added to your calendar" };
-    default:
-      return {
-        doing: `Using ${serviceName(server)}:`,
-        did: `Used ${serviceName(server)}:`,
-        code: tool,
-      };
-  }
+  return used === ""
+    ? { doing: "Running a script", did: "Ran a script" }
+    : { doing: `Using ${used}`, did: `Used ${used}` };
 };
 
 /** Plain words for each of Lumkin's tools, from what it was asked to do. */
@@ -146,15 +133,10 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Searched the web for",
         code: arg("objective"),
       };
-    case "mcp_tools":
-      return {
-        doing: `Looking at what ${serviceName(arg("server"))} can do`,
-        did: `Looked at what ${serviceName(arg("server"))} can do`,
-      };
-    case "mcp_call":
-      return mcpWords(arg("server"), arg("tool"), args);
-    case "connect_google":
-      return { doing: "Adding a Google account", did: "Added a Google account" };
+    case "connect":
+      return { doing: "Connecting Google", did: "Connected Google" };
+    case "codemode":
+      return scriptWords(arg("code"));
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "read_output":
@@ -200,7 +182,6 @@ export const project = (
 ): Conversation => {
   const items: Array<Item> = [];
   const tools = new Map<string, number>();
-  const calls = new Map<string, { readonly name: string; readonly args: unknown }>();
   let day: number | undefined;
   let working = false;
   let why: Why | null = null;
@@ -263,7 +244,6 @@ export const project = (
           }
           if (part.type === "toolCall") {
             tools.set(part.id, items.length);
-            calls.set(part.id, { name: part.name, args: part.arguments });
             items.push({
               kind: "tool",
               key: `tool-${part.id}`,
@@ -292,7 +272,15 @@ export const project = (
           ) {
             return { ...tool, state: "skipped" };
           }
-          return { ...tool, state: "done", output, failed: event.data.isError };
+          const account = connectedAccount(output);
+
+          return {
+            ...tool,
+            ...(account === null ? {} : { words: { ...tool.words, did: `Connected ${account}` } }),
+            state: "done",
+            output,
+            failed: event.data.isError,
+          };
         });
         break;
       case "turn-finished":
@@ -319,19 +307,13 @@ export const project = (
   }
   if (first !== undefined) {
     const after = Math.max(...asking.map(({ toolCallId }) => tools.get(toolCallId) ?? 0));
-    const call = calls.get(first.toolCallId);
-    const server =
-      call !== undefined && Predicate.hasProperty(call.args, "server")
-        ? asString(call.args.server)
-        : "";
     items.splice(after + 1, 0, {
       kind: "ask",
       key: `ask-${first.toolCallId}`,
       capability: first.capability,
       toolCallIds: asking.map(({ toolCallId }) => toolCallId),
-      reason:
-        call?.name === "connect_google" ? "another" : server === "calendar" ? "calendar" : "gmail",
       clientSaved: first.clientSaved ?? false,
+      adding: first.adding ?? false,
       account: first.account ?? null,
     });
   }
@@ -359,8 +341,6 @@ export interface Connected {
   readonly key: string;
   readonly toolCallId: string;
   readonly capability: Ask["capability"];
-  // The Google account that signed in.
-  readonly account?: string;
 }
 
 /**
@@ -374,17 +354,13 @@ export const withConnected = (
   if (connected === null) {
     return items;
   }
-  const { key, toolCallId, capability, account } = connected;
+  const { key, toolCallId, capability } = connected;
   const without = items.filter((item) => item.key !== key);
   const at = without.findIndex((item) => item.key === `tool-${toolCallId}`);
 
   return at === -1
     ? without
-    : [
-        ...without.slice(0, at),
-        { kind: "connected", key, capability, account: account ?? null },
-        ...without.slice(at),
-      ];
+    : [...without.slice(0, at), { kind: "connected", key, capability }, ...without.slice(at)];
 };
 
 /** A message and what came of it: from the message, or the day line before it, to the next. */

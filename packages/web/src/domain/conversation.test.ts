@@ -2,7 +2,8 @@ import { describe, expect, it } from "@effect/vitest";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { stoppedResult } from "@lumkin/api/events.ts";
-import { project } from "./conversation.ts";
+import { connectedResult } from "@lumkin/api";
+import { project, toolWords } from "./conversation.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server logs it.
@@ -83,6 +84,37 @@ describe("project", () => {
         { kind: "said", key: expect.stringMatching(/^said-/), text: "Just `trip.md`." },
       ],
       working: false,
+    });
+  });
+
+  it("says which services a script used, and which account was connected", () => {
+    expect(
+      toolWords("codemode", { code: 'return await gmail.search_threads({ query: "x" })' }),
+    ).toEqual({ doing: "Using Gmail", did: "Used Gmail" });
+    expect(
+      toolWords("codemode", {
+        code: "await Promise.all([calendar.list_events({}), gmail.get_thread({ id })])",
+      }).did,
+    ).toBe("Used Gmail and your calendar");
+    expect(toolWords("codemode", { code: 'return await docs("gmail")' }).did).toBe("Ran a script");
+
+    const connect = { type: "toolCall" as const, id: "call-1", name: "connect", arguments: {} };
+    const events = [
+      input(1, "Connect my Google."),
+      responded([connect], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: {
+          toolCallId: "call-1",
+          content: text(connectedResult("you@gmail.com")),
+          isError: false,
+        },
+      }),
+    ];
+
+    expect(project(events, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject({
+      words: { doing: "Connecting Google", did: "Connected you@gmail.com" },
+      state: "done",
     });
   });
 
