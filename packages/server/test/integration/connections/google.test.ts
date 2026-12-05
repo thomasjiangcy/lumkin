@@ -10,16 +10,16 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { connectedResult } from "@lumkin/api";
-import { Google, GoogleSignInFailed, layer as google } from "#connections/google.ts";
+import { Google, GoogleSignInFailed } from "#connections/google.ts";
 import { none } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
-import { layer as Mcp } from "#mcp/servers.ts";
-import { Secrets } from "#secrets/local.ts";
+import * as LocalFiles from "#files/local.ts";
+import { McpServers } from "#mcp/servers.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { codemode, servicesIndex } from "#tools/codemode.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
@@ -77,13 +77,13 @@ const whoami = (googleUrl: string) => (request: IncomingMessage) => {
 
 /** Google, with Gmail and Calendar both at `mcpUrl`. */
 const googleAt = (url: string, mcpUrl: string) =>
-  google({
+  Google.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
     token: `${url}/oauth2/token`,
     userinfo: `${url}/oauth2/v2/userinfo`,
     gmail: mcpUrl,
     calendar: mcpUrl,
-  }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(Secrets));
+  }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(LocalSecrets.layer));
 
 /** Signs in as `email` at the sign-in address, the way a person does, and gives what Google sends back. */
 const consent = (address: string, email: string) =>
@@ -122,7 +122,10 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 
     return yield* test.pipe(
       Effect.provide(
-        Mcp.pipe(Layer.provideMerge(googleAt(url, mcp.url)), Layer.provideMerge(NewDatabase)),
+        McpServers.layer.pipe(
+          Layer.provideMerge(googleAt(url, mcp.url)),
+          Layer.provideMerge(NewDatabase),
+        ),
       ),
     );
   }).pipe(Effect.scoped);
@@ -342,14 +345,18 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
               Layer.provide([
                 ConnectedToEmulator(url),
                 // Fresh, or it would be the one the server database builds, with Google itself.
-                Layer.fresh(Mcp).pipe(Layer.provideMerge(googleAt(googleUrl, mcp.url))),
+                Layer.fresh(McpServers.layer).pipe(
+                  Layer.provideMerge(googleAt(googleUrl, mcp.url)),
+                ),
                 none,
                 inProcess,
                 toListeners,
                 toWorkers,
               ]),
               Layer.provideMerge(
-                inNewDataDirectory(Layer.mergeAll(ServerDatabase, Outputs, Files)),
+                inNewDataDirectory(
+                  Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer),
+                ),
               ),
             ),
           ),

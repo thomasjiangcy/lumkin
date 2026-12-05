@@ -21,7 +21,7 @@ import {
 } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
-import { Secrets } from "#secrets/local.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 /**
@@ -80,30 +80,6 @@ interface Pending {
   readonly verifier: string;
   readonly expiresAt: number;
 }
-
-export class ChatGpt extends Context.Service<
-  ChatGpt,
-  {
-    /** Where the owner signs in. */
-    readonly signIn: Effect.Effect<{ readonly url: string }, SecretError>;
-    /** Finishes signing in, from the address the owner's browser ended up on. */
-    readonly finish: (
-      address: Redacted.Redacted<string>,
-    ) => Effect.Effect<void, SignInFailed | SecretError>;
-    /** Whether the owner has signed in, and OpenAI still accepted it when last asked. */
-    readonly signedIn: Effect.Effect<boolean, SecretError>;
-    /** Forgets the sign-in, but not who this host is, so signing in again keeps its client id. */
-    readonly forget: Effect.Effect<void, SecretError>;
-    /**
-     * A token for OpenAI's API, refreshed when it's about to expire. None if the owner hasn't
-     * signed in, or OpenAI no longer accepts the sign-in.
-     */
-    readonly token: Effect.Effect<
-      Option.Option<Redacted.Redacted<string>>,
-      HttpClientError.HttpClientError | SecretError
-    >;
-  }
->()("lumkin/connections/ChatGpt") {}
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
@@ -304,10 +280,34 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
   return ChatGpt.of({ signIn, finish, signedIn, forget, token });
 });
 
-export const layer = (issuerUrl: string) => Layer.effect(ChatGpt, make(issuerUrl));
+export class ChatGpt extends Context.Service<
+  ChatGpt,
+  {
+    /** Where the owner signs in. */
+    readonly signIn: Effect.Effect<{ readonly url: string }, SecretError>;
+    /** Finishes signing in, from the address the owner's browser ended up on. */
+    readonly finish: (
+      address: Redacted.Redacted<string>,
+    ) => Effect.Effect<void, SignInFailed | SecretError>;
+    /** Whether the owner has signed in, and OpenAI still accepted it when last asked. */
+    readonly signedIn: Effect.Effect<boolean, SecretError>;
+    /** Forgets the sign-in, but not who this host is, so signing in again keeps its client id. */
+    readonly forget: Effect.Effect<void, SecretError>;
+    /**
+     * A token for OpenAI's API, refreshed when it's about to expire. None if the owner hasn't
+     * signed in, or OpenAI no longer accepts the sign-in.
+     */
+    readonly token: Effect.Effect<
+      Option.Option<Redacted.Redacted<string>>,
+      HttpClientError.HttpClientError | SecretError
+    >;
+  }
+>()("lumkin/connections/ChatGpt") {
+  static readonly layerAt = (issuerUrl: string) => Layer.effect(ChatGpt, make(issuerUrl));
 
-/** Signed in with OpenAI itself, kept with the other secrets. */
-export const ChatGptSignIn = layer(issuer).pipe(
-  Layer.provide(FetchHttpClient.layer),
-  Layer.provide(Secrets),
-);
+  /** Signed in with OpenAI itself, kept with the other secrets. */
+  static readonly layer = ChatGpt.layerAt(issuer).pipe(
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(LocalSecrets.layer),
+  );
+}

@@ -7,10 +7,10 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { type Environments, localIn, none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
@@ -32,7 +32,9 @@ const Lumkin = (
           toListeners,
           toWorkers,
         ]),
-        Layer.provideMerge(inNewDataDirectory(Layer.mergeAll(ServerDatabase, Outputs, Files))),
+        Layer.provideMerge(
+          inNewDataDirectory(Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer)),
+        ),
       ),
     ),
   );

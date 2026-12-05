@@ -5,9 +5,9 @@ import { ConfigProvider, Effect, Exit, FileSystem, Layer, Ref, Schedule, Stream 
 import { HttpServer } from "effect/http";
 import { HttpClient } from "effect/http";
 
-import { ClaudeCode, ClaudeCodeBundled, layer, type SignInTerminal } from "#claude-code/program.ts";
+import { ClaudeCode, type SignInTerminal } from "#claude-code/program.ts";
 import { newSession } from "#login/sessions.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -22,7 +22,7 @@ const InNewHome = (settings: Record<string, string> = {}) =>
       Effect.flatMap((fs) => fs.makeTempDirectoryScoped()),
     );
 
-    return Layer.fresh(ClaudeCodeBundled).pipe(
+    return Layer.fresh(ClaudeCode.layer).pipe(
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
@@ -36,7 +36,7 @@ const InNewHome = (settings: Record<string, string> = {}) =>
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
-const Missing = layer(Effect.succeed("/nowhere/claude"));
+const Missing = ClaudeCode.layerFrom(Effect.succeed("/nowhere/claude"));
 
 const status = Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.status);
 
@@ -74,7 +74,7 @@ const TestServer = <E>(claudeCode: Layer.Layer<ClaudeCode, E>) =>
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(
           Layer.mergeAll(
-            inNewDataDirectory(Layer.merge(ServerDatabase, Files)),
+            inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
             inProcess,
             toListeners,
             toWorkers,

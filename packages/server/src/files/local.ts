@@ -64,11 +64,11 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
   return FileStore.of({ put, get });
 });
 
-export const layer = (directory: string) => Layer.effect(FileStore, local(directory));
+export const layerAt = (directory: string) => Layer.effect(FileStore, local(directory));
 
 /** In `files` under the data directory. */
-export const Files = Effect.gen(function* () {
+export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return layer(path.join(yield* dataDirectory, "files"));
+  return layerAt(path.join(yield* dataDirectory, "files"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));

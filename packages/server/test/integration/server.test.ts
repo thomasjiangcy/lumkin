@@ -7,17 +7,17 @@ import { HttpClient } from "effect/http";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
-import { AnthropicApiKept } from "#connections/anthropic-api.ts";
-import { ClaudeCodeBundled } from "#claude-code/program.ts";
-import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#claude-code/model.ts";
-import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { GoogleAccounts } from "#connections/google.ts";
-import { OpenAiApiKept } from "#connections/openai-api.ts";
-import { ConnectedModels } from "#model/models.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
+import { ClaudeConversations } from "#claude-code/model.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
+import { Google } from "#connections/google.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { Models } from "#model/models.ts";
 import { Database } from "#database/database.ts";
 import { ServerDatabase, ServerSearch } from "./new-database.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 
 const TemporaryData = Effect.gen(function* () {
@@ -29,24 +29,24 @@ const TemporaryData = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
-const DefaultModel = ConnectedModels.pipe(
-  Layer.provide(ClaudeConversations()),
+const DefaultModel = Models.layer.pipe(
+  Layer.provide(ClaudeConversations.layer()),
   Layer.provideMerge(
     Layer.mergeAll(
-      ChatGptSignIn,
-      OpenAiApiKept,
-      AnthropicApiKept,
-      ClaudePlanKept,
+      ChatGpt.layer,
+      OpenAiApi.layer,
+      AnthropicApi.layer,
+      ClaudePlan.layer,
       ServerSearch,
-      GoogleAccounts,
-      ClaudeCodeBundled,
+      Google.layer,
+      ClaudeCode.layer,
     ),
   ),
 );
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provide([ServerDatabase, Files, inProcess, toListeners, toWorkers]),
+  Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
   Layer.provide(TemporaryData),
 );
 
@@ -76,7 +76,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
       Effect.provide(
         Server.pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
-          Layer.provide([DefaultModel, Files, inProcess, toListeners, toWorkers]),
+          Layer.provide([DefaultModel, LocalFiles.layer, inProcess, toListeners, toWorkers]),
           Layer.provide(TemporaryData),
         ),
       ),

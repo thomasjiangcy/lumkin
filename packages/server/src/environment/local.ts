@@ -121,4 +121,4 @@ export const local = Effect.fn("environment.local")(function* (directory: string
   return Environment.of({ cwd, readFile, writeFile, exec });
 });
 
-export const layer = (directory: string) => Layer.effect(Environment, local(directory));
+export const layerAt = (directory: string) => Layer.effect(Environment, local(directory));

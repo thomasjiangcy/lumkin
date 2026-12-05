@@ -5,22 +5,22 @@ import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
-import { AnthropicApi, layer as anthropicApi } from "#connections/anthropic-api.ts";
-import { ChatGpt, layer } from "#connections/chatgpt.ts";
-import { ClaudeCodeBundled } from "#claude-code/program.ts";
-import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#claude-code/model.ts";
-import { OpenAiApi, layer as openAiApi } from "#connections/openai-api.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
+import { ClaudeConversations } from "#claude-code/model.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
-import { layer as models } from "#model/models.ts";
-import { Secrets } from "#secrets/local.ts";
+import * as LocalFiles from "#files/local.ts";
+import { Models } from "#model/models.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { Server } from "#server.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
-import { GoogleAccounts } from "#connections/google.ts";
-import { layer as Mcp } from "#mcp/servers.ts";
+import { Google } from "#connections/google.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
@@ -38,21 +38,21 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
         Layer.provideMerge(
           Layer.mergeAll(
             inNewDataDirectory(
-              models(`${modelUrl}/v1`).pipe(
-                Layer.provide(ClaudeConversations()),
+              Models.layerAt(`${modelUrl}/v1`).pipe(
+                Layer.provide(ClaudeConversations.layer()),
                 Layer.provideMerge(
                   Layer.mergeAll(
-                    layer(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
-                    openAiApi,
-                    anthropicApi,
-                    ClaudePlanKept,
+                    ChatGpt.layerAt(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
+                    OpenAiApi.layerNoDeps,
+                    AnthropicApi.layerNoDeps,
+                    ClaudePlan.layer,
                     ServerSearch,
-                    Mcp.pipe(Layer.provideMerge(GoogleAccounts)),
-                    ClaudeCodeBundled,
+                    McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+                    ClaudeCode.layer,
                   ),
                 ),
-                Layer.provide(Secrets),
-                Layer.provideMerge(Layer.mergeAll(Database, Outputs, Files)),
+                Layer.provide(LocalSecrets.layer),
+                Layer.provideMerge(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
               ),
             ),
             none,

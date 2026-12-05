@@ -21,7 +21,7 @@ import {
 } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
-import { Secrets } from "#secrets/local.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 /** Where Google's sign-in and its MCP servers are. Tests give their own. */
@@ -89,42 +89,6 @@ interface Pending {
   readonly returnAddress: string;
   readonly expiresAt: number;
 }
-
-/**
- * Google accounts, signed in through a client the owner made in their own Google Cloud, since
- * Google lets no app register by itself. One client serves every account.
- */
-export class Google extends Context.Service<
-  Google,
-  {
-    readonly urls: GoogleUrls;
-    readonly saveClient: (client: {
-      readonly clientId: string;
-      readonly secret: Redacted.Redacted<string>;
-    }) => Effect.Effect<void, SecretError>;
-    readonly clientSaved: Effect.Effect<boolean, SecretError>;
-    /** The accounts signed in, by email address. */
-    readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
-    /** Where the owner signs in, which sends them back to `returnAddress`. */
-    readonly signIn: (
-      returnAddress: string,
-    ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
-    /** Finishes signing in, from what Google sent back. Returns the account. */
-    readonly finish: (
-      callback: URLSearchParams,
-    ) => Effect.Effect<string, GoogleSignInFailed | SecretError>;
-    /**
-     * A token for the account, refreshed when it's about to expire. None if it isn't signed in,
-     * or Google no longer accepts the sign-in.
-     */
-    readonly token: (
-      account: string,
-    ) => Effect.Effect<
-      Option.Option<Redacted.Redacted<string>>,
-      HttpClientError.HttpClientError | SecretError
-    >;
-  }
->()("lumkin/connections/Google") {}
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
@@ -328,10 +292,46 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
   });
 });
 
-export const layer = (urls: GoogleUrls) => Layer.effect(Google, make(urls));
+/**
+ * Google accounts, signed in through a client the owner made in their own Google Cloud, since
+ * Google lets no app register by itself. One client serves every account.
+ */
+export class Google extends Context.Service<
+  Google,
+  {
+    readonly urls: GoogleUrls;
+    readonly saveClient: (client: {
+      readonly clientId: string;
+      readonly secret: Redacted.Redacted<string>;
+    }) => Effect.Effect<void, SecretError>;
+    readonly clientSaved: Effect.Effect<boolean, SecretError>;
+    /** The accounts signed in, by email address. */
+    readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
+    /** Where the owner signs in, which sends them back to `returnAddress`. */
+    readonly signIn: (
+      returnAddress: string,
+    ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
+    /** Finishes signing in, from what Google sent back. Returns the account. */
+    readonly finish: (
+      callback: URLSearchParams,
+    ) => Effect.Effect<string, GoogleSignInFailed | SecretError>;
+    /**
+     * A token for the account, refreshed when it's about to expire. None if it isn't signed in,
+     * or Google no longer accepts the sign-in.
+     */
+    readonly token: (
+      account: string,
+    ) => Effect.Effect<
+      Option.Option<Redacted.Redacted<string>>,
+      HttpClientError.HttpClientError | SecretError
+    >;
+  }
+>()("lumkin/connections/Google") {
+  static readonly layerAt = (urls: GoogleUrls) => Layer.effect(Google, make(urls));
 
-/** Google itself, with the accounts kept with the other secrets. */
-export const GoogleAccounts = layer(googleUrls).pipe(
-  Layer.provide(FetchHttpClient.layer),
-  Layer.provide(Secrets),
-);
+  /** Google itself, with the accounts kept with the other secrets. */
+  static readonly layer = Google.layerAt(googleUrls).pipe(
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(LocalSecrets.layer),
+  );
+}

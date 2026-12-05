@@ -22,7 +22,7 @@ import { threadChanged } from "#thread/events.ts";
 import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
-import { inMemory as Challenges } from "#login/challenges.ts";
+import { Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { endSession, isSession, sessionCookieOptions } from "#login/sessions.ts";
@@ -539,5 +539,5 @@ const EndUpdates = Layer.effectDiscard(
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes)),
-  Layer.provide(Challenges),
+  Layer.provide(Challenges.layerMemory),
 );

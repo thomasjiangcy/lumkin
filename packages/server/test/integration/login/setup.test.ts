@@ -9,7 +9,7 @@ import { TestClock } from "effect/testing";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
@@ -21,7 +21,7 @@ const TestServer = FromLumkinPages.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, Files)),
+          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
           inProcess,
           toListeners,
           toWorkers,

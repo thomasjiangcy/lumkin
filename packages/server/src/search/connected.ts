@@ -7,7 +7,7 @@ import { parallel } from "./parallel.ts";
 import { NoKey, Search } from "./search.ts";
 
 /** Searching with whichever provider is connected. `parallelUrl` is where Parallel's API is, given for tests. */
-export const layer = (parallelUrl = "https://api.parallel.ai") =>
+export const layerAt = (parallelUrl = "https://api.parallel.ai") =>
   Layer.effect(
     Search,
     Effect.gen(function* () {
@@ -39,4 +39,4 @@ export const layer = (parallelUrl = "https://api.parallel.ai") =>
   ).pipe(Layer.provide(FetchHttpClient.layer));
 
 /** Searching with Parallel's API itself. */
-export const ConnectedSearch = layer();
+export const layer = layerAt();

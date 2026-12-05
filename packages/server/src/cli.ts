@@ -7,23 +7,23 @@ import { Command } from "effect/cli";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
-import { AnthropicApiKept } from "#connections/anthropic-api.ts";
-import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { GoogleAccounts } from "#connections/google.ts";
-import { ClaudeCodeHere } from "#claude-code/program.ts";
-import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#claude-code/model.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
+import { Google } from "#connections/google.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
+import { ClaudeConversations } from "#claude-code/model.ts";
 import { Database } from "#database/database.ts";
 import { EnvironmentsFromConfig } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { linkLasts, newPasskeyLink } from "#login/links.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { OpenAiApiKept } from "#connections/openai-api.ts";
-import { ParallelKept } from "#connections/parallel.ts";
-import { ConnectedModels } from "#model/models.ts";
-import { ConnectedSearch } from "#search/connected.ts";
-import { layer as Mcp } from "#mcp/servers.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { Parallel } from "#connections/parallel.ts";
+import { Models } from "#model/models.ts";
+import * as ConnectedSearch from "#search/connected.ts";
+import { McpServers } from "#mcp/servers.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
 import { toListeners } from "./updates.ts";
@@ -40,11 +40,11 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchQueue).pipe(
   // One Wakeup, one Updates and one Stops, shared by the server and the workers.
   Layer.provide([
-    ConnectedModels,
-    ConnectedSearch,
-    Mcp,
-    Outputs,
-    Files,
+    Models.layer,
+    ConnectedSearch.layer,
+    McpServers.layer,
+    LocalOutputs.layer,
+    LocalFiles.layer,
     EnvironmentsFromConfig,
     inProcess,
     toListeners,
@@ -52,15 +52,15 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
   ]),
   // One of each for the server, where the owner connects them, and the model, which uses them.
   // The Claude Code conversations outlive each step, like the sign-ins.
-  Layer.provide(ClaudeConversations()),
+  Layer.provide(ClaudeConversations.layer()),
   Layer.provide([
-    ChatGptSignIn,
-    GoogleAccounts,
-    OpenAiApiKept,
-    AnthropicApiKept,
-    ClaudePlanKept,
-    ParallelKept,
-    ClaudeCodeHere,
+    ChatGpt.layer,
+    Google.layer,
+    OpenAiApi.layer,
+    AnthropicApi.layer,
+    ClaudePlan.layer,
+    Parallel.layer,
+    ClaudeCode.layerHere,
   ]),
   Layer.provide(Database),
   Layer.provide(Telemetry),

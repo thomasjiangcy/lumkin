@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
 
 import { Environment, readAll, run } from "#environment/environment.ts";
-import { layer } from "#environment/local.ts";
+import * as LocalEnvironment from "#environment/local.ts";
 import { decode, environmentSuite } from "./suite.ts";
 
 const timeout = Duration.minutes(1);
@@ -11,7 +11,7 @@ const timeout = Duration.minutes(1);
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
 
-  return layer(yield* fs.makeTempDirectoryScoped());
+  return LocalEnvironment.layerAt(yield* fs.makeTempDirectoryScoped());
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
 environmentSuite("local", Local);

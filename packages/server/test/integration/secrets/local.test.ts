@@ -4,19 +4,19 @@ import { Effect, FileSystem, Layer, Option, Path, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { dataDirectory } from "#database/database.ts";
-import { layer, Secrets } from "#secrets/local.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
 import { NewDatabase } from "../new-database.ts";
 import { secretStoreSuite } from "./suite.ts";
 
-secretStoreSuite("local secrets", Secrets.pipe(Layer.provideMerge(NewDatabase)));
+secretStoreSuite("local secrets", LocalSecrets.layer.pipe(Layer.provideMerge(NewDatabase)));
 
 /** A store on the same database as the others, with the key in `name` under the data directory. */
 const withKey = (name: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
 
-    return layer(path.join(yield* dataDirectory, name));
+    return LocalSecrets.layerAt(path.join(yield* dataDirectory, name));
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
 const getWith = <E, R>(store: Layer.Layer<SecretStore, E, R>, name: string) =>
@@ -46,7 +46,7 @@ it.live("makes a key only its user can read, and keeps no value in the clear", (
     expect(stored.includes("sk-plain-value")).toBe(false);
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(Secrets.pipe(Layer.provideMerge(NewDatabase)), NodeServices.layer),
+      Layer.mergeAll(LocalSecrets.layer.pipe(Layer.provideMerge(NewDatabase)), NodeServices.layer),
     ),
   ),
 );
@@ -76,5 +76,5 @@ it.live("can't read a value moved to another name", () =>
     const error = yield* Effect.flip(store.get("search-key"));
 
     expect(error.message).toContain("can't be read with this key");
-  }).pipe(Effect.provide(Secrets.pipe(Layer.provideMerge(NewDatabase)))),
+  }).pipe(Effect.provide(LocalSecrets.layer.pipe(Layer.provideMerge(NewDatabase)))),
 );

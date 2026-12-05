@@ -45,11 +45,11 @@ export const local = Effect.fn("outputs.local")(function* (directory: string) {
   return OutputStore.of({ write, read });
 });
 
-export const layer = (directory: string) => Layer.effect(OutputStore, local(directory));
+export const layerAt = (directory: string) => Layer.effect(OutputStore, local(directory));
 
 /** In `outputs` under the data directory. */
-export const Outputs = Effect.gen(function* () {
+export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return layer(path.join(yield* dataDirectory, "outputs"));
+  return layerAt(path.join(yield* dataDirectory, "outputs"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));

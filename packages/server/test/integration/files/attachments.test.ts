@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { FileStore } from "#files/store.ts";
-import { layer } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { localIn, none } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
@@ -11,7 +11,7 @@ import type { Event } from "#thread/events.ts";
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
 
-  return layer(yield* fs.makeTempDirectoryScoped());
+  return LocalFiles.layerAt(yield* fs.makeTempDirectoryScoped());
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
 const put = (bytes: Uint8Array) =>

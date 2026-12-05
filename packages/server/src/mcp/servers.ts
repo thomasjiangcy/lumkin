@@ -22,21 +22,6 @@ export type Server = {
 
 export class McpFailed extends Data.TaggedError("McpFailed")<{ readonly message: string }> {}
 
-/** The remote MCP servers the owner connected, and their tools. */
-export class McpServers extends Context.Service<
-  McpServers,
-  {
-    readonly list: Effect.Effect<ReadonlyArray<Server>>;
-    readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
-    readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
-    readonly call: (
-      server: Server,
-      tool: string,
-      args: Record<string, unknown>,
-    ) => Effect.Effect<CallToolResult, McpFailed>;
-  }
->()("lumkin/McpServers") {}
-
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const make = Effect.gen(function* () {
@@ -194,4 +179,19 @@ export const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(McpServers, make);
+/** The remote MCP servers the owner connected, and their tools. */
+export class McpServers extends Context.Service<
+  McpServers,
+  {
+    readonly list: Effect.Effect<ReadonlyArray<Server>>;
+    readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
+    readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
+    readonly call: (
+      server: Server,
+      tool: string,
+      args: Record<string, unknown>,
+    ) => Effect.Effect<CallToolResult, McpFailed>;
+  }
+>()("lumkin/McpServers") {
+  static readonly layer = Layer.effect(McpServers, make);
+}

@@ -122,11 +122,11 @@ export const local = Effect.fn("secrets.local")(function* (keyFile: string) {
   return SecretStore.of({ get, set, remove, names });
 });
 
-export const layer = (keyFile: string) => Layer.effect(SecretStore, local(keyFile));
+export const layerAt = (keyFile: string) => Layer.effect(SecretStore, local(keyFile));
 
 /** With the key in `secret.key` under the data directory, beside the database rather than in it. */
-export const Secrets = Effect.gen(function* () {
+export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return layer(path.join(yield* dataDirectory, "secret.key"));
+  return layerAt(path.join(yield* dataDirectory, "secret.key"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));

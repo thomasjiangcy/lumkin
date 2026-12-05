@@ -2,17 +2,17 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import type { SqlClient } from "effect/sql";
 
-import { AnthropicApiKept } from "#connections/anthropic-api.ts";
-import { ClaudeCodeBundled } from "#claude-code/program.ts";
-import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { layer as ClaudeConversations } from "#claude-code/model.ts";
-import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { GoogleAccounts } from "#connections/google.ts";
-import { OpenAiApiKept } from "#connections/openai-api.ts";
-import { ParallelKept } from "#connections/parallel.ts";
-import { layer as Mcp } from "#mcp/servers.ts";
-import { ConnectedModels } from "#model/models.ts";
-import { layer as search } from "#search/connected.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
+import { ClaudeConversations } from "#claude-code/model.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
+import { Google } from "#connections/google.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { Parallel } from "#connections/parallel.ts";
+import { McpServers } from "#mcp/servers.ts";
+import { Models } from "#model/models.ts";
+import * as ConnectedSearch from "#search/connected.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
 
@@ -53,21 +53,21 @@ export const NewDatabase = inNewDataDirectory(Database);
  * is connected until a test connects it.
  */
 export const searchAt = (parallelUrl?: string) =>
-  search(parallelUrl).pipe(Layer.provideMerge(ParallelKept));
+  ConnectedSearch.layerAt(parallelUrl).pipe(Layer.provideMerge(Parallel.layer));
 
 export const ServerSearch = searchAt();
 
-export const ServerDatabase = ConnectedModels.pipe(
-  Layer.provide(ClaudeConversations()),
+export const ServerDatabase = Models.layer.pipe(
+  Layer.provide(ClaudeConversations.layer()),
   Layer.provideMerge(
     Layer.mergeAll(
-      ChatGptSignIn,
-      OpenAiApiKept,
-      AnthropicApiKept,
-      ClaudePlanKept,
+      ChatGpt.layer,
+      OpenAiApi.layer,
+      AnthropicApi.layer,
+      ClaudePlan.layer,
       ServerSearch,
-      Mcp.pipe(Layer.provideMerge(GoogleAccounts)),
-      ClaudeCodeBundled,
+      McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+      ClaudeCode.layer,
     ),
   ),
   Layer.provideMerge(Database),

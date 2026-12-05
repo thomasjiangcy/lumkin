@@ -9,7 +9,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { FileStore } from "#files/store.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { MaxUploadBytes } from "#files/uploads.ts";
 import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
@@ -21,7 +21,7 @@ const TestServer = SignedInAsOwner.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, Files)),
+          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
           inProcess,
           toListeners,
           toWorkers,

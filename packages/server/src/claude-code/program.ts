@@ -52,25 +52,6 @@ export interface SignInTerminal {
   readonly resize: (columns: number, rows: number) => Effect.Effect<void>;
 }
 
-/** The Claude Code on this machine, which keeps its own sign-in. */
-export class ClaudeCode extends Context.Service<
-  ClaudeCode,
-  {
-    readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
-    /** All Claude Code is given of Lumkin's environment. */
-    readonly env: Readonly<Record<string, string>>;
-    /** Whether it's signed in, once it's here. A release downloads it the first time it's asked. */
-    readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
-    /** Downloads it again, after its download failed. */
-    readonly retryDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
-    /** Runs `claude auth login` until the scope closes, in place of one already running. */
-    readonly signIn: (size: {
-      readonly columns: number;
-      readonly rows: number;
-    }) => Effect.Effect<SignInTerminal, ClaudeCodeUnavailable, Scope.Scope>;
-  }
->()("lumkin/connections/ClaudeCode") {}
-
 const unavailable = (message: string) => new ClaudeCodeUnavailable({ message });
 
 /** The copy the Agent SDK installs for this platform. Only there when run from source. */
@@ -233,26 +214,45 @@ export const make = Effect.fn("claudeCode.make")(function* (
   return ClaudeCode.of({ executable, env, status, retryDownload, signIn });
 });
 
-export const layer = (executable: Effect.Effect<string, ClaudeCodeUnavailable>) =>
-  Layer.effect(ClaudeCode, make(executable)).pipe(Layer.provide(NodeServices.layer));
+/** The Claude Code on this machine, which keeps its own sign-in. */
+export class ClaudeCode extends Context.Service<
+  ClaudeCode,
+  {
+    readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
+    /** All Claude Code is given of Lumkin's environment. */
+    readonly env: Readonly<Record<string, string>>;
+    /** Whether it's signed in, once it's here. A release downloads it the first time it's asked. */
+    readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
+    /** Downloads it again, after its download failed. */
+    readonly retryDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
+    /** Runs `claude auth login` until the scope closes, in place of one already running. */
+    readonly signIn: (size: {
+      readonly columns: number;
+      readonly rows: number;
+    }) => Effect.Effect<SignInTerminal, ClaudeCodeUnavailable, Scope.Scope>;
+  }
+>()("lumkin/connections/ClaudeCode") {
+  static readonly layerFrom = (executable: Effect.Effect<string, ClaudeCodeUnavailable>) =>
+    Layer.effect(ClaudeCode, make(executable)).pipe(Layer.provide(NodeServices.layer));
 
-export const ClaudeCodeBundled = layer(bundled);
+  static readonly layer = ClaudeCode.layerFrom(bundled);
 
-/** Claude Code for `release`, downloaded from `from` the first time it's wanted. */
-export const downloaded = (release: Release, from?: string) =>
-  Layer.effect(
-    ClaudeCode,
-    Effect.gen(function* () {
-      const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
-      const executable = Effect.flatMap(download.state, (state) =>
-        state._tag === "Ready"
-          ? Effect.succeed(state.path)
-          : Effect.fail(unavailable("Claude Code isn't downloaded yet")),
-      );
-      return yield* make(executable, download);
-    }),
-  ).pipe(Layer.provide(NodeServices.layer));
+  /** Claude Code for `release`, downloaded from `from` the first time it's wanted. */
+  static readonly layerDownloaded = (release: Release, from?: string) =>
+    Layer.effect(
+      ClaudeCode,
+      Effect.gen(function* () {
+        const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
+        const executable = Effect.flatMap(download.state, (state) =>
+          state._tag === "Ready"
+            ? Effect.succeed(state.path)
+            : Effect.fail(unavailable("Claude Code isn't downloaded yet")),
+        );
+        return yield* make(executable, download);
+      }),
+    ).pipe(Layer.provide(NodeServices.layer));
 
-/** The SDK's copy, run from source. A release downloads the one the SDK was made for. */
-export const ClaudeCodeHere =
-  sea.isSea() && release !== undefined ? downloaded(release) : ClaudeCodeBundled;
+  /** The SDK's copy, run from source. A release downloads the one the SDK was made for. */
+  static readonly layerHere =
+    sea.isSea() && release !== undefined ? ClaudeCode.layerDownloaded(release) : ClaudeCode.layer;
+}
