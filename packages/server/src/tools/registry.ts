@@ -1,8 +1,10 @@
 import { Context, Effect, Option } from "effect";
 
 import { Environment } from "#environment/environment.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
+import { codemode } from "./codemode.ts";
 import { currentTime } from "./current-time.ts";
 import { editFile } from "./edit-file.ts";
 import { grepOutput } from "./grep-output.ts";
@@ -41,15 +43,17 @@ const withService = <Parameters extends Arguments, R, Identifier, Shape>(
 });
 
 /**
- * Every tool, with web searches made with `search`. Those that act on files or run commands come
- * only with an environment, and act in it.
+ * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
+ * Those that act on files or run commands come only with an environment, and act in it.
  */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
+  mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),
+  withService(codemode, McpServers, mcp),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [

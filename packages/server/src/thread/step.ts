@@ -1,4 +1,4 @@
-import { Cause, Clock, DateTime, Duration, Effect, Result, Schema } from "effect";
+import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
@@ -13,9 +13,14 @@ import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 
 // A placeholder until there is more to say.
-const instructions = `# About you
+export const instructions = `# About you
 
 You are Lumkin, a personal assistant for one person. Keep replies short and plain.`;
+
+/** What the model is told before the conversation, with whatever is connected now. */
+export const Instructions = Context.Reference<string>("lumkin/Instructions", {
+  defaultValue: () => instructions,
+});
 
 const callsInARow = 3;
 // Beyond this, waiting would hold up everything else in the thread, new inputs included.
@@ -183,7 +188,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   }
 
   const request: Request = {
-    instructions,
+    instructions: yield* Instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
   };

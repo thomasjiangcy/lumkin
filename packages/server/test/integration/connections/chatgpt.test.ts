@@ -19,6 +19,7 @@ import { Secrets } from "#secrets/local.ts";
 import { Server } from "#server.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
+import { layer as Mcp } from "#mcp/servers.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
@@ -45,6 +46,7 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
                     anthropicApi,
                     ClaudePlanKept,
                     ServerSearch,
+                    Mcp,
                     ClaudeCodeBundled,
                   ),
                 ),

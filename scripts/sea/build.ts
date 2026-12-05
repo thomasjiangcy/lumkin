@@ -84,6 +84,19 @@ await build({
   logLevel: "warning",
 });
 
+// Scripts run on worker threads, which the server starts from this asset.
+const worker = join(dist, "codemode-worker.cjs");
+await build({
+  entryPoints: [join(root, "packages/server/src/codemode/worker.ts")],
+  bundle: true,
+  platform: "node",
+  target: `node${process.versions.node}`,
+  format: "cjs",
+  outfile: worker,
+  logLevel: "warning",
+});
+assets["codemode-worker.cjs"] = worker;
+
 writeFileSync(
   config,
   JSON.stringify({
@@ -104,4 +117,5 @@ if (process.platform === "darwin") {
 }
 
 rmSync(bundle);
+rmSync(worker);
 rmSync(config);

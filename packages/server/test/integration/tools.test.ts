@@ -5,6 +5,7 @@ import { TestClock } from "effect/testing";
 
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import { layer as localEnvironment } from "#environment/local.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { layer as localOutputs } from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
@@ -283,15 +284,17 @@ it.live("finds text that differs only in trailing spaces or typographic quotes a
 it.live("offers the tools that act in an environment only when there is one", () =>
   Effect.gen(function* () {
     const search = yield* Search;
-    expect(toolsFor(search, Option.none()).map(({ name }) => name)).toEqual([
+    const mcp = yield* McpServers;
+    expect(toolsFor(search, mcp, Option.none()).map(({ name }) => name)).toEqual([
       "current_time",
       "read_output",
       "grep_output",
       "web_fetch",
       "web_search",
+      "codemode",
     ]);
 
-    const tools = toolsFor(search, Option.some(yield* Environment));
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment));
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -300,6 +303,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "grep_output",
       "web_fetch",
       "web_search",
+      "codemode",
       "read_file",
       "write_file",
       "edit_file",

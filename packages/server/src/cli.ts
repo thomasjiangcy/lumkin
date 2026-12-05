@@ -21,6 +21,7 @@ import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ParallelKept } from "#connections/parallel.ts";
 import { ConnectedModels } from "#model/models.ts";
 import { ConnectedSearch } from "#search/connected.ts";
+import { layer as Mcp } from "#mcp/servers.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
@@ -40,6 +41,7 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
   Layer.provide([
     ConnectedModels,
     ConnectedSearch,
+    Mcp,
     Outputs,
     Files,
     EnvironmentsFromConfig,
