@@ -16,25 +16,25 @@ import {
 import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { AnthropicApiKept } from "#connections/anthropic-api.ts";
-import { ChatGptSignIn } from "#connections/chatgpt.ts";
-import { ClaudeCodeBundled } from "#claude-code/program.ts";
-import { ClaudePlanKept } from "#connections/claude-plan.ts";
-import { OpenAiApiKept } from "#connections/openai-api.ts";
+import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ChatGpt } from "#connections/chatgpt.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
+import { ClaudePlan } from "#connections/claude-plan.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
-import { ConnectedModels } from "#model/models.ts";
+import * as LocalFiles from "#files/local.ts";
+import { Models } from "#model/models.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
-import { GoogleAccounts } from "#connections/google.ts";
-import { layer as Mcp } from "#mcp/servers.ts";
+import { Google } from "#connections/google.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { claudePlan, CurrentThread, layer as conversations } from "#claude-code/model.ts";
+import { ClaudeConversations, claudePlan, CurrentThread } from "#claude-code/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
@@ -52,8 +52,8 @@ const ClaudeCodeAt = (
   // A made-up API key, unless the test is of a plan's sign-in.
   auth: Record<string, string> = { ANTHROPIC_API_KEY: "test" },
 ) =>
-  conversations({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
-    Layer.provide(Layer.fresh(ClaudeCodeBundled)),
+  ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
+    Layer.provide(Layer.fresh(ClaudeCode.layer)),
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
@@ -261,23 +261,23 @@ const LumkinOnClaude = (
         Layer.provideMerge(
           inNewDataDirectory(
             Layer.mergeAll(
-              ConnectedModels.pipe(
-                Layer.provide(conversations({ ...auth, ANTHROPIC_BASE_URL: url })),
+              Models.layer.pipe(
+                Layer.provide(ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url })),
                 Layer.provideMerge(
                   Layer.mergeAll(
-                    ChatGptSignIn,
-                    OpenAiApiKept,
-                    AnthropicApiKept,
-                    ClaudePlanKept,
+                    ChatGpt.layer,
+                    OpenAiApi.layer,
+                    AnthropicApi.layer,
+                    ClaudePlan.layer,
                     ServerSearch,
-                    Mcp.pipe(Layer.provideMerge(GoogleAccounts)),
-                    Layer.fresh(ClaudeCodeBundled),
+                    McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+                    Layer.fresh(ClaudeCode.layer),
                   ),
                 ),
                 Layer.provideMerge(Database),
               ),
-              Outputs,
-              Files,
+              LocalOutputs.layer,
+              LocalFiles.layer,
             ),
           ),
         ),

@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 import type { OpenAiConnection } from "@lumkin/api";
 import { defaultModel } from "#model/model.ts";
-import { Secrets } from "#secrets/local.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 const secretName = "openai";
@@ -27,19 +27,6 @@ export interface Connection {
   readonly model: string;
   readonly contextWindow: number | undefined;
 }
-
-/** OpenAI's API, or anything that answers the same way, connected with an address and a key. */
-export class OpenAiApi extends Context.Service<
-  OpenAiApi,
-  {
-    /** Replaces what was connected before. */
-    readonly connect: (
-      connection: typeof OpenAiConnection.Type,
-    ) => Effect.Effect<void, SecretError>;
-    readonly connection: Effect.Effect<Option.Option<Connection>, SecretError>;
-    readonly forget: Effect.Effect<void, SecretError>;
-  }
->()("lumkin/connections/OpenAiApi") {}
 
 export const make = Effect.gen(function* () {
   const secrets = yield* SecretStore;
@@ -79,7 +66,20 @@ export const make = Effect.gen(function* () {
   return OpenAiApi.of({ connect, connection, forget: secrets.remove(secretName) });
 });
 
-export const layer = Layer.effect(OpenAiApi, make);
+/** OpenAI's API, or anything that answers the same way, connected with an address and a key. */
+export class OpenAiApi extends Context.Service<
+  OpenAiApi,
+  {
+    /** Replaces what was connected before. */
+    readonly connect: (
+      connection: typeof OpenAiConnection.Type,
+    ) => Effect.Effect<void, SecretError>;
+    readonly connection: Effect.Effect<Option.Option<Connection>, SecretError>;
+    readonly forget: Effect.Effect<void, SecretError>;
+  }
+>()("lumkin/connections/OpenAiApi") {
+  static readonly layerNoDeps = Layer.effect(OpenAiApi, make);
 
-/** Kept with the other secrets. */
-export const OpenAiApiKept = layer.pipe(Layer.provide(Secrets));
+  /** Kept with the other secrets. */
+  static readonly layer = OpenAiApi.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
+}

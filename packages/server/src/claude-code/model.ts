@@ -375,7 +375,10 @@ export class ClaudeConversations extends Context.Service<
     /** How many tokens a prompt to `model` can have, once Claude Code has said. */
     readonly contextWindow: (model: string) => number | undefined;
   }
->()("lumkin/model/ClaudeConversations") {}
+>()("lumkin/model/ClaudeConversations") {
+  static readonly layer = (extraEnv?: Readonly<Record<string, string>>) =>
+    Layer.effect(ClaudeConversations, make(extraEnv));
+}
 
 /** `extraEnv` is added to what Claude Code is given, such as an emulator's address in tests. */
 export const make = Effect.fn("claudeConversations.make")(function* (
@@ -853,9 +856,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 
   return ClaudeConversations.of({ reply, contextWindow: (model) => windows.get(model) });
 });
-
-export const layer = (extraEnv?: Readonly<Record<string, string>>) =>
-  Layer.effect(ClaudeConversations, make(extraEnv));
 
 /** The owner's Claude plan, through the Claude Code on this machine, for the thread being worked on. */
 export const claudePlan = (options: { readonly model: string }) =>

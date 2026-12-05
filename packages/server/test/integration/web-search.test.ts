@@ -12,12 +12,12 @@ import { declinedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { Search } from "#search/search.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
-import { Outputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { NotConnected } from "#tools/tool.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { toListeners } from "#updates.ts";
@@ -180,7 +180,9 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
                 toWorkers,
               ]),
               Layer.provideMerge(
-                inNewDataDirectory(Layer.mergeAll(ServerDatabase, Outputs, Files)),
+                inNewDataDirectory(
+                  Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer),
+                ),
               ),
             ),
           ),

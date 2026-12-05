@@ -8,7 +8,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { runIteration } from "#thread/worker.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
 import { none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
@@ -19,7 +19,7 @@ const NotSignedIn = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(
     Layer.mergeAll(
-      inNewDataDirectory(Layer.merge(ServerDatabase, Files)),
+      inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
       none,
       inProcess,
       toListeners,

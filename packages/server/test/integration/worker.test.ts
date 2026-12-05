@@ -13,10 +13,10 @@ import { toWorkers } from "#thread/stops.ts";
 import { looks, runIteration, work } from "#thread/worker.ts";
 import { none } from "#environment/environments.ts";
 import { Database } from "#database/database.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
-const NewData = inNewDataDirectory(Layer.merge(Database, Files));
+const NewData = inNewDataDirectory(Layer.merge(Database, LocalFiles.layer));
 
 const responded = {
   type: "model-responded",

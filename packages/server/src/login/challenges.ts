@@ -17,37 +17,37 @@ export class Challenges extends Context.Service<
     /** Whether `challenge` was kept and hasn't expired. Each one can be taken once. */
     readonly take: (challenge: string) => Effect.Effect<boolean>;
   }
->()("lumkin/login/Challenges") {}
+>()("lumkin/login/Challenges") {
+  static readonly layerMemory = Layer.effect(
+    Challenges,
+    Effect.gen(function* () {
+      const kept = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
 
-export const inMemory = Layer.effect(
-  Challenges,
-  Effect.gen(function* () {
-    const kept = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
-
-    return {
-      keep: (challenge) =>
-        Effect.flatMap(Clock.currentTimeMillis, (now) =>
-          // Forgets the expired ones, so that challenges never answered don't pile up.
-          Ref.update(
-            kept,
-            (previous) =>
-              new Map([
-                ...[...previous].filter(([, expiresAt]) => expiresAt > now).slice(1 - mostKept),
-                [challenge, now + Duration.toMillis(challengeLasts)],
-              ]),
+      return {
+        keep: (challenge) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            // Forgets the expired ones, so that challenges never answered don't pile up.
+            Ref.update(
+              kept,
+              (previous) =>
+                new Map([
+                  ...[...previous].filter(([, expiresAt]) => expiresAt > now).slice(1 - mostKept),
+                  [challenge, now + Duration.toMillis(challengeLasts)],
+                ]),
+            ),
           ),
-        ),
-      take: (challenge) =>
-        Effect.flatMap(Clock.currentTimeMillis, (now) =>
-          Ref.modify(kept, (previous) => {
-            const expiresAt = previous.get(challenge);
-            const rest = new Map(previous);
+        take: (challenge) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            Ref.modify(kept, (previous) => {
+              const expiresAt = previous.get(challenge);
+              const rest = new Map(previous);
 
-            rest.delete(challenge);
+              rest.delete(challenge);
 
-            return [expiresAt !== undefined && expiresAt > now, rest];
-          }),
-        ),
-    };
-  }),
-);
+              return [expiresAt !== undefined && expiresAt > now, rest];
+            }),
+          ),
+      };
+    }),
+  );
+}

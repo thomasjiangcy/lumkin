@@ -17,11 +17,11 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { step } from "#thread/step.ts";
-import { inMemory as Summaries } from "#thread/summaries.ts";
+import { Summaries } from "#thread/summaries.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
-import { Outputs } from "#tools/outputs/local.ts";
-import { Files } from "#files/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { upload } from "#files/uploads.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
@@ -33,9 +33,9 @@ import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory } from "./new-database.ts";
 
 const NewData = Layer.mergeAll(
-  inNewDataDirectory(Layer.mergeAll(Database, Outputs, Files)),
+  inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
-  Summaries,
+  Summaries.layerMemory,
   none,
 );
 

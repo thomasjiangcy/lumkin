@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
 import type { AnthropicConnection } from "@lumkin/api";
 import { defaultAnthropicModel } from "#model/model.ts";
-import { Secrets } from "#secrets/local.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 const secretName = "anthropic";
@@ -27,19 +27,6 @@ export interface Connection {
   readonly model: string;
   readonly contextWindow: number | undefined;
 }
-
-/** Anthropic's API, connected with a key. */
-export class AnthropicApi extends Context.Service<
-  AnthropicApi,
-  {
-    /** Replaces what was connected before. */
-    readonly connect: (
-      connection: typeof AnthropicConnection.Type,
-    ) => Effect.Effect<void, SecretError>;
-    readonly connection: Effect.Effect<Option.Option<Connection>, SecretError>;
-    readonly forget: Effect.Effect<void, SecretError>;
-  }
->()("lumkin/connections/AnthropicApi") {}
 
 export const make = Effect.gen(function* () {
   const secrets = yield* SecretStore;
@@ -79,7 +66,20 @@ export const make = Effect.gen(function* () {
   return AnthropicApi.of({ connect, connection, forget: secrets.remove(secretName) });
 });
 
-export const layer = Layer.effect(AnthropicApi, make);
+/** Anthropic's API, connected with a key. */
+export class AnthropicApi extends Context.Service<
+  AnthropicApi,
+  {
+    /** Replaces what was connected before. */
+    readonly connect: (
+      connection: typeof AnthropicConnection.Type,
+    ) => Effect.Effect<void, SecretError>;
+    readonly connection: Effect.Effect<Option.Option<Connection>, SecretError>;
+    readonly forget: Effect.Effect<void, SecretError>;
+  }
+>()("lumkin/connections/AnthropicApi") {
+  static readonly layerNoDeps = Layer.effect(AnthropicApi, make);
 
-/** Kept with the other secrets. */
-export const AnthropicApiKept = layer.pipe(Layer.provide(Secrets));
+  /** Kept with the other secrets. */
+  static readonly layer = AnthropicApi.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
+}

@@ -19,7 +19,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { Database } from "#database/database.ts";
 import { ServerDatabase } from "./new-database.ts";
-import { Files } from "#files/local.ts";
+import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { newSession } from "#login/sessions.ts";
 import { Server } from "#server.ts";
@@ -115,7 +115,7 @@ describe("telemetry", { concurrent: false }, () => {
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([ServerDatabase, Files, inProcess, toListeners, toWorkers]),
+              Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),
@@ -191,7 +191,7 @@ describe("telemetry", { concurrent: false }, () => {
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge(ServerDatabase),
-              Layer.provide([Files, inProcess, toListeners, toWorkers]),
+              Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
               Layer.provide(Telemetry),
               Layer.provide(sendingTo(endpoint)),
             ),

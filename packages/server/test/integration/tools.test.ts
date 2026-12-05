@@ -4,10 +4,10 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } 
 import { TestClock } from "effect/testing";
 
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
-import { layer as localEnvironment } from "#environment/local.ts";
+import * as LocalEnvironment from "#environment/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
-import { layer as localOutputs } from "#tools/outputs/local.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { editFile } from "#tools/edit-file.ts";
 import { grepOutput } from "#tools/grep-output.ts";
@@ -24,8 +24,8 @@ const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
 
   return Layer.merge(
-    localEnvironment(yield* fs.makeTempDirectoryScoped()),
-    localOutputs(yield* fs.makeTempDirectoryScoped()),
+    LocalEnvironment.layerAt(yield* fs.makeTempDirectoryScoped()),
+    LocalOutputs.layerAt(yield* fs.makeTempDirectoryScoped()),
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 

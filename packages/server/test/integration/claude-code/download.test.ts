@@ -7,7 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule } from "effect";
 
-import { ClaudeCode, downloaded } from "#claude-code/program.ts";
+import { ClaudeCode } from "#claude-code/program.ts";
 import { downloader, type Release } from "#claude-code/download.ts";
 
 const program = new TextEncoder().encode("#!/bin/sh\necho 'Claude Code'\n".repeat(2000));
@@ -161,7 +161,7 @@ it.live("deletes an older release once a newer one is downloaded", () =>
 const Released = (url: string, release: Release) =>
   Effect.gen(function* () {
     const data = yield* newFolder;
-    return downloaded(release, url).pipe(
+    return ClaudeCode.layerDownloaded(release, url).pipe(
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({

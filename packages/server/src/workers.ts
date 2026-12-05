@@ -2,7 +2,7 @@ import { Config, Effect, Layer, Option } from "effect";
 
 import type { Claim } from "#thread/claims.ts";
 import { Instructions, instructions, step } from "#thread/step.ts";
-import { inMemory as Summaries } from "#thread/summaries.ts";
+import { Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import { Environments } from "#environment/environments.ts";
 import { CurrentThread } from "#claude-code/model.ts";
@@ -51,4 +51,4 @@ export const Workers = Layer.effectDiscard(
     yield* Effect.forkScoped(Effect.all(workers, { concurrency: "unbounded", discard: true }));
   }),
   // Summaries made in the background are held for whichever worker takes the thread next.
-).pipe(Layer.provide(Summaries));
+).pipe(Layer.provide(Summaries.layerMemory));
