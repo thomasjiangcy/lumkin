@@ -9,6 +9,7 @@ import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { AnthropicApiKept } from "#connections/anthropic-api.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { GoogleAccounts } from "#connections/google.ts";
 import { ClaudeCodeHere } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
 import { layer as ClaudeConversations } from "#claude-code/model.ts";
@@ -54,6 +55,7 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
   Layer.provide(ClaudeConversations()),
   Layer.provide([
     ChatGptSignIn,
+    GoogleAccounts,
     OpenAiApiKept,
     AnthropicApiKept,
     ClaudePlanKept,

@@ -3,36 +3,40 @@ import {
   toCodemodeIdentifier,
 } from "@earendil-works/pi-codemode/declarations";
 import type { CallToolResult, Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
-import { Duration, Effect, Result, Schema } from "effect";
+import { Array as Arr, Duration, Effect, Result, Schema } from "effect";
 
 import { CallFailed, runScript, type ScriptFunction } from "#codemode/run.ts";
-import { McpServers } from "#mcp/servers.ts";
+import { McpServers, type Server } from "#mcp/servers.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 // A server that's down is asked again on every step, so it mustn't hold each one up for long.
 const listingLasts = Duration.seconds(10);
 
+// A server signed in to with several accounts is one service, whose functions take the account.
 type Service = {
   readonly namespace: string;
-  readonly server: string;
+  readonly servers: ReadonlyArray<Server>;
+  readonly accounts: ReadonlyArray<string>;
   readonly tools: Result.Result<ReadonlyArray<McpTool>, string>;
 };
 
 const services = Effect.gen(function* () {
   const servers = yield* McpServers;
+  const byName = Arr.groupBy(yield* servers.list, ({ name }) => name);
 
   return yield* Effect.forEach(
-    yield* servers.list,
-    ({ name }) =>
-      servers.tools(name).pipe(
+    Object.values(byName),
+    (same) =>
+      servers.tools(same[0]).pipe(
         Effect.timeout(listingLasts),
         Effect.mapError((error) =>
           error._tag === "TimeoutError" ? "It didn't answer in time." : error.message,
         ),
         Effect.result,
         Effect.map((tools): Service => ({
-          namespace: toCodemodeIdentifier(name),
-          server: name,
+          namespace: toCodemodeIdentifier(same[0].name),
+          servers: same,
+          accounts: same.flatMap(({ account }) => (account === null ? [] : [account])),
           tools,
         })),
       ),
@@ -52,12 +56,15 @@ export const servicesIndex = Effect.map(services, (found) =>
     : [
         "# Connected services",
         'Use them in a script with the codemode tool. docs("<service>") returns a service\'s full signatures.',
-        ...found.map(({ namespace, tools }) =>
+        ...found.map(({ namespace, accounts, tools }) =>
           Result.match(tools, {
             onFailure: (message) => `## ${namespace}\n[Couldn't list what it does: ${message}]`,
             onSuccess: (tools) =>
               [
                 `## ${namespace}`,
+                ...(accounts.length === 0
+                  ? []
+                  : [`As ${accounts.join(" or ")}. Each function takes the account.`]),
                 ...tools.map(
                   ({ name, description }) =>
                     `- ${toCodemodeIdentifier(name)}: ${firstLine(description)}`,
@@ -69,7 +76,25 @@ export const servicesIndex = Effect.map(services, (found) =>
 );
 
 // Without an output schema, a call gives back the text the tool returned.
-const signature = ({ name, description, inputSchema, outputSchema }: McpTool) => {
+const withAccount = (
+  { properties, required, ...schema }: McpTool["inputSchema"],
+  accounts: ReadonlyArray<string>,
+) =>
+  accounts.length === 0
+    ? { properties, required, ...schema }
+    : {
+        ...schema,
+        properties: {
+          account: { type: "string", enum: accounts, description: "Which account to use." },
+          ...properties,
+        },
+        required: accounts.length === 1 ? required : ["account", ...(required ?? [])],
+      };
+
+const signature = (
+  { name, description, inputSchema, outputSchema }: McpTool,
+  accounts: ReadonlyArray<string>,
+) => {
   const comment = description?.trim()
     ? `  /**\n${description
         .trim()
@@ -79,7 +104,11 @@ const signature = ({ name, description, inputSchema, outputSchema }: McpTool) =>
         .join("\n")}\n   */\n`
     : "";
 
-  return `${comment}  ${renderToolSignature({ name, inputSchema, outputSchema: outputSchema ?? { type: "string" } })}`;
+  return `${comment}  ${renderToolSignature({
+    name,
+    inputSchema: withAccount(inputSchema, accounts),
+    outputSchema: outputSchema ?? { type: "string" },
+  })}`;
 };
 
 const docs =
@@ -104,7 +133,9 @@ const docs =
 
     return tools.length === 0
       ? Effect.fail(new CallFailed({ message: `${namespace} has no ${member}.` }))
-      : Effect.succeed(`declare const ${namespace}: {\n${tools.map(signature).join("\n")}\n};`);
+      : Effect.succeed(
+          `declare const ${namespace}: {\n${tools.map((tool) => signature(tool, service.accounts)).join("\n")}\n};`,
+        );
   };
 
 const isArguments = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
@@ -121,15 +152,39 @@ const returned = (result: CallToolResult) => {
   return Effect.succeed(result.structuredContent ?? said);
 };
 
+// The server for the account asked for, or why there isn't one.
+const serverFor = ({ servers, accounts }: Service, account: unknown): Server | string => {
+  const found =
+    accounts.length === 0 || (account === undefined && servers.length === 1)
+      ? servers[0]
+      : servers.find((server) => server.account === account);
+
+  if (found !== undefined) {
+    return found;
+  }
+
+  return account === undefined
+    ? `Say which account: ${accounts.join(" or ")}.`
+    : `${typeof account === "string" ? account : JSON.stringify(account)} isn't connected. Connected: ${accounts.join(", ")}.`;
+};
+
 const caller =
-  (servers: McpServers["Service"], server: string, tool: string): ScriptFunction =>
-  (args) =>
-    isArguments(args)
-      ? servers.call(server, tool, args).pipe(
+  (servers: McpServers["Service"], service: Service, tool: string): ScriptFunction =>
+  (args) => {
+    if (!isArguments(args)) {
+      return Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
+    }
+
+    const { account, ...rest } = args;
+    const server = serverFor(service, account);
+
+    return typeof server === "string"
+      ? Effect.fail(new CallFailed({ message: server }))
+      : servers.call(server, tool, service.accounts.length === 0 ? args : rest).pipe(
           Effect.mapError(({ message }) => new CallFailed({ message })),
           Effect.flatMap(returned),
-        )
-      : Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
+        );
+  };
 
 const functionsFor = (
   servers: McpServers["Service"],
@@ -137,11 +192,11 @@ const functionsFor = (
 ): Record<string, ScriptFunction> =>
   Object.fromEntries([
     ["docs", docs(found)],
-    ...found.flatMap(({ namespace, server, tools }) =>
-      Result.isSuccess(tools)
-        ? tools.success.map(({ name }) => [
-            `${namespace}.${toCodemodeIdentifier(name)}`,
-            caller(servers, server, name),
+    ...found.flatMap((service) =>
+      Result.isSuccess(service.tools)
+        ? service.tools.success.map(({ name }) => [
+            `${service.namespace}.${toCodemodeIdentifier(name)}`,
+            caller(servers, service, name),
           ])
         : [],
     ),

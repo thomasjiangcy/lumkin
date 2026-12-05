@@ -1,7 +1,7 @@
 import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { declinedResult } from "@lumkin/api";
+import { connectedResult, declinedResult } from "@lumkin/api";
 import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import {
@@ -99,7 +99,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
     Effect.gen(function* () {
       const answered = yield* takeAnswered(claim.threadId);
 
-      for (const { toolCallId, capability, answer } of answered) {
+      for (const { toolCallId, capability, answer, account } of answered) {
         if (answer === "declined") {
           yield* appendInTransaction(claim, {
             type: "tool-finished",
@@ -108,6 +108,12 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
               content: text(declinedResult(capability)),
               isError: true,
             },
+          });
+        }
+        if (answer === "connected") {
+          yield* appendInTransaction(claim, {
+            type: "tool-finished",
+            data: { toolCallId, content: text(connectedResult(account)), isError: false },
           });
         }
       }

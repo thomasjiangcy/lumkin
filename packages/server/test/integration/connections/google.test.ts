@@ -1,0 +1,352 @@
+import type { IncomingMessage } from "node:http";
+
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { expect, it } from "@effect/vitest";
+import { createEmulator } from "emulate";
+import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { TestClock } from "effect/testing";
+
+import { connectedResult } from "@lumkin/api";
+import { Google, GoogleSignInFailed, layer as google } from "#connections/google.ts";
+import { none } from "#environment/environments.ts";
+import { Files } from "#files/local.ts";
+import { layer as Mcp } from "#mcp/servers.ts";
+import { Secrets } from "#secrets/local.ts";
+import { Server } from "#server.ts";
+import { toWorkers } from "#thread/stops.ts";
+import { inProcess } from "#thread/wakeup.ts";
+import { codemode, servicesIndex } from "#tools/codemode.ts";
+import { Outputs } from "#tools/outputs/local.ts";
+import { toListeners } from "#updates.ts";
+import { Workers } from "#workers.ts";
+import { SignedInAsOwner } from "../browser-headers.ts";
+import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
+import { startMcpServer } from "../mcp-server.ts";
+import { inNewDataDirectory, NewDatabase, ServerDatabase } from "../new-database.ts";
+
+const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
+const returnAddress = "http://localhost/connections/google/finish";
+
+/** Vercel's emulator of Google, with two people who can sign in, and the owner's client. */
+const startGoogle = Effect.acquireRelease(
+  Effect.promise(() =>
+    createEmulator({
+      service: "google",
+      port: 0,
+      seed: {
+        google: {
+          users: [{ email: "ana@example.com" }, { email: "bo@example.com" }],
+          oauth_clients: [
+            {
+              client_id: client.clientId,
+              client_secret: client.secret,
+              redirect_uris: [returnAddress],
+            },
+          ],
+        },
+      },
+    }),
+  ),
+  (emulator) => Effect.promise(() => emulator.close()),
+);
+
+const UserInfo = Schema.Struct({ email: Schema.String });
+
+/** A server whose one tool says whose token the request carried, by asking Google. */
+const whoami = (googleUrl: string) => (request: IncomingMessage) => {
+  const server = new McpServer({ name: "gmail", version: "1.0.0" });
+
+  server.registerTool("whoami", { description: "Says whose account this is." }, async () => {
+    const response = await fetch(`${googleUrl}/oauth2/v2/userinfo`, {
+      headers: { authorization: request.headers.authorization ?? "" },
+    });
+
+    if (!response.ok) {
+      return { content: [{ type: "text", text: "Not signed in." }], isError: true };
+    }
+    const { email } = Schema.decodeUnknownSync(UserInfo)(await response.json());
+
+    return { content: [{ type: "text", text: email }] };
+  });
+
+  return server;
+};
+
+/** Google, with Gmail and Calendar both at `mcpUrl`. */
+const googleAt = (url: string, mcpUrl: string) =>
+  google({
+    authorize: `${url}/o/oauth2/v2/auth`,
+    token: `${url}/oauth2/token`,
+    userinfo: `${url}/oauth2/v2/userinfo`,
+    gmail: mcpUrl,
+    calendar: mcpUrl,
+  }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(Secrets));
+
+/** Signs in as `email` at the sign-in address, the way a person does, and gives what Google sends back. */
+const consent = (address: string, email: string) =>
+  Effect.promise(async () => {
+    const asked = new URL(address);
+    const params = asked.searchParams;
+    const response = await fetch(`${asked.origin}/o/oauth2/v2/auth/callback`, {
+      method: "POST",
+      body: new URLSearchParams({
+        email,
+        redirect_uri: params.get("redirect_uri") ?? "",
+        scope: params.get("scope") ?? "",
+        state: params.get("state") ?? "",
+        nonce: "",
+        client_id: params.get("client_id") ?? "",
+        code_challenge: params.get("code_challenge") ?? "",
+        code_challenge_method: params.get("code_challenge_method") ?? "",
+      }),
+      redirect: "manual",
+    });
+
+    return new URL(response.headers.get("location") ?? "").searchParams;
+  });
+
+const signInAs = (email: string) =>
+  Effect.gen(function* () {
+    const { signIn, finish } = yield* Google;
+
+    return yield* finish(yield* consent((yield* signIn(returnAddress)).url, email));
+  });
+
+const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const { url } = yield* startGoogle;
+    const mcp = yield* startMcpServer(whoami(url));
+
+    return yield* test.pipe(
+      Effect.provide(
+        Mcp.pipe(Layer.provideMerge(googleAt(url, mcp.url)), Layer.provideMerge(NewDatabase)),
+      ),
+    );
+  }).pipe(Effect.scoped);
+
+const context = { threadId: 1, callId: "call_0" };
+
+const run = (code: string) =>
+  codemode
+    .run({ code }, context)
+    .pipe(
+      Effect.map((content) =>
+        content.map((part) => (part.type === "text" ? part.text : "")).join(""),
+      ),
+    );
+
+const failure = (code: string) =>
+  Effect.map(Effect.flip(codemode.run({ code }, context)), (error) =>
+    error._tag === "ToolFailed" ? error.message : error._tag,
+  );
+
+it.live("signs in to a Google account, and calls its servers as it", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      const { saveClient, clientSaved, accounts } = yield* Google;
+
+      expect(yield* clientSaved).toBe(false);
+      expect(yield* Effect.flip(signInAs("ana@example.com"))).toEqual(
+        new GoogleSignInFailed({ reason: "no Google client is saved" }),
+      );
+
+      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+
+      expect(yield* clientSaved).toBe(true);
+      expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
+      expect(yield* accounts).toEqual(["ana@example.com"]);
+      expect(yield* servicesIndex).toContain(
+        "## gmail\nAs ana@example.com. Each function takes the account.\n- whoami: Says whose account this is.",
+      );
+      expect(yield* run("return await gmail.whoami({})")).toBe("[Returned]\nana@example.com");
+      expect(yield* run('return await docs("gmail.whoami")')).toContain(
+        'account?: "ana@example.com";',
+      );
+    }),
+  ),
+);
+
+it.live("takes the account to use once there are several", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      yield* Effect.flatMap(Google, ({ saveClient }) =>
+        saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) }),
+      );
+      yield* signInAs("ana@example.com");
+      yield* signInAs("bo@example.com");
+
+      expect(yield* servicesIndex).toContain(
+        "## calendar\nAs ana@example.com or bo@example.com. Each function takes the account.",
+      );
+      expect(
+        yield* run(
+          'return await Promise.all([gmail.whoami({ account: "bo@example.com" }), calendar.whoami({ account: "ana@example.com" })])',
+        ),
+      ).toBe('[Returned]\n[\n  "bo@example.com",\n  "ana@example.com"\n]');
+      expect(yield* failure("await gmail.whoami({})")).toBe(
+        "[The script failed: Error: Say which account: ana@example.com or bo@example.com.]",
+      );
+      expect(yield* failure('await gmail.whoami({ account: "cy@example.com" })')).toBe(
+        "[The script failed: Error: cy@example.com isn't connected. Connected: ana@example.com, bo@example.com.]",
+      );
+    }),
+  ),
+);
+
+it.live("turns down what didn't come from a sign-in started here, or came twice", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      const { saveClient, signIn, finish } = yield* Google;
+      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+
+      const sentBack = yield* consent((yield* signIn(returnAddress)).url, "ana@example.com");
+      const forged = new URLSearchParams(sentBack);
+      forged.set("state", "forged");
+
+      expect(yield* Effect.flip(finish(forged))).toEqual(
+        new GoogleSignInFailed({
+          reason: "it isn't from a sign-in started here, or it took too long",
+        }),
+      );
+      expect(yield* finish(sentBack)).toBe("ana@example.com");
+      expect(yield* Effect.flip(finish(sentBack))).toEqual(
+        new GoogleSignInFailed({
+          reason: "it isn't from a sign-in started here, or it took too long",
+        }),
+      );
+    }),
+  ),
+);
+
+it.live("refreshes a token about to expire", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      const { saveClient, token } = yield* Google;
+      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+      yield* signInAs("ana@example.com");
+
+      const first = Option.map(yield* token("ana@example.com"), Redacted.value);
+      expect(Option.map(yield* token("ana@example.com"), Redacted.value)).toEqual(first);
+
+      yield* TestClock.adjust(Duration.minutes(59));
+      const refreshed = Option.map(yield* token("ana@example.com"), Redacted.value);
+
+      expect(Option.isSome(refreshed) && refreshed).not.toEqual(first);
+      expect(yield* run("return await gmail.whoami({})")).toBe("[Returned]\nana@example.com");
+      expect(yield* token("cy@example.com")).toEqual(Option.none());
+    }).pipe(Effect.provide(TestClock.layer())),
+  ),
+);
+
+const Read = Schema.Struct({
+  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
+  asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, capability: Schema.String })),
+});
+
+const read = HttpClient.get("/threads/main/events").pipe(
+  Effect.flatMap((response) => response.json),
+  Effect.flatMap(Schema.decodeUnknownEffect(Read)),
+);
+
+const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(Schedule.spaced(Duration.millis(50))),
+    Effect.timeout(Duration.seconds(10)),
+  );
+
+const finishedTurn = soon(
+  read.pipe(
+    Effect.map(({ events }) => events),
+    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+  ),
+);
+
+const asked = soon(
+  read.pipe(
+    Effect.map(({ asks }) => asks[0]),
+    Effect.filterOrFail(Predicate.isNotUndefined),
+  ),
+);
+
+const post = (path: string, body: unknown = {}) =>
+  HttpClientRequest.post(path).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
+
+// Where the server sends the browser, rather than going there.
+const redirected = (path: string) =>
+  HttpClient.get(path).pipe(
+    Effect.map(({ status, headers }) => ({ status, location: headers.location })),
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+  );
+
+it.live("asks the owner to connect Google, and goes on once they sign in", () =>
+  Effect.gen(function* () {
+    const googleUrl = (yield* startGoogle).url;
+    const mcp = yield* startMcpServer(whoami(googleUrl));
+    const { url } = yield* startEmulator([
+      {
+        id: "connect",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+      },
+      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+    ]);
+
+    yield* Effect.gen(function* () {
+      expect(
+        (yield* post("/connections/google/client", { clientId: "x", secret: "y" })).status,
+      ).toBe(400);
+      expect((yield* post("/connections/google/client", client)).status).toBe(204);
+
+      yield* post("/threads/main/messages", { content: [{ type: "text", text: "My mail?" }] });
+      const { toolCallId, capability } = yield* asked;
+      expect(capability).toBe("google");
+
+      const started = yield* redirected("/connections/google/start");
+      expect(started.status).toBe(302);
+
+      const sentBack = yield* consent(started.location ?? "", "ana@example.com");
+      const finished = yield* HttpClient.get(`/connections/google/finish?${sentBack.toString()}`);
+
+      expect(finished.status).toBe(200);
+      expect(yield* finished.text).toBe(
+        "Connected ana@example.com. You can close this tab and go back to Lumkin.",
+      );
+
+      const events = yield* finishedTurn;
+      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: connectedResult("ana@example.com") }],
+        isError: false,
+      });
+      expect((yield* read).asks).toEqual([]);
+      expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
+        "As ana@example.com. Each function takes the account.",
+      );
+    }).pipe(
+      Effect.provide(
+        SignedInAsOwner.pipe(
+          Layer.provideMerge(
+            Layer.merge(Server, Workers).pipe(
+              Layer.provideMerge(NodeHttpServer.layerTest),
+              Layer.provide([
+                ConnectedToEmulator(url),
+                // Fresh, or it would be the one the server database builds, with Google itself.
+                Layer.fresh(Mcp).pipe(Layer.provideMerge(googleAt(googleUrl, mcp.url))),
+                none,
+                inProcess,
+                toListeners,
+                toWorkers,
+              ]),
+              Layer.provideMerge(
+                inNewDataDirectory(Layer.mergeAll(ServerDatabase, Outputs, Files)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
+);

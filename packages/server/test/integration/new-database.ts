@@ -7,6 +7,7 @@ import { ClaudeCodeBundled } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
 import { layer as ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { GoogleAccounts } from "#connections/google.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ParallelKept } from "#connections/parallel.ts";
 import { layer as Mcp } from "#mcp/servers.ts";
@@ -65,7 +66,7 @@ export const ServerDatabase = ConnectedModels.pipe(
       AnthropicApiKept,
       ClaudePlanKept,
       ServerSearch,
-      Mcp,
+      Mcp.pipe(Layer.provideMerge(GoogleAccounts)),
       ClaudeCodeBundled,
     ),
   ),

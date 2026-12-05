@@ -5,13 +5,20 @@ import {
   CallToolResultSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { Clock, Context, Data, Effect, Layer, Schema } from "effect";
+import { Clock, Context, Data, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Google } from "#connections/google.ts";
 import { version } from "#version.ts";
 
-export const Server = Schema.Struct({ name: Schema.String, url: Schema.String });
-export type Server = typeof Server.Type;
+const Added = Schema.Struct({ name: Schema.String, url: Schema.String });
+
+/** A server to call, and the account it's called as, for one that needs signing in to. */
+export type Server = {
+  readonly name: string;
+  readonly url: string;
+  readonly account: string | null;
+};
 
 export class McpFailed extends Data.TaggedError("McpFailed")<{ readonly message: string }> {}
 
@@ -20,10 +27,10 @@ export class McpServers extends Context.Service<
   McpServers,
   {
     readonly list: Effect.Effect<ReadonlyArray<Server>>;
-    readonly add: (server: Server) => Effect.Effect<void>;
-    readonly tools: (name: string) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
+    readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
+    readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
     readonly call: (
-      name: string,
+      server: Server,
       tool: string,
       args: Record<string, unknown>,
     ) => Effect.Effect<CallToolResult, McpFailed>;
@@ -34,38 +41,80 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const google = yield* Google;
   const findAll = SqlSchema.findAll({
     Request: Schema.Void,
-    Result: Server,
+    Result: Added,
     execute: () => sql`select name, url from mcp_servers order by created_at, name`,
   });
-  const list = Effect.orDie(findAll(undefined));
+  const list = Effect.gen(function* () {
+    const added = yield* findAll(undefined);
+    const accounts = yield* google.accounts;
+
+    return [
+      ...added.map((server): Server => ({ ...server, account: null })),
+      ...accounts.flatMap((account): ReadonlyArray<Server> => [
+        { name: "gmail", url: google.urls.gmail, account },
+        { name: "calendar", url: google.urls.calendar, account },
+      ]),
+    ];
+  }).pipe(Effect.orDie);
+
+  // The latest token for each account, which every request to its servers carries.
+  const tokens = new Map<string, string>();
+  const signedIn =
+    (account: string): typeof fetch =>
+    (input, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set("authorization", `Bearer ${tokens.get(account) ?? ""}`);
+
+      return fetch(input, { ...init, headers });
+    };
+
+  const fresh = (account: string) =>
+    google.token(account).pipe(
+      Effect.mapError(() => new McpFailed({ message: `Couldn't sign in to ${account}.` })),
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            new McpFailed({
+              message: `Google no longer lets Lumkin into ${account}. The owner can sign in again with connect.`,
+            }),
+          onSome: (token) => Effect.sync(() => tokens.set(account, Redacted.value(token))),
+        }),
+      ),
+    );
 
   // One connection per server, made when first needed and kept until it fails.
   const clients = new Map<string, Promise<Client>>();
   // Listed once per connection.
   const listed = new Map<string, ReadonlyArray<Tool>>();
 
-  const forget = (name: string, client: Promise<Client>) => {
-    if (clients.get(name) === client) {
-      clients.delete(name);
-      listed.delete(name);
+  const keyOf = ({ name, account }: Server) => (account === null ? name : `${name} ${account}`);
+
+  const forget = (key: string, client: Promise<Client>) => {
+    if (clients.get(key) === client) {
+      clients.delete(key);
+      listed.delete(key);
       void client.then((client) => client.close()).catch(() => undefined);
     }
   };
 
-  const clientFor = ({ name, url }: Server) => {
-    const found = clients.get(name);
+  const clientFor = (server: Server) => {
+    const key = keyOf(server);
+    const found = clients.get(key);
     if (found !== undefined) {
       return found;
     }
 
     const client = new Client({ name: "lumkin", version });
-    const connected = client
-      .connect(new StreamableHTTPClientTransport(new URL(url)))
-      .then(() => client);
-    clients.set(name, connected);
-    connected.catch(() => forget(name, connected));
+    const transport = new StreamableHTTPClientTransport(
+      new URL(server.url),
+      server.account === null ? {} : { fetch: signedIn(server.account) },
+    );
+    const connected = client.connect(transport).then(() => client);
+    clients.set(key, connected);
+    connected.catch(() => forget(key, connected));
 
     return connected;
   };
@@ -76,12 +125,10 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const using = <A>(name: string, use: (client: Client, signal: AbortSignal) => Promise<A>) =>
+  const using = <A>(server: Server, use: (client: Client, signal: AbortSignal) => Promise<A>) =>
     Effect.gen(function* () {
-      const server = (yield* list).find((server) => server.name === name);
-
-      if (server === undefined) {
-        return yield* new McpFailed({ message: `No MCP server named "${name}" is connected.` });
+      if (server.account !== null) {
+        yield* fresh(server.account);
       }
 
       const client = clientFor(server);
@@ -89,9 +136,9 @@ export const make = Effect.gen(function* () {
       return yield* Effect.tryPromise({
         try: async (signal) => use(await client, signal),
         catch: (error) => {
-          forget(name, client);
+          forget(keyOf(server), client);
 
-          return new McpFailed({ message: `${name}: ${messageOf(error)}` });
+          return new McpFailed({ message: `${server.name}: ${messageOf(error)}` });
         },
       });
     });
@@ -105,12 +152,12 @@ export const make = Effect.gen(function* () {
         insert into mcp_servers (name, url, created_at) values (${name}, ${url}, ${createdAt})
       `.pipe(Effect.orDie);
     }),
-    tools: (name) => {
-      const known = listed.get(name);
+    tools: (server) => {
+      const known = listed.get(keyOf(server));
 
       return known !== undefined
         ? Effect.succeed(known)
-        : using(name, async (client, signal) => {
+        : using(server, async (client, signal) => {
             const tools: Array<Tool> = [];
             let cursor: string | undefined;
 
@@ -124,12 +171,12 @@ export const make = Effect.gen(function* () {
 
             return tools;
           }).pipe(
-            Effect.tap((tools) => Effect.sync(() => listed.set(name, tools))),
-            Effect.withSpan("mcp.tools", { attributes: { "mcp.server": name } }),
+            Effect.tap((tools) => Effect.sync(() => listed.set(keyOf(server), tools))),
+            Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
           );
     },
-    call: (name, tool, args) =>
-      using(name, async (client, signal) => {
+    call: (server, tool, args) =>
+      using(server, async (client, signal) => {
         const result = CallToolResultSchema.safeParse(
           await client.callTool({ name: tool, arguments: args }, undefined, { signal }),
         );
@@ -140,7 +187,9 @@ export const make = Effect.gen(function* () {
 
         return result.data;
       }).pipe(
-        Effect.withSpan("mcp.call", { attributes: { "mcp.server": name, "mcp.tool": tool } }),
+        Effect.withSpan("mcp.call", {
+          attributes: { "mcp.server": server.name, "mcp.tool": tool },
+        }),
       ),
   });
 });

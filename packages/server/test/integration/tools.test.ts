@@ -292,6 +292,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "web_fetch",
       "web_search",
       "codemode",
+      "connect",
     ]);
 
     const tools = toolsFor(search, mcp, Option.some(yield* Environment));
@@ -304,6 +305,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "web_fetch",
       "web_search",
       "codemode",
+      "connect",
       "read_file",
       "write_file",
       "edit_file",

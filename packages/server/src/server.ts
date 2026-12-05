@@ -8,6 +8,8 @@ import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { Google } from "#connections/google.ts";
+import { GoogleSignIn } from "#connections/google-sign-in.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -253,6 +255,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const claudePlan = yield* ClaudePlan;
     const claudeCode = yield* ClaudeCode;
     const parallel = yield* Parallel;
+    const google = yield* Google;
     const search = yield* Search;
     const { origin } = yield* publicUrl;
 
@@ -407,6 +410,13 @@ const ConnectionHandlers = HttpApiBuilder.group(
             yield* Effect.forEach(waited, threadChanged, { discard: true });
           }
         }),
+      )
+      .handle("saveGoogleClient", ({ payload }) =>
+        payload.clientId.endsWith(".apps.googleusercontent.com")
+          ? google
+              .saveClient(payload)
+              .pipe(Effect.andThen(send({ type: "connections-changed" })), Effect.orDie)
+          : Effect.fail(new HttpApiError.BadRequest()),
       );
   }),
 );
@@ -426,6 +436,7 @@ const Routes = Layer.mergeAll(
   ),
   // Pages, not part of the API.
   Pages,
+  GoogleSignIn,
   SameOrigin,
 );
 

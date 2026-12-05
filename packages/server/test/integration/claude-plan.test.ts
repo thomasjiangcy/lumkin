@@ -31,6 +31,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { Outputs } from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
+import { GoogleAccounts } from "#connections/google.ts";
 import { layer as Mcp } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { claudePlan, CurrentThread, layer as conversations } from "#claude-code/model.ts";
@@ -269,7 +270,7 @@ const LumkinOnClaude = (
                     AnthropicApiKept,
                     ClaudePlanKept,
                     ServerSearch,
-                    Mcp,
+                    Mcp.pipe(Layer.provideMerge(GoogleAccounts)),
                     Layer.fresh(ClaudeCodeBundled),
                   ),
                 ),
