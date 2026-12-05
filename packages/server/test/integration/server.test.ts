@@ -12,6 +12,7 @@ import { ClaudeCodeBundled } from "#claude-code/program.ts";
 import { ClaudePlanKept } from "#connections/claude-plan.ts";
 import { layer as ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGptSignIn } from "#connections/chatgpt.ts";
+import { GoogleAccounts } from "#connections/google.ts";
 import { OpenAiApiKept } from "#connections/openai-api.ts";
 import { ConnectedModels } from "#model/models.ts";
 import { Database } from "#database/database.ts";
@@ -37,6 +38,7 @@ const DefaultModel = ConnectedModels.pipe(
       AnthropicApiKept,
       ClaudePlanKept,
       ServerSearch,
+      GoogleAccounts,
       ClaudeCodeBundled,
     ),
   ),

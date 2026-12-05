@@ -1,7 +1,4 @@
-import { createServer } from "node:http";
-
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
   type CallToolResult,
   CallToolRequestSchema,
@@ -10,8 +7,10 @@ import {
 import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer } from "effect";
 
+import { GoogleAccounts } from "#connections/google.ts";
 import { layer as Mcp, McpServers } from "#mcp/servers.ts";
 import { codemode, servicesIndex } from "#tools/codemode.ts";
+import { startMcpServer } from "./mcp-server.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const context = { threadId: 1, callId: "call_0" };
@@ -71,36 +70,6 @@ const tools = () => {
   return server;
 };
 
-/** A remote MCP server with no auth, as the SDK serves one, keeping no sessions. */
-const startServer = Effect.acquireRelease(
-  Effect.promise(
-    () =>
-      new Promise<{ readonly url: string; readonly close: () => void }>((started) => {
-        const http = createServer((request, response) => {
-          const server = tools();
-          const transport = new StreamableHTTPServerTransport({});
-
-          response.on("close", () => {
-            void transport.close();
-            void server.close();
-          });
-          void server.connect(transport).then(() => transport.handleRequest(request, response));
-        });
-
-        http.listen(0, "127.0.0.1", () => {
-          const address = http.address();
-          const port = typeof address === "object" && address !== null ? address.port : 0;
-
-          started({
-            url: `http://127.0.0.1:${port}/mcp`,
-            close: () => http.close(),
-          });
-        });
-      }),
-  ),
-  ({ close }) => Effect.sync(close),
-);
-
 const run = (code: string) =>
   codemode
     .run({ code }, context)
@@ -115,10 +84,10 @@ const failure = (code: string) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
-const Servers = Mcp.pipe(Layer.provideMerge(NewDatabase));
+const Servers = Mcp.pipe(Layer.provide(GoogleAccounts), Layer.provideMerge(NewDatabase));
 
 const connected = Effect.gen(function* () {
-  const { url } = yield* startServer;
+  const { url } = yield* startMcpServer(tools);
   yield* (yield* McpServers).add({ name: "test", url });
 
   return url;

@@ -5,6 +5,7 @@ import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { codemode } from "./codemode.ts";
+import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { editFile } from "./edit-file.ts";
 import { grepOutput } from "./grep-output.ts";
@@ -54,6 +55,7 @@ export const toolsFor = (
   ...noEnvironment,
   withService(webSearch, Search, search),
   withService(codemode, McpServers, mcp),
+  connect,
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [

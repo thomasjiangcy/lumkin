@@ -102,6 +102,12 @@ export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> =
 export const declinedResult = (capability: typeof Capability.Type) =>
   `The owner chose not to connect ${capabilityWords[capability]}.`;
 
+/** What a call that asked to connect something gives back once the owner connects `account`. */
+export const connectedResult = (account: string | null) =>
+  account === null
+    ? "The owner connected it."
+    : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+
 /** A tool call waiting for the owner to connect `capability`, and its turn with it. */
 export const Ask = Schema.Struct({
   toolCallId: Schema.String,
@@ -274,6 +280,12 @@ export const ParallelConnection = Schema.Struct({
   key: Schema.Redacted(Schema.NonEmptyString),
 });
 
+/** The client the owner made in their own Google Cloud, which every Google account signs in with. */
+export const GoogleClient = Schema.Struct({
+  clientId: Schema.NonEmptyString,
+  secret: Schema.Redacted(Schema.NonEmptyString),
+});
+
 /**
  * Whether the Claude Code on Lumkin's machine is signed in to a Claude plan, and which. A release
  * downloads Claude Code the first time it's asked, and says how that goes until it's done.
@@ -366,6 +378,14 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
       payload: ParallelConnection,
       error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
+    }),
+  )
+  .add(
+    // Saves the Google client, which every account signs in with at /connections/google/start.
+    // BadRequest: it isn't a client ID from Google.
+    HttpApiEndpoint.post("saveGoogleClient", "/connections/google/client", {
+      payload: GoogleClient,
+      error: HttpApiError.BadRequestNoContent,
     }),
   )
   // On the endpoints added before it.

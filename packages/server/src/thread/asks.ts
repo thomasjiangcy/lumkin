@@ -8,7 +8,8 @@ export type Capability = typeof Capability.Type;
 const Answered = Schema.Struct({
   toolCallId: Schema.String,
   capability: Capability,
-  answer: Schema.Literals(["declined", "stopped"]),
+  answer: Schema.Literals(["declined", "stopped", "connected"]),
+  account: Schema.NullOr(Schema.String),
 });
 
 /** Asks the owner to connect `capability` for the call. Once is enough: asked again, nothing changes. */
@@ -77,6 +78,28 @@ export const closeAsks = Effect.fn("asks.close")(function* (capability: Capabili
   return [...new Set((yield* close(capability)).map(({ threadId }) => threadId))];
 });
 
+/**
+ * Once the owner connects `account` for `capability`, every call waiting for it is answered with
+ * the account. Returns the threads that were waiting.
+ */
+export const connectedAsks = Effect.fn("asks.connected")(function* (
+  capability: Capability,
+  account: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const answer = SqlSchema.findAll({
+    Request: Capability,
+    Result: Schema.Struct({ threadId: Schema.Int }),
+    execute: (capability) => sql`
+      update asks set answer = 'connected', account = ${account}
+      where capability = ${capability} and answer is null
+      returning thread_id as threadId
+    `,
+  });
+
+  return [...new Set((yield* answer(capability)).map(({ threadId }) => threadId))];
+});
+
 /** The thread's answered asks, which are gone once read. For the worker to finish their calls. */
 export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
@@ -85,7 +108,7 @@ export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) 
     Result: Answered,
     execute: (id) => sql`
       delete from asks where thread_id = ${id} and answer is not null
-      returning tool_call_id as toolCallId, capability, answer
+      returning tool_call_id as toolCallId, capability, answer, account
     `,
   });
 
