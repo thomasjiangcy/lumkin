@@ -73,3 +73,31 @@ it.live("always has one main thread, which stays the main one", () =>
     }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
+
+it.live("keeps the message a thread is on, and gives a message one thread at most", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`insert into events (thread_id, type, data, created_at) values (1, 'input', '{}', 0)`;
+      yield* sql`insert into events (thread_id, type, data, created_at) values (1, 'input', '{}', 0)`;
+      yield* sql`insert into threads (parent_event_id, created_at) values (1, 0)`;
+
+      for (const change of [
+        sql`insert into threads (parent_event_id, created_at) values (1, 0)`,
+        sql`update threads set parent_event_id = 2 where parent_event_id = 1`,
+        sql`update threads set parent_event_id = null where parent_event_id = 1`,
+        sql`update threads set parent_event_id = 2 where main = 1`,
+      ]) {
+        expect(yield* Effect.flip(change)).toMatchObject({ _tag: "SqlError" });
+      }
+
+      expect(yield* sql`select id, parent_event_id as parent from threads order by id`).toEqual([
+        { id: 1, parent: null },
+        { id: 2, parent: 1 },
+      ]);
+    }).pipe(Effect.provide(open(directory, migrations)));
+  }).pipe(Effect.provide(NodeFileSystem.layer)),
+);

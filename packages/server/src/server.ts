@@ -19,7 +19,7 @@ import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { answerAsks, closeAsks, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
-import { mainThread, readThread, sendMessage } from "#thread/threads.ts";
+import { mainThread, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { Challenges } from "#login/challenges.ts";
@@ -130,6 +130,13 @@ const withGoogleFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type
 
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
+    .handle("start", ({ payload }) =>
+      startThreadOn(payload.parentEventId).pipe(
+        Effect.map((id) => ({ id })),
+        Effect.catchTag("NotAMessage", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
+        Effect.orDie,
+      ),
+    )
     .handle("send", ({ params, headers, payload }) =>
       Effect.all([threadId(params.id), fillInFiles(payload.content)]).pipe(
         Effect.flatMap(([id, content]) => sendMessage(id, content, headers["idempotency-key"])),

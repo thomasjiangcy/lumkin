@@ -9,7 +9,7 @@ CREATE TABLE threads (
       id integer primary key autoincrement,
       main integer check (main = 1),
       created_at integer not null
-    ) strict;
+    , parent_event_id integer references events (id)) strict;
 
 CREATE UNIQUE INDEX one_main_thread on threads (main);
 
@@ -113,3 +113,9 @@ CREATE TABLE "asks" (
       created_at integer not null,
       unique (thread_id, tool_call_id)
     ) strict;
+
+CREATE UNIQUE INDEX one_thread_per_message on threads (parent_event_id);
+
+CREATE TRIGGER thread_parent_never_changes before update of parent_event_id on threads begin
+      select raise(abort, 'the message a thread is on never changes');
+    end;

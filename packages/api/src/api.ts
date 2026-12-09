@@ -128,6 +128,16 @@ export const Ask = Schema.Struct({
 
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
+    // The thread on a message in main: the owner's, or Lumkin's reply. Started if the message has
+    // none, so that asking again gives the same thread.
+    HttpApiEndpoint.post("start", "/threads", {
+      payload: Schema.Struct({ parentEventId: Schema.Int }),
+      success: Schema.Struct({ id: Schema.Int }),
+      // The event isn't such a message, or there is none.
+      error: HttpApiError.UnprocessableEntityNoContent,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("send", "/threads/:id/messages", {
       params: thread,
       headers: idempotent,
