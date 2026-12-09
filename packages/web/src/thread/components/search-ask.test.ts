@@ -11,7 +11,7 @@ import {
   SearchAskNoDeps,
 } from "./search-ask.ts";
 
-const props = { id: "ask-call-search", toolCallIds: ["call-search", "call-search-2"] };
+const props = { id: "ask-call-search", thread: 3, toolCallIds: ["call-search", "call-search-2"] };
 
 const keyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connect = HtmlLocator.role("button", { name: "Connect" });
@@ -77,14 +77,14 @@ it.live("goes on without searching when the owner says not now, for every search
 
     scene
       .click(notNow)
-      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search", "call-search-2"] }))
+      .expectExact(DeclineAsks.make({ thread: 3, toolCallIds: ["call-search", "call-search-2"] }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
       .resolve(DeclineAsks, SearchAskMessage.FailedDeclineAsks())
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineAsks.make({ toolCallIds: ["call-search", "call-search-2"] }))
+      .expectExact(DeclineAsks.make({ thread: 3, toolCallIds: ["call-search", "call-search-2"] }))
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .resolve(DeclineAsks, SearchAskMessage.SucceededDeclineAsks());

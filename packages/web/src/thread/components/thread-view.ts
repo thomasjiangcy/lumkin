@@ -1,0 +1,1064 @@
+import { Command, Component, Mount, UiSchema, type View } from "@effect/ui";
+import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
+import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { HttpApiClient } from "effect/http-api";
+import { AsyncResult } from "effect/reactivity";
+
+import {
+  Ask,
+  capabilityWords,
+  Connections,
+  filesPerMessage,
+  LumkinApi,
+  maxUploadBytes,
+} from "@lumkin/api";
+import { File as FilePart } from "@lumkin/api/content.ts";
+
+import {
+  dayOf,
+  exchanges,
+  folded,
+  project,
+  runningStep,
+  summaryOf,
+  withConnected,
+  withSent,
+  type Item,
+  type ToolWords,
+  type Why,
+} from "#domain/thread.ts";
+import { GoogleAsk } from "./google-ask.ts";
+import { SearchAsk } from "./search-ask.ts";
+import { Flame } from "#components/flame.ts";
+import { Check } from "#components/icons.ts";
+import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
+import { canSend, Composer, type ComposerMessages } from "./composer.ts";
+import { ModelCard } from "./model-card.ts";
+import { providerNames } from "#domain/providers.ts";
+import { ReadThread, ThreadId } from "#queries/read-thread.ts";
+
+export const ThreadViewMessage = UiSchema.TaggedEnum({
+  ClickedTool: { key: Schema.String },
+  UpdatedDraft: { text: Schema.String },
+  RemovedFile: { key: Schema.String },
+  PickedFiles: { files: Schema.Array(Schema.instanceOf(File)) },
+  DraggedFilesIn: {},
+  DraggedFilesOut: {},
+  ShowedPreview: { key: Schema.String, url: Schema.String },
+  UploadProgressed: { key: Schema.String, progress: Schema.Finite },
+  Uploaded: { key: Schema.String, hash: Schema.String },
+  FailedUpload: { key: Schema.String, failure: Schema.String },
+  RequestedSend: {},
+  SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
+  FailedSendMessage: { key: Schema.String, text: Schema.String },
+  ScrolledThread: { atLatest: Schema.Boolean },
+  Waited: { key: Schema.String, seconds: Schema.Int },
+  ClickedJumpToLatest: {},
+  RequestedStop: {},
+  FinishedStop: { stopped: Schema.Boolean },
+  ConnectedModel: {},
+  WaitedToWelcome: {},
+  Welcomed: {},
+  RequestedReconnect: { claude: Schema.Boolean },
+  ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
+});
+
+/** Sends what the owner wrote to a thread, where it waits for a worker to take it in. */
+export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
+  // The thread, the key it's shown under on the page, what it says, and the files it has.
+  args: {
+    thread: ThreadId,
+    key: Schema.String,
+    text: Schema.String,
+    files: Schema.Array(FilePart),
+  },
+  success: ThreadViewMessage,
+  // One at a time, so messages arrive in the order they were sent.
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ thread, key: shown, text, files }) => {
+        // The same key on each try, so a message whose answer was lost isn't added twice.
+        const key = crypto.randomUUID();
+
+        return lumkin.threads
+          .send({
+            params: { id: thread },
+            headers: { "idempotency-key": key },
+            payload: {
+              content: [
+                ...(text === "" ? [] : [{ type: "text" as const, text }]),
+                ...files.map(({ hash, name }) => ({
+                  type: "file" as const,
+                  hash,
+                  ...(name === undefined ? {} : { name }),
+                })),
+              ],
+            },
+          })
+          .pipe(
+            Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
+            Effect.match({
+              onSuccess: ({ id, createdAt }) =>
+                ThreadViewMessage.SucceededSendMessage({
+                  key: shown,
+                  queueId: id,
+                  time: createdAt,
+                }),
+              onFailure: () => ThreadViewMessage.FailedSendMessage({ key: shown, text }),
+            }),
+          );
+      };
+    }),
+  );
+}
+
+/**
+ * Uploads a file attached to the message being written, saying how much is up as it goes. A
+ * picture is shown from the file itself until it's up. Fetch can't tell how much of a body it has
+ * sent, so this uses XMLHttpRequest.
+ */
+export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile", {
+  args: { key: Schema.String, file: Schema.instanceOf(File) },
+  success: ThreadViewMessage,
+  stream: true,
+  group: ["key"],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ key, file }) =>
+      Stream.callback<typeof ThreadViewMessage.Type>(
+        Effect.fnUntraced(function* (queue) {
+          const request = new XMLHttpRequest();
+          const say = (message: typeof ThreadViewMessage.Type) => Queue.offerUnsafe(queue, message);
+          const failed = (failure: string) => {
+            say(ThreadViewMessage.FailedUpload({ key, failure }));
+            Queue.endUnsafe(queue);
+          };
+
+          if (pictures.has(file.type)) {
+            const url = URL.createObjectURL(file);
+            say(ThreadViewMessage.ShowedPreview({ key, url }));
+            yield* Effect.addFinalizer(() => Effect.sync(() => URL.revokeObjectURL(url)));
+          }
+
+          request.upload.addEventListener("progress", ({ loaded, total }) =>
+            say(ThreadViewMessage.UploadProgressed({ key, progress: loaded / total })),
+          );
+          request.addEventListener("load", () => {
+            if (request.status === 201) {
+              say(ThreadViewMessage.Uploaded({ key, hash: JSON.parse(request.response).hash }));
+              return Queue.endUnsafe(queue);
+            }
+            failed(
+              request.status === 413 ? tooLarge : "Couldn't upload. Remove it, and try again.",
+            );
+          });
+          request.addEventListener("error", () =>
+            failed("Couldn't upload. Check your connection, remove it, and try again."),
+          );
+          request.open("POST", "/files");
+          request.setRequestHeader("content-type", file.type || "application/octet-stream");
+          request.send(file);
+
+          yield* Effect.addFinalizer(() => Effect.sync(() => request.abort()));
+        }),
+      ),
+    ),
+  );
+}
+
+/** Stops what Lumkin is doing in a thread, at once. Messages still waiting are kept. */
+export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
+  args: { thread: ThreadId },
+  success: ThreadViewMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ thread }) =>
+        lumkin.threads.stop({ params: { id: thread } }).pipe(
+          Effect.match({
+            onSuccess: () => ThreadViewMessage.FinishedStop({ stopped: true }),
+            onFailure: () => ThreadViewMessage.FinishedStop({ stopped: false }),
+          }),
+        );
+    }),
+  );
+}
+
+/** Waits a moment while the page says the model is connected. */
+export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
+  Effect.as(Effect.sleep(ms), ThreadViewMessage.WaitedToWelcome()),
+);
+
+// How close to the end still counts as at the latest, in pixels.
+const near = 24;
+const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
+
+/** The seconds since the line it's on appeared. */
+export const Counting = Mount.makeStream("Counting", {}, () =>
+  Stream.fromSchedule(Schedule.spaced("1 second")).pipe(Stream.map((count) => count + 1)),
+);
+
+/**
+ * Keeps the thread at the latest. It opens there, and follows what arrives while it's
+ * there. A message sent here glides to the top as soon as it's sent, with room below for what
+ * comes of it, and stays put while that arrives. Whatever arrives rises in. It reports whether
+ * the latest is in view, for the button that jumps there.
+ */
+export const FollowLatest = Mount.makeStream(
+  "FollowLatest",
+  // The key of the exchange that has room below it, once there is one.
+  { args: { room: Schema.NullOr(Schema.String) } },
+  (scroller: HTMLElement, _args, changes) =>
+    Stream.callback<boolean>(
+      Effect.fnUntraced(function* (queue) {
+        const column = scroller.querySelector<HTMLElement>(":scope > .column");
+        if (column === null) {
+          return;
+        }
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
+        const roomed = () => column.querySelector<HTMLElement>(":scope > .room");
+        const topOf = (element: HTMLElement) =>
+          scroller.scrollTop +
+          element.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top;
+        const distance = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+
+        let stuck = true;
+        let atLatest = true;
+        let room: string | null = null;
+        // Gliding to a message sent here, and where to.
+        let gliding = false;
+        let headed = 0;
+
+        const report = () => {
+          const now = gliding || distance() < near;
+          if (now !== atLatest) {
+            atLatest = now;
+            Queue.offerUnsafe(queue, now);
+          }
+        };
+        const settle = () => {
+          gliding = false;
+          stuck = distance() < near;
+          report();
+        };
+        const glide = (top: number) => {
+          headed = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
+          if (Math.abs(scroller.scrollTop - headed) < 1) {
+            return settle();
+          }
+          gliding = true;
+          scroller.scrollTo({ top: headed, behavior: still.matches ? "instant" : "smooth" });
+        };
+        // A glide ends where it was headed, or when the owner takes over. Not every browser says
+        // when a scroll has ended.
+        const onScroll = () => {
+          if (!gliding || Math.abs(scroller.scrollTop - headed) < 1) {
+            settle();
+          }
+        };
+        // Follows only once the owner has read on past the message that has room.
+        const follow = () => {
+          const group = roomed();
+          if (stuck && !gliding && (group === null || scroller.scrollTop > topOf(group) + 1)) {
+            scroller.scrollTop = scroller.scrollHeight;
+          }
+          if (!gliding) {
+            report();
+          }
+        };
+        const rise = (records: ReadonlyArray<MutationRecord>) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              const parent = node.parentElement;
+              if (
+                node instanceof HTMLElement &&
+                (parent === column || parent?.parentElement === column)
+              ) {
+                node.animate(
+                  [
+                    { opacity: 0, transform: still.matches ? "none" : "translateY(0.5rem)" },
+                    { opacity: 1, transform: "none" },
+                  ],
+                  { duration: 420, easing: ease },
+                );
+              }
+            }
+          }
+        };
+
+        scroller.scrollTop = scroller.scrollHeight;
+        const resized = new ResizeObserver(follow);
+        resized.observe(column);
+        resized.observe(scroller);
+        const arrived = new MutationObserver(rise);
+        arrived.observe(column, { childList: true, subtree: true });
+        const takeOver = ["wheel", "touchstart", "keydown", "scrollend"];
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+        takeOver.forEach((type) => scroller.addEventListener(type, settle, { passive: true }));
+
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            resized.disconnect();
+            arrived.disconnect();
+            scroller.removeEventListener("scroll", onScroll);
+            takeOver.forEach((type) => scroller.removeEventListener(type, settle));
+          }),
+        );
+
+        // Starts in the same frame as the message appears, which is as soon as it's sent.
+        yield* Stream.runForEach(changes, (args) =>
+          Effect.sync(() => {
+            const group = roomed();
+            if (args.room !== null && args.room !== room && group !== null) {
+              glide(topOf(group));
+            }
+            room = args.room;
+          }),
+        ).pipe(Effect.forkScoped);
+      }),
+    ),
+);
+
+// The column, whose end is the latest.
+export const latest = Html.ref("latest", "div");
+
+/** Where and when the page was opened. */
+interface Clock {
+  readonly now: number;
+  readonly timeZone: string;
+}
+
+const zoned = (time: number, { timeZone }: Clock) => DateTime.makeZonedUnsafe(time, { timeZone });
+
+const dayLabel = (day: number, clock: Clock) => {
+  // A day with a change to or from summer time is an hour shorter or longer.
+  const ago = Math.round((dayOf(clock.now, clock.timeZone) - day) / 86_400_000);
+
+  return ago === 0
+    ? "Today"
+    : ago === 1
+      ? "Yesterday"
+      : DateTime.format(zoned(day, clock), { weekday: "long", day: "numeric", month: "long" });
+};
+
+const timeOf = (time: number, clock: Clock) =>
+  DateTime.format(zoned(time, clock), { hour: "numeric", minute: "2-digit" });
+
+/** When something resets: today, later this week, or further off. */
+const resetsAt = (time: number, clock: Clock) => {
+  const days = Math.round(
+    (dayOf(time, clock.timeZone) - dayOf(clock.now, clock.timeZone)) / 86_400_000,
+  );
+  const at = `at ${timeOf(time, clock)}`;
+
+  return days <= 0
+    ? at
+    : days < 7
+      ? `on ${DateTime.format(zoned(time, clock), { weekday: "long" })} ${at}`
+      : `on ${DateTime.format(zoned(time, clock), { day: "numeric", month: "long" })} ${at}`;
+};
+
+const greeting = (clock: Clock) => {
+  const hour = DateTime.getPart(zoned(clock.now, clock), "hour");
+
+  return hour >= 5 && hour < 12
+    ? "Good morning."
+    : hour >= 12 && hour < 18
+      ? "Good afternoon."
+      : "Good evening.";
+};
+
+// Each reply is parsed once. Markdown the parser won't take is shown as it was written.
+const parsed = new Map<string, Markdown.Document>();
+const documentOf = (text: string) => {
+  let document = parsed.get(text);
+  if (document === undefined) {
+    try {
+      document = MarkdownParser.parseMarkdown(text);
+    } catch {
+      document = MarkdownParser.parseMarkdown("");
+    }
+    parsed.set(text, document);
+  }
+  return document;
+};
+
+type H = Html.H<typeof ThreadViewMessage.Type>;
+
+const Chevron = (h: H) =>
+  h.svg
+    .class("chevron")
+    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M4.5 2.5 8 6l-3.5 3.5",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.5",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+const Words = (h: H, words: ToolWords, done: boolean) =>
+  h.span
+    .class("words")
+    .children(
+      done ? words.did : words.doing,
+      words.code !== undefined && " ",
+      words.code !== undefined && h.code(words.code),
+    );
+
+const Said = (h: H, text: string) => {
+  const document = documentOf(text);
+
+  return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document);
+};
+
+const lasted = (seconds: number) =>
+  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+type Waited = { readonly key: string; readonly seconds: number } | null;
+
+// Counted from when the wait began, so it goes on where it was when the line changes around it.
+const ThinkingWords = (h: H, key: string, waited: Waited) => {
+  const seconds = waited?.key === key ? waited.seconds : 0;
+
+  return h.span
+    .key(key)
+    .onMount(Counting().pipe(Mount.map((seconds) => ThreadViewMessage.Waited({ key, seconds }))))
+    .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
+};
+
+/** Lumkin's flame while it waits on the model, and once that's slow, for how long. */
+const Thinking = (h: H, key: string, waited: Waited) =>
+  h.div
+    .key(key)
+    .class("pending")
+    .children(Flame(h), ThinkingWords(h, key, waited));
+
+type Steps = Extract<Item, { kind: "steps" }>;
+
+/**
+ * What Lumkin did for a message, in one line that opens to each step. While the turn runs, the line
+ * is the step going on, beside the flame; once it's done, what it did.
+ */
+const StepsLine = (
+  h: H,
+  item: Steps,
+  clock: Clock,
+  open: ReadonlyArray<string>,
+  waited: Waited,
+) => {
+  const isOpen = open.includes(item.key);
+  const step = item.running ? runningStep(item.steps) : null;
+
+  return h.div
+    .key(item.key)
+    .class("tool", "steps", "opens", isOpen && "open")
+    .children(
+      h.button
+        .class("tool-head")
+        .attrs({ type: "button", "aria-expanded": String(isOpen) })
+        .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+        .children(
+          item.running && Flame(h),
+          h.span
+            .class("label")
+            .children(
+              !item.running
+                ? summaryOf(item.steps)
+                : step !== null
+                  ? Words(h, step.words, false)
+                  : item.pending !== null
+                    ? ThinkingWords(h, item.pending, waited)
+                    : "Thinking",
+            ),
+          Chevron(h),
+        ),
+      isOpen &&
+        h.div
+          .class("steps-list")
+          .attrs({ role: "group", "aria-label": "Steps" })
+          .children(item.steps.map((step) => Line(h, step, clock, open))),
+    );
+};
+
+const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
+  switch (item.kind) {
+    case "day":
+      return h.div.key(item.key).class("day").children(dayLabel(item.day, clock));
+    case "you":
+      return h.div
+        .key(item.key)
+        .class("you")
+        .children(
+          item.files.length > 0 &&
+            h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
+          (item.text !== "" || item.files.length === 0) &&
+            h.div
+              .class("bubble", "paper")
+              .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
+        );
+    case "said":
+      return h.div.key(item.key).class("said").children(Said(h, item.text));
+    // Opens like a tool line. Under a heading alone, there's nothing more to show.
+    case "thought": {
+      const more = item.text !== "";
+      const isOpen = more && open.includes(item.key);
+
+      return h.div
+        .key(item.key)
+        .class("tool", "thought", more && "opens", isOpen && "open")
+        .children(
+          h.button
+            .class("tool-head")
+            .attrs({ type: "button", "aria-expanded": String(isOpen) })
+            .disabled(!more)
+            .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+            .children(h.span.class("label").children(item.heading ?? "Thought"), Chevron(h)),
+          isOpen && h.div.class("thought-text").children(Said(h, item.text)),
+        );
+    }
+    case "tool": {
+      const done = item.state === "done";
+      const stopped = item.state === "stopped";
+      const skipped = item.state === "skipped";
+      // Before it's done, there's only the line itself to read in full.
+      const opens = done || (item.words.code ?? "") !== "";
+      const isOpen = opens && open.includes(item.key);
+
+      return h.div
+        .key(item.key)
+        .class("tool", opens && "opens", isOpen && "open")
+        .children(
+          h.button
+            .class("tool-head")
+            .attrs({ type: "button", "aria-expanded": String(isOpen) })
+            .disabled(!opens)
+            .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+            .children(
+              h.span
+                .class("label")
+                .children(
+                  Words(h, item.words, done),
+                  item.failed && h.span.class("flag").children(" · failed"),
+                  stopped && h.span.class("aside").children(" · stopped"),
+                  skipped && h.span.class("aside").children(" · skipped"),
+                ),
+              Chevron(h),
+            ),
+          isOpen && done && h.pre.class("tool-output").children(item.output),
+        );
+    }
+    case "connected":
+      return h.p
+        .key(item.key)
+        .class("connected-line")
+        .attr("role", "status")
+        .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
+    // Drawn by the page, which holds what's typed into it, and how long Lumkin has been thinking.
+    case "ask":
+    case "pending":
+    case "steps":
+      return null;
+    case "failed":
+      return h.p
+        .key(item.key)
+        .class("failed")
+        .children(...Failure(h, item.why, clock));
+    case "stopped":
+      return h.p.key(item.key).class("stopped").children("Stopped.");
+  }
+};
+
+const modelName = ({ api, provider }: Why) =>
+  api === "claude-code"
+    ? "Claude"
+    : provider === "openai" || provider === "anthropic"
+      ? providerNames[provider]
+      : provider;
+
+/** What went wrong, then what the owner can do about it. */
+const Failure = (h: H, why: Why | null, clock: Clock) => {
+  const tryAgain = "Send a message to try again.";
+  const after = (resetAt: number | null, otherwise: string) =>
+    resetAt === null
+      ? otherwise
+      : `It resets ${resetsAt(resetAt, clock)}. Send a message then to carry on.`;
+  const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
+    `${first} `,
+    h.span.children(...then),
+  ];
+
+  if (why === null) {
+    return said("Lumkin couldn't finish this.", tryAgain);
+  }
+
+  const name = modelName(why);
+  const plan = why.api === "claude-code";
+
+  switch (why.reason) {
+    case "QuotaExhaustedError":
+      return plan
+        ? said(
+            "You've reached your Claude plan's usage limit.",
+            after(why.resetAt, "Send a message once it resets to carry on."),
+          )
+        : said(
+            `Your ${name} account is out of credit or over its limit.`,
+            after(
+              why.resetAt,
+              `Check your plan or billing with ${name}, then ${tryAgain.toLowerCase()}`,
+            ),
+          );
+    case "AuthenticationError":
+      return said(
+        plan
+          ? "Claude Code isn't signed in to your Claude plan any more."
+          : `${name} didn't accept Lumkin's connection.`,
+        h.button
+          .class("inline")
+          .attr("type", "button")
+          .on("click", ThreadViewMessage.RequestedReconnect({ claude: plan }))
+          .children(plan ? "Sign in again" : "Connect it again"),
+        ", then send a message to carry on.",
+      );
+    case "RateLimitError":
+      return said(
+        `${name} has had too many requests.`,
+        why.resetAt === null
+          ? `Wait a minute, then ${tryAgain.toLowerCase()}`
+          : `It asked to wait until ${timeOf(why.resetAt, clock)}. Send a message then to try again.`,
+      );
+    case "InternalProviderError":
+      return said(`${name} had a problem on its side.`, tryAgain);
+    case "NetworkError":
+      return said(`Lumkin couldn't reach ${name}.`, tryAgain);
+    case "TimeoutError":
+      return said(`${name} took too long to reply.`, tryAgain);
+    case "ContentPolicyError":
+      return said(`${name}'s content filter stopped the reply.`, "Try putting it another way.");
+    default:
+      return [
+        ...said(`${name} couldn't answer this.`, tryAgain),
+        h.span.class("said-why").children(why.message),
+      ];
+  }
+};
+
+/** Loaded, and no model is connected yet. */
+const needsModel = (
+  thread: AsyncResult.AsyncResult<{ readonly connections: typeof Connections.Type }, unknown>,
+) => AsyncResult.isSuccess(thread) && !thread.value.connections.model.connected;
+
+const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
+  typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
+  picked: (files) => ThreadViewMessage.PickedFiles({ files }),
+  removed: (key) => ThreadViewMessage.RemovedFile({ key }),
+  send: ThreadViewMessage.RequestedSend(),
+  stop: ThreadViewMessage.RequestedStop(),
+  jump: ThreadViewMessage.ClickedJumpToLatest(),
+};
+
+/** A thread with Lumkin: what's been said in it, and the box to say more. */
+export const ThreadView = Html.component({
+  name: "ThreadView",
+  props: Schema.Struct({
+    thread: ThreadId,
+    // When and where the page was opened, for the greeting and for naming days.
+    now: Schema.Number,
+    timeZone: Schema.String,
+    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
+    enterSends: Schema.Boolean,
+  }),
+  model: Schema.Struct({
+    // The tool lines opened to show what each tool gave back.
+    open: Schema.Array(Schema.String),
+    draft: Schema.String,
+    // What went wrong with the last message sent, until the next is sent.
+    notice: Schema.NullOr(Schema.String),
+    // How many messages this page has sent, which names the next.
+    count: Schema.Int,
+    // The messages sent from this page. The last gets room below it.
+    sent: Schema.Array(
+      Schema.Struct({
+        key: Schema.String,
+        text: Schema.String,
+        files: Schema.Array(FilePart),
+        queueId: Schema.NullOr(Schema.Int),
+        time: Schema.NullOr(Schema.Number),
+      }),
+    ),
+    // The files attached to the message being written, in the order they were added.
+    attached: Schema.Array(Attached),
+    // How many files this page has had attached, which names the next.
+    attachedCount: Schema.Int,
+    // Files are being dragged over the page.
+    dropping: Schema.Boolean,
+    // Whether the latest is in view.
+    atLatest: Schema.Boolean,
+    // How long Lumkin has been thinking, on the line that says so.
+    waited: Schema.NullOr(Schema.Struct({ key: Schema.String, seconds: Schema.Int })),
+    // Asked Lumkin to stop, and not yet heard back.
+    stopping: Schema.Boolean,
+    // Just connected the model from this page: the card says so, the old words fade, and then the
+    // card goes as the greeting arrives. Only on the page: it isn't kept anywhere.
+    welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
+    // Asked to connect the model again after a turn failed, though it's still connected: from the
+    // providers, or Claude's plan when its sign-in has lapsed.
+    reconnecting: Schema.NullOr(Schema.Literals(["providers", "claude"])),
+    // The ask last answered by connecting it here, said where it was. Only on the page.
+    connected: Schema.NullOr(
+      Schema.Struct({
+        key: Schema.String,
+        toolCallId: Schema.String,
+        capability: Ask.fields.capability,
+      }),
+    ),
+  }),
+  message: ThreadViewMessage,
+  queries: {
+    thread: { query: ReadThread, args: ({ props }) => ({ thread: props.thread }) },
+  },
+}).make({
+  init: () => ({
+    open: [],
+    draft: "",
+    notice: null,
+    sent: [],
+    count: 0,
+    attached: [],
+    attachedCount: 0,
+    dropping: false,
+    atLatest: true,
+    waited: null,
+    stopping: false,
+    welcome: null,
+    reconnecting: null,
+    connected: null,
+  }),
+  update: {
+    ClickedTool: ($, { key }) =>
+      $.evolve({
+        open: (open) => (open.includes(key) ? open.filter((each) => each !== key) : [...open, key]),
+      }),
+    UpdatedDraft: ($, { text }) => $.evolve({ draft: text }),
+    RemovedFile: ($, { key }) =>
+      $.evolve({ attached: (attached) => attached.filter((file) => file.key !== key) }).run(
+        Command.interrupt(UploadFile, { key }),
+      ),
+    // Up to the most a message can have. Each starts uploading at once.
+    PickedFiles: ($, { files }) => {
+      if (needsModel($.queries.thread)) {
+        return $.model;
+      }
+      const taken = files
+        .slice(0, Math.max(filesPerMessage - $.model.attached.length, 0))
+        .map((file, index) => ({ key: `file-${$.model.attachedCount + index + 1}`, file }));
+      const fits = taken.filter(({ file }) => file.size <= maxUploadBytes);
+
+      return $.evolve({
+        dropping: false,
+        attachedCount: (count) => count + taken.length,
+        notice: (notice) =>
+          taken.length < files.length
+            ? `A message can have at most ${filesPerMessage} files.`
+            : notice,
+        attached: (attached) => [
+          ...attached,
+          ...taken.map(({ key, file }) => ({
+            key,
+            name: file.name,
+            mediaType: file.type || "application/octet-stream",
+            size: file.size,
+            preview: null,
+            progress: file.size <= maxUploadBytes ? 0 : null,
+            hash: null,
+            failure: file.size <= maxUploadBytes ? null : tooLarge,
+          })),
+        ],
+      }).run(...fits.map(({ key, file }) => UploadFile.make({ key, file })));
+    },
+    DraggedFilesIn: ($) => $.evolve({ dropping: true }),
+    DraggedFilesOut: ($) => $.evolve({ dropping: false }),
+    ShowedPreview: ($, { key, url }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) => (file.key === key ? { ...file, preview: url } : file)),
+      }),
+    UploadProgressed: ($, { key, progress }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) => (file.key === key ? { ...file, progress } : file)),
+      }),
+    // A picture is shown from Lumkin from now on, as it will be once sent.
+    Uploaded: ($, { key, hash }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) =>
+            file.key === key
+              ? {
+                  ...file,
+                  hash,
+                  progress: null,
+                  preview: pictures.has(file.mediaType) ? `/files/${hash}` : null,
+                }
+              : file,
+          ),
+      }),
+    FailedUpload: ($, { key, failure }) =>
+      $.evolve({
+        attached: (attached) =>
+          attached.map((file) =>
+            file.key === key ? { ...file, progress: null, failure, preview: null } : file,
+          ),
+      }),
+    // Lumkin may be working on an earlier one. A message sent meanwhile waits its turn.
+    RequestedSend: ($) => {
+      const text = $.model.draft.trim();
+      const key = `sent-${$.model.count + 1}`;
+      const files = $.model.attached.flatMap(({ hash, name, mediaType, size }) =>
+        hash === null ? [] : [{ type: "file" as const, hash, name, mediaType, size }],
+      );
+
+      // Shown at once, at the top, before the server has it.
+      return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
+        ? $.model
+        : $.evolve({
+            draft: "",
+            attached: [],
+            notice: null,
+            sent: (sent) => [...sent, { key, text, files, queueId: null, time: null }],
+            count: (count) => count + 1,
+          }).run(SendMessage.make({ thread: $.props.thread, key, text, files }));
+    },
+    SucceededSendMessage: ($, { key, queueId, time }) =>
+      $.evolve({
+        sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
+      }),
+    // Taken off the page, and put back in the box, ahead of anything written since.
+    FailedSendMessage: ($, { key, text }) => {
+      const files = $.model.sent.find((each) => each.key === key)?.files ?? [];
+
+      return $.evolve({
+        sent: (sent) => sent.filter((each) => each.key !== key),
+        draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
+        attachedCount: (count) => count + files.length,
+        attached: (attached) => [
+          ...files.map((file, index) => ({
+            key: `file-${$.model.attachedCount + index + 1}`,
+            name: file.name ?? "Untitled",
+            mediaType: file.mediaType,
+            size: file.size,
+            preview: pictures.has(file.mediaType) ? `/files/${file.hash}` : null,
+            progress: null,
+            hash: file.hash,
+            failure: null,
+          })),
+          ...attached,
+        ],
+        notice: "That didn't send. Check your connection, and try again.",
+      });
+    },
+    ScrolledThread: ($, { atLatest }) => $.evolve({ atLatest }),
+    Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
+    ClickedJumpToLatest: ($) =>
+      $.run(
+        HtmlCommand.scrollIntoView(latest, () => Component.noop, {
+          block: "end",
+          behavior: "smooth",
+        }),
+      ),
+    // Once, however often it's pressed. The thread says when the turn has ended.
+    RequestedStop: ($) =>
+      $.model.stopping
+        ? $.model
+        : $.evolve({ stopping: true, notice: null }).run(StopTurn.make({ thread: $.props.thread })),
+    FinishedStop: ($, { stopped }) =>
+      $.evolve({
+        stopping: false,
+        notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
+      }),
+    // The card stays, to say so, while the thread hears the same.
+    ConnectedModel: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
+    // The old words fade first, so they never change under the eye.
+    WaitedToWelcome: ($) =>
+      $.model.welcome === "connected"
+        ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
+        : $.evolve({ welcome: "going" }),
+    Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
+    // Claude Code's own sign-in, or the choice of provider, in the card below.
+    RequestedReconnect: ($, { claude }) =>
+      $.evolve({ reconnecting: claude ? "claude" : "providers" }),
+    // Said where the ask was, until the thread catches up.
+    ConnectedSearch: ($, { key, toolCallId }) =>
+      $.evolve({ connected: { key, toolCallId, capability: "search" } }),
+  },
+  view: (
+    h,
+    {
+      open,
+      draft,
+      notice,
+      sent,
+      attached,
+      dropping,
+      atLatest,
+      waited,
+      welcome,
+      reconnecting,
+      connected,
+    },
+  ) => {
+    const thread = h.queries.thread;
+    const loaded = AsyncResult.isSuccess(thread);
+    const projected = loaded
+      ? project(thread.value.events, thread.value.waiting, h.props.timeZone, thread.value.asks)
+      : { items: [], working: false };
+    const closed = needsModel(thread);
+    // Nothing works on a message that waits for a model, so it isn't shown as thought about.
+    const shown = withConnected(
+      closed ? projected.items.filter((item) => item.kind !== "pending") : projected.items,
+      connected,
+    );
+    const items = withSent(shown, sent, h.props.now, h.props.timeZone);
+    // A message on its way to Lumkin counts as work.
+    const working = !closed && (projected.working || items.length > shown.length);
+    const clock = h.props;
+    const offline = loaded && !thread.value.connected;
+    const groups = exchanges(folded(items, working));
+    const last = groups.at(-1);
+    const mine = sent.at(-1)?.key;
+    const room =
+      last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
+    const scroller = h.main.class("scroller");
+    const start = reconnecting ?? "providers";
+    // Keyed by where it starts, so connecting again starts it there.
+    const modelCard =
+      (closed || reconnecting !== null || welcome !== null) &&
+      ModelCard(h, {
+        key: start,
+        props: { start, welcome },
+        onEmit: {
+          Connected: () => ThreadViewMessage.ConnectedModel(),
+          Left: () => ThreadViewMessage.Welcomed(),
+        },
+      });
+    // Only main greets, before anything has been said in it. A thread starts on a message.
+    const greets = loaded && items.length === 0 && h.props.thread === "main";
+    // It says who it is once, before it can do anything. After that, it greets.
+    const introduces = welcome === null ? closed : welcome !== "going";
+
+    const page = h.div.class(
+      "thread",
+      working && "working",
+      offline && "offline",
+      greets && "empty",
+    );
+
+    // Files can be dropped anywhere on it, once there's a model to send them to.
+    return (
+      closed
+        ? page
+        : page
+            .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
+            .on("dragenter", ThreadViewMessage.DraggedFilesIn())
+            .on("dragleave", ThreadViewMessage.DraggedFilesOut())
+            .on("drop", ({ files }) => ThreadViewMessage.PickedFiles({ files }))
+    ).children(
+      (loaded
+        ? scroller.onMount(
+            FollowLatest({ room }).pipe(
+              Mount.map((atLatest) => ThreadViewMessage.ScrolledThread({ atLatest })),
+            ),
+          )
+        : scroller
+      ).children(
+        h.div
+          .class("column")
+          .ref(latest)
+          .children(
+            greets &&
+              h.div
+                .class("hello", welcome === "fading" && "leaves", welcome === "going" && "arrives")
+                .children(
+                  Flame(h),
+                  h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
+                  h.p(
+                    introduces
+                      ? "Connect a provider below, and we can get started."
+                      : "Tell me what's on your plate, or ask me anything.",
+                  ),
+                ),
+            groups.length === 0 && modelCard,
+            // The card goes in the last exchange, so it shows in the room below a message sent here.
+            groups.map((group) =>
+              h.div
+                .key(group.key)
+                .class("exchange", group.key === room && "room")
+                .children(
+                  group.items.map((item) =>
+                    item.kind === "ask" && item.capability === "google"
+                      ? GoogleAsk(h, {
+                          key: item.key,
+                          props: {
+                            id: item.key,
+                            thread: h.props.thread,
+                            toolCallIds: item.toolCallIds,
+                            clientSaved: item.clientSaved,
+                            adding: item.adding,
+                            account: item.account,
+                            returnAddress: `${location.origin}/connections/google/finish`,
+                          },
+                        })
+                      : item.kind === "ask"
+                        ? SearchAsk(h, {
+                            key: item.key,
+                            props: {
+                              id: item.key,
+                              thread: h.props.thread,
+                              toolCallIds: item.toolCallIds,
+                            },
+                            onEmit: {
+                              Connected: () =>
+                                ThreadViewMessage.ConnectedSearch({
+                                  key: item.key,
+                                  toolCallId: item.toolCallIds[0] ?? "",
+                                }),
+                            },
+                          })
+                        : item.kind === "pending"
+                          ? Thinking(h, item.key, waited)
+                          : item.kind === "steps"
+                            ? StepsLine(h, item, clock, open, waited)
+                            : Line(h, item, clock, open),
+                  ),
+                  group === last && modelCard,
+                ),
+            ),
+          ),
+      ),
+      Composer(
+        h,
+        draft,
+        attached,
+        h.props.enterSends,
+        notice,
+        atLatest,
+        working && draft.trim() === "" && attached.length === 0,
+        offline,
+        closed,
+        onComposer,
+      ),
+      dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
+    );
+  },
+});

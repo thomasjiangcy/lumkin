@@ -4,6 +4,8 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 
+import type { ThreadId } from "#queries/read-thread.ts";
+
 import { Arrow, Check } from "#components/icons.ts";
 
 /** The card's title, with a way back a step before it when there is one. */
@@ -39,12 +41,12 @@ export const Connected = <M>(h: Html.H<M>) =>
 /** Goes on without what the calls asked for. One answered already counts. */
 export const declineAll = Effect.map(
   HttpApiClient.make(LumkinApi),
-  (lumkin) => (toolCallIds: ReadonlyArray<string>) =>
+  (lumkin) => (thread: typeof ThreadId.Type, toolCallIds: ReadonlyArray<string>) =>
     Effect.forEach(
       toolCallIds,
       (toolCallId) =>
         lumkin.threads
-          .decline({ params: { id: "main", toolCallId } })
+          .decline({ params: { id: thread, toolCallId } })
           .pipe(Effect.catchTag("NotFound", () => Effect.void)),
       { discard: true },
     ),

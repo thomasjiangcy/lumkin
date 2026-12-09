@@ -6,6 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { External } from "#components/icons.ts";
 import { declineAll } from "./ask.ts";
+import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
@@ -51,15 +52,15 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/Conn
 
 /** Goes on without what the calls asked for. One answered already counts. */
 export class DeclineAsks extends Command.Service<DeclineAsks>()("thread/DeclineAsks", {
-  args: { toolCallIds: Schema.Array(Schema.String) },
+  args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
   success: SearchAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
       declineAll,
       (decline) =>
-        ({ toolCallIds }) =>
-          decline(toolCallIds).pipe(
+        ({ thread, toolCallIds }) =>
+          decline(thread, toolCallIds).pipe(
             Effect.match({
               onSuccess: () => SearchAskMessage.SucceededDeclineAsks(),
               onFailure: () => SearchAskMessage.FailedDeclineAsks(),
@@ -85,6 +86,8 @@ export const SearchAskNoDeps = Html.component({
   props: Schema.Struct({
     // Names the card on the page.
     id: Schema.String,
+    // The thread it's in.
+    thread: ThreadId,
     // The searches waiting for a key, oldest first.
     toolCallIds: Schema.Array(Schema.String),
   }),
@@ -113,7 +116,7 @@ export const SearchAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineAsks.make({ toolCallIds: $.props.toolCallIds }),
+            DeclineAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
           ),
     // The thread stops asking once it hears, and the card goes.
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),

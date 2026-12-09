@@ -3,6 +3,7 @@ import { Case } from "@effect/ui/testing";
 import { GoogleAskNoDeps } from "./google-ask.ts";
 
 const props = {
+  thread: "main" as const,
   id: "ask-call-gmail",
   toolCallIds: ["call-gmail"],
   clientSaved: false,

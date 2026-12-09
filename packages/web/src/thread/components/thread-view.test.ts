@@ -8,8 +8,8 @@ import { Effect } from "effect";
 import { declinedResult } from "@lumkin/api";
 
 import {
-  ThreadPage,
-  ThreadPageMessage,
+  ThreadView,
+  ThreadViewMessage,
   Counting,
   FollowLatest,
   latest,
@@ -17,12 +17,17 @@ import {
   UploadFile,
   StopTurn,
   WaitToWelcome,
-} from "./thread-page.ts";
-import { PastedFiles } from "#thread/components/composer.ts";
-import { ModelCard, ModelCardEvents } from "#thread/components/model-card.ts";
-import { SearchAsk, SearchAskEvents } from "#thread/components/search-ask.ts";
+} from "./thread-view.ts";
+import { PastedFiles } from "./composer.ts";
+import { ModelCard, ModelCardEvents } from "./model-card.ts";
+import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
 
-const props = { now: Date.UTC(2026, 10, 30, 23), timeZone: "Asia/Tokyo", enterSends: true };
+const props = {
+  thread: "main" as const,
+  now: Date.UTC(2026, 10, 30, 23),
+  timeZone: "Asia/Tokyo",
+  enterSends: true,
+};
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const asked = {
   type: "input" as const,
@@ -82,7 +87,7 @@ const thinkingLine = HtmlLocator.role("button", { name: "Thinking" });
 
 it.live("greets the owner before anything has been said", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -101,7 +106,7 @@ it.live("greets the owner before anything has been said", () =>
 
 it.live("opens a turn's line to its steps, and a step to what it gave back, and closes it", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -128,7 +133,7 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
 
 it.live("says the running call on the turn's line, and opens a step before it's done", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const command = "du -sh ~/Pictures/2026 ~/Pictures/Lightroom | sort -rh";
     const line = HtmlLocator.role("button", { name: `Running ${command}` });
     const running = step(`Running ${command}`);
@@ -183,7 +188,7 @@ it.live(
   "shows a thought under its heading, opens it to its words, and can't open one with none",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadPage, props);
+      const scene = yield* HtmlScene.make(ThreadView, props);
       const thinking = (thinking: string) => ({ type: "thinking" as const, thinking });
       const searching = HtmlLocator.role("button", { name: "Searching for concert listings" });
       const words = Locator.text("I'll look up this week.");
@@ -244,7 +249,7 @@ const empty = {
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -254,14 +259,16 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toBeDisabled()
       .type(box, "  Book the train  ")
       .keydown(box, "Enter")
-      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train", files: [] }))
+      .expectExact(
+        SendMessage.make({ thread: "main", key: "sent-1", text: "Book the train", files: [] }),
+      )
       .expect(box)
       .toHaveValue("")
       .expect(Locator.text("Book the train"))
       .toHaveCount(1)
       .resolve(
         SendMessage,
-        ThreadPageMessage.FailedSendMessage({ key: "sent-1", text: "Book the train" }),
+        ThreadViewMessage.FailedSendMessage({ key: "sent-1", text: "Book the train" }),
       )
       .expect(Locator.text("Book the train"))
       .toBeAbsent()
@@ -269,6 +276,30 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toHaveValue("Book the train")
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't send. Check your connection, and try again.");
+  }),
+);
+
+it.live("greets only in main, and sends and stops in the thread it shows", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3 });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ room: null }))
+      .expect(HtmlLocator.role("heading"))
+      .toBeAbsent()
+      .type(box, "Book the 9:00")
+      .keydown(box, "Enter")
+      .expectExact(SendMessage.make({ thread: 3, key: "sent-1", text: "Book the 9:00", files: [] }))
+      .resolve(
+        SendMessage,
+        ThreadViewMessage.SucceededSendMessage({ key: "sent-1", queueId: 1, time: props.now }),
+      )
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
+      .click(HtmlLocator.role("button", { name: "Stop" }))
+      .expectExact(StopTurn.make({ thread: 3 }))
+      .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: true }));
   }),
 );
 
@@ -295,7 +326,7 @@ const sentNotes = {
 
 it.live("uploads files as they're attached, and sends them with what's written", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -303,28 +334,29 @@ it.live("uploads files as they're attached, and sends them with what's written",
       .expectMount(FollowLatest({ room: null }))
       .change(attach, { files: [picture, notes] })
       .expectExact(uploadPicture, uploadNotes)
-      .next(uploadPicture, ThreadPageMessage.ShowedPreview({ key: "file-1", url: "blob:dusk" }))
+      .next(uploadPicture, ThreadViewMessage.ShowedPreview({ key: "file-1", url: "blob:dusk" }))
       .expect(thumbnail)
       .toHaveAttributes({ src: "blob:dusk" })
-      .next(uploadPicture, ThreadPageMessage.UploadProgressed({ key: "file-1", progress: 0.5 }))
+      .next(uploadPicture, ThreadViewMessage.UploadProgressed({ key: "file-1", progress: 0.5 }))
       .expect(HtmlLocator.role("progressbar", { name: "Uploading dusk.jpg" }))
       .toHaveCount(1)
       .type(box, "Which is better?")
       // Not until every file is up.
       .expect(send)
       .toBeDisabled()
-      .next(uploadPicture, ThreadPageMessage.Uploaded({ key: "file-1", hash: "h1" }))
+      .next(uploadPicture, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h1" }))
       .end(uploadPicture)
       // Shown from Lumkin once it has it, as it will be once sent.
       .expect(thumbnail)
       .toHaveAttributes({ src: "/files/h1" })
-      .next(uploadNotes, ThreadPageMessage.Uploaded({ key: "file-2", hash: "h2" }))
+      .next(uploadNotes, ThreadViewMessage.Uploaded({ key: "file-2", hash: "h2" }))
       .end(uploadNotes)
       .expect(HtmlLocator.role("progressbar"))
       .toHaveCount(0)
       .click(send)
       .expectExact(
         SendMessage.make({
+          thread: "main",
           key: "sent-1",
           text: "Which is better?",
           files: [sentPicture, sentNotes],
@@ -338,7 +370,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
       .toHaveCount(0)
       .resolve(
         SendMessage,
-        ThreadPageMessage.FailedSendMessage({ key: "sent-1", text: "Which is better?" }),
+        ThreadViewMessage.FailedSendMessage({ key: "sent-1", text: "Which is better?" }),
       )
       // Back in the box with what was written, ready to send again.
       .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
@@ -352,7 +384,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
 
 it.live("sends files alone, dropped anywhere on the page", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const dropped = UploadFile.make({ key: "file-1", file: notes });
 
     scene
@@ -366,11 +398,12 @@ it.live("sends files alone, dropped anywhere on the page", () =>
       .expectExact(dropped)
       .expect(Locator.text("Drop files to attach them"))
       .toBeAbsent()
-      .next(dropped, ThreadPageMessage.Uploaded({ key: "file-1", hash: "h2" }))
+      .next(dropped, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h2" }))
       .end(dropped)
       .click(send)
       .expectExact(
         SendMessage.make({
+          thread: "main",
           key: "sent-1",
           text: "",
           files: [{ ...sentNotes }],
@@ -381,7 +414,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
       .toHaveAttributes({ href: "/files/h2?name=notes.txt", download: "notes.txt" })
       .resolve(
         SendMessage,
-        ThreadPageMessage.SucceededSendMessage({
+        ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
           queueId: 1,
           time: props.now,
@@ -393,7 +426,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
 
 it.live("attaches files pasted into the message box", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -401,7 +434,7 @@ it.live("attaches files pasted into the message box", () =>
       .expectMount(FollowLatest({ room: null }))
       .mounted(PastedFiles, [picture])
       .expectExact(uploadPicture)
-      .next(uploadPicture, ThreadPageMessage.Uploaded({ key: "file-1", hash: "h1" }))
+      .next(uploadPicture, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h1" }))
       .end(uploadPicture)
       .expect(thumbnail)
       .toHaveAttributes({ src: "/files/h1" });
@@ -410,7 +443,7 @@ it.live("attaches files pasted into the message box", () =>
 
 it.live("stops an upload when its file is removed, and won't send with a file that failed", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -424,7 +457,7 @@ it.live("stops an upload when its file is removed, and won't send with a file th
       .toHaveCount(0)
       .next(
         uploadNotes,
-        ThreadPageMessage.FailedUpload({ key: "file-2", failure: "Too large: at most 1 GB" }),
+        ThreadViewMessage.FailedUpload({ key: "file-2", failure: "Too large: at most 1 GB" }),
       )
       .end(uploadNotes)
       .expect(Locator.text("Too large: at most 1 GB"))
@@ -440,7 +473,7 @@ it.live("stops an upload when its file is removed, and won't send with a file th
 
 it.live("starts a new line with Enter on a phone, and sends with the button", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, { ...props, enterSends: false });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, enterSends: false });
 
     scene
       .expectMount(PastedFiles())
@@ -452,10 +485,12 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
       .expect(box)
       .toHaveValue("Book the train")
       .click(send)
-      .expectExact(SendMessage.make({ key: "sent-1", text: "Book the train", files: [] }))
+      .expectExact(
+        SendMessage.make({ thread: "main", key: "sent-1", text: "Book the train", files: [] }),
+      )
       .resolve(
         SendMessage,
-        ThreadPageMessage.SucceededSendMessage({
+        ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
           queueId: 1,
           time: props.now,
@@ -470,7 +505,7 @@ const said = Locator.text("What's in my notes?");
 
 it.live("shows a message at the top as it's sent, once, and jumps back to the latest", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const sent = {
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
@@ -485,7 +520,9 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .expectMount(FollowLatest({ room: null }))
       .type(box, "What's in my notes?")
       .click(send)
-      .expectExact(SendMessage.make({ key: "sent-1", text: "What's in my notes?", files: [] }))
+      .expectExact(
+        SendMessage.make({ thread: "main", key: "sent-1", text: "What's in my notes?", files: [] }),
+      )
       .expectMount(FollowLatest({ room: "exchange-sent-1" }))
       .expect(said)
       .toHaveCount(1)
@@ -496,7 +533,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .toHaveCount(1)
       .resolve(
         SendMessage,
-        ThreadPageMessage.SucceededSendMessage({
+        ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
           queueId: 1,
           time: props.now,
@@ -539,7 +576,7 @@ const stopped = {
 
 it.live("turns Send into Stop while Lumkin works and nothing is written, and stops it once", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -562,17 +599,17 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
       .toHaveCount(1)
       .type(box, "")
       .click(stop)
-      .expectExact(StopTurn.make())
+      .expectExact(StopTurn.make({ thread: "main" }))
       .keepPending(StopTurn)
       // Pressed again before it's heard back, it still asks only once.
       .click(stop)
-      .expectExact(StopTurn.make())
-      .resolve(StopTurn, ThreadPageMessage.FinishedStop({ stopped: false }))
+      .expectExact(StopTurn.make({ thread: "main" }))
+      .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: false }))
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't stop Lumkin. Check your connection, and try again.")
       .click(stop)
-      .expectExact(StopTurn.make())
-      .resolve(StopTurn, ThreadPageMessage.FinishedStop({ stopped: true }))
+      .expectExact(StopTurn.make({ thread: "main" }))
+      .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: true }))
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .loaded("thread", stopped)
@@ -589,7 +626,7 @@ const heading = HtmlLocator.role("heading");
 
 it.live("keeps the message box closed until a model is connected", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const waits = { ...empty, events: [{ ...asked, id: 1, threadId: 1, createdAt: props.now }] };
 
     scene
@@ -622,7 +659,7 @@ it.live("keeps the message box closed until a model is connected", () =>
 
 it.live("welcomes the owner once the card says the model is connected, then lets the card go", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -637,11 +674,11 @@ it.live("welcomes the owner once the card says the model is connected, then lets
       .loaded("thread", empty)
       // A moment later, the old words fade, then the card goes as the greeting comes.
       .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .expect(heading)
       .toHaveText("Hi, I'm Lumkin.")
       .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .expect(heading)
       .toHaveText("Good morning.")
       .childEmit(ModelCard, "providers", ModelCardEvents.Left())
@@ -678,7 +715,7 @@ const hour = 3_600_000;
 
 it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
 
     scene
@@ -699,7 +736,7 @@ const signInAgain = HtmlLocator.role("button", { name: "Sign in again" });
 
 it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const lapsed = {
       message: "Claude Code here isn't signed in to the Claude plan any more.",
       retryable: false,
@@ -718,16 +755,16 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
       .click(signInAgain)
       .childEmit(ModelCard, "claude", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .childEmit(ModelCard, "claude", ModelCardEvents.Left());
   }),
 );
 
 it.live("offers to connect again when another provider turns Lumkin down", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const refused = { message: "InvalidKey", retryable: false, reason: "AuthenticationError" };
 
     scene
@@ -740,16 +777,16 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
       .click(HtmlLocator.role("button", { name: "Connect it again" }))
       .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .expectExact(WaitToWelcome.make({ ms: 220 }))
-      .resolve(WaitToWelcome, ThreadPageMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .childEmit(ModelCard, "providers", ModelCardEvents.Left());
   }),
 );
 
 it.live("shows the provider's own words for a failure Lumkin has none for", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
     const message = "Invalid request. The model `gpt-0` does not exist.";
 
     scene
@@ -861,7 +898,7 @@ const searchConnected = Locator.text("Connected web search, with Parallel");
 
 it.live("puts a line in the ask's place once search is connected from it, and goes on", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
@@ -890,7 +927,7 @@ it.live("puts a line in the ask's place once search is connected from it, and go
 
 it.live("says the search was skipped once the owner says not now", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props);
+    const scene = yield* HtmlScene.make(ThreadView, props);
 
     scene
       .expectMount(PastedFiles())
