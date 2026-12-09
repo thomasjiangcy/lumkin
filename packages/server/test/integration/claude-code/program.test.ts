@@ -152,6 +152,29 @@ it.live("stops a sign-in when another starts", () =>
   }).pipe(Effect.scoped, Effect.provide(InNewHome())),
 );
 
+/** A program in Claude Code's place that ignores being asked to stop, and says when it's ready. */
+const Stubborn = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const program = `${yield* fs.makeTempDirectoryScoped()}/claude`;
+  yield* fs.writeFileString(program, `#!/bin/sh\ntrap '' HUP\necho "ready $$"\nexec sleep 30\n`);
+  yield* fs.chmod(program, 0o755);
+
+  return ClaudeCode.layerFrom(Effect.succeed(program));
+}).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
+
+it.live("kills a sign-in that ignores being stopped", () =>
+  Effect.gen(function* () {
+    const pid = yield* Effect.gen(function* () {
+      const shown = yield* watch(
+        yield* Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.signIn(size)),
+      );
+      return Number((yield* until(shown, /ready \d+/)).match(/ready (\d+)/)?.[1]);
+    }).pipe(Effect.scoped);
+
+    expect(() => process.kill(pid, 0)).toThrow();
+  }).pipe(Effect.provide(Stubborn)),
+);
+
 it.live("fails to start a sign-in when Claude Code isn't there", () =>
   Effect.gen(function* () {
     const failed = yield* Effect.flip(

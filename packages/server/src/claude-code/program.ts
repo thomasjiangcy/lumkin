@@ -31,6 +31,8 @@ import { version } from "#version.ts";
 import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
 
 const checkFor = Duration.seconds(10);
+// Claude Code ends well within this when asked. One that doesn't is killed.
+const stopFor = Duration.seconds(2);
 
 const AuthStatus = Schema.fromJsonString(
   Schema.Struct({
@@ -109,14 +111,24 @@ export const make = Effect.fn("claudeCode.make")(function* (
   // One sign-in at a time: a new one stops the last, and waits until it has ended.
   type Running = { readonly terminal: IPty; readonly exited: Deferred.Deferred<void> };
   const running = yield* Ref.make(Option.none<Running>());
-  const stop = ({ terminal, exited }: Running) =>
+  const signal = (terminal: IPty, name: "SIGHUP" | "SIGKILL") =>
     Effect.sync(() => {
       try {
-        terminal.kill();
+        terminal.kill(name);
       } catch {
         // It had exited already.
       }
-    }).pipe(Effect.andThen(Deferred.await(exited)));
+    });
+  const stop = ({ terminal, exited }: Running) =>
+    Effect.andThen(
+      signal(terminal, "SIGHUP"),
+      Deferred.await(exited).pipe(
+        Effect.timeoutOrElse({
+          duration: stopFor,
+          orElse: () => Effect.andThen(signal(terminal, "SIGKILL"), Deferred.await(exited)),
+        }),
+      ),
+    );
 
   const signedIn = Effect.gen(function* () {
     const handle = yield* spawner.spawn(
