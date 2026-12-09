@@ -4,3 +4,4 @@
  */
 @import "../styles.css";
 @import "./brand-page.css" layer(pages);
+@import "./threads-prototype.css" layer(pages);
