@@ -3,7 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { answerAsks, openAsks } from "./asks.ts";
-import { readEvents, threadChanged } from "./events.ts";
+import { Event, readEvents, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
@@ -25,6 +25,59 @@ export const startThread = Effect.fn("threads.start")(function* () {
   const { id } = yield* insert(undefined);
 
   return id;
+});
+
+/** The event isn't a message in main: the owner's, or Lumkin's reply. Or there is no such event. */
+export class NotAMessage extends Data.TaggedError("NotAMessage")<{
+  readonly eventId: number;
+}> {}
+
+const isMessage = (event: Event) =>
+  event.type === "input" ||
+  (event.type === "model-responded" && event.data.content.some((part) => part.type === "text"));
+
+/**
+ * The thread on a message in main, started if it has none. Returns its id, the same one each time
+ * for the same message.
+ */
+export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const createdAt = yield* Clock.currentTimeMillis;
+  const existing = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.Int }),
+    execute: (id) => sql`select id from threads where parent_event_id = ${id}`,
+  });
+  const parent = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Event,
+    execute: (id) => sql`
+      select id, thread_id as threadId, type, data, created_at as createdAt from events
+      where id = ${id} and thread_id = (select id from threads where main = 1)
+    `,
+  });
+  const insert = SqlSchema.findOne({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.Int }),
+    execute: (id) => sql`
+      insert into threads (parent_event_id, created_at) values (${id}, ${createdAt}) returning id
+    `,
+  });
+
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const found = yield* existing(parentEventId);
+      if (Option.isSome(found)) {
+        return found.value.id;
+      }
+      const event = yield* parent(parentEventId);
+      if (Option.isNone(event) || !isMessage(event.value)) {
+        return yield* new NotAMessage({ eventId: parentEventId });
+      }
+
+      return (yield* insert(parentEventId)).id;
+    }),
+  );
 });
 
 /** The id of the main thread, which always exists. */
