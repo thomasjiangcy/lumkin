@@ -9,8 +9,10 @@ import {
   Config,
   Context,
   Data,
+  Deferred,
   Duration,
   Effect,
+  Exit,
   Layer,
   Option,
   Queue,
@@ -104,16 +106,17 @@ export const make = Effect.fn("claudeCode.make")(function* (
     if (Option.isSome(value)) env[name] = value.value;
   }
 
-  // One sign-in at a time: a new one stops the last.
-  const running = yield* Ref.make(Option.none<IPty>());
-  const stop = (terminal: IPty) =>
+  // One sign-in at a time: a new one stops the last, and waits until it has ended.
+  type Running = { readonly terminal: IPty; readonly exited: Deferred.Deferred<void> };
+  const running = yield* Ref.make(Option.none<Running>());
+  const stop = ({ terminal, exited }: Running) =>
     Effect.sync(() => {
       try {
         terminal.kill();
       } catch {
         // It had exited already.
       }
-    });
+    }).pipe(Effect.andThen(Deferred.await(exited)));
 
   const signedIn = Effect.gen(function* () {
     const handle = yield* spawner.spawn(
@@ -188,20 +191,25 @@ export const make = Effect.fn("claudeCode.make")(function* (
         }),
       catch: (error) => unavailable(String(error)),
     });
-    yield* Ref.set(running, Option.some(terminal));
+    // Listened to from the start, so nothing it prints before the page reads is lost.
+    const printed = yield* Queue.unbounded<string, Cause.Done>();
+    const exited = yield* Deferred.make<void>();
+    terminal.onData((data) => Queue.offerUnsafe(printed, data));
+    terminal.onExit(() => {
+      Queue.endUnsafe(printed);
+      Deferred.doneUnsafe(exited, Exit.void);
+    });
+
+    const current = { terminal, exited };
+    yield* Ref.set(running, Option.some(current));
     yield* Effect.addFinalizer(() =>
       Effect.andThen(
-        stop(terminal),
-        Ref.update(running, (current) =>
-          Option.isSome(current) && current.value === terminal ? Option.none() : current,
+        stop(current),
+        Ref.update(running, (last) =>
+          Option.isSome(last) && last.value === current ? Option.none() : last,
         ),
       ),
     );
-
-    // Listened to from the start, so nothing it prints before the page reads is lost.
-    const printed = yield* Queue.unbounded<string, Cause.Done>();
-    terminal.onData((data) => Queue.offerUnsafe(printed, data));
-    terminal.onExit(() => Queue.endUnsafe(printed));
     const output = Stream.fromQueue(printed);
 
     return {

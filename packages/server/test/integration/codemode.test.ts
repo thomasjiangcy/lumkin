@@ -5,7 +5,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { expect, it } from "@effect/vitest";
-import { Effect, Fiber, Layer } from "effect";
+import { Effect, Layer } from "effect";
 
 import { Google } from "#connections/google.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -178,20 +178,12 @@ it.live("lets the script hear when a call fails, and fails with what it didn't c
 
 it.live("stops a script that never ends, without holding up the server", () =>
   Effect.gen(function* () {
-    let ticks = 0;
-    const ticking = yield* Effect.forkChild(
-      Effect.forever(
-        Effect.andThen(
-          Effect.sleep("5 millis"),
-          Effect.sync(() => ticks++),
-        ),
-      ),
+    const ticking = Effect.sleep("5 millis").pipe(
+      Effect.repeat({ times: 20 }),
+      Effect.as("ticked"),
     );
-    const stopped = yield* Effect.flip(run("while (true) {}").pipe(Effect.timeout("300 millis")));
-    yield* Fiber.interrupt(ticking);
 
-    expect(stopped._tag).toBe("TimeoutError");
-    expect(ticks).toBeGreaterThan(20);
+    expect(yield* Effect.raceFirst(run("while (true) {}"), ticking)).toBe("ticked");
   }).pipe(Effect.provide(Servers)),
 );
 
