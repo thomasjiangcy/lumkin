@@ -1,11 +1,13 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
+
+import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent } from "#thread/events.ts";
-import { takeInputs } from "#thread/queue.ts";
+import { addInput, takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -48,7 +50,10 @@ const message = (text: string) => ({ content: [{ type: "text", text }] });
 
 type Responded = Extract<NewEvent, { type: "model-responded" }>;
 
-const responded = (content: Responded["data"]["content"]): Responded => ({
+const responded = (
+  content: Responded["data"]["content"],
+  stopReason: Responded["data"]["stopReason"] = "stop",
+): Responded => ({
   type: "model-responded",
   data: {
     api: "test",
@@ -56,7 +61,7 @@ const responded = (content: Responded["data"]["content"]): Responded => ({
     model: "test",
     content,
     usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
-    stopReason: "stop",
+    stopReason,
   },
 });
 
@@ -74,6 +79,8 @@ const aTurnInMain = Effect.gen(function* () {
 
   yield* post("/threads/2/messages", message("Hi."));
   yield* takeInputs(Option.getOrThrow(yield* claimThread()));
+
+  return main;
 });
 
 it.live("starts a thread on the owner's message, and on Lumkin's reply, in main", () =>
@@ -123,3 +130,100 @@ it.live("takes messages in the thread it starts", () =>
     expect(read).toMatchObject({ events: [], waiting: [message("Where to stay?")] });
   }).pipe(Effect.provide(TestServer)),
 );
+
+const read = (threadId: number | "main") =>
+  Effect.flatMap(HttpClient.get(`/threads/${threadId}/events`), (response) => response.json);
+
+it.live("lists main's threads, with their replies, the latest, and whether Lumkin is busy", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+
+    // On Lumkin's reply: a turn that books, then one that fails.
+    expect(yield* start(3)).toEqual({ status: 200, body: { id: 3 } });
+    yield* post("/threads/3/messages", message("Book the 9:00."));
+    const booking = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(booking);
+    yield* appendEvent(
+      booking,
+      responded(
+        [
+          { type: "text", text: "Checking." },
+          { type: "toolCall", id: "call-2", name: "book", arguments: {} },
+        ],
+        "toolUse",
+      ),
+    );
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, working: true }] });
+
+    yield* appendEvent(booking, responded([{ type: "text", text: "Booked." }]));
+    yield* appendEvent(booking, { type: turnFinished, data: { reason: "done" } });
+    expect(yield* read("main")).toMatchObject({
+      threads: [{ id: 3, replies: 2, latest: "Booked.", working: false }],
+    });
+
+    yield* post("/threads/3/messages", message("Cancel it."));
+    yield* takeInputs(booking);
+    yield* appendEvent(booking, responded([{ type: "text", text: "Sorry," }], "error"));
+    yield* appendEvent(booking, { type: turnFinished, data: { reason: "failed" } });
+
+    // On the owner's message, with a message still waiting.
+    yield* start(1);
+    yield* post("/threads/4/messages", message("Where   to\nstay?"));
+
+    expect(yield* read("main")).toMatchObject({
+      threads: [
+        { id: 4, parentEventId: 1, replies: 1, latest: "Where to stay?", working: true },
+        { id: 3, parentEventId: 3, replies: 3, latest: "Cancel it.", working: false },
+      ],
+    });
+    // Threads hang off main alone.
+    expect(yield* read(3)).toMatchObject({ threads: [] });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("says which message a thread is on, and nothing for main", () =>
+  Effect.gen(function* () {
+    yield* aTurnInMain;
+    yield* start(3);
+
+    expect(yield* read(3)).toMatchObject({ parentEventId: 3 });
+    expect(yield* read("main")).toMatchObject({ parentEventId: null });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("previews a long reply cut short, and a message of files by their names", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* start(3);
+    yield* start(1);
+
+    yield* post("/threads/3/messages", message("Kyoto ".repeat(50)));
+    // Queued as it is, without uploading the file.
+    yield* addInput({
+      threadId: 4,
+      data: {
+        content: [
+          {
+            type: "file",
+            hash: "a".repeat(64),
+            mediaType: "image/jpeg",
+            size: 1,
+            name: "ryokan.jpg",
+          },
+        ],
+      },
+    });
+    const { threads } = yield* Effect.flatMap(read("main"), Schema.decodeUnknownEffect(Listed));
+
+    expect(threads.map(({ latest }) => latest)).toEqual([
+      "ryokan.jpg",
+      `${"Kyoto ".repeat(50).slice(0, 199)}…`,
+    ]);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+const Listed = Schema.Struct({
+  threads: Schema.Array(Schema.Struct({ latest: Schema.NullOr(Schema.String) })),
+});

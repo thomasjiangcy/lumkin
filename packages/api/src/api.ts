@@ -89,6 +89,19 @@ const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
 /** A message no worker has taken into the thread yet. */
 export const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
 
+/** A thread on a message in the one being read. */
+export const ThreadOn = Schema.Struct({
+  id: Schema.Int,
+  // The message it's on.
+  parentEventId: Schema.Int,
+  // The owner's messages, waiting ones too, and Lumkin's answers: the replies that end turns.
+  replies: Schema.Int,
+  // The latest of them, cut short, as text or else the names of its files. Nothing, with none.
+  latest: Schema.NullOr(Schema.String),
+  // A message waits, a turn runs, or the thread waits for main's turn to finish.
+  working: Schema.Boolean,
+});
+
 /** What a tool can need the owner to connect. */
 export const Capability = Schema.Literals(["search", "google"]);
 
@@ -155,9 +168,12 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       // The id of the last event a reader has, to be given only the ones after it.
       query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
       success: Schema.Struct({
+        // The message in main it's on. Nothing, for main.
+        parentEventId: Schema.NullOr(Schema.Int),
         events: Schema.Array(PlainEvent),
         waiting: Schema.Array(Waiting),
         asks: Schema.Array(Ask),
+        threads: Schema.Array(ThreadOn),
       }),
       error: HttpApiError.NotFoundNoContent,
     }),
