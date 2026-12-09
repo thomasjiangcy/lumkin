@@ -5,7 +5,9 @@ import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
-import { appendEvent, ClaimLost, readEvents } from "#thread/events.ts";
+import { appendEvent, ClaimLost, readEvents, readHistory } from "#thread/events.ts";
+import { inPrompt } from "#thread/prompt.ts";
+import { startThreadOn } from "#thread/threads.ts";
 import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
@@ -84,4 +86,34 @@ it.live("refuses events from a worker that has lost its claim", () =>
     const event = yield* appendEvent(third, responded);
     expect(yield* readEvents(1)).toEqual([event]);
   }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
+);
+
+it.live("tells a thread on a message main's events up to the end of its turn, then its own", () =>
+  Effect.gen(function* () {
+    const main = yield* claim(1);
+    const earlier = yield* appendEvent(main, responded);
+    const summary = yield* appendEvent(main, {
+      type: "compacted",
+      data: {
+        upTo: earlier.id,
+        summary: "The owner is going to Kyoto.",
+        provider: "test",
+        model: "test",
+        usage: responded.data.usage,
+      },
+    });
+    const reply = yield* appendEvent(main, responded);
+    const finished = yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    const thread = yield* startThreadOn(reply.id);
+    const own = yield* appendEvent(yield* claim(thread), responded);
+    // Main goes on, after the thread's message.
+    yield* appendEvent(main, responded);
+
+    const history = yield* readHistory(thread);
+
+    expect(history).toEqual([earlier, summary, reply, finished, own]);
+    expect(inPrompt(history).summary).toBe("The owner is going to Kyoto.");
+    expect(yield* readEvents(thread)).toEqual([own]);
+    expect(yield* readHistory(1)).toEqual(yield* readEvents(1));
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

@@ -16,8 +16,8 @@ const expiry = Effect.map(Clock.currentTimeMillis, (now) => ({
 }));
 
 /**
- * Takes the thread that has something to do, is not claimed, isn't waiting for the owner, and was
- * active longest ago.
+ * Takes the thread that has something to do, is not claimed, isn't waiting for the owner or for
+ * main, and was active longest ago.
  */
 export const claimThread = Effect.fn("claims.claim")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -45,6 +45,16 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
       -- Its turn waits for the owner, until they answer or connect what was asked for.
       and not exists (
         select 1 from asks where asks.thread_id = ready.thread_id and asks.answer is null
+      )
+      -- A thread waits for main to finish the turn its message is in, which it then reads.
+      and not exists (
+        select 1 from threads join events as parent on parent.id = threads.parent_event_id
+        where threads.id = ready.thread_id
+        and not exists (
+          select 1 from events
+          where events.thread_id = parent.thread_id and events.type = ${turnFinished}
+          and events.id > parent.id
+        )
       )
       order by latest.id
       limit 1

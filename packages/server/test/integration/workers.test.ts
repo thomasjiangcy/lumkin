@@ -459,3 +459,100 @@ it.live(
       expect(asked[2]).not.toContain("Trip plans");
     }).pipe(Effect.scoped),
 );
+
+const startThread = (parentEventId: number) =>
+  HttpClientRequest.post("/threads").pipe(
+    HttpClientRequest.bodyJsonUnsafe({ parentEventId }),
+    HttpClient.execute,
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.Int }))),
+    Effect.map(({ id }) => id),
+  );
+
+const sendTo = (threadId: number, text: string) =>
+  HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
+    HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
+    HttpClient.execute,
+  );
+
+/** The thread's own events, once its turn has finished. */
+const finishedIn = (threadId: number) =>
+  HttpClient.get(`/threads/${threadId}/events`).pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
+    Effect.map(({ events }) => events),
+    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+    eventually,
+  );
+
+it.live("answers in a thread with main up to the end of its message's turn", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "booked",
+        match: { textContains: "Book the 9:00." },
+        reply: [{ type: "text", text: "Booked." }],
+      },
+      {
+        id: "weather",
+        match: { textContains: "weather" },
+        reply: [{ type: "text", text: "Dry and cold." }],
+      },
+      { id: "flights", reply: [{ type: "text", text: "ANA 15 at 9:00." }] },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Find flights to Kyoto.");
+      yield* finishedTurn;
+      yield* send("What's the weather like?");
+      yield* eventsOnce((events) => events.length === 6);
+
+      // On Lumkin's reply about flights.
+      const thread = yield* startThread(2);
+      yield* sendTo(thread, "Book the 9:00.");
+      const events = yield* finishedIn(thread);
+
+      expect(types(events)).toEqual(["input", "model-responded", "turn-finished"]);
+      expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Booked." }] });
+      expect(yield* finishedTurn).toHaveLength(6);
+    }).pipe(Effect.provide(Lumkin(url, none)));
+
+    const asked = JSON.stringify((yield* calls(url)).at(-1));
+
+    expect(asked).toContain("Find flights to Kyoto.");
+    expect(asked).toContain("ANA 15 at 9:00.");
+    expect(asked).toContain("Book the 9:00.");
+    expect(asked).not.toContain("weather");
+    expect(asked).not.toContain("Dry and cold.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>
+  Effect.gen(function* () {
+    const first = `Trip plans: ${"Kyoto in spring. ".repeat(20)}`;
+    const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+    const { url } = yield* startEmulator([
+      {
+        id: "summary",
+        match: { textContains: "Summarise the thread above" },
+        reply: [{ type: "text", text: "The owner is planning Kyoto in spring." }],
+      },
+      { id: "answer", reply: [{ type: "text", text: "Noted." }] },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send(first);
+      yield* finishedTurn;
+
+      // On the owner's message. The second takes the thread past 95%, as it would main.
+      const thread = yield* startThread(1);
+      yield* sendTo(thread, second);
+      const events = yield* finishedIn(thread);
+
+      expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
+      // Main's whole turn is in the summary.
+      expect(events[1]?.data).toMatchObject({ upTo: 3 });
+      expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
+    }).pipe(Effect.provide(Lumkin(url, none, 1500)));
+  }).pipe(Effect.scoped),
+);

@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
-import { startThread } from "#thread/threads.ts";
+import { startThread, startThreadOn } from "#thread/threads.ts";
 import { answerAsks, openAsk } from "#thread/asks.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
@@ -120,4 +120,19 @@ it.live("lets another worker claim a thread once the claim expires", () =>
     yield* releaseClaim(second);
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
+);
+
+it.live("leaves a thread on a message unclaimed until main finishes the turn it's in", () =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "Plan a trip." }] } });
+    const main = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(main);
+    const thread = yield* startThreadOn(1);
+    yield* addInput({ threadId: thread, data: { content: [{ type: "text", text: "Hotels?" }] } });
+
+    expect(yield* claimed).toBeUndefined();
+
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    expect(yield* claimed).toBe(thread);
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

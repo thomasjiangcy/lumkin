@@ -89,3 +89,35 @@ export const readEvents = Effect.fn("events.read")(function* (threadId: number, 
 
   return yield* find(threadId);
 });
+
+/**
+ * What the model is told has happened in the thread. For a thread on a message in main, main's
+ * events up to the end of the turn that message is in, then the thread's own, as one log in
+ * order. For main, its events.
+ */
+export const readHistory = Effect.fn("events.readHistory")(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Event,
+    execute: (id) => sql`
+      with parent as (
+        select events.thread_id, events.id from threads
+        join events on events.id = threads.parent_event_id
+        where threads.id = ${id}
+      ),
+      cut as (
+        select min(events.id) as id from events join parent on events.thread_id = parent.thread_id
+        where events.type = ${turnFinished} and events.id > parent.id
+      )
+      select id, thread_id as threadId, type, data, created_at as createdAt from events
+      where thread_id = (select thread_id from parent) and id <= (select id from cut)
+      union all
+      select id, thread_id as threadId, type, data, created_at as createdAt from events
+      where thread_id = ${id}
+      order by id
+    `,
+  });
+
+  return yield* find(threadId);
+});
