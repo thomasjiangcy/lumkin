@@ -168,6 +168,7 @@ it.live("answers through Claude Code, as Lumkin, and marks where the reply came 
       session: expect.any(String),
       uuid: expect.any(String),
       seen: expect.any(String),
+      thread: 1,
     });
     // Claude Code's own instructions, with Lumkin's after them.
     expect(request[0]?.text).toContain("You are answering as Lumkin");
@@ -244,6 +245,114 @@ it.live("keeps a conversation for each thread", () =>
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
     expect(sessionOf(one)).not.toBe(sessionOf(two));
+  }).pipe(Effect.scoped),
+);
+
+it.live(
+  "goes on from main's reply in a thread on a copy of its own, leaving main's as it was",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+      const home = yield* withHome;
+      const hello = [system, { role: "user", content: "Hello." }] as const;
+
+      const [reply, inThread, inMain] = yield* Effect.gen(function* () {
+        const reply = yield* ask(hello, 1);
+        const inThread = yield* ask(
+          [...hello, asSent(reply), { role: "user", content: "In the thread." }],
+          2,
+        );
+        const inMain = yield* ask(
+          [...hello, asSent(reply), { role: "user", content: "In main." }],
+          1,
+        );
+        return [reply, inThread, inMain] as const;
+      }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+      // After a restart, the thread goes on in its own.
+      const again = yield* ask(
+        [
+          ...hello,
+          asSent(reply),
+          { role: "user", content: "In the thread." },
+          asSent(inThread),
+          { role: "user", content: "Once more." },
+        ],
+        2,
+      ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+      expect(sessionOf(inThread)).not.toBe(sessionOf(reply));
+      expect(sessionOf(inMain)).toBe(sessionOf(reply));
+      expect(sessionOf(again)).toBe(sessionOf(inThread));
+
+      const told = (index: number) =>
+        Effect.map(sent(url, index), (messages) =>
+          messages.filter(({ role }) => role !== "system"),
+        );
+      // Each from Claude Code's own record, never told again, and main's without the thread's.
+      expect(yield* told(1)).toEqual([
+        { role: "user", text: "Hello." },
+        { role: "assistant", text: "Hi." },
+        { role: "user", text: "In the thread." },
+      ]);
+      expect(yield* told(2)).toEqual([
+        { role: "user", text: "Hello." },
+        { role: "assistant", text: "Hi." },
+        { role: "user", text: "In main." },
+      ]);
+      expect(yield* told(3)).toEqual([
+        { role: "user", text: "Hello." },
+        { role: "assistant", text: "Hi." },
+        { role: "user", text: "In the thread." },
+        { role: "assistant", text: "Hi." },
+        { role: "user", text: "Once more." },
+      ]);
+    }).pipe(Effect.scoped),
+);
+
+/** A reply as it was marked before threads: without the thread it was in. */
+const markedBeforeThreads = (message: Prompt.MessageEncoded): Prompt.MessageEncoded =>
+  message.role !== "assistant" || typeof message.content === "string"
+    ? message
+    : {
+        ...message,
+        content: message.content.map((part) => {
+          const options = part.options ?? {};
+          const mark = options["claudeCode"];
+          return typeof mark === "object" && mark !== null
+            ? {
+                ...part,
+                options: {
+                  ...options,
+                  claudeCode: Object.fromEntries(
+                    Object.entries(mark).filter(([key]) => key !== "thread"),
+                  ),
+                },
+              }
+            : part;
+        }),
+      };
+
+it.live("goes on from a reply marked before threads on a copy of its own", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+    const hello = [system, { role: "user", content: "Hello." }] as const;
+
+    const reply = yield* ask(hello, 1).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const next = yield* ask(
+      [...hello, markedBeforeThreads(asSent(reply)), { role: "user", content: "And now?" }],
+      1,
+    ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    expect(sessionOf(next)).not.toBe(sessionOf(reply));
+    expect((yield* sent(url, 1)).filter(({ role }) => role !== "system")).toEqual([
+      { role: "user", text: "Hello." },
+      { role: "assistant", text: "Hi." },
+      { role: "user", text: "And now?" },
+    ]);
   }).pipe(Effect.scoped),
 );
 

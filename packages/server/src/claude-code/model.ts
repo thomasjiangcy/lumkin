@@ -16,11 +16,15 @@ export class CurrentThread extends Context.Service<CurrentThread, number>()(
   "lumkin/CurrentThread",
 ) {}
 
-/** Where a reply came from in Claude Code, and what its conversation had seen by then. */
+/**
+ * Where a reply came from in Claude Code, what its conversation had seen by then, and the thread it
+ * was in. Marks from before threads have no thread.
+ */
 interface Mark {
   readonly session: string;
   readonly uuid: string;
   readonly seen: string;
+  readonly thread: number | undefined;
 }
 
 const markKey = "claudeCode";
@@ -141,7 +145,8 @@ const markOf = (message: Prompt.AssistantMessage): Mark | undefined => {
       typeof mark.uuid === "string" &&
       typeof mark.seen === "string"
     ) {
-      return { session: mark.session, uuid: mark.uuid, seen: mark.seen };
+      const thread = "thread" in mark && typeof mark.thread === "number" ? mark.thread : undefined;
+      return { session: mark.session, uuid: mark.uuid, seen: mark.seen, thread };
     }
   }
   return undefined;
@@ -296,10 +301,17 @@ interface Conversation {
   readonly instructions: string;
   readonly tools: string;
   readonly held: Held;
+  readonly thread: number;
   session: string | undefined;
   last: string | undefined;
   idle: Fiber.Fiber<void> | undefined;
 }
+
+/**
+ * Whether a conversation starts on a copy of the one it resumes: none, one that goes once the call
+ * aside is done, as for a summary, or one that's kept, as when a thread goes on from main's reply.
+ */
+type Copy = "none" | "aside" | "kept";
 
 const toolPrefix = "mcp__lumkin__";
 
@@ -421,8 +433,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     instructions: string,
     tools: ReadonlyArray<Tool.Any>,
     mark: Mark | undefined,
-    // A copy, for a call aside such as a summary, which leaves the conversation as it was.
-    fork = false,
+    thread: number,
+    copy: Copy = "none",
   ) {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
       failure(message),
@@ -513,7 +525,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           },
           systemPrompt: { type: "preset", preset: "claude_code", append: asLumkin(instructions) },
           ...(mark === undefined ? {} : { resume: mark.session, resumeSessionAt: mark.uuid }),
-          ...(fork ? { forkSession: true, persistSession: false } : {}),
+          ...(copy === "aside" ? { forkSession: true, persistSession: false } : {}),
+          ...(copy === "kept" ? { forkSession: true } : {}),
         },
       }),
       send: (message) => {
@@ -524,6 +537,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       instructions,
       tools: JSON.stringify(offered),
       held,
+      thread,
       session: mark?.session,
       last: mark?.uuid,
       idle: undefined,
@@ -591,14 +605,15 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           if (uuid === undefined) {
             return failure("Claude Code ended its turn without a reply.");
           }
-          const mark: Mark = {
+          const mark = {
             session,
             uuid,
+            thread: conversation.thread,
             seen: fingerprint([
               ...prompt.map(plain),
               ["assistant", [...said, ...calls.map(({ name, params }) => ["call", name, params])]],
             ]),
-          };
+          } satisfies Mark;
           const metadata = { [markKey]: { ...mark } };
           for (const { id, kind } of ends) {
             emit(
@@ -792,7 +807,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         // on. It's asked aside, on a copy of the conversation, which goes when the summary is done.
         // Without tools, every call asks for none.
         if (options.toolChoice === "none" && options.tools.length > 0) {
-          const aside = yield* start(model, instructions, options.tools, mark, true);
+          const aside = yield* start(model, instructions, options.tools, mark, thread, "aside");
           aside.send({
             type: "user",
             message: { role: "user", content: userContent(results, rest) },
@@ -825,7 +840,11 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           conversation = undefined;
         }
 
-        const current = conversation ?? (yield* start(model, instructions, options.tools, mark));
+        // Another thread's reply, or one from before threads, is gone on from on a copy of its own,
+        // so that no two threads write to one conversation.
+        const copy = mark !== undefined && mark.thread !== thread ? "kept" : "none";
+        const current =
+          conversation ?? (yield* start(model, instructions, options.tools, mark, thread, copy));
         conversations.set(thread, current);
 
         // Its calls are waiting for these answers, unless it was started again since.
