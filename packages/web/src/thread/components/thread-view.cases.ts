@@ -23,6 +23,7 @@ const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
 const props = {
   thread: "main" as const,
+  on: null,
   open: null,
   now: today + (8 * 60 + 15) * minute,
   timeZone,

@@ -25,6 +25,7 @@ import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
 
 const props = {
   thread: "main" as const,
+  on: null,
   open: null,
   now: Date.UTC(2026, 10, 30, 23),
   timeZone: "Asia/Tokyo",
@@ -388,6 +389,108 @@ it.live("starts a thread with the message it's on and how many replies follow", 
       .expect(Locator.text("1 reply"))
       .toHaveCount(1)
       .expect(HtmlLocator.role("textbox", { name: "Reply in thread" }))
+      .toHaveCount(1);
+  }),
+);
+
+// Then the owner's next message (4), and a reply with a link (5) that has no thread yet.
+const itami = {
+  ...kyoto,
+  events: [
+    ...kyoto.events,
+    {
+      type: "input" as const,
+      data: {
+        queueId: 2,
+        receivedAt: props.now,
+        content: [{ type: "text" as const, text: "Fly?" }],
+      },
+      id: 4,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [{ type: "text" as const, text: "Fly into [Itami](https://example.com/itami)." }],
+        usage,
+        stopReason: "stop" as const,
+      },
+      id: 5,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "turn-finished" as const,
+      data: { reason: "done" as const },
+      id: 6,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+};
+const tap = {
+  button: 0,
+  x: 0,
+  y: 0,
+  shift: false,
+  ctrl: false,
+  alt: false,
+  meta: false,
+  pointerId: 1,
+  pointerType: "touch",
+};
+it.live(
+  "opens a reply's thread with a tap, or one to start, but leaves its links to themselves",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ThreadView, props);
+
+      scene
+        .expectMount(PastedFiles())
+        .loaded("thread", itami)
+        .expectMount(FollowLatest({ room: null }))
+        .fire(Locator.text("Where would you like to start?"), "click", tap)
+        .emitted(ThreadViewEvents.OpenedThread({ id: 3 }))
+        .fire(Locator.text("Fly into "), "click", tap)
+        .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }))
+        // A mouse's click on the words is left to select them.
+        .fire(Locator.text("Fly into "), "click", { ...tap, pointerType: "mouse" })
+        .expectIgnored()
+        .fire(HtmlLocator.role("link", { name: "Itami" }), "click", tap)
+        .expectIgnored()
+        // With a pointer, the way to start one is under the reply.
+        .click(HtmlLocator.role("button", { name: "Reply in thread" }))
+        .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }));
+    }),
+);
+
+it.live("starts a thread on the reply it's opened on with the first message, and says so", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: null, on: 5 });
+    const replyBox = HtmlLocator.role("textbox", { name: "Reply in thread" });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("main", itami)
+      .expectMount(FollowLatest({ room: null }))
+      .expect(Locator.text("Itami"))
+      .toHaveCount(1)
+      .type(replyBox, "Book it")
+      .keydown(replyBox, "Enter")
+      .expectExact(
+        SendMessage.make({ thread: { on: 5 }, key: "sent-1", text: "Book it", files: [] }),
+      )
+      .resolve(
+        SendMessage,
+        ThreadViewMessage.StartedThread({ key: "sent-1", queueId: 9, time: props.now, id: 4 }),
+      )
+      .emitted(ThreadViewEvents.StartedThread({ id: 4 }))
+      .expectMount(FollowLatest({ room: "exchange-sent-1" }))
+      .expect(Locator.text("Book it"))
       .toHaveCount(1);
   }),
 );
