@@ -644,6 +644,45 @@ export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string
     }),
   );
 
+/** One of Lumkin's answers, which can be news to the owner: the response that ends its turn. */
+export const isAnswer = (event: PlainEvent) =>
+  event.type === "model-responded" && event.data.stopReason === "stop";
+
+/**
+ * Where a "New" rule goes: the key of the first item of Lumkin's from after the event with the id
+ * `after`. Nothing, with none.
+ */
+export const firstNew = (
+  items: ReadonlyArray<Item>,
+  events: ReadonlyArray<PlainEvent>,
+  after: number,
+): string | null => {
+  const calls = new Map(
+    events.flatMap((event) =>
+      event.type === "model-responded"
+        ? event.data.content.flatMap((part) =>
+            part.type === "toolCall" ? [[part.id, event.id] as const] : [],
+          )
+        : [],
+    ),
+  );
+  const eventOf = (key: string): number | undefined => {
+    const own = /^(?:said|thought|failed|stopped)-(\d+)/.exec(key);
+    const tool = /^tool-(.+)$/.exec(key);
+    const steps = /^steps-(.+)$/.exec(key);
+
+    return own !== null
+      ? Number(own[1])
+      : tool !== null
+        ? calls.get(tool[1] ?? "")
+        : steps !== null
+          ? eventOf(steps[1] ?? "")
+          : undefined;
+  };
+
+  return items.find((item) => (eventOf(item.key) ?? 0) > after)?.key ?? null;
+};
+
 /**
  * Each thread by the key of the line it goes under. Your message is under the key it was sent from
  * this page with, if it was. A reply of Lumkin's is under the last of its words.

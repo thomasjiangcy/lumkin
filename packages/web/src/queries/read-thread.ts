@@ -11,6 +11,8 @@ export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 const Thread = Schema.Struct({
   // The message in main a thread is on. Nothing, for main.
   parentEventId: Schema.NullOr(Schema.Int),
+  // The last event the owner has seen in it. Nothing, before they've seen any.
+  readUpTo: Schema.NullOr(Schema.Int),
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
@@ -40,6 +42,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
         Stream.suspend(() => {
           let thread: typeof Thread.Type = {
             parentEventId: null,
+            readUpTo: null,
             events: [],
             waiting: [],
             asks: [],
@@ -58,19 +61,22 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
               lumkin.connections.list(),
             ]),
           ).pipe(
-            Effect.map(([{ parentEventId, events, waiting, asks, threads }, connections]) => {
-              read = true;
-              thread = {
-                parentEventId,
-                events: [...thread.events, ...events],
-                waiting,
-                asks,
-                threads,
-                connections,
-                connected: true,
-              };
-              return thread;
-            }),
+            Effect.map(
+              ([{ parentEventId, readUpTo, events, waiting, asks, threads }, connections]) => {
+                read = true;
+                thread = {
+                  parentEventId,
+                  readUpTo,
+                  events: [...thread.events, ...events],
+                  waiting,
+                  asks,
+                  threads,
+                  connections,
+                  connected: true,
+                };
+                return thread;
+              },
+            ),
           );
 
           const listening = Stream.unwrap(lumkin.updates.listen()).pipe(

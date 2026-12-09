@@ -70,6 +70,8 @@ export const ThreadPage = Html.component({
     last: Schema.NullOr(Panel),
     // The thread started here, and the reply it's on, so its view stays the same one once started.
     started: Schema.NullOr(Schema.Struct({ id: Schema.Int, on: Schema.Int })),
+    // How many times a thread has been opened beside main.
+    showings: Schema.Int,
   }),
   message: ThreadPageMessage,
 }).make({
@@ -78,6 +80,7 @@ export const ThreadPage = Html.component({
     pushed: false,
     last: panelIn($.props.route),
     started: null,
+    showings: panelIn($.props.route) === null ? 0 : 1,
   }),
   subscriptions: ({ model }) => [
     Router.subscription(PageRoute, model.route, (route) =>
@@ -90,6 +93,8 @@ export const ThreadPage = Html.component({
         route,
         last: (last) => panelIn(route) ?? last,
         pushed: (pushed) => panelIn(route) !== null && pushed,
+        showings: (showings) =>
+          panelIn(route) !== null && panelIn($.model.route) === null ? showings + 1 : showings,
       }),
     // From main, a new place in history. From another thread, the same place.
     Opened: ($, { panel }) => {
@@ -127,7 +132,7 @@ export const ThreadPage = Html.component({
           );
     },
   },
-  view: (h, { route, last, started }) => {
+  view: (h, { route, last, started, showings }) => {
     const { now, timeZone, enterSends } = h.props;
     const open = panelIn(route);
     const drawn = open ?? last;
@@ -156,6 +161,7 @@ export const ThreadPage = Html.component({
             thread: "main",
             on: null,
             open: open !== null && "thread" in open ? open.thread : null,
+            showing: null,
           },
           onEmit: {
             OpenedThread: ({ id }) => ThreadPageMessage.Opened({ panel: { thread: id } }),
@@ -190,7 +196,13 @@ export const ThreadPage = Html.component({
                     ),
                   ThreadView(h, {
                     key: panel.key,
-                    props: { ...clock, thread: panel.thread, on: panel.on, open: null },
+                    props: {
+                      ...clock,
+                      thread: panel.thread,
+                      on: panel.on,
+                      open: null,
+                      showing: open === null ? null : showings,
+                    },
                     onEmit: {
                       OpenedThread: () => undefined,
                       OpenedReply: () => undefined,

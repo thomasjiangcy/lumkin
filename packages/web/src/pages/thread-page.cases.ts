@@ -1,10 +1,11 @@
 import { Router } from "@effect/ui";
 import { Case } from "@effect/ui/testing";
-import { Layer, Option, Stream } from "effect";
+import { Effect, Layer, Option, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ReadThread } from "#queries/read-thread.ts";
+import { MarkRead } from "#thread/components/thread-view.ts";
 import { PageRoute, ThreadPage } from "./thread-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
@@ -83,10 +84,11 @@ const plan = [
 ];
 
 const reads = {
-  main: { parentEventId: null, events: main },
-  2: { parentEventId: 4, events: flights },
-  3: { parentEventId: 5, events: ryokans },
-  4: { parentEventId: 2, events: plan },
+  main: { parentEventId: null, readUpTo: null, events: main },
+  2: { parentEventId: 4, readUpTo: 12, events: flights },
+  3: { parentEventId: 5, readUpTo: 13, events: ryokans },
+  // Read up to the owner's message, so Lumkin's answer is new.
+  4: { parentEventId: 2, readUpTo: 14, events: plan },
 };
 const threads = [
   {
@@ -95,6 +97,7 @@ const threads = [
     replies: 2,
     latest: "Then early mornings, before the crowds",
     working: false,
+    unread: true,
   },
   {
     id: 2,
@@ -102,6 +105,7 @@ const threads = [
     replies: 3,
     latest: "Booked ANA 15 on the 12th, seat 12A.",
     working: false,
+    unread: false,
   },
   {
     id: 3,
@@ -109,11 +113,13 @@ const threads = [
     replies: 1,
     latest: "somewhere quiet, by the canal if possible",
     working: true,
+    unread: false,
   },
 ];
 
 const layer = (url: string) =>
   Layer.mergeAll(
+    MarkRead.toLayer(Effect.succeed(() => Effect.void)),
     ReadThread.toLayer(({ thread }) =>
       Stream.make({
         ...(thread === "main"
@@ -148,6 +154,8 @@ export const ThreadPageCases = Case.make(ThreadPage, {
   main: opened("/"),
   open: opened("/?thread=2"),
   replying: opened("/?thread=3"),
+  // Lumkin answered since it was last read: a dot on its line, and "New" above the answer.
+  "new-replies": opened("/?thread=4"),
   // A reply of Lumkin's with no thread, opened to start one.
   start: opened("/?on=6"),
 });

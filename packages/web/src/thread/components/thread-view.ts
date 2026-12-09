@@ -1,5 +1,5 @@
 import { Command, Component, Mount, UiSchema, type View } from "@effect/ui";
-import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
+import { Html, HtmlCommand, HtmlSubscription, Markdown, MarkdownParser } from "@effect/ui/html";
 import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
@@ -17,7 +17,9 @@ import { File as FilePart } from "@lumkin/api/content.ts";
 import {
   dayOf,
   exchanges,
+  firstNew,
   folded,
+  isAnswer,
   parentOf,
   project,
   replyKeys,
@@ -74,6 +76,8 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
+  // Read more of the thread, or the tab was shown or hidden, which says so.
+  Looked: { visible: Schema.NullOr(Schema.Boolean) },
 });
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
@@ -224,6 +228,21 @@ export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
             onFailure: () => ThreadViewMessage.FinishedStop({ stopped: false }),
           }),
         );
+    }),
+  );
+}
+
+/** Tells Lumkin the owner has seen the thread up to an event. Missing one is no matter. */
+export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
+  args: { thread: Schema.Int, upTo: Schema.Int },
+  success: Schema.Void,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ thread, upTo }) =>
+        Effect.ignore(lumkin.threads.markRead({ params: { id: thread }, payload: { upTo } }));
     }),
   );
 }
@@ -467,12 +486,13 @@ const ThreadLine = (h: H, thread: ThreadOn, current: boolean) =>
   (thread.replies > 0 || thread.working) &&
   h.button
     .key(`thread-${thread.id}`)
-    .class("thread-line", current && "current")
+    .class("thread-line", current && "current", thread.unread && !current && "unread")
     .attrs({
       type: "button",
       title: thread.working ? "Lumkin is replying in this thread" : "Open the thread",
       // Read as one, since the parts sit apart with nothing between them.
       "aria-label": [
+        thread.unread && !current && "New replies",
         thread.replies > 0 && countWords(thread.replies),
         thread.working
           ? "Lumkin is replying"
@@ -483,7 +503,7 @@ const ThreadLine = (h: H, thread: ThreadOn, current: boolean) =>
     })
     .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
     .children(
-      ReplyIcon(h),
+      thread.unread && !current ? h.span.class("dot") : ReplyIcon(h),
       thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
       thread.working
         ? h.span.class("preview").children("Replying…")
@@ -811,6 +831,9 @@ export const ThreadView = Html.component({
     on: Schema.NullOr(Schema.Int),
     // The thread open beside main, whose line is marked.
     open: Schema.NullOr(Schema.Int),
+    // While it's open beside main, which time it's been opened, as each starts its "New" rule
+    // afresh. It's read as far as it shows while the tab is in view. Nothing for main.
+    showing: Schema.NullOr(Schema.Int),
     // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
@@ -861,6 +884,14 @@ export const ThreadView = Html.component({
         capability: Ask.fields.capability,
       }),
     ),
+    // Whether the tab is in view.
+    visible: Schema.Boolean,
+    // The time it was opened that the "New" rule is for, and the last event read before then,
+    // with Lumkin's answers after it. Nothing, with none.
+    ruleFor: Schema.NullOr(Schema.Int),
+    newAfter: Schema.NullOr(Schema.Int),
+    // The furthest this page has said it's read.
+    marked: Schema.Int,
   }),
   message: ThreadViewMessage,
   events: ThreadViewEvents,
@@ -868,6 +899,7 @@ export const ThreadView = Html.component({
     thread: {
       query: ReadThread,
       args: ({ props }) => (props.thread === null ? undefined : { thread: props.thread }),
+      onChange: () => ThreadViewMessage.Looked({ visible: null }),
     },
     // A thread shows the message in main it's on.
     main: {
@@ -891,7 +923,15 @@ export const ThreadView = Html.component({
     welcome: null,
     reconnecting: null,
     connected: null,
+    visible: true,
+    ruleFor: null,
+    newAfter: null,
+    marked: 0,
   }),
+  subscriptions: ({ props }) => [
+    props.showing !== null &&
+      HtmlSubscription.onVisibility((visible) => ThreadViewMessage.Looked({ visible })),
+  ],
   update: {
     ClickedTool: ($, { key }) =>
       $.evolve({
@@ -1060,6 +1100,35 @@ export const ThreadView = Html.component({
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
+    // Each time it's opened, the rule goes above what Lumkin said since it was last read.
+    Looked: ($, { visible }) => {
+      const thread = $.queries.thread;
+      const id = $.props.thread;
+      const showing = $.props.showing;
+      const seen = visible ?? $.model.visible;
+
+      if (!seen || showing === null || typeof id !== "number" || !AsyncResult.isSuccess(thread)) {
+        return $.evolve({ visible: seen });
+      }
+      const { readUpTo, events } = thread.value;
+      const before = readUpTo ?? 0;
+      const last = events.at(-1)?.id ?? 0;
+      const looked = $.evolve({
+        visible: seen,
+        ruleFor: showing,
+        newAfter: (newAfter) =>
+          $.model.ruleFor === showing
+            ? newAfter
+            : events.some((event) => event.id > before && isAnswer(event))
+              ? before
+              : null,
+        marked: (marked) => Math.max(marked, last),
+      });
+
+      return last > Math.max(before, $.model.marked)
+        ? looked.run(MarkRead.make({ thread: id, upTo: last }).pipe(Command.asNoop))
+        : looked;
+    },
     ClickedReply: ($, { eventId }) => $.emit(ThreadViewEvents.OpenedReply({ eventId })),
     StartedThread: ($, { key, queueId, time, id }) =>
       $.evolve({
@@ -1080,6 +1149,8 @@ export const ThreadView = Html.component({
       welcome,
       reconnecting,
       connected,
+      ruleFor,
+      newAfter,
     },
   ) => {
     const main = h.queries.main;
@@ -1123,6 +1194,14 @@ export const ThreadView = Html.component({
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
     const groups = exchanges(folded(items, working));
+    const ruled =
+      loaded && newAfter !== null && ruleFor === h.props.showing
+        ? firstNew(
+            groups.flatMap((group) => group.items),
+            thread.value.events,
+            newAfter,
+          )
+        : null;
     const last = groups.at(-1);
     const mine = sent.at(-1)?.key;
     const room =
@@ -1233,7 +1312,8 @@ export const ThreadView = Html.component({
                 .key(group.key)
                 .class("exchange", group.key === room && "room")
                 .children(
-                  group.items.map((item) =>
+                  group.items.flatMap((item) => [
+                    item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
                     item.kind === "ask" && at !== null && item.capability === "google"
                       ? GoogleAsk(h, {
                           key: item.key,
@@ -1268,7 +1348,7 @@ export const ThreadView = Html.component({
                           : item.kind === "steps"
                             ? StepsLine(h, item, clock, open, waited)
                             : Line(h, item, clock, open, threadLine(item.key), reply(item.key)),
-                  ),
+                  ]),
                   group === last && modelCard,
                 ),
             ),
