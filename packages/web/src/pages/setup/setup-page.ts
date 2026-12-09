@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { RegistrationResponse } from "@lumkin/api/login.ts";
 
-import { OpenConversation } from "#pages/open-conversation.ts";
+import { OpenThread } from "#pages/open-thread.ts";
 
 const Outcome = Schema.Literals(["done", "unusable", "refused", "cancelled"]);
 
@@ -86,7 +86,7 @@ export const SetupPage = Html.component({
         : $.evolve({ stage: "creating" }).run(CreatePasskey.make({ token: $.props.token })),
     CompletedCreatePasskey: ($, { outcome }) =>
       outcome === "done"
-        ? $.evolve({ stage: outcome }).run(OpenConversation.make())
+        ? $.evolve({ stage: outcome }).run(OpenThread.make())
         : $.evolve({ stage: outcome }),
   },
   view: (h, { stage }) =>

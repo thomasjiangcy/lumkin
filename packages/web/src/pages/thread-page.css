@@ -1,9 +1,9 @@
 /*
- * The conversation: one quiet column on the flat page. Your messages sit on raised paper; Lumkin's
+ * The thread: one quiet column on the flat page. Your messages sit on raised paper; Lumkin's
  * replies are plain text on the page, with a line for each tool it used. Only transform and opacity
  * move.
  */
-@scope (.conversation) {
+@scope (.thread) {
   :scope {
     display: flex;
     flex-direction: column;

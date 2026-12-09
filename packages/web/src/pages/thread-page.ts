@@ -26,18 +26,18 @@ import {
   type Item,
   type ToolWords,
   type Why,
-} from "#domain/conversation.ts";
-import { GoogleAsk } from "#conversation/components/google-ask.ts";
-import { SearchAsk } from "#conversation/components/search-ask.ts";
+} from "#domain/thread.ts";
+import { GoogleAsk } from "#thread/components/google-ask.ts";
+import { SearchAsk } from "#thread/components/search-ask.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
-import { Attached, pictures, SentFile, tooLarge } from "#conversation/components/attachments.ts";
-import { canSend, Composer, type ComposerMessages } from "#conversation/components/composer.ts";
-import { ModelCard } from "#conversation/components/model-card.ts";
+import { Attached, pictures, SentFile, tooLarge } from "#thread/components/attachments.ts";
+import { canSend, Composer, type ComposerMessages } from "#thread/components/composer.ts";
+import { ModelCard } from "#thread/components/model-card.ts";
 import { providerNames } from "#domain/providers.ts";
 import { ReadMain } from "#queries/read-main.ts";
 
-export const ConversationPageMessage = UiSchema.TaggedEnum({
+export const ThreadPageMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
   UpdatedDraft: { text: Schema.String },
   RemovedFile: { key: Schema.String },
@@ -51,7 +51,7 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
   RequestedSend: {},
   SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
-  ScrolledConversation: { atLatest: Schema.Boolean },
+  ScrolledThread: { atLatest: Schema.Boolean },
   Waited: { key: Schema.String, seconds: Schema.Int },
   ClickedJumpToLatest: {},
   RequestedStop: {},
@@ -64,10 +64,10 @@ export const ConversationPageMessage = UiSchema.TaggedEnum({
 });
 
 /** Sends what the owner wrote to the main thread, where it waits for a worker to take it in. */
-export class SendMessage extends Command.Service<SendMessage>()("conversation/SendMessage", {
+export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
   // The key it's shown under on the page, what it says, and the files it has.
   args: { key: Schema.String, text: Schema.String, files: Schema.Array(FilePart) },
-  success: ConversationPageMessage,
+  success: ThreadPageMessage,
   // One at a time, so messages arrive in the order they were sent.
   mode: "queue",
 }) {
@@ -98,12 +98,12 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
             Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
             Effect.match({
               onSuccess: ({ id, createdAt }) =>
-                ConversationPageMessage.SucceededSendMessage({
+                ThreadPageMessage.SucceededSendMessage({
                   key: shown,
                   queueId: id,
                   time: createdAt,
                 }),
-              onFailure: () => ConversationPageMessage.FailedSendMessage({ key: shown, text }),
+              onFailure: () => ThreadPageMessage.FailedSendMessage({ key: shown, text }),
             }),
           );
       };
@@ -116,38 +116,35 @@ export class SendMessage extends Command.Service<SendMessage>()("conversation/Se
  * picture is shown from the file itself until it's up. Fetch can't tell how much of a body it has
  * sent, so this uses XMLHttpRequest.
  */
-export class UploadFile extends Command.Service<UploadFile>()("conversation/UploadFile", {
+export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile", {
   args: { key: Schema.String, file: Schema.instanceOf(File) },
-  success: ConversationPageMessage,
+  success: ThreadPageMessage,
   stream: true,
   group: ["key"],
 }) {
   static readonly layer = this.toLayer(
     Effect.succeed(({ key, file }) =>
-      Stream.callback<typeof ConversationPageMessage.Type>(
+      Stream.callback<typeof ThreadPageMessage.Type>(
         Effect.fnUntraced(function* (queue) {
           const request = new XMLHttpRequest();
-          const say = (message: typeof ConversationPageMessage.Type) =>
-            Queue.offerUnsafe(queue, message);
+          const say = (message: typeof ThreadPageMessage.Type) => Queue.offerUnsafe(queue, message);
           const failed = (failure: string) => {
-            say(ConversationPageMessage.FailedUpload({ key, failure }));
+            say(ThreadPageMessage.FailedUpload({ key, failure }));
             Queue.endUnsafe(queue);
           };
 
           if (pictures.has(file.type)) {
             const url = URL.createObjectURL(file);
-            say(ConversationPageMessage.ShowedPreview({ key, url }));
+            say(ThreadPageMessage.ShowedPreview({ key, url }));
             yield* Effect.addFinalizer(() => Effect.sync(() => URL.revokeObjectURL(url)));
           }
 
           request.upload.addEventListener("progress", ({ loaded, total }) =>
-            say(ConversationPageMessage.UploadProgressed({ key, progress: loaded / total })),
+            say(ThreadPageMessage.UploadProgressed({ key, progress: loaded / total })),
           );
           request.addEventListener("load", () => {
             if (request.status === 201) {
-              say(
-                ConversationPageMessage.Uploaded({ key, hash: JSON.parse(request.response).hash }),
-              );
+              say(ThreadPageMessage.Uploaded({ key, hash: JSON.parse(request.response).hash }));
               return Queue.endUnsafe(queue);
             }
             failed(
@@ -169,8 +166,8 @@ export class UploadFile extends Command.Service<UploadFile>()("conversation/Uplo
 }
 
 /** Stops what Lumkin is doing in the main thread, at once. Messages still waiting are kept. */
-export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn", {
-  success: ConversationPageMessage,
+export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
+  success: ThreadPageMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
@@ -179,8 +176,8 @@ export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn
       return () =>
         lumkin.threads.stop({ params: { id: "main" } }).pipe(
           Effect.match({
-            onSuccess: () => ConversationPageMessage.FinishedStop({ stopped: true }),
-            onFailure: () => ConversationPageMessage.FinishedStop({ stopped: false }),
+            onSuccess: () => ThreadPageMessage.FinishedStop({ stopped: true }),
+            onFailure: () => ThreadPageMessage.FinishedStop({ stopped: false }),
           }),
         );
     }),
@@ -189,7 +186,7 @@ export class StopTurn extends Command.Service<StopTurn>()("conversation/StopTurn
 
 /** Waits a moment while the page says the model is connected. */
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
-  Effect.as(Effect.sleep(ms), ConversationPageMessage.WaitedToWelcome()),
+  Effect.as(Effect.sleep(ms), ThreadPageMessage.WaitedToWelcome()),
 );
 
 // How close to the end still counts as at the latest, in pixels.
@@ -202,7 +199,7 @@ export const Counting = Mount.makeStream("Counting", {}, () =>
 );
 
 /**
- * Keeps the conversation at the latest. It opens there, and follows what arrives while it's
+ * Keeps the thread at the latest. It opens there, and follows what arrives while it's
  * there. A message sent here glides to the top as soon as it's sent, with room below for what
  * comes of it, and stays put while that arrives. Whatever arrives rises in. It reports whether
  * the latest is in view, for the button that jumps there.
@@ -387,7 +384,7 @@ const documentOf = (text: string) => {
   return document;
 };
 
-type H = Html.H<typeof ConversationPageMessage.Type>;
+type H = Html.H<typeof ThreadPageMessage.Type>;
 
 const Chevron = (h: H) =>
   h.svg
@@ -430,9 +427,7 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
 
   return h.span
     .key(key)
-    .onMount(
-      Counting().pipe(Mount.map((seconds) => ConversationPageMessage.Waited({ key, seconds }))),
-    )
+    .onMount(Counting().pipe(Mount.map((seconds) => ThreadPageMessage.Waited({ key, seconds }))))
     .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
@@ -466,7 +461,7 @@ const StepsLine = (
       h.button
         .class("tool-head")
         .attrs({ type: "button", "aria-expanded": String(isOpen) })
-        .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
+        .on("click", ThreadPageMessage.ClickedTool({ key: item.key }))
         .children(
           item.running && Flame(h),
           h.span
@@ -521,7 +516,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
             .class("tool-head")
             .attrs({ type: "button", "aria-expanded": String(isOpen) })
             .disabled(!more)
-            .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
+            .on("click", ThreadPageMessage.ClickedTool({ key: item.key }))
             .children(h.span.class("label").children(item.heading ?? "Thought"), Chevron(h)),
           isOpen && h.div.class("thought-text").children(Said(h, item.text)),
         );
@@ -542,7 +537,7 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
             .class("tool-head")
             .attrs({ type: "button", "aria-expanded": String(isOpen) })
             .disabled(!opens)
-            .on("click", ConversationPageMessage.ClickedTool({ key: item.key }))
+            .on("click", ThreadPageMessage.ClickedTool({ key: item.key }))
             .children(
               h.span
                 .class("label")
@@ -592,10 +587,10 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
     resetAt === null
       ? otherwise
       : `It resets ${resetsAt(resetAt, clock)}. Send a message then to carry on.`;
-  const said = (
-    first: string,
-    ...then: View.Children<typeof ConversationPageMessage.Type, never>
-  ) => [`${first} `, h.span.children(...then)];
+  const said = (first: string, ...then: View.Children<typeof ThreadPageMessage.Type, never>) => [
+    `${first} `,
+    h.span.children(...then),
+  ];
 
   if (why === null) {
     return said("Lumkin couldn't finish this.", tryAgain);
@@ -626,7 +621,7 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
         h.button
           .class("inline")
           .attr("type", "button")
-          .on("click", ConversationPageMessage.RequestedReconnect({ claude: plan }))
+          .on("click", ThreadPageMessage.RequestedReconnect({ claude: plan }))
           .children(plan ? "Sign in again" : "Connect it again"),
         ", then send a message to carry on.",
       );
@@ -658,18 +653,18 @@ const needsModel = (
   thread: AsyncResult.AsyncResult<{ readonly connections: typeof Connections.Type }, unknown>,
 ) => AsyncResult.isSuccess(thread) && !thread.value.connections.model.connected;
 
-const onComposer: ComposerMessages<typeof ConversationPageMessage.Type> = {
-  typed: (text) => ConversationPageMessage.UpdatedDraft({ text }),
-  picked: (files) => ConversationPageMessage.PickedFiles({ files }),
-  removed: (key) => ConversationPageMessage.RemovedFile({ key }),
-  send: ConversationPageMessage.RequestedSend(),
-  stop: ConversationPageMessage.RequestedStop(),
-  jump: ConversationPageMessage.ClickedJumpToLatest(),
+const onComposer: ComposerMessages<typeof ThreadPageMessage.Type> = {
+  typed: (text) => ThreadPageMessage.UpdatedDraft({ text }),
+  picked: (files) => ThreadPageMessage.PickedFiles({ files }),
+  removed: (key) => ThreadPageMessage.RemovedFile({ key }),
+  send: ThreadPageMessage.RequestedSend(),
+  stop: ThreadPageMessage.RequestedStop(),
+  jump: ThreadPageMessage.ClickedJumpToLatest(),
 };
 
-/** The one conversation with Lumkin, which never ends. */
-export const ConversationPage = Html.component({
-  name: "ConversationPage",
+/** The main thread with Lumkin, which never ends. */
+export const ThreadPage = Html.component({
+  name: "ThreadPage",
   props: Schema.Struct({
     // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
@@ -722,7 +717,7 @@ export const ConversationPage = Html.component({
       }),
     ),
   }),
-  message: ConversationPageMessage,
+  message: ThreadPageMessage,
   queries: {
     thread: { query: ReadMain, args: () => ({}) },
   },
@@ -866,7 +861,7 @@ export const ConversationPage = Html.component({
         notice: "That didn't send. Check your connection, and try again.",
       });
     },
-    ScrolledConversation: ($, { atLatest }) => $.evolve({ atLatest }),
+    ScrolledThread: ($, { atLatest }) => $.evolve({ atLatest }),
     Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
     ClickedJumpToLatest: ($) =>
       $.run(
@@ -944,15 +939,15 @@ export const ConversationPage = Html.component({
         key: start,
         props: { start, welcome },
         onEmit: {
-          Connected: () => ConversationPageMessage.ConnectedModel(),
-          Left: () => ConversationPageMessage.Welcomed(),
+          Connected: () => ThreadPageMessage.ConnectedModel(),
+          Left: () => ThreadPageMessage.Welcomed(),
         },
       });
     // It says who it is once, before it can do anything. After that, it greets.
     const introduces = welcome === null ? closed : welcome !== "going";
 
     const page = h.div.class(
-      "conversation",
+      "thread",
       working && "working",
       offline && "offline",
       loaded && items.length === 0 && "empty",
@@ -964,14 +959,14 @@ export const ConversationPage = Html.component({
         ? page
         : page
             .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-            .on("dragenter", ConversationPageMessage.DraggedFilesIn())
-            .on("dragleave", ConversationPageMessage.DraggedFilesOut())
-            .on("drop", ({ files }) => ConversationPageMessage.PickedFiles({ files }))
+            .on("dragenter", ThreadPageMessage.DraggedFilesIn())
+            .on("dragleave", ThreadPageMessage.DraggedFilesOut())
+            .on("drop", ({ files }) => ThreadPageMessage.PickedFiles({ files }))
     ).children(
       (loaded
         ? scroller.onMount(
             FollowLatest({ room }).pipe(
-              Mount.map((atLatest) => ConversationPageMessage.ScrolledConversation({ atLatest })),
+              Mount.map((atLatest) => ThreadPageMessage.ScrolledThread({ atLatest })),
             ),
           )
         : scroller
@@ -1019,7 +1014,7 @@ export const ConversationPage = Html.component({
                             props: { id: item.key, toolCallIds: item.toolCallIds },
                             onEmit: {
                               Connected: () =>
-                                ConversationPageMessage.ConnectedSearch({
+                                ThreadPageMessage.ConnectedSearch({
                                   key: item.key,
                                   toolCallId: item.toolCallIds[0] ?? "",
                                 }),

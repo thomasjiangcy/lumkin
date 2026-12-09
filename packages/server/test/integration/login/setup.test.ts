@@ -68,7 +68,7 @@ it.live("gives passkey options only for the newest link, until it expires", () =
   }).pipe(Effect.provide(TestServer)),
 );
 
-it.live("shows the setup page until there's an owner, then goes to the conversation", () =>
+it.live("shows the setup page until there's an owner, then goes to the thread", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const before = yield* HttpClient.get("/setup");

@@ -2,8 +2,8 @@ import { BrowserHost } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { ConversationPage, SendMessage, UploadFile, StopTurn } from "#pages/conversation-page.ts";
-import { OpenConversation } from "#pages/open-conversation.ts";
+import { ThreadPage, SendMessage, UploadFile, StopTurn } from "#pages/thread-page.ts";
+import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
 import { ReadMain } from "#queries/read-main.ts";
@@ -25,7 +25,7 @@ const page = (root: HTMLElement) => {
     const enterSends = !matchMedia("(pointer: coarse)").matches;
 
     return Clock.currentTimeMillis.pipe(
-      Effect.map((now) => BrowserHost.mount(ConversationPage, { now, timeZone, enterSends }, root)),
+      Effect.map((now) => BrowserHost.mount(ThreadPage, { now, timeZone, enterSends }, root)),
       Layer.unwrap,
       Layer.provide([ReadMain.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
     );
@@ -35,7 +35,7 @@ const page = (root: HTMLElement) => {
     document.title = "Sign in to Lumkin";
 
     return BrowserHost.mount(SignInPage, {}, root).pipe(
-      Layer.provide([UsePasskey.layer, OpenConversation.layer]),
+      Layer.provide([UsePasskey.layer, OpenThread.layer]),
     );
   }
 
@@ -45,7 +45,7 @@ const page = (root: HTMLElement) => {
   history.replaceState(null, "", location.pathname);
 
   return BrowserHost.mount(SetupPage, { token }, root).pipe(
-    Layer.provide([CreatePasskey.layer, OpenConversation.layer]),
+    Layer.provide([CreatePasskey.layer, OpenThread.layer]),
   );
 };
 

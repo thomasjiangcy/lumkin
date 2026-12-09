@@ -50,16 +50,16 @@ Rules:
 - Write short bullets, not paragraphs.
 - Keep only what the owner said and what was done. Leave out your instructions and tools, which you'll be given again.
 - Where two things disagree, keep the newer.
-- Don't mention this summary, or that the conversation was shortened.
+- Don't mention this summary, or that the thread was shortened.
 - Don't call tools. Reply with the summary only.`;
 
 /** Asked when nothing has been summarised before. */
-export const firstAsk = `Summarise the conversation above, so that it can go on without it. Only your summary and the latest messages will be kept, so anything you leave out is forgotten.
+export const firstAsk = `Summarise the thread above, so that it can go on without it. Only your summary and the latest messages will be kept, so anything you leave out is forgotten.
 
 ${sections}`;
 
-/** Asked when the conversation above starts with an earlier summary. */
-export const updateAsk = `Update the summary at the start of the conversation above with everything after it, into one summary. Only your summary and the latest messages will be kept, so anything you leave out is forgotten. Keep what the earlier summary says, unless something newer replaces it or it's done and no longer matters. Move requests that are now done from Open requests to Done.
+/** Asked when the thread above starts with an earlier summary. */
+export const updateAsk = `Update the summary at the start of the thread above with everything after it, into one summary. Only your summary and the latest messages will be kept, so anything you leave out is forgotten. Keep what the earlier summary says, unless something newer replaces it or it's done and no longer matters. Move requests that are now done from Open requests to Done.
 
 ${sections}`;
 

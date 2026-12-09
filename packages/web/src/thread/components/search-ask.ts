@@ -22,7 +22,7 @@ export const SearchAskMessage = UiSchema.TaggedEnum({
 export const SearchAskEvents = UiSchema.TaggedEnum({ Connected: {} });
 
 /** Gives Lumkin the owner's Parallel key, which it checks with Parallel before keeping it. */
-export class ConnectSearch extends Command.Service<ConnectSearch>()("conversation/ConnectSearch", {
+export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/ConnectSearch", {
   args: { key: Schema.String },
   success: SearchAskMessage,
 }) {
@@ -50,7 +50,7 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("conversatio
 }
 
 /** Goes on without what the calls asked for. One answered already counts. */
-export class DeclineAsks extends Command.Service<DeclineAsks>()("conversation/DeclineAsks", {
+export class DeclineAsks extends Command.Service<DeclineAsks>()("thread/DeclineAsks", {
   args: { toolCallIds: Schema.Array(Schema.String) },
   success: SearchAskMessage,
 }) {

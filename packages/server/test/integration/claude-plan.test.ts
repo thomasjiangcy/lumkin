@@ -673,7 +673,7 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
 const summarising = [
   {
     id: "summary",
-    match: { textContains: "Summarise the conversation above" },
+    match: { textContains: "Summarise the thread above" },
     reply: [{ type: "text", text: "Summary." }],
   },
   { id: "reply", reply: [{ type: "text", text: "Hi." }] },

@@ -26,7 +26,7 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
 
 /** Keeps the owner's Google client, which every Google account signs in through. */
 export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
-  "conversation/SaveGoogleClient",
+  "thread/SaveGoogleClient",
   { args: { clientId: Schema.String, secret: Schema.String }, success: GoogleAskMessage },
 ) {
   static readonly layer = this.toLayer(
@@ -51,7 +51,7 @@ export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
   );
 }
 
-export class CopyAddress extends Command.Service<CopyAddress>()("conversation/CopyAddress", {
+export class CopyAddress extends Command.Service<CopyAddress>()("thread/CopyAddress", {
   args: { address: Schema.String },
   success: GoogleAskMessage,
 }) {
@@ -65,7 +65,7 @@ export class CopyAddress extends Command.Service<CopyAddress>()("conversation/Co
 }
 
 export class DeclineGoogleAsks extends Command.Service<DeclineGoogleAsks>()(
-  "conversation/DeclineGoogleAsks",
+  "thread/DeclineGoogleAsks",
   { args: { toolCallIds: Schema.Array(Schema.String) }, success: GoogleAskMessage },
 ) {
   static readonly layer = this.toLayer(

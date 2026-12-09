@@ -85,13 +85,13 @@ const asset = Effect.gen(function* () {
   });
 });
 
-/** Setting up, until Lumkin has its owner. Then there's nothing to set up, so it's the conversation. */
+/** Setting up, until Lumkin has its owner. Then there's nothing to set up, so it's the main thread. */
 const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
 
-/** The conversation, for the owner only. Anyone else is sent to sign in first. */
-const conversation = Effect.gen(function* () {
+/** The main thread, for the owner only. Anyone else is sent to sign in first. */
+const mainThread = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const token = request.cookies[SessionCookie.key];
   const signedIn = token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
@@ -100,7 +100,7 @@ const conversation = Effect.gen(function* () {
 });
 
 export const Pages = Layer.mergeAll(
-  HttpRouter.add("GET", "/", conversation),
+  HttpRouter.add("GET", "/", mainThread),
   HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/assets/:name", asset),

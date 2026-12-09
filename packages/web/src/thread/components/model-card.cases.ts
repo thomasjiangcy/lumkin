@@ -39,7 +39,7 @@ const anthropic = (claude: Model["claude"]) => ({
 });
 
 // Each is at /__workbench/ModelCard/<key> while `pnpm workbench` runs. The card in its place in an
-// empty conversation is the page's needs-model case.
+// empty thread is the page's needs-model case.
 export const ModelCardCases = Case.make(ModelCardNoDeps, {
   providers: { props, model: model({}) },
   // Picked a provider: OpenAI's plan, or its key under it. Anthropic's key, straight away.

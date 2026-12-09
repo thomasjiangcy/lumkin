@@ -104,7 +104,7 @@ export interface Why {
   readonly resetAt: number | null;
 }
 
-export interface Conversation {
+export interface Thread {
   readonly items: ReadonlyArray<Item>;
   /** Lumkin has something it hasn't finished: a message it hasn't answered, or a turn going on. */
   readonly working: boolean;
@@ -237,7 +237,7 @@ export const project = (
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
   asks: ReadonlyArray<Ask> = [],
-): Conversation => {
+): Thread => {
   const items: Array<Item> = [];
   const tools = new Map<string, number>();
   let day: number | undefined;

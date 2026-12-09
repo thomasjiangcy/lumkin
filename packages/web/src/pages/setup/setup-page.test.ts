@@ -4,7 +4,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { CreatePasskey, SetupPage, SetupPageMessage } from "./setup-page.ts";
-import { OpenConversation } from "#pages/open-conversation.ts";
+import { OpenThread } from "#pages/open-thread.ts";
 
 const create = HtmlLocator.role("button", { name: "Create a passkey" });
 const status = HtmlLocator.role("status");
@@ -26,8 +26,8 @@ it.live("makes a passkey once at a time, and again when none was made", () =>
       .toHaveText("No passkey was made. Try again.")
       .click(create)
       .resolve(CreatePasskey, completed("done"))
-      .expectExact(OpenConversation.make())
-      .resolve(OpenConversation, Component.noop)
+      .expectExact(OpenThread.make())
+      .resolve(OpenThread, Component.noop)
       .expect(status)
       .toHaveText("Done. You're Lumkin's owner, and signed in.")
       .expect(create)

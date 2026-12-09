@@ -4,7 +4,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { SignInPage, SignInPageMessage, UsePasskey } from "./sign-in-page.ts";
-import { OpenConversation } from "#pages/open-conversation.ts";
+import { OpenThread } from "#pages/open-thread.ts";
 
 const signIn = HtmlLocator.role("button", { name: "Sign in" });
 const status = HtmlLocator.role("status");
@@ -26,8 +26,8 @@ it.live("uses a passkey once at a time, and again when it wasn't accepted", () =
       .toHaveText("That passkey wasn't accepted. Try again.")
       .click(signIn)
       .resolve(UsePasskey, completed("done"))
-      .expectExact(OpenConversation.make())
-      .resolve(OpenConversation, Component.noop)
+      .expectExact(OpenThread.make())
+      .resolve(OpenThread, Component.noop)
       .expect(status)
       .toHaveText("Signed in.")
       .expect(signIn)

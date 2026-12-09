@@ -2,7 +2,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { maxUploadBytes } from "@lumkin/api";
-import type { Attachment } from "#domain/conversation.ts";
+import type { Attachment } from "#domain/thread.ts";
 
 /** A file attached to the message being written. */
 export const Attached = Schema.Struct({
