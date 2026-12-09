@@ -82,6 +82,8 @@ export const Composer = <M>(
   offline: boolean,
   // No model is connected yet, so nothing can be written or sent.
   closed: boolean,
+  // What the box is for, as it says when empty.
+  label: string,
   on: ComposerMessages<M>,
 ) =>
   h.div.class("dock").children(
@@ -119,8 +121,8 @@ export const Composer = <M>(
             h.textarea
               .attrs({
                 rows: "1",
-                placeholder: closed ? "Connect a provider to start" : "Write to Lumkin",
-                "aria-label": "Write to Lumkin",
+                placeholder: closed ? "Connect a provider to start" : label,
+                "aria-label": label,
                 autocomplete: "off",
               })
               .value(draft)

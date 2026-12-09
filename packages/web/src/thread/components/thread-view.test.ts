@@ -16,6 +16,7 @@ import {
   SendMessage,
   UploadFile,
   StopTurn,
+  ThreadViewEvents,
   WaitToWelcome,
 } from "./thread-view.ts";
 import { PastedFiles } from "./composer.ts";
@@ -24,6 +25,7 @@ import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
 
 const props = {
   thread: "main" as const,
+  open: null,
   now: Date.UTC(2026, 10, 30, 23),
   timeZone: "Asia/Tokyo",
   enterSends: true,
@@ -41,6 +43,8 @@ const asked = {
 const thread = {
   waiting: [],
   asks: [],
+  parentEventId: null,
+  threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
   events: [
@@ -95,6 +99,8 @@ it.live("greets the owner before anything has been said", () =>
         events: [],
         waiting: [],
         asks: [],
+        parentEventId: null,
+        threads: [],
         connections: { model: { connected: true }, search: { connected: false } },
         connected: true,
       })
@@ -243,6 +249,8 @@ const empty = {
   events: [],
   waiting: [],
   asks: [],
+  parentEventId: null,
+  threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
 };
@@ -287,10 +295,11 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
       .expectMount(PastedFiles())
       .loaded("thread", empty)
       .expectMount(FollowLatest({ room: null }))
+      .loaded("main", empty)
       .expect(HtmlLocator.role("heading"))
       .toBeAbsent()
-      .type(box, "Book the 9:00")
-      .keydown(box, "Enter")
+      .type(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Book the 9:00")
+      .keydown(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Enter")
       .expectExact(SendMessage.make({ thread: 3, key: "sent-1", text: "Book the 9:00", files: [] }))
       .resolve(
         SendMessage,
@@ -300,6 +309,86 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
       .click(HtmlLocator.role("button", { name: "Stop" }))
       .expectExact(StopTurn.make({ thread: 3 }))
       .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: true }));
+  }),
+);
+
+// In main: the owner's message (1), and Lumkin's reply (2), which ends the turn.
+const kyoto = {
+  ...empty,
+  events: [
+    {
+      type: "input" as const,
+      data: {
+        queueId: 1,
+        receivedAt: props.now,
+        content: [{ type: "text" as const, text: "Plan Kyoto." }],
+      },
+      id: 1,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [{ type: "text" as const, text: "Where would you like to start?" }],
+        usage,
+        stopReason: "stop" as const,
+      },
+      id: 2,
+      threadId: 1,
+      createdAt: props.now,
+    },
+    {
+      type: "turn-finished" as const,
+      data: { reason: "done" as const },
+      id: 3,
+      threadId: 1,
+      createdAt: props.now,
+    },
+  ],
+  threads: [
+    { id: 2, parentEventId: 1, replies: 2, latest: "Booked.", working: false },
+    { id: 3, parentEventId: 2, replies: 1, latest: "Gardens.", working: true },
+  ],
+};
+
+it.live("says under a message what its thread has, and opens it", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
+    const booked = HtmlLocator.role("button", { name: "2 replies. Latest: Booked." });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", kyoto)
+      .expectMount(FollowLatest({ room: null }))
+      .expect(booked)
+      .toHaveAttribute("class", "thread-line current")
+      // While Lumkin works in it, that's what its line says.
+      .expect(HtmlLocator.role("button", { name: "1 reply. Lumkin is replying" }))
+      .toHaveCount(1)
+      .click(booked)
+      .emitted(ThreadViewEvents.OpenedThread({ id: 2 }));
+  }),
+);
+
+it.live("starts a thread with the message it's on and how many replies follow", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3 });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...empty, parentEventId: 2 })
+      .expectMount(FollowLatest({ room: null }))
+      .loaded("main", kyoto)
+      .expect(Locator.text("Where would you like to start?"))
+      .toHaveCount(1)
+      .expect(Locator.text("1 reply"))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("textbox", { name: "Reply in thread" }))
+      .toHaveCount(1);
   }),
 );
 
@@ -510,6 +599,8 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
       asks: [],
+      parentEventId: null,
+      threads: [],
       connections: { model: { connected: true }, search: { connected: false } },
       connected: true,
     };
@@ -633,6 +724,8 @@ it.live("keeps the message box closed until a model is connected", () =>
       .expectMount(PastedFiles())
       .loaded("thread", {
         ...waits,
+        parentEventId: null,
+        threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })
       .expectMount(FollowLatest({ room: null }))
@@ -665,6 +758,8 @@ it.live("welcomes the owner once the card says the model is connected, then lets
       .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
+        parentEventId: null,
+        threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })
       .expectMount(FollowLatest({ room: null }))

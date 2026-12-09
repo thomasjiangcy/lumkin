@@ -3,7 +3,18 @@ import { describe, expect, it } from "@effect/vitest";
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { connectedResult } from "@lumkin/api";
-import { folded, project, runningStep, summaryOf, toolWords, type Step } from "./thread.ts";
+import {
+  dayOf,
+  folded,
+  parentOf,
+  project,
+  runningStep,
+  summaryOf,
+  threadLines,
+  toolWords,
+  withSent,
+  type Step,
+} from "./thread.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server logs it.
@@ -400,5 +411,76 @@ describe("runningStep", () => {
     expect(runningStep([asked, waiting])).toBe(waiting);
     expect(runningStep([tool("web_search"), asked])).toBe(asked);
     expect(runningStep([tool("web_search")])).toBe(null);
+  });
+});
+
+describe("threadLines", () => {
+  const on = (id: number, parentEventId: number) => ({
+    id,
+    parentEventId,
+    replies: 1,
+    latest: "Booked.",
+    working: false,
+  });
+
+  it("puts a thread under your message, or under the last of Lumkin's words", () => {
+    const asked = input(1, "Find me flights.");
+    const said = responded([
+      { type: "text", text: "Two fit." },
+      { type: "toolCall", id: "call-1", name: "search", arguments: {} },
+      { type: "text", text: "Shall I book one?" },
+      { type: "text", text: " " },
+    ]);
+    const lines = threadLines([asked, said], [on(2, asked.id), on(3, said.id)], []);
+
+    expect([...lines].map(([key, { id }]) => [key, id])).toEqual([
+      ["you-1", 2],
+      [`said-${said.id}-2`, 3],
+    ]);
+  });
+
+  it("puts it under your message by the key this page sent it with", () => {
+    const asked = input(7, "Find me flights.");
+    const sent = [
+      { key: "sent-1", text: "Find me flights.", files: [], queueId: 7, time: morning },
+    ];
+
+    expect([...threadLines([asked], [on(2, asked.id)], sent).keys()]).toEqual(["sent-1"]);
+  });
+});
+
+describe("parentOf", () => {
+  it("is your message, or Lumkin's words without what it did for them", () => {
+    const asked = input(1, "Find me flights.");
+    const said = responded([
+      { type: "toolCall", id: "call-1", name: "search", arguments: {} },
+      { type: "text", text: "Two fit." },
+    ]);
+
+    expect(parentOf([asked, said], asked.id, zone).map(({ kind }) => kind)).toEqual(["you"]);
+    expect(parentOf([asked, said], said.id, zone)).toEqual([
+      { kind: "said", key: `said-${said.id}-1`, text: "Two fit." },
+    ]);
+  });
+});
+
+describe("a thread's days", () => {
+  const days = (items: ReadonlyArray<{ readonly kind: string }>) =>
+    items.filter(({ kind }) => kind === "day").length;
+  const today = dayOf(morning, zone);
+
+  it("says only a day later than the one it carries on from", () => {
+    expect(days(project([input(1, "Book it.")], [], zone).items)).toBe(1);
+    expect(days(project([input(1, "Book it.")], [], zone, [], today).items)).toBe(0);
+    expect(
+      days(project([input(1, "Book it.", morning + 24 * hour)], [], zone, [], today).items),
+    ).toBe(1);
+  });
+
+  it("puts no day over a message sent from this page that day", () => {
+    const sent = [{ key: "sent-1", text: "Book it.", files: [], queueId: null, time: null }];
+
+    expect(days(withSent([], sent, morning, zone))).toBe(1);
+    expect(days(withSent([], sent, morning, zone, today))).toBe(0);
   });
 });
