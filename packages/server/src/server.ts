@@ -151,10 +151,12 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     .handle("read", ({ params, query }) =>
       Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
-        ({ events, waiting, asks }) =>
+        ({ parentEventId, events, waiting, asks, threads }) =>
           Effect.map(withGoogleFacts(asks), (asks) => ({
+            parentEventId,
             events,
             asks,
+            threads,
             waiting: waiting.map(({ id, data, createdAt }) => ({
               id,
               content: data.content,

@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
+import { turnFinished } from "@lumkin/api/events.ts";
 import { answerAsks, openAsks } from "./asks.ts";
 import { Event, readEvents, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
@@ -166,10 +167,89 @@ export const sendMessage = Effect.fn("threads.send")(function* (
   );
 });
 
+// What a preview reads of a message or a reply: its text, else the names of its files.
+const Parts = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      type: Schema.String,
+      text: Schema.optionalKey(Schema.String),
+      name: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
+
+const previewLength = 200;
+
+const preview = (parts: typeof Parts.Type) => {
+  const text = parts.flatMap(({ type, text }) => (type === "text" && text ? [text] : []));
+  const said = (text.length > 0 ? text : parts.flatMap(({ name }) => (name ? [name] : [])))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return said.length > previewLength ? `${said.slice(0, previewLength - 1)}…` : said;
+};
+
 /**
- * Its events, then the inputs still waiting and what it's asking the owner to connect, as one
- * consistent view. With `after`, only the events after the one with that id, and still every
- * waiting input and open ask.
+ * The threads on messages in this one, in the order of their messages: how many replies each has,
+ * counting messages still waiting, the latest, and whether Lumkin is busy in it.
+ */
+const threadsOn = Effect.fnUntraced(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Schema.Struct({
+      id: Schema.Int,
+      parentEventId: Schema.Int,
+      replies: Schema.Int,
+      latest: Schema.NullOr(Parts),
+      working: Schema.Int,
+    }),
+    execute: (id) => sql`
+      select threads.id, threads.parent_event_id as parentEventId,
+        -- A reply is the owner's message, or Lumkin's answer: the response that ends its turn.
+        (select count(*) from events where events.thread_id = threads.id
+          and (type = 'input' or json_extract(data, '$.stopReason') = 'stop'))
+          + (select count(*) from queue where queue.thread_id = threads.id) as replies,
+        coalesce(
+          (select json_extract(data, '$.content') from queue
+            where queue.thread_id = threads.id order by id desc limit 1),
+          (select json_extract(data, '$.content') from events
+            where events.thread_id = threads.id
+            and (type = 'input' or json_extract(data, '$.stopReason') = 'stop')
+            order by id desc limit 1)
+        ) as latest,
+        exists (select 1 from queue where queue.thread_id = threads.id)
+          or coalesce((select type from events where events.thread_id = threads.id
+            order by id desc limit 1) <> ${turnFinished}, 0) as working
+      from threads join events as parent on parent.id = threads.parent_event_id
+      where parent.thread_id = ${id}
+      order by threads.parent_event_id
+    `,
+  });
+
+  return (yield* find(threadId)).map(({ latest, working, ...thread }) => ({
+    ...thread,
+    latest: latest === null ? null : preview(latest),
+    working: working === 1,
+  }));
+});
+
+const parentOf = Effect.fnUntraced(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOne({
+    Request: Schema.Int,
+    Result: Schema.Struct({ parentEventId: Schema.NullOr(Schema.Int) }),
+    execute: (id) => sql`select parent_event_id as parentEventId from threads where id = ${id}`,
+  });
+
+  return (yield* find(threadId)).parentEventId;
+});
+
+/**
+ * The message it's on, its events, then the inputs still waiting, what it's asking the owner to
+ * connect, and the threads on its messages, as one consistent view. With `after`, only the events
+ * after the one with that id, and still every waiting input, open ask and thread.
  */
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
@@ -179,9 +259,11 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number,
       yield* ensureExists(threadId);
 
       return {
+        parentEventId: yield* parentOf(threadId),
         events: yield* readEvents(threadId, after),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
+        threads: yield* threadsOn(threadId),
       };
     }),
   );
