@@ -71,13 +71,31 @@ const flights = [
   finished(12, 2, at(0)),
 ];
 const ryokans = [input(13, 3, "somewhere quiet, by the canal if possible", at(0))];
+const plan = [
+  input(14, 4, "what to do, mostly. we like gardens and quiet places", at(12)),
+  replied(
+    15,
+    4,
+    "Then early mornings, before the crowds: Ōhara and Sanzen-in on Sunday, and the Philosopher's Path on Monday.",
+    at(11),
+  ),
+  finished(16, 4, at(11)),
+];
 
 const reads = {
   main: { parentEventId: null, events: main },
   2: { parentEventId: 4, events: flights },
   3: { parentEventId: 5, events: ryokans },
+  4: { parentEventId: 2, events: plan },
 };
 const threads = [
+  {
+    id: 4,
+    parentEventId: 2,
+    replies: 2,
+    latest: "Then early mornings, before the crowds",
+    working: false,
+  },
   {
     id: 2,
     parentEventId: 4,
@@ -98,7 +116,11 @@ const layer = (url: string) =>
   Layer.mergeAll(
     ReadThread.toLayer(({ thread }) =>
       Stream.make({
-        ...(thread === "main" ? reads.main : thread === 2 ? reads[2] : reads[3]),
+        ...(thread === "main"
+          ? reads.main
+          : thread === 2 || thread === 4
+            ? reads[thread]
+            : reads[3]),
         waiting: [],
         asks: [],
         threads: thread === "main" ? threads : [],
@@ -126,4 +148,6 @@ export const ThreadPageCases = Case.make(ThreadPage, {
   main: opened("/"),
   open: opened("/?thread=2"),
   replying: opened("/?thread=3"),
+  // A reply of Lumkin's with no thread, opened to start one.
+  start: opened("/?on=6"),
 });

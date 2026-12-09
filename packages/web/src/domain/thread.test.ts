@@ -8,6 +8,7 @@ import {
   folded,
   parentOf,
   project,
+  replyKeys,
   runningStep,
   summaryOf,
   threadLines,
@@ -446,6 +447,19 @@ describe("threadLines", () => {
     ];
 
     expect([...threadLines([asked], [on(2, asked.id)], sent).keys()]).toEqual(["sent-1"]);
+  });
+});
+
+describe("replyKeys", () => {
+  it("knows each of Lumkin's replies by its last words, and not your messages", () => {
+    const asked = input(1, "Find me flights.");
+    const said = responded([
+      { type: "text", text: "Two fit." },
+      { type: "text", text: "Shall I book one?" },
+    ]);
+    const called = responded([{ type: "toolCall", id: "call-1", name: "search", arguments: {} }]);
+
+    expect([...replyKeys([asked, said, called])]).toEqual([[`said-${said.id}-1`, said.id]]);
   });
 });
 

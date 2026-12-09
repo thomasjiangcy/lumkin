@@ -5,18 +5,45 @@ import { Schema } from "effect";
 import { Arrow } from "#components/icons.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 
-/** The page's address: `?thread=` says which thread is open beside main. */
+/**
+ * The page's address: `?thread=` says which thread is open beside main, and `?on=` the reply of
+ * Lumkin's a thread is to start on, until its first message starts it.
+ */
 export const PageRoute = Route.union({
-  Main: Route.make("/", { search: { thread: Schema.optional(Schema.Int) } }),
+  Main: Route.make("/", {
+    search: { thread: Schema.optional(Schema.Int), on: Schema.optional(Schema.Int) },
+  }),
   NotFound: Route.make("/*"),
 });
 type PageRoute = typeof PageRoute.Type;
 
-const openIn = (route: PageRoute) => (route._tag === "Main" ? (route.search.thread ?? null) : null);
+const Panel = Schema.Union([
+  Schema.Struct({ thread: Schema.Int }),
+  Schema.Struct({ on: Schema.Int }),
+]);
+type Panel = typeof Panel.Type;
+
+const panelIn = (route: PageRoute): Panel | null =>
+  route._tag !== "Main"
+    ? null
+    : route.search.thread !== undefined
+      ? { thread: route.search.thread }
+      : route.search.on !== undefined
+        ? { on: route.search.on }
+        : null;
+
+const searchOf = (panel: Panel | null) => ({
+  thread: panel !== null && "thread" in panel ? panel.thread : undefined,
+  on: panel !== null && "on" in panel ? panel.on : undefined,
+});
+
+const same = (a: Panel | null, b: Panel | null) =>
+  JSON.stringify(searchOf(a)) === JSON.stringify(searchOf(b));
 
 export const ThreadPageMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: PageRoute },
-  OpenedThread: { id: Schema.Int },
+  Opened: { panel: Panel },
+  StartedThread: { id: Schema.Int },
   ClosedThread: {},
 });
 
@@ -39,12 +66,19 @@ export const ThreadPage = Html.component({
     route: PageRoute,
     // The open thread was opened from this page, so closing it goes back to where it was opened.
     pushed: Schema.Boolean,
-    // The thread open last, still drawn while it slides away.
-    last: Schema.NullOr(Schema.Int),
+    // What was open last, still drawn while it slides away.
+    last: Schema.NullOr(Panel),
+    // The thread started here, and the reply it's on, so its view stays the same one once started.
+    started: Schema.NullOr(Schema.Struct({ id: Schema.Int, on: Schema.Int })),
   }),
   message: ThreadPageMessage,
 }).make({
-  init: ($) => ({ route: $.props.route, pushed: false, last: openIn($.props.route) }),
+  init: ($) => ({
+    route: $.props.route,
+    pushed: false,
+    last: panelIn($.props.route),
+    started: null,
+  }),
   subscriptions: ({ model }) => [
     Router.subscription(PageRoute, model.route, (route) =>
       ThreadPageMessage.ChangedRoute({ route }),
@@ -54,23 +88,31 @@ export const ThreadPage = Html.component({
     ChangedRoute: ($, { route }) =>
       $.evolve({
         route,
-        last: (last) => openIn(route) ?? last,
-        pushed: (pushed) => openIn(route) !== null && pushed,
+        last: (last) => panelIn(route) ?? last,
+        pushed: (pushed) => panelIn(route) !== null && pushed,
       }),
     // From main, a new place in history. From another thread, the same place.
-    OpenedThread: ($, { id }) => {
+    Opened: ($, { panel }) => {
       const route = $.model.route;
-      const open = openIn(route);
+      const open = panelIn(route);
 
-      return route._tag !== "Main" || open === id
+      return route._tag !== "Main" || same(open, panel)
         ? $.model
         : $.evolve({ pushed: (pushed) => open === null || pushed }).run(
-            Router.patchSearch(
-              PageRoute,
-              route,
-              { thread: id },
-              { history: open === null ? "push" : "replace" },
-            ).pipe(Command.asNoop),
+            Router.patchSearch(PageRoute, route, searchOf(panel), {
+              history: open === null ? "push" : "replace",
+            }).pipe(Command.asNoop),
+          );
+    },
+    // In the same place in history, so going back still closes it.
+    StartedThread: ($, { id }) => {
+      const route = $.model.route;
+      const on = route._tag === "Main" ? route.search.on : undefined;
+
+      return route._tag !== "Main" || on === undefined
+        ? $.model
+        : $.evolve({ started: { id, on } }).run(
+            Router.patchSearch(PageRoute, route, searchOf({ thread: id })).pipe(Command.asNoop),
           );
     },
     ClosedThread: ($) => {
@@ -81,14 +123,24 @@ export const ThreadPage = Html.component({
         : $.run(
             $.model.pushed
               ? Router.Back.make({}).pipe(Command.asNoop)
-              : Router.patchSearch(PageRoute, route, { thread: undefined }).pipe(Command.asNoop),
+              : Router.patchSearch(PageRoute, route, searchOf(null)).pipe(Command.asNoop),
           );
     },
   },
-  view: (h, { route, last }) => {
+  view: (h, { route, last, started }) => {
     const { now, timeZone, enterSends } = h.props;
-    const open = openIn(route);
+    const open = panelIn(route);
     const drawn = open ?? last;
+    const clock = { now, timeZone, enterSends };
+    // A thread started here keeps the view it started in.
+    const panel =
+      drawn === null
+        ? null
+        : "on" in drawn
+          ? { key: `on-${drawn.on}`, thread: null, on: drawn.on }
+          : started?.id === drawn.thread
+            ? { key: `on-${started.on}`, thread: drawn.thread, on: started.on }
+            : { key: `thread-${drawn.thread}`, thread: drawn.thread, on: null };
 
     return h.div
       .class(
@@ -99,10 +151,19 @@ export const ThreadPage = Html.component({
       .children(
         ThreadView(h, {
           key: "main",
-          props: { thread: "main", open, now, timeZone, enterSends },
-          onEmit: { OpenedThread: ({ id }) => ThreadPageMessage.OpenedThread({ id }) },
+          props: {
+            ...clock,
+            thread: "main",
+            on: null,
+            open: open !== null && "thread" in open ? open.thread : null,
+          },
+          onEmit: {
+            OpenedThread: ({ id }) => ThreadPageMessage.Opened({ panel: { thread: id } }),
+            OpenedReply: ({ eventId }) => ThreadPageMessage.Opened({ panel: { on: eventId } }),
+            StartedThread: () => undefined,
+          },
         }),
-        drawn !== null &&
+        panel !== null &&
           h.div
             .class("thread-slot")
             .attr("inert", open === null ? "" : undefined)
@@ -128,8 +189,13 @@ export const ThreadPage = Html.component({
                         .children(Arrow(h, "M4 4l8 8M12 4l-8 8")),
                     ),
                   ThreadView(h, {
-                    key: `thread-${drawn}`,
-                    props: { thread: drawn, open: null, now, timeZone, enterSends },
+                    key: panel.key,
+                    props: { ...clock, thread: panel.thread, on: panel.on, open: null },
+                    onEmit: {
+                      OpenedThread: () => undefined,
+                      OpenedReply: () => undefined,
+                      StartedThread: ({ id }) => ThreadPageMessage.StartedThread({ id }),
+                    },
                   }),
                 ),
             ),

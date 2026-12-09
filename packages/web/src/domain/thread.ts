@@ -624,6 +624,26 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
   return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
 };
 
+// The key of a reply's last words, which a thread on it goes under.
+const lastWordsOf = (event: PlainEvent) => {
+  if (event.type !== "model-responded") {
+    return undefined;
+  }
+  const last = event.data.content.findLastIndex(
+    (part) => part.type === "text" && part.text.trim() !== "",
+  );
+  return last === -1 ? undefined : `said-${event.id}-${last}`;
+};
+
+/** Lumkin's replies by the key of their last words, each with its message in the log. */
+export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string, number> =>
+  new Map(
+    events.flatMap((event): Array<[string, number]> => {
+      const key = lastWordsOf(event);
+      return key === undefined ? [] : [[key, event.id]];
+    }),
+  );
+
 /**
  * Each thread by the key of the line it goes under. Your message is under the key it was sent from
  * this page with, if it was. A reply of Lumkin's is under the last of its words.
@@ -642,13 +662,8 @@ export const threadLines = (
         const mine = sent.find(({ queueId }) => queueId === event.data.queueId);
         return [[mine?.key ?? `you-${event.data.queueId}`, thread]];
       }
-      if (event?.type === "model-responded") {
-        const last = event.data.content.findLastIndex(
-          (part) => part.type === "text" && part.text.trim() !== "",
-        );
-        return last === -1 ? [] : [[`said-${event.id}-${last}`, thread]];
-      }
-      return [];
+      const key = event === undefined ? undefined : lastWordsOf(event);
+      return key === undefined ? [] : [[key, thread]];
     }),
   );
 };

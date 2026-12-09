@@ -29,7 +29,9 @@ it.live("opens a thread from its line in main, and goes back to main when it's c
       .expect(panel)
       .toBeAbsent()
       .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }))
-      .expectExact(Router.patchSearch(PageRoute, main, { thread: 2 }, { history: "push" }))
+      .expectExact(
+        Router.patchSearch(PageRoute, main, { thread: 2, on: undefined }, { history: "push" }),
+      )
       .resolve(Router.PatchSearch, "navigated")
       .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?thread=2") }))
       .expect(panel)
@@ -54,7 +56,9 @@ it.live("opens the thread its address names, and closes it in place", () =>
       .expect(panel)
       .toHaveCount(1)
       .click(close)
-      .expectExact(Router.patchSearch(PageRoute, at("/?thread=3"), { thread: undefined }))
+      .expectExact(
+        Router.patchSearch(PageRoute, at("/?thread=3"), { thread: undefined, on: undefined }),
+      )
       .resolve(Router.PatchSearch, "navigated");
   }),
 );
@@ -66,10 +70,41 @@ it.live("swaps one open thread for another in the same place in history", () =>
     scene
       .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 3 }))
       .expectExact(
-        Router.patchSearch(PageRoute, at("/?thread=2"), { thread: 3 }, { history: "replace" }),
+        Router.patchSearch(
+          PageRoute,
+          at("/?thread=2"),
+          { thread: 3, on: undefined },
+          { history: "replace" },
+        ),
       )
       .resolve(Router.PatchSearch, "navigated")
       // The thread already open stays as it is.
       .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }));
+  }),
+);
+
+it.live("opens a reply with no thread empty, and starts it in the same place in history", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadPage, props("/"));
+    const [route] = scene.subscriptions;
+
+    scene
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedReply({ eventId: 6 }))
+      .expectExact(
+        Router.patchSearch(PageRoute, at("/"), { thread: undefined, on: 6 }, { history: "push" }),
+      )
+      .resolve(Router.PatchSearch, "navigated")
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?on=6") }))
+      .expect(panel)
+      .toHaveCount(1)
+      // Its first message started it: the address names the thread, and the view stays.
+      .childEmit(ThreadView, "on-6", ThreadViewEvents.StartedThread({ id: 4 }))
+      .expectExact(Router.patchSearch(PageRoute, at("/?on=6"), { thread: 4, on: undefined }))
+      .resolve(Router.PatchSearch, "navigated")
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?thread=4") }))
+      .childEmit(ThreadView, "on-6", ThreadViewEvents.StartedThread({ id: 4 }))
+      .click(close)
+      .expectExact(Router.Back.make({}))
+      .resolve(Router.Back, "navigated");
   }),
 );

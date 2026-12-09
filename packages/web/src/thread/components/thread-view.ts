@@ -1,6 +1,6 @@
 import { Command, Component, Mount, UiSchema, type View } from "@effect/ui";
 import { Html, HtmlCommand, Markdown, MarkdownParser } from "@effect/ui/html";
-import { DateTime, Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
@@ -20,6 +20,7 @@ import {
   folded,
   parentOf,
   project,
+  replyKeys,
   threadLines,
   runningStep,
   summaryOf,
@@ -53,6 +54,13 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   FailedUpload: { key: Schema.String, failure: Schema.String },
   RequestedSend: {},
   SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
+  // Sent as the first message of a thread, which sending it started.
+  StartedThread: {
+    key: Schema.String,
+    queueId: Schema.Int,
+    time: Schema.Number,
+    id: Schema.Int,
+  },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledThread: { atLatest: Schema.Boolean },
   Waited: { key: Schema.String, seconds: Schema.Int },
@@ -65,15 +73,28 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   RequestedReconnect: { claude: Schema.Boolean },
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
+  ClickedReply: { eventId: Schema.Int },
 });
 
-export const ThreadViewEvents = UiSchema.TaggedEnum({ OpenedThread: { id: Schema.Int } });
+export const ThreadViewEvents = UiSchema.TaggedEnum({
+  OpenedThread: { id: Schema.Int },
+  // To reply in a thread on a reply of Lumkin's that has none yet.
+  OpenedReply: { eventId: Schema.Int },
+  // The first message sent here started the thread.
+  StartedThread: { id: Schema.Int },
+});
 
-/** Sends what the owner wrote to a thread, where it waits for a worker to take it in. */
+// A thread, or the message in main a thread is to start on.
+const SendTo = Schema.Union([ThreadId, Schema.Struct({ on: Schema.Int })]);
+
+/**
+ * Sends what the owner wrote to a thread, where it waits for a worker to take it in. The first
+ * message of a thread starts it on the message in main it's on.
+ */
 export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
   // The thread, the key it's shown under on the page, what it says, and the files it has.
   args: {
-    thread: ThreadId,
+    thread: SendTo,
     key: Schema.String,
     text: Schema.String,
     files: Schema.Array(FilePart),
@@ -89,34 +110,45 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
       return ({ thread, key: shown, text, files }) => {
         // The same key on each try, so a message whose answer was lost isn't added twice.
         const key = crypto.randomUUID();
+        // Starting one that's started already gives the same thread.
+        const to =
+          typeof thread === "object"
+            ? Effect.map(
+                lumkin.threads.start({ payload: { parentEventId: thread.on } }),
+                ({ id }) => id,
+              )
+            : Effect.succeed(thread);
 
-        return lumkin.threads
-          .send({
-            params: { id: thread },
-            headers: { "idempotency-key": key },
-            payload: {
-              content: [
-                ...(text === "" ? [] : [{ type: "text" as const, text }]),
-                ...files.map(({ hash, name }) => ({
-                  type: "file" as const,
-                  hash,
-                  ...(name === undefined ? {} : { name }),
-                })),
-              ],
-            },
-          })
-          .pipe(
-            Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
-            Effect.match({
-              onSuccess: ({ id, createdAt }) =>
-                ThreadViewMessage.SucceededSendMessage({
-                  key: shown,
-                  queueId: id,
-                  time: createdAt,
-                }),
-              onFailure: () => ThreadViewMessage.FailedSendMessage({ key: shown, text }),
-            }),
-          );
+        return Effect.flatMap(to, (id) =>
+          lumkin.threads
+            .send({
+              params: { id },
+              headers: { "idempotency-key": key },
+              payload: {
+                content: [
+                  ...(text === "" ? [] : [{ type: "text" as const, text }]),
+                  ...files.map(({ hash, name }) => ({
+                    type: "file" as const,
+                    hash,
+                    ...(name === undefined ? {} : { name }),
+                  })),
+                ],
+              },
+            })
+            .pipe(
+              Effect.map(({ id: queueId, createdAt: time }) =>
+                typeof thread === "object" && typeof id === "number"
+                  ? ThreadViewMessage.StartedThread({ key: shown, queueId, time, id })
+                  : ThreadViewMessage.SucceededSendMessage({ key: shown, queueId, time }),
+              ),
+            ),
+        ).pipe(
+          Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
+          Effect.match({
+            onSuccess: (sent) => sent,
+            onFailure: () => ThreadViewMessage.FailedSendMessage({ key: shown, text }),
+          }),
+        );
       };
     }),
   );
@@ -469,11 +501,36 @@ const Words = (h: H, words: ToolWords, done: boolean) =>
       words.code !== undefined && h.code(words.code),
     );
 
+// A tap on a link or in code is theirs, not the reply's: only the innermost handler gets an event.
+const keeps = () => undefined;
+const views = {
+  Link: (
+    h: H,
+    { title, url }: Markdown.Link,
+    content: Markdown.InlineContent<typeof ThreadViewMessage.Type>,
+  ) =>
+    h.a
+      .attr("href", url)
+      .attr("title", Option.getOrUndefined(title))
+      .on("click", keeps)
+      .children(content),
+  CodeBlock: (h: H, { value }: Markdown.CodeBlock) =>
+    h.pre.on("click", keeps).children(h.code.children(value)),
+};
+
 const Said = (h: H, text: string) => {
   const document = documentOf(text);
 
-  return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document);
+  return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document, { views });
 };
+
+/** Under a reply of Lumkin's with no thread, where a pointer can reach it. */
+const ReplyAction = (h: H, eventId: number) =>
+  h.button
+    .class("reply-action")
+    .attr("type", "button")
+    .on("click", ThreadViewMessage.ClickedReply({ eventId }))
+    .children(ReplyIcon(h), h.span.class("count").children("Reply in thread"));
 
 const lasted = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
@@ -550,6 +607,11 @@ const Line = (
   clock: Clock,
   open: ReadonlyArray<string>,
   thread: ThreadLineNode = false,
+  // On a phone, what a tap on Lumkin's reply opens, and on a wide screen the way to start one.
+  reply: {
+    readonly tap: typeof ThreadViewMessage.Type;
+    readonly start: number | null;
+  } | null = null,
 ) => {
   switch (item.kind) {
     case "day":
@@ -567,8 +629,19 @@ const Line = (
               .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
           thread,
         );
-    case "said":
-      return h.div.key(item.key).class("said").children(Said(h, item.text), thread);
+    case "said": {
+      const said = h.div.key(item.key).class("said", reply !== null && "taps");
+
+      return (
+        reply === null
+          ? said
+          : said.on("click", ({ pointerType }) => (pointerType === "touch" ? reply.tap : undefined))
+      ).children(
+        Said(h, item.text),
+        thread,
+        thread === false && reply?.start != null && ReplyAction(h, reply.start),
+      );
+    }
     // Opens like a tool line. Under a heading alone, there's nothing more to show.
     case "thought": {
       const more = item.text !== "";
@@ -732,7 +805,10 @@ const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
 export const ThreadView = Html.component({
   name: "ThreadView",
   props: Schema.Struct({
-    thread: ThreadId,
+    // Nothing for a thread not started yet, which its first message starts.
+    thread: Schema.NullOr(ThreadId),
+    // The message in main a thread opened from this page is on, so it shows before it's read.
+    on: Schema.NullOr(Schema.Int),
     // The thread open beside main, whose line is marked.
     open: Schema.NullOr(Schema.Int),
     // When and where the page was opened, for the greeting and for naming days.
@@ -789,7 +865,10 @@ export const ThreadView = Html.component({
   message: ThreadViewMessage,
   events: ThreadViewEvents,
   queries: {
-    thread: { query: ReadThread, args: ({ props }) => ({ thread: props.thread }) },
+    thread: {
+      query: ReadThread,
+      args: ({ props }) => (props.thread === null ? undefined : { thread: props.thread }),
+    },
     // A thread shows the message in main it's on.
     main: {
       query: ReadThread,
@@ -906,7 +985,14 @@ export const ThreadView = Html.component({
             notice: null,
             sent: (sent) => [...sent, { key, text, files, queueId: null, time: null }],
             count: (count) => count + 1,
-          }).run(SendMessage.make({ thread: $.props.thread, key, text, files }));
+          }).run(
+            SendMessage.make({
+              thread: $.props.thread ?? { on: $.props.on ?? 0 },
+              key,
+              text,
+              files,
+            }),
+          );
     },
     SucceededSendMessage: ($, { key, queueId, time }) =>
       $.evolve({
@@ -946,10 +1032,14 @@ export const ThreadView = Html.component({
         }),
       ),
     // Once, however often it's pressed. The thread says when the turn has ended.
-    RequestedStop: ($) =>
-      $.model.stopping
+    // A thread not started yet has nothing to stop.
+    RequestedStop: ($) => {
+      const thread = $.props.thread;
+
+      return $.model.stopping || thread === null
         ? $.model
-        : $.evolve({ stopping: true, notice: null }).run(StopTurn.make({ thread: $.props.thread })),
+        : $.evolve({ stopping: true, notice: null }).run(StopTurn.make({ thread }));
+    },
     FinishedStop: ($, { stopped }) =>
       $.evolve({
         stopping: false,
@@ -970,6 +1060,11 @@ export const ThreadView = Html.component({
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
+    ClickedReply: ($, { eventId }) => $.emit(ThreadViewEvents.OpenedReply({ eventId })),
+    StartedThread: ($, { key, queueId, time, id }) =>
+      $.evolve({
+        sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
+      }).emit(ThreadViewEvents.StartedThread({ id })),
   },
   view: (
     h,
@@ -987,9 +1082,20 @@ export const ThreadView = Html.component({
       connected,
     },
   ) => {
-    const thread = h.queries.thread;
-    const loaded = AsyncResult.isSuccess(thread);
     const main = h.queries.main;
+    // Until it's read, a thread opened here is its message alone, with main's connections.
+    const thread =
+      !AsyncResult.isSuccess(h.queries.thread) && h.props.on !== null && AsyncResult.isSuccess(main)
+        ? AsyncResult.success({
+            ...main.value,
+            parentEventId: h.props.on,
+            events: [],
+            waiting: [],
+            asks: [],
+            threads: [],
+          })
+        : h.queries.thread;
+    const loaded = AsyncResult.isSuccess(thread);
     const parentEventId = loaded ? thread.value.parentEventId : null;
     const parent = AsyncResult.isSuccess(main)
       ? main.value.events.find(({ id }) => id === parentEventId)
@@ -1022,6 +1128,8 @@ export const ThreadView = Html.component({
     const room =
       last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
+    // Where the cards in it answer: none come before the thread is started.
+    const at = h.props.thread;
     const start = reconnecting ?? "providers";
     // Keyed by where it starts, so connecting again starts it there.
     const modelCard =
@@ -1040,6 +1148,20 @@ export const ThreadView = Html.component({
     const threadLine = (key: string) => {
       const on = lines.get(key);
       return on !== undefined && ThreadLine(h, on, on.id === h.props.open);
+    };
+    // Only main's replies take threads.
+    const replyAt =
+      loaded && h.props.thread === "main"
+        ? replyKeys(thread.value.events)
+        : new Map<string, number>();
+    const reply = (key: string) => {
+      const on = lines.get(key);
+      const eventId = replyAt.get(key);
+      return eventId === undefined
+        ? null
+        : on === undefined
+          ? { tap: ThreadViewMessage.ClickedReply({ eventId }), start: eventId }
+          : { tap: ThreadViewMessage.ClickedThread({ id: on.id }), start: null };
     };
     // A thread starts with the message in main it's on, and how many replies follow it.
     const replies = AsyncResult.isSuccess(main)
@@ -1112,12 +1234,12 @@ export const ThreadView = Html.component({
                 .class("exchange", group.key === room && "room")
                 .children(
                   group.items.map((item) =>
-                    item.kind === "ask" && item.capability === "google"
+                    item.kind === "ask" && at !== null && item.capability === "google"
                       ? GoogleAsk(h, {
                           key: item.key,
                           props: {
                             id: item.key,
-                            thread: h.props.thread,
+                            thread: at,
                             toolCallIds: item.toolCallIds,
                             clientSaved: item.clientSaved,
                             adding: item.adding,
@@ -1125,12 +1247,12 @@ export const ThreadView = Html.component({
                             returnAddress: `${location.origin}/connections/google/finish`,
                           },
                         })
-                      : item.kind === "ask"
+                      : item.kind === "ask" && at !== null
                         ? SearchAsk(h, {
                             key: item.key,
                             props: {
                               id: item.key,
-                              thread: h.props.thread,
+                              thread: at,
                               toolCallIds: item.toolCallIds,
                             },
                             onEmit: {
@@ -1145,7 +1267,7 @@ export const ThreadView = Html.component({
                           ? Thinking(h, item.key, waited)
                           : item.kind === "steps"
                             ? StepsLine(h, item, clock, open, waited)
-                            : Line(h, item, clock, open, threadLine(item.key)),
+                            : Line(h, item, clock, open, threadLine(item.key), reply(item.key)),
                   ),
                   group === last && modelCard,
                 ),
