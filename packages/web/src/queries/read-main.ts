@@ -19,7 +19,7 @@ const Thread = Schema.Struct({
  * to connect, and whether the model is connected. It reads them each time `/updates` says to, taking only the events after the last
  * it has. Connections are read with the thread, since a failed turn can mean a sign-in has lapsed.
  */
-export class ReadMain extends Query.StreamService<ReadMain>()("conversation/ReadMain", {
+export class ReadMain extends Query.StreamService<ReadMain>()("thread/ReadMain", {
   success: Thread,
 }) {
   static readonly layer = this.toLayer(

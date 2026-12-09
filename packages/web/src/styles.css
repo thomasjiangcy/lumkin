@@ -9,10 +9,10 @@
 @import "@wterm/dom/css" layer(terminal);
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
-@import "./conversation/components/ask.css" layer(components);
-@import "./conversation/components/model-card.css" layer(components);
-@import "./conversation/components/google-ask.css" layer(components);
-@import "./conversation/components/attachments.css" layer(components);
-@import "./conversation/components/composer.css" layer(components);
+@import "./thread/components/ask.css" layer(components);
+@import "./thread/components/model-card.css" layer(components);
+@import "./thread/components/google-ask.css" layer(components);
+@import "./thread/components/attachments.css" layer(components);
+@import "./thread/components/composer.css" layer(components);
 @import "./pages/passkey-page.css" layer(pages);
-@import "./pages/conversation-page.css" layer(pages);
+@import "./pages/thread-page.css" layer(pages);

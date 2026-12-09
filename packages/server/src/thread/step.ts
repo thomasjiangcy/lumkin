@@ -17,7 +17,7 @@ export const instructions = `# About you
 
 You are Lumkin, a personal assistant for one person. Keep replies short and plain.`;
 
-/** What the model is told before the conversation, with whatever is connected now. */
+/** What the model is told before the thread, with whatever is connected now. */
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
   defaultValue: () => instructions,
 });

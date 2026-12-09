@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { connectedResult } from "@lumkin/api";
-import { folded, project, runningStep, summaryOf, toolWords, type Step } from "./conversation.ts";
+import { folded, project, runningStep, summaryOf, toolWords, type Step } from "./thread.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server logs it.

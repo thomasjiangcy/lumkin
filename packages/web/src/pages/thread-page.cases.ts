@@ -5,7 +5,7 @@ import { FetchHttpClient } from "effect/http";
 import { type Ask, connectedResult, declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ReadMain } from "#queries/read-main.ts";
-import { ConversationPage } from "./conversation-page.ts";
+import { ThreadPage } from "./thread-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 // An event before the server numbers it.
@@ -640,7 +640,7 @@ const showing = (
     FetchHttpClient.layer,
   );
 
-type Model = typeof ConversationPage.model.Type;
+type Model = typeof ThreadPage.model.Type;
 const model = (changes: Partial<Model>): Model => ({
   open: [],
   draft: "",
@@ -659,12 +659,12 @@ const model = (changes: Partial<Model>): Model => ({
   ...changes,
 });
 
-// Each is at /__workbench/ConversationPage/<key> while `pnpm workbench` runs.
-export const ConversationPageCases = Case.make(ConversationPage, {
+// Each is at /__workbench/ThreadPage/<key> while `pnpm workbench` runs.
+export const ThreadPageCases = Case.make(ThreadPage, {
   empty: { props, layer: showing([]) },
   // Before a model is connected: the first card, with the message box closed until then.
   "needs-model": { props, layer: showing([], true, false) },
-  conversation: { props, layer: showing(history) },
+  thread: { props, layer: showing(history) },
   // A turn's steps as one line: changing as each comes in, then what it did.
   "steps-live": { props, layer: growing([...history, ...planning], history.length + 1) },
   "steps-running": { props, layer: showing(planningRunning) },

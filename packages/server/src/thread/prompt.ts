@@ -69,7 +69,7 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
 
 /** How the summary of what came before the latest compaction is put to the model. */
 export const summarised = (summary: string) =>
-  "Earlier parts of this conversation were summarised as follows. Treat the summary as what " +
+  "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
   `happened before, not as new requests.\n\n<summary>\n${summary}\n</summary>`;
 
 const toText = (content: typeof Content.Type) =>

@@ -33,7 +33,7 @@ const done = ["Done.", ...Array.from({ length: 30 }, (_, n) => `Line ${n + 1} of
   "\n\n",
 );
 
-/** How far below the top of the conversation `locator` is, in pixels. */
+/** How far below the top of the thread `locator` is, in pixels. */
 const below = (page: Page, locator: ReturnType<Page["getByText"]>) =>
   Promise.all([page.getByRole("main").boundingBox(), locator.boundingBox()]).then(
     ([main, box]) => (box?.y ?? Infinity) - (main?.y ?? 0),
@@ -57,7 +57,7 @@ const settles = async (
   return last;
 };
 
-/** Opens `url` and clicks `button`, then gives what the conversation, where it lands, greets with. */
+/** Opens `url` and clicks `button`, then gives what the thread, where it lands, greets with. */
 const clickThrough = (page: Page, origin: string, url: string, button: string) =>
   Effect.promise(async () => {
     await page.goto("about:blank");
@@ -99,18 +99,15 @@ it.live(
       const events = yield* Effect.promise(() => fetch(`${url}/threads/main/events`));
       const updates = yield* Effect.promise(() => fetch(`${url}/updates`));
       expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
-      // The conversation sends anyone not signed in to sign in.
-      const conversation = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
-      expect([conversation.status, conversation.headers.get("location")]).toEqual([
-        302,
-        "/sign-in",
-      ]);
+      // The thread sends anyone not signed in to sign in.
+      const thread = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
+      expect([thread.status, thread.headers.get("location")]).toEqual([302, "/sign-in"]);
 
       // Setting up signs the owner in, and the link works once.
       const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
       const link = init.stdout.trim();
 
-      // It lands on the conversation, which has nothing in it yet, and no model to think with.
+      // It lands on the thread, which has nothing in it yet, and no model to think with.
       expect(yield* clickThrough(page, url, link, "Create a passkey")).toBe("Hi, I'm Lumkin.");
       // The page is set in Lumkin's own typefaces, which it serves itself. This runs in the page, so it
       // is a string: these tests have no types for a browser's `document`.
@@ -132,7 +129,7 @@ it.live(
           sameSite: "Lax",
         }),
       ]);
-      // With an owner, there's nothing to set up, so the link goes to the conversation.
+      // With an owner, there's nothing to set up, so the link goes to the thread.
       yield* Effect.promise(async () => {
         await page.goto("about:blank");
         await page.goto(link);
@@ -142,7 +139,7 @@ it.live(
         await page.getByRole("heading").waitFor();
       });
 
-      // Signed out from elsewhere, the conversation left open goes to sign in by itself.
+      // Signed out from elsewhere, the thread left open goes to sign in by itself.
       yield* Effect.promise(async () => {
         const signedOut = await page.request.post(`${url}/sign-out`, { headers: { origin: url } });
         expect(signedOut.status()).toBe(204);
@@ -188,7 +185,7 @@ it.live(
       ]);
       expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
 
-      // A message sent now goes to the top of the conversation, past the long reply above it, and
+      // A message sent now goes to the top of the thread, past the long reply above it, and
       // stays there while its answer arrives below it.
       yield* setRules(emulator.url, [
         { id: "thanks", match: {}, reply: [{ type: "text", text: "Any time." }] },

@@ -75,7 +75,7 @@ type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
 
 /** Asks the server where the owner signs in to ChatGPT. Each link works once. */
-export class StartSignIn extends Command.Service<StartSignIn>()("conversation/StartSignIn", {
+export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSignIn", {
   success: ModelCardMessage,
 }) {
   static readonly layer = this.toLayer(
@@ -94,7 +94,7 @@ export class StartSignIn extends Command.Service<StartSignIn>()("conversation/St
 }
 
 /** Finishes signing in to ChatGPT, with the address the owner's browser ended up on. */
-export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/FinishSignIn", {
+export class FinishSignIn extends Command.Service<FinishSignIn>()("thread/FinishSignIn", {
   args: { address: Schema.String },
   success: ModelCardMessage,
 }) {
@@ -114,7 +114,7 @@ export class FinishSignIn extends Command.Service<FinishSignIn>()("conversation/
 }
 
 /** Connects the model with a provider's API key. Nothing checks it: the first call shows if it works. */
-export class ConnectKey extends Command.Service<ConnectKey>()("conversation/ConnectKey", {
+export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey", {
   args: { provider: Provider, key: Schema.String },
   success: ModelCardMessage,
 }) {
@@ -162,7 +162,7 @@ const heardOf = (status: typeof ClaudeStatus.Type) => {
  * Asks whether the Claude Code on Lumkin's machine is signed in to a plan. A release downloads it
  * the first time, and answers how that's going.
  */
-export class CheckClaude extends Command.Service<CheckClaude>()("conversation/CheckClaude", {
+export class CheckClaude extends Command.Service<CheckClaude>()("thread/CheckClaude", {
   success: ModelCardMessage,
 }) {
   static readonly layer = this.toLayer(
@@ -182,7 +182,7 @@ export class CheckClaude extends Command.Service<CheckClaude>()("conversation/Ch
 
 /** Downloads Claude Code again, after its download failed. */
 export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
-  "conversation/RetryClaudeDownload",
+  "thread/RetryClaudeDownload",
   { success: ModelCardMessage },
 ) {
   static readonly layer = this.toLayer(
@@ -206,7 +206,7 @@ export const WaitForClaudeDownload = Command.make("WaitForClaudeDownload", {}, (
 );
 
 /** Makes the owner's Claude plan the model, through the Claude Code signed in on Lumkin's machine. */
-export class UseClaude extends Command.Service<UseClaude>()("conversation/UseClaude", {
+export class UseClaude extends Command.Service<UseClaude>()("thread/UseClaude", {
   success: ModelCardMessage,
 }) {
   static readonly layer = this.toLayer(

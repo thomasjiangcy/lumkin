@@ -59,7 +59,7 @@ Until it can be set up while Lumkin runs, this stands in for that:
 
 ### Connecting the model
 
-Messages wait until a model is connected. The conversation asks for one: sign in with a ChatGPT plan, or give an OpenAI API key. With the owner's session, `POST /connections/openai` also connects anything that answers like OpenAI's API, such as a gateway:
+Messages wait until a model is connected. The thread asks for one: sign in with a ChatGPT plan, or give an OpenAI API key. With the owner's session, `POST /connections/openai` also connects anything that answers like OpenAI's API, such as a gateway:
 
 | Field           | Default                     | What it is                                                         |
 | --------------- | --------------------------- | ------------------------------------------------------------------ |

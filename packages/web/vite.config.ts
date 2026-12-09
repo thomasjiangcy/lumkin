@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const workbenchFiles = new URL("src/workbench/files/", import.meta.url);
 
-// What Lumkin would give back from /files, for pictures in the workbench's conversations.
+// What Lumkin would give back from /files, for pictures in the workbench's threads.
 const files: Plugin = {
   name: "workbench-files",
   apply: "serve",

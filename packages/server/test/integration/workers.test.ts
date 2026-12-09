@@ -323,7 +323,7 @@ it.live(
       const { url } = yield* startEmulator([
         {
           id: "summary",
-          match: { textContains: "Summarise the conversation above" },
+          match: { textContains: "Summarise the thread above" },
           reply: [{ type: "text", text: "The owner is planning Kyoto in spring." }],
         },
         { id: "answer", reply: [{ type: "text", text: "Noted." }] },
@@ -381,7 +381,7 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
       },
       {
         id: "summary",
-        match: { textContains: "Summarise the conversation above" },
+        match: { textContains: "Summarise the thread above" },
         reply: [{ type: "text", text: "The owner said hello." }],
       },
       { id: "answer", reply: [{ type: "text", text: "Noted." }] },
@@ -419,7 +419,7 @@ it.live(
       const { url } = yield* startEmulator([
         {
           id: "summary",
-          match: { textContains: "Summarise the conversation above" },
+          match: { textContains: "Summarise the thread above" },
           reply: [{ type: "text", text: "The owner is planning Kyoto in spring." }],
         },
         { id: "answer", reply: [{ type: "text", text: "Noted." }] },
