@@ -182,6 +182,40 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
   }).pipe(Effect.provide(TestServer)),
 );
 
+it.live("marks how far the owner has read a thread, only ever further on", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* start(3);
+    yield* post("/threads/3/messages", message("Book the 9:00."));
+    const thread = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(thread);
+    const booked = yield* appendEvent(thread, responded([{ type: "text", text: "Booked." }]));
+
+    expect(yield* read(3)).toMatchObject({ readUpTo: null });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
+
+    expect(yield* post("/threads/3/read", { upTo: booked.id })).toMatchObject({ status: 204 });
+    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
+
+    // A reader behind another doesn't take it back, and none goes past the last event.
+    yield* post("/threads/3/read", { upTo: booked.id - 1 });
+    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
+    yield* post("/threads/3/read", { upTo: booked.id + 100 });
+    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
+
+    // The owner's own message isn't news. Lumkin's next answer is.
+    yield* post("/threads/3/messages", message("And a hotel?"));
+    yield* takeInputs(thread);
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
+    yield* appendEvent(thread, responded([{ type: "text", text: "Found one." }]));
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
+
+    expect(yield* post("/threads/9/read", { upTo: 1 })).toMatchObject({ status: 404 });
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("says which message a thread is on, and nothing for main", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;

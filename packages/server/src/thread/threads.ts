@@ -192,7 +192,8 @@ const preview = (parts: typeof Parts.Type) => {
 
 /**
  * The threads on messages in this one, in the order of their messages: how many replies each has,
- * counting messages still waiting, the latest, and whether Lumkin is busy in it.
+ * counting messages still waiting, the latest, whether Lumkin is busy in it, and whether it has
+ * answered since the owner last read it.
  */
 const threadsOn = Effect.fnUntraced(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
@@ -204,6 +205,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
       replies: Schema.Int,
       latest: Schema.NullOr(Parts),
       working: Schema.Int,
+      unread: Schema.Int,
     }),
     execute: (id) => sql`
       select threads.id, threads.parent_event_id as parentEventId,
@@ -221,34 +223,64 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
         ) as latest,
         exists (select 1 from queue where queue.thread_id = threads.id)
           or coalesce((select type from events where events.thread_id = threads.id
-            order by id desc limit 1) <> ${turnFinished}, 0) as working
+            order by id desc limit 1) <> ${turnFinished}, 0) as working,
+        exists (select 1 from events where events.thread_id = threads.id
+          and events.id > coalesce(threads.read_up_to, 0)
+          and json_extract(data, '$.stopReason') = 'stop') as unread
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}
       order by threads.parent_event_id
     `,
   });
 
-  return (yield* find(threadId)).map(({ latest, working, ...thread }) => ({
+  return (yield* find(threadId)).map(({ latest, working, unread, ...thread }) => ({
     ...thread,
     latest: latest === null ? null : preview(latest),
     working: working === 1,
+    unread: unread === 1,
   }));
 });
 
-const parentOf = Effect.fnUntraced(function* (threadId: number) {
+const threadRow = Effect.fnUntraced(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Schema.Int,
-    Result: Schema.Struct({ parentEventId: Schema.NullOr(Schema.Int) }),
-    execute: (id) => sql`select parent_event_id as parentEventId from threads where id = ${id}`,
+    Result: Schema.Struct({
+      parentEventId: Schema.NullOr(Schema.Int),
+      readUpTo: Schema.NullOr(Schema.Int),
+    }),
+    execute: (id) => sql`
+      select parent_event_id as parentEventId, read_up_to as readUpTo from threads where id = ${id}
+    `,
   });
 
-  return (yield* find(threadId)).parentEventId;
+  return yield* find(threadId);
 });
 
 /**
- * The message it's on, its events, then the inputs still waiting, what it's asking the owner to
- * connect, and the threads on its messages, as one consistent view. With `after`, only the events
+ * The owner has seen the thread up to the event with the id `upTo`. Only ever further on, and no
+ * further than its last event, so a reader behind another can't take it back.
+ */
+export const markRead = Effect.fn("threads.markRead")(function* (threadId: number, upTo: number) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* ensureExists(threadId);
+  const moved = yield* sql`
+    with last as (select coalesce(max(id), 0) as id from events where thread_id = ${threadId})
+    update threads set read_up_to = min(${upTo}, (select id from last))
+    where id = ${threadId} and coalesce(read_up_to, 0) < min(${upTo}, (select id from last))
+    returning id
+  `;
+
+  // Whoever lists the thread shows it read.
+  if (moved.length > 0) {
+    yield* threadChanged(threadId);
+  }
+});
+
+/**
+ * The message it's on, how far the owner has read it, its events, then the inputs still waiting,
+ * what it's asking the owner to connect, and the threads on its messages, as one consistent view. With `after`, only the events
  * after the one with that id, and still every waiting input, open ask and thread.
  */
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
@@ -259,7 +291,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number,
       yield* ensureExists(threadId);
 
       return {
-        parentEventId: yield* parentOf(threadId),
+        ...(yield* threadRow(threadId)),
         events: yield* readEvents(threadId, after),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),

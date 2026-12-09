@@ -4,7 +4,7 @@ import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
-import { SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
+import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
@@ -31,7 +31,13 @@ const page = (root: HTMLElement) => {
         BrowserHost.mount(ThreadPage, { route, now, timeZone, enterSends }, root),
       ),
       Layer.unwrap,
-      Layer.provide([ReadThread.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
+      Layer.provide([
+        ReadThread.layer,
+        SendMessage.layer,
+        UploadFile.layer,
+        StopTurn.layer,
+        MarkRead.layer,
+      ]),
       // One page, whose address only says which thread is open: nothing to announce or scroll to.
       Layer.provide(
         BrowserRouter.layer({ routes: PageRoute, scroll: false, announce: false, focus: false }),

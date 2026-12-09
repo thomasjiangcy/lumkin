@@ -15,6 +15,7 @@ import {
   latest,
   SendMessage,
   UploadFile,
+  MarkRead,
   StopTurn,
   ThreadViewEvents,
   WaitToWelcome,
@@ -27,6 +28,7 @@ const props = {
   thread: "main" as const,
   on: null,
   open: null,
+  showing: null,
   now: Date.UTC(2026, 10, 30, 23),
   timeZone: "Asia/Tokyo",
   enterSends: true,
@@ -45,6 +47,7 @@ const thread = {
   waiting: [],
   asks: [],
   parentEventId: null,
+  readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
@@ -101,6 +104,7 @@ it.live("greets the owner before anything has been said", () =>
         waiting: [],
         asks: [],
         parentEventId: null,
+        readUpTo: null,
         threads: [],
         connections: { model: { connected: true }, search: { connected: false } },
         connected: true,
@@ -251,6 +255,7 @@ const empty = {
   waiting: [],
   asks: [],
   parentEventId: null,
+  readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
   connected: true,
@@ -351,8 +356,8 @@ const kyoto = {
     },
   ],
   threads: [
-    { id: 2, parentEventId: 1, replies: 2, latest: "Booked.", working: false },
-    { id: 3, parentEventId: 2, replies: 1, latest: "Gardens.", working: true },
+    { id: 2, parentEventId: 1, replies: 2, latest: "Booked.", working: false, unread: false },
+    { id: 3, parentEventId: 2, replies: 1, latest: "Gardens.", working: true, unread: false },
   ],
 };
 
@@ -390,6 +395,103 @@ it.live("starts a thread with the message it's on and how many replies follow", 
       .toHaveCount(1)
       .expect(HtmlLocator.role("textbox", { name: "Reply in thread" }))
       .toHaveCount(1);
+  }),
+);
+
+it.live("marks a thread's line while it has answers not yet read, unless it's the one open", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
+    const unread = (thread: (typeof kyoto.threads)[number]) => ({ ...thread, unread: true });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...kyoto, threads: kyoto.threads.map(unread) })
+      .expectMount(FollowLatest({ room: null }))
+      .expect(HtmlLocator.role("button", { name: "New replies. 1 reply. Lumkin is replying" }))
+      .toHaveAttribute("class", "thread-line unread")
+      .expect(HtmlLocator.role("button", { name: "2 replies. Latest: Booked." }))
+      .toHaveAttribute("class", "thread-line current");
+  }),
+);
+
+// In thread 3: the owner's message (10), read, then Lumkin's answer (11), not yet.
+const gardens = {
+  ...empty,
+  parentEventId: 2,
+  readUpTo: 10,
+  events: [
+    {
+      type: "input" as const,
+      data: {
+        queueId: 3,
+        receivedAt: props.now,
+        content: [{ type: "text" as const, text: "Gardens?" }],
+      },
+      id: 10,
+      threadId: 3,
+      createdAt: props.now,
+    },
+    {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [{ type: "text" as const, text: "Ōhara, early." }],
+        usage,
+        stopReason: "stop" as const,
+      },
+      id: 11,
+      threadId: 3,
+      createdAt: props.now,
+    },
+    {
+      type: "turn-finished" as const,
+      data: { reason: "done" as const },
+      id: 12,
+      threadId: 3,
+      createdAt: props.now,
+    },
+  ],
+};
+
+it.live("reads a thread as far as it shows, and says what's new since it was last read", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3, showing: 1 });
+    const later = {
+      ...gardens,
+      readUpTo: 12,
+      events: [
+        ...gardens.events,
+        {
+          type: "turn-finished" as const,
+          data: { reason: "done" as const },
+          id: 13,
+          threadId: 3,
+          createdAt: props.now,
+        },
+      ],
+    };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", gardens)
+      .expectExact(MarkRead.make({ thread: 3, upTo: 12 }))
+      .resolve(MarkRead, undefined)
+      .expectMount(FollowLatest({ room: null }))
+      .loaded("main", kyoto)
+      .expect(Locator.text("New"))
+      .toHaveCount(1)
+      // Read now, but the rule stays where it was while the thread is open.
+      .loaded("thread", { ...gardens, readUpTo: 12 })
+      .expect(Locator.text("New"))
+      .toHaveCount(1)
+      // Nothing is read while the tab is hidden, and what came meanwhile is once it's back.
+      .visibility(false)
+      .loaded("thread", later)
+      .visibility(true)
+      .expectExact(MarkRead.make({ thread: 3, upTo: 13 }))
+      .resolve(MarkRead, undefined);
   }),
 );
 
@@ -703,6 +805,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
       asks: [],
       parentEventId: null,
+      readUpTo: null,
       threads: [],
       connections: { model: { connected: true }, search: { connected: false } },
       connected: true,
@@ -828,6 +931,7 @@ it.live("keeps the message box closed until a model is connected", () =>
       .loaded("thread", {
         ...waits,
         parentEventId: null,
+        readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })
@@ -862,6 +966,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
       .loaded("thread", {
         ...empty,
         parentEventId: null,
+        readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })

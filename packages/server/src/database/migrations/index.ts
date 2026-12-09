@@ -14,6 +14,7 @@ import { asks } from "./0012-asks.ts";
 import { mcpServers } from "./0013-mcp-servers.ts";
 import { connectedAsks } from "./0014-connected-asks.ts";
 import { threadParent } from "./0015-thread-parent.ts";
+import { threadRead } from "./0016-thread-read.ts";
 
 /**
  * Applied in this order. Only add to the end. Databases record each migration's `name`, so a name
@@ -35,4 +36,5 @@ export const migrations: ReadonlyArray<Migration> = [
   mcpServers,
   connectedAsks,
   threadParent,
+  threadRead,
 ];

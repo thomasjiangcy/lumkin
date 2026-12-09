@@ -100,6 +100,8 @@ export const ThreadOn = Schema.Struct({
   latest: Schema.NullOr(Schema.String),
   // A message waits, a turn runs, or the thread waits for main's turn to finish.
   working: Schema.Boolean,
+  // Lumkin has answered in it since the owner last read it.
+  unread: Schema.Boolean,
 });
 
 /** What a tool can need the owner to connect. */
@@ -170,11 +172,21 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       success: Schema.Struct({
         // The message in main it's on. Nothing, for main.
         parentEventId: Schema.NullOr(Schema.Int),
+        // The last event the owner has seen in it. Nothing, before they've seen any.
+        readUpTo: Schema.NullOr(Schema.Int),
         events: Schema.Array(PlainEvent),
         waiting: Schema.Array(Waiting),
         asks: Schema.Array(Ask),
         threads: Schema.Array(ThreadOn),
       }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    // The owner has seen the thread up to the event with this id. Never moves the mark back.
+    HttpApiEndpoint.post("markRead", "/threads/:id/read", {
+      params: thread,
+      payload: Schema.Struct({ upTo: Schema.Int }),
       error: HttpApiError.NotFoundNoContent,
     }),
   )

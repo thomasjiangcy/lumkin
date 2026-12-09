@@ -5,6 +5,7 @@ import { stoppedResult } from "@lumkin/api/events.ts";
 import { connectedResult } from "@lumkin/api";
 import {
   dayOf,
+  firstNew,
   folded,
   parentOf,
   project,
@@ -422,6 +423,7 @@ describe("threadLines", () => {
     replies: 1,
     latest: "Booked.",
     working: false,
+    unread: false,
   });
 
   it("puts a thread under your message, or under the last of Lumkin's words", () => {
@@ -447,6 +449,24 @@ describe("threadLines", () => {
     ];
 
     expect([...threadLines([asked], [on(2, asked.id)], sent).keys()]).toEqual(["sent-1"]);
+  });
+});
+
+describe("firstNew", () => {
+  it("finds the first of what Lumkin did after the last event read, tools and all", () => {
+    const asked = input(1, "Book a ryokan.");
+    const called = responded([shell], "toolUse");
+    const ran = logged({
+      type: "tool-finished",
+      data: { toolCallId: shell.id, content: text("ok"), isError: false },
+    });
+    const said = responded([{ type: "text", text: "Booked." }]);
+    const events = [asked, called, ran, said];
+    const items = folded(project(events, [], zone).items, false);
+
+    expect(firstNew(items, events, asked.id)).toBe(items.find(({ kind }) => kind === "steps")?.key);
+    expect(firstNew(items, events, ran.id)).toBe(`said-${said.id}-0`);
+    expect(firstNew(items, events, said.id)).toBeNull();
   });
 });
 

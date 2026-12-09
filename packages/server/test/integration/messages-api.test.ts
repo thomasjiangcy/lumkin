@@ -55,6 +55,7 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
         waiting: [{ id: 1, content: message("Hi.").content, createdAt: expect.any(Number) }],
         asks: [],
         parentEventId: null,
+        readUpTo: null,
         threads: [],
       },
     };
@@ -65,6 +66,7 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
     expect(yield* read(1)).toEqual(waiting);
     expect((yield* read(2)).body).toEqual({
       parentEventId: null,
+      readUpTo: null,
       events: [],
       waiting: [],
       asks: [],
@@ -102,6 +104,7 @@ it.live("adds a message to a thread, and shows it once taken", () =>
         waiting: [],
         asks: [],
         parentEventId: null,
+        readUpTo: null,
         threads: [],
       },
     });
@@ -124,6 +127,7 @@ it.live("gives a reader only the events after the last it has, and all that's wa
     });
     expect((yield* read("main", "?after=2")).body).toEqual({
       parentEventId: null,
+      readUpTo: null,
       events: [],
       waiting,
       asks: [],

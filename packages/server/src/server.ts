@@ -19,7 +19,7 @@ import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { answerAsks, closeAsks, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
-import { mainThread, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
+import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { Challenges } from "#login/challenges.ts";
@@ -151,9 +151,10 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     .handle("read", ({ params, query }) =>
       Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
-        ({ parentEventId, events, waiting, asks, threads }) =>
+        ({ parentEventId, readUpTo, events, waiting, asks, threads }) =>
           Effect.map(withGoogleFacts(asks), (asks) => ({
             parentEventId,
+            readUpTo,
             events,
             asks,
             threads,
@@ -164,6 +165,12 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
             })),
           })),
       ).pipe(
+        Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
+        Effect.orDie,
+      ),
+    )
+    .handle("markRead", ({ params, payload }) =>
+      Effect.flatMap(threadId(params.id), (id) => markRead(id, payload.upTo)).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),

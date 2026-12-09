@@ -580,6 +580,33 @@
     .preview {
       translate: 0 0.03125rem;
     }
+
+    /* Lumkin has answered since it was read: a dot where the arrow was, and the words in ink. */
+    &.unread {
+      color: var(--ink);
+
+      .count {
+        font-weight: 700;
+      }
+    }
+
+    /* The dot looks high beside the lowercase letters, so it sits half a pixel lower. */
+    .dot {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 0.875rem;
+      height: 0.875rem;
+      translate: 0 0.03125rem;
+
+      &::before {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+    }
   }
 
   /* Your message's thread line sits under it, against the right edge. */
@@ -678,6 +705,23 @@
 
   .on > :first-child {
     margin-top: 1.25rem;
+  }
+
+  /* In a thread, above what Lumkin said since it was last read. */
+  .new-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.5rem 0 -0.5rem;
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+
+    &::after {
+      content: "";
+      flex: 1;
+      border-top: 1px solid var(--warm);
+    }
   }
 
   .replies-rule {
