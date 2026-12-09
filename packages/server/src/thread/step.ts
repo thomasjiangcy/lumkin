@@ -7,7 +7,7 @@ import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
-import { appendEvent, type Event, type NewEvent, readEvents } from "./events.ts";
+import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
@@ -170,6 +170,9 @@ const nextWait = (failure: Failure, errors: number) => {
   return failure.after ?? Duration.seconds(2 * 4 ** (errors - 1));
 };
 
+// Every prompt, and every compaction, is built from what the model is told has happened.
+const history = (claim: Claim) => readHistory(claim.threadId);
+
 /**
  * Runs the tool calls still waiting, or else calls the model and records its reply. A call that
  * needs the owner to connect something leaves the turn waiting for them. Before the
@@ -180,7 +183,7 @@ const nextWait = (failure: Failure, errors: number) => {
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
   const tools = yield* ToolRegistry;
-  const waiting = callsToRun(yield* readEvents(claim.threadId), tools);
+  const waiting = callsToRun(yield* history(claim), tools);
 
   if (waiting.length > 0) {
     // The turn waits for the owner's answer, with no worker on it.
@@ -193,10 +196,10 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     workspace: tools.some(({ name }) => name === readFile.name),
   };
   // Compacting again in the same step wouldn't make the prompt any shorter.
-  let compacted = yield* compact(claim, yield* readEvents(claim.threadId), request);
+  let compacted = yield* compact(claim, yield* history(claim), request);
 
   for (;;) {
-    const events = yield* readEvents(claim.threadId);
+    const events = yield* history(claim);
     const { responded, failure } = yield* call(events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
@@ -231,7 +234,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
     }
     if (failure.kind === "overflow" && !compacted) {
-      compacted = yield* compact(claim, yield* readEvents(claim.threadId), request, true);
+      compacted = yield* compact(claim, yield* history(claim), request, true);
 
       if (compacted) {
         continue;
