@@ -23,6 +23,7 @@ const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
 const props = {
   thread: "main" as const,
+  open: null,
   now: today + (8 * 60 + 15) * minute,
   timeZone,
   enterSends: true,
@@ -499,6 +500,8 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number) =>
           events: log(events.slice(0, end)),
           waiting: [],
           asks: [],
+          parentEventId: null,
+          threads: [],
           connections: { model: { connected: true }, search: { connected: true } },
           connected: true,
         })),
@@ -637,6 +640,8 @@ const showing = (
         events: log(events),
         waiting: [],
         asks,
+        parentEventId: null,
+        threads: [],
         connections: { model: { connected: model }, search: { connected: false } },
         connected,
       }),

@@ -1,8 +1,9 @@
-import { BrowserHost } from "@effect/ui/html";
+import { Router } from "@effect/ui";
+import { BrowserHost, BrowserRouter } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { ThreadPage } from "#pages/thread-page.ts";
+import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
@@ -25,10 +26,16 @@ const page = (root: HTMLElement) => {
     // A phone's keyboard has no other key for a new line.
     const enterSends = !matchMedia("(pointer: coarse)").matches;
 
-    return Clock.currentTimeMillis.pipe(
-      Effect.map((now) => BrowserHost.mount(ThreadPage, { now, timeZone, enterSends }, root)),
+    return Effect.all([Clock.currentTimeMillis, Router.currentRoute(PageRoute)]).pipe(
+      Effect.map(([now, route]) =>
+        BrowserHost.mount(ThreadPage, { route, now, timeZone, enterSends }, root),
+      ),
       Layer.unwrap,
       Layer.provide([ReadThread.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
+      // One page, whose address only says which thread is open: nothing to announce or scroll to.
+      Layer.provide(
+        BrowserRouter.layer({ routes: PageRoute, scroll: false, announce: false, focus: false }),
+      ),
     );
   }
 

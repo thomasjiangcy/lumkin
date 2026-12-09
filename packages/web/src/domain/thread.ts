@@ -5,6 +5,7 @@ import {
   Capability,
   connectedAccount,
   declinedResult,
+  type ThreadOn as ThreadOnSchema,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
 import type { Content, File } from "@lumkin/api/content.ts";
@@ -13,6 +14,7 @@ import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/
 type Waiting = typeof WaitingMessage.Type;
 type Ask = typeof AskSchema.Type;
 type PlainEvent = typeof PlainEventSchema.Type;
+export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
 
 /**
@@ -237,10 +239,12 @@ export const project = (
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
   asks: ReadonlyArray<Ask> = [],
+  // The day it carries on from, already said above it, as a thread does from its message.
+  from?: number,
 ): Thread => {
   const items: Array<Item> = [];
   const tools = new Map<string, number>();
-  let day: number | undefined;
+  let day = from;
   let working = false;
   let why: Why | null = null;
 
@@ -473,6 +477,7 @@ export const withSent = (
   sent: ReadonlyArray<Sent>,
   now: number,
   timeZone: string,
+  from?: number,
 ): ReadonlyArray<Item> => {
   const unclaimed = new Set(sent);
   const claim = (item: Item): Item => {
@@ -491,7 +496,7 @@ export const withSent = (
   const shown = items.map(claim);
   // Under a day line when it starts a new day, as the thread will have it. Until the server says
   // when it got the message, that's taken to be now.
-  let day = shown.findLast((item) => item.kind === "day")?.day;
+  let day = shown.findLast((item) => item.kind === "day")?.day ?? from;
   const waiting = [...unclaimed].flatMap((each): Array<Item> => {
     const on = dayOf(each.time ?? now, timeZone);
     const you: Item = {
@@ -618,3 +623,44 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
       : parts.join(", ");
   return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
 };
+
+/**
+ * Each thread by the key of the line it goes under. Your message is under the key it was sent from
+ * this page with, if it was. A reply of Lumkin's is under the last of its words.
+ */
+export const threadLines = (
+  events: ReadonlyArray<PlainEvent>,
+  threads: ReadonlyArray<ThreadOn>,
+  sent: ReadonlyArray<Sent>,
+): ReadonlyMap<string, ThreadOn> => {
+  const byId = new Map(events.map((event) => [event.id, event]));
+
+  return new Map(
+    threads.flatMap((thread): Array<[string, ThreadOn]> => {
+      const event = byId.get(thread.parentEventId);
+      if (event?.type === "input") {
+        const mine = sent.find(({ queueId }) => queueId === event.data.queueId);
+        return [[mine?.key ?? `you-${event.data.queueId}`, thread]];
+      }
+      if (event?.type === "model-responded") {
+        const last = event.data.content.findLastIndex(
+          (part) => part.type === "text" && part.text.trim() !== "",
+        );
+        return last === -1 ? [] : [[`said-${event.id}-${last}`, thread]];
+      }
+      return [];
+    }),
+  );
+};
+
+/** The message a thread is on, as main shows it: your words and files, or Lumkin's words. */
+export const parentOf = (
+  events: ReadonlyArray<PlainEvent>,
+  parentEventId: number,
+  timeZone: string,
+): ReadonlyArray<Item> =>
+  project(
+    events.filter(({ id }) => id === parentEventId),
+    [],
+    timeZone,
+  ).items.filter((item) => item.kind === "you" || item.kind === "said");

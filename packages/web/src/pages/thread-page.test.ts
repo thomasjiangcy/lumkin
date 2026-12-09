@@ -1,0 +1,75 @@
+import { Router } from "@effect/ui";
+import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
+import { it } from "@effect/vitest";
+import { Effect, Option } from "effect";
+
+import { ThreadView, ThreadViewEvents } from "#thread/components/thread-view.ts";
+import { PageRoute, ThreadPage, ThreadPageMessage } from "./thread-page.ts";
+
+const at = (url: string) => Option.getOrThrow(PageRoute.parse(url));
+const props = (url: string) => ({
+  route: at(url),
+  now: Date.UTC(2026, 10, 30, 23),
+  timeZone: "Asia/Tokyo",
+  enterSends: true,
+});
+const panel = HtmlLocator.role("region", { name: "Thread" });
+const close = HtmlLocator.role("button", { name: "Close the thread" });
+// A closed thread stays drawn, out of reach, while it slides away.
+const away = Locator.attr("inert");
+
+it.live("opens a thread from its line in main, and goes back to main when it's closed", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadPage, props("/"));
+    const [route] = scene.subscriptions;
+    const main = at("/");
+
+    scene
+      .expect(panel)
+      .toBeAbsent()
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }))
+      .expectExact(Router.patchSearch(PageRoute, main, { thread: 2 }, { history: "push" }))
+      .resolve(Router.PatchSearch, "navigated")
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?thread=2") }))
+      .expect(panel)
+      .toHaveCount(1)
+      .expect(away)
+      .toBeAbsent()
+      .click(close)
+      .expectExact(Router.Back.make({}))
+      .resolve(Router.Back, "navigated")
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: main }))
+      .expect(away)
+      .toHaveCount(1);
+  }),
+);
+
+it.live("opens the thread its address names, and closes it in place", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadPage, props("/?thread=3"));
+
+    // Not opened from this page, so there's nowhere to go back to.
+    scene
+      .expect(panel)
+      .toHaveCount(1)
+      .click(close)
+      .expectExact(Router.patchSearch(PageRoute, at("/?thread=3"), { thread: undefined }))
+      .resolve(Router.PatchSearch, "navigated");
+  }),
+);
+
+it.live("swaps one open thread for another in the same place in history", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadPage, props("/?thread=2"));
+
+    scene
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 3 }))
+      .expectExact(
+        Router.patchSearch(PageRoute, at("/?thread=2"), { thread: 3 }, { history: "replace" }),
+      )
+      .resolve(Router.PatchSearch, "navigated")
+      // The thread already open stays as it is.
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }));
+  }),
+);

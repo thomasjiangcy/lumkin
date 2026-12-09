@@ -2,16 +2,20 @@ import { Query } from "@effect/ui";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { Ask, Connections, LumkinApi, Waiting } from "@lumkin/api";
+import { Ask, Connections, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 /** Main, or a thread by its id. */
 export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 
 const Thread = Schema.Struct({
+  // The message in main a thread is on. Nothing, for main.
+  parentEventId: Schema.NullOr(Schema.Int),
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
+  // The threads on its messages, in their order. Only main has any.
+  threads: Schema.Array(ThreadOn),
   connections: Connections,
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
@@ -35,9 +39,11 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
       return ({ thread: id }) =>
         Stream.suspend(() => {
           let thread: typeof Thread.Type = {
+            parentEventId: null,
             events: [],
             waiting: [],
             asks: [],
+            threads: [],
             connections: { model: { connected: true }, search: { connected: false } },
             connected: false,
           };
@@ -52,12 +58,14 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
               lumkin.connections.list(),
             ]),
           ).pipe(
-            Effect.map(([{ events, waiting, asks }, connections]) => {
+            Effect.map(([{ parentEventId, events, waiting, asks, threads }, connections]) => {
               read = true;
               thread = {
+                parentEventId,
                 events: [...thread.events, ...events],
                 waiting,
                 asks,
+                threads,
                 connections,
                 connected: true,
               };

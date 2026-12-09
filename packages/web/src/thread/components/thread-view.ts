@@ -18,12 +18,15 @@ import {
   dayOf,
   exchanges,
   folded,
+  parentOf,
   project,
+  threadLines,
   runningStep,
   summaryOf,
   withConnected,
   withSent,
   type Item,
+  type ThreadOn,
   type ToolWords,
   type Why,
 } from "#domain/thread.ts";
@@ -61,7 +64,10 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
+  ClickedThread: { id: Schema.Int },
 });
+
+export const ThreadViewEvents = UiSchema.TaggedEnum({ OpenedThread: { id: Schema.Int } });
 
 /** Sends what the owner wrote to a thread, where it waits for a worker to take it in. */
 export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
@@ -407,6 +413,53 @@ const Chevron = (h: H) =>
       }),
     );
 
+const ReplyIcon = (h: H) =>
+  h.svg
+    .class("reply-icon")
+    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
+    .children(
+      h.path.attrs({
+        d: "M4.5 3 1.5 6l3 3M1.5 6H7a3 3 0 0 1 3 3v.5",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.4",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      }),
+    );
+
+const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
+
+/** Under a message with a thread: how many replies, and the latest's start, or that Lumkin is replying. */
+const ThreadLine = (h: H, thread: ThreadOn, current: boolean) =>
+  (thread.replies > 0 || thread.working) &&
+  h.button
+    .key(`thread-${thread.id}`)
+    .class("thread-line", current && "current")
+    .attrs({
+      type: "button",
+      title: thread.working ? "Lumkin is replying in this thread" : "Open the thread",
+      // Read as one, since the parts sit apart with nothing between them.
+      "aria-label": [
+        thread.replies > 0 && countWords(thread.replies),
+        thread.working
+          ? "Lumkin is replying"
+          : thread.latest !== null && `Latest: ${thread.latest}`,
+      ]
+        .filter((part) => part !== false)
+        .join(". "),
+    })
+    .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
+    .children(
+      ReplyIcon(h),
+      thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
+      thread.working
+        ? h.span.class("preview").children("Replying…")
+        : thread.latest !== null && h.span.class("preview").children(thread.latest),
+    );
+
+type ThreadLineNode = ReturnType<typeof ThreadLine>;
+
 const Words = (h: H, words: ToolWords, done: boolean) =>
   h.span
     .class("words")
@@ -491,7 +544,13 @@ const StepsLine = (
     );
 };
 
-const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
+const Line = (
+  h: H,
+  item: Item,
+  clock: Clock,
+  open: ReadonlyArray<string>,
+  thread: ThreadLineNode = false,
+) => {
   switch (item.kind) {
     case "day":
       return h.div.key(item.key).class("day").children(dayLabel(item.day, clock));
@@ -506,9 +565,10 @@ const Line = (h: H, item: Item, clock: Clock, open: ReadonlyArray<string>) => {
             h.div
               .class("bubble", "paper")
               .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
+          thread,
         );
     case "said":
-      return h.div.key(item.key).class("said").children(Said(h, item.text));
+      return h.div.key(item.key).class("said").children(Said(h, item.text), thread);
     // Opens like a tool line. Under a heading alone, there's nothing more to show.
     case "thought": {
       const more = item.text !== "";
@@ -673,6 +733,8 @@ export const ThreadView = Html.component({
   name: "ThreadView",
   props: Schema.Struct({
     thread: ThreadId,
+    // The thread open beside main, whose line is marked.
+    open: Schema.NullOr(Schema.Int),
     // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
@@ -725,8 +787,14 @@ export const ThreadView = Html.component({
     ),
   }),
   message: ThreadViewMessage,
+  events: ThreadViewEvents,
   queries: {
     thread: { query: ReadThread, args: ({ props }) => ({ thread: props.thread }) },
+    // A thread shows the message in main it's on.
+    main: {
+      query: ReadThread,
+      args: ({ props }) => (props.thread === "main" ? undefined : { thread: "main" as const }),
+    },
   },
 }).make({
   init: () => ({
@@ -901,6 +969,7 @@ export const ThreadView = Html.component({
     // Said where the ask was, until the thread catches up.
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
+    ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
   },
   view: (
     h,
@@ -920,8 +989,21 @@ export const ThreadView = Html.component({
   ) => {
     const thread = h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
+    const main = h.queries.main;
+    const parentEventId = loaded ? thread.value.parentEventId : null;
+    const parent = AsyncResult.isSuccess(main)
+      ? main.value.events.find(({ id }) => id === parentEventId)
+      : undefined;
+    // A thread carries on from its message's day, so it only says a later one.
+    const from = parent === undefined ? undefined : dayOf(parent.createdAt, h.props.timeZone);
     const projected = loaded
-      ? project(thread.value.events, thread.value.waiting, h.props.timeZone, thread.value.asks)
+      ? project(
+          thread.value.events,
+          thread.value.waiting,
+          h.props.timeZone,
+          thread.value.asks,
+          from,
+        )
       : { items: [], working: false };
     const closed = needsModel(thread);
     // Nothing works on a message that waits for a model, so it isn't shown as thought about.
@@ -929,7 +1011,7 @@ export const ThreadView = Html.component({
       closed ? projected.items.filter((item) => item.kind !== "pending") : projected.items,
       connected,
     );
-    const items = withSent(shown, sent, h.props.now, h.props.timeZone);
+    const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
     // A message on its way to Lumkin counts as work.
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -952,6 +1034,29 @@ export const ThreadView = Html.component({
           Left: () => ThreadViewMessage.Welcomed(),
         },
       });
+    const lines = loaded
+      ? threadLines(thread.value.events, thread.value.threads, sent)
+      : new Map<string, ThreadOn>();
+    const threadLine = (key: string) => {
+      const on = lines.get(key);
+      return on !== undefined && ThreadLine(h, on, on.id === h.props.open);
+    };
+    // A thread starts with the message in main it's on, and how many replies follow it.
+    const replies = AsyncResult.isSuccess(main)
+      ? (main.value.threads.find(({ id }) => id === h.props.thread)?.replies ?? 0)
+      : 0;
+    const on =
+      parentEventId !== null &&
+      AsyncResult.isSuccess(main) &&
+      h.div
+        .key("on")
+        .class("on")
+        .children(
+          parentOf(main.value.events, parentEventId, h.props.timeZone).map((item) =>
+            Line(h, item, clock, open),
+          ),
+          replies > 0 && h.div.class("replies-rule").children(countWords(replies)),
+        );
     // Only main greets, before anything has been said in it. A thread starts on a message.
     const greets = loaded && items.length === 0 && h.props.thread === "main";
     // It says who it is once, before it can do anything. After that, it greets.
@@ -998,6 +1103,7 @@ export const ThreadView = Html.component({
                       : "Tell me what's on your plate, or ask me anything.",
                   ),
                 ),
+            on,
             groups.length === 0 && modelCard,
             // The card goes in the last exchange, so it shows in the room below a message sent here.
             groups.map((group) =>
@@ -1039,7 +1145,7 @@ export const ThreadView = Html.component({
                           ? Thinking(h, item.key, waited)
                           : item.kind === "steps"
                             ? StepsLine(h, item, clock, open, waited)
-                            : Line(h, item, clock, open),
+                            : Line(h, item, clock, open, threadLine(item.key)),
                   ),
                   group === last && modelCard,
                 ),
@@ -1056,6 +1162,7 @@ export const ThreadView = Html.component({
         working && draft.trim() === "" && attached.length === 0,
         offline,
         closed,
+        h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
       ),
       dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
