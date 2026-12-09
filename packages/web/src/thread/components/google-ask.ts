@@ -6,6 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Check, External } from "#components/icons.ts";
 import { AskFlag, AskHead, declineAll } from "./ask.ts";
+import { ThreadId } from "#queries/read-thread.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
 
@@ -66,14 +67,17 @@ export class CopyAddress extends Command.Service<CopyAddress>()("thread/CopyAddr
 
 export class DeclineGoogleAsks extends Command.Service<DeclineGoogleAsks>()(
   "thread/DeclineGoogleAsks",
-  { args: { toolCallIds: Schema.Array(Schema.String) }, success: GoogleAskMessage },
+  {
+    args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+    success: GoogleAskMessage,
+  },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
       declineAll,
       (decline) =>
-        ({ toolCallIds }) =>
-          decline(toolCallIds).pipe(
+        ({ thread, toolCallIds }) =>
+          decline(thread, toolCallIds).pipe(
             Effect.match({
               onSuccess: () => GoogleAskMessage.SucceededDeclineGoogleAsks(),
               onFailure: () => GoogleAskMessage.FailedDeclineGoogleAsks(),
@@ -150,6 +154,8 @@ export const GoogleAskNoDeps = Html.component({
   props: Schema.Struct({
     // Names the card on the page.
     id: Schema.String,
+    // The thread it's in.
+    thread: ThreadId,
     // The calls waiting on Google, oldest first.
     toolCallIds: Schema.Array(Schema.String),
     // Whether the owner has made Lumkin's client already, so only signing in is left.
@@ -207,7 +213,7 @@ export const GoogleAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, flag: null }).run(
-            DeclineGoogleAsks.make({ toolCallIds: $.props.toolCallIds }),
+            DeclineGoogleAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
           ),
     // The thread stops asking once it hears, and the card goes.
     SucceededDeclineGoogleAsks: ($) => $.evolve({ declining: false }),

@@ -5,6 +5,9 @@ import { HttpApiClient } from "effect/http-api";
 import { Ask, Connections, LumkinApi, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
+/** Main, or a thread by its id. */
+export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
+
 const Thread = Schema.Struct({
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
@@ -15,18 +18,21 @@ const Thread = Schema.Struct({
 });
 
 /**
- * The main thread, kept up to date: its events, the messages still waiting, what it asks the owner
- * to connect, and whether the model is connected. It reads them each time `/updates` says to, taking only the events after the last
- * it has. Connections are read with the thread, since a failed turn can mean a sign-in has lapsed.
+ * A thread, kept up to date: its events, the messages still waiting, what it asks the owner to
+ * connect, and whether the model is connected. It reads them each time `/updates` says the thread
+ * changed, taking only the events after the last it has. Main is read on every update, since its
+ * threads hang off it. Connections are read with the thread, since a failed turn can mean a sign-in
+ * has lapsed.
  */
-export class ReadMain extends Query.StreamService<ReadMain>()("thread/ReadMain", {
+export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadThread", {
+  args: { thread: ThreadId },
   success: Thread,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return () =>
+      return ({ thread: id }) =>
         Stream.suspend(() => {
           let thread: typeof Thread.Type = {
             events: [],
@@ -40,7 +46,7 @@ export class ReadMain extends Query.StreamService<ReadMain>()("thread/ReadMain",
           const readNew = Effect.suspend(() =>
             Effect.all([
               lumkin.threads.read({
-                params: { id: "main" },
+                params: { id },
                 query: { after: thread.events.at(-1)?.id ?? 0 },
               }),
               lumkin.connections.list(),
@@ -59,8 +65,11 @@ export class ReadMain extends Query.StreamService<ReadMain>()("thread/ReadMain",
             }),
           );
 
-          // Only the main thread can change for now, so any thread that changed is read as main.
           const listening = Stream.unwrap(lumkin.updates.listen()).pipe(
+            Stream.filter(
+              (update) =>
+                id === "main" || update.type !== "thread-changed" || update.threadId === id,
+            ),
             Stream.mapEffect(() => readNew),
           );
 

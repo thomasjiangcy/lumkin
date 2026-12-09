@@ -1,0 +1,992 @@
+import { Case } from "@effect/ui/testing";
+import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+
+import { type Ask, connectedResult, declinedResult } from "@lumkin/api";
+import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { ReadThread } from "#queries/read-thread.ts";
+import { ThreadView } from "./thread-view.ts";
+
+type PlainEvent = typeof PlainEventSchema.Type;
+// An event before the server numbers it.
+type Unnumbered = PlainEvent extends infer E
+  ? E extends PlainEvent
+    ? Omit<E, "id" | "threadId">
+    : never
+  : never;
+type Part = Extract<PlainEvent, { type: "model-responded" }>["data"]["content"][number];
+type Tool = readonly [name: string, args: Schema.Json, output: string];
+
+// 8:15 on Tuesday 1 December 2026, in Tokyo.
+const timeZone = "Asia/Tokyo";
+const minute = 60_000;
+const today = Date.UTC(2026, 10, 30, 15);
+const props = {
+  thread: "main" as const,
+  now: today + (8 * 60 + 15) * minute,
+  timeZone,
+  enterSends: true,
+};
+
+const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+const text = (text: string) => [{ type: "text" as const, text }];
+
+/** A thread's events, numbered in order as the server would. */
+const log = (events: ReadonlyArray<Unnumbered>): Array<PlainEvent> =>
+  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1 }));
+
+const input = (queueId: number, said: string, at: number): Unnumbered => ({
+  type: "input",
+  data: { queueId, receivedAt: at, content: text(said) },
+  createdAt: at,
+});
+
+const responded = (content: ReadonlyArray<Part>, at: number): Unnumbered => ({
+  type: "model-responded",
+  data: {
+    api: "a",
+    provider: "p",
+    model: "m",
+    content,
+    usage,
+    stopReason: content.some((part) => part.type === "toolCall") ? "toolUse" : "stop",
+  },
+  createdAt: at,
+});
+
+const call = (id: string, [name, args]: Tool): Part => ({
+  type: "toolCall",
+  id,
+  name,
+  arguments: args,
+});
+
+const started = (id: string, [name, args]: Tool, at: number): Unnumbered => ({
+  type: "tool-started",
+  data: { toolCallId: id, name, arguments: args },
+  createdAt: at,
+});
+
+const finished = (reason: "done" | "failed" | "stopped", at: number): Unnumbered => ({
+  type: "turn-finished",
+  data: { reason },
+  createdAt: at,
+});
+
+let queueId = 0;
+
+/** One exchange: a message, the tools Lumkin used for it, and its reply. */
+const exchange = (
+  at: number,
+  said: string,
+  tools: ReadonlyArray<Tool>,
+  reply: string,
+): Array<Unnumbered> => {
+  const id = ++queueId;
+  const callId = (index: number) => `call-${id}-${index}`;
+
+  return [
+    input(id, said, at),
+    ...(tools.length === 0
+      ? []
+      : [
+          responded(
+            tools.map((tool, i) => call(callId(i), tool)),
+            at + 2000,
+          ),
+        ]),
+    ...tools.flatMap((tool, index): Array<Unnumbered> => [
+      started(callId(index), tool, at + 2100),
+      {
+        type: "tool-finished",
+        data: { toolCallId: callId(index), content: text(tool[2]), isError: false },
+        createdAt: at + 2600,
+      },
+    ]),
+    responded(text(reply), at + 5000),
+    finished("done", at + 5100),
+  ];
+};
+
+const note =
+  "# Karuizawa, 12 to 14 December\n\n## Getting there\n\n## Where to stay\n\n## Things to do";
+
+const history = [
+  ...exchange(
+    today - (4 * 60 + 18) * minute,
+    "Can you start a notes file for the Karuizawa trip?",
+    [["write_file", { path: "notes/karuizawa.md", content: note }, "Wrote 64 bytes."]],
+    "Started `notes/karuizawa.md` with three headings: **Getting there**, **Where to stay** and **Things to do**. Tell me what to add whenever it comes up.",
+  ),
+  ...exchange(
+    today + (7 * 60 + 58) * minute,
+    "What's the time in Tokyo right now?",
+    [["current_time", {}, "2026-12-01T07:58:00.000+09:00"]],
+    "It's 7:58 on Tuesday morning in Tokyo.",
+  ),
+  ...exchange(
+    today + (8 * 60 + 4) * minute,
+    "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead.",
+    [
+      ["read_file", { path: "notes/karuizawa.md" }, note],
+      ["write_file", { path: "notes/karuizawa.md", content: "…" }, "Wrote 151 bytes."],
+    ],
+    "Added under **Getting there**:\n\n- Hakutaka 555, Tokyo 9:04, arriving Karuizawa 10:06\n- Book seats a week ahead, by 5 December\n\nThe other two headings are still empty.",
+  ),
+];
+
+const lastSaid =
+  "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead.";
+const asked = today + (8 * 60 + 14) * minute;
+const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
+
+// Taken in, and nothing from the model yet.
+const waiting = [...history, input(99, "What's still missing from the notes?", asked)];
+
+const working = [
+  ...history,
+  input(99, "What's still missing from the notes?", asked),
+  responded([call("call-working", reading)], asked + 1500),
+  started("call-working", reading, asked + 1600),
+];
+
+// Lines too long for one line: a search that's done, and a command still running.
+const searchingLong: Tool = [
+  "web_search",
+  {
+    objective:
+      "Find today's current weather and forecast for San Francisco, California, including rain timing",
+    queries: ["sf weather today", "san francisco forecast"],
+  },
+  "[1] San Francisco, CA 7-Day Forecast\nhttps://forecast.weather.gov/MapClick.php?lat=37.7749&lon=-122.4194\nRain likely before 11am, then a chance of showers. High near 59.",
+];
+const sizing: Tool = [
+  "shell",
+  {
+    command:
+      "du -sh ~/Pictures/2026 ~/Pictures/Lightroom ~/Downloads/*.zip ~/Movies/Exports | sort -rh | head -5",
+  },
+  "",
+];
+const longLines = [
+  ...history,
+  input(99, "What's the weather in SF today, and how much space do my photos take?", asked),
+  responded([call("call-long-search", searchingLong)], asked + 1500),
+  started("call-long-search", searchingLong, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-long-search", content: text(searchingLong[2]), isError: false },
+    createdAt: asked + 4000,
+  } satisfies Unnumbered,
+  responded([call("call-long-sizing", sizing)], asked + 6000),
+  started("call-long-sizing", sizing, asked + 6100),
+];
+
+const failed = [
+  ...history,
+  input(99, "Read me the trip notes", asked),
+  finished("failed", asked + 14_000),
+];
+
+type Error = NonNullable<Extract<Unnumbered, { type: "model-responded" }>["data"]["error"]>;
+
+/** A turn whose last model call failed, on the Claude plan unless `api` says otherwise. */
+const failedWith = (error: Error, api = "claude-code", provider = "anthropic") => [
+  ...history,
+  input(99, "Read me the trip notes", asked),
+  {
+    type: "model-responded",
+    data: { api, provider, model: "m", content: [], usage, stopReason: "error", error },
+    createdAt: asked + 9000,
+  } satisfies Unnumbered,
+  finished("failed", asked + 9000),
+];
+
+const hours = 60 * minute;
+const limit = (resetAt: number): Error => ({
+  message: "You've hit your 5-hour limit · resets 3pm (Asia/Tokyo)",
+  retryable: false,
+  reason: "QuotaExhaustedError",
+  resetAt,
+});
+
+const running: Tool = ["shell", { command: "du -sh ~/Pictures" }, ""];
+
+// Stopped while a command ran.
+const stopped = [
+  ...history,
+  input(99, "How much space do my photos take?", asked),
+  responded([call("call-stopped", running)], asked + 1500),
+  started("call-stopped", running, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-stopped", content: text(stoppedResult), isError: true },
+    createdAt: asked + 9000,
+  },
+  finished("stopped", asked + 9000),
+] satisfies Array<Unnumbered>;
+
+const searching: Tool = [
+  "web_search",
+  {
+    objective: "Find what's on at Kyoto Concert Hall this weekend",
+    queries: ["Kyoto Concert Hall this weekend"],
+  },
+  "[1] Kyoto Concert Hall: Concerts this week\nhttps://www.kyoto-ongakudo.jp/",
+];
+const concerts = "Kyoto Concert Hall";
+
+// The search waits for the owner to connect it.
+const askingToSearch = [
+  ...history,
+  input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
+  responded([call("call-search", searching)], asked + 1500),
+  started("call-search", searching, asked + 1600),
+];
+const searchAsks = [{ toolCallId: "call-search", capability: "search" as const }];
+
+// Connected from the card, and the same search ran.
+const searched = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    createdAt: asked + 30_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      `On Saturday the Kyoto Symphony plays Sibelius at 2pm in the main hall. Sunday has a chamber recital in Ensemble Hall Murata at 3pm. Both are listed on ${concerts}'s site.`,
+    ),
+    asked + 34_000,
+  ),
+  finished("done", asked + 34_100),
+];
+
+// Thought before searching and again before answering, from the Claude plan's summaries.
+const thinking = (thinking: string): Part => ({ type: "thinking", thinking });
+const thought = [
+  ...history,
+  input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
+  responded(
+    [
+      thinking(
+        "**Searching for concert listings**\n\nThe owner wants this weekend's concerts at Kyoto Concert Hall. The hall's own site lists them, so I'll search for its schedule rather than a ticketing site.",
+      ),
+      call("call-search", searching),
+    ],
+    asked + 1500,
+  ),
+  started("call-search", searching, asked + 1600),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    createdAt: asked + 4000,
+  } satisfies Unnumbered,
+  responded(
+    [
+      thinking(
+        "**Picking out the weekend**\n\nThe schedule has Saturday's symphony in the main hall and Sunday's recital in Ensemble Hall Murata. Friday's event is a rehearsal, so I'll leave it out.",
+      ),
+      thinking("**Checking times**"),
+      ...text(
+        `On Saturday the Kyoto Symphony plays Sibelius at 2pm in the main hall. Sunday has a chamber recital in Ensemble Hall Murata at 3pm. Both are listed on ${concerts}'s site.`,
+      ),
+    ],
+    asked + 8000,
+  ),
+  finished("done", asked + 8100),
+];
+
+// Not now, and the model answered without searching.
+const declinedSearch = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      "I can't look that up without web search. Kyoto Concert Hall's own site lists the weekend's concerts, under Schedule.",
+    ),
+    asked + 23_000,
+  ),
+  finished("done", asked + 23_100),
+];
+
+// A new message while the card was open, which counts as Not now.
+const messagedWhileAsking = [
+  ...askingToSearch,
+  input(100, "Actually, never mind. What's left to pack?", asked + 15_000),
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: "call-search",
+      content: text(declinedResult("search")),
+      isError: true,
+    },
+    createdAt: asked + 15_100,
+  } satisfies Unnumbered,
+  responded(
+    text("Nothing is in the notes about packing yet. Want me to start a list?"),
+    asked + 18_000,
+  ),
+  finished("done", asked + 18_100),
+];
+
+// Stopped while the card was open.
+const stoppedWhileAsking = [
+  ...askingToSearch,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-search", content: text(stoppedResult), isError: true },
+    createdAt: asked + 20_000,
+  } satisfies Unnumbered,
+  finished("stopped", asked + 20_000),
+];
+
+const toolDone = (id: string, output: string, at: number, isError = false): Unnumbered => ({
+  type: "tool-finished",
+  data: { toolCallId: id, content: text(output), isError },
+  createdAt: at,
+});
+
+const connectGoogle = (output: string): Tool => ["connect", { service: "google" }, output];
+
+const accountant: Tool = [
+  "codemode",
+  {
+    code: 'const { threads } = await gmail.search_threads({ query: "from:accountant newer_than:7d" });\nreturn threads.map(({ subject, date }) => `${subject} (${date})`);',
+  },
+  '[Returned]\n[\n  "Year-end paperwork (Mon)",\n  "Invoice 2026-118 (Wed)"\n]',
+];
+
+// Gmail is asked for the first time, so the model asks the owner to connect Google.
+const askingForGmail = [
+  ...history,
+  input(99, "Anything from my accountant this week?", asked),
+  responded([call("call-connect", connectGoogle(""))], asked + 1500),
+  started("call-connect", connectGoogle(""), asked + 1600),
+];
+const gmailAsks = [
+  { toolCallId: "call-connect", capability: "google" as const, clientSaved: false, adding: false },
+];
+
+// Signed in on Google's page: the call says which account, then the model looks.
+const lookedInGmail = [
+  ...askingForGmail,
+  toolDone("call-connect", connectedResult("you@gmail.com"), asked + 90_000),
+  responded([call("call-accountant", accountant)], asked + 92_000),
+  started("call-accountant", accountant, asked + 92_100),
+  toolDone("call-accountant", accountant[2], asked + 93_000),
+  responded(
+    text(
+      "Two emails from Mariko Sato this week: on Monday she asked for your year-end paperwork by 15 December, and on Wednesday she sent invoice 2026-118 for ¥55,000.",
+    ),
+    asked + 96_000,
+  ),
+  finished("done", asked + 96_100),
+];
+
+// Not now: the model answers without Gmail.
+const declinedGmail = [
+  ...askingForGmail,
+  toolDone("call-connect", declinedResult("google"), asked + 20_000, true),
+  responded(
+    text("I can't look without Gmail connected. Ask me again whenever you'd like to set it up."),
+    asked + 22_000,
+  ),
+  finished("done", asked + 22_100),
+];
+
+// The owner asks to add another account, and only signing in is left.
+const addingAccount = [
+  ...lookedInGmail,
+  input(100, "Add my work Google account too", asked + 120_000),
+  responded([call("call-add", connectGoogle(""))], asked + 121_500),
+  started("call-add", connectGoogle(""), asked + 121_600),
+];
+const addAsks = [
+  { toolCallId: "call-add", capability: "google" as const, clientSaved: true, adding: true },
+];
+
+const addedAccount = [
+  ...addingAccount,
+  toolDone("call-add", connectedResult("you@work.com"), asked + 150_000),
+  responded(text("Done. I can look in both now: you@gmail.com and you@work.com."), asked + 152_000),
+  finished("done", asked + 152_100),
+];
+
+// A turn of several steps: it thinks, searches, reads three pages (one fails), says what it found
+// so far, checks the calendar, and answers.
+const inns: Tool = [
+  "web_search",
+  {
+    objective: "Find quiet ryokan in Karuizawa with rooms free 12 to 14 December",
+    queries: ["Karuizawa ryokan December"],
+  },
+  "[1] Hoshino Onsen Tombo-no-yu\nhttps://www.hoshino-area.jp/\n[2] Shiotsubo Onsen Hotel\nhttps://www.shiotsubo.com/\n[3] Karuizawa Prince\nhttps://www.princehotels.com/karuizawa/",
+];
+const page = (url: string, output: string): Tool => ["web_fetch", { url }, output];
+const pages = [
+  page("https://www.hoshino-area.jp/", "Rooms free 12–14 Dec. ¥48,000 a night, with breakfast."),
+  page("https://www.shiotsubo.com/", "Rooms free 12–13 Dec only."),
+  page("https://www.princehotels.com/karuizawa/", "Fetch failed: 503 Service Unavailable"),
+];
+const week: Tool = [
+  "codemode",
+  {
+    code: 'return await calendar.list_events({ timeMin: "2026-12-12", timeMax: "2026-12-15" });',
+  },
+  '[Returned]\n[\n  "Dinner with Ken (Sat 12 Dec, 19:00)"\n]',
+];
+const planned = asked;
+const planning: Array<Unnumbered> = [
+  input(99, "Find somewhere quiet to stay in Karuizawa for the trip, and check I'm free.", planned),
+  responded(
+    [
+      thinking(
+        "**Looking for a ryokan**\n\nThe trip is 12 to 14 December. A quiet ryokan with an onsen fits better than a resort hotel, so I'll search for those first.",
+      ),
+      call("call-inns", inns),
+    ],
+    planned + 1500,
+  ),
+  started("call-inns", inns, planned + 1600),
+  toolDone("call-inns", inns[2], planned + 4000),
+  responded(
+    pages.map((tool, index) => call(`call-page-${index}`, tool)),
+    planned + 6000,
+  ),
+  ...pages.flatMap((tool, index) => [
+    started(`call-page-${index}`, tool, planned + 6100 + index * 1500),
+    toolDone(`call-page-${index}`, tool[2], planned + 7500 + index * 1500, index === 2),
+  ]),
+  responded(
+    [
+      ...text(
+        "Tombo-no-yu has rooms for both nights, and Shiotsubo only for the first. Let me check your calendar before suggesting one.",
+      ),
+      call("call-week", week),
+    ],
+    planned + 12_000,
+  ),
+  started("call-week", week, planned + 12_100),
+  toolDone("call-week", week[2], planned + 13_000),
+  responded(
+    text(
+      "**Hoshino Onsen Tombo-no-yu** has rooms free for both nights, 12 to 14 December, at ¥48,000 a night with breakfast. It's a quiet onsen ryokan a short bus ride from the station.\n\nYou're free apart from dinner with Ken on Saturday at 7pm, which is easy from there. Shall I add it to the notes?",
+    ),
+    planned + 16_000,
+  ),
+  finished("done", planned + 16_100),
+];
+const planningSteps = `steps-thought-${history.length + 2}-0`;
+// Up to the second page, still being read.
+const planningRunning = [...history, ...planning.slice(0, 7)];
+const planningDone = [...history, ...planning];
+
+// Each moment of the turn in turn, as the page would get it, over and over.
+const growing = (events: ReadonlyArray<Unnumbered>, from: number) =>
+  Layer.merge(
+    ReadThread.toLayer(() =>
+      Stream.range(from, events.length).pipe(
+        Stream.map((end) => ({
+          events: log(events.slice(0, end)),
+          waiting: [],
+          asks: [],
+          connections: { model: { connected: true }, search: { connected: true } },
+          connected: true,
+        })),
+        Stream.schedule(Schedule.spaced(Duration.millis(1400))),
+        Stream.forever,
+      ),
+    ),
+    FetchHttpClient.layer,
+  );
+
+// More kinds of call than the line says by name.
+const busy: Array<Unnumbered> = [
+  input(99, "Tidy up the trip notes and save the train times as a file.", asked),
+  responded(
+    [
+      call("call-busy-0", ["read_file", { path: "notes/karuizawa.md" }, note]),
+      call("call-busy-1", ["web_search", { objective: "Hakutaka 555 timetable" }, "…"]),
+      call("call-busy-2", ["shell", { command: "mkdir -p notes/trains" }, ""]),
+    ],
+    asked + 1500,
+  ),
+  toolDone("call-busy-0", note, asked + 2000),
+  toolDone("call-busy-1", "…", asked + 3000),
+  toolDone("call-busy-2", "", asked + 3500),
+  responded(
+    [
+      call("call-busy-3", ["edit_file", { path: "notes/karuizawa.md" }, "Edited."]),
+      call("call-busy-4", ["write_file", { path: "notes/trains/hakutaka.md" }, "Wrote 88 bytes."]),
+      call("call-busy-5", ["read_file", { path: "notes/trains/hakutaka.md" }, "…"]),
+    ],
+    asked + 5000,
+  ),
+  toolDone("call-busy-3", "Edited.", asked + 5500),
+  toolDone("call-busy-4", "Wrote 88 bytes.", asked + 5600),
+  toolDone("call-busy-5", "…", asked + 5700),
+  responded(
+    text("Tidied the notes, and the train times are in `notes/trains/hakutaka.md`."),
+    asked + 8000,
+  ),
+  finished("done", asked + 8100),
+];
+
+// Only thought before answering.
+const mused: Array<Unnumbered> = [
+  input(99, "Is three nights too long for Karuizawa in winter?", asked),
+  responded(
+    [
+      thinking(
+        "**Weighing the length**\n\nIn December most walks are open but the lake is quiet. Two nights covers the town, the onsen and Kumoba Pond; a third suits a slower trip.",
+      ),
+      ...text(
+        "Two nights is enough for the town, an onsen and Kumoba Pond. Three suits you if you'd rather go slowly.",
+      ),
+    ],
+    asked + 4000,
+  ),
+  finished("done", asked + 4100),
+];
+
+// Pictures are served from src/workbench/files while `pnpm workbench` runs.
+const file = (hash: string, name: string, mediaType: string, size: number) => ({
+  type: "file" as const,
+  hash,
+  name,
+  mediaType,
+  size,
+});
+const dusk = file("dusk", "asama-at-dusk.jpg", "image/jpeg", 2_400_000);
+const larches = file("larches", "larches.jpg", "image/jpeg", 3_100_000);
+const quote = file("quote", "hotel-quote.pdf", "application/pdf", 184_000);
+const packing = file("packing", "packing-list.txt", "text/plain", 1_200);
+
+const withFiles = (
+  queueId: number,
+  said: string,
+  files: ReadonlyArray<ReturnType<typeof file>>,
+  at: number,
+): Unnumbered => ({
+  type: "input",
+  data: { queueId, receivedAt: at, content: [...(said === "" ? [] : text(said)), ...files] },
+  createdAt: at,
+});
+
+const sentFiles = [
+  ...history,
+  withFiles(
+    20,
+    "Which of these has the better view from the room? The quote is for the lakeside one.",
+    [dusk, larches, quote],
+    today + (8 * 60 + 9) * minute,
+  ),
+  responded(
+    text(
+      "The first, looking across the lake to Asama. The quote is ¥38,000 a night with breakfast, and the room faces the lake, so that's the view you'd get.",
+    ),
+    today + (8 * 60 + 9) * minute + 6000,
+  ),
+  finished("done", today + (8 * 60 + 9) * minute + 6100),
+  withFiles(21, "", [packing], today + (8 * 60 + 12) * minute),
+  responded(
+    text(
+      "Got the packing list. It has no warm layers yet, and Karuizawa is near freezing at night in December.",
+    ),
+    today + (8 * 60 + 12) * minute + 4000,
+  ),
+  finished("done", today + (8 * 60 + 12) * minute + 4100),
+];
+
+type Attached = Model["attached"][number];
+const attaching = (
+  key: string,
+  from: ReturnType<typeof file>,
+  changes: Partial<Attached> = {},
+): Attached => ({
+  key,
+  name: from.name,
+  mediaType: from.mediaType,
+  size: from.size,
+  preview: from.mediaType.startsWith("image/") ? `/files/${from.hash}` : null,
+  progress: null,
+  hash: from.hash,
+  failure: null,
+  ...changes,
+});
+const video = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
+
+const showing = (
+  events: ReadonlyArray<Unnumbered>,
+  connected = true,
+  model = true,
+  asks: ReadonlyArray<typeof Ask.Type> = [],
+) =>
+  Layer.merge(
+    ReadThread.toLayer(() =>
+      Stream.make({
+        events: log(events),
+        waiting: [],
+        asks,
+        connections: { model: { connected: model }, search: { connected: false } },
+        connected,
+      }),
+    ),
+    // For the cards' own commands, which no case runs.
+    FetchHttpClient.layer,
+  );
+
+type Model = typeof ThreadView.model.Type;
+const model = (changes: Partial<Model>): Model => ({
+  open: [],
+  draft: "",
+  notice: null,
+  sent: [],
+  count: 0,
+  attached: [],
+  attachedCount: 0,
+  dropping: false,
+  atLatest: true,
+  waited: null,
+  stopping: false,
+  welcome: null,
+  reconnecting: null,
+  connected: null,
+  ...changes,
+});
+
+// Each is at /__workbench/ThreadView/<key> while `pnpm workbench` runs.
+export const ThreadViewCases = Case.make(ThreadView, {
+  empty: { props, layer: showing([]) },
+  // Before a model is connected: the first card, with the message box closed until then.
+  "needs-model": { props, layer: showing([], true, false) },
+  thread: { props, layer: showing(history) },
+  // A turn's steps as one line: changing as each comes in, then what it did.
+  "steps-live": { props, layer: growing([...history, ...planning], history.length + 1) },
+  "steps-running": { props, layer: showing(planningRunning) },
+  "steps-running-open": {
+    props,
+    model: model({ open: [planningSteps] }),
+    layer: showing(planningRunning),
+  },
+  "steps-done": { props, layer: showing(planningDone) },
+  "steps-done-open": {
+    props,
+    model: model({ open: [planningSteps] }),
+    layer: showing(planningDone),
+  },
+  "steps-many": { props, layer: showing([...history, ...busy]) },
+  "steps-thought-only": { props, layer: showing([...history, ...mused]) },
+  waiting: { props, layer: showing(waiting) },
+  working: { props, layer: showing(working) },
+  failed: { props, layer: showing(failed) },
+  "long-lines": { props, layer: showing(longLines) },
+  // Opened, each line runs on in full; the running one has nothing under it yet.
+  "long-lines-open": {
+    props,
+    model: model({ open: ["tool-call-long-search", "tool-call-long-sizing"] }),
+    layer: showing(longLines),
+  },
+  stopped: { props, layer: showing(stopped) },
+  // A search that needs web search connected first, with its card under it.
+  "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
+  "search-declined": { props, layer: showing(declinedSearch) },
+  "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
+  "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
+  // Connected from the card: it's a line now, and the search ran.
+  "search-connected": {
+    props,
+    model: model({
+      connected: { key: "ask-call-search", toolCallId: "call-search", capability: "search" },
+    }),
+    layer: showing(searched),
+  },
+  // Why a turn failed, from the last model call's error.
+  "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
+  "failed-plan-limit-weekly": {
+    props,
+    layer: showing(failedWith(limit(today + (3 * 24 + 9) * hours))),
+  },
+  "failed-plan-limit-no-reset": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "Credit balance is too low",
+        retryable: false,
+        reason: "QuotaExhaustedError",
+      }),
+    ),
+  },
+  "failed-plan-signed-out": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "Claude Code here isn't signed in to the Claude plan any more.",
+        retryable: false,
+        reason: "AuthenticationError",
+      }),
+    ),
+  },
+  "failed-plan-signing-in-again": {
+    props,
+    model: model({ reconnecting: "claude" }),
+    layer: showing(
+      failedWith({
+        message: "Claude Code here isn't signed in to the Claude plan any more.",
+        retryable: false,
+        reason: "AuthenticationError",
+      }),
+    ),
+  },
+  "failed-key-refused": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "InvalidKey: Verify your API key is correct",
+          retryable: false,
+          reason: "AuthenticationError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-connecting-again": {
+    props,
+    model: model({ reconnecting: "providers" }),
+    layer: showing(
+      failedWith(
+        {
+          message: "InvalidKey: Verify your API key is correct",
+          retryable: false,
+          reason: "AuthenticationError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-out-of-credit": {
+    props,
+    layer: showing(
+      failedWith(
+        { message: "Quota exhausted.", retryable: false, reason: "QuotaExhaustedError" },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-busy": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Rate limit exceeded",
+          retryable: true,
+          reason: "RateLimitError",
+          resetAt: props.now + 20 * minute,
+        },
+        "anthropic-messages",
+      ),
+    ),
+  },
+  "failed-provider-error": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Internal provider error: Overloaded",
+          retryable: true,
+          reason: "InternalProviderError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-unreachable": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "TransportError: A network error occurred.",
+          retryable: true,
+          reason: "NetworkError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-timeout": {
+    props,
+    layer: showing(
+      failedWith({
+        message: "No reply within 10 minutes.",
+        retryable: true,
+        reason: "TimeoutError",
+      }),
+    ),
+  },
+  "failed-filtered": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message: "Stopped by the provider's content filter.",
+          retryable: false,
+          reason: "ContentPolicyError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "failed-other": {
+    props,
+    layer: showing(
+      failedWith(
+        {
+          message:
+            "Invalid request. The model `gpt-6.2-sol` does not exist or you do not have access to it.",
+          retryable: false,
+          reason: "InvalidRequestError",
+        },
+        "openai-responses",
+        "openai",
+      ),
+    ),
+  },
+  "working-writing": {
+    props,
+    model: model({ draft: "Also look at the ryokan" }),
+    layer: showing(working),
+  },
+  offline: { props, layer: showing(history, false) },
+  thought: { props, layer: showing(thought) },
+  "thought-open": {
+    props,
+    model: model({ open: [`thought-${history.length + 2}-0`] }),
+    layer: showing(thought),
+  },
+  "tool-open": { props, model: model({ open: ["tool-call-3-0"] }), layer: showing(history) },
+  writing: {
+    props,
+    model: model({
+      draft: "Also: the ryokan in Naka-Karuizawa,\nbooked for two nights from the 12th.",
+    }),
+    layer: showing(history),
+  },
+  "not-sent": {
+    props,
+    model: model({
+      draft: "Book the Hakutaka seats",
+      notice: "That didn't send. Check your connection, and try again.",
+    }),
+    layer: showing(history),
+  },
+  // Sent here: at the top with room below, at once, and still once the thread has it.
+  sending: {
+    props,
+    model: model({
+      sent: [
+        {
+          key: "sent-1",
+          text: "What's still missing from the notes?",
+          files: [],
+          queueId: null,
+          time: null,
+        },
+      ],
+      count: 1,
+    }),
+    layer: showing(history),
+  },
+  "just-sent": {
+    props,
+    model: model({
+      sent: [
+        {
+          key: "sent-1",
+          text: lastSaid,
+          files: [],
+          queueId: 3,
+          time: today + (8 * 60 + 4) * minute,
+        },
+      ],
+      count: 1,
+    }),
+    layer: showing(history),
+  },
+  "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
+  // Files sent: pictures to open, other files to download, and a message that's only a file.
+  "sent-files": { props, layer: showing(sentFiles) },
+  // Attached while writing: one picture up, one on its way, and a PDF nearly there.
+  attaching: {
+    props,
+    model: model({
+      draft: "Which of these has the better view from the room?",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", larches, { progress: 0.35, hash: null }),
+        attaching("file-3", quote, { progress: 0.8, hash: null }),
+      ],
+    }),
+    layer: showing(history),
+  },
+  attached: {
+    props,
+    model: model({
+      draft: "Which of these has the better view from the room?",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", larches),
+        attaching("file-3", quote),
+        attaching("file-4", packing),
+      ],
+    }),
+    layer: showing(history),
+  },
+  // Nothing written: the files are the message.
+  "attached-only": {
+    props,
+    model: model({ attached: [attaching("file-1", packing)] }),
+    layer: showing(history),
+  },
+  "attach-failed": {
+    props,
+    model: model({
+      draft: "Here's the walk to the onsen",
+      attached: [
+        attaching("file-1", dusk),
+        attaching("file-2", video, { hash: null, failure: "Too large: at most 1 GB" }),
+      ],
+    }),
+    layer: showing(history),
+  },
+  dropping: {
+    props,
+    model: model({ draft: "Which of these", dropping: true }),
+    layer: showing(history),
+  },
+  // Gmail asked for the first time: Lumkin's client is made, then the account signs in.
+  "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
+  "google-ask-signing-in": {
+    props,
+    layer: showing(askingForGmail, true, true, [{ ...gmailAsks[0]!, clientSaved: true }]),
+  },
+  "google-connected": { props, layer: showing(lookedInGmail) },
+  "google-declined": { props, layer: showing(declinedGmail) },
+  "google-another-account": { props, layer: showing(addingAccount, true, true, addAsks) },
+  "google-another-account-connected": { props, layer: showing(addedAccount) },
+});

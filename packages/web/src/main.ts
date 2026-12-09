@@ -2,11 +2,12 @@ import { BrowserHost } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { ThreadPage, SendMessage, UploadFile, StopTurn } from "#pages/thread-page.ts";
+import { ThreadPage } from "#pages/thread-page.ts";
+import { SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
-import { ReadMain } from "#queries/read-main.ts";
+import { ReadThread } from "#queries/read-thread.ts";
 
 const root = document.getElementById("root");
 
@@ -27,7 +28,7 @@ const page = (root: HTMLElement) => {
     return Clock.currentTimeMillis.pipe(
       Effect.map((now) => BrowserHost.mount(ThreadPage, { now, timeZone, enterSends }, root)),
       Layer.unwrap,
-      Layer.provide([ReadMain.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
+      Layer.provide([ReadThread.layer, SendMessage.layer, UploadFile.layer, StopTurn.layer]),
     );
   }
 

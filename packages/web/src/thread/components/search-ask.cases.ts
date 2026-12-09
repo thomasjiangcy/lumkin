@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 
 import { SearchAskNoDeps } from "./search-ask.ts";
 
-const props = { id: "ask-call-search", toolCallIds: ["call-search"] };
+const props = { id: "ask-call-search", thread: "main" as const, toolCallIds: ["call-search"] };
 const typed = { key: "pk_live_8f2c", connecting: false, declining: false, failure: null };
 
 // Each is at /__workbench/SearchAsk/<key> while `pnpm workbench` runs. The card in its place under a
