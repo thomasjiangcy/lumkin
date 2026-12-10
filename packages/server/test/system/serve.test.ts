@@ -155,7 +155,7 @@ it.live(
         await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Write a note.");
         await page.getByRole("button", { name: "Send" }).click();
         await page.getByText("Done.", { exact: true }).waitFor();
-        await page.getByRole("button", { name: "Ran a command" }).waitFor();
+        expect(await page.getByRole("button", { name: "Ran a command" }).count()).toBe(0);
       });
       const answered = yield* call(page, "GET", "/threads/main/events").pipe(
         Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),

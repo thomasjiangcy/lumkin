@@ -7,6 +7,7 @@ import { Search } from "#search/search.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
+import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
@@ -59,7 +60,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 /**
  * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
  * Those that act on files or run commands come only with an environment, and act in it. Handing a
- * message to a thread comes with what starting one takes.
+ * message to a thread and changing a setting come with the database and updates.
  */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
@@ -72,6 +73,7 @@ export const toolsFor = (
   withService(codemode, McpServers, mcp),
   connect,
   withContext(replyInThread, threads),
+  withContext(changeSetting, threads),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [

@@ -28,6 +28,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { endSession, isSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
+import { readSettings } from "./settings.ts";
 import { Pages } from "./pages.ts";
 import { Updates } from "./updates.ts";
 
@@ -271,6 +272,10 @@ const decodeFromPage = Schema.decodeUnknownOption(
       Schema.Struct({ columns: Schema.Int, rows: Schema.Int }),
     ]),
   ),
+);
+
+const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) =>
+  handlers.handle("read", () => Effect.orDie(readSettings())),
 );
 
 const ConnectionHandlers = HttpApiBuilder.group(
@@ -538,6 +543,7 @@ const Routes = Layer.mergeAll(
       UpdateHandlers,
       FileHandlers,
       ConnectionHandlers,
+      SettingsHandlers,
     ]),
     Layer.provide(SignedInWithSession),
   ),

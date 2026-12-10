@@ -2,7 +2,7 @@ import { Query } from "@effect/ui";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { Ask, Connections, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
+import { Ask, Connections, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 /** Main, or a thread by its id. */
@@ -19,6 +19,7 @@ const Thread = Schema.Struct({
   // The threads on its messages, in their order. Only main has any.
   threads: Schema.Array(ThreadOn),
   connections: Connections,
+  settings: Settings,
   // False while the page can't reach Lumkin. It still has what it read before.
   connected: Schema.Boolean,
 });
@@ -28,7 +29,7 @@ const Thread = Schema.Struct({
  * connect, and whether the model is connected. It reads them each time `/updates` says the thread
  * changed, taking only the events after the last it has. Main is read on every update, since its
  * threads hang off it. Connections are read with the thread, since a failed turn can mean a sign-in
- * has lapsed.
+ * has lapsed, and so are the owner's settings, which say how it's shown.
  */
 export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadThread", {
   args: { thread: ThreadId },
@@ -48,6 +49,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             asks: [],
             threads: [],
             connections: { model: { connected: true }, search: { connected: false } },
+            settings: { showSteps: false },
             connected: false,
           };
           let read = false;
@@ -59,10 +61,15 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
                 query: { after: thread.events.at(-1)?.id ?? 0 },
               }),
               lumkin.connections.list(),
+              lumkin.settings.read(),
             ]),
           ).pipe(
             Effect.map(
-              ([{ parentEventId, readUpTo, events, waiting, asks, threads }, connections]) => {
+              ([
+                { parentEventId, readUpTo, events, waiting, asks, threads },
+                connections,
+                settings,
+              ]) => {
                 read = true;
                 thread = {
                   parentEventId,
@@ -72,6 +79,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
                   asks,
                   threads,
                   connections,
+                  settings,
                   connected: true,
                 };
                 return thread;

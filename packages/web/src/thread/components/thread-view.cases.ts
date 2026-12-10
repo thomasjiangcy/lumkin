@@ -494,7 +494,7 @@ const planningRunning = [...history, ...planning.slice(0, 7)];
 const planningDone = [...history, ...planning];
 
 // Each moment of the turn in turn, as the page would get it, over and over.
-const growing = (events: ReadonlyArray<Unnumbered>, from: number) =>
+const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = true) =>
   Layer.merge(
     ReadThread.toLayer(() =>
       Stream.range(from, events.length).pipe(
@@ -506,6 +506,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number) =>
           readUpTo: null,
           threads: [],
           connections: { model: { connected: true }, search: { connected: true } },
+          settings: { showSteps },
           connected: true,
         })),
         Stream.schedule(Schedule.spaced(Duration.millis(1400))),
@@ -636,6 +637,7 @@ const showing = (
   connected = true,
   model = true,
   asks: ReadonlyArray<typeof Ask.Type> = [],
+  showSteps = true,
 ) =>
   Layer.merge(
     ReadThread.toLayer(() =>
@@ -647,6 +649,7 @@ const showing = (
         readUpTo: null,
         threads: [],
         connections: { model: { connected: model }, search: { connected: false } },
+        settings: { showSteps },
         connected,
       }),
     ),
@@ -698,6 +701,13 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(planningDone),
   },
   "steps-many": { props, layer: showing([...history, ...busy]) },
+  // Steps not shown: only what Lumkin is doing while it works, then the answer alone.
+  "steps-hidden-live": {
+    props,
+    layer: growing([...history, ...planning], history.length + 1, false),
+  },
+  "steps-hidden-running": { props, layer: showing(planningRunning, true, true, [], false) },
+  "steps-hidden-done": { props, layer: showing(planningDone, true, true, [], false) },
   "steps-thought-only": { props, layer: showing([...history, ...mused]) },
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },

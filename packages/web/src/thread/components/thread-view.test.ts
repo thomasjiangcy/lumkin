@@ -50,6 +50,7 @@ const thread = {
   readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
+  settings: { showSteps: true },
   connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -107,6 +108,7 @@ it.live("greets the owner before anything has been said", () =>
         readUpTo: null,
         threads: [],
         connections: { model: { connected: true }, search: { connected: false } },
+        settings: { showSteps: true },
         connected: true,
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
@@ -196,6 +198,92 @@ it.live("says the running call on the turn's line, and opens a step before it's 
 );
 
 it.live(
+  "shows only what Lumkin is doing while it works, then the answer, unless steps are shown",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ThreadView, props);
+      const quiet = { ...thread, settings: { showSteps: false } };
+      const event = <E>(data: E, id: number) => ({
+        ...data,
+        id,
+        threadId: 1,
+        createdAt: props.now,
+      });
+      const asking = [
+        event(asked, 1),
+        event(
+          {
+            type: "model-responded" as const,
+            data: {
+              api: "a",
+              provider: "p",
+              model: "m",
+              content: [
+                { type: "toolCall" as const, id: "call-1", name: "current_time", arguments: {} },
+              ],
+              usage,
+              stopReason: "toolUse" as const,
+            },
+          },
+          2,
+        ),
+        event(
+          {
+            type: "tool-started" as const,
+            data: { toolCallId: "call-1", name: "current_time", arguments: {} },
+          },
+          3,
+        ),
+      ];
+      const answered = [
+        ...asking,
+        event(
+          {
+            type: "tool-finished" as const,
+            data: {
+              toolCallId: "call-1",
+              content: [{ type: "text" as const, text: "9:00" }],
+              isError: false,
+            },
+          },
+          4,
+        ),
+        event(
+          {
+            type: "model-responded" as const,
+            data: {
+              api: "a",
+              provider: "p",
+              model: "m",
+              content: [{ type: "text" as const, text: "It's nine." }],
+              usage,
+              stopReason: "stop" as const,
+            },
+          },
+          5,
+        ),
+        event({ type: "turn-finished" as const, data: { reason: "done" as const } }, 6),
+      ];
+      const working = HtmlLocator.role("button", { name: "Checking the time" });
+
+      scene
+        .expectMount(PastedFiles())
+        .loaded("thread", { ...quiet, events: asking })
+        .expectMount(FollowLatest({ sent: null, unread: null }))
+        .expect(working)
+        .toHaveCount(1)
+        .loaded("thread", { ...quiet, events: answered })
+        .expect(Locator.text("It's nine."))
+        .toHaveCount(1)
+        .expect(Locator.text("Checked the time"))
+        .toBeAbsent()
+        .loaded("thread", { ...thread, events: answered })
+        .expect(Locator.text("Checked the time"))
+        .toHaveCount(1);
+    }),
+);
+
+it.live(
   "shows a thought under its heading, opens it to its words, and can't open one with none",
   () =>
     Effect.gen(function* () {
@@ -258,6 +346,7 @@ const empty = {
   readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
+  settings: { showSteps: true },
   connected: true,
 };
 
@@ -808,6 +897,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       readUpTo: null,
       threads: [],
       connections: { model: { connected: true }, search: { connected: false } },
+      settings: { showSteps: true },
       connected: true,
     };
 
@@ -934,6 +1024,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
+        settings: { showSteps: true },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(box)
@@ -969,6 +1060,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
+        settings: { showSteps: true },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(heading)

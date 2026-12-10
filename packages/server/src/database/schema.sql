@@ -119,3 +119,9 @@ CREATE UNIQUE INDEX one_thread_per_message on threads (parent_event_id);
 CREATE TRIGGER thread_parent_never_changes before update of parent_event_id on threads begin
       select raise(abort, 'the message a thread is on never changes');
     end;
+
+CREATE TABLE settings (
+      key text primary key,
+      value text not null,
+      changed_at integer not null
+    ) strict;
