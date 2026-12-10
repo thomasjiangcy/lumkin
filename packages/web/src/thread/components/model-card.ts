@@ -378,7 +378,7 @@ const ModelAsk = (
               h.p
                 .class("ask-facts")
                 .children(
-                  "Lumkin switches to it once it's connected. Its first reply reads this thread without the cache, which uses more of your plan or costs more.",
+                  "Once it's connected, Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan or costs more.",
                 ),
             h.div
               .class("providers")

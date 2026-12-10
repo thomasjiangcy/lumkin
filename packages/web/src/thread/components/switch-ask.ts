@@ -69,9 +69,9 @@ const onPlan = (provider: typeof ModelProvider.Type) =>
 
 /**
  * Under the call that asked, asks the owner whether to switch to another connected provider, or
- * another of its models, saying
- * that its first reply reads the thread without the cache. Not now goes on with the model Lumkin
- * has. It says it's switched until the thread hears, and the card goes.
+ * another of its models, saying that it's for every thread and that each one's next reply reads it
+ * without the cache. Not now goes on with the model Lumkin has. It says it's switched until the
+ * thread hears, and the card goes.
  */
 export const SwitchAskNoDeps = Html.component({
   name: "SwitchAsk",
@@ -136,7 +136,7 @@ export const SwitchAskNoDeps = Html.component({
         h.p
           .class("ask-facts")
           .children(
-            `Its first reply reads this thread without the cache, which ${onPlan(provider) ? "uses more of your plan" : "costs more"}.`,
+            `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan(provider) ? "uses more of your plan" : "costs more"}.`,
           ),
         AskFlag(h, failed ? "That didn't go through. Check your connection, and try again." : null),
         switched
