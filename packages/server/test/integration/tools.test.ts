@@ -4,7 +4,10 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } 
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
+import * as LocalFiles from "#files/local.ts";
+import { FileStore } from "#files/store.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
@@ -23,7 +26,7 @@ import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
-const Local = Effect.gen(function* () {
+const Workspace = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
 
   return Layer.merge(
@@ -31,6 +34,8 @@ const Local = Effect.gen(function* () {
     LocalOutputs.layerAt(yield* fs.makeTempDirectoryScoped()),
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
+
+const Local = Layer.merge(Workspace, inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)));
 
 const context = { threadId: 1, callId: "call_0" };
 
@@ -93,6 +98,55 @@ it.live("fails to read a missing file or one that isn't text", () =>
       "image.bin isn't a text file.",
     );
   }).pipe(Effect.provide(Local)),
+);
+
+const png = (size: number) => {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, ...encode("PNG\r\n\u001a\n")]);
+
+  return bytes;
+};
+
+it.live(
+  "shows a picture or a PDF whole, whatever it's called, keeping it with the owner's files",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* FileStore;
+      const picture = png(64);
+      const pdf = encode("%PDF-1.7\n%%EOF\n");
+      yield* writeAll("photos/photo.txt", picture);
+      yield* writeAll("report", pdf);
+      yield* writeAll("huge.png", png(5 * 1024 ** 2 + 1));
+
+      const shownPicture = yield* readFile.run({ path: "photos/photo.txt" }, context);
+
+      expect(shownPicture).toEqual([
+        { type: "text", text: "photos/photo.txt is a picture:" },
+        {
+          type: "file",
+          hash: expect.any(String),
+          mediaType: "image/png",
+          size: 64,
+          name: "photo.txt",
+        },
+      ]);
+      const kept = shownPicture[1];
+      const chunks = kept?.type === "file" ? yield* Stream.runCollect(store.get(kept.hash)) : [];
+      expect(chunks.flatMap((chunk) => [...chunk])).toEqual([...picture]);
+      expect(yield* readFile.run({ path: "report" }, context)).toEqual([
+        { type: "text", text: "report is a PDF:" },
+        {
+          type: "file",
+          hash: expect.any(String),
+          mediaType: "application/pdf",
+          size: pdf.length,
+          name: "report",
+        },
+      ]);
+      expect(yield* shown(readFile.run({ path: "huge.png" }, context))).toBe(
+        "huge.png is a picture larger than 5 MB, the most that can be shown.",
+      );
+    }).pipe(Effect.provide(Local)),
 );
 
 it.live("runs a command, and fails with its output when it fails", () =>
@@ -288,8 +342,8 @@ it.live("offers the tools that act in an environment only when there is one", ()
   Effect.gen(function* () {
     const search = yield* Search;
     const mcp = yield* McpServers;
-    const threads = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates>();
-    expect(toolsFor(search, mcp, Option.none(), threads).map(({ name }) => name)).toEqual([
+    const services = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates | FileStore>();
+    expect(toolsFor(search, mcp, Option.none(), services).map(({ name }) => name)).toEqual([
       "current_time",
       "read_output",
       "grep_output",
@@ -301,7 +355,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "change_setting",
     ]);
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment), threads);
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment), services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -325,7 +379,12 @@ it.live("offers the tools that act in an environment only when there is one", ()
     );
   }).pipe(
     Effect.provide(
-      Layer.mergeAll(Local, inNewDataDirectory(ServerDatabase), inProcess, toListeners),
+      Layer.mergeAll(
+        Workspace,
+        inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
+        inProcess,
+        toListeners,
+      ),
     ),
   ),
 );

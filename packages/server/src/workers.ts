@@ -8,6 +8,7 @@ import { work } from "#thread/worker.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import { Environments } from "#environment/environments.ts";
+import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -32,10 +33,10 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const index = yield* servicesIndex;
-  const threads = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates>();
+  const services = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates | FileStore>();
 
   return yield* step(claim).pipe(
-    Effect.provideService(ToolRegistry, toolsFor(search, mcp, environment, threads)),
+    Effect.provideService(ToolRegistry, toolsFor(search, mcp, environment, services)),
     Effect.provideService(
       Instructions,
       index === "" ? instructions : `${instructions}\n\n${index}`,
