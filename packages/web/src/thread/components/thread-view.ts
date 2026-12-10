@@ -563,13 +563,17 @@ const Said = (h: H, text: string) => {
   return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document, { views });
 };
 
-/** Under a reply of Lumkin's with no thread, where a pointer can reach it. */
-const ReplyAction = (h: H, eventId: number) =>
+/** Beside a reply of Lumkin's with no thread, where a pointer can reach it. */
+const ReplyButton = (h: H, eventId: number) =>
   h.button
-    .class("reply-action")
-    .attr("type", "button")
+    .class("reply")
+    .attrs({ type: "button", title: "Reply in thread", "aria-label": "Reply in thread" })
     .on("click", ThreadViewMessage.ClickedReply({ eventId }))
-    .children(ReplyIcon(h), h.span.class("count").children("Reply in thread"));
+    .children(ReplyIcon(h));
+
+/** Lumkin's flame, beside the last of its bubbles in a row. It sways while Lumkin works. */
+const Avatar = (h: H, working: boolean) =>
+  h.div.class("avatar", working && "working").children(Flame(h));
 
 const lasted = (seconds: number) =>
   seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
@@ -586,18 +590,23 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
     .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
-/** Lumkin's flame while it waits on the model, and once that's slow, for how long. */
+/** Lumkin's bubble while it waits on the model, and once that's slow, for how long. */
 const Thinking = (h: H, key: string, waited: Waited) =>
   h.div
     .key(key)
-    .class("pending")
-    .children(Flame(h), ThinkingWords(h, key, waited));
+    .class("lumkin", "last")
+    .children(
+      Avatar(h, true),
+      h.div
+        .class("message")
+        .children(h.div.class("bubble", "paper", "doing").children(ThinkingWords(h, key, waited))),
+    );
 
 type Steps = Extract<Item, { kind: "steps" }>;
 
 /**
  * What Lumkin did for a message, in one line that opens to each step. While the turn runs, the line
- * is the step going on, beside the flame; once it's done, what it did.
+ * is the step going on; once it's done, what it did.
  */
 const StepsLine = (
   h: H,
@@ -618,7 +627,6 @@ const StepsLine = (
         .attrs({ type: "button", "aria-expanded": String(isOpen) })
         .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
         .children(
-          item.running && Flame(h),
           h.span
             .class("label")
             .children(
@@ -646,11 +654,6 @@ const Line = (
   clock: Clock,
   open: ReadonlyArray<string>,
   thread: ThreadLineNode = false,
-  // On a phone, what a tap on Lumkin's reply opens, and on a wide screen the way to start one.
-  reply: {
-    readonly tap: typeof ThreadViewMessage.Type;
-    readonly start: number | null;
-  } | null = null,
 ) => {
   switch (item.kind) {
     case "day":
@@ -664,23 +667,12 @@ const Line = (
             h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
           (item.text !== "" || item.files.length === 0) &&
             h.div
-              .class("bubble", "paper")
+              .class("bubble", "filled")
               .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
           thread,
         );
-    case "said": {
-      const said = h.div.key(item.key).class("said", reply !== null && "taps");
-
-      return (
-        reply === null
-          ? said
-          : said.on("click", ({ pointerType }) => (pointerType === "touch" ? reply.tap : undefined))
-      ).children(
-        Said(h, item.text),
-        thread,
-        thread === false && reply?.start != null && ReplyAction(h, reply.start),
-      );
-    }
+    case "said":
+      return h.div.key(item.key).class("said").children(Said(h, item.text));
     // Opens like a tool line. Under a heading alone, there's nothing more to show.
     case "thought": {
       const more = item.text !== "";
@@ -750,6 +742,65 @@ const Line = (
       return h.p.key(item.key).class("stopped").children("Stopped.");
   }
 };
+
+type Reply = {
+  readonly tap: typeof ThreadViewMessage.Type;
+  readonly start: number | null;
+} | null;
+
+/**
+ * One of Lumkin's answers in its bubble, under the steps that led to it when they're shown, with the
+ * flame beside it when it's the last of Lumkin's bubbles in a row. On a phone, a tap on it opens its
+ * thread; on a wide screen, the button beside it starts one.
+ */
+const Bubble = (
+  h: H,
+  item: Extract<Item, { kind: "said" }>,
+  steps: ReturnType<typeof StepsLine> | false,
+  options: {
+    readonly last: boolean;
+    readonly working: boolean;
+    readonly thread: ThreadLineNode;
+    readonly reply: Reply;
+  },
+) => {
+  const { last, working, thread, reply } = options;
+  const bubble = h.div.class("bubble", "paper", "said", reply !== null && "taps");
+
+  return h.div
+    .key(item.key)
+    .class("lumkin", last && "last")
+    .children(
+      last && Avatar(h, working),
+      h.div
+        .class("message")
+        .children(
+          (reply === null
+            ? bubble
+            : bubble.on("click", ({ pointerType }) =>
+                pointerType === "touch" ? reply.tap : undefined,
+              )
+          ).children(steps, Said(h, item.text)),
+          thread === false && reply?.start != null && ReplyButton(h, reply.start),
+        ),
+      thread,
+    );
+};
+
+/** What Lumkin did, in a bubble of its own when no answer follows it, as while it works. */
+const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<typeof StepsLine>) =>
+  h.div
+    .key(item.key)
+    .class("lumkin", last && "last")
+    .children(
+      last && Avatar(h, item.running),
+      h.div
+        .class("message")
+        .children(h.div.class("bubble", "paper", item.running && "doing").children(line)),
+    );
+
+const isBubble = (item: Item | undefined) =>
+  item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
 
 const modelName = ({ api, provider }: Why) =>
   api === "claude-code"
@@ -1256,7 +1307,7 @@ export const ThreadView = Html.component({
       loaded && h.props.thread === "main"
         ? replyKeys(thread.value.events)
         : new Map<string, number>();
-    const reply = (key: string) => {
+    const reply = (key: string): Reply => {
       const on = lines.get(key);
       const eventId = replyAt.get(key);
       return eventId === undefined
@@ -1264,6 +1315,34 @@ export const ThreadView = Html.component({
         : on === undefined
           ? { tap: ThreadViewMessage.ClickedReply({ eventId }), start: eventId }
           : { tap: ThreadViewMessage.ClickedThread({ id: on.id }), start: null };
+    };
+    // Lumkin's cards and how a turn ended aren't bubbles: they're lined up with its bubbles.
+    const aside = (key: string) => h.div.key(`aside-${key}`).class("lumkin", "aside");
+    const drawn = (item: Item, before: Item | undefined, next: Item | undefined) => {
+      switch (item.kind) {
+        case "pending":
+          return Thinking(h, item.key, waited);
+        case "steps":
+          return next?.kind === "said"
+            ? null
+            : StepsBubble(h, item, !isBubble(next), StepsLine(h, item, clock, open, waited));
+        case "said": {
+          const steps = before?.kind === "steps" ? before : null;
+
+          return Bubble(h, item, steps !== null && StepsLine(h, steps, clock, open, waited), {
+            last: !isBubble(next),
+            working: steps?.running ?? false,
+            thread: threadLine(item.key),
+            reply: reply(item.key),
+          });
+        }
+        case "connected":
+        case "failed":
+        case "stopped":
+          return aside(item.key).children(Line(h, item, clock, open));
+        default:
+          return Line(h, item, clock, open, threadLine(item.key));
+      }
     };
     // A thread starts with the message in main it's on, and how many replies follow it.
     const replies = AsyncResult.isSuccess(main)
@@ -1276,8 +1355,8 @@ export const ThreadView = Html.component({
         .key("on")
         .class("on")
         .children(
-          parentOf(main.value.events, parentEventId, h.props.timeZone).map((item) =>
-            Line(h, item, clock, open),
+          parentOf(main.value.events, parentEventId, h.props.timeZone).map((item, index, all) =>
+            drawn(item, all[index - 1], all[index + 1]),
           ),
           replies > 0 && h.div.class("replies-rule").children(countWords(replies)),
         );
@@ -1286,12 +1365,7 @@ export const ThreadView = Html.component({
     // It says who it is once, before it can do anything. After that, it greets.
     const introduces = welcome === null ? closed : welcome !== "going";
 
-    const page = h.div.class(
-      "thread",
-      working && "working",
-      offline && "offline",
-      greets && "empty",
-    );
+    const page = h.div.class("thread", offline && "offline", greets && "empty");
 
     // Files can be dropped anywhere on it, once there's a model to send them to.
     return (
@@ -1335,42 +1409,36 @@ export const ThreadView = Html.component({
                 .key(group.key)
                 .class("exchange")
                 .children(
-                  group.items.flatMap((item) => [
+                  group.items.flatMap((item, index) => [
                     item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
-                    item.kind === "ask" && at !== null && item.capability === "google"
-                      ? GoogleAsk(h, {
-                          key: item.key,
-                          props: {
-                            id: item.key,
-                            thread: at,
-                            toolCallIds: item.toolCallIds,
-                            clientSaved: item.clientSaved,
-                            adding: item.adding,
-                            account: item.account,
-                            returnAddress: `${location.origin}/connections/google/finish`,
-                          },
-                        })
-                      : item.kind === "ask" && at !== null
-                        ? SearchAsk(h, {
-                            key: item.key,
-                            props: {
-                              id: item.key,
-                              thread: at,
-                              toolCallIds: item.toolCallIds,
-                            },
-                            onEmit: {
-                              Connected: () =>
-                                ThreadViewMessage.ConnectedSearch({
-                                  key: item.key,
-                                  toolCallId: item.toolCallIds[0] ?? "",
-                                }),
-                            },
-                          })
-                        : item.kind === "pending"
-                          ? Thinking(h, item.key, waited)
-                          : item.kind === "steps"
-                            ? StepsLine(h, item, clock, open, waited)
-                            : Line(h, item, clock, open, threadLine(item.key), reply(item.key)),
+                    item.kind === "ask" && at !== null
+                      ? aside(item.key).children(
+                          item.capability === "google"
+                            ? GoogleAsk(h, {
+                                key: item.key,
+                                props: {
+                                  id: item.key,
+                                  thread: at,
+                                  toolCallIds: item.toolCallIds,
+                                  clientSaved: item.clientSaved,
+                                  adding: item.adding,
+                                  account: item.account,
+                                  returnAddress: `${location.origin}/connections/google/finish`,
+                                },
+                              })
+                            : SearchAsk(h, {
+                                key: item.key,
+                                props: { id: item.key, thread: at, toolCallIds: item.toolCallIds },
+                                onEmit: {
+                                  Connected: () =>
+                                    ThreadViewMessage.ConnectedSearch({
+                                      key: item.key,
+                                      toolCallId: item.toolCallIds[0] ?? "",
+                                    }),
+                                },
+                              }),
+                        )
+                      : drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),
                   group === last && modelCard,
                 ),
