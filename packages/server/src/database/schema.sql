@@ -9,7 +9,7 @@ CREATE TABLE threads (
       id integer primary key autoincrement,
       main integer check (main = 1),
       created_at integer not null
-    , parent_event_id integer references events (id), read_up_to integer) strict;
+    , parent_event_id integer references events (id), read_up_to integer, handed_off integer not null default 0 check (handed_off in (0, 1))) strict;
 
 CREATE UNIQUE INDEX one_main_thread on threads (main);
 

@@ -81,6 +81,83 @@ export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEvent
   );
 });
 
+/** Why a message can't be handed to a thread, as the model is told. */
+export class CantHandOff extends Data.TaggedError("CantHandOff")<{ readonly why: string }> {}
+
+/**
+ * Hands the owner's message to a thread of its own, which answers it in place of main. Only from
+ * main, and only a message the turn in main is answering. The thread reads main up to the message,
+ * and starts at once. Handed again, it gives the same thread.
+ */
+export const handOff = Effect.fn("threads.handOff")(function* (
+  fromThread: number,
+  messageId: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const { wake } = yield* Wakeup;
+  const createdAt = yield* Clock.currentTimeMillis;
+  const main = yield* mainThread();
+  const message = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ answered: Schema.Int }),
+    execute: (id) => sql`
+      select exists (
+        select 1 from events as later where later.thread_id = events.thread_id
+        and later.type = ${turnFinished} and later.id > events.id
+      ) as answered
+      from events where id = ${id} and thread_id = ${main} and type = 'input'
+    `,
+  });
+  const existing = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.Int, handedOff: Schema.Int }),
+    execute: (id) =>
+      sql`select id, handed_off as handedOff from threads where parent_event_id = ${id}`,
+  });
+  const insert = SqlSchema.findOne({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.Int }),
+    execute: (id) => sql`
+      insert into threads (parent_event_id, handed_off, created_at)
+      values (${id}, 1, ${createdAt}) returning id
+    `,
+  });
+
+  if (fromThread !== main) {
+    return yield* new CantHandOff({ why: "Threads start from main, and this is a thread." });
+  }
+
+  const id = yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const found = yield* existing(messageId);
+      if (Option.isSome(found)) {
+        return found.value.handedOff === 1
+          ? found.value.id
+          : yield* new CantHandOff({ why: `Message ${messageId} has a thread already.` });
+      }
+      const event = yield* message(messageId);
+      if (Option.isNone(event)) {
+        return yield* new CantHandOff({
+          why: `There's no message of the owner's with id ${messageId}.`,
+        });
+      }
+      if (event.value.answered === 1) {
+        return yield* new CantHandOff({
+          why: `Message ${messageId} was answered in an earlier turn.`,
+        });
+      }
+
+      return (yield* insert(messageId)).id;
+    }),
+  );
+
+  // After the commit, so the woken worker finds it, and main's list shows it.
+  yield* wake;
+  yield* threadChanged(main);
+
+  return id;
+});
+
 /** The id of the main thread, which always exists. */
 export const mainThread = Effect.fn("threads.main")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -223,7 +300,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
         ) as latest,
         exists (select 1 from queue where queue.thread_id = threads.id)
           or coalesce((select type from events where events.thread_id = threads.id
-            order by id desc limit 1) <> ${turnFinished}, 0) as working,
+            order by id desc limit 1) <> ${turnFinished}, threads.handed_off) as working,
         exists (select 1 from events where events.thread_id = threads.id
           and events.id > coalesce(threads.read_up_to, 0)
           and json_extract(data, '$.stopReason') = 'stop') as unread

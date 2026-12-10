@@ -123,9 +123,17 @@ it.live("records the reply and its reasoning, and sends both back", () =>
       stream: true,
       messages: [
         { role: "developer", parts: [{ type: "text", text: expect.stringContaining("Lumkin") }] },
-        { role: "user", parts: [{ type: "text", text: "Hi." }] },
+        { role: "user", parts: [{ type: "text", text: '<message id="1">\nHi.\n</message>' }] },
         { role: "assistant", parts: [{ type: "text", text: "Hello." }] },
-        { role: "user", parts: [{ type: "text", text: "Again." }] },
+        {
+          role: "user",
+          parts: [
+            {
+              type: "text",
+              text: expect.stringMatching(/^<message id="\d+">\nAgain\.\n<\/message>$/),
+            },
+          ],
+        },
       ],
     });
   }).pipe(Effect.scoped, Effect.provide(NewData)),
@@ -156,10 +164,13 @@ it.live("sends the model the files a message has", () =>
         {
           role: "user",
           parts: [
-            { type: "text", text: "What's this?" },
+            { type: "text", text: '<message id="1">\nWhat\'s this?' },
             { type: "text", text: 'The file "cat.png" (image/png, 9 bytes):' },
             { type: "file", mediaType: "image/png", bytes: 9 },
-            { type: "text", text: 'The file "notes.txt" (text/plain, 11 bytes):\nBook seats.' },
+            {
+              type: "text",
+              text: 'The file "notes.txt" (text/plain, 11 bytes):\nBook seats.\n</message>',
+            },
           ],
         },
       ],

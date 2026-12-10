@@ -6,7 +6,8 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
-import { appendEvent, type NewEvent } from "#thread/events.ts";
+import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
+import { handOff } from "#thread/threads.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -213,6 +214,46 @@ it.live("marks how far the owner has read a thread, only ever further on", () =>
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
 
     expect(yield* post("/threads/9/read", { upTo: 1 })).toMatchObject({ status: 404 });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("hands the owner's message to a thread only from main, while its turn answers it", () =>
+  Effect.gen(function* () {
+    yield* post("/threads/main/messages", message("Find flights to Kyoto."));
+    const main = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(main);
+
+    const handed = yield* handOff(main.threadId, 1);
+    // Handed again, as when the call runs again, it's the same thread.
+    expect(yield* handOff(main.threadId, 1)).toBe(handed);
+    expect(yield* read(handed)).toMatchObject({ parentEventId: 1, events: [] });
+    expect(yield* read("main")).toMatchObject({
+      threads: [{ id: handed, parentEventId: 1, replies: 0, working: true }],
+    });
+    // It reads main up to the message alone.
+    expect((yield* readHistory(handed)).map(({ id }) => id)).toEqual([1]);
+
+    const why = (messageId: number, from = main.threadId) =>
+      Effect.map(Effect.flip(handOff(from, messageId)), (error) =>
+        error._tag === "CantHandOff" ? error.why : error._tag,
+      );
+
+    expect(yield* why(1, handed)).toBe("Threads start from main, and this is a thread.");
+    expect(yield* why(99)).toBe("There's no message of the owner's with id 99.");
+
+    // A message answered in an earlier turn (4), and one with a thread the owner started (7).
+    yield* appendEvent(main, responded([{ type: "text", text: "On it." }]));
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* post("/threads/main/messages", message("And a hotel."));
+    yield* takeInputs(main);
+    yield* appendEvent(main, responded([{ type: "text", text: "Gion." }]));
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* post("/threads/main/messages", message("And a car."));
+    yield* takeInputs(main);
+    yield* start(7);
+
+    expect(yield* why(4)).toBe("Message 4 was answered in an earlier turn.");
+    expect(yield* why(7)).toBe("Message 7 has a thread already.");
   }).pipe(Effect.provide(TestServer)),
 );
 

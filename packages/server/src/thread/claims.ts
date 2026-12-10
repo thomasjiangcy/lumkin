@@ -34,6 +34,10 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         union
         select latest.thread_id from latest join events on events.id = latest.id
         where events.type <> ${turnFinished}
+        union
+        -- Handed a message, before it has answered.
+        select id from threads
+        where handed_off = 1 and not exists (select 1 from events where events.thread_id = threads.id)
       )
       insert or replace into claims (thread_id, expires_at)
       select ready.thread_id, ${expiresAt}
@@ -46,10 +50,11 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
       and not exists (
         select 1 from asks where asks.thread_id = ready.thread_id and asks.answer is null
       )
-      -- A thread waits for main to finish the turn its message is in, which it then reads.
+      -- A thread waits for main to finish the turn its message is in, which it then reads, unless
+      -- it was handed the message, and reads only up to it.
       and not exists (
         select 1 from threads join events as parent on parent.id = threads.parent_event_id
-        where threads.id = ready.thread_id
+        where threads.id = ready.thread_id and threads.handed_off = 0
         and not exists (
           select 1 from events
           where events.thread_id = parent.thread_id and events.type = ${turnFinished}

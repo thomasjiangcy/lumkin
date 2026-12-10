@@ -1,8 +1,11 @@
 import { Context, Effect, Option } from "effect";
+import type { SqlClient } from "effect/sql";
 
 import { Environment } from "#environment/environment.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import type { Wakeup } from "#thread/wakeup.ts";
+import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -11,6 +14,7 @@ import { editFile } from "./edit-file.ts";
 import { grepOutput } from "./grep-output.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
+import { replyInThread } from "./reply-in-thread.ts";
 import { shell } from "./shell.ts";
 import { webFetch } from "./web-fetch.ts";
 import { webSearch } from "./web-search.ts";
@@ -43,19 +47,34 @@ const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   run: (args, context) => Effect.provideService(tool.run(args, context), tag, service),
 });
 
+/** `tool`, always given what it needs from `context`. */
+const withContext = <Parameters extends Arguments, R, Provided>(
+  tool: Tool<Parameters, R>,
+  context: Context.Context<Provided>,
+): Tool<Parameters, Exclude<R, Provided>> => ({
+  ...tool,
+  run: (args, context_) => Effect.provide(tool.run(args, context_), context),
+});
+
 /**
  * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
- * Those that act on files or run commands come only with an environment, and act in it.
+ * Those that act on files or run commands come only with an environment, and act in it. Handing a
+ * message to a thread comes only in main, with what starting one takes.
  */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
+  main: Option.Option<Context.Context<SqlClient.SqlClient | Wakeup | Updates>>,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),
   withService(codemode, McpServers, mcp),
   connect,
+  ...Option.match(main, {
+    onNone: () => [],
+    onSome: (context) => [withContext(replyInThread, context)],
+  }),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [
