@@ -8,8 +8,11 @@ CREATE TABLE migrations (
 CREATE TABLE threads (
       id integer primary key autoincrement,
       main integer check (main = 1),
+      parent_event_id integer references events (id),
+      read_up_to integer,
+      handed_off integer not null default 0 check (handed_off in (0, 1)),
       created_at integer not null
-    , parent_event_id integer references events (id), read_up_to integer, handed_off integer not null default 0 check (handed_off in (0, 1))) strict;
+    ) strict;
 
 CREATE UNIQUE INDEX one_main_thread on threads (main);
 
@@ -19,6 +22,12 @@ CREATE TRIGGER main_thread_never_changes before update of main on threads begin
 
 CREATE TRIGGER main_thread_is_kept before delete on threads when old.main = 1 begin
       select raise(abort, 'the main thread is never removed');
+    end;
+
+CREATE UNIQUE INDEX one_thread_per_message on threads (parent_event_id);
+
+CREATE TRIGGER thread_parent_never_changes before update of parent_event_id on threads begin
+      select raise(abort, 'the message a thread is on never changes');
     end;
 
 CREATE TABLE events (
@@ -97,13 +106,7 @@ CREATE TABLE secrets (
       tag blob not null
     ) strict;
 
-CREATE TABLE mcp_servers (
-      name text primary key,
-      url text not null unique,
-      created_at integer not null
-    ) strict;
-
-CREATE TABLE "asks" (
+CREATE TABLE asks (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
       tool_call_id text not null,
@@ -114,11 +117,11 @@ CREATE TABLE "asks" (
       unique (thread_id, tool_call_id)
     ) strict;
 
-CREATE UNIQUE INDEX one_thread_per_message on threads (parent_event_id);
-
-CREATE TRIGGER thread_parent_never_changes before update of parent_event_id on threads begin
-      select raise(abort, 'the message a thread is on never changes');
-    end;
+CREATE TABLE mcp_servers (
+      name text primary key,
+      url text not null unique,
+      created_at integer not null
+    ) strict;
 
 CREATE TABLE settings (
       key text primary key,
