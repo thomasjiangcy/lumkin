@@ -255,14 +255,15 @@ const Parts = Schema.fromJsonString(
   ),
 );
 
-const previewLength = 200;
+const previewLength = 1000;
 
 const preview = (parts: typeof Parts.Type) => {
   const text = parts.flatMap(({ type, text }) => (type === "text" && text ? [text] : []));
-  const said = (text.length > 0 ? text : parts.flatMap(({ name }) => (name ? [name] : [])))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const said = (
+    text.length > 0
+      ? text.join("\n\n")
+      : parts.flatMap(({ name }) => (name ? [name] : [])).join(" ")
+  ).trim();
 
   return said.length > previewLength ? `${said.slice(0, previewLength - 1)}…` : said;
 };

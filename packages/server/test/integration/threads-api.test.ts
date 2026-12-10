@@ -174,7 +174,7 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
 
     expect(yield* read("main")).toMatchObject({
       threads: [
-        { id: 4, parentEventId: 1, replies: 1, latest: "Where to stay?", working: true },
+        { id: 4, parentEventId: 1, replies: 1, latest: "Where   to\nstay?", working: true },
         { id: 3, parentEventId: 3, replies: 3, latest: "Cancel it.", working: false },
       ],
     });
@@ -274,7 +274,7 @@ it.live("previews a long reply cut short, and a message of files by their names"
     yield* start(3);
     yield* start(1);
 
-    yield* post("/threads/3/messages", message("Kyoto ".repeat(50)));
+    yield* post("/threads/3/messages", message("Kyoto ".repeat(200)));
     // Queued as it is, without uploading the file.
     yield* addInput({
       threadId: 4,
@@ -294,7 +294,7 @@ it.live("previews a long reply cut short, and a message of files by their names"
 
     expect(threads.map(({ latest }) => latest)).toEqual([
       "ryokan.jpg",
-      `${"Kyoto ".repeat(50).slice(0, 199)}…`,
+      `${"Kyoto ".repeat(200).slice(0, 999)}…`,
     ]);
   }).pipe(Effect.provide(TestServer)),
 );
