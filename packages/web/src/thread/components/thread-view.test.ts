@@ -475,8 +475,17 @@ const kyoto = {
       latest: "Booked **two nights**:\n\n- Shiraume",
       working: false,
       unread: false,
+      asking: false,
     },
-    { id: 3, parentEventId: 2, replies: 1, latest: "Gardens.", working: true, unread: false },
+    {
+      id: 3,
+      parentEventId: 2,
+      replies: 1,
+      latest: "Gardens.",
+      working: true,
+      unread: false,
+      asking: false,
+    },
   ],
 };
 
@@ -520,6 +529,7 @@ it.live("cuts a long latest reply short in plain words, without its markdown", (
             latest: `**${gardens}**`,
             working: false,
             unread: false,
+            asking: false,
           },
         ],
       })
@@ -550,7 +560,11 @@ it.live("starts a thread with the message it's on and how many replies follow", 
 it.live("marks a thread's line while it has answers not yet read, unless it's the one open", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
-    const unread = (thread: (typeof kyoto.threads)[number]) => ({ ...thread, unread: true });
+    const unread = (thread: (typeof kyoto.threads)[number]) => ({
+      ...thread,
+      unread: true,
+      asking: false,
+    });
 
     scene
       .expectMount(PastedFiles())
@@ -561,6 +575,36 @@ it.live("marks a thread's line while it has answers not yet read, unless it's th
       .expect(
         HtmlLocator.role("button", { name: "2 replies. Latest: Booked two nights: Shiraume" }),
       )
+      .toHaveAttribute("class", "thread-line current");
+  }),
+);
+
+it.live("marks a thread's line while a card in it waits for the owner, unless it's open", () =>
+  Effect.gen(function* () {
+    const asking = (thread: (typeof kyoto.threads)[number]) => ({
+      ...thread,
+      asking: thread.id === 3,
+    });
+    const waiting = HtmlLocator.role("button", { name: "1 reply. Waiting for you" });
+
+    const closed = yield* HtmlScene.make(ThreadView, props);
+    closed
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(waiting)
+      .toHaveAttribute("class", "thread-line unread")
+      .expect(waiting)
+      .toHaveAttribute("title", "Lumkin is waiting for your answer in this thread")
+      .expect(Locator.text("Waiting for you"))
+      .toHaveCount(1);
+
+    const open = yield* HtmlScene.make(ThreadView, { ...props, open: 3 });
+    open
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(waiting)
       .toHaveAttribute("class", "thread-line current");
   }),
 );

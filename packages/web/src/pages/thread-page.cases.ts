@@ -98,6 +98,7 @@ const threads = [
     latest: "Then early mornings, before the crowds",
     working: false,
     unread: true,
+    asking: false,
   },
   {
     id: 2,
@@ -106,6 +107,7 @@ const threads = [
     latest: "Booked ANA 15 on the 12th, seat 12A.",
     working: false,
     unread: false,
+    asking: false,
   },
   {
     id: 3,
@@ -114,6 +116,7 @@ const threads = [
     latest: "somewhere quiet, by the canal if possible",
     working: true,
     unread: false,
+    asking: false,
   },
 ];
 

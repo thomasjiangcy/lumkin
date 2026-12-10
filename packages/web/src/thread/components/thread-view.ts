@@ -547,34 +547,47 @@ const ReplyIcon = (h: H) =>
 
 const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
 
-/** Under a message with a thread: how many replies, and the latest's start, or that Lumkin is replying. */
-const ThreadLine = (h: H, thread: ThreadOn, current: boolean) =>
-  (thread.replies > 0 || thread.working) &&
-  h.button
-    .key(`thread-${thread.id}`)
-    .class("thread-line", current && "current", thread.unread && !current && "unread")
-    .attrs({
-      type: "button",
-      title: thread.working ? "Lumkin is replying in this thread" : "Open the thread",
-      // Read as one, since the parts sit apart with nothing between them.
-      "aria-label": [
-        thread.unread && !current && "New replies",
-        thread.replies > 0 && countWords(thread.replies),
-        thread.working
-          ? "Lumkin is replying"
-          : thread.latest !== null && `Latest: ${plainOf(thread.latest)}`,
-      ]
-        .filter((part) => part !== false)
-        .join(". "),
-    })
-    .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
-    .children(
-      thread.unread && !current ? h.span.class("dot") : ReplyIcon(h),
-      thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
-      thread.working
-        ? h.span.class("preview").children("Replying…")
-        : thread.latest !== null && h.span.class("preview").children(plainOf(thread.latest)),
-    );
+/**
+ * Under a message with a thread: how many replies, and the latest's start, that Lumkin is replying,
+ * or that a card in it waits for the owner.
+ */
+const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
+  const marked = !current && (thread.unread || thread.asking);
+  const doing = thread.asking ? "Waiting for you" : thread.working && "Lumkin is replying";
+
+  return (
+    (thread.replies > 0 || thread.working) &&
+    h.button
+      .key(`thread-${thread.id}`)
+      .class("thread-line", current && "current", marked && "unread")
+      .attrs({
+        type: "button",
+        title: thread.asking
+          ? "Lumkin is waiting for your answer in this thread"
+          : thread.working
+            ? "Lumkin is replying in this thread"
+            : "Open the thread",
+        // Read as one, since the parts sit apart with nothing between them.
+        "aria-label": [
+          thread.unread && !current && "New replies",
+          thread.replies > 0 && countWords(thread.replies),
+          doing !== false ? doing : thread.latest !== null && `Latest: ${plainOf(thread.latest)}`,
+        ]
+          .filter((part) => part !== false)
+          .join(". "),
+      })
+      .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
+      .children(
+        marked ? h.span.class("dot") : ReplyIcon(h),
+        thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
+        thread.asking
+          ? h.span.class("preview").children("Waiting for you")
+          : thread.working
+            ? h.span.class("preview").children("Replying…")
+            : thread.latest !== null && h.span.class("preview").children(plainOf(thread.latest)),
+      )
+  );
+};
 
 type ThreadLineNode = ReturnType<typeof ThreadLine>;
 
