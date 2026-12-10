@@ -445,15 +445,24 @@ const kyoto = {
     },
   ],
   threads: [
-    { id: 2, parentEventId: 1, replies: 2, latest: "Booked.", working: false, unread: false },
+    {
+      id: 2,
+      parentEventId: 1,
+      replies: 2,
+      latest: "Booked **two nights**:\n\n- Shiraume",
+      working: false,
+      unread: false,
+    },
     { id: 3, parentEventId: 2, replies: 1, latest: "Gardens.", working: true, unread: false },
   ],
 };
 
-it.live("says under a message what its thread has, and opens it", () =>
+it.live("says under a message what its thread has, in plain words, and opens it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
-    const booked = HtmlLocator.role("button", { name: "2 replies. Latest: Booked." });
+    const booked = HtmlLocator.role("button", {
+      name: "2 replies. Latest: Booked two nights: Shiraume",
+    });
 
     scene
       .expectMount(PastedFiles())
@@ -461,6 +470,8 @@ it.live("says under a message what its thread has, and opens it", () =>
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(booked)
       .toHaveAttribute("class", "thread-line current")
+      .expect(Locator.text("Booked two nights: Shiraume"))
+      .toHaveCount(1)
       // While Lumkin works in it, that's what its line says.
       .expect(HtmlLocator.role("button", { name: "1 reply. Lumkin is replying" }))
       .toHaveCount(1)
@@ -498,7 +509,9 @@ it.live("marks a thread's line while it has answers not yet read, unless it's th
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("button", { name: "New replies. 1 reply. Lumkin is replying" }))
       .toHaveAttribute("class", "thread-line unread")
-      .expect(HtmlLocator.role("button", { name: "2 replies. Latest: Booked." }))
+      .expect(
+        HtmlLocator.role("button", { name: "2 replies. Latest: Booked two nights: Shiraume" }),
+      )
       .toHaveAttribute("class", "thread-line current");
   }),
 );

@@ -174,7 +174,7 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
 
     expect(yield* read("main")).toMatchObject({
       threads: [
-        { id: 4, parentEventId: 1, replies: 1, latest: "Where to stay?", working: true },
+        { id: 4, parentEventId: 1, replies: 1, latest: "Where   to\nstay?", working: true },
         { id: 3, parentEventId: 3, replies: 3, latest: "Cancel it.", working: false },
       ],
     });

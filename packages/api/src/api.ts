@@ -96,7 +96,7 @@ export const ThreadOn = Schema.Struct({
   parentEventId: Schema.Int,
   // The owner's messages, waiting ones too, and Lumkin's answers: the replies that end turns.
   replies: Schema.Int,
-  // The latest of them, cut short, as text or else the names of its files. Nothing, with none.
+  // The latest of them, cut short, as written or else the names of its files. Nothing, with none.
   latest: Schema.NullOr(Schema.String),
   // A message waits, a turn runs, or the thread waits for main's turn to finish.
   working: Schema.Boolean,
