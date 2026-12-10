@@ -329,7 +329,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       const events = yield* finishedTurn;
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: connectedResult("ana@example.com") }],
+        content: [{ type: "text", text: connectedResult("google", "ana@example.com") }],
         isError: false,
       });
       expect((yield* read).asks).toEqual([]);

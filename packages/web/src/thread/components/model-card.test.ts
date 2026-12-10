@@ -7,6 +7,7 @@ import {
   CardLeaves,
   CheckClaude,
   ConnectKey,
+  DeclineModelAsks,
   FinishSignIn,
   ModelCardEvents,
   ModelCardMessage,
@@ -20,6 +21,8 @@ import { ClaudeSignIn } from "./claude-plan.ts";
 
 const providers = { start: "providers" as const, welcome: null };
 const claude = { start: "claude" as const, welcome: null };
+const asked = { ...providers, asking: { thread: 3, toolCallIds: ["call-model"] } };
+const notNow = HtmlLocator.role("button", { name: "Not now" });
 
 const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
 const pickAnthropic = HtmlLocator.role("button", { name: "Anthropic Claude plan or API key" });
@@ -432,5 +435,48 @@ it.live("connects an Anthropic API key, from under the Claude plan", () =>
       .expect(back)
       .toBeAbsent()
       .expectMount(CardLeaves({ going: false }));
+  }),
+);
+
+it.live("goes on without a model when asked for one and the owner says not now", () =>
+  Effect.gen(function* () {
+    const unasked = yield* HtmlScene.make(ModelCardNoDeps, providers);
+
+    unasked.expect(notNow).toBeAbsent();
+
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, asked);
+
+    scene
+      .click(notNow)
+      .expectExact(DeclineModelAsks.make({ thread: 3, toolCallIds: ["call-model"] }))
+      .expect(HtmlLocator.role("button", { name: "Skipping…" }))
+      .toBeDisabled()
+      .resolve(DeclineModelAsks, ModelCardMessage.FailedDeclineAsks())
+      .expect(alert)
+      .toHaveText("That didn't go through. Check your connection, and try again.")
+      .click(notNow)
+      .expectExact(DeclineModelAsks.make({ thread: 3, toolCallIds: ["call-model"] }))
+      .expect(alert)
+      .toBeAbsent()
+      .resolve(DeclineModelAsks, ModelCardMessage.SucceededDeclineAsks());
+  }),
+);
+
+it.live("says it's connected when asked for a model, until the thread hears", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, asked);
+
+    scene
+      .click(pickOpenAi)
+      .click(signIn)
+      .expectExact(StartSignIn.make())
+      .resolve(StartSignIn, ModelCardMessage.GotSignInLink({ url: link(1) }))
+      .type(pasted, address)
+      .click(finish)
+      .expectExact(FinishSignIn.make({ address }))
+      .resolve(FinishSignIn, ModelCardMessage.SignedIn())
+      .emitted(ModelCardEvents.Connected())
+      .expect(connected)
+      .toHaveCount(1);
   }),
 );

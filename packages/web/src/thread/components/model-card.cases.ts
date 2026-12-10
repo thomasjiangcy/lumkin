@@ -6,6 +6,7 @@ type Model = typeof ModelCardNoDeps.model.Type;
 
 const props = { start: "providers" as const, welcome: null };
 const welcomed = { start: "providers" as const, welcome: "connected" as const };
+const asked = { ...props, asking: { thread: "main" as const, toolCallIds: ["call-model"] } };
 
 const model = (changes: Partial<Model>): Model => ({
   provider: null,
@@ -13,6 +14,8 @@ const model = (changes: Partial<Model>): Model => ({
   claude: null,
   keying: null,
   flag: null,
+  connected: false,
+  declining: false,
   ...changes,
 });
 
@@ -42,6 +45,9 @@ const anthropic = (claude: Model["claude"]) => ({
 // empty thread is the page's needs-model case.
 export const ModelCardCases = Case.make(ModelCardNoDeps, {
   providers: { props, model: model({}) },
+  // Asked for by a call in the thread, which goes on without one on Not now.
+  asked: { props: asked, model: model({}) },
+  "asked-declining": { props: asked, model: model({ declining: true }) },
   // Picked a provider: OpenAI's plan, or its key under it. Anthropic's key, straight away.
   openai: { props, model: model({ provider: "openai" }) },
   "anthropic-key": { props, model: model({ provider: "anthropic", keying: keying({}) }) },

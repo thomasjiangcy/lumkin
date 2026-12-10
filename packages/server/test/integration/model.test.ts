@@ -116,7 +116,7 @@ it.live("asks the model connected, at the address given, which may need no key",
     expect(Option.isNone(yield* current)).toBe(true);
 
     yield* connect({ url: `${url}/v1/` });
-    const connected = Option.getOrThrow(yield* current);
+    const connected = Option.getOrThrow(yield* current).layer;
     const [reply, model] = yield* Effect.all([
       LanguageModel.generateText({ prompt: "Hello." }),
       Effect.map(Model, ({ provider, model, contextWindow }) => ({
@@ -145,7 +145,7 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
     const { current } = yield* Models;
 
     yield* connect({ url: `${url}/`, key: Redacted.make("sk-ant-test") });
-    const connected = Option.getOrThrow(yield* current);
+    const connected = Option.getOrThrow(yield* current).layer;
     const [reply, model] = yield* Effect.all([
       LanguageModel.generateText({ prompt: "Hello." }),
       Effect.map(Model, ({ provider, model, contextWindow }) => ({

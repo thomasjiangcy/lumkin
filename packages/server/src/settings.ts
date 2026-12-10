@@ -1,12 +1,14 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Settings } from "@lumkin/api";
+import { ModelProvider, providerWords, Settings } from "@lumkin/api";
+import { connectedProviders, type ModelConnections } from "#model/providers.ts";
 import { Updates } from "#updates.ts";
 
 /** What the settings in each namespace are about, as the model is told. */
 export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
+  model: "The model you think with.",
 };
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
@@ -21,6 +23,10 @@ export const settingsAbout: {
         readonly takes: string;
         readonly description: string;
         readonly default: (typeof Settings.Type)[K];
+        /** Refuses a value that fits but can't be used now. */
+        readonly check?: (
+          value: (typeof Settings.Type)[keyof typeof Settings.Type],
+        ) => Effect.Effect<void, CantChange, ModelConnections>;
       }
     : never;
 } = {
@@ -29,6 +35,23 @@ export const settingsAbout: {
     description:
       "Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.",
     default: false,
+  },
+  "model.provider": {
+    takes:
+      "claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it",
+    description:
+      "Which of the owner's connected providers you think with. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
+    default: "",
+    check: (provider) =>
+      Effect.gen(function* () {
+        const connected = yield* Effect.orDie(connectedProviders);
+
+        if (Schema.is(ModelProvider)(provider) && !connected.includes(provider)) {
+          return yield* new CantChange({
+            why: `The owner hasn't connected their ${providerWords[provider]}, so ask them to with the connect tool. Connected: ${connected.join(", ") || "none"}.`,
+          });
+        }
+      }),
   },
 };
 
@@ -80,6 +103,7 @@ export const changeSetting = Effect.fn("settings.change")(function* (key: string
       why: `${key} takes ${settingsAbout[setting].takes}, not ${JSON.stringify(value)}.`,
     });
   }
+  yield* settingsAbout[setting].check?.(given) ?? Effect.void;
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 

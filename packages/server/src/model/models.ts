@@ -1,12 +1,15 @@
 import { Context, Effect, Layer, Option } from "effect";
 import type { LanguageModel } from "effect/ai";
+import type { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { ClaudeConversations, claudePlan, type CurrentThread } from "#claude-code/model.ts";
+import { readSettings } from "#settings.ts";
 import { anthropic, chatGpt, defaultModel, type Model, openAi } from "./model.ts";
+import { connectedProviders, type Provider } from "./providers.ts";
 
 const make = (chatGptUrl: string) =>
   Effect.gen(function* () {
@@ -19,45 +22,61 @@ const make = (chatGptUrl: string) =>
       Layer.provide(Layer.succeed(ChatGpt, plan)),
     );
 
+    const services = yield* Effect.context<
+      ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan | SqlClient.SqlClient
+    >();
+
+    const asked = (provider: Provider) =>
+      Effect.gen(function* () {
+        switch (provider) {
+          case "openai_api": {
+            const connection = Option.getOrThrow(yield* api.connection);
+            return {
+              name: connection.model,
+              layer: openAi({
+                model: connection.model,
+                contextWindow: connection.contextWindow,
+                apiKey: connection.key,
+                apiUrl: connection.url,
+              }),
+            };
+          }
+          case "anthropic_api": {
+            const connection = Option.getOrThrow(yield* anthropicApi.connection);
+            return {
+              name: connection.model,
+              layer: anthropic({
+                model: connection.model,
+                contextWindow: connection.contextWindow,
+                apiKey: connection.key,
+                apiUrl: connection.url,
+              }),
+            };
+          }
+          case "claude_plan": {
+            const connection = Option.getOrThrow(yield* claude.connection);
+            return {
+              name: connection.model,
+              layer: claudePlan(connection).pipe(
+                Layer.provide(Layer.succeed(ClaudeConversations, conversations)),
+              ),
+            };
+          }
+          case "chatgpt_plan":
+            return { name: defaultModel, layer: onPlan };
+        }
+      });
+
     const current = Effect.gen(function* () {
-      const connection = yield* api.connection;
+      const provider = yield* currentProvider;
 
-      if (Option.isSome(connection)) {
-        return Option.some(
-          openAi({
-            model: connection.value.model,
-            contextWindow: connection.value.contextWindow,
-            apiKey: connection.value.key,
-            apiUrl: connection.value.url,
-          }),
-        );
+      if (provider === undefined) {
+        return Option.none();
       }
 
-      const anthropicConnection = yield* anthropicApi.connection;
-
-      if (Option.isSome(anthropicConnection)) {
-        return Option.some(
-          anthropic({
-            model: anthropicConnection.value.model,
-            contextWindow: anthropicConnection.value.contextWindow,
-            apiKey: anthropicConnection.value.key,
-            apiUrl: anthropicConnection.value.url,
-          }),
-        );
-      }
-
-      const claudeConnection = yield* claude.connection;
-
-      if (Option.isSome(claudeConnection)) {
-        return Option.some(
-          claudePlan(claudeConnection.value).pipe(
-            Layer.provide(Layer.succeed(ClaudeConversations, conversations)),
-          ),
-        );
-      }
-
-      return (yield* plan.signedIn) ? Option.some(onPlan) : Option.none();
+      return Option.some({ provider, ...(yield* asked(provider)) });
     }).pipe(
+      Effect.provide(services),
       // Lumkin's own fault if it can't tell.
       Effect.orDie,
     );
@@ -66,19 +85,23 @@ const make = (chatGptUrl: string) =>
   });
 
 /**
- * Whichever model is connected now: OpenAI's API, Anthropic's, the owner's ChatGPT plan, once
- * signed in, or their Claude plan. Connecting one forgets the others, so the one connected last is
- * used.
+ * The model Lumkin thinks with: through the provider `model.provider` names, or, when it names
+ * none that's connected, the first connected of OpenAI's API, Anthropic's, the owner's Claude plan
+ * and their ChatGPT plan.
  */
 export class Models extends Context.Service<
   Models,
   {
     /**
-     * The model to ask, or none until one is connected. Chosen again each time, so a step uses
-     * what was connected before it started.
+     * The model to ask, its name and whose it is, or none until one is connected. Chosen again
+     * each time, so a step uses what was connected and set before it started.
      */
     readonly current: Effect.Effect<
-      Option.Option<Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>>
+      Option.Option<{
+        readonly provider: Provider;
+        readonly name: string;
+        readonly layer: Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
+      }>
     >;
   }
 >()("lumkin/Models") {
@@ -89,6 +112,17 @@ export class Models extends Context.Service<
   /** OpenAI's and Anthropic's APIs, and the ChatGPT plan at OpenAI itself. */
   static readonly layer = Models.layerAt();
 }
+
+/**
+ * The provider Lumkin thinks with: the one `model.provider` names, if connected, else the first
+ * connected. None until one is.
+ */
+export const currentProvider = Effect.gen(function* () {
+  const connected: ReadonlyArray<Provider> = yield* connectedProviders;
+  const { "model.provider": chosen } = yield* readSettings();
+
+  return chosen !== "" && connected.includes(chosen) ? chosen : connected[0];
+});
 
 /** Whether a model can be asked yet. Until then, messages wait. */
 export const connected = Effect.flatMap(Models, ({ current }) =>

@@ -40,6 +40,7 @@ import { Check } from "#components/icons.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard } from "./model-card.ts";
+import { SwitchAsk } from "./switch-ask.ts";
 import { providerNames } from "#domain/providers.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
@@ -1465,30 +1466,53 @@ export const ThreadView = Html.component({
                     item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
                     item.kind === "ask" && at !== null
                       ? aside(item.key).children(
-                          item.capability === "google"
-                            ? GoogleAsk(h, {
+                          item.capability === "model" && item.switching !== null
+                            ? SwitchAsk(h, {
                                 key: item.key,
                                 props: {
                                   id: item.key,
                                   thread: at,
                                   toolCallIds: item.toolCallIds,
-                                  clientSaved: item.clientSaved,
-                                  adding: item.adding,
-                                  account: item.account,
-                                  returnAddress: `${location.origin}/connections/google/finish`,
+                                  provider: item.switching,
                                 },
                               })
-                            : SearchAsk(h, {
-                                key: item.key,
-                                props: { id: item.key, thread: at, toolCallIds: item.toolCallIds },
-                                onEmit: {
-                                  Connected: () =>
-                                    ThreadViewMessage.ConnectedSearch({
-                                      key: item.key,
-                                      toolCallId: item.toolCallIds[0] ?? "",
-                                    }),
-                                },
-                              }),
+                            : item.capability === "model"
+                              ? ModelCard(h, {
+                                  key: item.key,
+                                  props: {
+                                    start: "providers",
+                                    welcome: null,
+                                    asking: { thread: at, toolCallIds: item.toolCallIds },
+                                  },
+                                })
+                              : item.capability === "google"
+                                ? GoogleAsk(h, {
+                                    key: item.key,
+                                    props: {
+                                      id: item.key,
+                                      thread: at,
+                                      toolCallIds: item.toolCallIds,
+                                      clientSaved: item.clientSaved,
+                                      adding: item.adding,
+                                      account: item.account,
+                                      returnAddress: `${location.origin}/connections/google/finish`,
+                                    },
+                                  })
+                                : SearchAsk(h, {
+                                    key: item.key,
+                                    props: {
+                                      id: item.key,
+                                      thread: at,
+                                      toolCallIds: item.toolCallIds,
+                                    },
+                                    onEmit: {
+                                      Connected: () =>
+                                        ThreadViewMessage.ConnectedSearch({
+                                          key: item.key,
+                                          toolCallId: item.toolCallIds[0] ?? "",
+                                        }),
+                                    },
+                                  }),
                         )
                       : drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),

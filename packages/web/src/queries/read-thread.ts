@@ -49,7 +49,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             asks: [],
             threads: [],
             connections: { model: { connected: true }, search: { connected: false } },
-            settings: { "ui.show_steps": false },
+            settings: { "ui.show_steps": false, "model.provider": "" },
             connected: false,
           };
           let read = false;

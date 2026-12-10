@@ -7,7 +7,8 @@ import { ClaudeStatus, LumkinApi } from "@lumkin/api";
 import { Arrow, External } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
-import { AskFlag, AskHead, Connected } from "./ask.ts";
+import { AskFlag, AskHead, Connected, declineAll } from "./ask.ts";
+import { ThreadId } from "#queries/read-thread.ts";
 import {
   checking,
   type Claude,
@@ -46,6 +47,9 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   RequestedUseClaude: {},
   UsedClaude: {},
   FailedUseClaude: {},
+  RequestedDecline: {},
+  SucceededDeclineAsks: {},
+  FailedDeclineAsks: {},
   Left: {},
 });
 
@@ -73,6 +77,29 @@ const Keying = Schema.Struct({
 
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
+
+/** Goes on without a model, for the calls that asked for one. One answered already counts. */
+export class DeclineModelAsks extends Command.Service<DeclineModelAsks>()(
+  "thread/DeclineModelAsks",
+  {
+    args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+    success: ModelCardMessage,
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      declineAll,
+      (decline) =>
+        ({ thread, toolCallIds }) =>
+          decline(thread, toolCallIds).pipe(
+            Effect.match({
+              onSuccess: () => ModelCardMessage.SucceededDeclineAsks(),
+              onFailure: () => ModelCardMessage.FailedDeclineAsks(),
+            }),
+          ),
+    ),
+  );
+}
 
 /** Asks the server where the owner signs in to ChatGPT. Each link works once. */
 export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSignIn", {
@@ -330,6 +357,8 @@ const ModelAsk = (
   claude: Claude | null,
   flag: string | null,
   done: boolean,
+  // When a call asked for it: whether Not now is going through.
+  declining: boolean | null,
 ) => {
   const title = "model-ask-title";
 
@@ -345,11 +374,27 @@ const ModelAsk = (
           .class("step")
           .children(
             h.p.class("ask-title").attr("id", title).children("Which provider should Lumkin use?"),
+            declining !== null &&
+              h.p
+                .class("ask-facts")
+                .children(
+                  "Lumkin switches to it once it's connected. Its first reply reads this thread without the cache, which uses more of your plan or costs more.",
+                ),
             h.div
               .class("providers")
               .children(
                 ProviderChoice(h, "openai", "ChatGPT plan or API key"),
                 ProviderChoice(h, "anthropic", "Claude plan or API key"),
+              ),
+            AskFlag(h, flag),
+            declining !== null &&
+              h.div.class("ask-actions").children(
+                h.button
+                  .class("button", "quiet")
+                  .attr("type", "button")
+                  .disabled(declining)
+                  .on("click", ModelCardMessage.RequestedDecline())
+                  .children(declining ? "Skipping…" : "Not now"),
               ),
           ),
       );
@@ -544,6 +589,10 @@ export const ModelCardNoDeps = Html.component({
     start: Schema.Literals(["providers", "claude"]),
     // How far the page is in welcoming the owner, once the model is connected.
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
+    // The calls that asked for a model, in the thread they're in, when it's an ask.
+    asking: Schema.optionalKey(
+      Schema.Struct({ thread: ThreadId, toolCallIds: Schema.Array(Schema.String) }),
+    ),
   }),
   model: Schema.Struct({
     // The provider picked, once the owner has picked one.
@@ -556,6 +605,9 @@ export const ModelCardNoDeps = Html.component({
     keying: Schema.NullOr(Keying),
     // What went wrong with the last thing tried, said in the card.
     flag: Schema.NullOr(Schema.String),
+    // Once connected: an ask says so until the thread hears.
+    connected: Schema.Boolean,
+    declining: Schema.Boolean,
   }),
   message: ModelCardMessage,
   events: ModelCardEvents,
@@ -568,8 +620,18 @@ export const ModelCardNoDeps = Html.component({
           claude: checking,
           keying: null,
           flag: null,
+          connected: false,
+          declining: false,
         }).run(CheckClaude.make())
-      : $.set({ provider: null, signingIn: null, claude: null, keying: null, flag: null }),
+      : $.set({
+          provider: null,
+          signingIn: null,
+          claude: null,
+          keying: null,
+          flag: null,
+          connected: false,
+          declining: false,
+        }),
   update: {
     PickedProvider: ($, { provider }) =>
       provider === "anthropic"
@@ -606,7 +668,7 @@ export const ModelCardNoDeps = Html.component({
           );
     },
     // The card stays, to say so, until the page has welcomed the owner.
-    SignedIn: ($) => $.emit(ModelCardEvents.Connected()),
+    SignedIn: ($) => $.evolve({ connected: true }).emit(ModelCardEvents.Connected()),
     // Each link works once, so a new one is needed.
     FailedSignIn: ($) =>
       $.evolve({
@@ -627,7 +689,7 @@ export const ModelCardNoDeps = Html.component({
             ConnectKey.make({ provider, key: keying.key }),
           );
     },
-    ConnectedKey: ($) => $.emit(ModelCardEvents.Connected()),
+    ConnectedKey: ($) => $.evolve({ connected: true }).emit(ModelCardEvents.Connected()),
     FailedKey: ($) =>
       $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
     RequestedCancelKey: ($) => $.evolve({ keying: null }),
@@ -669,17 +731,40 @@ export const ModelCardNoDeps = Html.component({
         claude: (claude) => claude && { ...claude, state: "connecting" },
         flag: null,
       }).run(UseClaude.make()),
-    UsedClaude: ($) => $.emit(ModelCardEvents.Connected()),
+    UsedClaude: ($) => $.evolve({ connected: true }).emit(ModelCardEvents.Connected()),
     FailedUseClaude: ($) =>
       $.evolve({
         claude: (claude) => claude && { ...claude, state: "signed-in" },
         flag: "That didn't connect. Check your connection, and try again.",
       }),
+    RequestedDecline: ($) => {
+      const asking = $.props.asking;
+
+      return asking === undefined || $.model.declining
+        ? $.model
+        : $.evolve({ declining: true, flag: null }).run(DeclineModelAsks.make(asking));
+    },
+    // The thread stops asking once it hears, and the card goes.
+    SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
+    FailedDeclineAsks: ($) =>
+      $.evolve({
+        declining: false,
+        flag: "That didn't go through. Check your connection, and try again.",
+      }),
     Left: ($) => $.emit(ModelCardEvents.Left()),
   },
-  view: (h, { provider, signingIn, claude, keying, flag }) => {
+  view: (h, { provider, signingIn, claude, keying, flag, connected, declining }) => {
     const welcome = h.props.welcome;
-    const card = ModelAsk(h, provider, signingIn, keying, claude, flag, welcome !== null);
+    const card = ModelAsk(
+      h,
+      provider,
+      signingIn,
+      keying,
+      claude,
+      flag,
+      welcome !== null || connected,
+      h.props.asking === undefined ? null : declining,
+    );
 
     return welcome === null
       ? card
@@ -697,5 +782,6 @@ export const ModelCard = ModelCardNoDeps.pipe(
     CheckClaude.layer,
     RetryClaudeDownload.layer,
     UseClaude.layer,
+    DeclineModelAsks.layer,
   ]),
 );
