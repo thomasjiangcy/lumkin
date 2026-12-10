@@ -117,6 +117,7 @@ it.live("answers a message sent through the API", () =>
         "codemode",
         "connect",
         "reply_in_thread",
+        "change_setting",
       ],
     });
   }).pipe(Effect.scoped),
@@ -210,6 +211,7 @@ it.live("runs commands in the environment, when there is one", () =>
         "codemode",
         "connect",
         "reply_in_thread",
+        "change_setting",
         "read_file",
         "write_file",
         "edit_file",
@@ -334,7 +336,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 1,800, so nothing starts in the
+        // With the tools, the first leaves the prompt under 80% of 1,950, so nothing starts in the
         // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -352,7 +354,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1800)));
+      }).pipe(Effect.provide(Lumkin(url, none, 1950)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

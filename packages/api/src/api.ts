@@ -242,6 +242,8 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Schema.Int }),
   // Something Lumkin uses has been connected, or no longer is.
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
+  // One of the owner's settings changed.
+  Schema.Struct({ type: Schema.Literal("settings-changed") }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")
@@ -437,6 +439,17 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
   // On the endpoints added before it.
   .middleware(SignedIn);
 
+/** The owner's settings, each as set or at its default. */
+export const Settings = Schema.Struct({
+  // Whether the page shows the steps Lumkin took for each answer, or only what it's doing while it
+  // works.
+  showSteps: Schema.Boolean,
+});
+
+const SettingsGroup = HttpApiGroup.make("settings")
+  .add(HttpApiEndpoint.get("read", "/settings", { success: Settings }))
+  .middleware(SignedIn);
+
 export const LumkinApi = HttpApi.make("lumkin")
   .add(SystemGroup)
   .add(SetupGroup)
@@ -444,4 +457,5 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(ThreadsGroup)
   .add(UpdatesGroup)
   .add(FilesGroup)
-  .add(ConnectionsGroup);
+  .add(ConnectionsGroup)
+  .add(SettingsGroup);

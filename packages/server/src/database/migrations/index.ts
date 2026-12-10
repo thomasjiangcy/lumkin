@@ -16,6 +16,7 @@ import { connectedAsks } from "./0014-connected-asks.ts";
 import { threadParent } from "./0015-thread-parent.ts";
 import { threadRead } from "./0016-thread-read.ts";
 import { handedOff } from "./0017-handed-off.ts";
+import { settings } from "./0018-settings.ts";
 
 /**
  * Applied in this order. Only add to the end. Databases record each migration's `name`, so a name
@@ -39,4 +40,5 @@ export const migrations: ReadonlyArray<Migration> = [
   threadParent,
   threadRead,
   handedOff,
+  settings,
 ];

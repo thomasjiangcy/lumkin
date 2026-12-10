@@ -298,6 +298,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "codemode",
       "connect",
       "reply_in_thread",
+      "change_setting",
     ]);
 
     const tools = toolsFor(search, mcp, Option.some(yield* Environment), threads);
@@ -312,6 +313,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "codemode",
       "connect",
       "reply_in_thread",
+      "change_setting",
       "read_file",
       "write_file",
       "edit_file",
