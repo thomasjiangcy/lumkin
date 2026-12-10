@@ -193,6 +193,18 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return scriptWords(arg("code"));
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
+    case "change_setting":
+      return {
+        doing: "Changing a setting",
+        did: "Changed a setting",
+        tally: counted("changed a setting", (n) => `changed ${n} settings`),
+      };
+    case "reply_in_thread":
+      return {
+        doing: "Answering in a thread",
+        did: "Answered in a thread",
+        tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
+      };
     case "read_output":
       return { doing: "Reading the output", did: "Read the output" };
     case "grep_output":

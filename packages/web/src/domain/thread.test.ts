@@ -100,6 +100,17 @@ describe("project", () => {
     });
   });
 
+  it("says in plain words what changing a setting or answering in a thread did", () => {
+    expect(toolWords("change_setting", { key: "ui.show_steps", value: true })).toEqual({
+      doing: "Changing a setting",
+      did: "Changed a setting",
+      tally: { one: "changed a setting", many: expect.any(Function) },
+    });
+    expect(toolWords("change_setting", {}).tally?.many(2)).toBe("changed 2 settings");
+    expect(toolWords("reply_in_thread", {}).did).toBe("Answered in a thread");
+    expect(toolWords("reply_in_thread", {}).tally?.many(3)).toBe("answered in 3 threads");
+  });
+
   it("says which services a script used, and which account was connected", () => {
     expect(
       toolWords("codemode", { code: 'return await gmail.search_threads({ query: "x" })' }),
