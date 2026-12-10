@@ -594,3 +594,56 @@ it.live(
       }),
     ),
 );
+
+it.live("tells a call that asked to switch models when the owner connects another instead", () =>
+  withIssuer((issuer, planUrl) =>
+    Effect.gen(function* () {
+      const openAi = yield* startEmulator([
+        { id: "check", match: { textContains: "Say ok." }, reply: [{ type: "text", text: "Ok." }] },
+        {
+          id: "rename",
+          match: { hasToolResult: false },
+          reply: [
+            {
+              type: "tool_call",
+              name: "change_setting",
+              arguments: { key: "model.name", value: "gpt-5.4-mini" },
+            },
+          ],
+        },
+      ]);
+      const asks = HttpClient.get("/threads/main/events").pipe(
+        Effect.flatMap(
+          HttpIncomingMessage.schemaBodyJson(
+            Schema.Struct({ asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String })) }),
+          ),
+        ),
+        Effect.map(({ asks }) => asks),
+      );
+
+      yield* HttpClientRequest.post("/connections/openai").pipe(
+        HttpClientRequest.bodyJsonUnsafe({ url: `${openAi.url}/v1`, key: "sk-test" }),
+        HttpClient.execute,
+      );
+      yield* send;
+      yield* asks.pipe(
+        Effect.filterOrFail((asks) => asks.length > 0),
+        Effect.retry(Schedule.spaced(Duration.millis(20))),
+        Effect.timeout(Duration.seconds(5)),
+        TestClock.withLive,
+      );
+
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* finishedTurns(1);
+
+      const told = JSON.stringify((yield* calls(planUrl))[0]);
+      expect(yield* asks).toEqual([]);
+      expect(yield* readSettings()).toMatchObject({
+        "model.provider": "chatgpt_plan",
+        "model.name": "",
+      });
+      expect(told).toContain(connectedResult("model", "ChatGPT plan"));
+      expect(told).not.toContain(switchedResult("model.name", "gpt-5.4-mini"));
+    }),
+  ),
+);
