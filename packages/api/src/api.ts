@@ -439,11 +439,14 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
   // On the endpoints added before it.
   .middleware(SignedIn);
 
-/** The owner's settings, each as set or at its default. */
+/**
+ * The owner's settings, each as set or at its default. Each key is its namespace, then the setting,
+ * in snake_case.
+ */
 export const Settings = Schema.Struct({
   // Whether the page shows the steps Lumkin took for each answer, or only what it's doing while it
   // works.
-  showSteps: Schema.Boolean,
+  "ui.show_steps": Schema.Boolean,
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

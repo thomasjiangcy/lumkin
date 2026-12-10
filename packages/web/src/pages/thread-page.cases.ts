@@ -131,7 +131,7 @@ const layer = (url: string) =>
         asks: [],
         threads: thread === "main" ? threads : [],
         connections: { model: { connected: true }, search: { connected: false } },
-        settings: { showSteps: true },
+        settings: { "ui.show_steps": true },
         connected: true,
       }),
     ),

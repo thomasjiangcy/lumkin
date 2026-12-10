@@ -368,7 +368,7 @@ it.live(
   "summarises while the owner waits when a message takes the thread past 95%, and goes on from the summary",
   () =>
     Effect.gen(function* () {
-      const first = `Trip plans: ${"Kyoto in spring. ".repeat(20)}`;
+      const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
       const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
       const { url } = yield* startEmulator([
         {
@@ -687,7 +687,7 @@ it.live("hands a message to a thread even when the owner writes again while it's
 
 it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>
   Effect.gen(function* () {
-    const first = `Trip plans: ${"Kyoto in spring. ".repeat(20)}`;
+    const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
     const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
     const { url } = yield* startEmulator([
       {
