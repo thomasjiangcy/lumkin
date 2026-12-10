@@ -539,7 +539,6 @@ it.live("gives a declined call's result to the conversation after it was idle an
 
     const done = yield* Effect.gen(function* () {
       const noted = yield* ask(first, 1, [note]);
-      // A message while its tool runs, so the conversation starts again at the call.
       const upToNoted = [
         ...first,
         asSent(noted),
@@ -547,7 +546,6 @@ it.live("gives a declined call's result to the conversation after it was idle an
         { role: "user", content: "Weather?" },
       ] as const;
       const searching = yield* ask(upToNoted, 1, [note]);
-      // The owner takes a while to answer, so the process waiting on the call is closed meanwhile.
       yield* TestClock.adjust(Duration.minutes(5));
       yield* TestClock.withLive(Effect.sleep(Duration.seconds(1)));
       return yield* ask([...upToNoted, asSent(searching), declined(searching)], 1, [note]);

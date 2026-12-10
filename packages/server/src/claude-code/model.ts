@@ -414,8 +414,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       yield* Effect.promise(() => conversation.query.return(undefined));
     });
 
-  // Kept until its process has exited, so that a reply meanwhile waits for it rather than resuming
-  // the conversation in a second process while the first still holds it.
   const close = (thread: number) =>
     Effect.uninterruptible(
       Effect.gen(function* () {
