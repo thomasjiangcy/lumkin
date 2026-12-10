@@ -304,7 +304,8 @@ export const project = (
           if (part.type === "text" && part.text.trim() !== "") {
             items.push({ kind: "said", key: `said-${event.id}-${index}`, text: part.text });
           }
-          if (part.type === "toolCall") {
+          // Its thread's line, under the message, says it.
+          if (part.type === "toolCall" && part.name !== "reply_in_thread") {
             tools.set(part.id, items.length);
             items.push({
               kind: "tool",

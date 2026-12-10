@@ -285,7 +285,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
   Effect.gen(function* () {
     const search = yield* Search;
     const mcp = yield* McpServers;
-    expect(toolsFor(search, mcp, Option.none()).map(({ name }) => name)).toEqual([
+    expect(toolsFor(search, mcp, Option.none(), Option.none()).map(({ name }) => name)).toEqual([
       "current_time",
       "read_output",
       "grep_output",
@@ -295,7 +295,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "connect",
     ]);
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment));
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment), Option.none());
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([

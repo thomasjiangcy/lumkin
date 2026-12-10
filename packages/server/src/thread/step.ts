@@ -3,6 +3,7 @@ import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { readFile } from "#tools/read-file.ts";
+import { replyInThread } from "#tools/reply-in-thread.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, runCalls } from "./calls.ts";
@@ -15,7 +16,11 @@ import { loadFiles } from "./attachments.ts";
 // A placeholder until there is more to say.
 export const instructions = `# About you
 
-You are Lumkin, a personal assistant for one person. Keep replies short and plain.`;
+You are Lumkin, a personal assistant for one person. Keep replies short and plain.
+
+# Messages
+
+Each of the owner's messages comes between <message id="…"> tags, which Lumkin adds so that you can name a message. Never write them yourself.`;
 
 /** What the model is told before the thread, with whatever is connected now. */
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
@@ -170,6 +175,23 @@ const nextWait = (failure: Failure, errors: number) => {
   return failure.after ?? Duration.seconds(2 * 4 ** (errors - 1));
 };
 
+/** A message of the reply was handed to a thread, which answers it there, so the turn is done. */
+const handedOff = (events: ReadonlyArray<Event>) => {
+  const reply = events.findLast((event) => event.type === "model-responded");
+  const calls = new Set(
+    reply?.type === "model-responded"
+      ? reply.data.content.flatMap((part) =>
+          part.type === "toolCall" && part.name === replyInThread.name ? [part.id] : [],
+        )
+      : [],
+  );
+
+  return events.some(
+    (event) =>
+      event.type === "tool-finished" && calls.has(event.data.toolCallId) && !event.data.isError,
+  );
+};
+
 // Every prompt, and every compaction, is built from what the model is told has happened.
 const history = (claim: Claim) => readHistory(claim.threadId);
 
@@ -187,7 +209,10 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
   if (waiting.length > 0) {
     // The turn waits for the owner's answer, with no worker on it.
-    return (yield* runCalls(claim, waiting, tools)) ? "waiting" : "continue";
+    if (yield* runCalls(claim, waiting, tools)) {
+      return "waiting";
+    }
+    return handedOff(yield* history(claim)) ? "done" : "continue";
   }
 
   const request: Request = {

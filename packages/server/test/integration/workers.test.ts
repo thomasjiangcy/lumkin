@@ -116,6 +116,7 @@ it.live("answers a message sent through the API", () =>
         "web_search",
         "codemode",
         "connect",
+        "reply_in_thread",
       ],
     });
   }).pipe(Effect.scoped),
@@ -157,7 +158,7 @@ it.live("copies a message's files into the workspace, where the model reads on i
       // The first page came with the message, and where the rest is.
       expect((yield* calls(url))[0].messages.at(-1).parts.at(-1).text).toMatch(
         new RegExp(
-          `^The file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]$`,
+          `^<message id="1">\nThe file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]\n</message>$`,
         ),
       );
       expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
@@ -208,6 +209,7 @@ it.live("runs commands in the environment, when there is one", () =>
         "web_search",
         "codemode",
         "connect",
+        "reply_in_thread",
         "read_file",
         "write_file",
         "edit_file",
@@ -332,7 +334,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 1,500, so nothing starts in the
+        // With the tools, the first leaves the prompt under 80% of 1,700, so nothing starts in the
         // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -350,7 +352,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1500)));
+      }).pipe(Effect.provide(Lumkin(url, none, 1700)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -525,6 +527,58 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
     expect(asked).not.toContain("weather");
     expect(asked).not.toContain("Dry and cold.");
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  "hands a message to a thread, which answers it from main up to there, and ends main's turn",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([
+        // Only main is offered the tool.
+        {
+          id: "hand-off",
+          match: { tool: "reply_in_thread", hasToolResult: false },
+          reply: [{ type: "tool_call", name: "reply_in_thread", arguments: { messageId: 1 } }],
+        },
+        { id: "answer", reply: [{ type: "text", text: "ANA 15 at 9:00." }] },
+      ]);
+
+      yield* Effect.gen(function* () {
+        yield* send("Find flights to Kyoto.");
+        const main = yield* finishedTurn;
+
+        // Main asks the model once, and answers nothing itself.
+        expect(types(main).filter((type) => type === "model-responded")).toHaveLength(1);
+        expect(main.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
+          isError: false,
+        });
+
+        const { threads } = yield* HttpClient.get("/threads/main/events").pipe(
+          Effect.flatMap((response) => response.json),
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(
+              Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.Int })) }),
+            ),
+          ),
+        );
+        const events = yield* finishedIn(threads[0]?.id ?? 0);
+
+        expect(types(events)).toEqual(["model-responded", "turn-finished"]);
+        expect(events[0]?.data).toMatchObject({
+          content: [{ type: "text", text: "ANA 15 at 9:00." }],
+        });
+      }).pipe(Effect.provide(Lumkin(url, none)));
+
+      const [handing, answering] = yield* calls(url);
+
+      expect(JSON.stringify(handing)).toContain("reply_in_thread");
+      // The thread has main up to the message, which is the last thing it's given.
+      expect(answering.tools).not.toContain("reply_in_thread");
+      expect(answering.messages.at(-1)).toMatchObject({
+        role: "user",
+        parts: [{ type: "text", text: '<message id="1">\nFind flights to Kyoto.\n</message>' }],
+      });
+    }).pipe(Effect.scoped),
 );
 
 it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>

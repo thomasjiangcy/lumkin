@@ -452,6 +452,26 @@ describe("threadLines", () => {
   });
 });
 
+describe("handing a message to a thread", () => {
+  it("shows nothing in main, where its thread's line says it", () => {
+    const asked = input(1, "Find flights to Kyoto.");
+    const handed = responded(
+      [
+        {
+          type: "toolCall",
+          id: "call-9",
+          name: "reply_in_thread",
+          arguments: { messageId: asked.id },
+        },
+      ],
+      "toolUse",
+    );
+    const events = [asked, handed, done("call-9"), finished("done")];
+
+    expect(project(events, [], zone).items.map(({ kind }) => kind)).toEqual(["day", "you"]);
+  });
+});
+
 describe("firstNew", () => {
   it("finds the first of what Lumkin did after the last event read, tools and all", () => {
     const asked = input(1, "Book a ryokan.");

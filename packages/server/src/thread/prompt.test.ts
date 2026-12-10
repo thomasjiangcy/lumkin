@@ -29,6 +29,9 @@ const responded = (
 
 const text = (text: string) => ({ type: "text", text }) as const;
 
+// The owner's words as the model is given them, between tags with the message's id.
+const said = (id: number, words: string) => text(`<message id="${id}">\n${words}\n</message>`);
+
 it("builds the prompt from the log", () => {
   const events = log([
     {
@@ -87,8 +90,8 @@ it("builds the prompt from the log", () => {
       {
         role: "user",
         content: [
-          text("Find my report."),
-          text(`The file "old.pdf" (application/pdf, 2048 bytes) can't be shown yet.`),
+          text('<message id="1">\nFind my report.'),
+          text(`The file "old.pdf" (application/pdf, 2048 bytes) can't be shown yet.\n</message>`),
         ],
       },
       {
@@ -129,7 +132,7 @@ it("builds the prompt from the log", () => {
           { ...text("Found report.pdf."), options: { openai: { itemId: "msg_1" } } },
         ],
       },
-      { role: "user", content: [text("Send it to Sam.")] },
+      { role: "user", content: [said(8, "Send it to Sam.")] },
       {
         role: "assistant",
         content: [{ type: "tool-call", id: "unknown", name: "send", params: { to: "Sam" } }],
@@ -187,7 +190,7 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
           },
         ],
       },
-      { role: "user", content: [text(stoppedNote), text("Never mind.")] },
+      { role: "user", content: [text(stoppedNote), said(6, "Never mind.")] },
     ]).content,
   );
 });
@@ -204,7 +207,12 @@ it("keeps messages next to each other as one, with a stop between them", () => {
     Prompt.make([
       {
         role: "user",
-        content: [text("Plan my week."), text(stoppedNote), text("Just Monday."), text("Thanks.")],
+        content: [
+          said(1, "Plan my week."),
+          text(stoppedNote),
+          said(3, "Just Monday."),
+          said(4, "Thanks."),
+        ],
       },
     ]).content,
   );
@@ -225,7 +233,7 @@ it("starts from the latest summary, and leaves out what it covers", () => {
 
   expect(buildPrompt(events, "Be brief.").content.slice(1)).toEqual(
     Prompt.make([
-      { role: "user", content: [text(summarised("Train booked.")), text("And the hotel.")] },
+      { role: "user", content: [text(summarised("Train booked.")), said(4, "And the hotel.")] },
       { role: "assistant", content: [text("Which nights?")] },
     ]).content,
   );
@@ -260,7 +268,7 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
   expect(buildPrompt(events, "Be brief.", { files }).content[1]).toEqual(
     Prompt.makeMessage("user", {
       content: [
-        Prompt.makePart("text", { text: "Have a look." }),
+        Prompt.makePart("text", { text: '<message id="1">\nHave a look.' }),
         Prompt.makePart("text", { text: 'The file "cat.png" (image/png, 3 bytes):' }),
         Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
         Prompt.makePart("text", {
@@ -270,7 +278,7 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
           text: 'The file "data.csv" (text/csv, 3 bytes):\na,b\n1,2\n[Lines 1–2 shown. The rest can\'t be shown yet.]',
         }),
         Prompt.makePart("text", {
-          text: 'The file "photos.zip" (application/zip, 3 bytes) can\'t be shown yet.',
+          text: 'The file "photos.zip" (application/zip, 3 bytes) can\'t be shown yet.\n</message>',
         }),
       ],
     }),
@@ -304,7 +312,7 @@ it("tells the model where each file's copy is, when it can read them in a worksp
     Prompt.makeMessage("user", {
       content: [
         Prompt.makePart("text", {
-          text: 'The file "cat.png" (image/png, 3 bytes), at attachments/9f86d081/cat.png:',
+          text: '<message id="1">\nThe file "cat.png" (image/png, 3 bytes), at attachments/9f86d081/cat.png:',
         }),
         Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
         // As read_file gives a page, so the model reads on from there.
@@ -312,7 +320,7 @@ it("tells the model where each file's copy is, when it can read them in a worksp
           text: 'The file "data.csv" (text/csv, 3 bytes), at attachments/60303ae2/data.csv:\na,b\n1,2\n[Lines 1–2 shown. More from offset 3.]',
         }),
         Prompt.makePart("text", {
-          text: 'The file "photos.zip" (application/zip, 3 bytes) is at attachments/fd61a03a/photos.zip.',
+          text: 'The file "photos.zip" (application/zip, 3 bytes) is at attachments/fd61a03a/photos.zip.\n</message>',
         }),
       ],
     }),

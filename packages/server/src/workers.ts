@@ -1,9 +1,13 @@
 import { Config, Effect, Layer, Option } from "effect";
+import type { SqlClient } from "effect/sql";
 
 import type { Claim } from "#thread/claims.ts";
 import { Instructions, instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
+import { mainThread } from "#thread/threads.ts";
+import type { Wakeup } from "#thread/wakeup.ts";
+import type { Updates } from "#updates.ts";
 import { Environments } from "#environment/environments.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
@@ -29,9 +33,14 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const index = yield* servicesIndex;
+  const main = claim.threadId === (yield* mainThread());
+  const threads = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates>();
 
   return yield* step(claim).pipe(
-    Effect.provideService(ToolRegistry, toolsFor(search, mcp, environment)),
+    Effect.provideService(
+      ToolRegistry,
+      toolsFor(search, mcp, environment, main ? Option.some(threads) : Option.none()),
+    ),
     Effect.provideService(
       Instructions,
       index === "" ? instructions : `${instructions}\n\n${index}`,

@@ -67,6 +67,36 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
     ),
   );
 
+/**
+ * The owner's message, between tags that say its id, so the model can name it. The tags go on the
+ * text at either end, if there is some, so that words alone stay one part.
+ */
+const tagged = (
+  id: number,
+  parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
+): Array<Prompt.UserMessagePartEncoded> => {
+  const open = `<message id="${id}">`;
+  const close = "</message>";
+  const wrapped = [...parts];
+  const first = wrapped[0];
+
+  if (first?.type === "text") {
+    wrapped[0] = { ...first, text: `${open}\n${first.text}` };
+  } else {
+    wrapped.unshift({ type: "text", text: open });
+  }
+
+  const last = wrapped.at(-1);
+
+  if (last?.type === "text") {
+    wrapped[wrapped.length - 1] = { ...last, text: `${last.text}\n${close}` };
+  } else {
+    wrapped.push({ type: "text", text: close });
+  }
+
+  return wrapped;
+};
+
 /** How the summary of what came before the latest compaction is put to the model. */
 export const summarised = (summary: string) =>
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
@@ -162,8 +192,11 @@ export const buildPrompt = (
       case "input": {
         answerCalls();
         addUser(
-          event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
-            part.type === "text" ? [part] : fileParts(part, files, workspace),
+          tagged(
+            event.id,
+            event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
+              part.type === "text" ? [part] : fileParts(part, files, workspace),
+            ),
           ),
         );
         break;

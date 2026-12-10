@@ -223,10 +223,13 @@ it.live(
       expect((yield* calls(emulator.url)).at(-1).messages.at(-1)).toMatchObject({
         role: "user",
         parts: [
-          { type: "text", text: "Here are my notes." },
           {
             type: "text",
-            text: 'The file "notes.txt" (text/plain, 11 bytes), at attachments/67f316b9/notes.txt:\nBook seats.',
+            text: expect.stringMatching(/^<message id="\d+">\nHere are my notes\.$/),
+          },
+          {
+            type: "text",
+            text: 'The file "notes.txt" (text/plain, 11 bytes), at attachments/67f316b9/notes.txt:\nBook seats.\n</message>',
           },
         ],
       });

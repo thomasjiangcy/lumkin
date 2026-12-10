@@ -102,13 +102,18 @@ export const readHistory = Effect.fn("events.readHistory")(function* (threadId: 
     Result: Event,
     execute: (id) => sql`
       with parent as (
-        select events.thread_id, events.id from threads
+        select events.thread_id, events.id, threads.handed_off from threads
         join events on events.id = threads.parent_event_id
         where threads.id = ${id}
       ),
+      -- Handed its message, it answers it, so it reads up to there. Otherwise, up to the end of the
+      -- message's turn, with main's answer.
       cut as (
-        select min(events.id) as id from events join parent on events.thread_id = parent.thread_id
-        where events.type = ${turnFinished} and events.id > parent.id
+        select case when parent.handed_off = 1 then parent.id else (
+          select min(events.id) from events
+          where events.thread_id = parent.thread_id and events.type = ${turnFinished}
+          and events.id > parent.id
+        ) end as id from parent
       )
       select id, thread_id as threadId, type, data, created_at as createdAt from events
       where thread_id = (select thread_id from parent) and id <= (select id from cut)
