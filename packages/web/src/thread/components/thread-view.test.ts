@@ -480,6 +480,32 @@ it.live("says under a message what its thread has, in plain words, and opens it"
   }),
 );
 
+it.live("cuts a long latest reply short in plain words, without its markdown", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const gardens = "Gardens ".repeat(30).trim();
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...kyoto,
+        threads: [
+          {
+            id: 2,
+            parentEventId: 1,
+            replies: 1,
+            latest: `**${gardens}**`,
+            working: false,
+            unread: false,
+          },
+        ],
+      })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(Locator.text(`${gardens.slice(0, 199)}…`))
+      .toHaveCount(1);
+  }),
+);
+
 it.live("starts a thread with the message it's on and how many replies follow", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3 });

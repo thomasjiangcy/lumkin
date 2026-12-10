@@ -503,12 +503,15 @@ const plainBlock = (block: Markdown.Block): ReadonlyArray<string> => {
   }
 };
 
-/** What was written, without its markdown, on one line. */
+const previewLength = 200;
+
+/** What was written, without its markdown, on one line and cut short. */
 const plainOf = (text: string) => {
   const blocks = documentOf(text).blocks;
-  return (blocks.length === 0 ? text : blocks.flatMap(plainBlock).join(" "))
+  const plain = (blocks.length === 0 ? text : blocks.flatMap(plainBlock).join(" "))
     .replace(/\s+/g, " ")
     .trim();
+  return plain.length > previewLength ? `${plain.slice(0, previewLength - 1)}…` : plain;
 };
 
 const Chevron = (h: H) =>

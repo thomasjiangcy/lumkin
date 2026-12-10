@@ -255,7 +255,7 @@ const Parts = Schema.fromJsonString(
   ),
 );
 
-const previewLength = 200;
+const previewLength = 1000;
 
 const preview = (parts: typeof Parts.Type) => {
   const text = parts.flatMap(({ type, text }) => (type === "text" && text ? [text] : []));
