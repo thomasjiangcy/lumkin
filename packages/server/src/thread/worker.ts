@@ -118,7 +118,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
             data: {
               toolCallId,
               content: text(
-                Option.isNone(change)
+                Option.isNone(change) || account !== null
                   ? connectedResult(capability, account)
                   : switchedResult(change.value.key, change.value.value),
               ),
