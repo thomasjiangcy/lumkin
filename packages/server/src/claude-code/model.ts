@@ -572,7 +572,13 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             autoCompactEnabled: false,
             idleCompaction: false,
           },
-          systemPrompt: { type: "preset", preset: "claude_code", append: asLumkin(instructions) },
+          // Unrecorded, so instructions and tools changed since the session started reach it on resuming.
+          systemPrompt: {
+            type: "preset",
+            preset: "claude_code",
+            append: asLumkin(instructions),
+            snapshot: false,
+          },
           ...(mark === undefined ? {} : { resume: mark.session, resumeSessionAt: mark.uuid }),
           ...(copy === "aside" ? { forkSession: true, persistSession: false } : {}),
           ...(copy === "kept" ? { forkSession: true } : {}),
