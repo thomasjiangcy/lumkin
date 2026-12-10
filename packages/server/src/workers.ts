@@ -11,6 +11,8 @@ import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
+import { providerWords } from "@lumkin/api";
+import type { ModelConnections } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { servicesIndex } from "#tools/codemode.ts";
@@ -33,15 +35,23 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const index = yield* servicesIndex;
-  const services = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates | FileStore>();
+  const services = yield* Effect.context<
+    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections
+  >();
 
   return yield* step(claim).pipe(
     Effect.provideService(ToolRegistry, toolsFor(search, mcp, environment, services)),
     Effect.provideService(
       Instructions,
-      index === "" ? instructions : `${instructions}\n\n${index}`,
+      [
+        instructions,
+        `You think with ${model.value.name}, through the owner's ${providerWords[model.value.provider]}.`,
+        index,
+      ]
+        .filter((part) => part !== "")
+        .join("\n\n"),
     ),
-    Effect.provide(model.value),
+    Effect.provide(model.value.layer),
     Effect.provideService(CurrentThread, claim.threadId),
   );
 });

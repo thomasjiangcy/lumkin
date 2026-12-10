@@ -109,6 +109,8 @@ describe("project", () => {
     expect(toolWords("change_setting", {}).tally?.many(2)).toBe("changed 2 settings");
     expect(toolWords("reply_in_thread", {}).did).toBe("Answered in a thread");
     expect(toolWords("reply_in_thread", {}).tally?.many(3)).toBe("answered in 3 threads");
+    expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
+    expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
   });
 
   it("says which services a script used, and which account was connected", () => {
@@ -130,7 +132,7 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text(connectedResult("you@gmail.com")),
+          content: text(connectedResult("google", "you@gmail.com")),
           isError: false,
         },
       }),

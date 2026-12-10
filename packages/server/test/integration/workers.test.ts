@@ -382,7 +382,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 1,950, so nothing starts in the
+        // With the tools, the first leaves the prompt under 80% of 2,200, so nothing starts in the
         // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -400,7 +400,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1950)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2200)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -476,7 +476,7 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        // With the tools, about 1,900 tokens of 2,100: under 95% before the reply, past 80% after it.
+        // With the tools, about 2,050 tokens of 2,300: under 95% before the reply, past 80% after it.
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
         yield* finishedTurn;
         // The summary was asked for after the reply, and is held once it's back. Nothing outside
@@ -500,7 +500,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2100)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2300)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

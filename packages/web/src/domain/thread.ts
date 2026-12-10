@@ -5,6 +5,7 @@ import {
   Capability,
   connectedAccount,
   declinedResult,
+  notSwitchedResult,
   type ThreadOn as ThreadOnSchema,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
@@ -76,6 +77,8 @@ export type Item =
       readonly clientSaved: boolean;
       readonly adding: boolean;
       readonly account: string | null;
+      // For a model: the connected one to switch to, once the owner says so.
+      readonly switching: NonNullable<Ask["switching"]> | null;
     }
   // Where an ask was, once the owner connected what it asked for from this page.
   | {
@@ -188,7 +191,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         tally: counted("searched the web", (n) => `searched the web ${times(n)}`),
       };
     case "connect":
-      return { doing: "Connecting Google", did: "Connected Google" };
+      return arg("service") === "model"
+        ? { doing: "Connecting a model", did: "Connected a model" }
+        : { doing: "Connecting Google", did: "Connected Google" };
     case "codemode":
       return scriptWords(arg("code"));
     case "current_time":
@@ -343,7 +348,8 @@ export const project = (
           }
           if (
             event.data.isError &&
-            Capability.literals.some((capability) => output === declinedResult(capability))
+            (output === notSwitchedResult ||
+              Capability.literals.some((capability) => output === declinedResult(capability)))
           ) {
             return { ...tool, state: "skipped" };
           }
@@ -375,7 +381,8 @@ export const project = (
   // One card for all the calls that need the same thing, after the last of them.
   const first = asks.find(({ toolCallId }) => tools.has(toolCallId));
   const asking = asks.filter(
-    ({ toolCallId, capability }) => tools.has(toolCallId) && capability === first?.capability,
+    ({ toolCallId, capability, switching }) =>
+      tools.has(toolCallId) && capability === first?.capability && switching === first.switching,
   );
   for (const { toolCallId } of asking) {
     updateTool(toolCallId, (tool) => ({ ...tool, state: "waiting" }));
@@ -390,6 +397,7 @@ export const project = (
       clientSaved: first.clientSaved ?? false,
       adding: first.adding ?? false,
       account: first.account ?? null,
+      switching: first.switching ?? null,
     });
   }
 

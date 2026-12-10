@@ -1,5 +1,6 @@
 import { Cause, Duration, Effect, Result, Schema } from "effect";
 
+import type { ModelProvider } from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
@@ -104,7 +105,7 @@ const decodeArguments = (tool: RegisteredTool, args: unknown) =>
 
 type Ran =
   | { readonly content: typeof Content.Type; readonly isError: boolean }
-  | { readonly asked: Capability };
+  | { readonly asked: Capability; readonly switchTo?: typeof ModelProvider.Type };
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
 
@@ -115,7 +116,8 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: 
     Effect.map((content): Ran => ({ content, isError: false })),
     Effect.catchTags({
       ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),
-      NotConnected: ({ capability }) => Effect.succeed<Ran>({ asked: capability }),
+      NotConnected: ({ capability, switchTo }) =>
+        Effect.succeed<Ran>({ asked: capability, ...(switchTo === undefined ? {} : { switchTo }) }),
       TimeoutError: () =>
         Effect.succeed<Ran>({
           content: text(`No result within ${Duration.format(toolLasts)}.`),
@@ -182,7 +184,7 @@ const runCall = Effect.fnUntraced(function* (
   const result = yield* runTool(tool, args.success, claim.threadId, call.id);
 
   if ("asked" in result) {
-    yield* openAsk(claim.threadId, call.id, result.asked);
+    yield* openAsk(claim.threadId, call.id, result.asked, result.switchTo);
     return true;
   }
 

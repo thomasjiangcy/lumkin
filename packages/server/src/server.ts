@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import { type Ask, LumkinApi, TooLarge } from "@lumkin/api";
+import { type Ask, LumkinApi, providerWords, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
@@ -14,10 +14,12 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { connected, Models } from "#model/models.ts";
+import type { Provider } from "#model/providers.ts";
+import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { answerAsks, closeAsks, connectedAsks } from "#thread/asks.ts";
+import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
@@ -189,6 +191,23 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         yield* stop(id);
       }).pipe(Effect.orDie),
     )
+    .handle("switchModel", ({ params }) =>
+      Effect.gen(function* () {
+        const { wake } = yield* Wakeup;
+        const id = yield* Effect.orDie(threadId(params.id));
+        const switchTo = yield* Effect.orDie(switchAsked(id, params.toolCallId));
+
+        if (Option.isNone(switchTo)) {
+          return yield* new HttpApiError.NotFound();
+        }
+        yield* changeSetting("model.provider", switchTo.value).pipe(
+          Effect.andThen(answerSwitch(id, params.toolCallId)),
+          Effect.orDie,
+        );
+        yield* wake;
+        yield* threadChanged(id);
+      }),
+    )
     .handle("decline", ({ params }) =>
       Effect.gen(function* () {
         const { wake } = yield* Wakeup;
@@ -334,14 +353,20 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const { send } = yield* Updates;
     // Messages that waited for it are worked on now.
     const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
-    // The one connected last is used. The others are forgotten, so none is used by mistake.
-    const connections = { chatGpt, openAiApi, anthropicApi, claudePlan };
-    const forgetAllBut = (kept: keyof typeof connections) =>
-      Effect.all(
-        Object.entries(connections)
-          .filter(([name]) => name !== kept)
-          .map(([, connection]) => connection.forget),
-        { discard: true },
+    // The one connected last is used, the others kept for the owner to go back to, and the calls
+    // that asked for a model hear which.
+    const context = yield* Effect.context<SqlClient.SqlClient | Updates>();
+    const use = (provider: Provider) =>
+      Effect.gen(function* () {
+        yield* changeSetting("model.provider", provider);
+        const waited = yield* connectedAsks("model", providerWords[provider]);
+        yield* Effect.forEach(waited, threadChanged, { discard: true });
+      }).pipe(
+        Effect.provideService(ChatGpt, chatGpt),
+        Effect.provideService(OpenAiApi, openAiApi),
+        Effect.provideService(AnthropicApi, anthropicApi),
+        Effect.provideService(ClaudePlan, claudePlan),
+        Effect.provide(context),
       );
 
     return handlers
@@ -357,7 +382,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
           // The one connected last is used.
-          Effect.andThen(forgetAllBut("chatGpt")),
+          Effect.andThen(use("chatgpt_plan")),
           Effect.andThen(changed),
           Effect.catchTag("SignInFailed", ({ reason }) =>
             Effect.andThen(
@@ -405,21 +430,17 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handle("connectOpenAi", ({ payload }) =>
         openAiApi
           .connect(payload)
-          .pipe(Effect.andThen(forgetAllBut("openAiApi")), Effect.andThen(changed), Effect.orDie),
+          .pipe(Effect.andThen(use("openai_api")), Effect.andThen(changed), Effect.orDie),
       )
       .handle("connectClaude", ({ payload }) =>
         claudePlan
           .connect(payload)
-          .pipe(Effect.andThen(forgetAllBut("claudePlan")), Effect.andThen(changed), Effect.orDie),
+          .pipe(Effect.andThen(use("claude_plan")), Effect.andThen(changed), Effect.orDie),
       )
       .handle("connectAnthropic", ({ payload }) =>
         anthropicApi
           .connect(payload)
-          .pipe(
-            Effect.andThen(forgetAllBut("anthropicApi")),
-            Effect.andThen(changed),
-            Effect.orDie,
-          ),
+          .pipe(Effect.andThen(use("anthropic_api")), Effect.andThen(changed), Effect.orDie),
       )
       .handle("connectParallel", ({ payload }) =>
         Effect.gen(function* () {

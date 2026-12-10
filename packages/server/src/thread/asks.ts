@@ -1,7 +1,7 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Ask, Capability } from "@lumkin/api";
+import { Ask, Capability, ModelProvider } from "@lumkin/api";
 
 export type Capability = typeof Capability.Type;
 
@@ -10,20 +10,25 @@ const Answered = Schema.Struct({
   capability: Capability,
   answer: Schema.Literals(["declined", "stopped", "connected"]),
   account: Schema.NullOr(Schema.String),
+  switchTo: Schema.NullOr(ModelProvider),
 });
 
-/** Asks the owner to connect `capability` for the call. Once is enough: asked again, nothing changes. */
+/**
+ * Asks the owner to connect `capability` for the call, or to switch to the model `switchTo`. Once
+ * is enough: asked again, nothing changes.
+ */
 export const openAsk = Effect.fn("asks.open")(function* (
   threadId: number,
   toolCallId: string,
   capability: Capability,
+  switchTo?: typeof ModelProvider.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
 
   yield* sql`
-    insert into asks (thread_id, tool_call_id, capability, created_at)
-    values (${threadId}, ${toolCallId}, ${capability}, ${createdAt})
+    insert into asks (thread_id, tool_call_id, capability, switch_to, created_at)
+    values (${threadId}, ${toolCallId}, ${capability}, ${switchTo ?? null}, ${createdAt})
     on conflict do nothing
   `;
 });
@@ -33,14 +38,51 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
-    Result: Ask,
+    Result: Schema.Struct({
+      ...Ask.mapFields(({ toolCallId, capability }) => ({ toolCallId, capability })).fields,
+      switching: Schema.NullOr(ModelProvider),
+    }),
     execute: (id) => sql`
-      select tool_call_id as toolCallId, capability from asks
+      select tool_call_id as toolCallId, capability, switch_to as switching from asks
       where thread_id = ${id} and answer is null order by id
     `,
   });
 
-  return yield* find(threadId);
+  return (yield* find(threadId)).map(({ switching, ...ask }): typeof Ask.Type =>
+    switching === null ? ask : { ...ask, switching },
+  );
+});
+
+/** The model the thread's open ask for `toolCallId` is to switch to, if there is one. */
+export const switchAsked = Effect.fn("asks.switchAsked")(function* (
+  threadId: number,
+  toolCallId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({ switchTo: ModelProvider }),
+    execute: (id) => sql`
+      select switch_to as switchTo from asks
+      where thread_id = ${threadId} and tool_call_id = ${id}
+        and answer is null and switch_to is not null
+    `,
+  });
+
+  return (yield* find(toolCallId)).pipe(Option.map(({ switchTo }) => switchTo));
+});
+
+/** The owner said to switch, so the call that asked goes on. */
+export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
+  threadId: number,
+  toolCallId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update asks set answer = 'connected'
+    where thread_id = ${threadId} and tool_call_id = ${toolCallId} and answer is null
+  `;
 });
 
 /**
@@ -108,7 +150,7 @@ export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) 
     Result: Answered,
     execute: (id) => sql`
       delete from asks where thread_id = ${id} and answer is not null
-      returning tool_call_id as toolCallId, capability, answer, account
+      returning tool_call_id as toolCallId, capability, answer, account, switch_to as switchTo
     `,
   });
 

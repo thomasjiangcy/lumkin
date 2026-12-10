@@ -104,29 +104,60 @@ export const ThreadOn = Schema.Struct({
   unread: Schema.Boolean,
 });
 
+/** Each way of connecting a model. */
+export const ModelProvider = Schema.Literals([
+  "claude_plan",
+  "chatgpt_plan",
+  "anthropic_api",
+  "openai_api",
+]);
+
+/** Each provider as the owner and the model are told of it. */
+export const providerWords: Readonly<Record<typeof ModelProvider.Type, string>> = {
+  claude_plan: "Claude plan",
+  chatgpt_plan: "ChatGPT plan",
+  anthropic_api: "Anthropic API key",
+  openai_api: "OpenAI API key",
+};
+
 /** What a tool can need the owner to connect. */
-export const Capability = Schema.Literals(["search", "google"]);
+export const Capability = Schema.Literals(["search", "google", "model"]);
 
 /** How each is named, to the owner and to the model. */
 export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> = {
   search: "web search",
   google: "Google",
+  model: "a model",
 };
 
 /** What a call that asked for `capability` gives back when the owner goes on without it. */
 export const declinedResult = (capability: typeof Capability.Type) =>
   `The owner chose not to connect ${capabilityWords[capability]}.`;
 
-/** What a call that asked to connect something gives back once the owner connects `account`. */
-export const connectedResult = (account: string | null) =>
+/**
+ * What a call that asked to connect `capability` gives back once the owner connects `account`: for
+ * a model, the provider.
+ */
+export const connectedResult = (capability: typeof Capability.Type, account: string | null) =>
   account === null
     ? "The owner connected it."
-    : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+    : capability === "model"
+      ? `The owner connected their ${account}, which you think with from now on.`
+      : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+
+/** What a call that asked to switch models gives back once the owner says to. */
+export const switchedResult = (provider: typeof ModelProvider.Type) =>
+  `The owner switched you to their ${providerWords[provider]}.`;
+
+/** What a call that asked to switch models gives back when the owner says not now. */
+export const notSwitchedResult = "The owner chose not to switch.";
 
 /** The account a call's result says the owner connected, if it says so. */
 export const connectedAccount = (result: string) =>
-  /^The owner connected (.+)\. Its services are listed in your instructions from now on\.$/.exec(
-    result,
+  (
+    /^The owner connected (.+)\. Its services are listed in your instructions from now on\.$/.exec(
+      result,
+    ) ?? /^The owner connected their (.+), which you think with from now on\.$/.exec(result)
   )?.[1] ?? null;
 
 /** A tool call waiting for the owner to connect `capability`, and its turn with it. */
@@ -139,6 +170,8 @@ export const Ask = Schema.Struct({
   adding: Schema.optionalKey(Schema.Boolean),
   // For Google: an account whose sign-in lapsed, to sign in to again.
   account: Schema.optionalKey(Schema.String),
+  // For a model: the connected provider to switch to, once the owner says so.
+  switching: Schema.optionalKey(ModelProvider),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -198,6 +231,13 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     // The turn goes on without what the call asked for. Sending a message does the same.
     HttpApiEndpoint.post("decline", "/threads/:id/asks/:toolCallId/decline", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    // Switches to the model the call asked to, and the turn goes on with it.
+    HttpApiEndpoint.post("switchModel", "/threads/:id/asks/:toolCallId/switch", {
       params: { ...thread, toolCallId: Schema.String },
       error: HttpApiError.NotFoundNoContent,
     }),
@@ -447,6 +487,8 @@ export const Settings = Schema.Struct({
   // Whether the page shows the steps Lumkin took for each answer, or only what it's doing while it
   // works.
   "ui.show_steps": Schema.Boolean,
+  // Which connected provider Lumkin thinks with. Empty, whichever is connected.
+  "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

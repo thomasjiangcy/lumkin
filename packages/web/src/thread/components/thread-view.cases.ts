@@ -382,7 +382,7 @@ const gmailAsks = [
 // Signed in on Google's page: the call says which account, then the model looks.
 const lookedInGmail = [
   ...askingForGmail,
-  toolDone("call-connect", connectedResult("you@gmail.com"), asked + 90_000),
+  toolDone("call-connect", connectedResult("google", "you@gmail.com"), asked + 90_000),
   responded([call("call-accountant", accountant)], asked + 92_000),
   started("call-accountant", accountant, asked + 92_100),
   toolDone("call-accountant", accountant[2], asked + 93_000),
@@ -419,7 +419,7 @@ const addAsks = [
 
 const addedAccount = [
   ...addingAccount,
-  toolDone("call-add", connectedResult("you@work.com"), asked + 150_000),
+  toolDone("call-add", connectedResult("google", "you@work.com"), asked + 150_000),
   responded(text("Done. I can look in both now: you@gmail.com and you@work.com."), asked + 152_000),
   finished("done", asked + 152_100),
 ];
@@ -506,7 +506,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           readUpTo: null,
           threads: [],
           connections: { model: { connected: true }, search: { connected: true } },
-          settings: { "ui.show_steps": showSteps },
+          settings: { "ui.show_steps": showSteps, "model.provider": "" as const },
           connected: true,
         })),
         Stream.schedule(Schedule.spaced(Duration.millis(1400))),
@@ -649,7 +649,7 @@ const showing = (
         readUpTo: null,
         threads: [],
         connections: { model: { connected: model }, search: { connected: false } },
-        settings: { "ui.show_steps": showSteps },
+        settings: { "ui.show_steps": showSteps, "model.provider": "" as const },
         connected,
       }),
     ),
