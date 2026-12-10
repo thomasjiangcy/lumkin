@@ -414,17 +414,20 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       yield* Effect.promise(() => conversation.query.return(undefined));
     });
 
+  // Kept until its process has exited, so that a reply meanwhile waits for it rather than resuming
+  // the conversation in a second process while the first still holds it.
   const close = (thread: number) =>
-    Effect.gen(function* () {
-      const conversation = conversations.get(thread);
-      conversations.delete(thread);
-      if (conversation?.idle !== undefined) {
-        yield* Fiber.interrupt(conversation.idle);
-      }
-      if (conversation !== undefined) {
-        yield* shut(conversation);
-      }
-    });
+    Effect.uninterruptible(
+      Effect.gen(function* () {
+        const conversation = conversations.get(thread);
+        if (conversation !== undefined) {
+          yield* shut(conversation);
+          if (conversations.get(thread) === conversation) {
+            conversations.delete(thread);
+          }
+        }
+      }),
+    );
 
   yield* Effect.addFinalizer(() => Effect.forEach([...conversations.keys()], close));
 
@@ -816,10 +819,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           return turn(shut(aside), aside, prompt).pipe(Stream.ensuring(shut(aside)));
         }
 
+        const idle = conversations.get(thread)?.idle;
+        if (idle !== undefined) {
+          yield* Fiber.interrupt(idle);
+        }
         let conversation = conversations.get(thread);
-
-        if (conversation?.idle !== undefined) {
-          yield* Fiber.interrupt(conversation.idle);
+        if (conversation !== undefined) {
           conversation.idle = undefined;
         }
         // Only where it left off, in the conversation it had, with the same tools.
