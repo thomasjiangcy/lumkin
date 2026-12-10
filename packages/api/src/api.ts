@@ -102,6 +102,8 @@ export const ThreadOn = Schema.Struct({
   working: Schema.Boolean,
   // Lumkin has answered in it since the owner last read it.
   unread: Schema.Boolean,
+  // A card in it waits for the owner's answer.
+  asking: Schema.Boolean,
 });
 
 /** Each way of connecting a model. */

@@ -437,6 +437,7 @@ describe("threadLines", () => {
     latest: "Booked.",
     working: false,
     unread: false,
+    asking: false,
   });
 
   it("puts a thread under your message, or under the last of Lumkin's words", () => {

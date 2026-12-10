@@ -284,6 +284,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
       latest: Schema.NullOr(Parts),
       working: Schema.Int,
       unread: Schema.Int,
+      asking: Schema.Int,
     }),
     execute: (id) => sql`
       select threads.id, threads.parent_event_id as parentEventId,
@@ -304,18 +305,20 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
             order by id desc limit 1) <> ${turnFinished}, threads.handed_off) as working,
         exists (select 1 from events where events.thread_id = threads.id
           and events.id > coalesce(threads.read_up_to, 0)
-          and json_extract(data, '$.stopReason') = 'stop') as unread
+          and json_extract(data, '$.stopReason') = 'stop') as unread,
+        exists (select 1 from asks where asks.thread_id = threads.id and answer is null) as asking
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}
       order by threads.parent_event_id
     `,
   });
 
-  return (yield* find(threadId)).map(({ latest, working, unread, ...thread }) => ({
+  return (yield* find(threadId)).map(({ latest, working, unread, asking, ...thread }) => ({
     ...thread,
     latest: latest === null ? null : preview(latest),
     working: working === 1,
     unread: unread === 1,
+    asking: asking === 1,
   }));
 });
 

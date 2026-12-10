@@ -5,6 +5,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { answerAsks, openAsk } from "#thread/asks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
 import { handOff } from "#thread/threads.ts";
@@ -214,6 +215,27 @@ it.live("marks how far the owner has read a thread, only ever further on", () =>
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
 
     expect(yield* post("/threads/9/read", { upTo: 1 })).toMatchObject({ status: 404 });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("says which threads wait for the owner to answer a card", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* start(3);
+    yield* post("/threads/3/messages", message("Check my calendar."));
+    const thread = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(thread);
+
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
+
+    yield* openAsk(thread.threadId, "call_1", "google");
+    expect(yield* read("main")).toMatchObject({
+      threads: [{ id: 3, working: true, asking: true }],
+    });
+
+    yield* answerAsks(thread.threadId, "declined");
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
   }).pipe(Effect.provide(TestServer)),
 );
 
