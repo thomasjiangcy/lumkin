@@ -4,20 +4,27 @@ import { SqlClient } from "effect/sql";
 import { Settings } from "@lumkin/api";
 import { Updates } from "#updates.ts";
 
-export type Key = keyof typeof Settings.Type;
+/** What the settings in each namespace are about, as the model is told. */
+export const namespaces = {
+  ui: "What the owner's pages show. Changing these changes nothing you do.",
+};
+
+export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
 /**
  * What each setting takes and does, as the model is told, and its value until the owner changes
  * it.
  */
 export const settingsAbout: {
-  readonly [K in Key]: {
-    readonly takes: string;
-    readonly description: string;
-    readonly default: (typeof Settings.Type)[K];
-  };
+  readonly [K in keyof typeof Settings.Type]: K extends Key
+    ? {
+        readonly takes: string;
+        readonly description: string;
+        readonly default: (typeof Settings.Type)[K];
+      }
+    : never;
 } = {
-  showSteps: {
+  "ui.show_steps": {
     takes: "true or false",
     description:
       "Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.",

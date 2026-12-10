@@ -1,11 +1,18 @@
 import { Effect, Schema } from "effect";
 
-import { changeSetting as change, keys, settingsAbout } from "#settings.ts";
+import { changeSetting as change, keys, namespaces, settingsAbout } from "#settings.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const listed = keys
-  .map((key) => `- ${key}: ${settingsAbout[key].takes}. ${settingsAbout[key].description}`)
-  .join("\n");
+const listed = Object.entries(namespaces)
+  .map(([namespace, about]) =>
+    [
+      `${namespace}: ${about}`,
+      ...keys
+        .filter((key) => key.startsWith(`${namespace}.`))
+        .map((key) => `- ${key}: ${settingsAbout[key].takes}. ${settingsAbout[key].description}`),
+    ].join("\n"),
+  )
+  .join("\n\n");
 
 export const changeSetting = makeTool({
   name: "change_setting",

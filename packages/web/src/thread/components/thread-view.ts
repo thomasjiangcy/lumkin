@@ -1315,7 +1315,7 @@ export const ThreadView = Html.component({
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
-    const showSteps = !loaded || thread.value.settings.showSteps;
+    const showSteps = !loaded || thread.value.settings["ui.show_steps"];
     const steps = folded(items, working);
     const groups = exchanges(
       steps.filter(

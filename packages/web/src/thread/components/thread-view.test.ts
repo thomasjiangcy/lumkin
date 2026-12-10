@@ -50,7 +50,7 @@ const thread = {
   readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
-  settings: { showSteps: true },
+  settings: { "ui.show_steps": true },
   connected: true,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -108,7 +108,7 @@ it.live("greets the owner before anything has been said", () =>
         readUpTo: null,
         threads: [],
         connections: { model: { connected: true }, search: { connected: false } },
-        settings: { showSteps: true },
+        settings: { "ui.show_steps": true },
         connected: true,
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
@@ -202,7 +202,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ThreadView, props);
-      const quiet = { ...thread, settings: { showSteps: false } };
+      const quiet = { ...thread, settings: { "ui.show_steps": false } };
       const event = <E>(data: E, id: number) => ({
         ...data,
         id,
@@ -346,7 +346,7 @@ const empty = {
   readUpTo: null,
   threads: [],
   connections: { model: { connected: true }, search: { connected: false } },
-  settings: { showSteps: true },
+  settings: { "ui.show_steps": true },
   connected: true,
 };
 
@@ -936,7 +936,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       readUpTo: null,
       threads: [],
       connections: { model: { connected: true }, search: { connected: false } },
-      settings: { showSteps: true },
+      settings: { "ui.show_steps": true },
       connected: true,
     };
 
@@ -1063,7 +1063,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
-        settings: { showSteps: true },
+        settings: { "ui.show_steps": true },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(box)
@@ -1099,7 +1099,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         readUpTo: null,
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
-        settings: { showSteps: true },
+        settings: { "ui.show_steps": true },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(heading)

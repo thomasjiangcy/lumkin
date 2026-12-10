@@ -37,26 +37,40 @@ const refused = (key: string, value: unknown) =>
     Effect.map((error) => (error._tag === "CantChange" ? error.why : error.message)),
   );
 
+it("lists the settings to the model under their namespaces", () => {
+  expect(changeSetting.description).toBe(
+    "Changes one of the owner's settings, when they ask. The settings:\nui: What the owner's pages show. Changing these changes nothing you do.\n- ui.show_steps: true or false. Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.",
+  );
+});
+
 it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the pages", () =>
   Effect.gen(function* () {
     const { listen } = yield* Updates;
     const updates = yield* listen("session");
     const heard = yield* Stream.runHead(updates).pipe(Effect.forkScoped);
 
-    expect(yield* settings).toEqual({ showSteps: false });
+    expect(yield* settings).toEqual({ "ui.show_steps": false });
 
     expect(
-      yield* changeSetting.run({ key: "showSteps", value: true }, { threadId: 1, callId: "call" }),
-    ).toEqual([{ type: "text", text: "showSteps is now true." }]);
-    expect(yield* settings).toEqual({ showSteps: true });
+      yield* changeSetting.run(
+        { key: "ui.show_steps", value: true },
+        { threadId: 1, callId: "call" },
+      ),
+    ).toEqual([{ type: "text", text: "ui.show_steps is now true." }]);
+    expect(yield* settings).toEqual({ "ui.show_steps": true });
     expect(yield* Fiber.join(heard)).toMatchObject({ value: { type: "settings-changed" } });
 
     expect(
-      yield* changeSetting.run({ key: "showSteps", value: "false" }, { threadId: 1, callId: "c" }),
-    ).toEqual([{ type: "text", text: "showSteps is now false." }]);
-    expect(yield* settings).toEqual({ showSteps: false });
-    expect(yield* refused("showSteps", "yes")).toBe('showSteps takes true or false, not "yes".');
+      yield* changeSetting.run(
+        { key: "ui.show_steps", value: "false" },
+        { threadId: 1, callId: "c" },
+      ),
+    ).toEqual([{ type: "text", text: "ui.show_steps is now false." }]);
+    expect(yield* settings).toEqual({ "ui.show_steps": false });
+    expect(yield* refused("ui.show_steps", "yes")).toBe(
+      'ui.show_steps takes true or false, not "yes".',
+    );
     expect(yield* refused("fontSize", 14)).toBe("There's no setting called fontSize.");
-    expect(yield* settings).toEqual({ showSteps: false });
+    expect(yield* settings).toEqual({ "ui.show_steps": false });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
