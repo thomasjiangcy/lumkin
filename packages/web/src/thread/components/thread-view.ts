@@ -704,19 +704,25 @@ const Line = (
   switch (item.kind) {
     case "day":
       return h.div.key(item.key).class("day").children(dayLabel(item.day, clock));
-    case "you":
+    case "you": {
+      const bubble =
+        (item.text !== "" || item.files.length === 0) &&
+        h.div
+          .class("bubble", "filled")
+          .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
+
       return h.div
         .key(item.key)
         .class("you")
         .children(
           item.files.length > 0 &&
             h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
-          (item.text !== "" || item.files.length === 0) &&
-            h.div
-              .class("bubble", "filled")
-              .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text),
-          thread,
+          bubble !== false && thread !== false
+            ? h.div.class("threaded").children(bubble, thread)
+            : bubble,
+          bubble === false && thread,
         );
+    }
     case "said":
       return h.div.key(item.key).class("said").children(Said(h, item.text));
     // Opens like a tool line. Under a heading alone, there's nothing more to show.
@@ -819,7 +825,7 @@ const Bubble = (
     .children(
       last && Avatar(h, working),
       h.div
-        .class("message")
+        .class("message", thread !== false && "threaded")
         .children(
           (reply === null
             ? bubble
@@ -828,8 +834,8 @@ const Bubble = (
               )
           ).children(steps, Said(h, item.text)),
           thread === false && reply?.start != null && ReplyButton(h, reply.start),
+          thread,
         ),
-      thread,
     );
 };
 
