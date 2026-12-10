@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import type { Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { ModelInfo, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect";
 import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
-import { Model } from "#model/model.ts";
+import { type Effort, Model } from "#model/model.ts";
 
 /** The thread a step works on, for a model that keeps a conversation for each. */
 export class CurrentThread extends Context.Service<CurrentThread, number>()(
@@ -320,6 +320,8 @@ interface Held {
 interface Conversation {
   readonly query: Query;
   readonly send: (message: SDKUserMessage) => void;
+  readonly model: string;
+  readonly effort: Effort | undefined;
   readonly instructions: string;
   readonly tools: string;
   readonly held: Held;
@@ -430,10 +432,13 @@ export class ClaudeConversations extends Context.Service<
     readonly reply: (
       thread: number,
       model: string,
+      effort: Effort | undefined,
       options: LanguageModel.ProviderOptions,
     ) => Stream.Stream<Response.StreamPartEncoded, AiError.AiError>;
     /** How many tokens a prompt to `model` can have, once Claude Code has said. */
     readonly contextWindow: (model: string) => number | undefined;
+    /** The models the owner's plan offers, and the efforts each takes, as Claude Code lists them. */
+    readonly models: Effect.Effect<ReadonlyArray<ModelInfo>, AiError.AiError>;
   }
 >()("lumkin/model/ClaudeConversations") {
   static readonly layer = (extraEnv?: Readonly<Record<string, string>>) =>
@@ -479,6 +484,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 
   const start = Effect.fn("claudeConversations.start")(function* (
     model: string,
+    effort: Effort | undefined,
     instructions: string,
     tools: ReadonlyArray<Tool.Any>,
     mark: Mark | undefined,
@@ -566,6 +572,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           skills: [],
           includePartialMessages: true,
           thinking: { type: "adaptive", display: "summarized" },
+          ...(effort === undefined ? {} : { effort }),
           settings: {
             disableAllHooks: true,
             autoMemoryEnabled: false,
@@ -588,6 +595,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         wake?.();
         wake = undefined;
       },
+      model,
+      effort,
       instructions,
       tools: JSON.stringify(offered),
       held,
@@ -840,7 +849,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       }).pipe(Effect.catch((error) => Effect.andThen(discard, Queue.fail(queue, error)))),
     );
 
-  const reply = (thread: number, model: string, options: LanguageModel.ProviderOptions) =>
+  const reply = (
+    thread: number,
+    model: string,
+    effort: Effort | undefined,
+    options: LanguageModel.ProviderOptions,
+  ) =>
     Stream.unwrap(
       Effect.gen(function* () {
         const prompt = options.prompt.content;
@@ -861,7 +875,15 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         // on. It's asked aside, on a copy of the conversation, which goes when the summary is done.
         // Without tools, every call asks for none.
         if (options.toolChoice === "none" && options.tools.length > 0) {
-          const aside = yield* start(model, instructions, options.tools, mark, thread, "aside");
+          const aside = yield* start(
+            model,
+            effort,
+            instructions,
+            options.tools,
+            mark,
+            thread,
+            "aside",
+          );
           aside.send({
             type: "user",
             message: { role: "user", content: userContent(results, rest) },
@@ -878,10 +900,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         if (conversation !== undefined) {
           conversation.idle = undefined;
         }
-        // Only where it left off, in the conversation it had, with the same tools.
+        // Only where it left off, in the conversation it had, with the same model and tools.
         if (
           conversation !== undefined &&
           (mark === undefined ||
+            conversation.model !== model ||
+            conversation.effort !== effort ||
             conversation.session !== mark.session ||
             conversation.last !== mark.uuid ||
             conversation.instructions !== instructions ||
@@ -901,7 +925,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         const copy =
           mark !== undefined && (mark.thread !== thread || results.length > 0) ? "kept" : "none";
         const current =
-          conversation ?? (yield* start(model, instructions, options.tools, mark, thread, copy));
+          conversation ??
+          (yield* start(model, effort, instructions, options.tools, mark, thread, copy));
         conversations.set(thread, current);
 
         // Its calls are waiting for these answers, unless it was started again since.
@@ -930,11 +955,48 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       }),
     ).pipe(Stream.withSpan("claudeConversations.reply", { attributes: { "thread.id": thread } }));
 
-  return ClaudeConversations.of({ reply, contextWindow: (model) => windows.get(model) });
+  const models = Effect.gen(function* () {
+    const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
+      failure(message),
+    );
+
+    return yield* Effect.tryPromise({
+      try: async () => {
+        await mkdir(cwd, { recursive: true });
+        const { query } = await import("@anthropic-ai/claude-agent-sdk");
+        const listing = query({
+          prompt: (async function* () {})(),
+          options: {
+            pathToClaudeCodeExecutable: executable,
+            env: { ...claudeCode.env, ...isolation, ...extraEnv },
+            cwd,
+            tools: [],
+            settingSources: [],
+            persistSession: false,
+          },
+        });
+        try {
+          return await listing.supportedModels();
+        } finally {
+          await listing.return(undefined);
+        }
+      },
+      catch: (error) => failure(`Couldn't list Claude's models: ${String(error)}`),
+    });
+  }).pipe(Effect.withSpan("claudeConversations.models"));
+
+  return ClaudeConversations.of({
+    reply,
+    contextWindow: (model) => windows.get(model),
+    models,
+  });
 });
 
 /** The owner's Claude plan, through the Claude Code on this machine, for the thread being worked on. */
-export const claudePlan = (options: { readonly model: string }) =>
+export const claudePlan = (options: {
+  readonly model: string;
+  readonly effort?: Effort | undefined;
+}) =>
   Layer.merge(
     Layer.effect(
       Model,
@@ -953,7 +1015,7 @@ export const claudePlan = (options: { readonly model: string }) =>
         const { reply } = yield* ClaudeConversations;
 
         return yield* LanguageModel.make({
-          streamText: (provider) => reply(thread, options.model, provider),
+          streamText: (provider) => reply(thread, options.model, options.effort, provider),
           generateText: () =>
             Effect.fail(failure("Claude Code is only asked for streamed replies.")),
         });

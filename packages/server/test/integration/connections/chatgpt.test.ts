@@ -457,7 +457,7 @@ it.live("switches to another connected model once the owner says so, and not bef
                 Schema.Struct({
                   toolCallId: Schema.String,
                   capability: Schema.String,
-                  switching: Schema.optionalKey(Schema.String),
+                  switching: Schema.optionalKey(Schema.Unknown),
                 }),
               ),
             }),
@@ -489,7 +489,7 @@ it.live("switches to another connected model once the owner says so, and not bef
       expect(first).toEqual({
         toolCallId: expect.any(String),
         capability: "model",
-        switching: "chatgpt_plan",
+        switching: { provider: "chatgpt_plan", name: null },
       });
       expect(yield* provider).toBe("openai_api");
 
@@ -497,7 +497,9 @@ it.live("switches to another connected model once the owner says so, and not bef
       yield* finishedTurns(1);
 
       expect(yield* provider).toBe("chatgpt_plan");
-      expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(switchedResult("chatgpt_plan"));
+      expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(
+        switchedResult("model.provider", "chatgpt_plan"),
+      );
 
       yield* changeSetting("model.provider", "openai_api");
       yield* send;
@@ -511,4 +513,84 @@ it.live("switches to another connected model once the owner says so, and not bef
       expect(yield* answer(second?.toolCallId ?? "", "switch")).toBe(404);
     }),
   ),
+);
+
+it.live(
+  "switches to another of the provider's models once the owner says so, and sets its effort",
+  () =>
+    withIssuer((issuer) =>
+      Effect.gen(function* () {
+        const openAi = yield* startEmulator([
+          // Checking the model's name asks it once.
+          {
+            id: "check",
+            match: { textContains: "Say ok." },
+            reply: [{ type: "text", text: "Ok." }],
+          },
+          {
+            id: "rename",
+            match: { hasToolResult: false },
+            reply: [
+              {
+                type: "tool_call",
+                name: "change_setting",
+                arguments: { key: "model.name", value: "gpt-5.4-mini" },
+              },
+            ],
+          },
+          { id: "done", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+        ]);
+        const asked = HttpClient.get("/threads/main/events").pipe(
+          Effect.flatMap(
+            HttpIncomingMessage.schemaBodyJson(
+              Schema.Struct({
+                asks: Schema.Array(
+                  Schema.Struct({ toolCallId: Schema.String, switching: Schema.Unknown }),
+                ),
+              }),
+            ),
+          ),
+          Effect.map(({ asks }) => asks),
+          Effect.filterOrFail((asks) => asks.length > 0),
+          Effect.retry(Schedule.spaced(Duration.millis(20))),
+          Effect.timeout(Duration.seconds(5)),
+          TestClock.withLive,
+        );
+        const settings = Effect.map(readSettings(), (all) => ({
+          provider: all["model.provider"],
+          name: all["model.name"],
+          effort: all["model.reasoning_effort"],
+        }));
+
+        yield* HttpClientRequest.post("/connections/openai").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ url: `${openAi.url}/v1`, key: "sk-test" }),
+          HttpClient.execute,
+        );
+        yield* send;
+        const [ask] = yield* asked;
+
+        expect(ask?.switching).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
+        expect((yield* settings).name).toBe("");
+
+        yield* HttpClientRequest.post(`/threads/main/asks/${ask?.toolCallId}/switch`).pipe(
+          HttpClient.execute,
+        );
+        yield* finishedTurns(1);
+
+        const made = yield* calls(openAi.url);
+        expect(made.at(-1)).toMatchObject({ model: "gpt-5.4-mini" });
+        expect(yield* settings).toEqual({
+          provider: "openai_api",
+          name: "gpt-5.4-mini",
+          effort: "",
+        });
+        expect(JSON.stringify(made.at(-1))).toContain(switchedResult("model.name", "gpt-5.4-mini"));
+
+        yield* changeSetting("model.reasoning_effort", "high");
+        expect((yield* settings).effort).toBe("high");
+
+        expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+        expect(yield* settings).toEqual({ provider: "chatgpt_plan", name: "", effort: "" });
+      }),
+    ),
 );

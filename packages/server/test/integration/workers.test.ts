@@ -382,7 +382,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 2,200, so nothing starts in the
+        // With the tools, the first leaves the prompt under 80% of 2,350, so nothing starts in the
         // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -400,7 +400,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2200)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2350)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

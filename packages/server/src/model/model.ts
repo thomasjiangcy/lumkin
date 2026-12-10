@@ -17,7 +17,10 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
 
+import type { ReasoningEffort } from "@lumkin/api";
 import { ChatGpt } from "#connections/chatgpt.ts";
+
+export type Effort = typeof ReasoningEffort.Type;
 
 /** Which model answers. Recorded with every reply. */
 export class Model extends Context.Service<
@@ -90,6 +93,8 @@ export const anthropic = (options: {
   readonly contextWindow?: number | undefined;
   readonly apiKey: Redacted.Redacted;
   readonly apiUrl?: string;
+  /** Left out, as the model sees fit. */
+  readonly effort?: Effort | undefined;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
@@ -102,7 +107,10 @@ export const anthropic = (options: {
     // lets the next step read all of this one's prompt from the cache.
     AnthropicLanguageModel.layer({
       model: options.model,
-      config: { cache_control: { type: "ephemeral" } },
+      config: {
+        cache_control: { type: "ephemeral" },
+        ...(options.effort === undefined ? {} : { output_config: { effort: options.effort } }),
+      },
     }),
   ).pipe(
     Layer.provide(AnthropicClient.layer({ apiKey: options.apiKey, apiUrl: options.apiUrl })),
@@ -118,13 +126,18 @@ export const chatGpt = (options: {
   readonly contextWindow?: number | undefined;
   /** Left out, OpenAI itself. */
   readonly apiUrl?: string;
+  /** Left out, as the model sees fit. */
+  readonly effort?: Effort | undefined;
 }) =>
   Effect.map(ChatGpt, ({ token }) =>
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       // Not on an API key, where OpenAI turns down every request if the organization isn't verified.
-      reasoning: { summary: "auto" },
+      reasoning: {
+        summary: "auto",
+        ...(options.effort === undefined ? {} : { effort: options.effort }),
+      },
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
           // Lumkin's own fault, not the request's.

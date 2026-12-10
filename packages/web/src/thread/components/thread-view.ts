@@ -1473,7 +1473,7 @@ export const ThreadView = Html.component({
                                   id: item.key,
                                   thread: at,
                                   toolCallIds: item.toolCallIds,
-                                  provider: item.switching,
+                                  to: item.switching,
                                 },
                               })
                             : item.capability === "model"

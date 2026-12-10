@@ -3,7 +3,7 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi, ModelProvider, providerWords } from "@lumkin/api";
+import { LumkinApi, type ModelProvider, ModelSwitch, providerWords } from "@lumkin/api";
 import { Check } from "#components/icons.ts";
 import { AskFlag, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -68,7 +68,8 @@ const onPlan = (provider: typeof ModelProvider.Type) =>
   provider === "claude_plan" || provider === "chatgpt_plan";
 
 /**
- * Under the call that asked, asks the owner whether to switch to another connected model, saying
+ * Under the call that asked, asks the owner whether to switch to another connected provider, or
+ * another of its models, saying
  * that its first reply reads the thread without the cache. Not now goes on with the model Lumkin
  * has. It says it's switched until the thread hears, and the card goes.
  */
@@ -81,8 +82,8 @@ export const SwitchAskNoDeps = Html.component({
     thread: ThreadId,
     // The calls waiting on it, oldest first.
     toolCallIds: Schema.Array(Schema.String),
-    // The connected provider to switch to.
-    provider: ModelProvider,
+    // To another connected provider, or another of the provider's models.
+    to: ModelSwitch,
   }),
   model: Schema.Struct({
     switching: Schema.Boolean,
@@ -114,7 +115,7 @@ export const SwitchAskNoDeps = Html.component({
   },
   view: (h, { switching, switched, declining, failed }) => {
     const title = `${h.props.id}-title`;
-    const provider = h.props.provider;
+    const { provider, name } = h.props.to;
     const busy = switching || declining || switched;
 
     return h.form
@@ -125,7 +126,13 @@ export const SwitchAskNoDeps = Html.component({
         h.p
           .class("ask-title")
           .attr("id", title)
-          .children(`Switch to your ${providerWords[provider]}?`),
+          .children(
+            name === null
+              ? `Switch to your ${providerWords[provider]}?`
+              : name === ""
+                ? `Switch back to your ${providerWords[provider]}'s own model?`
+                : `Switch to ${name}?`,
+          ),
         h.p
           .class("ask-facts")
           .children(
