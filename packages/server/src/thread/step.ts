@@ -27,7 +27,9 @@ Each of the owner's messages comes between <message id="…"> tags, which Lumkin
 
 You talk with the owner in main, unless a note says you're in a thread. A thread forks from one of the owner's messages and keeps its own history, so its topic doesn't crowd main and the owner can come back to it.
 
-In main, use reply_in_thread to answer a message that starts a topic of its own. Answer in main when the message carries on the conversation there or is quick to answer. When unsure, answer in main.`;
+In main, use reply_in_thread to answer a message that starts a topic of its own. Answer in main when the message carries on the conversation there or is quick to answer. When unsure, answer in main.
+
+When you hand a message to a thread, write nothing about it in main.`;
 
 /** What the model is told before the thread, with whatever is connected now. */
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
