@@ -262,14 +262,15 @@ export const Counting = Mount.makeStream("Counting", {}, () =>
 );
 
 /**
- * Keeps the thread at the latest, as a chat does. It opens there, follows what arrives while it's
- * there, and goes there when a message is sent here. A long reply is followed until its start
+ * Keeps the thread at the latest, as a chat does. It opens there, or at the "New" rule when there's
+ * more unread than fits, follows what arrives while it's there, and goes there when a message is
+ * sent here. A long reply is followed until its start
  * reaches the top, and held there to be read down, unless the owner has read on past it. Whatever
  * arrives rises in. It reports whether the latest is in view, for the button that jumps there.
  */
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
-  { args: { sent: Schema.NullOr(Schema.String) } },
+  { args: { sent: Schema.NullOr(Schema.String), unread: Schema.NullOr(Schema.String) } },
   (scroller: HTMLElement, _args, changes) =>
     Stream.callback<boolean>(
       Effect.fnUntraced(function* (queue) {
@@ -299,6 +300,8 @@ export const FollowLatest = Mount.makeStream(
         let atLatest = true;
         let held: number | null = null;
         let sent: string | null = null;
+        let unread: string | null = null;
+        let placing = false;
 
         const report = () => {
           const now = distance() < near;
@@ -311,7 +314,26 @@ export const FollowLatest = Mount.makeStream(
           stuck = distance() < near || (held !== null && Math.abs(scroller.scrollTop - held) < 1);
           report();
         };
+        const place = () => {
+          const rule = column.querySelector<HTMLElement>(":scope .new-rule");
+          if (rule === null) {
+            return;
+          }
+          placing = false;
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const top = topOf(rule) - rem;
+          if (top < end()) {
+            stuck = false;
+            held = null;
+            scroller.scrollTop = top;
+          }
+          report();
+        };
         const follow = () => {
+          if (placing) {
+            place();
+            return;
+          }
           if (stuck) {
             const start = replyStart();
             const hold = start === null ? null : topOf(start);
@@ -369,6 +391,11 @@ export const FollowLatest = Mount.makeStream(
               scroller.scrollTop = end();
             }
             sent = args.sent;
+            if (args.unread !== null && args.unread !== unread) {
+              placing = true;
+              place();
+            }
+            unread = args.unread;
           }),
         ).pipe(Effect.forkScoped);
       }),
@@ -1271,7 +1298,7 @@ export const ThreadView = Html.component({
     ).children(
       (loaded
         ? scroller.onMount(
-            FollowLatest({ sent: sent.at(-1)?.key ?? null }).pipe(
+            FollowLatest({ sent: sent.at(-1)?.key ?? null, unread: ruled }).pipe(
               Mount.map((atLatest) => ThreadViewMessage.ScrolledThread({ atLatest })),
             ),
           )

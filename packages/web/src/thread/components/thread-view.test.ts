@@ -109,7 +109,7 @@ it.live("greets the owner before anything has been said", () =>
         connections: { model: { connected: true }, search: { connected: false } },
         connected: true,
       })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("heading"))
       .toHaveText("Good morning.");
   }),
@@ -122,7 +122,7 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
     scene
       .expectMount(PastedFiles())
       .loaded("thread", thread)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expectMount(Counting())
       .expect(tool)
       .toBeAbsent()
@@ -183,7 +183,7 @@ it.live("says the running call on the turn's line, and opens a step before it's 
           started(4, "call-2", "current_time"),
         ],
       })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(line)
       .toHaveCount(1)
       .click(line)
@@ -231,7 +231,7 @@ it.live(
             },
           ],
         })
-        .expectMount(FollowLatest({ sent: null }))
+        .expectMount(FollowLatest({ sent: null, unread: null }))
         .expectMount(Counting())
         .click(thinkingLine)
         .expect(words)
@@ -268,7 +268,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(send)
       .toBeDisabled()
       .type(box, "  Book the train  ")
@@ -300,7 +300,7 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .loaded("main", empty)
       .expect(HtmlLocator.role("heading"))
       .toBeAbsent()
@@ -311,7 +311,7 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
         SendMessage,
         ThreadViewMessage.SucceededSendMessage({ key: "sent-1", queueId: 1, time: props.now }),
       )
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .click(HtmlLocator.role("button", { name: "Stop" }))
       .expectExact(StopTurn.make({ thread: 3 }))
       .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: true }));
@@ -369,7 +369,7 @@ it.live("says under a message what its thread has, and opens it", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", kyoto)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(booked)
       .toHaveAttribute("class", "thread-line current")
       // While Lumkin works in it, that's what its line says.
@@ -387,7 +387,7 @@ it.live("starts a thread with the message it's on and how many replies follow", 
     scene
       .expectMount(PastedFiles())
       .loaded("thread", { ...empty, parentEventId: 2 })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .loaded("main", kyoto)
       .expect(Locator.text("Where would you like to start?"))
       .toHaveCount(1)
@@ -406,7 +406,7 @@ it.live("marks a thread's line while it has answers not yet read, unless it's th
     scene
       .expectMount(PastedFiles())
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(unread) })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("button", { name: "New replies. 1 reply. Lumkin is replying" }))
       .toHaveAttribute("class", "thread-line unread")
       .expect(HtmlLocator.role("button", { name: "2 replies. Latest: Booked." }))
@@ -455,7 +455,7 @@ const gardens = {
   ],
 };
 
-it.live("reads a thread as far as it shows, and says what's new since it was last read", () =>
+it.live("reads a thread as far as it shows, and opens at what's new since it was last read", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3, showing: 1 });
     const later = {
@@ -478,7 +478,7 @@ it.live("reads a thread as far as it shows, and says what's new since it was las
       .loaded("thread", gardens)
       .expectExact(MarkRead.make({ thread: 3, upTo: 12 }))
       .resolve(MarkRead, undefined)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: "said-11-0" }))
       .loaded("main", kyoto)
       .expect(Locator.text("New"))
       .toHaveCount(1)
@@ -554,7 +554,7 @@ it.live(
       scene
         .expectMount(PastedFiles())
         .loaded("thread", itami)
-        .expectMount(FollowLatest({ sent: null }))
+        .expectMount(FollowLatest({ sent: null, unread: null }))
         .fire(Locator.text("Where would you like to start?"), "click", tap)
         .emitted(ThreadViewEvents.OpenedThread({ id: 3 }))
         .fire(Locator.text("Fly into "), "click", tap)
@@ -578,7 +578,7 @@ it.live("starts a thread on the reply it's opened on with the first message, and
     scene
       .expectMount(PastedFiles())
       .loaded("main", itami)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("Itami"))
       .toHaveCount(1)
       .type(replyBox, "Book it")
@@ -591,7 +591,7 @@ it.live("starts a thread on the reply it's opened on with the first message, and
         ThreadViewMessage.StartedThread({ key: "sent-1", queueId: 9, time: props.now, id: 4 }),
       )
       .emitted(ThreadViewEvents.StartedThread({ id: 4 }))
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(Locator.text("Book it"))
       .toHaveCount(1);
   }),
@@ -625,7 +625,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .change(attach, { files: [picture, notes] })
       .expectExact(uploadPicture, uploadNotes)
       .next(uploadPicture, ThreadViewMessage.ShowedPreview({ key: "file-1", url: "blob:dusk" }))
@@ -656,7 +656,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
           files: [sentPicture, sentNotes],
         }),
       )
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       // In the message now, and no longer in the box.
       .expect(HtmlLocator.role("link", { name: "Open dusk.jpg" }))
       .toHaveAttributes({ href: "/files/h1" })
@@ -684,7 +684,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .fire(box, "dragenter")
       .expect(Locator.text("Drop files to attach them"))
       .toHaveCount(1)
@@ -703,7 +703,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
           files: [{ ...sentNotes }],
         }),
       )
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(HtmlLocator.role("link", { name: "Download notes.txt" }))
       .toHaveAttributes({ href: "/files/h2?name=notes.txt", download: "notes.txt" })
       .resolve(
@@ -714,7 +714,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
           time: props.now,
         }),
       )
-      .expectMount(FollowLatest({ sent: "sent-1" }));
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }));
   }),
 );
 
@@ -725,7 +725,7 @@ it.live("attaches files pasted into the message box", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .mounted(PastedFiles, [picture])
       .expectExact(uploadPicture)
       .next(uploadPicture, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h1" }))
@@ -742,7 +742,7 @@ it.live("stops an upload when its file is removed, and won't send with a file th
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .change(attach, { files: [picture, notes] })
       .expectExact(uploadPicture, uploadNotes)
       .click(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
@@ -772,7 +772,7 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .type(box, "Book the train")
       .keydown(box, "Enter")
       .expectIgnored()
@@ -814,13 +814,13 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     scene
       .expectMount(PastedFiles())
       .loaded("thread", empty)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .type(box, "What's in my notes?")
       .click(send)
       .expectExact(
         SendMessage.make({ thread: "main", key: "sent-1", text: "What's in my notes?", files: [] }),
       )
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(said)
       .toHaveCount(1)
       // The thread may have it before the server's answer is back.
@@ -838,7 +838,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       )
       .expect(said)
       .toHaveCount(1)
-      .expectMount(FollowLatest({ sent: "sent-1" }))
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(jump)
       .toHaveCount(0)
       .mounted(FollowLatest, false)
@@ -878,7 +878,7 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
     scene
       .expectMount(PastedFiles())
       .loaded("thread", thread)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expectMount(Counting())
       .expect(Locator.text("Thinking"))
       .toHaveCount(1)
@@ -935,7 +935,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(box)
       .toBeDisabled()
       .expect(box)
@@ -970,7 +970,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         threads: [],
         connections: { model: { connected: false }, search: { connected: false } },
       })
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(heading)
       .toHaveText("Hi, I'm Lumkin.")
       .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
@@ -1024,7 +1024,7 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", failedWith({ ...limit, resetAt: props.now + 7 * hour }))
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("You've reached your Claude plan's usage limit.", { exact: false }))
       .toHaveCount(1)
       .expect(Locator.text("It resets at 3:00 PM.", { exact: false }))
@@ -1049,7 +1049,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
     scene
       .expectMount(PastedFiles())
       .loaded("thread", failedWith(lapsed))
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(
         Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
       )
@@ -1073,7 +1073,7 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", failedWith(refused, "openai-responses", "openai"))
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
       .toHaveCount(1)
       // The card opens at the providers.
@@ -1102,7 +1102,7 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
           "openai",
         ),
       )
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("OpenAI couldn't answer this.", { exact: false }))
       .toHaveCount(1)
       .expect(Locator.text(message))
@@ -1206,7 +1206,7 @@ it.live("puts a line in the ask's place once search is connected from it, and go
     scene
       .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(searchConnected)
       .toBeAbsent()
       .childEmit(SearchAsk, "ask-call-search", SearchAskEvents.Connected())
@@ -1235,7 +1235,7 @@ it.live("says the search was skipped once the owner says not now", () =>
     scene
       .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
-      .expectMount(FollowLatest({ sent: null }))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .loaded("thread", skipped)
       .expectMount(Counting())
       .click(thinkingLine)
