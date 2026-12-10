@@ -26,7 +26,7 @@ it.live("says what switching costs, and switches once the owner says so", () =>
       .toHaveCount(1)
       .expect(
         Locator.text(
-          "Its first reply reads this thread without the cache, which uses more of your plan.",
+          "Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan.",
         ),
       )
       .toHaveCount(1)
@@ -56,7 +56,9 @@ it.live("says an API key costs more", () =>
 
     scene
       .expect(
-        Locator.text("Its first reply reads this thread without the cache, which costs more."),
+        Locator.text(
+          "Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which costs more.",
+        ),
       )
       .toHaveCount(1);
   }),

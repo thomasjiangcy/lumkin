@@ -51,7 +51,7 @@ export const settingsAbout: {
     takes:
       "claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it",
     description:
-      "Which of the owner's connected providers you think with. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
+      "Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
     default: "",
     check: (provider) =>
       Effect.gen(function* () {
@@ -68,7 +68,7 @@ export const settingsAbout: {
   "model.name": {
     takes: "a model's name, as the provider calls it, or empty for the one it was connected with",
     description:
-      "Which of the current provider's models you think with. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
+      "Which of the current provider's models you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
     default: "",
     check: (name) => (typeof name === "string" ? checkModel(name, "") : Effect.void),
     clears: ["model.reasoning_effort"],
@@ -76,7 +76,7 @@ export const settingsAbout: {
   "model.reasoning_effort": {
     takes: "low, medium, high, xhigh or max, or empty for as the model sees fit",
     description:
-      "How hard you think before answering. Not every model takes every level. It's set back to empty when the model changes.",
+      "How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.",
     default: "",
     check: (effort) =>
       Schema.is(ReasoningEffort)(effort)
