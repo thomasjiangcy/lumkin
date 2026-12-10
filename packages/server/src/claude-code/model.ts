@@ -572,7 +572,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             autoCompactEnabled: false,
             idleCompaction: false,
           },
-          // Unrecorded, so instructions and tools changed since the session started reach it on resuming.
           systemPrompt: {
             type: "preset",
             preset: "claude_code",
