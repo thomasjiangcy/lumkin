@@ -170,6 +170,52 @@ it.live("copies a message's files into the workspace, where the model reads on i
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.live("shows the model a picture it reads, keeping only a reference to it in the log", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const picture = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    yield* fs.writeFile(`${directory}/photo.txt`, picture);
+    const { url } = yield* startEmulator([
+      {
+        id: "look",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "read_file", arguments: { path: "photo.txt" } }],
+      },
+      answer,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("What's in the photo?");
+      const events = yield* finishedTurn;
+
+      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
+        toolCallId: expect.any(String),
+        content: [
+          { type: "text", text: "photo.txt is a picture:" },
+          {
+            type: "file",
+            hash: expect.any(String),
+            mediaType: "image/png",
+            size: picture.length,
+            name: "photo.txt",
+          },
+        ],
+        isError: false,
+      });
+      expect((yield* calls(url))[1].messages.at(-1).parts).toEqual([
+        expect.objectContaining({ type: "file", mediaType: "image/png" }),
+        {
+          type: "tool_result",
+          id: expect.any(String),
+          name: "read_file",
+          output: "photo.txt is a picture:",
+        },
+      ]);
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.live("runs commands in the environment, when there is one", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

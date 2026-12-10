@@ -2,6 +2,7 @@ import { Context, Effect, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { Environment } from "#environment/environment.ts";
+import type { FileStore } from "#files/store.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -60,24 +61,25 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 /**
  * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
  * Those that act on files or run commands come only with an environment, and act in it. Handing a
- * message to a thread and changing a setting come with the database and updates.
+ * message to a thread and changing a setting come with the database and updates, and reading a
+ * file with the file store, to keep pictures and PDFs it shows the model.
  */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
-  threads: Context.Context<SqlClient.SqlClient | Wakeup | Updates>,
+  services: Context.Context<SqlClient.SqlClient | Wakeup | Updates | FileStore>,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),
   withService(codemode, McpServers, mcp),
   connect,
-  withContext(replyInThread, threads),
-  withContext(changeSetting, threads),
+  withContext(replyInThread, services),
+  withContext(changeSetting, services),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [
-      withService(readFile, Environment, environment),
+      withContext(withService(readFile, Environment, environment), services),
       withService(writeFile, Environment, environment),
       withService(editFile, Environment, environment),
       withService(shell, Environment, environment),

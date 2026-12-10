@@ -125,6 +125,27 @@ export const summarised = (summary: string) =>
 const toText = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : describeFile(part)));
 
+/** A tool's result with files, as the model is shown it: its words, and each file it can be given. */
+const modelOutput = (content: typeof Content.Type, files: Loaded) =>
+  content.some((part) => part.type === "file")
+    ? content.map((part): Prompt.TextPartEncoded | Prompt.FilePartEncoded => {
+        if (part.type === "text") {
+          return part;
+        }
+
+        const loaded = files.get(part.hash);
+
+        return loaded instanceof Uint8Array
+          ? {
+              type: "file",
+              mediaType: part.mediaType,
+              data: loaded,
+              ...(part.name === undefined ? {} : { fileName: part.name }),
+            }
+          : { type: "text", text: describeFile(part) };
+      })
+    : undefined;
+
 /**
  * What the model sees of the log: the summary from the latest compaction, if there is one, and the
  * events it didn't cover.
@@ -186,6 +207,7 @@ export const buildPrompt = (
       role: "tool",
       content: calls.map(({ id, name }) => {
         const result = results.get(id);
+        const output = result === undefined ? undefined : modelOutput(result.content, files);
 
         return {
           type: "tool-result",
@@ -198,6 +220,7 @@ export const buildPrompt = (
                 ? "This tool was started, but its outcome is unknown."
                 : why
               : toText(result.content).join("\n"),
+          ...(output === undefined ? {} : { modelOutput: output }),
         };
       }),
     });

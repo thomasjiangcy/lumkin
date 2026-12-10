@@ -17,21 +17,28 @@ const text =
   /^(text\/.+|application\/(json|xml|javascript|x-yaml|yaml|toml|sql|x-sh|octet-stream)|application\/.+\+(json|xml))$/;
 
 /**
- * How the model sees a file: itself, as an image or a document, a page of its text, or only its
- * name. The limits are about the strictest of the providers'.
+ * The most a file of this type can be for the model to be shown it whole, as an image or a
+ * document. None, if it can't be. The limits are about the strictest of the providers'.
  */
-export const shownAs = ({ mediaType, size }: Attached) =>
+export const largestShown = (mediaType: string) =>
   images.has(mediaType)
-    ? size <= 5 * megabytes
+    ? 5 * megabytes
+    : mediaType === "application/pdf"
+      ? 30 * megabytes
+      : undefined;
+
+/** How the model sees a file: itself, as an image or a document, a page of its text, or only its name. */
+export const shownAs = ({ mediaType, size }: Attached) => {
+  const largest = largestShown(mediaType);
+
+  return largest !== undefined
+    ? size <= largest
       ? "whole"
       : "named"
-    : mediaType === "application/pdf"
-      ? size <= 30 * megabytes
-        ? "whole"
-        : "named"
-      : text.test(mediaType)
-        ? "page"
-        : "named";
+    : text.test(mediaType)
+      ? "page"
+      : "named";
+};
 
 /**
  * Where a file is copied in the thread's workspace, by its hash and name, so the same file is
@@ -51,10 +58,10 @@ export const workspacePath = ({
   return `attachments/${hash.slice(0, 8)}/${safe === "" || safe === "." || safe === ".." ? "file" : safe}`;
 };
 
-const filesIn = (events: ReadonlyArray<Event>) =>
+const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"]>) =>
   new Map(
     events.flatMap((event) =>
-      event.type === "input"
+      (event.type === "input" || event.type === "tool-finished") && types.includes(event.type)
         ? event.data.content.flatMap((part) => (part.type === "file" ? [[part.hash, part]] : []))
         : [],
     ),
@@ -69,7 +76,7 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   events: ReadonlyArray<Event>,
 ) {
   const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
-  const files = filesIn(events);
+  const files = filesIn(events, ["input"]);
 
   if (Option.isNone(environment) || files.size === 0) {
     return;
@@ -105,12 +112,12 @@ const join = (chunks: ReadonlyArray<Uint8Array>) => {
 };
 
 /**
- * What the files in `events`, those the prompt keeps, show the model. A file that can't be read is
- * only named.
+ * What the files in `events`, those the prompt keeps, show the model: the owner's and those tools
+ * gave. A file that can't be read is only named.
  */
 export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: ReadonlyArray<Event>) {
   const store = yield* FileStore;
-  const files = filesIn(events);
+  const files = filesIn(events, ["input", "tool-finished"]);
   const loaded = new Map<string, Uint8Array | Page>();
 
   yield* Effect.forEach(

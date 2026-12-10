@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect";
-import { AiError, LanguageModel, type Prompt, type Response, Tool } from "effect/ai";
+import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
@@ -204,17 +204,30 @@ const asHistory = (message: Prompt.Message) => {
 
 type Block = Exclude<SDKUserMessage["message"]["content"], string>[number];
 
+type ResultBlock = Exclude<
+  Extract<Block, { readonly type: "tool_result" }>["content"],
+  string | undefined
+>[number];
+
 const base64 = (data: Prompt.FilePart["data"]) =>
   data instanceof Uint8Array ? Buffer.from(data).toString("base64") : String(data);
 
+const isImage = (
+  mediaType: string,
+): mediaType is "image/png" | "image/jpeg" | "image/gif" | "image/webp" =>
+  mediaType === "image/png" ||
+  mediaType === "image/jpeg" ||
+  mediaType === "image/gif" ||
+  mediaType === "image/webp";
+
 /** A picture or a PDF, as Claude Code takes it. Anything else was already put into words. */
-const fileBlock = ({ mediaType, data }: Prompt.FilePart): Array<Block> =>
+const fileBlock = ({
+  mediaType,
+  data,
+}: Prompt.FilePart): Array<Extract<ResultBlock, { readonly type: "image" | "document" }>> =>
   mediaType === "application/pdf"
     ? [{ type: "document", source: { type: "base64", media_type: mediaType, data: base64(data) } }]
-    : mediaType === "image/png" ||
-        mediaType === "image/jpeg" ||
-        mediaType === "image/gif" ||
-        mediaType === "image/webp"
+    : isImage(mediaType)
       ? [{ type: "image", source: { type: "base64", media_type: mediaType, data: base64(data) } }]
       : [];
 
@@ -336,10 +349,36 @@ const parameters = (json: string): unknown => {
 const resultText = (part: Prompt.ToolResultPart) =>
   typeof part.result === "string" ? part.result : JSON.stringify(part.result);
 
+/** A call's answer through Lumkin's tool server, which takes words and pictures, but no PDFs. */
 const answerOf = (part: Prompt.ToolResultPart): CallToolResult => ({
-  content: [{ type: "text", text: resultText(part) }],
+  content:
+    part.modelOutput === undefined
+      ? [{ type: "text", text: resultText(part) }]
+      : part.modelOutput.map((output) =>
+          output.type === "text"
+            ? { type: "text", text: output.text }
+            : isImage(output.mediaType)
+              ? { type: "image", data: base64(output.data), mimeType: output.mediaType }
+              : { type: "text", text: Prompt.toolModelOutputToText([output]) },
+        ),
   isError: part.isFailure,
 });
+
+/** A call's answer in a message of the owner's, which takes words, pictures and PDFs. */
+const resultContent = (part: Prompt.ToolResultPart): string | Array<ResultBlock> =>
+  part.modelOutput === undefined
+    ? resultText(part)
+    : part.modelOutput.flatMap((output): Array<ResultBlock> => {
+        if (output.type === "text") {
+          return [{ type: "text", text: output.text }];
+        }
+
+        const blocks = fileBlock(output);
+
+        return blocks.length > 0
+          ? blocks
+          : [{ type: "text", text: Prompt.toolModelOutputToText([output]) }];
+      });
 
 /** Gives the answers to the calls waiting for them, and keeps the rest for calls still to come. */
 const answer = (held: Held, results: ReadonlyArray<Prompt.ToolResultPart>) => {
@@ -377,7 +416,7 @@ const userContent = (
         ...results.map((result) => ({
           type: "tool_result" as const,
           tool_use_id: result.id,
-          content: resultText(result),
+          content: resultContent(result),
           is_error: result.isFailure,
         })),
         ...request,
