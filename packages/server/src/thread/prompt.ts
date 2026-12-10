@@ -59,6 +59,14 @@ const fileParts = (
 export const stoppedNote =
   "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
 
+/** Why a call has no result, as the model is told. */
+export const notRun = {
+  wroteAgain: "Not run, because the owner wrote again first. Call it again if it still fits.",
+  stopped: "Not run, because the owner stopped you.",
+  failed: "Not run, because the turn failed.",
+  unknown: "This tool was not run.",
+};
+
 /** How the tools are described to the provider. Lumkin runs them itself. */
 export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
   Toolkit.make(
@@ -97,6 +105,18 @@ const tagged = (
   return wrapped;
 };
 
+/** The thread a prompt is for, when it isn't main, and the event in main it forks from. */
+export type Fork = { readonly threadId: number; readonly parentEventId: number };
+
+const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
+  const parent = events.find(({ id }) => id === parentEventId);
+  const asked = events.findLast(({ id, type }) => type === "input" && id <= parentEventId);
+  const from =
+    parent?.type === "input" ? `message ${parent.id}` : `your reply to message ${asked?.id}`;
+
+  return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
+};
+
 /** How the summary of what came before the latest compaction is put to the model. */
 export const summarised = (summary: string) =>
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
@@ -123,7 +143,7 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
 
 /**
  * What the model is sent, built from the log alone. `ask`, if given, is added last as the owner's,
- * as when asking for a summary.
+ * as when asking for a summary. In a thread, a note says so where main's part ends.
  */
 export const buildPrompt = (
   events: ReadonlyArray<Event>,
@@ -132,7 +152,13 @@ export const buildPrompt = (
     ask,
     files = new Map(),
     workspace = false,
-  }: { readonly ask?: string; readonly files?: Loaded; readonly workspace?: boolean } = {},
+    fork,
+  }: {
+    readonly ask?: string;
+    readonly files?: Loaded;
+    readonly workspace?: boolean;
+    readonly fork?: Fork | undefined;
+  } = {},
 ): Prompt.Prompt => {
   const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
   let calls: ReadonlyArray<ToolCall> = [];
@@ -151,7 +177,7 @@ export const buildPrompt = (
   };
 
   // Providers refuse a thread that goes on before every tool call has a result.
-  const answerCalls = () => {
+  const answerCalls = (why = notRun.unknown) => {
     if (calls.length === 0) {
       return;
     }
@@ -170,7 +196,7 @@ export const buildPrompt = (
             result === undefined
               ? started.has(id)
                 ? "This tool was started, but its outcome is unknown."
-                : "This tool was not run."
+                : why
               : toText(result.content).join("\n"),
         };
       }),
@@ -182,15 +208,33 @@ export const buildPrompt = (
   };
 
   const { summary, kept } = inPrompt(events);
+  const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
+  let noted = fork === undefined;
+
+  const addNote = () => {
+    if (!noted && fork !== undefined) {
+      answerCalls();
+      messages.push({ role: "system", content: forkNote(events, fork) });
+      noted = true;
+    }
+  };
 
   if (summary !== undefined) {
     addUser([{ type: "text", text: summarised(summary) }]);
+
+    if (threadStarts !== undefined && !kept.includes(threadStarts)) {
+      addNote();
+    }
   }
 
   for (const event of kept) {
+    if (event === threadStarts) {
+      addNote();
+    }
+
     switch (event.type) {
       case "input": {
-        answerCalls();
+        answerCalls(notRun.wroteAgain);
         addUser(
           tagged(
             event.id,
@@ -247,8 +291,10 @@ export const buildPrompt = (
       }
       case "turn-finished": {
         if (event.data.reason === "stopped") {
-          answerCalls();
+          answerCalls(notRun.stopped);
           addUser([{ type: "text", text: stoppedNote }]);
+        } else if (event.data.reason === "failed") {
+          answerCalls(notRun.failed);
         }
         break;
       }
@@ -260,6 +306,7 @@ export const buildPrompt = (
   }
 
   answerCalls();
+  addNote();
 
   if (ask !== undefined) {
     addUser([{ type: "text", text: ask }]);

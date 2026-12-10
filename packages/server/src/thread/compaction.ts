@@ -5,7 +5,7 @@ import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
-import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
+import { buildPrompt, type Fork, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
 
@@ -148,6 +148,7 @@ export interface Request {
   readonly tools: ReadonlyArray<RegisteredTool>;
   /** The thread has a workspace with its files copied in, and the model can read them there. */
   readonly workspace: boolean;
+  readonly fork: Fork | undefined;
 }
 
 // How much of the latest to keep as it was.
@@ -176,6 +177,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
   const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(covered, request.instructions, {
       ask: after === undefined ? firstAsk : updateAsk,
+      fork: request.fork,
       files: yield* loadFiles(inPrompt(covered).kept),
       workspace: request.workspace,
     }),

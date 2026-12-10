@@ -165,7 +165,7 @@ const sync = (messages: ReadonlyArray<Prompt.Message>) => {
       return { mark, after: messages.slice(index + 1) };
     }
   }
-  return { mark: undefined, after: messages.filter((message) => message.role !== "system") };
+  return { mark: undefined, after: messages[0]?.role === "system" ? messages.slice(1) : messages };
 };
 
 const tagged = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
@@ -248,7 +248,16 @@ const saidWith = (latest: ReadonlyArray<Prompt.Message>) => {
  * What Claude Code is told: the owner's latest words and files, after anything else it hasn't seen,
  * which is marked as what came before so that it isn't taken as a new request.
  */
-const toRequest = (after: ReadonlyArray<Prompt.Message>): Array<Block> => {
+const toRequest = (messages: ReadonlyArray<Prompt.Message>): Array<Block> => {
+  const notes = messages.flatMap((message) =>
+    message.role === "system"
+      ? [{ type: "text" as const, text: tagged("system-reminder", message.content) }]
+      : [],
+  );
+  return [...withoutNotes(messages.filter((message) => message.role !== "system")), ...notes];
+};
+
+const withoutNotes = (after: ReadonlyArray<Prompt.Message>): Array<Block> => {
   const lastOther = after.findLastIndex((message) => message.role !== "user");
   const said = saidWith(after.slice(lastOther + 1));
 
@@ -845,7 +854,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 
         // Another thread's reply, or one from before threads, is gone on from on a copy of its own,
         // so that no two threads write to one conversation.
-        const copy = mark !== undefined && mark.thread !== thread ? "kept" : "none";
+        const copy =
+          mark !== undefined && (mark.thread !== thread || results.length > 0) ? "kept" : "none";
         const current =
           conversation ?? (yield* start(model, instructions, options.tools, mark, thread, copy));
         conversations.set(thread, current);

@@ -59,22 +59,19 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 /**
  * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
  * Those that act on files or run commands come only with an environment, and act in it. Handing a
- * message to a thread comes only in main, with what starting one takes.
+ * message to a thread comes with what starting one takes.
  */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
-  main: Option.Option<Context.Context<SqlClient.SqlClient | Wakeup | Updates>>,
+  threads: Context.Context<SqlClient.SqlClient | Wakeup | Updates>,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),
   withService(codemode, McpServers, mcp),
   connect,
-  ...Option.match(main, {
-    onNone: () => [],
-    onSome: (context) => [withContext(replyInThread, context)],
-  }),
+  withContext(replyInThread, threads),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [
