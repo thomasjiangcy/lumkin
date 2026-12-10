@@ -334,7 +334,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 1,700, so nothing starts in the
+        // With the tools, the first leaves the prompt under 80% of 1,800, so nothing starts in the
         // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -352,7 +352,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 1700)));
+      }).pipe(Effect.provide(Lumkin(url, none, 1800)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -534,10 +534,9 @@ it.live(
   () =>
     Effect.gen(function* () {
       const { url } = yield* startEmulator([
-        // Only main is offered the tool.
         {
           id: "hand-off",
-          match: { tool: "reply_in_thread", hasToolResult: false },
+          times: 1,
           reply: [{ type: "tool_call", name: "reply_in_thread", arguments: { messageId: 1 } }],
         },
         { id: "answer", reply: [{ type: "text", text: "ANA 15 at 9:00." }] },
@@ -571,14 +570,71 @@ it.live(
 
       const [handing, answering] = yield* calls(url);
 
-      expect(JSON.stringify(handing)).toContain("reply_in_thread");
-      // The thread has main up to the message, which is the last thing it's given.
-      expect(answering.tools).not.toContain("reply_in_thread");
-      expect(answering.messages.at(-1)).toMatchObject({
-        role: "user",
-        parts: [{ type: "text", text: '<message id="1">\nFind flights to Kyoto.\n</message>' }],
-      });
+      expect(answering.tools).toEqual(handing.tools);
+      expect(answering.messages).toEqual([
+        ...handing.messages,
+        {
+          role: "developer",
+          parts: [
+            {
+              type: "text",
+              text: "You're in a thread forked from message 1. reply_in_thread doesn't work here.",
+            },
+          ],
+        },
+      ]);
     }).pipe(Effect.scoped),
+);
+
+it.live("hands a message to a thread even when the owner writes again while it's decided", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "hand-off",
+        times: 1,
+        timing: { ttftMs: 1000 },
+        reply: [{ type: "tool_call", name: "reply_in_thread", arguments: { messageId: 1 } }],
+      },
+      { id: "answer", reply: [{ type: "text", text: "Here's a plan." }] },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Plan five days in Karuizawa and Hakone.");
+      yield* Effect.sleep("300 millis");
+      yield* send("And seven days in Taiwan in January.");
+      const main = yield* finishedTurn;
+
+      expect(types(main)).toEqual([
+        "input",
+        "model-responded",
+        "tool-started",
+        "tool-finished",
+        "input",
+        "model-responded",
+        "turn-finished",
+      ]);
+      const { threads } = yield* HttpClient.get("/threads/main/events").pipe(
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(
+          Schema.decodeUnknownEffect(
+            Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.Int })) }),
+          ),
+        ),
+      );
+      const thread = threads[0]?.id ?? 0;
+
+      expect(main[3]?.data).toMatchObject({
+        content: [
+          {
+            type: "text",
+            text: `Message 1 is being answered in thread ${thread}. Don't answer it in main.`,
+          },
+        ],
+        isError: false,
+      });
+      expect(types(yield* finishedIn(thread))).toEqual(["model-responded", "turn-finished"]);
+    }).pipe(Effect.provide(Lumkin(url, none)));
+  }).pipe(Effect.scoped),
 );
 
 it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>

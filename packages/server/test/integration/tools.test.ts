@@ -1,12 +1,14 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } from "effect";
+import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import { inProcess, type Wakeup } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { editFile } from "#tools/edit-file.ts";
@@ -16,6 +18,7 @@ import { readOutput } from "#tools/read-output.ts";
 import { toolsFor } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import { writeFile } from "#tools/write-file.ts";
+import { toListeners, type Updates } from "#updates.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
@@ -285,7 +288,8 @@ it.live("offers the tools that act in an environment only when there is one", ()
   Effect.gen(function* () {
     const search = yield* Search;
     const mcp = yield* McpServers;
-    expect(toolsFor(search, mcp, Option.none(), Option.none()).map(({ name }) => name)).toEqual([
+    const threads = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates>();
+    expect(toolsFor(search, mcp, Option.none(), threads).map(({ name }) => name)).toEqual([
       "current_time",
       "read_output",
       "grep_output",
@@ -293,9 +297,10 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "web_search",
       "codemode",
       "connect",
+      "reply_in_thread",
     ]);
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment), Option.none());
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment), threads);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -306,6 +311,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "web_search",
       "codemode",
       "connect",
+      "reply_in_thread",
       "read_file",
       "write_file",
       "edit_file",
@@ -315,5 +321,9 @@ it.live("offers the tools that act in an environment only when there is one", ()
     expect(yield* shown(run?.run({ command: "echo here" }, context) ?? Effect.succeed([]))).toBe(
       "here\n[Exit code 0.]",
     );
-  }).pipe(Effect.provide(Layer.merge(Local, inNewDataDirectory(ServerDatabase)))),
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(Local, inNewDataDirectory(ServerDatabase), inProcess, toListeners),
+    ),
+  ),
 );

@@ -262,15 +262,14 @@ export const Counting = Mount.makeStream("Counting", {}, () =>
 );
 
 /**
- * Keeps the thread at the latest. It opens there, and follows what arrives while it's
- * there. A message sent here glides to the top as soon as it's sent, with room below for what
- * comes of it, and stays put while that arrives. Whatever arrives rises in. It reports whether
- * the latest is in view, for the button that jumps there.
+ * Keeps the thread at the latest, as a chat does. It opens there, follows what arrives while it's
+ * there, and goes there when a message is sent here. A long reply is followed until its start
+ * reaches the top, and held there to be read down, unless the owner has read on past it. Whatever
+ * arrives rises in. It reports whether the latest is in view, for the button that jumps there.
  */
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
-  // The key of the exchange that has room below it, once there is one.
-  { args: { room: Schema.NullOr(Schema.String) } },
+  { args: { sent: Schema.NullOr(Schema.String) } },
   (scroller: HTMLElement, _args, changes) =>
     Stream.callback<boolean>(
       Effect.fnUntraced(function* (queue) {
@@ -279,56 +278,52 @@ export const FollowLatest = Mount.makeStream(
           return;
         }
         const still = matchMedia("(prefers-reduced-motion: reduce)");
-        const roomed = () => column.querySelector<HTMLElement>(":scope > .room");
         const topOf = (element: HTMLElement) =>
           scroller.scrollTop +
           element.getBoundingClientRect().top -
           scroller.getBoundingClientRect().top;
-        const distance = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+        const end = () => scroller.scrollHeight - scroller.clientHeight;
+        const distance = () => end() - scroller.scrollTop;
+        const replyStart = () => {
+          const exchanges = column.querySelectorAll<HTMLElement>(":scope > .exchange");
+          const last = exchanges[exchanges.length - 1];
+          const yours = last?.querySelectorAll<HTMLElement>(":scope > .you");
+          const start =
+            yours === undefined || yours.length === 0
+              ? last?.firstElementChild
+              : yours[yours.length - 1]?.nextElementSibling;
+          return start instanceof HTMLElement ? start : null;
+        };
 
         let stuck = true;
         let atLatest = true;
-        let room: string | null = null;
-        // Gliding to a message sent here, and where to.
-        let gliding = false;
-        let headed = 0;
+        let held: number | null = null;
+        let sent: string | null = null;
 
         const report = () => {
-          const now = gliding || distance() < near;
+          const now = distance() < near;
           if (now !== atLatest) {
             atLatest = now;
             Queue.offerUnsafe(queue, now);
           }
         };
         const settle = () => {
-          gliding = false;
-          stuck = distance() < near;
+          stuck = distance() < near || (held !== null && Math.abs(scroller.scrollTop - held) < 1);
           report();
         };
-        const glide = (top: number) => {
-          headed = Math.min(top, scroller.scrollHeight - scroller.clientHeight);
-          if (Math.abs(scroller.scrollTop - headed) < 1) {
-            return settle();
-          }
-          gliding = true;
-          scroller.scrollTo({ top: headed, behavior: still.matches ? "instant" : "smooth" });
-        };
-        // A glide ends where it was headed, or when the owner takes over. Not every browser says
-        // when a scroll has ended.
-        const onScroll = () => {
-          if (!gliding || Math.abs(scroller.scrollTop - headed) < 1) {
-            settle();
-          }
-        };
-        // Follows only once the owner has read on past the message that has room.
         const follow = () => {
-          const group = roomed();
-          if (stuck && !gliding && (group === null || scroller.scrollTop > topOf(group) + 1)) {
-            scroller.scrollTop = scroller.scrollHeight;
+          if (stuck) {
+            const start = replyStart();
+            const hold = start === null ? null : topOf(start);
+            const readOn = hold === null || scroller.scrollTop > hold + 1;
+            const top = readOn ? end() : Math.min(end(), hold);
+
+            held = !readOn && hold < end() ? hold : null;
+            if (top > scroller.scrollTop) {
+              scroller.scrollTop = top;
+            }
           }
-          if (!gliding) {
-            report();
-          }
+          report();
         };
         const rise = (records: ReadonlyArray<MutationRecord>) => {
           for (const record of records) {
@@ -356,27 +351,24 @@ export const FollowLatest = Mount.makeStream(
         resized.observe(scroller);
         const arrived = new MutationObserver(rise);
         arrived.observe(column, { childList: true, subtree: true });
-        const takeOver = ["wheel", "touchstart", "keydown", "scrollend"];
-        scroller.addEventListener("scroll", onScroll, { passive: true });
-        takeOver.forEach((type) => scroller.addEventListener(type, settle, { passive: true }));
+        scroller.addEventListener("scroll", settle, { passive: true });
 
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             resized.disconnect();
             arrived.disconnect();
-            scroller.removeEventListener("scroll", onScroll);
-            takeOver.forEach((type) => scroller.removeEventListener(type, settle));
+            scroller.removeEventListener("scroll", settle);
           }),
         );
 
-        // Starts in the same frame as the message appears, which is as soon as it's sent.
         yield* Stream.runForEach(changes, (args) =>
           Effect.sync(() => {
-            const group = roomed();
-            if (args.room !== null && args.room !== room && group !== null) {
-              glide(topOf(group));
+            if (args.sent !== null && args.sent !== sent) {
+              stuck = true;
+              held = null;
+              scroller.scrollTop = end();
             }
-            room = args.room;
+            sent = args.sent;
           }),
         ).pipe(Effect.forkScoped);
       }),
@@ -848,7 +840,7 @@ export const ThreadView = Html.component({
     notice: Schema.NullOr(Schema.String),
     // How many messages this page has sent, which names the next.
     count: Schema.Int,
-    // The messages sent from this page. The last gets room below it.
+    // The messages sent from this page. Sending one goes to the latest.
     sent: Schema.Array(
       Schema.Struct({
         key: Schema.String,
@@ -1203,9 +1195,6 @@ export const ThreadView = Html.component({
           )
         : null;
     const last = groups.at(-1);
-    const mine = sent.at(-1)?.key;
-    const room =
-      last !== undefined && last.items.some((item) => item.key === mine) ? last.key : null;
     const scroller = h.main.class("scroller");
     // Where the cards in it answer: none come before the thread is started.
     const at = h.props.thread;
@@ -1282,7 +1271,7 @@ export const ThreadView = Html.component({
     ).children(
       (loaded
         ? scroller.onMount(
-            FollowLatest({ room }).pipe(
+            FollowLatest({ sent: sent.at(-1)?.key ?? null }).pipe(
               Mount.map((atLatest) => ThreadViewMessage.ScrolledThread({ atLatest })),
             ),
           )
@@ -1306,11 +1295,11 @@ export const ThreadView = Html.component({
                 ),
             on,
             groups.length === 0 && modelCard,
-            // The card goes in the last exchange, so it shows in the room below a message sent here.
+            // The card goes in the last exchange, under the message it's for.
             groups.map((group) =>
               h.div
                 .key(group.key)
-                .class("exchange", group.key === room && "room")
+                .class("exchange")
                 .children(
                   group.items.flatMap((item) => [
                     item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),

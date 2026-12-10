@@ -38,6 +38,12 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
    * "sequential" call in a reply makes all its calls run one at a time. Default "sequential".
    */
   readonly execution?: "sequential" | "parallel";
+  /**
+   * false if a message the owner sends while the model replies mustn't skip it. It then runs as
+   * soon as the reply is in, before the message is taken in. Only for quick calls that never ask
+   * the owner anything. Default true.
+   */
+  readonly skippable?: boolean;
   // A method, so that a list of tools can hold tools with different arguments.
   run(
     args: Parameters["Type"],

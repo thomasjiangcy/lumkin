@@ -12,6 +12,7 @@ import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
+import { forkOf } from "./threads.ts";
 
 // A placeholder until there is more to say.
 export const instructions = `# About you
@@ -20,7 +21,13 @@ You are Lumkin, a personal assistant for one person. Keep replies short and plai
 
 # Messages
 
-Each of the owner's messages comes between <message id="…"> tags, which Lumkin adds so that you can name a message. Never write them yourself.`;
+Each of the owner's messages comes between <message id="…"> tags, which Lumkin adds so that you can name a message. Never write them yourself.
+
+# Threads
+
+You talk with the owner in main, unless a note says you're in a thread. A thread forks from one of the owner's messages and keeps its own history, so its topic doesn't crowd main and the owner can come back to it.
+
+In main, use reply_in_thread to answer a message that starts a topic of its own. Answer in main when the message carries on the conversation there or is quick to answer. When unsure, answer in main.`;
 
 /** What the model is told before the thread, with whatever is connected now. */
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
@@ -114,6 +121,7 @@ const call = Effect.fnUntraced(function* (
     prompt: buildPrompt(events, request.instructions, {
       files: yield* loadFiles(inPrompt(events).kept),
       workspace: request.workspace,
+      fork: request.fork,
     }),
     toolkit: toToolkit(request.tools),
     // Lumkin runs the calls itself, after recording them.
@@ -219,6 +227,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     instructions: yield* Instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
+    fork: yield* forkOf(claim.threadId),
   };
   // Compacting again in the same step wouldn't make the prompt any shorter.
   let compacted = yield* compact(claim, yield* history(claim), request);
@@ -254,6 +263,20 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
     if (failure === undefined) {
       yield* prepareSummary(claim.threadId, [...events, replied], request);
+
+      const now = callsToRun([...events, replied], tools).filter(
+        (call) => tools.find(({ name }) => name === call.name)?.skippable === false,
+      );
+
+      if (now.length > 0) {
+        if (yield* runCalls(claim, now, tools)) {
+          return "waiting";
+        }
+
+        const after = yield* history(claim);
+
+        return callsToRun(after, tools).length === 0 && handedOff(after) ? "done" : "continue";
+      }
 
       // Each tool call needs its result before the model is called again.
       return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";

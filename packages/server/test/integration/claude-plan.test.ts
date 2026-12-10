@@ -150,7 +150,7 @@ const sent = (url: string, index: number) =>
   Effect.map(calls(url), (all): ReadonlyArray<{ role: string; text: string }> =>
     (all[index]?.messages ?? []).map((message: any) => ({
       role: message.role,
-      text: (message.parts ?? []).map((part: any) => part.text ?? "").join("\n"),
+      text: (message.parts ?? []).map((part: any) => part.text ?? part.output ?? "").join("\n"),
     })),
   );
 
@@ -238,6 +238,27 @@ it.live("tells Claude Code what it never saw as the conversation before", () =>
     expect(told[0]?.text).toMatch(
       /^<conversation-checkpoint>[\s\S]*<user>\nHello.\n<\/user>\n<assistant>\nHello from another model.\n<\/assistant>\n<\/conversation-checkpoint>\n\nWho are you\?$/,
     );
+  }).pipe(Effect.scoped),
+);
+
+it.live("tells Claude Code Lumkin's notes after the owner's words, as its own are", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+
+    yield* ask(
+      [
+        system,
+        { role: "user", content: "Find flights to Kyoto." },
+        { role: "system", content: "You're in a thread forked from message 1." },
+      ],
+      2,
+    ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const told = (yield* sent(url, 0)).filter(({ role }) => role === "user");
+
+    expect(told.map(({ text }) => text)).toEqual([
+      "Find flights to Kyoto.\n<system-reminder>\nYou're in a thread forked from message 1.\n</system-reminder>",
+    ]);
   }).pipe(Effect.scoped),
 );
 
@@ -509,7 +530,7 @@ it.live("gives a tool's result to the conversation after Lumkin starts again", (
     );
 
     expect(done.text).toBe("Done.");
-    expect(sessionOf(done)).toBe(sessionOf(called));
+    expect((yield* sent(url, 1)).find(({ role }) => role === "tool")?.text).toBe("Noted.");
     expect((yield* calls(url))[1]?.messages?.map((message: any) => message.role)).toEqual([
       "system",
       "user",
@@ -819,6 +840,44 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
     expect(request.map(({ role }) => role)).toEqual(["user", "assistant", "tool", "user"]);
     expect(request[3]?.text).toBe("And eggs.");
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  "leaves out what Claude Code wrote for a call it was stopped at, once started again there",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator(noteThenDone);
+      const home = yield* withHome;
+      const first = [system, { role: "user", content: "Note milk." }] as const;
+
+      const [eggs, done] = yield* Effect.gen(function* () {
+        const called = yield* ask(first, 1, [note]);
+        const eggs = [
+          ...first,
+          asSent(called),
+          answered(called, "Noted."),
+          { role: "user", content: "And eggs." },
+        ] as const;
+        return [eggs, yield* ask(eggs, 1, [note])] as const;
+      }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+      yield* ask([...eggs, asSent(done), { role: "user", content: "Thanks." }], 1, [note]).pipe(
+        Effect.provide(ClaudeCodeAt(url, home)),
+      );
+
+      const request = (yield* sent(url, (yield* calls(url)).length - 1)).filter(
+        ({ role }) => role !== "system",
+      );
+      expect(request.map(({ role }) => role)).toEqual([
+        "user",
+        "assistant",
+        "tool",
+        "user",
+        "assistant",
+        "user",
+      ]);
+      expect(request[2]?.text).toBe("Noted.");
+      expect(request.map(({ text }) => text).join("\n")).not.toContain("doesn't want to proceed");
+    }).pipe(Effect.scoped),
 );
 
 const summarising = [

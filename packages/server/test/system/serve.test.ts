@@ -33,29 +33,15 @@ const done = ["Done.", ...Array.from({ length: 30 }, (_, n) => `Line ${n + 1} of
   "\n\n",
 );
 
-/** How far below the top of the thread `locator` is, in pixels. */
-const below = (page: Page, locator: ReturnType<Page["getByText"]>) =>
+/** Whether all of `locator` is in view in the thread. */
+const inView = (page: Page, locator: ReturnType<Page["getByText"]>) =>
   Promise.all([page.getByRole("main").boundingBox(), locator.boundingBox()]).then(
-    ([main, box]) => (box?.y ?? Infinity) - (main?.y ?? 0),
+    ([main, box]) =>
+      main !== null &&
+      box !== null &&
+      box.y >= main.y &&
+      box.y + box.height <= main.y + main.height,
   );
-
-/** Waits up to 5 s for `locator` to stop moving where `ok` holds, and gives how far below it is. */
-const settles = async (
-  page: Page,
-  locator: ReturnType<Page["getByText"]>,
-  ok: (y: number) => boolean,
-) => {
-  let last = Number.NaN;
-  for (let tries = 0; tries < 50; tries++) {
-    const y = await below(page, locator);
-    if (ok(y) && y === last) {
-      return y;
-    }
-    last = y;
-    await page.waitForTimeout(100);
-  }
-  return last;
-};
 
 /** Opens `url` and clicks `button`, then gives what the thread, where it lands, greets with. */
 const clickThrough = (page: Page, origin: string, url: string, button: string) =>
@@ -185,25 +171,22 @@ it.live(
       ]);
       expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
 
-      // A message sent now goes to the top of the thread, past the long reply above it, and
-      // stays there while its answer arrives below it.
+      // A message sent now goes to the latest, as in a chat, and its answer comes in below it.
       yield* setRules(emulator.url, [
         { id: "thanks", match: {}, reply: [{ type: "text", text: "Any time." }] },
       ]);
       yield* Effect.promise(async () => {
-        // Not exact: the time it was sent is in it once the server has it.
-        const thanks = page.getByText("Thanks.");
-
         await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Thanks.");
         await page.getByRole("button", { name: "Send" }).click();
-        // Just below the top, under the message's own margin.
-        const placed = await settles(page, thanks, (y) => y >= 0 && y < 64);
-        expect(placed).toBeGreaterThanOrEqual(0);
-        expect(placed).toBeLessThan(64);
-        expect(await below(page, page.getByText("Line 30 of the note."))).toBeLessThan(0);
+        const answer = page.getByText("Any time.", { exact: true });
+        await answer.waitFor();
 
-        await page.getByText("Any time.", { exact: true }).waitFor();
-        expect(await below(page, thanks)).toBeCloseTo(placed, 0);
+        for (let tries = 0; tries < 50 && !(await inView(page, answer)); tries++) {
+          await page.waitForTimeout(100);
+        }
+        expect(await inView(page, answer)).toBe(true);
+        // Not exact: the time it was sent is in it once the server has it.
+        expect(await inView(page, page.getByText("Thanks."))).toBe(true);
       });
       // A file attached on the page goes up at once, and the model gets it with the message.
       yield* setRules(emulator.url, [

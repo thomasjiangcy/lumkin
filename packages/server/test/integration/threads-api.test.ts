@@ -238,7 +238,7 @@ it.live("hands the owner's message to a thread only from main, while its turn an
         error._tag === "CantHandOff" ? error.why : error._tag,
       );
 
-    expect(yield* why(1, handed)).toBe("Threads start from main, and this is a thread.");
+    expect(yield* why(1, handed)).toBe("reply_in_thread works only in main.");
     expect(yield* why(99)).toBe("There's no message of the owner's with id 99.");
 
     // A message answered in an earlier turn (4), and one with a thread the owner started (7).

@@ -908,7 +908,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     }),
     layer: showing(history),
   },
-  // Sent here: at the top with room below, at once, and still once the thread has it.
+  // Sent here: at the latest, at once, and still once the thread has it.
   sending: {
     props,
     model: model({

@@ -10,9 +10,7 @@
     height: 100dvh;
   }
 
-  /* Its height is what a message sent here gets as room below it (`cqh`). */
   .scroller {
-    container-type: size;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -54,11 +52,6 @@
   .exchange {
     display: flex;
     flex-direction: column;
-  }
-
-  /* Sent here: room below, so it can sit at the top while the reply arrives under it. */
-  .room {
-    min-height: calc(100cqh - 2rem);
   }
 
   /* Your message: the files it has, then what you wrote. */

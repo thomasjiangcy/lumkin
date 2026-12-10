@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
-import { buildPrompt, stoppedNote, summarised } from "./prompt.ts";
+import { buildPrompt, notRun, stoppedNote, summarised } from "./prompt.ts";
 import type { Loaded } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
@@ -195,6 +195,31 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
   );
 });
 
+it("says why a call wasn't run: the owner wrote again, stopped, or the turn failed", () => {
+  const asked = (id: string) =>
+    responded({
+      content: [{ type: "toolCall", id, name: "search", arguments: {} }],
+      stopReason: "toolUse",
+    });
+  const events = log([
+    input(1, "Find my report."),
+    asked("wrote"),
+    input(2, "The 2025 one."),
+    asked("stopped"),
+    stopped,
+    input(3, "Try again."),
+    asked("failed"),
+    { type: "turn-finished", data: { reason: "failed" } },
+  ]);
+  const results = buildPrompt(events, "Be brief.").content.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) => (part.type === "tool-result" ? [part.result] : []))
+      : [],
+  );
+
+  expect(results).toEqual([notRun.wroteAgain, notRun.stopped, notRun.failed]);
+});
+
 it("keeps messages next to each other as one, with a stop between them", () => {
   const events = log([
     input(1, "Plan my week."),
@@ -235,6 +260,92 @@ it("starts from the latest summary, and leaves out what it covers", () => {
     Prompt.make([
       { role: "user", content: [text(summarised("Train booked.")), said(4, "And the hotel.")] },
       { role: "assistant", content: [text("Which nights?")] },
+    ]).content,
+  );
+});
+
+const inThread = (events: ReadonlyArray<Event>, from: number) =>
+  events.map((event) => (event.id >= from ? { ...event, threadId: 2 } : event));
+
+const forkedFrom = (from: string) => ({
+  role: "system" as const,
+  content: `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`,
+});
+
+it("tells a thread so where main's part ends, after the message it was handed", () => {
+  const handed = log([input(1, "Find flights to Kyoto.")]);
+  const fork = { threadId: 2, parentEventId: 1 };
+
+  expect(buildPrompt(handed, "Be brief.", { fork }).content.slice(1)).toEqual(
+    Prompt.make([
+      { role: "user", content: [said(1, "Find flights to Kyoto.")] },
+      forkedFrom("message 1"),
+    ]).content,
+  );
+
+  const answered = inThread(
+    log([
+      input(1, "Find flights to Kyoto."),
+      responded({ content: [text("ANA 15 at 9:00.")], stopReason: "stop" }),
+    ]),
+    2,
+  );
+
+  expect(buildPrompt(answered, "Be brief.", { fork }).content.slice(1)).toEqual(
+    Prompt.make([
+      { role: "user", content: [said(1, "Find flights to Kyoto.")] },
+      forkedFrom("message 1"),
+      { role: "assistant", content: [text("ANA 15 at 9:00.")] },
+    ]).content,
+  );
+  expect(buildPrompt(answered, "Be brief.").content).toHaveLength(3);
+});
+
+it("tells a thread on Lumkin's reply which message the reply was to", () => {
+  const events = inThread(
+    log([
+      input(1, "Find flights to Kyoto."),
+      responded({ content: [text("ANA 15 at 9:00.")], stopReason: "stop" }),
+      { type: "turn-finished", data: { reason: "done" } },
+      input(2, "Book it."),
+    ]),
+    4,
+  );
+
+  expect(
+    buildPrompt(events, "Be brief.", { fork: { threadId: 2, parentEventId: 2 } }).content.slice(1),
+  ).toEqual(
+    Prompt.make([
+      { role: "user", content: [said(1, "Find flights to Kyoto.")] },
+      { role: "assistant", content: [text("ANA 15 at 9:00.")] },
+      forkedFrom("your reply to message 1"),
+      { role: "user", content: [said(4, "Book it.")] },
+    ]).content,
+  );
+});
+
+it("tells a thread so after the summary, once its start is summarised", () => {
+  const events = inThread(
+    log([
+      input(1, "Find flights to Kyoto."),
+      responded({ content: [text("ANA 15 at 9:00.")], stopReason: "stop" }),
+      { type: "turn-finished", data: { reason: "done" } },
+      input(2, "Book it."),
+      {
+        type: "compacted",
+        data: { upTo: 3, summary: "ANA 15 found.", provider: "p", model: "m", usage },
+      },
+    ]),
+    2,
+  );
+
+  expect(
+    buildPrompt(events, "Be brief.", { fork: { threadId: 2, parentEventId: 1 } }).content.slice(1),
+  ).toEqual(
+    Prompt.make([
+      { role: "user", content: [text(summarised("ANA 15 found."))] },
+      forkedFrom("message 1"),
+      { role: "user", content: [said(4, "Book it.")] },
     ]).content,
   );
 });

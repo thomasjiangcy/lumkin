@@ -124,7 +124,7 @@ export const handOff = Effect.fn("threads.handOff")(function* (
   });
 
   if (fromThread !== main) {
-    return yield* new CantHandOff({ why: "Threads start from main, and this is a thread." });
+    return yield* new CantHandOff({ why: "reply_in_thread works only in main." });
   }
 
   const id = yield* sql.withTransaction(
@@ -332,6 +332,13 @@ const threadRow = Effect.fnUntraced(function* (threadId: number) {
   });
 
   return yield* find(threadId);
+});
+
+/** Where the thread forks from main, or nothing for main. */
+export const forkOf = Effect.fnUntraced(function* (threadId: number) {
+  const { parentEventId } = yield* threadRow(threadId);
+
+  return parentEventId === null ? undefined : { threadId, parentEventId };
 });
 
 /**
