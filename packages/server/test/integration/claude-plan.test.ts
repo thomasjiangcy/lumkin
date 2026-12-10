@@ -15,7 +15,9 @@ import {
 } from "effect";
 import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { TestClock } from "effect/testing";
 
+import { declinedResult } from "@lumkin/api";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
@@ -119,16 +121,21 @@ const asSent = (reply: LanguageModel.GenerateTextResponse<any>): Prompt.MessageE
 const answered = (
   reply: LanguageModel.GenerateTextResponse<any>,
   result: string,
+  isFailure = false,
 ): Prompt.MessageEncoded => ({
   role: "tool",
   content: reply.toolCalls.map((call) => ({
     type: "tool-result" as const,
     id: call.id,
     name: call.name,
-    isFailure: false,
+    isFailure,
     result,
   })),
 });
+
+/** Each of the reply's tool calls answered as Lumkin does once the owner says not now. */
+const declined = (reply: LanguageModel.GenerateTextResponse<any>) =>
+  answered(reply, declinedResult("search"), true);
 
 const markOf = (reply: LanguageModel.GenerateTextResponse<any>) =>
   reply.content.find((part) => part.type === "text")?.metadata["claudeCode"];
@@ -510,6 +517,41 @@ it.live("gives a tool's result to the conversation after Lumkin starts again", (
       "assistant",
       "tool",
     ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("gives a declined call's result to the conversation after it was idle and closed", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "search",
+        match: { textContains: "Weather?" },
+        times: 1,
+        reply: [
+          { type: "reasoning", text: "Looking it up." },
+          { type: "tool_call", name: "mcp__lumkin__note", arguments: { text: "weather" } },
+        ],
+      },
+      ...noteThenDone,
+    ]);
+    const home = yield* withHome;
+    const first = [system, { role: "user", content: "Note milk." }] as const;
+
+    const done = yield* Effect.gen(function* () {
+      const noted = yield* ask(first, 1, [note]);
+      const upToNoted = [
+        ...first,
+        asSent(noted),
+        answered(noted, "Noted."),
+        { role: "user", content: "Weather?" },
+      ] as const;
+      const searching = yield* ask(upToNoted, 1, [note]);
+      yield* TestClock.adjust(Duration.minutes(5));
+      yield* TestClock.withLive(Effect.sleep(Duration.seconds(1)));
+      return yield* ask([...upToNoted, asSent(searching), declined(searching)], 1, [note]);
+    }).pipe(Effect.provide(Layer.merge(ClaudeCodeAt(url, home), TestClock.layer())));
+
+    expect(done.text).toBe("Done.");
   }).pipe(Effect.scoped),
 );
 
