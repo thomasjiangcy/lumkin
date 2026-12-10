@@ -12,7 +12,7 @@ import {
   releaseClaim,
   renewClaim,
 } from "./claims.ts";
-import { takeAnswered } from "./asks.ts";
+import { askedChange, takeAnswered } from "./asks.ts";
 import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
@@ -99,13 +99,15 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
     Effect.gen(function* () {
       const answered = yield* takeAnswered(claim.threadId);
 
-      for (const { toolCallId, capability, answer, account, switchTo } of answered) {
+      for (const { toolCallId, capability, answer, account } of answered) {
+        const change = yield* askedChange(claim.threadId, toolCallId);
+
         if (answer === "declined") {
           yield* appendInTransaction(claim, {
             type: "tool-finished",
             data: {
               toolCallId,
-              content: text(switchTo === null ? declinedResult(capability) : notSwitchedResult),
+              content: text(Option.isNone(change) ? declinedResult(capability) : notSwitchedResult),
               isError: true,
             },
           });
@@ -116,7 +118,9 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
             data: {
               toolCallId,
               content: text(
-                switchTo === null ? connectedResult(capability, account) : switchedResult(switchTo),
+                Option.isNone(change)
+                  ? connectedResult(capability, account)
+                  : switchedResult(change.value.key, change.value.value),
               ),
               isError: false,
             },

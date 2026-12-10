@@ -112,6 +112,9 @@ export const ModelProvider = Schema.Literals([
   "openai_api",
 ]);
 
+/** How hard a model thinks before it answers, as every provider that takes it names it. */
+export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
+
 /** Each provider as the owner and the model are told of it. */
 export const providerWords: Readonly<Record<typeof ModelProvider.Type, string>> = {
   claude_plan: "Claude plan",
@@ -119,6 +122,12 @@ export const providerWords: Readonly<Record<typeof ModelProvider.Type, string>> 
   anthropic_api: "Anthropic API key",
   openai_api: "OpenAI API key",
 };
+
+/** A switch to another connected provider, or, with a name, to another of the provider's models. */
+export const ModelSwitch = Schema.Struct({
+  provider: ModelProvider,
+  name: Schema.NullOr(Schema.String),
+});
 
 /** What a tool can need the owner to connect. */
 export const Capability = Schema.Literals(["search", "google", "model"]);
@@ -146,8 +155,12 @@ export const connectedResult = (capability: typeof Capability.Type, account: str
       : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
 
 /** What a call that asked to switch models gives back once the owner says to. */
-export const switchedResult = (provider: typeof ModelProvider.Type) =>
-  `The owner switched you to their ${providerWords[provider]}.`;
+export const switchedResult = (key: "model.provider" | "model.name", value: string) =>
+  key === "model.provider" && Schema.is(ModelProvider)(value)
+    ? `The owner switched you to their ${providerWords[value]}.`
+    : value === ""
+      ? "The owner switched you back to the model you were connected with."
+      : `The owner switched you to ${value}.`;
 
 /** What a call that asked to switch models gives back when the owner says not now. */
 export const notSwitchedResult = "The owner chose not to switch.";
@@ -170,8 +183,8 @@ export const Ask = Schema.Struct({
   adding: Schema.optionalKey(Schema.Boolean),
   // For Google: an account whose sign-in lapsed, to sign in to again.
   account: Schema.optionalKey(Schema.String),
-  // For a model: the connected provider to switch to, once the owner says so.
-  switching: Schema.optionalKey(ModelProvider),
+  // For a model: the switch to make once the owner says so.
+  switching: Schema.optionalKey(ModelSwitch),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -489,6 +502,10 @@ export const Settings = Schema.Struct({
   "ui.show_steps": Schema.Boolean,
   // Which connected provider Lumkin thinks with. Empty, whichever is connected.
   "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
+  // Which of the provider's models. Empty, the one it was connected with.
+  "model.name": Schema.String,
+  // How hard it thinks. Empty, as the model sees fit.
+  "model.reasoning_effort": Schema.Union([Schema.Literal(""), ReasoningEffort]),
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

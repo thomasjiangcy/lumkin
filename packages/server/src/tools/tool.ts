@@ -1,7 +1,6 @@
 import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
-import type { ModelProvider } from "@lumkin/api";
 import type { Content } from "@lumkin/api/content.ts";
 import type { Capability } from "#thread/asks.ts";
 
@@ -16,12 +15,11 @@ export type ToolContext = {
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{ readonly message: string }> {}
 
 /**
- * The tool can't run until the owner connects `capability`, so the owner is asked: for a model, to
- * switch to one connected already, if `switchTo` is given.
+ * The tool can't run until the owner connects `capability`, or says yes to what the call asks, so
+ * the owner is asked.
  */
 export class NotConnected extends Data.TaggedError("NotConnected")<{
   readonly capability: Capability;
-  readonly switchTo?: typeof ModelProvider.Type;
 }> {}
 
 /** Arguments arrive as JSON, so decoding them needs no services. */

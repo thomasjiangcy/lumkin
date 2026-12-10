@@ -200,10 +200,12 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         if (Option.isNone(switchTo)) {
           return yield* new HttpApiError.NotFound();
         }
-        yield* changeSetting("model.provider", switchTo.value).pipe(
-          Effect.andThen(answerSwitch(id, params.toolCallId)),
-          Effect.orDie,
-        );
+        const { provider, name } = switchTo.value;
+        yield* (
+          name === null
+            ? changeSetting("model.provider", provider)
+            : changeSetting("model.name", name)
+        ).pipe(Effect.andThen(answerSwitch(id, params.toolCallId)), Effect.orDie);
         yield* wake;
         yield* threadChanged(id);
       }),

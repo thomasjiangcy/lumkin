@@ -36,7 +36,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
 
   const index = yield* servicesIndex;
   const services = yield* Effect.context<
-    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections
+    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
   >();
 
   return yield* step(claim).pipe(

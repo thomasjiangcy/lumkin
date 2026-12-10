@@ -1,7 +1,8 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { ModelProvider, providerWords, Settings } from "@lumkin/api";
+import { ModelProvider, providerWords, ReasoningEffort, Settings } from "@lumkin/api";
+import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections } from "#model/providers.ts";
 import { Updates } from "#updates.ts";
 
@@ -12,6 +13,14 @@ export const namespaces = {
 };
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
+
+/** What a setting's check can look at. */
+export type CheckNeeds = ModelConnections | Models | SqlClient.SqlClient;
+
+const checkModel = (name: string, effort: typeof ReasoningEffort.Type | "") =>
+  Effect.flatMap(Models, ({ check }) => check(name, effort || undefined)).pipe(
+    Effect.mapError((why) => new CantChange({ why })),
+  );
 
 /**
  * What each setting takes and does, as the model is told, and its value until the owner changes
@@ -26,7 +35,9 @@ export const settingsAbout: {
         /** Refuses a value that fits but can't be used now. */
         readonly check?: (
           value: (typeof Settings.Type)[keyof typeof Settings.Type],
-        ) => Effect.Effect<void, CantChange, ModelConnections>;
+        ) => Effect.Effect<void, CantChange, CheckNeeds>;
+        /** Set back to their defaults when this one changes. */
+        readonly clears?: ReadonlyArray<Key>;
       }
     : never;
 } = {
@@ -52,6 +63,27 @@ export const settingsAbout: {
           });
         }
       }),
+    clears: ["model.name", "model.reasoning_effort"],
+  },
+  "model.name": {
+    takes: "a model's name, as the provider calls it, or empty for the one it was connected with",
+    description:
+      "Which of the current provider's models you think with. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
+    default: "",
+    check: (name) => (typeof name === "string" ? checkModel(name, "") : Effect.void),
+    clears: ["model.reasoning_effort"],
+  },
+  "model.reasoning_effort": {
+    takes: "low, medium, high, xhigh or max, or empty for as the model sees fit",
+    description:
+      "How hard you think before answering. Not every model takes every level. It's set back to empty when the model changes.",
+    default: "",
+    check: (effort) =>
+      Schema.is(ReasoningEffort)(effort)
+        ? Effect.flatMap(Effect.orDie(readSettings()), (settings) =>
+            checkModel(settings["model.name"], effort),
+          )
+        : Effect.void,
   },
 };
 
@@ -106,11 +138,20 @@ export const changeSetting = Effect.fn("settings.change")(function* (key: string
   yield* settingsAbout[setting].check?.(given) ?? Effect.void;
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
+  const before = (yield* readSettings())[setting];
+  const clears = before === given ? [] : (settingsAbout[setting].clears ?? []);
 
-  yield* sql`
-    insert into settings (key, value, changed_at) values (${setting}, ${JSON.stringify(given)}, ${now})
-    on conflict (key) do update set value = excluded.value, changed_at = excluded.changed_at
-  `;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`
+        insert into settings (key, value, changed_at) values (${setting}, ${JSON.stringify(given)}, ${now})
+        on conflict (key) do update set value = excluded.value, changed_at = excluded.changed_at
+      `;
+      if (clears.length > 0) {
+        yield* sql`delete from settings where ${sql.in("key", clears)}`;
+      }
+    }),
+  );
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "settings-changed" }));
   return given;
 });

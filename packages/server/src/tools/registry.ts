@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import { Environment } from "#environment/environment.ts";
 import type { FileStore } from "#files/store.ts";
+import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
@@ -70,7 +71,9 @@ export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
-  services: Context.Context<SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections>,
+  services: Context.Context<
+    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
+  >,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),

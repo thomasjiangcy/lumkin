@@ -9,7 +9,7 @@ const props = {
   id: "ask-call-switch",
   thread: 3,
   toolCallIds: ["call-switch"],
-  provider: "chatgpt_plan" as const,
+  to: { provider: "chatgpt_plan" as const, name: null },
 };
 const calls = { thread: 3, toolCallIds: ["call-switch"] };
 
@@ -49,7 +49,10 @@ it.live("says what switching costs, and switches once the owner says so", () =>
 
 it.live("says an API key costs more", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(SwitchAskNoDeps, { ...props, provider: "openai_api" });
+    const scene = yield* HtmlScene.make(SwitchAskNoDeps, {
+      ...props,
+      to: { provider: "openai_api", name: null },
+    });
 
     scene
       .expect(
@@ -71,5 +74,25 @@ it.live("goes on with the model Lumkin has when the owner says not now", () =>
       .expect(switchTo)
       .toBeDisabled()
       .resolve(DeclineSwitch, SwitchAskMessage.SucceededDecline());
+  }),
+);
+
+it.live("names the model when it's another of the provider's", () =>
+  Effect.gen(function* () {
+    const named = yield* HtmlScene.make(SwitchAskNoDeps, {
+      ...props,
+      to: { provider: "claude_plan", name: "claude-sonnet-5-5" },
+    });
+
+    named.expect(HtmlLocator.role("form", { name: "Switch to claude-sonnet-5-5?" })).toHaveCount(1);
+
+    const own = yield* HtmlScene.make(SwitchAskNoDeps, {
+      ...props,
+      to: { provider: "claude_plan", name: "" },
+    });
+
+    own
+      .expect(HtmlLocator.role("form", { name: "Switch back to your Claude plan's own model?" }))
+      .toHaveCount(1);
   }),
 );

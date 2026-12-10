@@ -1,14 +1,14 @@
-import { Context, Effect, Layer, Option } from "effect";
-import type { LanguageModel } from "effect/ai";
+import { Context, Effect, Layer, Option, Stream } from "effect";
+import { LanguageModel } from "effect/ai";
 import type { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { ClaudeConversations, claudePlan, type CurrentThread } from "#claude-code/model.ts";
+import { ClaudeConversations, claudePlan, CurrentThread } from "#claude-code/model.ts";
 import { readSettings } from "#settings.ts";
-import { anthropic, chatGpt, defaultModel, type Model, openAi } from "./model.ts";
+import { anthropic, chatGpt, defaultModel, type Effort, type Model, openAi } from "./model.ts";
 import { connectedProviders, type Provider } from "./providers.ts";
 
 const make = (chatGptUrl: string) =>
@@ -18,52 +18,61 @@ const make = (chatGptUrl: string) =>
     const anthropicApi = yield* AnthropicApi;
     const claude = yield* ClaudePlan;
     const conversations = yield* ClaudeConversations;
-    const onPlan = chatGpt({ model: defaultModel, apiUrl: chatGptUrl }).pipe(
-      Layer.provide(Layer.succeed(ChatGpt, plan)),
-    );
 
     const services = yield* Effect.context<
       ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan | SqlClient.SqlClient
     >();
 
-    const asked = (provider: Provider) =>
+    const asked = (provider: Provider, name: string, effort: Effort | undefined) =>
       Effect.gen(function* () {
         switch (provider) {
           case "openai_api": {
             const connection = Option.getOrThrow(yield* api.connection);
+            const model = name || connection.model;
             return {
-              name: connection.model,
+              name: model,
               layer: openAi({
-                model: connection.model,
-                contextWindow: connection.contextWindow,
+                model,
+                contextWindow: model === connection.model ? connection.contextWindow : undefined,
                 apiKey: connection.key,
                 apiUrl: connection.url,
+                reasoning: effort === undefined ? undefined : { effort },
               }),
             };
           }
           case "anthropic_api": {
             const connection = Option.getOrThrow(yield* anthropicApi.connection);
+            const model = name || connection.model;
             return {
-              name: connection.model,
+              name: model,
               layer: anthropic({
-                model: connection.model,
-                contextWindow: connection.contextWindow,
+                model,
+                contextWindow: model === connection.model ? connection.contextWindow : undefined,
                 apiKey: connection.key,
                 apiUrl: connection.url,
+                effort,
               }),
             };
           }
           case "claude_plan": {
             const connection = Option.getOrThrow(yield* claude.connection);
+            const model = name || connection.model;
             return {
-              name: connection.model,
-              layer: claudePlan(connection).pipe(
+              name: model,
+              layer: claudePlan({ model, effort }).pipe(
                 Layer.provide(Layer.succeed(ClaudeConversations, conversations)),
               ),
             };
           }
-          case "chatgpt_plan":
-            return { name: defaultModel, layer: onPlan };
+          case "chatgpt_plan": {
+            const model = name || defaultModel;
+            return {
+              name: model,
+              layer: chatGpt({ model, apiUrl: chatGptUrl, effort }).pipe(
+                Layer.provide(Layer.succeed(ChatGpt, plan)),
+              ),
+            };
+          }
         }
       });
 
@@ -73,15 +82,58 @@ const make = (chatGptUrl: string) =>
       if (provider === undefined) {
         return Option.none();
       }
+      const settings = yield* readSettings();
 
-      return Option.some({ provider, ...(yield* asked(provider)) });
+      return Option.some({
+        provider,
+        ...(yield* asked(
+          provider,
+          settings["model.name"],
+          settings["model.reasoning_effort"] || undefined,
+        )),
+      });
     }).pipe(
       Effect.provide(services),
       // Lumkin's own fault if it can't tell.
       Effect.orDie,
     );
 
-    return Models.of({ current });
+    const check = (name: string, effort: Effort | undefined) =>
+      Effect.gen(function* () {
+        const provider = yield* Effect.orDie(currentProvider);
+
+        if (provider === undefined) {
+          return yield* Effect.fail("No model is connected.");
+        }
+        const { name: model, layer } = yield* Effect.orDie(asked(provider, name, effort));
+
+        if (provider === "claude_plan") {
+          const offered = yield* Effect.mapError(conversations.models, (error) => error.message);
+          const found = offered.find(
+            ({ value, resolvedModel }) => value === model || resolvedModel === model,
+          );
+          if (found === undefined) {
+            return yield* Effect.fail(
+              `The owner's Claude plan has no model called ${model}. It has ${offered.map(({ value, resolvedModel }) => resolvedModel ?? value).join(", ")}.`,
+            );
+          }
+          const levels = found.supportedEffortLevels ?? [];
+          if (effort !== undefined && !levels.includes(effort)) {
+            return yield* Effect.fail(
+              `${model} doesn't take ${effort} effort. It takes ${levels.join(", ") || "none"}.`,
+            );
+          }
+          return;
+        }
+
+        yield* Stream.runDrain(LanguageModel.streamText({ prompt: "Say ok." })).pipe(
+          Effect.provide(layer),
+          Effect.provideService(CurrentThread, 0),
+          Effect.mapError((error) => `${model} didn't answer: ${error.message}`),
+        );
+      }).pipe(Effect.provide(services), Effect.withSpan("models.check"));
+
+    return Models.of({ current, check });
   });
 
 /**
@@ -103,6 +155,12 @@ export class Models extends Context.Service<
         readonly layer: Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
       }>
     >;
+    /**
+     * Fails with why, if the current provider has no model `name` (empty, the one it was
+     * connected with) or it doesn't take `effort`. Claude's plan says from its list of models;
+     * any other is asked once.
+     */
+    readonly check: (name: string, effort: Effort | undefined) => Effect.Effect<void, string>;
   }
 >()("lumkin/Models") {
   /** `chatGptUrl` is where the plan's model is asked, given for tests. */

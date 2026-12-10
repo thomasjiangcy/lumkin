@@ -8,6 +8,7 @@ import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileStore } from "#files/store.ts";
+import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -344,7 +345,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
     const search = yield* Search;
     const mcp = yield* McpServers;
     const services = yield* Effect.context<
-      SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections
+      SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
     >();
     expect(toolsFor(search, mcp, Option.none(), services).map(({ name }) => name)).toEqual([
       "current_time",
