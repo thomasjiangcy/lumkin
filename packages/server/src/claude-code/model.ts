@@ -572,7 +572,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             autoCompactEnabled: false,
             idleCompaction: false,
           },
-          systemPrompt: { type: "preset", preset: "claude_code", append: asLumkin(instructions) },
+          systemPrompt: {
+            type: "preset",
+            preset: "claude_code",
+            append: asLumkin(instructions),
+            snapshot: false,
+          },
           ...(mark === undefined ? {} : { resume: mark.session, resumeSessionAt: mark.uuid }),
           ...(copy === "aside" ? { forkSession: true, persistSession: false } : {}),
           ...(copy === "kept" ? { forkSession: true } : {}),
