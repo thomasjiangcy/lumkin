@@ -124,6 +124,8 @@ The release workflow checks that the tag is signed by a key on the repository ow
 
 `pnpm dev` runs the server from source and restarts it on changes, with telemetry kept on this machine. It also rebuilds the pages on changes, so reload to see them. `pnpm check` formats, lints, type checks and tests.
 
+If your browser can't use the local owner's passkey, leave `pnpm dev` running and run `pnpm dev:login` in another terminal. Open the private link in the browser you want to sign in. It works once within two minutes and starts a normal session without changing the passkey. This helper is only for the checkout's default `packages/server/.lumkin` on `http://localhost:4000`. It isn't part of the release executable.
+
 The pages are in `packages/web`, built with [Effect UI](https://ui.effect.website). It isn't on npm yet, so it's installed from a snapshot of one commit. To work on a page in each of its states, without a server, run the workbench and open `/__workbench/`:
 
 ```bash
