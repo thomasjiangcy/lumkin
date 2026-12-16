@@ -21,6 +21,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { Polling } from "#telegram/polling.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -38,7 +39,12 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 });
 
 // Later layers are released last, so telemetry still records everything else closing.
-const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, WatchQueue).pipe(
+const Lumkin = Layer.mergeAll(
+  Server.pipe(Layer.provide(HttpServer)),
+  Workers,
+  WatchQueue,
+  Polling,
+).pipe(
   // One Wakeup, one Updates and one Stops, shared by the server and the workers.
   Layer.provide([
     Models.layer,

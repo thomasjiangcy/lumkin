@@ -156,7 +156,7 @@ export const connectedResult = (capability: typeof Capability.Type, account: str
     : capability === "model"
       ? `The owner connected their ${account}, which you think with from now on.`
       : capability === "telegram"
-        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}. Messages to it don't reach you yet.`
+        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}, and paired their Telegram account with it. Messages to it don't reach you yet.`
         : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
 
 /** What a call that asked to switch models gives back once the owner says to. */
@@ -192,6 +192,8 @@ export const Ask = Schema.Struct({
   account: Schema.optionalKey(Schema.String),
   // For a model: the switch to make once the owner says so.
   switching: Schema.optionalKey(ModelSwitch),
+  // For Telegram: the connected bot's username, so only pairing is left.
+  bot: Schema.optionalKey(Schema.String),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -495,7 +497,18 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(
     HttpApiEndpoint.post("connectTelegram", "/connections/telegram", {
       payload: TelegramConnection,
+      success: Schema.Struct({ paired: Schema.Boolean }),
       error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("pairTelegram", "/connections/telegram/pairing", {
+      success: Schema.Struct({
+        username: Schema.String,
+        link: Schema.String,
+        expiresAt: Schema.Int,
+      }),
+      error: HttpApiError.NotFoundNoContent,
     }),
   )
   .add(

@@ -1519,6 +1519,7 @@ export const ThreadView = Html.component({
                                         id: item.key,
                                         thread: at,
                                         toolCallIds: item.toolCallIds,
+                                        bot: item.bot,
                                       },
                                     })
                                   : SearchAsk(h, {

@@ -14,6 +14,8 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { newPairingLink, ownerPaired } from "#telegram/pairing.ts";
+import { telegramConnected } from "#telegram/polling.ts";
 import { connected, Models } from "#model/models.ts";
 import type { Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
@@ -133,6 +135,19 @@ const withGoogleFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type
   return asks.map((ask) => (ask.capability === "google" ? { ...ask, clientSaved, adding } : ask));
 });
 
+const withTelegramBot = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
+  if (!asks.some(({ capability }) => capability === "telegram")) {
+    return asks;
+  }
+  const bot = yield* Effect.flatMap(Telegram, ({ bot }) => bot);
+
+  return Option.match(bot, {
+    onNone: () => asks,
+    onSome: ({ username }) =>
+      asks.map((ask) => (ask.capability === "telegram" ? { ...ask, bot: username } : ask)),
+  });
+});
+
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ payload }) =>
@@ -159,7 +174,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
         ({ parentEventId, readUpTo, events, waiting, asks, threads }) =>
-          Effect.map(withGoogleFacts(asks), (asks) => ({
+          Effect.map(Effect.flatMap(withGoogleFacts(asks), withTelegramBot), (asks) => ({
             parentEventId,
             readUpTo,
             events,
@@ -484,15 +499,24 @@ const ConnectionHandlers = HttpApiBuilder.group(
                 ),
             }),
           );
-          yield* Effect.orDie(telegram.connect(payload.token));
+          yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
 
-          const waited = yield* Effect.orDie(connectedAsks("telegram", username));
-          yield* send({ type: "connections-changed" });
-          if (waited.length > 0) {
-            yield* wake;
-            yield* Effect.forEach(waited, threadChanged, { discard: true });
+          const paired = yield* Effect.orDie(ownerPaired);
+          if (paired) {
+            yield* Effect.orDie(telegramConnected(username));
+          } else {
+            yield* send({ type: "connections-changed" });
           }
+
+          return { paired };
         }),
+      )
+      .handle("pairTelegram", () =>
+        Effect.flatMap(Effect.orDie(telegram.bot), (bot) =>
+          Option.isNone(bot)
+            ? Effect.fail(new HttpApiError.NotFound())
+            : Effect.orDie(newPairingLink(bot.value.username)),
+        ),
       )
       .handle("saveGoogleClient", ({ payload }) =>
         payload.clientId.endsWith(".apps.googleusercontent.com")

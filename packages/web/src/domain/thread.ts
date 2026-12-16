@@ -79,6 +79,7 @@ export type Item =
       readonly account: string | null;
       // For a model: the connected one to switch to, once the owner says so.
       readonly switching: NonNullable<Ask["switching"]> | null;
+      readonly bot: string | null;
     }
   // Where an ask was, once the owner connected what it asked for from this page.
   | {
@@ -400,6 +401,7 @@ export const project = (
       adding: first.adding ?? false,
       account: first.account ?? null,
       switching: first.switching ?? null,
+      bot: first.bot ?? null,
     });
   }
 
