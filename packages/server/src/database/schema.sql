@@ -47,6 +47,18 @@ CREATE TRIGGER owner_is_kept before delete on people when old.owner = 1 begin
       select raise(abort, 'the owner is never removed');
     end;
 
+CREATE TABLE identities (
+      id integer primary key autoincrement,
+      person_id integer not null references people (id),
+      provider text not null,
+      external_id text not null,
+      name text,
+      created_at integer not null,
+      unique (provider, external_id)
+    ) strict;
+
+CREATE INDEX identities_by_person on identities (person_id);
+
 CREATE TABLE events (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
@@ -97,6 +109,12 @@ CREATE TABLE files (
     ) strict;
 
 CREATE TABLE passkey_links (
+      token_hash text primary key,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;
+
+CREATE TABLE pairing_links (
       token_hash text primary key,
       expires_at integer not null,
       created_at integer not null

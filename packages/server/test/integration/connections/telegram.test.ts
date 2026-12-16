@@ -1,10 +1,13 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Predicate, Schedule, Schema } from "effect";
+import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram, type Update } from "#connections/telegram.ts";
+import { ownerPaired } from "#telegram/pairing.ts";
+import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
@@ -19,8 +22,35 @@ import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
-  asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, capability: Schema.String })),
+  asks: Schema.Array(
+    Schema.Struct({
+      toolCallId: Schema.String,
+      capability: Schema.String,
+      bot: Schema.optionalKey(Schema.String),
+    }),
+  ),
 });
+
+const Pairing = Schema.Struct({
+  username: Schema.String,
+  link: Schema.String,
+  expiresAt: Schema.Int,
+});
+
+const pairing = HttpClientRequest.post("/connections/telegram/pairing").pipe(
+  HttpClient.execute,
+  Effect.flatMap((response) => response.json),
+  Effect.flatMap(Schema.decodeUnknownEffect(Pairing)),
+);
+
+const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };
+
+const start = (text: string, chat: "private" | "group" = "private"): Update => ({
+  update_id: 1,
+  message: { chat: { id: 42, type: chat }, from: { id: 7, first_name: "Thomas" }, text },
+});
+
+const codeOf = (link: string) => new URL(link).searchParams.get("start") ?? "";
 
 const read = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap((response) => response.json),
@@ -67,7 +97,8 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
           Layer.provideMerge(
             Layer.merge(Server, Workers).pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([ConnectedToEmulator(url), none, inProcess, toListeners, toWorkers]),
+              Layer.provide([ConnectedToEmulator(url), none, toWorkers]),
+              Layer.provideMerge([inProcess, toListeners]),
               Layer.provideMerge(
                 inNewDataDirectory(
                   Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer),
@@ -109,7 +140,7 @@ it.live("turns down what isn't a bot's token, without asking Telegram or keeping
       for (const token of ["not a token", "123:abc/../getUpdates", "abc:def"]) {
         expect((yield* post("/connections/telegram", { token })).status).toBe(400);
       }
-      expect(yield* Effect.flatMap(Telegram, ({ token }) => token)).toEqual(Option.none());
+      expect(yield* Effect.flatMap(Telegram, ({ bot }) => bot)).toEqual(Option.none());
     }),
   ),
 );
@@ -118,7 +149,65 @@ it("tells the model the bot's address, and the page which bot", () => {
   const result = connectedResult("telegram", "lumkin_home_bot");
 
   expect(result).toBe(
-    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot. Messages to it don't reach you yet.",
+    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Messages to it don't reach you yet.",
   );
   expect(connectedAccount(result)).toBe("@lumkin_home_bot");
 });
+
+it.live("pairs the owner once they tap Start with the link, and answers the ask", () =>
+  serving(
+    Effect.gen(function* () {
+      const telegram = yield* Telegram;
+
+      yield* post("/threads/main/messages", {
+        content: [{ type: "text", text: "Can I message you on Telegram?" }],
+      });
+      const { toolCallId } = yield* asked;
+
+      expect((yield* post("/connections/telegram/pairing")).status).toBe(404);
+      yield* telegram.connect(bot);
+      expect((yield* asked).bot).toBe("lumkin_home_bot");
+
+      const { username, link } = yield* pairing;
+      expect(username).toBe("lumkin_home_bot");
+      expect(link).toMatch(/^https:\/\/t\.me\/lumkin_home_bot\?start=[\w-]{43}$/);
+
+      expect(yield* answer(username, start(`/start ${codeOf(link)}`, "group"))).toEqual(
+        Option.none(),
+      );
+      expect(yield* answer(username, start("/start someone-elses-code"))).toEqual(Option.none());
+      expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
+        Option.some({ chatId: 42, text: pairedWords }),
+      );
+      expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
+      expect(yield* ownerPaired).toBe(true);
+
+      const events = yield* finishedTurn;
+      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: connectedResult("telegram", "lumkin_home_bot") }],
+        isError: false,
+      });
+    }),
+  ),
+);
+
+it.live("says a link has expired, and makes each new link replace the last", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      const first = yield* pairing;
+      const second = yield* pairing;
+
+      expect(yield* answer(bot.username, start(`/start ${codeOf(first.link)}`))).toEqual(
+        Option.none(),
+      );
+      const late = Effect.andThen(
+        TestClock.setTime(second.expiresAt),
+        answer(bot.username, start(`/start ${codeOf(second.link)}`)),
+      ).pipe(Effect.provide(TestClock.layer()));
+
+      expect(yield* late).toEqual(Option.some({ chatId: 42, text: expiredWords }));
+    }),
+  ),
+);
