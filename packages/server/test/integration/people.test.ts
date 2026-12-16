@@ -15,7 +15,6 @@ it.live("always has one owner, unnamed at first, who stays the owner", () =>
 
     yield* sql`insert into people (created_at) values (0)`;
 
-    // Not a second one, not another in their place, and never none.
     for (const change of [
       sql`insert into people (owner, created_at) values (1, 0)`,
       sql`update people set owner = 1 where id = 2`,

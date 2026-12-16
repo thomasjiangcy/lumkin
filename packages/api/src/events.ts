@@ -21,7 +21,6 @@ const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.Null
 /** Received from outside, in the order it was taken from the queue. */
 export const Input = Schema.Struct({
   queueId: Schema.Int,
-  /** Who wrote it: one of the people Lumkin knows. */
   authorId: Schema.Int,
   receivedAt: Schema.Int,
   content: Content,

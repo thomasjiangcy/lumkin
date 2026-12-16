@@ -1,7 +1,6 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-/** The id of the person Lumkin belongs to, who always exists. */
 export const ownerId = Effect.fn("people.owner")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
