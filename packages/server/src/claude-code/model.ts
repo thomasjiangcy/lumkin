@@ -11,15 +11,10 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
 import { type Effort, Model } from "#model/model.ts";
 
-/** The thread a step works on, for a model that keeps a conversation for each. */
 export class CurrentThread extends Context.Service<CurrentThread, number>()(
   "lumkin/CurrentThread",
 ) {}
 
-/**
- * Where a reply came from in Claude Code, what its conversation had seen by then, and the thread it
- * was in. Marks from before threads have no thread.
- */
 interface Mark {
   readonly session: string;
   readonly uuid: string;
@@ -30,7 +25,6 @@ interface Mark {
 const markKey = "claudeCode";
 const idleFor = Duration.minutes(5);
 
-// Claude Code answers as Lumkin's model, so nothing of its own setup or extra traffic comes along.
 const isolation = {
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   CLAUDE_CODE_SESSION_NAME: "lumkin",
@@ -57,7 +51,6 @@ const failure = (description: string) =>
 
 const stopWithin = Duration.seconds(10);
 
-// What Claude Code reports of each failed request. It has tried again by then, so Lumkin doesn't.
 const signedOut = new Set([
   "authentication_failed",
   "oauth_org_not_allowed",
@@ -65,7 +58,6 @@ const signedOut = new Set([
   "verification_required",
 ]);
 
-/** Why Claude Code couldn't reply, as Lumkin tells a provider's failures apart. */
 const failed = (
   text: string,
   terminal: string | undefined,
@@ -101,7 +93,6 @@ const failed = (
 const texts = (parts: ReadonlyArray<Prompt.UserMessagePart | Prompt.AssistantMessagePart>) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
 
-/** A message as far as Claude Code's side of the conversation goes: no thinking, no options. */
 const plain = (message: Prompt.Message): unknown => {
   switch (message.role) {
     case "system":
@@ -152,10 +143,6 @@ const markOf = (message: Prompt.AssistantMessage): Mark | undefined => {
   return undefined;
 };
 
-/**
- * The latest reply of Claude Code's whose conversation saw the prompt as it is up to there, and
- * what came after it. Without one, everything is new to Claude Code.
- */
 const sync = (messages: ReadonlyArray<Prompt.Message>) => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
@@ -220,7 +207,6 @@ const isImage = (
   mediaType === "image/gif" ||
   mediaType === "image/webp";
 
-/** A picture or a PDF, as Claude Code takes it. Anything else was already put into words. */
 const fileBlock = ({
   mediaType,
   data,
@@ -231,7 +217,6 @@ const fileBlock = ({
       ? [{ type: "image", source: { type: "base64", media_type: mediaType, data: base64(data) } }]
       : [];
 
-/** The owner's latest words, and the files with them, in order. */
 const saidWith = (latest: ReadonlyArray<Prompt.Message>) => {
   const blocks: Array<Block> = [];
   let words: Array<string> = [];
@@ -257,10 +242,6 @@ const saidWith = (latest: ReadonlyArray<Prompt.Message>) => {
   return blocks;
 };
 
-/**
- * What Claude Code is told: the owner's latest words and files, after anything else it hasn't seen,
- * which is marked as what came before so that it isn't taken as a new request.
- */
 const toRequest = (messages: ReadonlyArray<Prompt.Message>): Array<Block> => {
   const notes = messages.flatMap((message) =>
     message.role === "system"
@@ -305,10 +286,6 @@ const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
   pause_turn: "pause",
 };
 
-/**
- * Claude Code's calls to Lumkin's tools, matched in order to the tool calls Lumkin was given: the
- * nth call it makes is the nth tool call. Each waits until Lumkin has run the tool.
- */
 interface Held {
   readonly ids: Array<string>;
   readonly answers: Map<string, CallToolResult>;
@@ -316,7 +293,6 @@ interface Held {
   served: number;
 }
 
-/** One Claude Code process, holding one conversation, which messages are added to as they come. */
 interface Conversation {
   readonly query: Query;
   readonly send: (message: SDKUserMessage) => void;
@@ -331,15 +307,10 @@ interface Conversation {
   idle: Fiber.Fiber<void> | undefined;
 }
 
-/**
- * Whether a conversation starts on a copy of the one it resumes: none, one that goes once the call
- * aside is done, as for a summary, or one that's kept, as when a thread goes on from main's reply.
- */
 type Copy = "none" | "aside" | "kept";
 
 const toolPrefix = "mcp__lumkin__";
 
-// Arguments are kept as the model sent them, and checked only when the call runs.
 const parameters = (json: string): unknown => {
   try {
     return json === "" ? {} : JSON.parse(json);
@@ -351,7 +322,6 @@ const parameters = (json: string): unknown => {
 const resultText = (part: Prompt.ToolResultPart) =>
   typeof part.result === "string" ? part.result : JSON.stringify(part.result);
 
-/** A call's answer through Lumkin's tool server, which takes words and pictures, but no PDFs. */
 const answerOf = (part: Prompt.ToolResultPart): CallToolResult => ({
   content:
     part.modelOutput === undefined
@@ -366,7 +336,6 @@ const answerOf = (part: Prompt.ToolResultPart): CallToolResult => ({
   isError: part.isFailure,
 });
 
-/** A call's answer in a message of the owner's, which takes words, pictures and PDFs. */
 const resultContent = (part: Prompt.ToolResultPart): string | Array<ResultBlock> =>
   part.modelOutput === undefined
     ? resultText(part)
@@ -382,7 +351,6 @@ const resultContent = (part: Prompt.ToolResultPart): string | Array<ResultBlock>
           : [{ type: "text", text: Prompt.toolModelOutputToText([output]) }];
       });
 
-/** Gives the answers to the calls waiting for them, and keeps the rest for calls still to come. */
 const answer = (held: Held, results: ReadonlyArray<Prompt.ToolResultPart>) => {
   for (const result of results) {
     held.answers.set(result.id, answerOf(result));
@@ -403,7 +371,6 @@ const resultsIn = (message: Prompt.Message | undefined) =>
     ? message.content.flatMap((part) => (part.type === "tool-result" ? [part] : []))
     : [];
 
-/** The owner's latest words, and anything else new, as a message's content. */
 const userContent = (
   results: ReadonlyArray<Prompt.ToolResultPart>,
   rest: ReadonlyArray<Prompt.Message>,
@@ -411,7 +378,6 @@ const userContent = (
   const request = toRequest(rest);
   const only = request[0];
 
-  // Words alone go as they are.
   return results.length === 0 && request.length <= 1 && (only === undefined || only.type === "text")
     ? (only?.text ?? "")
     : [
@@ -425,7 +391,6 @@ const userContent = (
       ];
 };
 
-/** The Claude Code conversation each thread has, while its process runs. */
 export class ClaudeConversations extends Context.Service<
   ClaudeConversations,
   {
@@ -435,9 +400,7 @@ export class ClaudeConversations extends Context.Service<
       effort: Effort | undefined,
       options: LanguageModel.ProviderOptions,
     ) => Stream.Stream<Response.StreamPartEncoded, AiError.AiError>;
-    /** How many tokens a prompt to `model` can have, once Claude Code has said. */
     readonly contextWindow: (model: string) => number | undefined;
-    /** The models the owner's plan offers, and the efforts each takes, as Claude Code lists them. */
     readonly models: Effect.Effect<ReadonlyArray<ModelInfo>, AiError.AiError>;
   }
 >()("lumkin/model/ClaudeConversations") {
@@ -445,7 +408,6 @@ export class ClaudeConversations extends Context.Service<
     Layer.effect(ClaudeConversations, make(extraEnv));
 }
 
-/** `extraEnv` is added to what Claude Code is given, such as an emulator's address in tests. */
 export const make = Effect.fn("claudeConversations.make")(function* (
   extraEnv: Readonly<Record<string, string>> = {},
 ) {
@@ -457,13 +419,10 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 
   const shut = (conversation: Conversation) =>
     Effect.gen(function* () {
-      // Interrupted first, or a turn left waiting on Lumkin's tools would go on once they're
-      // cancelled, and ask the model again for nothing.
       yield* Effect.tryPromise(() => conversation.query.interrupt()).pipe(
         Effect.timeout(stopWithin),
         Effect.ignore,
       );
-      // Waits for the process to exit, which it does only after writing what it keeps.
       yield* Effect.promise(() => conversation.query.return(undefined));
     });
 
@@ -498,7 +457,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       yield* Effect.tryPromise({
         try: async () => {
           await mkdir(cwd, { recursive: true });
-          // Loaded only now, like Claude Code itself, which a release doesn't carry yet.
           return await Promise.all([
             import("@anthropic-ai/claude-agent-sdk"),
             import("@modelcontextprotocol/sdk/server/mcp.js"),
@@ -527,7 +485,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       inputSchema: Tool.getJsonSchema(tool),
     }));
     const held: Held = { ids: [], answers: new Map(), waiting: new Map(), served: 0 };
-    // Lumkin's tools, which Lumkin runs. Claude Code is told only once Lumkin has.
     const server = new McpServer(
       { name: "lumkin", version: "1.0.0" },
       { capabilities: { tools: {} } },
@@ -535,7 +492,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     server.server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: offered.map((tool) => ({
         ...tool,
-        // One at a time, so that its calls come in the order of the tool calls.
         annotations: { readOnlyHint: false },
         _meta: { "anthropic/alwaysLoad": true },
       })),
@@ -607,12 +563,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     } satisfies Conversation;
   });
 
-  /**
-   * Claude Code's reply to what was just sent, as parts: until its turn ends, or until it calls
-   * Lumkin's tools, which Lumkin then runs before the next step carries the turn on.
-   */
   const turn = (
-    // What's done with the conversation if the turn doesn't end as it should.
     discard: Effect.Effect<void>,
     conversation: Conversation,
     prompt: ReadonlyArray<Prompt.Message>,
@@ -640,8 +591,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         let usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
         let finished = false;
 
-        // Stopped before the reply ended: Claude Code's turn is interrupted, and its process kept for
-        // the next. Unless a call of Lumkin's tools came in meanwhile, which no tool call matches.
         yield* Effect.addFinalizer(() =>
           finished
             ? Effect.void
@@ -794,7 +743,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                 stopReason === "tool_use" &&
                 calls.length > 0
               ) {
-                // Its calls wait for Lumkin to run the tools, and the next step carries the turn on.
                 const ended = end("tool-calls", conversation.session ?? "");
                 if (ended !== undefined) {
                   return yield* ended;
@@ -871,9 +819,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         const results = resultsIn(after[0]);
         const rest = results.length > 0 ? after.slice(1) : after;
 
-        // A summary offers the thread's tools but asks for none, and may come while the thread goes
-        // on. It's asked aside, on a copy of the conversation, which goes when the summary is done.
-        // Without tools, every call asks for none.
         if (options.toolChoice === "none" && options.tools.length > 0) {
           const aside = yield* start(
             model,
@@ -900,7 +845,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         if (conversation !== undefined) {
           conversation.idle = undefined;
         }
-        // Only where it left off, in the conversation it had, with the same model and tools.
         if (
           conversation !== undefined &&
           (mark === undefined ||
@@ -913,15 +857,12 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             !unanswered(conversation.held).every((id) =>
               results.some((result) => result.id === id),
             ) ||
-            // Stopped, or written to, while its tools ran: its turn, still going, is left behind.
             (results.length > 0 && rest.length > 0))
         ) {
           yield* close(thread);
           conversation = undefined;
         }
 
-        // Another thread's reply, or one from before threads, is gone on from on a copy of its own,
-        // so that no two threads write to one conversation.
         const copy =
           mark !== undefined && (mark.thread !== thread || results.length > 0) ? "kept" : "none";
         const current =
@@ -929,7 +870,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           (yield* start(model, effort, instructions, options.tools, mark, thread, copy));
         conversations.set(thread, current);
 
-        // Its calls are waiting for these answers, unless it was started again since.
         if (conversation !== undefined && results.length > 0) {
           answer(current.held, results);
         } else {
@@ -992,7 +932,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
   });
 });
 
-/** The owner's Claude plan, through the Claude Code on this machine, for the thread being worked on. */
 export const claudePlan = (options: {
   readonly model: string;
   readonly effort?: Effort | undefined;
@@ -1004,7 +943,6 @@ export const claudePlan = (options: {
         api: "claude-code",
         provider: "anthropic",
         model: options.model,
-        // Unknown until Claude Code's first reply says, so nothing is compacted ahead of time before.
         contextWindow: contextWindow(options.model),
       })),
     ),

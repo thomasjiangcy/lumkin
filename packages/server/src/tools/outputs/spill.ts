@@ -4,7 +4,6 @@ import type { Content } from "@lumkin/api/content.ts";
 import { cutLine, cutLineEnd, sizeOf } from "../pages.ts";
 import { type OutputKey, OutputStore } from "./outputs.ts";
 
-/** The most of a result the model is sent, as in pi and opencode. */
 export const maxBytes = 50_000;
 export const maxLines = 2_000;
 
@@ -16,17 +15,12 @@ const formatSize = (bytes: number) =>
 export type Preview = {
   readonly head: string;
   readonly tail: string;
-  /** Lines from `first` to `last`, counting from 1, are left out, or shown only in part. */
   readonly first: number;
   readonly last: number;
   readonly lines: number;
   readonly bytes: number;
 };
 
-/**
- * The start and end of `text`, about half the limits each, cut between lines where it can. The
- * start matters in a file, the end in a command's output. Nothing when all of it fits.
- */
 export const preview = (text: string): Preview | undefined => {
   const bytes = sizeOf(text);
   const lines = text.split("\n");
@@ -62,7 +56,6 @@ export const preview = (text: string): Preview | undefined => {
   const first = head.length + 1;
   const last = lines.length - tail.length;
 
-  // A line longer than the space left shows its start or end.
   return {
     head: head.length > 0 ? head.join("\n") : cutLine(lines[0] ?? "", maxBytes / 2),
     tail: tail.length > 0 ? tail.join("\n") : cutLineEnd(lines.at(-1) ?? "", maxBytes / 2),
@@ -84,10 +77,6 @@ const textOf = (content: typeof Content.Type) =>
     "",
   );
 
-/**
- * A result too long for the model keeps its start and end, and the whole of it goes to the output
- * store, for `read_output` and `grep_output`. Files in the result are kept as they are.
- */
 export const spill = Effect.fn("outputs.spill")(function* (
   key: OutputKey,
   content: typeof Content.Type,

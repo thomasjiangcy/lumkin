@@ -9,22 +9,13 @@ import { buildPrompt, type Fork, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
 
-/**
- * At what share of the context window, in percent, a summary starts in the background, after a
- * reply. `LUMKIN_COMPACT_AT` sets it.
- */
 const compactAt = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
   "LUMKIN_COMPACT_AT",
 ).pipe(Config.withDefault(80));
 
-/**
- * At what share, in percent, the thread is compacted before the next call, while the owner waits,
- * if no summary is ready by then. Never below `LUMKIN_COMPACT_AT`.
- */
 const mustCompactAt = 95;
 
-/** How much of the latest is kept as it was, in tokens, at most. */
 const keepAtMost = 20_000;
 
 const summaryLasts = Duration.minutes(10);
@@ -53,27 +44,18 @@ Rules:
 - Don't mention this summary, or that the thread was shortened.
 - Don't call tools. Reply with the summary only.`;
 
-/** Asked when nothing has been summarised before. */
 export const firstAsk = `Summarise the thread above, so that it can go on without it. Only your summary and the latest messages will be kept, so anything you leave out is forgotten.
 
 ${sections}`;
 
-/** Asked when the thread above starts with an earlier summary. */
 export const updateAsk = `Update the summary at the start of the thread above with everything after it, into one summary. Only your summary and the latest messages will be kept, so anything you leave out is forgotten. Keep what the earlier summary says, unless something newer replaces it or it's done and no longer matters. Move requests that are now done from Open requests to Done.
 
 ${sections}`;
 
-// About four characters to a token. Keys and quotes in the JSON make it a little high, which errs
-// on the side of compacting early.
 const estimate = (value: unknown) => Math.ceil(JSON.stringify(value).length / 4);
 
 const sum = (sizes: ReadonlyArray<number>) => sizes.reduce((total, size) => total + size, 0);
 
-/**
- * Roughly how many tokens the next prompt will have: as many as the last reply's prompt had, as
- * the provider counted them, and an estimate of what came after. A reply from before the latest
- * compaction counted what has since been summarised, so it isn't used.
- */
 export const promptSize = (events: ReadonlyArray<Event>) => {
   const latest = events.findLast((event) => event.type === "compacted");
   const { summary, kept } = inPrompt(events);
@@ -103,11 +85,6 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
   );
 };
 
-/**
- * The id of the last event to summarise, keeping at least `keep` tokens of the latest as it was.
- * What's kept starts with a message or a reply, so a tool call is never kept without its result,
- * or its result without the call. Nothing, if there's no such place.
- */
 export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
   const { kept } = inPrompt(events);
   let size = 0;
@@ -122,7 +99,6 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
 
     size += estimate(event.data);
 
-    // A failed reply isn't sent to the model, so it can't start what's kept.
     const starts =
       event.type === "input" ||
       (event.type === "model-responded" &&
@@ -138,34 +114,25 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
     }
   }
 
-  // All of it is under `keep`, so only the latest message or reply is kept.
   return latest === undefined ? undefined : kept[latest - 1]?.id;
 };
 
-/** What a summary is asked with: the same as each call to the model, so the provider's cache is used. */
 export interface Request {
   readonly instructions: string;
   readonly tools: ReadonlyArray<RegisteredTool>;
-  /** The thread has a workspace with its files copied in, and the model can read them there. */
   readonly workspace: boolean;
   readonly fork: Fork | undefined;
 }
 
-// How much of the latest to keep as it was.
 const keepFor = (contextWindow: number | undefined) =>
   Math.min(keepAtMost, Math.floor((contextWindow ?? Infinity) / 10));
 
-/** Whether the next prompt has reached `percent` of the context window. Never, if it's unknown. */
 const reached = (
   events: ReadonlyArray<Event>,
   contextWindow: number | undefined,
   percent: number,
 ) => contextWindow !== undefined && promptSize(events) >= (contextWindow * percent) / 100;
 
-/**
- * Summarises the thread up to `upTo`, with the earlier summary, if there is one. Nothing, if it
- * fails or comes back cut short, since then it would leave things out without saying so.
- */
 const summarise = Effect.fn("thread.summarise")(function* (
   events: ReadonlyArray<Event>,
   upTo: number,
@@ -222,10 +189,6 @@ const record = Effect.fnUntraced(function* (
   });
 });
 
-/**
- * After a reply: once the prompt has reached `LUMKIN_COMPACT_AT`, starts a summary in the
- * background, while the turn goes on. The provider has just cached the same start.
- */
 export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
   threadId: number,
   events: ReadonlyArray<Event>,
@@ -246,12 +209,6 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
   }
 });
 
-/**
- * Before a call to the model, where the log can take a `compacted` event, since no tool call is
- * open: takes in a summary made in the background, if one is ready. Otherwise, compacts now if the
- * prompt has reached 95%, or at once if `force`d, as when the provider found it too
- * long. Returns whether the thread was compacted. One that couldn't be is left for next time.
- */
 export const compact = Effect.fn("thread.compact")(function* (
   claim: Claim,
   events: ReadonlyArray<Event>,
@@ -263,7 +220,6 @@ export const compact = Effect.fn("thread.compact")(function* (
   const ready = yield* take(claim.threadId);
   const latest = events.findLast((event) => event.type === "compacted")?.id;
 
-  // Made from what the latest compaction left, so it covers everything before it too.
   if (ready !== undefined && ready.after === latest) {
     yield* Effect.annotateCurrentSpan({ "compaction.ready": true });
     yield* record(claim, events, ready);

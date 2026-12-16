@@ -246,7 +246,6 @@ const SearchCard = (h: H) =>
         ),
     );
 
-/** Lumkin's, but not a bubble: lined up with the bubbles, with no flame beside it. */
 const Aside = (
   h: H,
   model: Model,
@@ -346,7 +345,6 @@ export const initialModel: Model = {
   run: 0,
 };
 
-/** Lumkin's replies in bubbles, as a messaging app has them: a prototype with made-up data. */
 export const BubblesPrototype = Html.component({
   name: "BubblesPrototype",
   model: BubblesPrototypeModel,

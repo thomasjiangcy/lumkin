@@ -62,7 +62,6 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
 
     expect(sent.status).toBe(202);
     expect(yield* read("main")).toEqual(waiting);
-    // In the test database the main thread is 1, and 2 is another.
     expect(yield* read(1)).toEqual(waiting);
     expect((yield* read(2)).body).toEqual({
       parentEventId: null,
@@ -143,7 +142,6 @@ it.live("adds a message sent again with the same idempotency key only once", () 
     const sent = yield* (yield* post("/threads/1/messages", message("Hello."), "b")).json;
     yield* takeInputs(Option.getOrThrow(yield* claimThread()));
 
-    // Also once it has been taken into the thread.
     const again = yield* post("/threads/1/messages", message("Hello."), "b");
     expect(again.status).toBe(202);
     expect(yield* again.json).toEqual(sent);
@@ -158,9 +156,7 @@ it.live("refuses a thread that doesn't exist, and a message with no text or an u
     expect((yield* read(9)).status).toBe(404);
     expect((yield* post("/threads/1/messages", { content: [] })).status).toBe(400);
     expect((yield* post("/threads/1/messages", message("Hi."), "")).status).toBe(400);
-    // Only the main thread has a name.
     expect((yield* post("/threads/other/messages", message("Hi."))).status).toBe(400);
-    // A file has to be uploaded before a message can refer to it.
     expect(
       (yield* post("/threads/1/messages", { content: [{ type: "file", hash: "x" }] })).status,
     ).toBe(422);

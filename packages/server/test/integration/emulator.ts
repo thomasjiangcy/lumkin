@@ -4,10 +4,6 @@ import { Effect, Layer, Redacted } from "effect";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { openAi } from "#model/model.ts";
 
-/**
- * Vercel's emulator of model APIs, answering by the rules given instead of a model. `chunkDelayMs`
- * slows each streamed piece of a reply.
- */
 export const startEmulator = (rules: ReadonlyArray<unknown>, chunkDelayMs = 0) =>
   Effect.acquireRelease(
     Effect.promise(() =>
@@ -29,7 +25,6 @@ export const setRules = (url: string, rules: ReadonlyArray<unknown>) =>
     }),
   );
 
-/** Requests the emulator received, oldest first. */
 export const calls = (url: string) =>
   Effect.promise(async () => {
     const body: unknown = await (await fetch(`${url}/_ai/calls`)).json();
@@ -37,14 +32,9 @@ export const calls = (url: string) =>
     return Array.isArray(body) ? body : [];
   });
 
-/** `contextWindow` is how many tokens a prompt can have, unknown if left out. */
 export const emulatedModel = (url: string, contextWindow?: number) =>
   openAi({ model: "gpt-x", contextWindow, apiKey: Redacted.make("test"), apiUrl: `${url}/v1` });
 
-/**
- * Connects Lumkin's model to the emulator, the way the owner connects one. `contextWindow` is how
- * many tokens a prompt can have, unknown if left out.
- */
 export const ConnectedToEmulator = (url: string, contextWindow?: number) =>
   Layer.effectDiscard(
     Effect.flatMap(OpenAiApi, ({ connect }) =>

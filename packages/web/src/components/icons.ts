@@ -1,6 +1,5 @@
 import type { Html } from "@effect/ui/html";
 
-/** Beside a link that opens another site. */
 export const External = <M>(h: Html.H<M>) =>
   h.svg
     .class("external")
@@ -15,7 +14,6 @@ export const External = <M>(h: Html.H<M>) =>
       }),
     );
 
-/** An arrow along `d`, such as back, forward, up or down. */
 export const Arrow = <M>(h: Html.H<M>, d: string) =>
   h.svg
     .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
@@ -29,7 +27,6 @@ export const Arrow = <M>(h: Html.H<M>, d: string) =>
       }),
     );
 
-/** Beside something that's done, such as a connection. */
 export const Check = <M>(h: Html.H<M>) =>
   h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
     h.path.attrs({

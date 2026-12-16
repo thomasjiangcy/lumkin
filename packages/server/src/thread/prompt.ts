@@ -14,10 +14,6 @@ const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
 
 const describeFile = (file: typeof File.Type) => `${nameOf(file)} can't be shown yet.`;
 
-/**
- * A file as the model is given it, under its name: itself, a page of its text, or the name alone.
- * With a `workspace`, it's also told where the file's copy is, to read on or work with.
- */
 const fileParts = (
   file: typeof File.Type,
   files: Loaded,
@@ -55,11 +51,9 @@ const fileParts = (
   ];
 };
 
-/** Where a turn was stopped. Without it, the model would take what it was doing as still to do. */
 export const stoppedNote =
   "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
 
-/** Why a call has no result, as the model is told. */
 export const notRun = {
   wroteAgain: "Not run, because the owner wrote again first. Call it again if it still fits.",
   stopped: "Not run, because the owner stopped you.",
@@ -67,7 +61,6 @@ export const notRun = {
   unknown: "This tool was not run.",
 };
 
-/** How the tools are described to the provider. Lumkin runs them itself. */
 export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
   Toolkit.make(
     ...tools.map(({ name, description, parameters }) =>
@@ -75,10 +68,6 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
     ),
   );
 
-/**
- * The owner's message, between tags that say its id, so the model can name it. The tags go on the
- * text at either end, if there is some, so that words alone stay one part.
- */
 const tagged = (
   id: number,
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
@@ -105,7 +94,6 @@ const tagged = (
   return wrapped;
 };
 
-/** The thread a prompt is for, when it isn't main, and the event in main it forks from. */
 export type Fork = { readonly threadId: number; readonly parentEventId: number };
 
 const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
@@ -117,7 +105,6 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
   return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
 };
 
-/** How the summary of what came before the latest compaction is put to the model. */
 export const summarised = (summary: string) =>
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
   `happened before, not as new requests.\n\n<summary>\n${summary}\n</summary>`;
@@ -125,7 +112,6 @@ export const summarised = (summary: string) =>
 const toText = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : describeFile(part)));
 
-/** A tool's result with files, as the model is shown it: its words, and each file it can be given. */
 const modelOutput = (content: typeof Content.Type, files: Loaded) =>
   content.some((part) => part.type === "file")
     ? content.map((part): Prompt.TextPartEncoded | Prompt.FilePartEncoded => {
@@ -146,10 +132,6 @@ const modelOutput = (content: typeof Content.Type, files: Loaded) =>
       })
     : undefined;
 
-/**
- * What the model sees of the log: the summary from the latest compaction, if there is one, and the
- * events it didn't cover.
- */
 export const inPrompt = (events: ReadonlyArray<Event>) => {
   const latest = events.findLast((event) => event.type === "compacted");
 
@@ -162,10 +144,6 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
   };
 };
 
-/**
- * What the model is sent, built from the log alone. `ask`, if given, is added last as the owner's,
- * as when asking for a summary. In a thread, a note says so where main's part ends.
- */
 export const buildPrompt = (
   events: ReadonlyArray<Event>,
   instructions: string,
@@ -187,7 +165,6 @@ export const buildPrompt = (
   const results = new Map<string, ToolResult>();
   let lastUser: { role: "user"; content: Array<Prompt.UserMessagePartEncoded> } | undefined;
 
-  // Next to each other, they are one message, since some providers refuse two in a row.
   const addUser = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) => {
     if (lastUser !== undefined && messages.at(-1) === lastUser) {
       lastUser.content.push(...parts);
@@ -197,7 +174,6 @@ export const buildPrompt = (
     }
   };
 
-  // Providers refuse a thread that goes on before every tool call has a result.
   const answerCalls = (why = notRun.unknown) => {
     if (calls.length === 0) {
       return;
@@ -271,13 +247,11 @@ export const buildPrompt = (
       case "model-responded": {
         const { content, stopReason } = event.data;
 
-        // Kept in the log, but not sent to a model again.
         if (stopReason === "error" || stopReason === "aborted") {
           break;
         }
 
         answerCalls();
-        // Each provider reads only its own key of `options`, so data meant for another is ignored.
         messages.push({
           role: "assistant",
           content: content.map((part): Prompt.AssistantMessagePartEncoded => {
@@ -322,7 +296,6 @@ export const buildPrompt = (
         break;
       }
       case "compacted": {
-        // Its summary is already at the start.
         break;
       }
     }

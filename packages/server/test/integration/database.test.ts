@@ -25,7 +25,6 @@ it.live("creates the data directory and keeps data after it closes", () =>
       yield* sql`create table note (body text not null)`;
       yield* sql`insert into note ${sql.insert({ body: "kept" })}`;
 
-      // SQLite only has a write-ahead log while the database is open.
       expect(yield* fs.exists(`${file}-wal`)).toBe(true);
     }).pipe(Effect.provide(inDirectory(directory)));
 

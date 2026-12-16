@@ -22,9 +22,7 @@ import {
   FileError,
 } from "./environment.ts";
 
-// Long enough to exit cleanly, short enough not to hold up the turn.
 const killAfter = Duration.seconds(2);
-// Output still on its way once the command has exited, unless something it started holds it open.
 const drainFor = Duration.seconds(1);
 
 const toFileError = (path: string) => (error: PlatformError.PlatformError) =>
@@ -37,10 +35,6 @@ const toFileError = (path: string) => (error: PlatformError.PlatformError) =>
 const toExecError = (error: PlatformError.PlatformError) =>
   new ExecError({ message: error.message });
 
-/**
- * A folder on this machine. Not a sandbox: commands can reach anything the server's user account
- * can. They don't see the server's environment variables, so its API keys stay out of their output.
- */
 export const local = Effect.fn("environment.local")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -58,7 +52,6 @@ export const local = Effect.fn("environment.local")(function* (directory: string
   const writeFile = <E>(file: string, contents: Stream.Stream<Uint8Array, E>) =>
     Effect.gen(function* () {
       const target = resolve(file);
-      // Next to the file, so that the rename stays on one file system.
       const partial = `${target}.${yield* Random.nextIntBetween(0, 1e9)}.partial`;
       const toError = toFileError(file);
 
@@ -86,7 +79,6 @@ export const local = Effect.fn("environment.local")(function* (directory: string
 
       yield* handle.exitCode.pipe(
         Effect.map(Number),
-        // Fails only when a signal ended the command, which leaves no exit code.
         Effect.orElseSucceed(() => undefined),
         Effect.flatMap((code) => Deferred.succeed(exited, code)),
         Effect.forkScoped,
@@ -104,7 +96,6 @@ export const local = Effect.fn("environment.local")(function* (directory: string
         ),
       );
 
-      // Which came first is settled before killing, since killing makes the command exit too.
       const exit = Effect.raceFirst(
         Effect.map(Deferred.await(exited), (exitCode) => ({ exitCode, timedOut: false })),
         Effect.as(Fiber.await(deadline), { exitCode: undefined, timedOut: true }),

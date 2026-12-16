@@ -14,7 +14,6 @@ const Answered = Schema.Struct({
   account: Schema.NullOr(Schema.String),
 });
 
-/** Asks the owner about `capability` for the call. Once is enough: asked again, nothing changes. */
 export const openAsk = Effect.fn("asks.open")(function* (
   threadId: number,
   toolCallId: string,
@@ -30,7 +29,6 @@ export const openAsk = Effect.fn("asks.open")(function* (
   `;
 });
 
-/** The model setting that the call `toolCallId` asked the owner to change, read from the call. */
 export const askedChange = Effect.fn("asks.askedChange")(function* (
   threadId: number,
   toolCallId: string,
@@ -56,7 +54,6 @@ export const askedChange = Effect.fn("asks.askedChange")(function* (
   return yield* find(toolCallId);
 });
 
-/** The switch of model that the call `toolCallId` asked the owner about. */
 const switchFor = Effect.fn("asks.switchFor")(function* (threadId: number, toolCallId: string) {
   const change = yield* askedChange(threadId, toolCallId);
 
@@ -76,7 +73,6 @@ const switchFor = Effect.fn("asks.switchFor")(function* (threadId: number, toolC
   return Option.map(Option.fromUndefinedOr(provider), (provider) => ({ provider, name: value }));
 });
 
-/** What the thread is waiting on the owner for, in the order it asked. */
 export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -99,7 +95,6 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   );
 });
 
-/** The switch the thread's open ask for `toolCallId` is for, if there is one. */
 export const switchAsked = Effect.fn("asks.switchAsked")(function* (
   threadId: number,
   toolCallId: string,
@@ -115,7 +110,6 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
     : yield* switchFor(threadId, toolCallId);
 });
 
-/** The owner said to switch, so the call that asked goes on. */
 export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
   threadId: number,
   toolCallId: string,
@@ -128,10 +122,6 @@ export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
   `;
 });
 
-/**
- * Answers the thread's open asks, or only the one for `toolCallId`. Returns whether any was open.
- * A worker then finishes the calls they were for.
- */
 export const answerAsks = Effect.fn("asks.answer")(function* (
   threadId: number,
   answer: "declined" | "stopped",
@@ -148,7 +138,6 @@ export const answerAsks = Effect.fn("asks.answer")(function* (
   return answered.length > 0;
 });
 
-/** Once `capability` is connected, nothing waits for it. Returns the threads that were waiting. */
 export const closeAsks = Effect.fn("asks.close")(function* (capability: Capability) {
   const sql = yield* SqlClient.SqlClient;
   const close = SqlSchema.findAll({
@@ -163,10 +152,6 @@ export const closeAsks = Effect.fn("asks.close")(function* (capability: Capabili
   return [...new Set((yield* close(capability)).map(({ threadId }) => threadId))];
 });
 
-/**
- * Once the owner connects `account` for `capability`, every call waiting for it is answered with
- * the account. Returns the threads that were waiting.
- */
 export const connectedAsks = Effect.fn("asks.connected")(function* (
   capability: Capability,
   account: string,
@@ -185,7 +170,6 @@ export const connectedAsks = Effect.fn("asks.connected")(function* (
   return [...new Set((yield* answer(capability)).map(({ threadId }) => threadId))];
 });
 
-/** The thread's answered asks, which are gone once read. For the worker to finish their calls. */
 export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const take = SqlSchema.findAll({

@@ -36,7 +36,6 @@ const send = (threadId: number) =>
     HttpClient.execute,
   );
 
-/** What a stream says, until it ends or has said `most`. */
 const heard = (stream: Stream.Stream<Uint8Array, unknown>, most = Infinity) =>
   stream.pipe(
     Stream.decodeText(),
@@ -51,14 +50,12 @@ const heard = (stream: Stream.Stream<Uint8Array, unknown>, most = Infinity) =>
 
 it.live("tells a listener which thread has something new, each time it does", () =>
   Effect.gen(function* () {
-    // It says it is listening at once, before anything changes.
     const response = yield* HttpClient.get("/updates");
     const listener = yield* heard(response.stream, 5);
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toBe("text/event-stream");
 
-    // A message waiting in each thread, then one of them taken and its turn finished.
     yield* send(1);
     yield* send(2);
     const claim = Option.getOrThrow(yield* claimThread());
@@ -88,14 +85,12 @@ it.live("ends what a session hears once it signs out, and only what that session
     const leaving = signedIn(yield* newSession());
     const staying = signedIn(yield* newSession());
 
-    // Both listening, as two open pages would be.
     const left = yield* heard((yield* leaving.get("/updates")).stream);
     const stayed = yield* heard((yield* staying.get("/updates")).stream, 2);
 
     expect((yield* leaving.post("/sign-out")).status).toBe(204);
     yield* send(1).pipe(Effect.provideService(HttpClient.HttpClient, staying));
 
-    // The one that left hears nothing more, and its stream ends. The other hears on.
     expect(yield* Fiber.join(left)).toEqual([{ type: "listening" }]);
     expect(yield* Fiber.join(stayed)).toEqual([
       { type: "listening" },

@@ -30,7 +30,6 @@ import { inNewDataDirectory, NewDatabase, ServerDatabase } from "../new-database
 const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
 const returnAddress = "http://localhost/connections/google/finish";
 
-/** Vercel's emulator of Google, with two people who can sign in, and the owner's client. */
 const startGoogle = Effect.acquireRelease(
   Effect.promise(() =>
     createEmulator({
@@ -55,7 +54,6 @@ const startGoogle = Effect.acquireRelease(
 
 const UserInfo = Schema.Struct({ email: Schema.String });
 
-/** A server whose one tool says whose token the request carried, by asking Google. */
 const whoami = (googleUrl: string) => (request: IncomingMessage) => {
   const server = new McpServer({ name: "gmail", version: "1.0.0" });
 
@@ -75,7 +73,6 @@ const whoami = (googleUrl: string) => (request: IncomingMessage) => {
   return server;
 };
 
-/** Google, with Gmail and Calendar both at `mcpUrl`. */
 const googleAt = (url: string, mcpUrl: string) =>
   Google.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
@@ -85,7 +82,6 @@ const googleAt = (url: string, mcpUrl: string) =>
     calendar: mcpUrl,
   }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(LocalSecrets.layer));
 
-/** Signs in as `email` at the sign-in address, the way a person does, and gives what Google sends back. */
 const consent = (address: string, email: string) =>
   Effect.promise(async () => {
     const asked = new URL(address);
@@ -284,7 +280,6 @@ const asked = soon(
 const post = (path: string, body: unknown = {}) =>
   HttpClientRequest.post(path).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
 
-// Where the server sends the browser, rather than going there.
 const redirected = (path: string) =>
   HttpClient.get(path).pipe(
     Effect.map(({ status, headers }) => ({ status, location: headers.location })),
@@ -344,7 +339,6 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([
                 ConnectedToEmulator(url),
-                // Fresh, or it would be the one the server database builds, with Google itself.
                 Layer.fresh(McpServers.layer).pipe(
                   Layer.provideMerge(googleAt(googleUrl, mcp.url)),
                 ),

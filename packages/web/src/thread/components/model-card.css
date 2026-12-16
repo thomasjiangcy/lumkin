@@ -1,6 +1,4 @@
-/* The card that connects a model, on the same paper as the other asks. */
 @scope (.model-card) {
-  /* One step of the card. The next fades in where it was, on the same paper. */
   .step {
     display: flex;
     flex-direction: column;
@@ -8,7 +6,6 @@
     animation: arrive 220ms var(--ease) both;
   }
 
-  /* The title, with the way back a step before it, in the card's margin. */
   .ask-head {
     display: flex;
     align-items: center;
@@ -35,17 +32,14 @@
     }
   }
 
-  /* Over a sign-in's steps, it starts where their words and the plan's name do. */
   .ask-row + .ask-flag {
     padding-left: 2rem;
   }
 
-  /* Under the plan, it starts where the plan's name does. */
   .ask-row ~ .ask-note {
     padding-left: 2rem;
   }
 
-  /* Where the buttons were, the size of one, once it worked. */
   .connected {
     display: inline-flex;
     align-items: center;
@@ -64,7 +58,6 @@
     }
   }
 
-  /* A sign-in's two steps, numbered quietly under the plan's mark, their words under its name. */
   .steps {
     display: flex;
     flex-direction: column;
@@ -102,7 +95,6 @@
     }
   }
 
-  /* Another way to connect, offered quietly under the plan. */
   .ask-other {
     align-self: flex-start;
     margin-left: 0.25rem;
@@ -118,7 +110,6 @@
     cursor: pointer;
   }
 
-  /* The providers to pick from, each a row set into the paper and pressed whole. */
   .providers {
     display: flex;
     flex-direction: column;
@@ -175,7 +166,6 @@
     font-size: 0.8125rem;
   }
 
-  /* The plan, by its mark and name, beside the card's button. */
   .ask-row {
     display: flex;
     align-items: center;
@@ -209,8 +199,6 @@
     }
   }
 
-  /* How much of Claude Code has downloaded, where the plan's action goes once it's here. Set into
-     the paper like the card's other wells. */
   .download {
     flex: none;
     appearance: none;
@@ -240,7 +228,6 @@
     }
   }
 
-  /* Claude Code's own sign-in, running on the server, in a terminal of its own. */
   .terminal {
     --term-bg: #161b26;
     --term-fg: #d8dde8;

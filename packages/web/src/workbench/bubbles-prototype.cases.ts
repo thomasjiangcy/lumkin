@@ -5,7 +5,6 @@ import { BubblesPrototype, initialModel } from "./bubbles-prototype.ts";
 type Model = typeof initialModel;
 const model = (changes: Partial<Model>): Model => ({ ...initialModel, ...changes });
 
-// Each is at /__workbench/BubblesPrototype/<key> while `pnpm workbench` runs.
 export const BubblesPrototypeCases = Case.make(BubblesPrototype, {
   flame: { model: model({}) },
   plain: { model: model({ look: "plain" }) },

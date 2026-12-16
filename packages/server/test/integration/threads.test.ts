@@ -23,7 +23,6 @@ it.live("numbers new threads in order", () =>
     const directory = yield* fs.makeTempDirectoryScoped();
 
     yield* Effect.gen(function* () {
-      // The main thread is 1.
       expect([yield* startThread(), yield* startThread()]).toEqual([2, 3]);
     }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
@@ -59,7 +58,6 @@ it.live("always has one main thread, which stays the main one", () =>
 
       expect(yield* main).toEqual([{ id: 1 }]);
 
-      // Not a second one, not another in its place, and never none.
       for (const change of [
         sql`insert into threads (main, created_at) values (1, 0)`,
         sql`update threads set main = 1 where id = ${other}`,

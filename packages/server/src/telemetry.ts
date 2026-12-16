@@ -6,7 +6,6 @@ const settings = Config.all({
   local: Config.option(Config.URL("SENTRY_SPOTLIGHT")),
 });
 
-// Sentry's own Effect logger drops annotations and causes.
 const SentryLogger = Logger.make((options) => {
   const { annotations, cause, message } = Logger.formatStructured.log(options);
   const text = typeof message === "string" ? message : JSON.stringify(message);
@@ -30,7 +29,6 @@ const SentryLogger = Logger.make((options) => {
   }
 });
 
-// Sentry collects all of this unless told not to. Lumkin handles private data.
 const dataCollection: Sentry.NodeOptions["dataCollection"] = {
   userInfo: false,
   cookies: false,
@@ -60,13 +58,10 @@ const exporter = (destination: Sentry.NodeOptions) =>
     Layer.effectDiscard(Effect.addFinalizer(() => Effect.promise(() => Sentry.close(2000)))),
   );
 
-// Telemetry leaves the process only when a destination is set.
 export const Telemetry = Effect.gen(function* () {
   const { dsn, local } = yield* settings;
 
   if (Option.isSome(local)) {
-    // Sentry does not wait for its Spotlight connection when it closes, but it
-    // does wait for a tunnel. The placeholder DSN is never contacted.
     return exporter({
       dsn: "https://local@localhost/0",
       environment: "development",

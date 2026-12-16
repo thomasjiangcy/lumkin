@@ -8,7 +8,6 @@ import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
-// An event before the server numbers it.
 type Unnumbered = PlainEvent extends infer E
   ? E extends PlainEvent
     ? Omit<E, "id" | "threadId">
@@ -17,7 +16,6 @@ type Unnumbered = PlainEvent extends infer E
 type Part = Extract<PlainEvent, { type: "model-responded" }>["data"]["content"][number];
 type Tool = readonly [name: string, args: Schema.Json, output: string];
 
-// 8:15 on Tuesday 1 December 2026, in Tokyo.
 const timeZone = "Asia/Tokyo";
 const minute = 60_000;
 const today = Date.UTC(2026, 10, 30, 15);
@@ -34,7 +32,6 @@ const props = {
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
 
-/** A thread's events, numbered in order as the server would. */
 const log = (events: ReadonlyArray<Unnumbered>): Array<PlainEvent> =>
   events.map((event, index) => ({ ...event, id: index + 1, threadId: 1 }));
 
@@ -78,7 +75,6 @@ const finished = (reason: "done" | "failed" | "stopped", at: number): Unnumbered
 
 let queueId = 0;
 
-/** One exchange: a message, the tools Lumkin used for it, and its reply. */
 const exchange = (
   at: number,
   said: string,
@@ -143,7 +139,6 @@ const lastSaid =
 const asked = today + (8 * 60 + 14) * minute;
 const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
 
-// Taken in, and nothing from the model yet.
 const waiting = [...history, input(99, "What's still missing from the notes?", asked)];
 
 const working = [
@@ -153,7 +148,6 @@ const working = [
   started("call-working", reading, asked + 1600),
 ];
 
-// Lines too long for one line: a search that's done, and a command still running.
 const searchingLong: Tool = [
   "web_search",
   {
@@ -193,7 +187,6 @@ const failed = [
 
 type Error = NonNullable<Extract<Unnumbered, { type: "model-responded" }>["data"]["error"]>;
 
-/** A turn whose last model call failed, on the Claude plan unless `api` says otherwise. */
 const failedWith = (error: Error, api = "claude-code", provider = "anthropic") => [
   ...history,
   input(99, "Read me the trip notes", asked),
@@ -215,7 +208,6 @@ const limit = (resetAt: number): Error => ({
 
 const running: Tool = ["shell", { command: "du -sh ~/Pictures" }, ""];
 
-// Stopped while a command ran.
 const stopped = [
   ...history,
   input(99, "How much space do my photos take?", asked),
@@ -239,7 +231,6 @@ const searching: Tool = [
 ];
 const concerts = "Kyoto Concert Hall";
 
-// The search waits for the owner to connect it.
 const askingToSearch = [
   ...history,
   input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
@@ -248,7 +239,6 @@ const askingToSearch = [
 ];
 const searchAsks = [{ toolCallId: "call-search", capability: "search" as const }];
 
-// Connected from the card, and the same search ran.
 const searched = [
   ...askingToSearch,
   {
@@ -265,7 +255,6 @@ const searched = [
   finished("done", asked + 34_100),
 ];
 
-// Thought before searching and again before answering, from the Claude plan's summaries.
 const thinking = (thinking: string): Part => ({ type: "thinking", thinking });
 const thought = [
   ...history,
@@ -300,7 +289,6 @@ const thought = [
   finished("done", asked + 8100),
 ];
 
-// Not now, and the model answered without searching.
 const declinedSearch = [
   ...askingToSearch,
   {
@@ -321,7 +309,6 @@ const declinedSearch = [
   finished("done", asked + 23_100),
 ];
 
-// A new message while the card was open, which counts as Not now.
 const messagedWhileAsking = [
   ...askingToSearch,
   input(100, "Actually, never mind. What's left to pack?", asked + 15_000),
@@ -341,7 +328,6 @@ const messagedWhileAsking = [
   finished("done", asked + 18_100),
 ];
 
-// Stopped while the card was open.
 const stoppedWhileAsking = [
   ...askingToSearch,
   {
@@ -368,7 +354,6 @@ const accountant: Tool = [
   '[Returned]\n[\n  "Year-end paperwork (Mon)",\n  "Invoice 2026-118 (Wed)"\n]',
 ];
 
-// Gmail is asked for the first time, so the model asks the owner to connect Google.
 const askingForGmail = [
   ...history,
   input(99, "Anything from my accountant this week?", asked),
@@ -379,7 +364,6 @@ const gmailAsks = [
   { toolCallId: "call-connect", capability: "google" as const, clientSaved: false, adding: false },
 ];
 
-// Signed in on Google's page: the call says which account, then the model looks.
 const lookedInGmail = [
   ...askingForGmail,
   toolDone("call-connect", connectedResult("google", "you@gmail.com"), asked + 90_000),
@@ -395,7 +379,6 @@ const lookedInGmail = [
   finished("done", asked + 96_100),
 ];
 
-// Not now: the model answers without Gmail.
 const declinedGmail = [
   ...askingForGmail,
   toolDone("call-connect", declinedResult("google"), asked + 20_000, true),
@@ -406,7 +389,6 @@ const declinedGmail = [
   finished("done", asked + 22_100),
 ];
 
-// The owner asks to add another account, and only signing in is left.
 const addingAccount = [
   ...lookedInGmail,
   input(100, "Add my work Google account too", asked + 120_000),
@@ -446,8 +428,6 @@ const connectedTelegram = [
   finished("done", asked + 62_100),
 ];
 
-// A turn of several steps: it thinks, searches, reads three pages (one fails), says what it found
-// so far, checks the calendar, and answers.
 const inns: Tool = [
   "web_search",
   {
@@ -511,11 +491,9 @@ const planning: Array<Unnumbered> = [
   finished("done", planned + 16_100),
 ];
 const planningSteps = `steps-thought-${history.length + 2}-0`;
-// Up to the second page, still being read.
 const planningRunning = [...history, ...planning.slice(0, 7)];
 const planningDone = [...history, ...planning];
 
-// Each moment of the turn in turn, as the page would get it, over and over.
 const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = true) =>
   Layer.merge(
     ReadThread.toLayer(() =>
@@ -543,7 +521,6 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
     FetchHttpClient.layer,
   );
 
-// More kinds of call than the line says by name.
 const busy: Array<Unnumbered> = [
   input(99, "Tidy up the trip notes and save the train times as a file.", asked),
   responded(
@@ -575,7 +552,6 @@ const busy: Array<Unnumbered> = [
   finished("done", asked + 8100),
 ];
 
-// Only thought before answering.
 const mused: Array<Unnumbered> = [
   input(99, "Is three nights too long for Karuizawa in winter?", asked),
   responded(
@@ -592,7 +568,6 @@ const mused: Array<Unnumbered> = [
   finished("done", asked + 4100),
 ];
 
-// Pictures are served from src/workbench/files while `pnpm workbench` runs.
 const file = (hash: string, name: string, mediaType: string, size: number) => ({
   type: "file" as const,
   hash,
@@ -690,7 +665,6 @@ const showing = (
         connected,
       }),
     ),
-    // For the cards' own commands, which no case runs.
     FetchHttpClient.layer,
   );
 
@@ -717,13 +691,10 @@ const model = (changes: Partial<Model>): Model => ({
   ...changes,
 });
 
-// Each is at /__workbench/ThreadView/<key> while `pnpm workbench` runs.
 export const ThreadViewCases = Case.make(ThreadView, {
   empty: { props, layer: showing([]) },
-  // Before a model is connected: the first card, with the message box closed until then.
   "needs-model": { props, layer: showing([], true, false) },
   thread: { props, layer: showing(history) },
-  // A turn's steps as one line: changing as each comes in, then what it did.
   "steps-live": { props, layer: growing([...history, ...planning], history.length + 1) },
   "steps-running": { props, layer: showing(planningRunning) },
   "steps-running-open": {
@@ -738,7 +709,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(planningDone),
   },
   "steps-many": { props, layer: showing([...history, ...busy]) },
-  // Steps not shown: only what Lumkin is doing while it works, then the answer alone.
   "steps-hidden-live": {
     props,
     layer: growing([...history, ...planning], history.length + 1, false),
@@ -750,19 +720,16 @@ export const ThreadViewCases = Case.make(ThreadView, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   "long-lines": { props, layer: showing(longLines) },
-  // Opened, each line runs on in full; the running one has nothing under it yet.
   "long-lines-open": {
     props,
     model: model({ open: ["tool-call-long-search", "tool-call-long-sizing"] }),
     layer: showing(longLines),
   },
   stopped: { props, layer: showing(stopped) },
-  // A search that needs web search connected first, with its card under it.
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
   "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
-  // Connected from the card: it's a line now, and the search ran.
   "search-connected": {
     props,
     model: model({
@@ -770,7 +737,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     }),
     layer: showing(searched),
   },
-  // Why a turn failed, from the last model call's error.
   "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
   "failed-plan-limit-weekly": {
     props,
@@ -955,7 +921,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     }),
     layer: showing(history),
   },
-  // Sent here: at the latest, at once, and still once the thread has it.
   sending: {
     props,
     model: model({
@@ -989,9 +954,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(history),
   },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
-  // Files sent: pictures to open, other files to download, and a message that's only a file.
   "sent-files": { props, layer: showing(sentFiles) },
-  // Attached while writing: one picture up, one on its way, and a PDF nearly there.
   attaching: {
     props,
     model: model({
@@ -1017,7 +980,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     }),
     layer: showing(history),
   },
-  // Nothing written: the files are the message.
   "attached-only": {
     props,
     model: model({ attached: [attaching("file-1", packing)] }),
@@ -1039,7 +1001,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     model: model({ draft: "Which of these", dropping: true }),
     layer: showing(history),
   },
-  // Gmail asked for the first time: Lumkin's client is made, then the account signs in.
   "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
   "google-ask-signing-in": {
     props,

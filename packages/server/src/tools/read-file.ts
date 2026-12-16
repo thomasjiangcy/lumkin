@@ -11,7 +11,6 @@ const bytesOf = (text: string) => Array.from(text, (character) => character.char
 const startsWith = (head: Uint8Array, bytes: ReadonlyArray<number>, at = 0) =>
   bytes.every((byte, index) => head[at + index] === byte);
 
-/** What a file is by its first bytes, if it's a picture or a PDF, whatever it's called. */
 const mediaTypeOf = (head: Uint8Array) =>
   startsWith(head, [0x89, ...bytesOf("PNG\r\n\u001a\n")])
     ? Option.some("image/png")
@@ -32,7 +31,6 @@ const failed = (path: string) => (error: FileError) =>
 
 const megabytes = (bytes: number) => `${bytes / 1024 ** 2} MB`;
 
-/** Kept with the owner's files, and given to the model as itself, if it isn't too large. */
 const shown = Effect.fnUntraced(function* (path: string, mediaType: string, largest: number) {
   const env = yield* Environment;
   const what = mediaType === "application/pdf" ? "a PDF" : "a picture";

@@ -17,7 +17,6 @@ export const SwitchAskMessage = UiSchema.TaggedEnum({
   FailedDecline: {},
 });
 
-/** Switches to the model the calls asked for. One answered already counts. */
 export class SwitchModel extends Command.Service<SwitchModel>()("thread/SwitchModel", {
   args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
   success: SwitchAskMessage,
@@ -44,7 +43,6 @@ export class SwitchModel extends Command.Service<SwitchModel>()("thread/SwitchMo
   );
 }
 
-/** Goes on with the model Lumkin has. One answered already counts. */
 export class DeclineSwitch extends Command.Service<DeclineSwitch>()("thread/DeclineSwitch", {
   args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
   success: SwitchAskMessage,
@@ -67,22 +65,12 @@ export class DeclineSwitch extends Command.Service<DeclineSwitch>()("thread/Decl
 const onPlan = (provider: typeof ModelProvider.Type) =>
   provider === "claude_plan" || provider === "chatgpt_plan";
 
-/**
- * Under the call that asked, asks the owner whether to switch to another connected provider, or
- * another of its models, saying that it's for every thread and that each one's next reply reads it
- * without the cache. Not now goes on with the model Lumkin has. It says it's switched until the
- * thread hears, and the card goes.
- */
 export const SwitchAskNoDeps = Html.component({
   name: "SwitchAsk",
   props: Schema.Struct({
-    // Names the card on the page.
     id: Schema.String,
-    // The thread it's in.
     thread: ThreadId,
-    // The calls waiting on it, oldest first.
     toolCallIds: Schema.Array(Schema.String),
-    // To another connected provider, or another of the provider's models.
     to: ModelSwitch,
   }),
   model: Schema.Struct({
@@ -109,7 +97,6 @@ export const SwitchAskNoDeps = Html.component({
         : $.evolve({ declining: true, failed: false }).run(
             DeclineSwitch.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
           ),
-    // The thread stops asking once it hears, and the card goes.
     SucceededDecline: ($) => $.evolve({ declining: false }),
     FailedDecline: ($) => $.evolve({ declining: false, failed: true }),
   },

@@ -5,10 +5,6 @@ import { Schema } from "effect";
 import { Arrow } from "#components/icons.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 
-/**
- * The page's address: `?thread=` says which thread is open beside main, and `?on=` the reply of
- * Lumkin's a thread is to start on, until its first message starts it.
- */
 export const PageRoute = Route.union({
   Main: Route.make("/", {
     search: { thread: Schema.optional(Schema.Int), on: Schema.optional(Schema.Int) },
@@ -47,30 +43,19 @@ export const ThreadPageMessage = UiSchema.TaggedEnum({
   ClosedThread: {},
 });
 
-/**
- * The page with Lumkin: main, which never ends, and a thread open beside it. Where there's no room
- * beside main, the thread rises over it as a drawer. A thread stays drawn once closed, so it can
- * slide away.
- */
 export const ThreadPage = Html.component({
   name: "ThreadPage",
   props: Schema.Struct({
     route: PageRoute,
-    // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
-    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
     enterSends: Schema.Boolean,
   }),
   model: Schema.Struct({
     route: PageRoute,
-    // The open thread was opened from this page, so closing it goes back to where it was opened.
     pushed: Schema.Boolean,
-    // What was open last, still drawn while it slides away.
     last: Schema.NullOr(Panel),
-    // The thread started here, and the reply it's on, so its view stays the same one once started.
     started: Schema.NullOr(Schema.Struct({ id: Schema.Int, on: Schema.Int })),
-    // How many times a thread has been opened beside main.
     showings: Schema.Int,
   }),
   message: ThreadPageMessage,
@@ -96,7 +81,6 @@ export const ThreadPage = Html.component({
         showings: (showings) =>
           panelIn(route) !== null && panelIn($.model.route) === null ? showings + 1 : showings,
       }),
-    // From main, a new place in history. From another thread, the same place.
     Opened: ($, { panel }) => {
       const route = $.model.route;
       const open = panelIn(route);
@@ -109,7 +93,6 @@ export const ThreadPage = Html.component({
             }).pipe(Command.asNoop),
           );
     },
-    // In the same place in history, so going back still closes it.
     StartedThread: ($, { id }) => {
       const route = $.model.route;
       const on = route._tag === "Main" ? route.search.on : undefined;
@@ -137,7 +120,6 @@ export const ThreadPage = Html.component({
     const open = panelIn(route);
     const drawn = open ?? last;
     const clock = { now, timeZone, enterSends };
-    // A thread started here keeps the view it started in.
     const panel =
       drawn === null
         ? null

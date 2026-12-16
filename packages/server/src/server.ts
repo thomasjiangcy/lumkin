@@ -107,7 +107,6 @@ const SignInHandlers = HttpApiBuilder.group(
         HttpApiBuilder.securityDecode(SessionCookie).pipe(
           Effect.map(Redacted.value),
           Effect.tap(endSession),
-          // Its open streams end too, so that a page left open on it goes to sign in.
           Effect.flatMap(endFor),
           Effect.andThen(
             HttpApiBuilder.securitySetCookie(SessionCookie, "", {
@@ -123,7 +122,6 @@ const SignInHandlers = HttpApiBuilder.group(
 
 const threadId = (id: number | "main") => (id === "main" ? mainThread() : Effect.succeed(id));
 
-// A Google ask says what's left to do: make the client, or sign in to one more account.
 const withGoogleFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
   if (!asks.some(({ capability }) => capability === "google")) {
     return asks;
@@ -203,7 +201,6 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         const { stop } = yield* Stops;
         const { wake } = yield* Wakeup;
 
-        // A turn waiting on the owner has no worker on it, so one is woken to end it.
         if (yield* answerAsks(id, "stopped")) {
           yield* wake;
         }
@@ -246,7 +243,6 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
 
 const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
   handlers.handle("listen", () =>
-    // Listening starts here, before the response says so, and stops when the response ends.
     Effect.map(
       Effect.flatMap(
         Effect.zip(Updates, HttpApiBuilder.securityDecode(SessionCookie)),
@@ -257,11 +253,9 @@ const UpdateHandlers = HttpApiBuilder.group(LumkinApi, "updates", (handlers) =>
   ),
 );
 
-// Pictures a browser only draws. Anything else is sent to be saved, never shown.
 const shownInPlace = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
-  // Raw, so that the body is read as it arrives rather than all at once.
   handlers
     .handleRaw("upload", ({ request, headers }) =>
       upload(request.stream, headers["content-type"]).pipe(
@@ -291,10 +285,8 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
               query.name === undefined
                 ? disposition
                 : `${disposition}; filename*=UTF-8''${encodeURIComponent(query.name)}`,
-            // An uploaded page or drawing could otherwise run as Lumkin, with the owner signed in.
             "content-security-policy": "sandbox; default-src 'none'",
             "x-content-type-options": "nosniff",
-            // Kept under the hash of its contents, so it never changes.
             "cache-control": "private, max-age=31536000, immutable",
           },
         });
@@ -302,7 +294,6 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
     ),
 );
 
-// Long enough to approve in another tab, short enough not to leave a sign-in waiting all day.
 const signInLasts = Duration.minutes(10);
 const textDecoder = new TextDecoder();
 const decodeFromPage = Schema.decodeUnknownOption(
@@ -333,10 +324,8 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const search = yield* Search;
     const { origin } = yield* publicUrl;
 
-    // Claude Code's output goes to the page, and what the page sends goes back, neither read.
     const signInOver = (socket: Socket.Socket, size: { columns: number; rows: number }) =>
       Effect.gen(function* () {
-        // Opened first: the socket only sends, its close included, while it's being read.
         const reader = yield* socket.reader;
         const { write } = yield* socket.writer;
         const started = yield* Effect.exit(claudeCode.signIn(size));
@@ -373,10 +362,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const models = yield* Models;
     const { wake } = yield* Wakeup;
     const { send } = yield* Updates;
-    // Messages that waited for it are worked on now.
     const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
-    // The one connected last is used, the others kept for the owner to go back to, and the calls
-    // that asked for a model hear which.
     const context = yield* Effect.context<SqlClient.SqlClient | Updates>();
     const use = (provider: Provider) =>
       Effect.gen(function* () {
@@ -403,7 +389,6 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
-          // The one connected last is used.
           Effect.andThen(use("chatgpt_plan")),
           Effect.andThen(changed),
           Effect.catchTag("SignInFailed", ({ reason }) =>
@@ -438,7 +423,6 @@ const ConnectionHandlers = HttpApiBuilder.group(
       .handleRaw("claudeSignIn", ({ query }) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
-          // A WebSocket opens with a GET, which SameOrigin lets through, so it's checked here.
           if (request.headers["origin"] !== origin) {
             return HttpServerResponse.empty({ status: 403 });
           }
@@ -478,7 +462,6 @@ const ConnectionHandlers = HttpApiBuilder.group(
           );
           yield* Effect.orDie(parallel.connect(payload.key));
 
-          // Searches that were waiting for it go on.
           const waited = yield* Effect.orDie(closeAsks("search"));
           yield* send({ type: "connections-changed" });
           if (waited.length > 0) {
@@ -528,20 +511,17 @@ const ConnectionHandlers = HttpApiBuilder.group(
   }),
 );
 
-// Google sends the browser back to Lumkin's own address, so these are pages, not part of the API.
 const signedIn = Effect.gen(function* () {
   const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
 
   return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
 });
 
-/** Where Google sends the owner back to, which their client has to list. */
 const googleReturnAddress = Effect.map(
   publicUrl,
   ({ origin }) => `${origin}/connections/google/finish`,
 );
 
-/** Sends the owner to sign in to a Google account, in a tab of its own. */
 const startGoogleSignIn = Effect.gen(function* () {
   if (!(yield* signedIn)) {
     return HttpServerResponse.redirect("/sign-in");
@@ -562,7 +542,6 @@ const startGoogleSignIn = Effect.gen(function* () {
   );
 });
 
-/** Keeps the account Google signed in, and answers the calls waiting for one. */
 const finishGoogleSignIn = Effect.gen(function* () {
   if (!(yield* signedIn)) {
     return HttpServerResponse.redirect("/sign-in");
@@ -621,14 +600,11 @@ const Routes = Layer.mergeAll(
     ]),
     Layer.provide(SignedInWithSession),
   ),
-  // Pages, not part of the API.
   Pages,
   GoogleSignIn,
   SameOrigin,
 );
 
-// A server waits for its open responses before it stops, and these streams never end by
-// themselves. This is built after the server, so it is released first.
 const EndUpdates = Layer.effectDiscard(
   Effect.flatMap(Updates, ({ end }) => Effect.addFinalizer(() => end)),
 );

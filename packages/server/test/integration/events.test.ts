@@ -106,7 +106,6 @@ it.live("tells a thread on a message main's events up to the end of its turn, th
     const finished = yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
     const thread = yield* startThreadOn(reply.id);
     const own = yield* appendEvent(yield* claim(thread), responded);
-    // Main goes on, after the thread's message.
     yield* appendEvent(main, responded);
 
     const history = yield* readHistory(thread);

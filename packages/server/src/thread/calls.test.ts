@@ -45,7 +45,6 @@ it("skips a call with an unknown outcome, and runs the rest only if all can run 
       execution,
       run: () => Effect.succeed([]),
     });
-  // The server stopped while the first call was running.
   const events = log([
     input("Send a message, then tell me the time."),
     {
@@ -66,6 +65,5 @@ it("skips a call with an unknown outcome, and runs the rest only if all can run 
   ]);
 
   expect(callsToRun(events, [send("parallel"), currentTime])).toMatchObject([{ id: "call_2" }]);
-  // One call that can't run in parallel makes the whole batch run in order.
   expect(callsToRun(events, [send("sequential"), currentTime])).toEqual([]);
 });

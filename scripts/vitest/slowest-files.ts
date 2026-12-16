@@ -13,10 +13,6 @@ interface Timing {
 
 const total = ({ importing, running }: Timing) => importing + running;
 
-// Prints how long the run took and its slowest files, so the time tests take stays in view. A
-// file's tests are timed from its first start to its last end, since they run at once and adding
-// them up would count the same time more than once. Importing is shown apart, since every file
-// pays it again for the same modules.
 export default class SlowestFiles implements Reporter {
   private runStarted = 0;
   private readonly started = new Map<string, number>();
@@ -35,7 +31,6 @@ export default class SlowestFiles implements Reporter {
 
     if (started !== undefined) {
       this.timings.set(module.relativeModuleId, {
-        // Vitest starts a file once it has imported it.
         importing: module.diagnostic().collectDuration,
         running: performance.now() - started,
       });

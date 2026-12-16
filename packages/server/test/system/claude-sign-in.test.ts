@@ -9,7 +9,6 @@ import { Effect, FileSystem } from "effect";
 import { newPage } from "./browser.ts";
 import { run, serve, target } from "./lumkin.ts";
 
-/** The Claude Code the Agent SDK installs for this platform, and which release it is. */
 const sdkClaudeCode = () => {
   const sdk = import.meta.resolve("@anthropic-ai/claude-agent-sdk");
   const manifest: { readonly version: string } = JSON.parse(
@@ -28,11 +27,8 @@ it.live(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped();
-      // Claude Code's own settings, where it isn't signed in.
       const claude = yield* fs.makeTempDirectoryScoped();
 
-      // A release runs the Claude Code it downloads the first time. It's put where the download
-      // goes, so that this doesn't download it every time.
       if (target === "executable") {
         const { version, binary } = sdkClaudeCode();
         const folder = join(directory, "runtime", "claude-code", version);
@@ -56,7 +52,6 @@ it.live(
         return terminal.innerText();
       });
 
-      // Claude Code's own sign-in, through the terminal Lumkin carries.
       expect(shown).toMatch(/https:\/\/claude\.(ai|com)\//);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   60_000,

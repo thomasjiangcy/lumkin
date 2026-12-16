@@ -1,5 +1,3 @@
-// Run from source, the server serves the pages from packages/web's build, so the system tests need
-// it built from the current code.
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 

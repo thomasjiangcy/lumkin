@@ -4,18 +4,14 @@ import { Schema } from "effect";
 import { maxUploadBytes } from "@lumkin/api";
 import type { Attachment } from "#domain/thread.ts";
 
-/** A file attached to the message being written. */
 export const Attached = Schema.Struct({
   key: Schema.String,
   name: Schema.String,
   mediaType: Schema.String,
   size: Schema.Int,
-  // A picture's own pixels, shown while it's attached.
   preview: Schema.NullOr(Schema.String),
-  // How much of it the server has, from 0 to 1, until it has it all.
   progress: Schema.NullOr(Schema.Finite),
   hash: Schema.NullOr(Schema.String),
-  // Why it couldn't be attached, such as being too large.
   failure: Schema.NullOr(Schema.String),
 });
 export type Attached = typeof Attached.Type;
@@ -63,7 +59,6 @@ const Cross = <M>(h: Html.H<M>) =>
       }),
     );
 
-/** A file's name, and what kind it is and how big, or what went wrong. */
 const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false) =>
   h.span
     .class("file-words")
@@ -72,7 +67,6 @@ const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false)
       h.span.class("file-meta", failed && "unattached").children(below),
     );
 
-/** A file in a message sent: a picture opens full size, anything else downloads. */
 export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
   const href = `/files/${file.hash}`;
   const name = file.name ?? "Untitled";
@@ -98,7 +92,6 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
         );
 };
 
-/** A file attached to the message being written: on its way up, up, or turned down. */
 export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: string) => M) => {
   const uploading = file.progress !== null;
   const failed = file.failure !== null;

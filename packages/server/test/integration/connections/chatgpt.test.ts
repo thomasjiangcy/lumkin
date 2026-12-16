@@ -32,7 +32,6 @@ import { connectedResult, notSwitchedResult, switchedResult } from "@lumkin/api"
 import { changeSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
 
-/** Lumkin, signing in to ChatGPT at `issuerUrl`, and asking the model at `modelUrl` with it. */
 const TestLumkin = (issuerUrl: string, modelUrl: string) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
@@ -67,11 +66,9 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
         ),
       ),
     ),
-    // Tokens expire, and the server and workers read the time from it too.
     Layer.provideMerge(TestClock.layer()),
   );
 
-/** `test`, against Lumkin signed in to nothing yet, the issuer it signs in at and its model. */
 const withIssuer = <A, E, R>(
   test: (issuer: Effect.Success<typeof startIssuer>, modelUrl: string) => Effect.Effect<A, E, R>,
 ) =>
@@ -120,11 +117,9 @@ it.live("signs in with the address pasted back, and keeps who it is for next tim
         ext_agent_host_id: expect.stringMatching(/^urn:uuid:[0-9a-f-]{36}$/),
         agent_name_hint: "Lumkin",
       });
-      // As pasted, with the space a copy can pick up.
       expect(yield* finish(` ${issuer.signIn(first.href)}\n`)).toBe(204);
       expect(yield* token).toEqual(Option.some("access-1"));
 
-      // Signing in again, it's the same host, with the client id OpenAI gave it.
       const second = yield* startSignIn;
       const again = new URL(second).searchParams;
 
@@ -149,7 +144,6 @@ it.live("turns down an address from no sign-in started here, or one used already
       expect(yield* finish("not an address")).toBe(400);
       expect(yield* finish(address)).toBe(204);
       expect(yield* finish(address)).toBe(400);
-      // Refused here, before asking OpenAI.
       expect(issuer.grants).toHaveLength(1);
     }),
   ),
@@ -186,7 +180,6 @@ it.live("refreshes a token about to expire, once for any number of requests", ()
       yield* TestClock.adjust("1 hour");
 
       expect(yield* token).toEqual(Option.some("access-3"));
-      // Each with the refresh token the one before gave.
       expect(issuer.grants.map((grant) => grant.refresh_token)).toEqual([
         undefined,
         "refresh-1",
@@ -201,7 +194,6 @@ it.live("forgets a sign-in OpenAI no longer accepts", () =>
   withIssuer((issuer) =>
     Effect.gen(function* () {
       yield* finish(issuer.signIn(yield* startSignIn));
-      // Used up somewhere else, say by a copy of the database.
       yield* Effect.promise(() =>
         fetch(`${issuer.url}/api/accounts/oauth/token`, {
           method: "POST",
@@ -217,7 +209,6 @@ it.live("forgets a sign-in OpenAI no longer accepts", () =>
 
       expect(yield* token).toEqual(Option.none());
       expect(yield* token).toEqual(Option.none());
-      // It wasn't tried again.
       expect(issuer.grants).toHaveLength(3);
     }),
   ),
@@ -241,7 +232,6 @@ const thread = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Thread)),
 );
 
-/** Once `count` turns have finished, on the real clock, since workers take their time. */
 const finishedTurns = (count: number) =>
   thread.pipe(
     Effect.filterOrFail(
@@ -270,7 +260,6 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       });
 
       yield* finishedTurns(1);
-      // Later, with a token refreshed for it.
       yield* TestClock.adjust("1 hour");
       yield* send;
       yield* finishedTurns(2);
@@ -379,7 +368,6 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
       expect(JSON.stringify((yield* calls(openAi.url))[1])).toContain(
         "You think with gpt-6.2-sol, through the owner's OpenAI API key.",
       );
-      // Each in its own way.
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),
   ),
@@ -523,7 +511,6 @@ it.live(
     withIssuer((issuer) =>
       Effect.gen(function* () {
         const openAi = yield* startEmulator([
-          // Checking the model's name asks it once.
           {
             id: "check",
             match: { textContains: "Say ok." },

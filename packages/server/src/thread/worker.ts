@@ -20,15 +20,10 @@ import { takeInputs, waitingInputs } from "./queue.ts";
 import { Stops } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
 
-/**
- * "done" or "failed" ends the turn, unless more input is waiting. "waiting" leaves it waiting for
- * the owner to answer an ask.
- */
 export type Step<E, R> = (
   claim: Claim,
 ) => Effect.Effect<"continue" | "waiting" | "done" | "failed", E, R>;
 
-// One transaction, so that an input cannot arrive between checking and finishing.
 const finishTurn = Effect.fn("worker.finishTurn")(function* (
   claim: Claim,
   reason: "done" | "failed",
@@ -54,10 +49,6 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   }
 });
 
-/**
- * Ends the turn at once, even if more input is waiting, which starts the next turn. Each tool that
- * started and didn't finish is given a result, so the model knows it may have done part of its work.
- */
 const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -65,7 +56,6 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
     Effect.gen(function* () {
       const events = yield* readEvents(claim.threadId);
 
-      // It had just finished.
       if (events.at(-1)?.type === turnFinished) {
         return false;
       }
@@ -88,10 +78,6 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
   }
 });
 
-/**
- * Finishes the calls whose asks the owner answered: going on without what was asked for, or
- * stopping the turn. Returns whether the turn was stopped.
- */
 const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -160,20 +146,11 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   }
 });
 
-/**
- * How long to wait before trying a failed iteration again, each time it fails. One that fails once
- * more ends the turn. The worker keeps the claim while it waits, so no other worker starts it.
- */
 const retryWaits = [Duration.seconds(2), Duration.seconds(4), Duration.seconds(8)];
 
-// Another worker has the thread now, so trying again here would get in its way.
 const lostClaim = (cause: Cause.Cause<unknown>) =>
   Option.exists(Cause.findErrorOption(cause), Predicate.isTagged("ClaimLost"));
 
-/**
- * Runs an iteration, trying it again if it fails, whether from an error or a bug, so that a turn
- * always ends. Being stopped, or losing the claim, isn't a failure, and isn't tried again.
- */
 const runWithRetries = Effect.fnUntraced(function* <E, R>(claim: Claim, step: Step<E, R>) {
   for (const wait of [...retryWaits, undefined]) {
     const exit = yield* Effect.exit(runIteration(claim, step));
@@ -198,23 +175,13 @@ const runWithRetries = Effect.fnUntraced(function* <E, R>(claim: Claim, step: St
 const keepRenewing = (claim: Claim) =>
   Effect.forever(Effect.delay(renewClaim(claim), Duration.divideUnsafe(claimLasts, 3)));
 
-/** What made a worker look at the queue: a message, its timer, or having just worked. */
 type Trigger = "wake" | "timer" | "again";
 
-/**
- * Every look at the queue, by `trigger` and whether it `found` work. Looks after a wake-up that
- * find nothing are expected, one fewer than the idle workers. Looks by the timer that find work
- * mean a wake-up was missed, or a claim expired.
- */
 export const looks = Metric.counter("lumkin.worker.looks", { incremental: true });
 
-// Idle workers look after each wake and each expired claim, so most looks would be empty traces.
-
-/** The longest an idle worker waits before looking again, even if nothing has woken it. */
 const longestIdle = Duration.minutes(1);
 const untraced = Effect.withTracerEnabled(false);
 
-/** Returns whether there was anything to do. Nothing is, until `ready`. */
 const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger: Trigger) =>
   Effect.acquireUseRelease(
     untraced(Effect.flatMap(ready, (yes) => (yes ? claimThread() : Effect.succeedNone))),
@@ -224,7 +191,6 @@ const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger
         Effect.gen(function* () {
           const { whenStopped } = yield* Stops;
           const stopped = yield* whenStopped(claim.threadId);
-          // A lost claim stops the step, because another worker may have started it again.
           const run = Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim));
           const wasStopped = yield* Effect.raceFirst(
             Effect.as(run, false),
@@ -244,14 +210,11 @@ const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger
         ),
     }),
     (claim, exit) =>
-      // After a failure retries couldn't handle, such as the database refusing to record that the
-      // turn failed, the claim is left to expire, so that it is not tried again at once.
       Option.isSome(claim) && (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause))
         ? untraced(releaseClaim(claim.value))
         : Effect.void,
   );
 
-/** Returns what should start the next look. */
 const workOrWait = Effect.fnUntraced(function* <E, R>(
   step: Step<E, R>,
   ready: Effect.Effect<boolean>,
@@ -270,11 +233,8 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
     return "again" as const;
   }
 
-  // Until a message arrives, or a claim runs out, since its thread may then need a worker. A claim
-  // that ran out during the look counts. In case a wake-up was missed, a minute at most.
   const runsOut = yield* untraced(nextExpiry(lookedAt)).pipe(
     Effect.map(Option.match({ onNone: () => longestIdle, onSome: Duration.min(longestIdle) })),
-    // Unsure when, so it looks again soon.
     Effect.orElseSucceed(() => Duration.seconds(1)),
   );
 
@@ -284,10 +244,8 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
   );
 });
 
-/** Never ends. Run it more than once to work on several threads at a time. */
 export const work = Effect.fnUntraced(function* <E, R>(
   step: Step<E, R>,
-  /** Whether there's a model to work with. Until then, messages wait. Wake the workers after. */
   ready: Effect.Effect<boolean> = Effect.succeed(true),
 ) {
   let trigger: Trigger = "again";

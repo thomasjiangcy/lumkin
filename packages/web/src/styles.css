@@ -1,8 +1,3 @@
-/*
- * Every stylesheet, in layers. A rule in a later layer wins over one in an earlier layer however
- * specific either is, so a page never has to fight the base or a component. Each page's and
- * component's rules are scoped to its root element, so they can't reach into each other.
- */
 @layer tokens, terminal, base, components, pages;
 
 @import "./fonts.css";

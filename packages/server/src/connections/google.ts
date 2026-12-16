@@ -24,7 +24,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
-/** Where Google's sign-in and its MCP servers are. Tests give their own. */
 export type GoogleUrls = {
   readonly authorize: string;
   readonly token: string;
@@ -33,8 +32,6 @@ export type GoogleUrls = {
   readonly calendar: string;
 };
 
-// The `v1self` servers leave out what needs the owner to approve it on Google's side, such as
-// sending mail, which Lumkin can't ask for yet.
 export const googleUrls: GoogleUrls = {
   authorize: "https://accounts.google.com/o/oauth2/v2/auth",
   token: "https://oauth2.googleapis.com/token",
@@ -79,7 +76,6 @@ const TokenResponse = Schema.Struct({
 
 const UserInfo = Schema.Struct({ email: Schema.String });
 
-/** Why signing in didn't finish. Says nothing secret, so it can be logged. */
 export class GoogleSignInFailed extends Data.TaggedError("GoogleSignInFailed")<{
   readonly reason: string;
 }> {}
@@ -106,7 +102,6 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
         onSome: (value) => Effect.asSome(Schema.decodeEffect(Client)(Redacted.value(value))),
       }),
     ),
-    // Only Lumkin writes it, so it can only be unreadable through a bug.
     Effect.catchTag("SchemaError", Effect.die),
   );
   const readTokens = (account: string) =>
@@ -161,7 +156,6 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
       state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
-      // A refresh token, so the account stays signed in. Google gives one only on consent.
       access_type: "offline",
       prompt: "consent",
     });
@@ -172,7 +166,6 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
   const finish = Effect.fn("google.finish")(function* (callback: URLSearchParams) {
     const state = callback.get("state") ?? "";
     const now = yield* Clock.currentTimeMillis;
-    // Each can be used once.
     const started = yield* Ref.modify(pending, (previous) => {
       const rest = new Map(previous);
       rest.delete(state);
@@ -244,7 +237,6 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
         refresh_token: kept.value.refresh,
       }).pipe(
         Effect.asSome,
-        // Google turned it down, so the owner signs in again.
         Effect.catchIf(
           (error) =>
             error._tag === "HttpClientError" &&
@@ -292,10 +284,6 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
   });
 });
 
-/**
- * Google accounts, signed in through a client the owner made in their own Google Cloud, since
- * Google lets no app register by itself. One client serves every account.
- */
 export class Google extends Context.Service<
   Google,
   {
@@ -305,20 +293,13 @@ export class Google extends Context.Service<
       readonly secret: Redacted.Redacted<string>;
     }) => Effect.Effect<void, SecretError>;
     readonly clientSaved: Effect.Effect<boolean, SecretError>;
-    /** The accounts signed in, by email address. */
     readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
-    /** Where the owner signs in, which sends them back to `returnAddress`. */
     readonly signIn: (
       returnAddress: string,
     ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
-    /** Finishes signing in, from what Google sent back. Returns the account. */
     readonly finish: (
       callback: URLSearchParams,
     ) => Effect.Effect<string, GoogleSignInFailed | SecretError>;
-    /**
-     * A token for the account, refreshed when it's about to expire. None if it isn't signed in,
-     * or Google no longer accepts the sign-in.
-     */
     readonly token: (
       account: string,
     ) => Effect.Effect<
@@ -329,7 +310,6 @@ export class Google extends Context.Service<
 >()("lumkin/connections/Google") {
   static readonly layerAt = (urls: GoogleUrls) => Layer.effect(Google, make(urls));
 
-  /** Google itself, with the accounts kept with the other secrets. */
   static readonly layer = Google.layerAt(googleUrls).pipe(
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(LocalSecrets.layer),

@@ -14,7 +14,6 @@ import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { forkOf } from "./threads.ts";
 
-// A placeholder until there is more to say.
 export const instructions = `# About you
 
 You are Lumkin, a personal assistant for one person. Keep replies short and plain.
@@ -31,13 +30,11 @@ In main, use reply_in_thread to answer a message that starts a topic of its own.
 
 When you hand a message to a thread, write nothing about it in main.`;
 
-/** What the model is told before the thread, with whatever is connected now. */
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
   defaultValue: () => instructions,
 });
 
 const callsInARow = 3;
-// Beyond this, waiting would hold up everything else in the thread, new inputs included.
 const longestWait = Duration.minutes(1);
 const callLasts = Duration.minutes(10);
 
@@ -70,10 +67,8 @@ const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["con
     switch (part.type) {
       case "text":
         return [{ type: "text", text: part.text, ...withData(part.metadata) }];
-      // Kept even when empty, since its provider data may be all the provider sends back.
       case "reasoning":
         return [{ type: "thinking", thinking: part.text, ...withData(part.metadata) }];
-      // Arguments are kept as the model sent them, and checked only when the call runs.
       case "tool-call":
         return [
           {
@@ -89,7 +84,6 @@ const toContent = (parts: ReadonlyArray<Response.AllParts<any>>): Responded["con
     }
   });
 
-/** Failed calls at the end of the log. Anything else, such as a new input, starts the count again. */
 const errorsInARow = (events: ReadonlyArray<Event>) => {
   let count = 0;
 
@@ -114,7 +108,6 @@ type Call = {
   readonly failure: (Failure & Why) | undefined;
 };
 
-// A reply can also fail, as when a content filter stops it.
 const call = Effect.fnUntraced(function* (
   events: ReadonlyArray<Event>,
   request: Request,
@@ -126,9 +119,7 @@ const call = Effect.fnUntraced(function* (
       fork: request.fork,
     }),
     toolkit: toToolkit(request.tools),
-    // Lumkin runs the calls itself, after recording them.
     disableToolCallResolution: true,
-    // Calls to unknown tools and bad arguments come back as they are, to be answered as errors.
     toolCallValidation: "deferred",
   }).pipe(whole, Effect.timeout(callLasts), Effect.result);
 
@@ -175,17 +166,14 @@ const call = Effect.fnUntraced(function* (
   }
 });
 
-/** When to call again, or nothing if the turn has failed. */
 const nextWait = (failure: Failure, errors: number) => {
   if (failure.kind !== "retry" || errors >= callsInARow) {
     return undefined;
   }
 
-  // 2 seconds, then 8.
   return failure.after ?? Duration.seconds(2 * 4 ** (errors - 1));
 };
 
-/** A message of the reply was handed to a thread, which answers it there, so the turn is done. */
 const handedOff = (events: ReadonlyArray<Event>) => {
   const reply = events.findLast((event) => event.type === "model-responded");
   const calls = new Set(
@@ -202,23 +190,14 @@ const handedOff = (events: ReadonlyArray<Event>) => {
   );
 };
 
-// Every prompt, and every compaction, is built from what the model is told has happened.
 const history = (claim: Claim) => readHistory(claim.threadId);
 
-/**
- * Runs the tool calls still waiting, or else calls the model and records its reply. A call that
- * needs the owner to connect something leaves the turn waiting for them. Before the
- * call, takes in a summary made in the background, or compacts the thread if it has grown far too
- * long, or once if the provider finds it too long. After a reply, starts a summary in the
- * background once the thread has grown long. Retries a failed call a few times before giving up.
- */
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model } = yield* Model;
   const tools = yield* ToolRegistry;
   const waiting = callsToRun(yield* history(claim), tools);
 
   if (waiting.length > 0) {
-    // The turn waits for the owner's answer, with no worker on it.
     if (yield* runCalls(claim, waiting, tools)) {
       return "waiting";
     }
@@ -231,7 +210,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     workspace: tools.some(({ name }) => name === readFile.name),
     fork: yield* forkOf(claim.threadId),
   };
-  // Compacting again in the same step wouldn't make the prompt any shorter.
   let compacted = yield* compact(claim, yield* history(claim), request);
 
   for (;;) {
@@ -280,7 +258,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         return callsToRun(after, tools).length === 0 && handedOff(after) ? "done" : "continue";
       }
 
-      // Each tool call needs its result before the model is called again.
       return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
     }
     if (failure.kind === "overflow" && !compacted) {

@@ -1,5 +1,3 @@
-// The matching, the errors and how line endings are kept are pi's edit tool (MIT), from
-// @earendil-works/pi-coding-agent 1.7.0.
 import { Effect, Schema } from "effect";
 
 import { readAll, writeAll } from "#environment/environment.ts";
@@ -68,7 +66,6 @@ const at = <A>(items: ReadonlyArray<A>, index: number) => {
   return item;
 };
 
-// A loose match rewrites only the lines it touches, from the loose text. The rest keep their bytes.
 const wholeLines = (
   content: string,
   base: string,
@@ -196,8 +193,6 @@ const apply = (path: string, content: string, edits: ReadonlyArray<Edit>) => {
   return { changed, replacements };
 };
 
-// The line ending of the line holding `offset`, or of the line before it for a last line with none.
-// A lone CR counts only in a file with no LF at all.
 const endingAt = (content: string, offset: number) => {
   let lineFeed = content.indexOf("\n", offset);
   if (lineFeed === -1) {
@@ -209,8 +204,6 @@ const endingAt = (content: string, offset: number) => {
   return content[lineFeed - 1] === "\r" ? "\r\n" : "\n";
 };
 
-// Replacements found in the file with its line endings made LF, applied to the file as it is, so the
-// lines they don't touch keep their endings. New lines take the ending of the line they start on.
 const keepingEndings = (original: string, replacements: ReadonlyArray<Replacement>) => {
   let crlfBefore = 0;
   let nextCrlf = original.indexOf("\r\n");
@@ -228,7 +221,6 @@ const keepingEndings = (original: string, replacements: ReadonlyArray<Replacemen
     if (part === "") {
       return;
     }
-    // A CR before the seam and an LF after it would join into one line break.
     if (endsWithCr && part.startsWith("\n")) {
       parts.push("\n");
     }
@@ -264,8 +256,6 @@ export const editFile = makeTool({
       }),
     ).check(Schema.isMinLength(1)),
   }),
-  // Run again after it landed, it would say the text isn't there, which misleads the model more than
-  // saying it may have run.
   replay: "unsafe",
   run: ({ path, edits }) =>
     Effect.gen(function* () {

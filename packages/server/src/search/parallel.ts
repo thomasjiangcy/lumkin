@@ -14,7 +14,6 @@ const Results = Schema.Struct({
   ),
 });
 
-/** Searches with Parallel's API at `url`, with `key`. */
 export const parallel =
   (url: string, key: Redacted.Redacted<string>) =>
   ({ objective, queries }: Request) =>

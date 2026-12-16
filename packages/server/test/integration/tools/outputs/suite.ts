@@ -13,7 +13,6 @@ const readText = (key: OutputKey) =>
     return chunks.join("");
   });
 
-/** What every output store must do. Each test gets a new store from `make`. */
 export const outputStoreSuite = (name: string, make: Layer.Layer<OutputStore, unknown>) =>
   describe(name, () => {
     it.live("reads back what it kept", () =>

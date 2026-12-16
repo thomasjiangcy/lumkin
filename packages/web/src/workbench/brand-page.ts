@@ -130,7 +130,6 @@ const Section = (h: H, title: string, body: (h: H) => ReturnType<typeof Type>) =
       ),
   );
 
-/** Lumkin's brand on one page, drawn from the same tokens, fonts and logo as the app. */
 export const BrandPage = Html.component({
   name: "BrandPage",
   model: Schema.Struct({}),

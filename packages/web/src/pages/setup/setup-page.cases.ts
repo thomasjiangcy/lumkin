@@ -4,7 +4,6 @@ import { SetupPage } from "./setup-page.ts";
 
 const props = { token: "token" };
 
-// Each is at /__workbench/SetupPage/<key> while `pnpm workbench` runs.
 export const SetupPageCases = Case.make(SetupPage, {
   ready: { props },
   creating: { props, model: { stage: "creating" } },

@@ -8,7 +8,6 @@ type Drawing = {
   sway?: { outer: [string, string]; heart: [string, string] };
 };
 
-/** Lumkin's mark, on a 24-unit square, for 24 pixels and up: the flame, its heart a smaller copy set low, and two eyes. */
 export const flame: Drawing = {
   size: 24,
   outer:
@@ -28,7 +27,6 @@ export const flame: Drawing = {
   },
 };
 
-/** The mark drawn for under 24 pixels, such as a browser tab or beside the name: a simpler flame, and no eyes. */
 export const smallFlame: Drawing = {
   size: 16,
   outer:
@@ -37,7 +35,6 @@ export const smallFlame: Drawing = {
     "M5.48 11.82A2.52 2.28 0 0 0 10.52 11.82C10.52 9.9 9.56 8.94 9.56 7.02C7.64 7.98 5.48 9.18 5.48 11.82Z",
 };
 
-/** The shapes a path sways between while Lumkin works, for the stylesheet's `flame-sway`. */
 const sway = (rest: string, [left, right]: [string, string] = [rest, rest]) => ({
   "--rest": `path("${rest}")`,
   "--left": `path("${left}")`,

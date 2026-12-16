@@ -9,7 +9,6 @@ const followedUp = { flights: 3, ryokans: 2, plan: 1 };
 const followedUpSeen = { flights: 2, ryokans: 1, plan: 1 };
 const answered = { flights: 5, ryokans: 2, plan: 0 };
 
-// Each is at /__workbench/ThreadsPrototype/<key> while `pnpm workbench` runs.
 export const ThreadsPrototypeCases = Case.make(ThreadsPrototype, {
   main: { model: model({}) },
   "main-working": {

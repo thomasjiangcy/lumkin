@@ -27,18 +27,15 @@ export const make = Effect.gen(function* () {
           Effect.map(Schema.decodeEffect(Kept)(Redacted.value(value)), Option.some),
       }),
     ),
-    // Only Lumkin writes it, so it can only be unreadable through a bug.
     Effect.catchTag("SchemaError", Effect.die),
   );
 
   return ClaudePlan.of({ connect, connection, forget: secrets.remove(secretName) });
 });
 
-/** The owner's Claude plan, through the Claude Code on this machine, which keeps its own sign-in. */
 export class ClaudePlan extends Context.Service<
   ClaudePlan,
   {
-    /** Replaces what was connected before. */
     readonly connect: (
       connection: typeof ClaudePlanConnection.Type,
     ) => Effect.Effect<void, SecretError>;
@@ -48,6 +45,5 @@ export class ClaudePlan extends Context.Service<
 >()("lumkin/connections/ClaudePlan") {
   static readonly layerNoDeps = Layer.effect(ClaudePlan, make);
 
-  /** Kept with the other connections. */
   static readonly layer = ClaudePlan.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
 }

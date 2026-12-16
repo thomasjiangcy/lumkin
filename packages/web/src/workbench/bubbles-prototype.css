@@ -1,4 +1,3 @@
-/* Lumkin's replies in bubbles: a prototype, with controls to switch between the looks. */
 @scope (.bubbles-proto) {
   :scope {
     display: grid;
@@ -125,7 +124,6 @@
     min-width: 0;
   }
 
-  /* Yours: on the right, the way to reply in a thread to its left. */
   .you {
     display: flex;
     flex-direction: column;
@@ -149,7 +147,6 @@
     }
   }
 
-  /* Lumkin's: on the left, beside the flame in B, the way to reply in a thread to its right. */
   .lumkin {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

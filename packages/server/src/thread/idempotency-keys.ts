@@ -3,7 +3,6 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 const Sent = Schema.Struct({ threadId: Schema.Int, id: Schema.Int, createdAt: Schema.Int });
 
-/** The message first sent with this key, if any. */
 export const findSent = Effect.fn("idempotencyKeys.find")(function* (key: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({

@@ -14,7 +14,6 @@ export type ToWorker =
   | { readonly id: number; readonly ok: false; readonly message: string };
 
 const memoryLimit = 64 * 1024 * 1024;
-// About ten seconds of computing without waiting on a call.
 const maxFuel = 8_000_000_000;
 
 const shown = (value: unknown) => {

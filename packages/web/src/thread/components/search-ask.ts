@@ -22,7 +22,6 @@ export const SearchAskMessage = UiSchema.TaggedEnum({
 
 export const SearchAskEvents = UiSchema.TaggedEnum({ Connected: {} });
 
-/** Gives Lumkin the owner's Parallel key, which it checks with Parallel before keeping it. */
 export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/ConnectSearch", {
   args: { key: Schema.String },
   success: SearchAskMessage,
@@ -50,7 +49,6 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/Conn
   );
 }
 
-/** Goes on without what the calls asked for. One answered already counts. */
 export class DeclineAsks extends Command.Service<DeclineAsks>()("thread/DeclineAsks", {
   args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
   success: SearchAskMessage,
@@ -76,19 +74,11 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
-/**
- * Under the search that needs it, asks for a Parallel key, saying what Parallel costs. Not now goes
- * on without searching. What's typed goes to the server, never to the model. It says it's connected
- * once Parallel has taken the key, and the page puts a line in its place.
- */
 export const SearchAskNoDeps = Html.component({
   name: "SearchAsk",
   props: Schema.Struct({
-    // Names the card on the page.
     id: Schema.String,
-    // The thread it's in.
     thread: ThreadId,
-    // The searches waiting for a key, oldest first.
     toolCallIds: Schema.Array(Schema.String),
   }),
   model: Schema.Struct({
@@ -118,9 +108,7 @@ export const SearchAskNoDeps = Html.component({
         : $.evolve({ declining: true, failure: null }).run(
             DeclineAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
           ),
-    // The thread stops asking once it hears, and the card goes.
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
-    // Said in the card, where Not now was pressed.
     FailedDeclineAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, { key, connecting, declining, failure }) => {

@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 import { Effect } from "effect";
 
-/** `LUMKIN_EXECUTABLE`, such as `dist/lumkin`, runs a built executable instead of the source. */
 const executable = process.env["LUMKIN_EXECUTABLE"];
 
 export const target = executable === undefined ? "source" : "executable";
@@ -18,7 +17,6 @@ const start = (args: ReadonlyArray<string>, env: Record<string, string>) => {
 
   return spawn(file ?? "", [...first, ...args], {
     cwd: serverPackage,
-    // Only what a login shell would have, so settings from this test run don't leak in.
     env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -30,7 +28,6 @@ export interface Exited {
   readonly stderr: string;
 }
 
-/** Runs `lumkin` with these arguments until it exits. */
 export const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   Effect.callback<Exited>((resume) => {
     const child = start(args, env);
@@ -57,10 +54,6 @@ const freePort = Effect.callback<number>((resume) => {
   });
 });
 
-/**
- * Starts `lumkin serve` and waits until it listens. It is killed when the scope closes. Its
- * `LUMKIN_URL` is where it listens, on localhost, which browsers allow passkeys on.
- */
 export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   const port = yield* freePort;
   const url = `http://localhost:${port}`;
@@ -73,7 +66,6 @@ export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   yield* Effect.promise(
     () =>
       new Promise<void>((listening, failed) => {
-        // Logs go to stderr.
         child.stderr.on("data", (chunk: Buffer) => {
           output.stderr += chunk.toString();
 
@@ -87,7 +79,6 @@ export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
 
   return {
     url,
-    /** Sends SIGTERM, and waits for it to exit. */
     stop: Effect.promise(async (): Promise<Exited> => {
       child.kill("SIGTERM");
 

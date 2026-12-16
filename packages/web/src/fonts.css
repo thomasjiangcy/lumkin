@@ -1,8 +1,3 @@
-/*
- * Lumkin's typefaces, served from Lumkin itself: Instrument Sans for everything that is read or
- * pressed, and Instrument Serif for a page's title. Both are under the SIL Open Font License. Only
- * the Latin files are included.
- */
 @font-face {
   font-family: "Instrument Sans";
   font-style: normal;

@@ -31,7 +31,6 @@ import { version } from "#version.ts";
 import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
 
 const checkFor = Duration.seconds(10);
-// Claude Code ends well within this when asked. One that doesn't is killed.
 const stopFor = Duration.seconds(2);
 
 const AuthStatus = Schema.fromJsonString(
@@ -46,10 +45,6 @@ export class ClaudeCodeUnavailable extends Data.TaggedError("ClaudeCodeUnavailab
   readonly message: string;
 }> {}
 
-/**
- * Claude Code's own sign-in, in a terminal. What it shows goes to the owner's page as it is, and
- * what they type comes back the same way. Lumkin reads neither.
- */
 export interface SignInTerminal {
   readonly output: Stream.Stream<string>;
   readonly write: (data: string) => Effect.Effect<void>;
@@ -58,7 +53,6 @@ export interface SignInTerminal {
 
 const unavailable = (message: string) => new ClaudeCodeUnavailable({ message });
 
-/** The copy the Agent SDK installs for this platform. Only there when run from source. */
 const bundled = Effect.try({
   try: () =>
     createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve(
@@ -67,13 +61,8 @@ const bundled = Effect.try({
   catch: () => new ClaudeCodeUnavailable({ message: "Claude Code isn't on this machine" }),
 });
 
-/** Where a release keeps what it unpacks or downloads to run, under Lumkin's data folder. */
 const runtime = Effect.map(dataDirectory, (data) => join(resolve(data), "runtime"));
 
-/**
- * node-pty, which can't be bundled. A release carries its files as assets, and unpacks them the
- * first time a terminal is wanted.
- */
 const loadPty = (directory: string): Promise<typeof NodePty> => {
   if (!sea.isSea()) {
     return import("node-pty");
@@ -86,7 +75,6 @@ const loadPty = (directory: string): Promise<typeof NodePty> => {
       for (const key of sea.getAssetKeys().filter((asset) => asset.startsWith("node-pty/"))) {
         const file = join(folder, key.slice("node-pty/".length));
         await mkdir(dirname(file), { recursive: true });
-        // spawn-helper is a program, which node-pty runs on a Mac.
         await writeFile(file, new Uint8Array(sea.getRawAsset(key)), { mode: 0o755 });
       }
       await writeFile(unpacked, "");
@@ -100,24 +88,19 @@ export const make = Effect.fn("claudeCode.make")(function* (
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const unpackTo = yield* runtime;
-  // Nothing else, so an API key in Lumkin's environment can't take the plan's place. A Mac finds
-  // the sign-in by USER.
   const env: Record<string, string> = {};
   for (const name of ["HOME", "PATH", "USER", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"]) {
     const value = yield* Config.option(Config.String(name));
     if (Option.isSome(value)) env[name] = value.value;
   }
 
-  // One sign-in at a time: a new one stops the last, and waits until it has ended.
   type Running = { readonly terminal: IPty; readonly exited: Deferred.Deferred<void> };
   const running = yield* Ref.make(Option.none<Running>());
   const signal = (terminal: IPty, name: "SIGHUP" | "SIGKILL") =>
     Effect.sync(() => {
       try {
         terminal.kill(name);
-      } catch {
-        // It had exited already.
-      }
+      } catch {}
     });
   const stop = ({ terminal, exited }: Running) =>
     Effect.andThen(
@@ -134,7 +117,6 @@ export const make = Effect.fn("claudeCode.make")(function* (
     const handle = yield* spawner.spawn(
       ChildProcess.make(yield* executable, ["auth", "status"], { env, extendEnv: false }),
     );
-    // It exits 1 when signed out, so what it prints decides.
     const printed = yield* handle.stdout.pipe(Stream.decodeText, Stream.mkString);
     const auth = yield* Schema.decodeEffect(AuthStatus)(printed);
     const signedIn =
@@ -177,12 +159,10 @@ export const make = Effect.fn("claudeCode.make")(function* (
     readonly rows: number;
   }) {
     const file = yield* executable;
-    // A terminal starts even for a program that isn't there, and only then ends.
     yield* Effect.tryPromise({
       try: () => access(file, constants.X_OK),
       catch: () => unavailable("Claude Code isn't on this machine"),
     });
-    // Loaded only now, since a native module can't be bundled into Lumkin's single executable.
     const pty = yield* Effect.tryPromise({
       try: () => loadPty(unpackTo),
       catch: () => unavailable("Lumkin can't open a terminal on this machine"),
@@ -198,12 +178,10 @@ export const make = Effect.fn("claudeCode.make")(function* (
           cols: size.columns,
           rows: size.rows,
           cwd: env["HOME"] ?? process.cwd(),
-          // Not a browser on the server's own screen: the owner opens the link wherever they are.
           env: { ...env, TERM: "xterm-256color", BROWSER: "true" },
         }),
       catch: (error) => unavailable(String(error)),
     });
-    // Listened to from the start, so nothing it prints before the page reads is lost.
     const printed = yield* Queue.unbounded<string, Cause.Done>();
     const exited = yield* Deferred.make<void>();
     terminal.onData((data) => Queue.offerUnsafe(printed, data));
@@ -234,18 +212,13 @@ export const make = Effect.fn("claudeCode.make")(function* (
   return ClaudeCode.of({ executable, env, status, retryDownload, signIn });
 });
 
-/** The Claude Code on this machine, which keeps its own sign-in. */
 export class ClaudeCode extends Context.Service<
   ClaudeCode,
   {
     readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
-    /** All Claude Code is given of Lumkin's environment. */
     readonly env: Readonly<Record<string, string>>;
-    /** Whether it's signed in, once it's here. A release downloads it the first time it's asked. */
     readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
-    /** Downloads it again, after its download failed. */
     readonly retryDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
-    /** Runs `claude auth login` until the scope closes, in place of one already running. */
     readonly signIn: (size: {
       readonly columns: number;
       readonly rows: number;
@@ -257,7 +230,6 @@ export class ClaudeCode extends Context.Service<
 
   static readonly layer = ClaudeCode.layerFrom(bundled);
 
-  /** Claude Code for `release`, downloaded from `from` the first time it's wanted. */
   static readonly layerDownloaded = (release: Release, from?: string) =>
     Layer.effect(
       ClaudeCode,
@@ -272,7 +244,6 @@ export class ClaudeCode extends Context.Service<
       }),
     ).pipe(Layer.provide(NodeServices.layer));
 
-  /** The SDK's copy, run from source. A release downloads the one the SDK was made for. */
   static readonly layerHere =
     sea.isSea() && release !== undefined ? ClaudeCode.layerDownloaded(release) : ClaudeCode.layer;
 }

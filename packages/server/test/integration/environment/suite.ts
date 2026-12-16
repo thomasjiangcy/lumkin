@@ -10,7 +10,6 @@ const maxBytes = 1_000_000;
 export const encode = (text: string) => new TextEncoder().encode(text);
 export const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-/** What every environment must do. Each test gets a new environment from `make`. */
 export const environmentSuite = (name: string, make: Layer.Layer<Environment, unknown>) =>
   describe(name, () => {
     it.live("reads back what it wrote, creating parent directories", () =>
@@ -90,8 +89,6 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
     it.live("passes output on while the command runs", () =>
       Effect.gen(function* () {
         const env = yield* Environment;
-        // Taking the first output stops the command. Starting no process after it means none can
-        // miss the stop and be left to be killed 2 s later.
         const [first] = yield* env
           .exec("echo first; exec sleep 30", { timeout })
           .pipe(Stream.take(1), Stream.runCollect);
@@ -106,7 +103,6 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
           run("echo started; sleep 30 & echo $! > child; wait", { timeout }),
         );
 
-        // Once the command has written its child's id, it has started, and so has its timer.
         yield* TestClock.withLive(
           readAll("child", { maxBytes: 100 }).pipe(
             Effect.filterOrFail((pid) => decode(pid).endsWith("\n")),

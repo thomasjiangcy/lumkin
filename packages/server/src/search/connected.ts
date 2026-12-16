@@ -6,14 +6,12 @@ import { Parallel } from "#connections/parallel.ts";
 import { parallel } from "./parallel.ts";
 import { NoKey, Search } from "./search.ts";
 
-/** Searching with whichever provider is connected. `parallelUrl` is where Parallel's API is, given for tests. */
 export const layerAt = (parallelUrl = "https://api.parallel.ai") =>
   Layer.effect(
     Search,
     Effect.gen(function* () {
       const { key } = yield* Parallel;
       const client = yield* HttpClient.HttpClient;
-      // Lumkin's own fault if it can't tell.
       const connected = Effect.orDie(key);
 
       return Search.of({
@@ -38,5 +36,4 @@ export const layerAt = (parallelUrl = "https://api.parallel.ai") =>
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 
-/** Searching with Parallel's API itself. */
 export const layer = layerAt();

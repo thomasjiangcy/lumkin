@@ -17,7 +17,6 @@ const readText = (hash: string) =>
     return chunks.join("");
   });
 
-/** What every file store must do. Each test gets a new store from `make`. */
 export const fileStoreSuite = (name: string, make: Layer.Layer<FileStore, unknown>) =>
   describe(name, () => {
     it.live("keeps contents under their hash", () =>

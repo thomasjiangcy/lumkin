@@ -44,15 +44,9 @@ import { calls, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerSearch } from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
 
-/**
- * Claude Code conversations through the Claude Code the Agent SDK installs, asking the emulator at
- * `url` with a made-up key, in a home and data folder of its own. A new one each time, as after
- * Lumkin starts again.
- */
 const ClaudeCodeAt = (
   url: string,
   home: string,
-  // A made-up API key, unless the test is of a plan's sign-in.
   auth: Record<string, string> = { ANTHROPIC_API_KEY: "test" },
 ) =>
   ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
@@ -75,12 +69,10 @@ const note = Tool.make("note", {
   parameters: Schema.Struct({ text: Schema.String }),
 });
 
-/** Asks for a reply in `thread`, as a step does: offering tools it runs itself, if any. */
 const ask = (
   messages: ReadonlyArray<Prompt.MessageEncoded>,
   thread = 1,
   tools: ReadonlyArray<typeof note> = [],
-  // "none", as for a summary.
   toolChoice: "auto" | "none" = "auto",
 ) =>
   LanguageModel.streamText({
@@ -95,10 +87,6 @@ const ask = (
     Effect.provideService(CurrentThread, thread),
   );
 
-/**
- * A reply as Lumkin keeps it, and puts it back in the prompt: its text and tool calls, with what
- * came with them.
- */
 const asSent = (reply: LanguageModel.GenerateTextResponse<any>): Prompt.MessageEncoded => ({
   role: "assistant",
   content: reply.content.flatMap((part): Array<Prompt.AssistantMessagePartEncoded> =>
@@ -118,7 +106,6 @@ const asSent = (reply: LanguageModel.GenerateTextResponse<any>): Prompt.MessageE
   ),
 });
 
-/** Each of the reply's tool calls answered, as Lumkin answers them after running the tools. */
 const answered = (
   reply: LanguageModel.GenerateTextResponse<any>,
   result: string,
@@ -134,7 +121,6 @@ const answered = (
   })),
 });
 
-/** Each of the reply's tool calls answered as Lumkin does once the owner says not now. */
 const declined = (reply: LanguageModel.GenerateTextResponse<any>) =>
   answered(reply, declinedResult("search"), true);
 
@@ -146,7 +132,6 @@ const sessionOf = (reply: LanguageModel.GenerateTextResponse<any>) => {
   return typeof mark === "object" && mark !== null && "session" in mark ? mark.session : undefined;
 };
 
-/** What Claude Code sent the emulator in its `index`th request, in the emulator's words. */
 const sent = (url: string, index: number) =>
   Effect.map(calls(url), (all): ReadonlyArray<{ role: string; text: string }> =>
     (all[index]?.messages ?? []).map((message: any) => ({
@@ -178,7 +163,6 @@ it.live("answers through Claude Code, as Lumkin, and marks where the reply came 
       seen: expect.any(String),
       thread: 1,
     });
-    // Claude Code's own instructions, with Lumkin's after them.
     expect(request[0]?.text).toContain("You are answering as Lumkin");
     expect(request[0]?.text).toContain("Keep replies short.");
     expect(request.filter(({ role }) => role === "user").map(({ text }) => text)).toEqual([
@@ -199,7 +183,6 @@ it.live("goes on with the same conversation, also after Lumkin starts again", ()
       return [reply, again] as const;
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
-    // A new Claude Code process, as after a restart, picks the conversation up where it was.
     const restarted = yield* ask([
       ...first,
       asSent(reply),
@@ -210,7 +193,6 @@ it.live("goes on with the same conversation, also after Lumkin starts again", ()
 
     expect(sessionOf(again)).toBe(sessionOf(reply));
     expect(sessionOf(restarted)).toBe(sessionOf(reply));
-    // Each request has the conversation so far, with nothing told twice.
     expect((yield* sent(url, 2)).filter(({ role }) => role !== "system")).toEqual([
       { role: "user", text: "Hello." },
       { role: "assistant", text: "Hi." },
@@ -226,7 +208,6 @@ it.live("tells Claude Code what it never saw as the conversation before", () =>
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
     const home = yield* withHome;
 
-    // Answered by another model, which Claude Code has no record of.
     yield* ask([
       system,
       { role: "user", content: "Hello." },
@@ -300,7 +281,6 @@ it.live(
         return [reply, inThread, inMain] as const;
       }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
-      // After a restart, the thread goes on in its own.
       const again = yield* ask(
         [
           ...hello,
@@ -320,7 +300,6 @@ it.live(
         Effect.map(sent(url, index), (messages) =>
           messages.filter(({ role }) => role !== "system"),
         );
-      // Each from Claude Code's own record, never told again, and main's without the thread's.
       expect(yield* told(1)).toEqual([
         { role: "user", text: "Hello." },
         { role: "assistant", text: "Hi." },
@@ -341,7 +320,6 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-/** A reply as it was marked before threads: without the thread it was in. */
 const markedBeforeThreads = (message: Prompt.MessageEncoded): Prompt.MessageEncoded =>
   message.role !== "assistant" || typeof message.content === "string"
     ? message
@@ -385,7 +363,6 @@ it.live("goes on from a reply marked before threads on a copy of its own", () =>
   }).pipe(Effect.scoped),
 );
 
-/** Lumkin, with Claude Code asking the emulator at `url`, kept in `home`. */
 const LumkinOnClaude = (
   url: string,
   home: string,
@@ -422,7 +399,6 @@ const LumkinOnClaude = (
         ),
       ),
     ),
-    // Never the owner's own Claude Code setup.
     Layer.provide(
       ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ HOME: home, CLAUDE_CONFIG_DIR: home }), {
         asPrimary: true,
@@ -508,7 +484,6 @@ it.live("stops at Claude's call to a Lumkin tool, and carries the turn on with i
     ]);
     expect(done.text).toBe("Done.");
     expect(sessionOf(done)).toBe(sessionOf(called));
-    // Claude Code's own turn went on, with Lumkin's result as the tool's.
     expect((yield* calls(url))[1]?.messages?.map((message: any) => message.role)).toEqual([
       "system",
       "user",
@@ -526,7 +501,6 @@ it.live("gives a tool's result to the conversation after Lumkin starts again", (
     const first = [system, { role: "user", content: "Note milk." }] as const;
 
     const called = yield* ask(first, 1, [note]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
-    // The process that called it is gone, so the conversation is picked up at the call.
     const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], 1, [note]).pipe(
       Effect.provide(ClaudeCodeAt(url, home)),
     );
@@ -631,7 +605,6 @@ it.live("runs Lumkin's tools when Claude calls them, on the owner's plan", () =>
   ),
 );
 
-// A made-up token for a Claude plan, so that Claude Code reads the plan's limits as it does.
 const onPlan = { CLAUDE_CODE_OAUTH_TOKEN: "test-plan-token" };
 
 it.live("fails a turn that reaches the plan's limit, saying when it resets, without retrying", () =>
@@ -783,7 +756,6 @@ it.live("stops Claude Code's reply when the turn is stopped, and goes on in the 
     const [counted, again] = yield* Effect.gen(function* () {
       const counted = yield* ask(first);
       const next = [...first, asSent(counted), { role: "user", content: "Count again." }] as const;
-      // Stopped once the reply has begun, before it ends.
       const stopped = yield* Effect.forkChild(ask(next));
       yield* calls(url).pipe(
         Effect.filterOrFail((all) => all.length === 2),
@@ -801,8 +773,6 @@ it.live("stops Claude Code's reply when the turn is stopped, and goes on in the 
 
     expect(again.text).toBe(words);
     expect(sessionOf(again)).toBe(sessionOf(counted));
-    // Still the same process: Claude Code kept its own part of the stopped reply, which a new one,
-    // resuming at the last reply Lumkin kept, would have left out.
     const roles = (yield* sent(url, 2)).filter(({ role }) => role !== "system");
     expect(roles.map(({ role }) => role)).toEqual([
       "user",
@@ -836,7 +806,6 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
     expect(done.text).toBe("Done.");
-    // Only the turn that goes on: the one left behind asks nothing more.
     expect(yield* calls(url)).toHaveLength(2);
     const request = (yield* sent(url, 1)).filter(({ role }) => role !== "system");
     expect(request.map(({ role }) => role)).toEqual(["user", "assistant", "tool", "user"]);
@@ -902,7 +871,6 @@ it.live("takes a summary aside, on a copy, leaving the conversation as it was", 
       const upToOne = [...first, asSent(one)] as const;
       const two = yield* ask([...upToOne, { role: "user", content: "And?" }], 1, [note]);
       const upToTwo = [...upToOne, { role: "user", content: "And?" }, asSent(two)] as const;
-      // Summaries of what came before the latest reply, and up to it.
       const early = yield* ask(
         [...upToOne, { role: "user", content: firstAsk }],
         1,
@@ -924,7 +892,6 @@ it.live("takes a summary aside, on a copy, leaving the conversation as it was", 
     expect(sessionOf(three)).toBe(sessionOf(one));
     expect(sessionOf(early)).not.toBe(sessionOf(one));
     expect(sessionOf(latest)).not.toBe(sessionOf(one));
-    // The summaries had what came before them, from their copies, and the conversation never saw them.
     expect(
       (yield* sent(url, 2)).filter(({ role }) => role !== "system").map(({ text }) => text),
     ).toEqual(["Hello.", "Hi.", firstAsk]);
@@ -1028,7 +995,6 @@ it.live("gives Claude Code pictures and PDFs as themselves", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
     const home = yield* withHome;
-    // One red pixel. Claude Code reads a picture's size from its header.
     const picture = new Uint8Array([
       137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0,
       0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 0, 0, 3, 1,

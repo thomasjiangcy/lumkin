@@ -1,4 +1,3 @@
-/* Which message a thread line belongs to: the line as it is, and three ways to tie it to its own. */
 @scope (.thread-line-proto) {
   :scope {
     display: grid;

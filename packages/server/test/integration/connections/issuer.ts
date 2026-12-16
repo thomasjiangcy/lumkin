@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 
 import { Effect } from "effect";
 
-/** What OpenAI was asked for at its token endpoint, oldest first. */
 export type Grant = Readonly<Record<string, string>>;
 
 interface Authorized {
@@ -13,16 +12,11 @@ interface Authorized {
   readonly scope: string;
 }
 
-/**
- * Stands in for OpenAI's sign-in, as far as Lumkin uses it: the owner signing in on its site, and
- * its token endpoint, where codes and refresh tokens are exchanged. Each refresh token works once.
- */
 export const startIssuer = Effect.acquireRelease(
   Effect.promise(async () => {
     const grants: Array<Grant> = [];
     const codes = new Map<string, Authorized>();
     const refreshTokens = new Map<string, { clientId: string; scope: string }>();
-    // Issued per host, so signing in again from it gets the same one.
     const clients = new Map<string, string>();
     let issued = 0;
 
@@ -103,10 +97,6 @@ export const startIssuer = Effect.acquireRelease(
     return {
       url: `http://127.0.0.1:${port}`,
       grants,
-      /**
-       * The owner signs in at `url`, and their browser is sent on to the address this returns.
-       * `scope` is what they allow, all that was asked for if left out.
-       */
       signIn: (url: string, options: { readonly scope?: string } = {}) => {
         const asked = new URL(url).searchParams;
         const host = asked.get("ext_agent_host_id") ?? "";

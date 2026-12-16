@@ -4,10 +4,8 @@ import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { Clock, Data, Effect, FileSystem, Path, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-/** Never change a migration after it has been released. Add another one. */
 export interface Migration {
   readonly name: string;
-  /** One statement each, because the client ignores everything after the first. */
   readonly statements: ReadonlyArray<string>;
 }
 
@@ -20,7 +18,6 @@ const Applied = Schema.Struct({ id: Schema.Int, name: Schema.String, hash: Schem
 const hashOf = (migration: Migration) =>
   createHash("sha256").update(JSON.stringify(migration.statements)).digest("hex");
 
-/** The applied migrations must be the first ones in the list, unchanged. */
 const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
   const sql = yield* SqlClient.SqlClient;
   const findApplied = SqlSchema.findAll({
@@ -80,7 +77,6 @@ const apply = Effect.fn("database.migration")(function* (migration: Migration, i
   })}`;
 });
 
-// Checks again inside the transaction, in case another process is also migrating.
 const applyPending = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
   const applied = yield* countApplied(migrations);
   const pending = migrations.slice(applied);
@@ -100,7 +96,6 @@ const backUp = Effect.fn("database.backup")(function* (directory: string, next: 
 
   yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
 
-  // Named last, so that a file with the final name is always complete.
   const file = path.join(directory, `${now}-before-${next.name}.db`);
   const partial = `${file}.${process.pid}.partial`;
   yield* client.backup(partial);
@@ -133,7 +128,6 @@ export const migrate = Effect.fn("database.migrate")(function* (
     yield* backUp(backups, next);
   }
 
-  // Rebuilding a table needs these off, and they cannot be turned off inside a transaction.
   const names = yield* Effect.acquireUseRelease(
     sql`pragma foreign_keys = off`,
     () => sql.withTransaction(applyPending(migrations)),

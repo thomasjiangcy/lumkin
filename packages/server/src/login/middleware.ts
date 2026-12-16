@@ -7,7 +7,6 @@ import { SignedIn } from "@lumkin/api";
 import { publicUrl } from "./public-url.ts";
 import { isSession } from "./sessions.ts";
 
-/** Lets a request through only with the cookie of a session that hasn't expired or ended. */
 export const SignedInWithSession = Layer.effect(
   SignedIn,
   Effect.gen(function* () {
@@ -30,10 +29,6 @@ export const SignedInWithSession = Layer.effect(
   }),
 );
 
-/**
- * Refuses requests that change things unless they come from Lumkin's own pages. Browsers send
- * `Origin` with them, so another site can't use the owner's session.
- */
 export const SameOrigin = HttpRouter.middleware(
   Effect.gen(function* () {
     const { origin } = yield* publicUrl;

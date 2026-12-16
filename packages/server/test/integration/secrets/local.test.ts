@@ -11,7 +11,6 @@ import { secretStoreSuite } from "./suite.ts";
 
 secretStoreSuite("local secrets", LocalSecrets.layer.pipe(Layer.provideMerge(NewDatabase)));
 
-/** A store on the same database as the others, with the key in `name` under the data directory. */
 const withKey = (name: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
