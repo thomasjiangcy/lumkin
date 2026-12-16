@@ -2,11 +2,12 @@ import { Duration, Effect, Layer, Option, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
+import { isOwner } from "#people.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { isOwner, pair } from "./pairing.ts";
+import { pair } from "./pairing.ts";
 
 export const pairedWords =
   "Hi, it's Lumkin. You're paired, so I'll know it's you here. I can't read messages here yet.";
@@ -39,7 +40,7 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
       away.has(membership.old_chat_member.status) &&
       !away.has(membership.new_chat_member.status);
 
-    return joined && !(yield* isOwner(membership.from.id))
+    return joined && !(yield* isOwner("telegram", String(membership.from.id)))
       ? Option.some<Action>({ kind: "leave", chatId: membership.chat.id })
       : Option.none<Action>();
   }
