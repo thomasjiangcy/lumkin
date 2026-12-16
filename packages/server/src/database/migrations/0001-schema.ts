@@ -34,6 +34,19 @@ export const schema: Migration = {
     `create trigger thread_parent_never_changes before update of parent_event_id on threads begin
       select raise(abort, 'the message a thread is on never changes');
     end`,
+    `create table people (
+      id integer primary key autoincrement,
+      name text,
+      owner integer check (owner = 1),
+      created_at integer not null
+    ) strict`,
+    "create unique index one_owner on people (owner)",
+    `create trigger owner_never_changes before update of owner on people begin
+      select raise(abort, 'who the owner is never changes');
+    end`,
+    `create trigger owner_is_kept before delete on people when old.owner = 1 begin
+      select raise(abort, 'the owner is never removed');
+    end`,
     `create table events (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),

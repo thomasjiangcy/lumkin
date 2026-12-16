@@ -38,6 +38,7 @@ it("builds the prompt from the log", () => {
       type: "input",
       data: {
         queueId: 1,
+        authorId: 1,
         receivedAt: 0,
         content: [
           text("Find my report."),
@@ -75,7 +76,10 @@ it("builds the prompt from the log", () => {
       stopReason: "stop",
     }),
     { type: "turn-finished", data: { reason: "done" } },
-    { type: "input", data: { queueId: 2, receivedAt: 0, content: [text("Send it to Sam.")] } },
+    {
+      type: "input",
+      data: { queueId: 2, authorId: 1, receivedAt: 0, content: [text("Send it to Sam.")] },
+    },
     responded({
       content: [{ type: "toolCall", id: "unknown", name: "send", arguments: { to: "Sam" } }],
       stopReason: "toolUse",
@@ -155,7 +159,7 @@ it("builds the prompt from the log", () => {
 
 const input = (queueId: number, said: string): NewEvent => ({
   type: "input",
-  data: { queueId, receivedAt: 0, content: [text(said)] },
+  data: { queueId, authorId: 1, receivedAt: 0, content: [text(said)] },
 });
 
 const stopped: NewEvent = { type: "turn-finished", data: { reason: "stopped" } };
@@ -359,6 +363,7 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
       type: "input",
       data: {
         queueId: 1,
+        authorId: 1,
         receivedAt: 0,
         content: [
           text("Have a look."),
@@ -405,6 +410,7 @@ it("tells the model where each file's copy is, when it can read them in a worksp
       type: "input",
       data: {
         queueId: 1,
+        authorId: 1,
         receivedAt: 0,
         content: [
           file("9f86d081884c", "image/png", "cat.png"),

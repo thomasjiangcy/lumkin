@@ -12,7 +12,7 @@ const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
 
 const input = (text: string): NewEvent => ({
   type: "input",
-  data: { queueId: 1, receivedAt: 0, content: [{ type: "text", text }] },
+  data: { queueId: 1, authorId: 1, receivedAt: 0, content: [{ type: "text", text }] },
 });
 
 it("drops the rest of a batch once a new input arrives", () => {

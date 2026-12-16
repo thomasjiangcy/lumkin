@@ -15,7 +15,7 @@ const open = (directory: string, migrations: ReadonlyArray<Migration>) =>
   );
 
 const say = (threadId: number, text: string) =>
-  addInput({ threadId, data: { content: [{ type: "text", text }] } });
+  addInput({ threadId, data: { authorId: 1, content: [{ type: "text", text }] } });
 
 it.live("numbers new threads in order", () =>
   Effect.gen(function* () {

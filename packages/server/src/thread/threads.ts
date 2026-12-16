@@ -196,10 +196,11 @@ const sentBefore = (idempotencyKey: string | undefined) =>
 
 const receive = Effect.fnUntraced(function* (
   threadId: number,
+  authorId: number,
   content: typeof Content.Type,
   idempotencyKey: string | undefined,
 ) {
-  const { id, createdAt } = yield* addInput({ threadId, data: { content } });
+  const { id, createdAt } = yield* addInput({ threadId, data: { authorId, content } });
 
   if (idempotencyKey !== undefined) {
     yield* recordSent(idempotencyKey, { threadId, id, createdAt });
@@ -214,6 +215,7 @@ const receive = Effect.fnUntraced(function* (
  */
 export const sendMessage = Effect.fn("threads.send")(function* (
   threadId: number,
+  authorId: number,
   content: typeof Content.Type,
   idempotencyKey?: string,
 ) {
@@ -230,7 +232,7 @@ export const sendMessage = Effect.fn("threads.send")(function* (
           if (Option.isNone(before)) {
             // Writing again is going on without what was asked for.
             yield* answerAsks(threadId, "declined");
-            return yield* receive(threadId, content, idempotencyKey);
+            return yield* receive(threadId, authorId, content, idempotencyKey);
           }
           if (before.value.threadId !== threadId) {
             return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });

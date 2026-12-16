@@ -20,7 +20,7 @@ const input = (id: number, threadId: number, text: string, time: number): PlainE
   id,
   threadId,
   type: "input",
-  data: { queueId: id, receivedAt: time, content: [{ type: "text", text }] },
+  data: { queueId: id, authorId: 1, receivedAt: time, content: [{ type: "text", text }] },
   createdAt: time,
 });
 const replied = (id: number, threadId: number, text: string, time: number): PlainEvent => ({

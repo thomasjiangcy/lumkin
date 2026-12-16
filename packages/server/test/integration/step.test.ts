@@ -40,7 +40,7 @@ const NewData = Layer.mergeAll(
 );
 
 const say = (text: string) =>
-  addInput({ threadId: 1, data: { content: [{ type: "text", text }] } });
+  addInput({ threadId: 1, data: { authorId: 1, content: [{ type: "text", text }] } });
 
 const iterate = Effect.gen(function* () {
   const claim = Option.getOrThrow(yield* claimThread());
@@ -150,6 +150,7 @@ it.live("sends the model the files a message has", () =>
     yield* addInput({
       threadId: 1,
       data: {
+        authorId: 1,
         content: [
           { type: "text", text: "What's this?" },
           { type: "file", ...picture, name: "cat.png" },

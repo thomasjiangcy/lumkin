@@ -301,6 +301,7 @@ it.live("previews a long reply cut short, and a message of files by their names"
     yield* addInput({
       threadId: 4,
       data: {
+        authorId: 1,
         content: [
           {
             type: "file",
