@@ -62,6 +62,7 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
     return Option.none<Action>();
   }
   if (result === "paired") {
+    yield* Effect.flatMap(Telegram, (telegram) => telegram.started());
     yield* telegramConnected(username);
   }
 
@@ -118,7 +119,7 @@ const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Ser
 export const Polling = Layer.effectDiscard(
   Effect.gen(function* () {
     const telegram = yield* Telegram;
-    const context = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates>();
+    const context = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates | Telegram>();
 
     yield* telegram.changes.pipe(
       Stream.switchMap(() =>

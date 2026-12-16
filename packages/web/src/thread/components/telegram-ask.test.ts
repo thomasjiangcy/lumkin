@@ -17,6 +17,7 @@ const props = {
   thread: 3,
   toolCallIds: ["call-telegram"],
   bot: null,
+  paired: false,
 };
 const link = "https://t.me/lumkin_home_bot?start=Zx8mQ2";
 const expiresAt = 1_800_000_000_000;
@@ -206,5 +207,42 @@ it.live("offers to try again when no link came back", () =>
         TelegramAskMessage.SucceededPairTelegram({ username: "lumkin_home_bot", link, expiresAt }),
       )
       .expectMount(LinkLapses({ expiresAt }));
+  }),
+);
+
+it.live("replaces a paired bot, and asks the owner to start the new one", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TelegramAskNoDeps, {
+      ...props,
+      bot: "lumkin_home_bot",
+      paired: true,
+    });
+    const replace = HtmlLocator.role("button", { name: "Replace" });
+
+    scene
+      .expect(Locator.text("Replace your Telegram bot"))
+      .toHaveCount(1)
+      .expect(Locator.text("@lumkin_home_bot"))
+      .toHaveCount(1)
+      .type(tokenBox, "456:new")
+      .click(replace)
+      .expectExact(ConnectTelegram.make({ token: "456:new" }))
+      .expect(HtmlLocator.role("button", { name: "Replacing…" }))
+      .toBeDisabled()
+      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: false }))
+      .expectExact(PairTelegram.make({}))
+      .resolve(
+        PairTelegram,
+        TelegramAskMessage.SucceededPairTelegram({
+          username: "lumkin_family_bot",
+          link,
+          expiresAt,
+        }),
+      )
+      .expectMount(LinkLapses({ expiresAt }))
+      .expect(Locator.text("Start your new bot"))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("link", { name: "@lumkin_family_bot" }))
+      .toHaveAttribute("href", link);
   }),
 );
