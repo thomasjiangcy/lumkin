@@ -424,6 +424,28 @@ const addedAccount = [
   finished("done", asked + 152_100),
 ];
 
+const connectTelegram = (output: string): Tool => ["connect", { service: "telegram" }, output];
+
+const askingForTelegram = [
+  ...history,
+  input(99, "Can I message you on Telegram?", asked),
+  responded([call("call-telegram", connectTelegram(""))], asked + 1500),
+  started("call-telegram", connectTelegram(""), asked + 1600),
+];
+const telegramAsks = [{ toolCallId: "call-telegram", capability: "telegram" as const }];
+
+const connectedTelegram = [
+  ...askingForTelegram,
+  toolDone("call-telegram", connectedResult("telegram", "lumkin_home_bot"), asked + 60_000),
+  responded(
+    text(
+      "Your bot [@lumkin_home_bot](https://t.me/lumkin_home_bot) is connected. Messages to it don't reach me yet.",
+    ),
+    asked + 62_000,
+  ),
+  finished("done", asked + 62_100),
+];
+
 // A turn of several steps: it thinks, searches, reads three pages (one fails), says what it found
 // so far, checks the calendar, and answers.
 const inns: Tool = [
@@ -1027,4 +1049,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "google-declined": { props, layer: showing(declinedGmail) },
   "google-another-account": { props, layer: showing(addingAccount, true, true, addAsks) },
   "google-another-account-connected": { props, layer: showing(addedAccount) },
+  "telegram-ask": { props, layer: showing(askingForTelegram, true, true, telegramAsks) },
+  "telegram-connected": { props, layer: showing(connectedTelegram) },
 });

@@ -19,6 +19,7 @@ import { Database } from "#database/database.ts";
 import { ServerDatabase, ServerSearch } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
+import { Telegram } from "#connections/telegram.ts";
 
 const TemporaryData = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -38,6 +39,7 @@ const DefaultModel = Models.layer.pipe(
       AnthropicApi.layer,
       ClaudePlan.layer,
       ServerSearch,
+      Telegram.layer,
       Google.layer,
       ClaudeCode.layer,
     ),

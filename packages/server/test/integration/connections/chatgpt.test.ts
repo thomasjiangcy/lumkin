@@ -30,6 +30,7 @@ import { inNewDataDirectory, ServerSearch } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 import { connectedResult, notSwitchedResult, switchedResult } from "@lumkin/api";
 import { changeSetting, readSettings } from "#settings.ts";
+import { Telegram } from "#connections/telegram.ts";
 
 /** Lumkin, signing in to ChatGPT at `issuerUrl`, and asking the model at `modelUrl` with it. */
 const TestLumkin = (issuerUrl: string, modelUrl: string) =>
@@ -49,6 +50,7 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
                     AnthropicApi.layerNoDeps,
                     ClaudePlan.layer,
                     ServerSearch,
+                    Telegram.layer,
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
                     ClaudeCode.layer,
                   ),

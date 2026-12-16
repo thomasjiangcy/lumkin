@@ -20,6 +20,7 @@ import { linkLasts, newPasskeyLink } from "#login/links.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
+import { Telegram } from "#connections/telegram.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -60,6 +61,7 @@ const Lumkin = Layer.mergeAll(Server.pipe(Layer.provide(HttpServer)), Workers, W
     AnthropicApi.layer,
     ClaudePlan.layer,
     Parallel.layer,
+    Telegram.layer,
     ClaudeCode.layerHere,
   ]),
   Layer.provide(Database),
