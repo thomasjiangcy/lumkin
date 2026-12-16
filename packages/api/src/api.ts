@@ -132,13 +132,14 @@ export const ModelSwitch = Schema.Struct({
 });
 
 /** What a tool can need the owner to connect. */
-export const Capability = Schema.Literals(["search", "google", "model"]);
+export const Capability = Schema.Literals(["search", "google", "model", "telegram"]);
 
 /** How each is named, to the owner and to the model. */
 export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> = {
   search: "web search",
   google: "Google",
   model: "a model",
+  telegram: "Telegram",
 };
 
 /** What a call that asked for `capability` gives back when the owner goes on without it. */
@@ -154,7 +155,9 @@ export const connectedResult = (capability: typeof Capability.Type, account: str
     ? "The owner connected it."
     : capability === "model"
       ? `The owner connected their ${account}, which you think with from now on.`
-      : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+      : capability === "telegram"
+        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}. Messages to it don't reach you yet.`
+        : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
 
 /** What a call that asked to switch models gives back once the owner says to. */
 export const switchedResult = (key: "model.provider" | "model.name", value: string) =>
@@ -172,7 +175,9 @@ export const connectedAccount = (result: string) =>
   (
     /^The owner connected (.+)\. Its services are listed in your instructions from now on\.$/.exec(
       result,
-    ) ?? /^The owner connected their (.+), which you think with from now on\.$/.exec(result)
+    ) ??
+    /^The owner connected their (.+), which you think with from now on\.$/.exec(result) ??
+    /^The owner connected their Telegram bot, (@\w+), at /.exec(result)
   )?.[1] ?? null;
 
 /** A tool call waiting for the owner to connect `capability`, and its turn with it. */
@@ -383,6 +388,10 @@ export const ParallelConnection = Schema.Struct({
   key: Schema.Redacted(Schema.NonEmptyString),
 });
 
+export const TelegramConnection = Schema.Struct({
+  token: Schema.Redacted(Schema.NonEmptyString),
+});
+
 /** The client the owner made in their own Google Cloud, which every Google account signs in with. */
 export const GoogleClient = Schema.Struct({
   clientId: Schema.NonEmptyString,
@@ -480,6 +489,12 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     // Parallel couldn't be asked.
     HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
       payload: ParallelConnection,
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("connectTelegram", "/connections/telegram", {
+      payload: TelegramConnection,
       error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
     }),
   )

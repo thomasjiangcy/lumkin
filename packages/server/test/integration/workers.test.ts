@@ -476,7 +476,7 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        // With the tools, about 2,050 tokens of 2,350: under 95% before the reply, past 80% after it.
+        // With the tools, about 2,240 tokens of 2,400: under 95% before the reply, past 80% after it.
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
         yield* finishedTurn;
         // The summary was asked for after the reply, and is held once it's back. Nothing outside
@@ -500,7 +500,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2350)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2400)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

@@ -142,6 +142,24 @@ describe("project", () => {
       words: { doing: "Connecting Google", did: "Connected you@gmail.com" },
       state: "done",
     });
+
+    const bot = { ...connect, arguments: { service: "telegram" } };
+    const connectedBot = [
+      input(1, "Can I message you on Telegram?"),
+      responded([bot], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: {
+          toolCallId: "call-1",
+          content: text(connectedResult("telegram", "lumkin_home_bot")),
+          isError: false,
+        },
+      }),
+    ];
+
+    expect(project(connectedBot, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject(
+      { words: { doing: "Connecting Telegram", did: "Connected @lumkin_home_bot" }, state: "done" },
+    );
   });
 
   it("takes a thought's heading from its first line, and leaves out thoughts with no words", () => {

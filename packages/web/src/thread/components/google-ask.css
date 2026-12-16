@@ -1,51 +1,5 @@
 /* Connecting Google: making Lumkin a client the first time, then signing in each account. */
 @scope (.google-ask) {
-  .steps {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-    margin: 0.25rem 0 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: step;
-
-    > li {
-      display: grid;
-      grid-template-columns: 1.125rem 1fr;
-      align-items: start;
-      row-gap: 0.375rem;
-      column-gap: 0.625rem;
-      padding-left: 0.25rem;
-      counter-increment: step;
-
-      &::before {
-        content: counter(step);
-        grid-row: span 4;
-        padding-top: 0.6rem;
-        text-align: center;
-        color: var(--ink-3);
-        font-size: 0.8125rem;
-        font-variant-numeric: tabular-nums;
-      }
-
-      > * {
-        grid-column: 2;
-      }
-
-      > .ask-open {
-        justify-self: start;
-      }
-
-      > .ask-note:first-child {
-        padding-top: 0.5rem;
-      }
-    }
-  }
-
-  .ask-key {
-    margin-top: 0;
-  }
-
   /* The return address, to copy into the client in Google Cloud. */
   .address {
     display: flex;

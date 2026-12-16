@@ -13,6 +13,7 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
+import { Telegram } from "#connections/telegram.ts";
 import { connected, Models } from "#model/models.ts";
 import type { Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
@@ -312,6 +313,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const claudePlan = yield* ClaudePlan;
     const claudeCode = yield* ClaudeCode;
     const parallel = yield* Parallel;
+    const telegram = yield* Telegram;
     const google = yield* Google;
     const search = yield* Search;
     const { origin } = yield* publicUrl;
@@ -463,6 +465,28 @@ const ConnectionHandlers = HttpApiBuilder.group(
 
           // Searches that were waiting for it go on.
           const waited = yield* Effect.orDie(closeAsks("search"));
+          yield* send({ type: "connections-changed" });
+          if (waited.length > 0) {
+            yield* wake;
+            yield* Effect.forEach(waited, threadChanged, { discard: true });
+          }
+        }),
+      )
+      .handle("connectTelegram", ({ payload }) =>
+        Effect.gen(function* () {
+          const username = yield* telegram.botUsername(payload.token).pipe(
+            Effect.catchTags({
+              TokenRefused: () => Effect.fail(new HttpApiError.BadRequest()),
+              TelegramUnavailable: () =>
+                Effect.andThen(
+                  Effect.logWarning("Couldn't ask Telegram about the bot's token"),
+                  Effect.fail(new HttpApiError.ServiceUnavailable()),
+                ),
+            }),
+          );
+          yield* Effect.orDie(telegram.connect(payload.token));
+
+          const waited = yield* Effect.orDie(connectedAsks("telegram", username));
           yield* send({ type: "connections-changed" });
           if (waited.length > 0) {
             yield* wake;

@@ -193,7 +193,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "connect":
       return arg("service") === "model"
         ? { doing: "Connecting a model", did: "Connected a model" }
-        : { doing: "Connecting Google", did: "Connected Google" };
+        : arg("service") === "telegram"
+          ? { doing: "Connecting Telegram", did: "Connected Telegram" }
+          : { doing: "Connecting Google", did: "Connected Google" };
     case "codemode":
       return scriptWords(arg("code"));
     case "current_time":

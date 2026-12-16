@@ -35,6 +35,7 @@ import {
 } from "#domain/thread.ts";
 import { GoogleAsk } from "./google-ask.ts";
 import { SearchAsk } from "./search-ask.ts";
+import { TelegramAsk } from "./telegram-ask.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
@@ -1511,21 +1512,30 @@ export const ThreadView = Html.component({
                                       returnAddress: `${location.origin}/connections/google/finish`,
                                     },
                                   })
-                                : SearchAsk(h, {
-                                    key: item.key,
-                                    props: {
-                                      id: item.key,
-                                      thread: at,
-                                      toolCallIds: item.toolCallIds,
-                                    },
-                                    onEmit: {
-                                      Connected: () =>
-                                        ThreadViewMessage.ConnectedSearch({
-                                          key: item.key,
-                                          toolCallId: item.toolCallIds[0] ?? "",
-                                        }),
-                                    },
-                                  }),
+                                : item.capability === "telegram"
+                                  ? TelegramAsk(h, {
+                                      key: item.key,
+                                      props: {
+                                        id: item.key,
+                                        thread: at,
+                                        toolCallIds: item.toolCallIds,
+                                      },
+                                    })
+                                  : SearchAsk(h, {
+                                      key: item.key,
+                                      props: {
+                                        id: item.key,
+                                        thread: at,
+                                        toolCallIds: item.toolCallIds,
+                                      },
+                                      onEmit: {
+                                        Connected: () =>
+                                          ThreadViewMessage.ConnectedSearch({
+                                            key: item.key,
+                                            toolCallId: item.toolCallIds[0] ?? "",
+                                          }),
+                                      },
+                                    }),
                         )
                       : drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),
