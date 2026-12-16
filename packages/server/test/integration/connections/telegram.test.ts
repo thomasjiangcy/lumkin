@@ -50,6 +50,16 @@ const start = (text: string, chat: "private" | "group" = "private"): Update => (
   message: { chat: { id: 42, type: chat }, from: { id: 7, first_name: "Thomas" }, text },
 });
 
+const added = (by: number, from = "left", to = "member", chat = "group"): Update => ({
+  update_id: 2,
+  my_chat_member: {
+    chat: { id: -100, type: chat },
+    from: { id: by },
+    old_chat_member: { status: from },
+    new_chat_member: { status: to },
+  },
+});
+
 const codeOf = (link: string) => new URL(link).searchParams.get("start") ?? "";
 
 const read = HttpClient.get("/threads/main/events").pipe(
@@ -177,7 +187,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       );
       expect(yield* answer(username, start("/start someone-elses-code"))).toEqual(Option.none());
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-        Option.some({ chatId: 42, text: pairedWords }),
+        Option.some({ kind: "reply", chatId: 42, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
       expect(yield* ownerPaired).toBe(true);
@@ -207,7 +217,37 @@ it.live("says a link has expired, and makes each new link replace the last", () 
         answer(bot.username, start(`/start ${codeOf(second.link)}`)),
       ).pipe(Effect.provide(TestClock.layer()));
 
-      expect(yield* late).toEqual(Option.some({ chatId: 42, text: expiredWords }));
+      expect(yield* late).toEqual(Option.some({ kind: "reply", chatId: 42, text: expiredWords }));
+    }),
+  ),
+);
+
+it.live("leaves a group anyone but the owner adds it to, and stays in the owner's", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      const { link } = yield* pairing;
+      const leave = Option.some({ kind: "leave", chatId: -100 });
+
+      expect(yield* answer(bot.username, added(7))).toEqual(leave);
+
+      yield* answer(bot.username, start(`/start ${codeOf(link)}`));
+
+      expect(yield* answer(bot.username, added(7))).toEqual(Option.none());
+      expect(
+        yield* answer(bot.username, added(7, "kicked", "administrator", "supergroup")),
+      ).toEqual(Option.none());
+      expect(yield* answer(bot.username, added(8))).toEqual(leave);
+      expect(yield* answer(bot.username, added(8, "kicked", "administrator", "channel"))).toEqual(
+        leave,
+      );
+      expect(yield* answer(bot.username, added(8, "member", "administrator"))).toEqual(
+        Option.none(),
+      );
+      expect(yield* answer(bot.username, added(8, "member", "left"))).toEqual(Option.none());
+      expect(yield* answer(bot.username, added(8, "left", "member", "private"))).toEqual(
+        Option.none(),
+      );
     }),
   ),
 );

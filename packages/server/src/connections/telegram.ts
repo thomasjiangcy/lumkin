@@ -51,6 +51,14 @@ export const Update = Schema.Struct({
       text: Schema.optionalKey(Schema.String),
     }),
   ),
+  my_chat_member: Schema.optionalKey(
+    Schema.Struct({
+      chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
+      from: Schema.Struct({ id: Schema.Number }),
+      old_chat_member: Schema.Struct({ status: Schema.String }),
+      new_chat_member: Schema.Struct({ status: Schema.String }),
+    }),
+  ),
 });
 export type Update = typeof Update.Type;
 
@@ -132,7 +140,7 @@ export const make = Effect.gen(function* () {
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
-        allowed_updates: ["message"],
+        allowed_updates: ["message", "my_chat_member"],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
         Effect.timeoutOrElse({
@@ -156,6 +164,9 @@ export const make = Effect.gen(function* () {
     sendMessage: Effect.fn("telegram.sendMessage")(function* (token, chatId, text) {
       yield* call(token, "sendMessage", { chat_id: chatId, text });
     }),
+    leaveChat: Effect.fn("telegram.leaveChat")(function* (token, chatId) {
+      yield* call(token, "leaveChat", { chat_id: chatId });
+    }),
   });
 });
 
@@ -176,6 +187,10 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
       text: string,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable>;
+    readonly leaveChat: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable>;
   }
 >()("lumkin/connections/Telegram") {
