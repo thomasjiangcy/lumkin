@@ -8,7 +8,6 @@ import type { ThreadId } from "#queries/read-thread.ts";
 
 import { Arrow, Check } from "#components/icons.ts";
 
-/** The card's title, with a way back a step before it when there is one. */
 export const AskHead = <M>(
   h: Html.H<M>,
   id: string,
@@ -32,13 +31,11 @@ export const AskHead = <M>(
 export const AskFlag = <M>(h: Html.H<M>, flag: string | null) =>
   flag !== null && h.p.class("ask-flag").attr("role", "alert").children(flag);
 
-/** Where the buttons were, once it worked. */
 export const Connected = <M>(h: Html.H<M>) =>
   h.div
     .class("ask-actions")
     .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
 
-/** Goes on without what the calls asked for. One answered already counts. */
 export const declineAll = Effect.map(
   HttpApiClient.make(LumkinApi),
   (lumkin) => (thread: typeof ThreadId.Type, toolCallIds: ReadonlyArray<string>) =>

@@ -1,5 +1,3 @@
-// Builds Lumkin as a single executable for this platform, at dist/lumkin. It is the Node that runs
-// this script, with the server bundled into it, so it needs nothing else installed.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -14,7 +12,6 @@ const config = join(dist, "sea-config.json");
 const executable = join(dist, "lumkin");
 const pages = join(root, "packages/web/dist");
 
-// The tag being built, such as `v0.1.0`, or the commit when there is no tag on it.
 const describe = execFileSync("git", ["describe", "--tags", "--always", "--dirty"], {
   cwd: root,
   encoding: "utf8",
@@ -24,7 +21,6 @@ const version = describe.trim().replace(/^v/, "");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 
-// The server reads each page's files as assets named `web/<path>`.
 execFileSync("pnpm", ["--filter", "@lumkin/web", "build"], { cwd: root, stdio: "inherit" });
 const assets = Object.fromEntries(
   readdirSync(pages, { recursive: true, withFileTypes: true })
@@ -38,8 +34,6 @@ const assets = Object.fromEntries(
 const server = createRequire(join(root, "packages/server/package.json"));
 const platform = `${process.platform}-${process.arch}`;
 
-// node-pty is a native module, which can't be bundled. Its own files are carried as assets named
-// `node-pty/<path>`, for this platform only, and the server unpacks them to load it.
 const pty = dirname(server.resolve("node-pty/package.json"));
 const ptyFiles = [
   "package.json",
@@ -52,8 +46,6 @@ for (const file of ptyFiles) {
   assets[`node-pty/${file}`] = join(pty, file);
 }
 
-// The Claude Code the Agent SDK was made for, which a release downloads from Anthropic the first time
-// it's wanted, and checks against the SDK's own checksum.
 const sdk = dirname(server.resolve("@anthropic-ai/claude-agent-sdk"));
 const manifest = JSON.parse(readFileSync(join(sdk, "manifest.json"), "utf8"));
 const claudeCode = {
@@ -63,7 +55,6 @@ const claudeCode = {
   size: manifest.platforms[platform].size,
 };
 
-// Node runs a single executable's code as CommonJS.
 await build({
   entryPoints: [join(root, "packages/server/src/main.ts")],
   bundle: true,
@@ -74,17 +65,14 @@ await build({
   define: {
     LUMKIN_VERSION: JSON.stringify(version),
     LUMKIN_CLAUDE_CODE: JSON.stringify(claudeCode),
-    // The Agent SDK finds files from where it is. In the executable, that's the executable.
     "import.meta.url": "__lumkinFileUrl",
   },
   banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
   external: ["node-pty"],
-  // Only run from source does the server read `import.meta`, to find the pages' files.
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });
 
-// Scripts run on worker threads, which the server starts from this asset.
 const worker = join(dist, "codemode-worker.cjs");
 await build({
   entryPoints: [join(root, "packages/server/src/codemode/worker.ts")],
@@ -102,7 +90,6 @@ writeFileSync(
   JSON.stringify({
     main: bundle,
     output: executable,
-    // Without it, Node's default can fail to find where to put the code in its own binary.
     executable: process.execPath,
     disableExperimentalSEAWarning: true,
     assets,
@@ -110,7 +97,6 @@ writeFileSync(
 );
 execFileSync(process.execPath, ["--build-sea", config], { stdio: "inherit" });
 
-// macOS refuses to run a binary whose signature no longer matches, so sign it for this machine.
 if (process.platform === "darwin") {
   execFileSync("codesign", ["--remove-signature", executable]);
   execFileSync("codesign", ["--sign", "-", executable]);

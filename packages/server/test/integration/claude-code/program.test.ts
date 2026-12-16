@@ -15,7 +15,6 @@ import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 
-/** The SDK's Claude Code, with a new home and config folder of its own, never the real ones. */
 const InNewHome = (settings: Record<string, string> = {}) =>
   Effect.gen(function* () {
     const home = yield* FileSystem.FileSystem.pipe(
@@ -99,7 +98,6 @@ it.live("answers 503 when Claude Code can't be asked", () =>
   }).pipe(Effect.provide(TestServer(Missing))),
 );
 
-/** All the terminal has shown so far, kept as it arrives. */
 const watch = (terminal: SignInTerminal) =>
   Effect.gen(function* () {
     const shown = yield* Ref.make("");
@@ -119,7 +117,6 @@ const until = (shown: Ref.Ref<string>, pattern: RegExp) =>
 
 const size = { columns: 100, rows: 24 };
 
-// Claude Code refuses a code without its #, before asking Anthropic, so nothing leaves this machine.
 it.live("runs Claude Code's own sign-in in a terminal, passing on what's typed", () =>
   Effect.gen(function* () {
     const terminal = yield* Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.signIn(size));
@@ -152,7 +149,6 @@ it.live("stops a sign-in when another starts", () =>
   }).pipe(Effect.scoped, Effect.provide(InNewHome())),
 );
 
-/** A program in Claude Code's place that ignores being asked to stop, and says when it's ready. */
 const Stubborn = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const program = `${yield* fs.makeTempDirectoryScoped()}/claude`;
@@ -185,7 +181,6 @@ it.live("fails to start a sign-in when Claude Code isn't there", () =>
   }).pipe(Effect.scoped, Effect.provide(Missing)),
 );
 
-/** A WebSocket to the sign-in, as the owner's page opens it, with what it shows and how it closed. */
 const openSignIn = (headers: Record<string, string>) =>
   Effect.gen(function* () {
     const { address } = yield* HttpServer.HttpServer;
@@ -193,7 +188,6 @@ const openSignIn = (headers: Record<string, string>) =>
     const url = `ws://127.0.0.1:${port}/connections/claude/sign-in?columns=100&rows=24`;
     const shown = yield* Ref.make("");
     const closed = yield* Ref.make<number | "failed" | null>(null);
-    // Node's WebSocket takes headers, which a browser sends by itself.
     const socket = yield* Effect.acquireRelease(
       Effect.sync(() => new WebSocket(url, { headers })),
       (socket) => Effect.sync(() => socket.close()),
@@ -228,7 +222,6 @@ it.live("opens the sign-in to the owner's page, and closes it when Claude Code e
     socket.send(JSON.stringify({ columns: 60, rows: 20 }));
     socket.send(JSON.stringify({ input: "not-a-code\r" }));
     expect(yield* until(shown, /full code/)).toContain("not-a-code");
-    // Ctrl-C ends Claude Code's sign-in, which ends the socket.
     socket.send(JSON.stringify({ input: "\u0003" }));
     expect(yield* closedWith(closed)).toBe(1000);
   }).pipe(Effect.scoped, Effect.provide(TestServer(InNewHome()))),

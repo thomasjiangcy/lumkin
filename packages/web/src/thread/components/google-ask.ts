@@ -25,7 +25,6 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   FailedDeclineGoogleAsks: {},
 });
 
-/** Keeps the owner's Google client, which every Google account signs in through. */
 export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
   "thread/SaveGoogleClient",
   { args: { clientId: Schema.String, secret: Schema.String }, success: GoogleAskMessage },
@@ -92,7 +91,6 @@ const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
-// Lumkin's own page, which sends the owner on to Google's.
 const signInAddress = "/connections/google/start";
 
 const enableApis =
@@ -122,7 +120,6 @@ const Open = <M>(h: Html.H<M>, href: string, words: string) =>
     .attrs({ href, target: "_blank", rel: "noreferrer" })
     .children(words, External(h));
 
-// Google's "G", in its standard colours.
 const GoogleG = <M>(h: Html.H<M>) =>
   h.svg.attrs({ viewBox: "0 0 48 48", "aria-hidden": "true" }).children(
     h.path.attrs({
@@ -143,28 +140,15 @@ const GoogleG = <M>(h: Html.H<M>) =>
     }),
   );
 
-/**
- * Asks the owner to connect a Google account, under the call that asked for it. Google lets no app
- * register by itself, so the first time the owner makes Lumkin a client in their own Google Cloud
- * and pastes it here. Then each account signs in on Google's own page, in a new tab. The thread
- * hears once it has, and the card goes.
- */
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
   props: Schema.Struct({
-    // Names the card on the page.
     id: Schema.String,
-    // The thread it's in.
     thread: ThreadId,
-    // The calls waiting on Google, oldest first.
     toolCallIds: Schema.Array(Schema.String),
-    // Whether the owner has made Lumkin's client already, so only signing in is left.
     clientSaved: Schema.Boolean,
-    // Whether an account is connected already, so this adds another.
     adding: Schema.Boolean,
-    // An account whose sign-in lapsed or was taken back, to sign in to again.
     account: Schema.NullOr(Schema.String),
-    // Where Google sends the owner back to, which their client has to list.
     returnAddress: Schema.String,
   }),
   model: Schema.Struct({
@@ -173,7 +157,6 @@ export const GoogleAskNoDeps = Html.component({
     secret: Schema.String,
     saving: Schema.Boolean,
     copied: Schema.Boolean,
-    // Google's page is open in another tab.
     signingIn: Schema.Boolean,
     declining: Schema.Boolean,
     flag: Schema.NullOr(Flag),
@@ -215,7 +198,6 @@ export const GoogleAskNoDeps = Html.component({
         : $.evolve({ declining: true, flag: null }).run(
             DeclineGoogleAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
           ),
-    // The thread stops asking once it hears, and the card goes.
     SucceededDeclineGoogleAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineGoogleAsks: ($) => $.evolve({ declining: false, flag: "failed" }),
   },

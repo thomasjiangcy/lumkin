@@ -14,17 +14,14 @@ export const make = Effect.gen(function* () {
   });
 });
 
-/** Parallel's API, which Lumkin searches the web with, connected with a key. */
 export class Parallel extends Context.Service<
   Parallel,
   {
-    /** Replaces the key connected before. */
     readonly connect: (key: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly key: Effect.Effect<Option.Option<Redacted.Redacted<string>>, SecretError>;
   }
 >()("lumkin/connections/Parallel") {
   static readonly layerNoDeps = Layer.effect(Parallel, make);
 
-  /** Kept with the other secrets. */
   static readonly layer = Parallel.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
 }

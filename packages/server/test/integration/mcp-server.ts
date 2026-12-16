@@ -4,10 +4,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Effect } from "effect";
 
-/**
- * A remote MCP server, as the SDK serves one, keeping no sessions. `serve` makes the server for
- * each request, so it can look at what the request carries.
- */
 export const startMcpServer = (serve: (request: IncomingMessage) => McpServer) =>
   Effect.acquireRelease(
     Effect.promise(

@@ -119,7 +119,6 @@ it.live("starts at once when woken, without waiting for its next look", () =>
     const step = (claim: Claim) =>
       Effect.tap(reply(claim), () => Deferred.succeed(replied, undefined));
 
-    // Tells the test when the worker has found nothing to do and is waiting.
     const watched = Effect.map(nextWake, (wait) =>
       Effect.andThen(Deferred.succeed(waiting, undefined), wait),
     );
@@ -128,7 +127,6 @@ it.live("starts at once when woken, without waiting for its next look", () =>
     );
     yield* Deferred.await(waiting);
 
-    // The clock never moves, so only the wake-up can start the step.
     yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* wake;
 
@@ -162,12 +160,10 @@ it.live("looks when woken, when a claim runs out, or after a minute; traces look
     );
 
     yield* Queue.take(waiting);
-    // With nothing to do and no claim held, it looks again only after a minute.
     yield* TestClock.adjust(Duration.seconds(59));
     expect(yield* Queue.size(waiting)).toBe(0);
     yield* TestClock.adjust(Duration.seconds(1));
     yield* Queue.take(waiting);
-    // Another worker takes the thread, and then stops renewing its claim.
     yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* claim;
     yield* wake;
@@ -180,8 +176,6 @@ it.live("looks when woken, when a claim runs out, or after a minute; traces look
         Metric.value(Metric.withAttributes(looks, { trigger, found: String(found) })),
         ({ count }) => count,
       );
-    // The first look, the one a minute later, the one woken while the thread was claimed, and the
-    // one after the step find nothing. The one when the claim ran out finds the thread.
     expect({
       again: yield* count("again", false),
       wake: yield* count("wake", false),
@@ -260,7 +254,6 @@ it.live("stops a step whose claim is lost", () =>
     );
     yield* Deferred.await(started);
 
-    // As if this worker had been frozen until its claim expired.
     yield* sql`update claims set expires_at = 0`;
     const other = yield* claim;
     yield* TestClock.adjust(Duration.divideUnsafe(claimLasts, 2));
@@ -274,7 +267,6 @@ it.live("stops a step whose claim is lost", () =>
   ),
 );
 
-/** Moves the clock on, then lets the worker run until the step has been tried `times` in all. */
 const tried = (attempts: Queue.Queue<void>, after: Duration.Input, times: number) =>
   Effect.andThen(
     TestClock.adjust(after),
@@ -325,7 +317,6 @@ it.live("ends the turn as failed when a step fails four times in a row", () =>
       work(() => Effect.andThen(Queue.offer(attempts, undefined), Effect.fail("failed"))),
     );
 
-    // Tried at once, then after waiting 2, 4 and 8 seconds.
     yield* tried(attempts, 0, 1);
     yield* tried(attempts, Duration.seconds(2), 2);
     yield* tried(attempts, Duration.seconds(4), 3);
@@ -338,7 +329,6 @@ it.live("ends the turn as failed when a step fails four times in a row", () =>
     });
     expect(yield* reasons).toEqual(["failed"]);
 
-    // The turn is over, so nothing tries it again.
     yield* TestClock.adjust(Duration.minutes(1));
     expect(yield* Queue.size(attempts)).toBe(4);
   }).pipe(
@@ -356,7 +346,6 @@ it.live("doesn't try a step again when its claim is lost", () =>
       work((claimed) =>
         Effect.gen(function* () {
           yield* Queue.offer(attempts, undefined);
-          // As if this worker had been frozen until another took the thread.
           yield* sql`update claims set expires_at = 0`;
           yield* claim;
 

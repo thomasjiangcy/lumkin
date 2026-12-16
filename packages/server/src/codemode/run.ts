@@ -5,7 +5,6 @@ import { Cause, Data, Effect, Queue } from "effect";
 
 import type { FromWorker, Started, ToWorker } from "./worker.ts";
 
-/** A call the script made failed, and the script hears why. */
 export class CallFailed extends Data.TaggedError("CallFailed")<{ readonly message: string }> {}
 
 export class ScriptFailed extends Data.TaggedError("ScriptFailed")<{
@@ -17,16 +16,11 @@ export type ScriptFunction = (args: unknown) => Effect.Effect<unknown, CallFaile
 
 type Message = FromWorker | { readonly type: "crashed"; readonly message: string };
 
-// The executable carries the worker, bundled on its own, as an asset. From source it's the file.
 const start = (started: Started) =>
   sea.isSea()
     ? new Worker(sea.getAsset("codemode-worker.cjs", "utf8"), { eval: true, workerData: started })
     : new Worker(new URL("./worker.ts", import.meta.url), { workerData: started });
 
-/**
- * Runs `code` in a sandbox on a worker thread of its own, so the server goes on while it computes.
- * The script calls `functions` by name, and each runs here. Interrupting it ends the worker.
- */
 export const runScript = Effect.fn("codemode.run")(function* (
   code: string,
   functions: Readonly<Record<string, ScriptFunction>>,

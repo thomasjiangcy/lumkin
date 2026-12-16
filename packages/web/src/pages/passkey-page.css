@@ -1,4 +1,3 @@
-/* The setup and sign-in pages: a title, what's happening, and a button. */
 @scope (.passkey-page) {
   :scope {
     max-width: 28rem;

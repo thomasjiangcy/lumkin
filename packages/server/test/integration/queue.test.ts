@@ -144,7 +144,6 @@ it.live("keeps measuring how long the oldest input has waited, while none is tak
     yield* TestClock.adjust(Duration.millis(300));
     yield* addInput({ threadId: 2, data: { authorId: 1, content: [] } });
 
-    // Measures once at the start, then every 5 seconds.
     yield* Layer.build(WatchQueue);
     yield* TestClock.adjust(Duration.zero);
     expect(yield* waited).toBe(300);

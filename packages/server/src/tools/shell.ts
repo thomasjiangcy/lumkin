@@ -3,7 +3,6 @@ import { Duration, Effect, Schema } from "effect";
 import { run, type RunResult } from "#environment/environment.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-// Under the limit on every tool, so the command is stopped before the call is.
 const longest = 240;
 const usual = 120;
 
@@ -39,7 +38,6 @@ export const shell = makeTool({
       }),
     ),
   }),
-  // A command can do anything, so running it twice could do something twice.
   replay: "unsafe",
   run: ({ command, timeout: seconds }) =>
     Effect.gen(function* () {

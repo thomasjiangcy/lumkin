@@ -13,7 +13,6 @@ import { version } from "#version.ts";
 
 const Added = Schema.Struct({ name: Schema.String, url: Schema.String });
 
-/** A server to call, and the account it's called as, for one that needs signing in to. */
 export type Server = {
   readonly name: string;
   readonly url: string;
@@ -45,7 +44,6 @@ export const make = Effect.gen(function* () {
     ];
   }).pipe(Effect.orDie);
 
-  // The latest token for each account, which every request to its servers carries.
   const tokens = new Map<string, string>();
   const signedIn =
     (account: string): typeof fetch =>
@@ -70,9 +68,7 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-  // One connection per server, made when first needed and kept until it fails.
   const clients = new Map<string, Promise<Client>>();
-  // Listed once per connection.
   const listed = new Map<string, ReadonlyArray<Tool>>();
 
   const keyOf = ({ name, account }: Server) => (account === null ? name : `${name} ${account}`);
@@ -182,7 +178,6 @@ export const make = Effect.gen(function* () {
   });
 });
 
-/** The remote MCP servers the owner connected, and their tools. */
 export class McpServers extends Context.Service<
   McpServers,
   {

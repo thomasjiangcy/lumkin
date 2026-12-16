@@ -22,22 +22,16 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 
 export type Effort = typeof ReasoningEffort.Type;
 
-/** Which model answers. Recorded with every reply. */
 export class Model extends Context.Service<
   Model,
   {
     readonly api: string;
     readonly provider: string;
     readonly model: string;
-    /** How many tokens a prompt can have, if known. Unknown, it's never compacted ahead of time. */
     readonly contextWindow: number | undefined;
   }
 >()("lumkin/Model") {}
 
-/**
- * The input limit of the models Lumkin is used with, from models.dev and the providers' lists of
- * models. A connection can give it for any other.
- */
 const contextWindows: Readonly<Record<string, number>> = {
   "anthropic/claude-opus-5-5": 1_000_000,
   "openai/gpt-5.4-nano": 272_000,
@@ -45,22 +39,16 @@ const contextWindows: Readonly<Record<string, number>> = {
   "openai/gpt-6.2-sol": 500_000,
 };
 
-/** The model OpenAI lists first, used unless a connection names another. */
 export const defaultModel = "gpt-6.2-sol";
 
-/** Anthropic's current Opus, used unless a connection names another. */
 export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
   readonly model: string;
-  /** Left out, it's taken from what's known about the model. */
   readonly contextWindow?: number | undefined;
-  /** Left out, requests carry no key, for a gateway that adds its own. */
   readonly apiKey?: Redacted.Redacted | undefined;
   readonly apiUrl?: string;
-  /** Changes each request, such as to sign it. */
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
-  /** Left out, the model reasons as OpenAI sees fit and says nothing of it. */
   readonly reasoning?: (typeof OpenAiLanguageModel.Config.Service)["reasoning"];
 }) =>
   Layer.merge(
@@ -70,7 +58,6 @@ export const openAi = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
-    // OpenAI keeps responses on its side unless told not to.
     OpenAiLanguageModel.layer({
       model: options.model,
       config: { store: false, reasoning: options.reasoning },
@@ -86,14 +73,11 @@ export const openAi = (options: {
     Layer.provide(FetchHttpClient.layer),
   );
 
-/** Anthropic's API, with a key. */
 export const anthropic = (options: {
   readonly model: string;
-  /** Left out, it's taken from what's known about the model. */
   readonly contextWindow?: number | undefined;
   readonly apiKey: Redacted.Redacted;
   readonly apiUrl?: string;
-  /** Left out, as the model sees fit. */
   readonly effort?: Effort | undefined;
 }) =>
   Layer.merge(
@@ -103,8 +87,6 @@ export const anthropic = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
     }),
-    // Anthropic caches a prompt's start only where it's asked to. Marking the last block each time
-    // lets the next step read all of this one's prompt from the cache.
     AnthropicLanguageModel.layer({
       model: options.model,
       config: {
@@ -117,30 +99,22 @@ export const anthropic = (options: {
     Layer.provide(FetchHttpClient.layer),
   );
 
-/**
- * OpenAI's API on the owner's ChatGPT plan, with the token from signing in. Before then, requests
- * carry none, so OpenAI turns them down.
- */
 export const chatGpt = (options: {
   readonly model: string;
   readonly contextWindow?: number | undefined;
-  /** Left out, OpenAI itself. */
   readonly apiUrl?: string;
-  /** Left out, as the model sees fit. */
   readonly effort?: Effort | undefined;
 }) =>
   Effect.map(ChatGpt, ({ token }) =>
     openAi({
       ...options,
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
-      // Not on an API key, where OpenAI turns down every request if the organization isn't verified.
       reasoning: {
         summary: "auto",
         ...(options.effort === undefined ? {} : { effort: options.effort }),
       },
       transformClient: HttpClient.mapRequestEffect((request) =>
         token.pipe(
-          // Lumkin's own fault, not the request's.
           Effect.catchTag("SecretError", Effect.die),
           Effect.map(
             Option.match({
@@ -158,7 +132,6 @@ type Metadata = Response.ProviderMetadata;
 const isRecord = (value: Schema.Json | null): value is { readonly [key: string]: Schema.Json } =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// A provider can put some of a part's metadata on its start and the rest on its end.
 const mergeMetadata = (start: Metadata, end: Metadata): Metadata =>
   Object.fromEntries(
     [...new Set([...Object.keys(start), ...Object.keys(end)])].map((provider) => {
@@ -183,7 +156,6 @@ type Piece =
       metadata: Metadata;
     };
 
-/** Puts a streamed reply back together, in the parts a whole reply has. */
 export const assemble = (
   parts: Iterable<Response.StreamPart<any, any>>,
 ): Array<Response.Part<any, any>> => {
@@ -223,7 +195,6 @@ export const assemble = (
         open.delete(key);
         break;
       }
-      // Tool arguments arrive whole too, as a tool call. A failure ends with a finish part.
       case "tool-params-start":
       case "tool-params-delta":
       case "tool-params-end":
@@ -241,17 +212,12 @@ export const assemble = (
   );
 };
 
-/**
- * Waits for all of a streamed reply. ChatGPT plans take only streamed requests, and it's the same
- * reply either way.
- */
 export const whole = <E, R>(stream: Stream.Stream<Response.StreamPart<any, any>, E, R>) =>
   stream.pipe(
     Stream.runCollect,
     Effect.map((parts) => new LanguageModel.GenerateTextResponse<any, any>(assemble(parts))),
   );
 
-/** How many tokens a call used, as the log records it. */
 export const toUsage = ({ inputTokens, outputTokens }: Response.Usage) => ({
   input: inputTokens.uncached ?? 0,
   output: outputTokens.total ?? 0,
@@ -260,18 +226,15 @@ export const toUsage = ({ inputTokens, outputTokens }: Response.Usage) => ({
   ...(outputTokens.reasoning === undefined ? {} : { reasoning: outputTokens.reasoning }),
 });
 
-/** What to do about a failed model call. */
 export type Failure =
   | { readonly kind: "retry"; readonly after?: Duration.Duration }
   | { readonly kind: "fail" }
-  // The prompt is longer than the model takes.
   | { readonly kind: "overflow" };
 
 const fail: Failure = { kind: "fail" };
 
 type ResponseHeaders = { readonly [name: string]: string | Redacted.Redacted<string> };
 
-// Sensitive headers arrive redacted, and none of those matter here.
 const header = (headers: ResponseHeaders, name: string) => {
   const value = headers[name];
 
@@ -301,10 +264,6 @@ const errorCode = (reason: AiError.InvalidRequestError) => {
     : undefined;
 };
 
-/**
- * Anything not known to be lasting is retried, because passing failures come in shapes nobody
- * expects. The order follows what pi and opencode learned from many providers.
- */
 export const classifyError = (
   error: AiError.AiError | Cause.TimeoutError,
   now: number,
@@ -322,14 +281,12 @@ export const classifyError = (
 
   if (
     reason._tag === "InvalidRequestError" &&
-    // OpenAI says so with a code, Anthropic only in its message.
     (errorCode(reason) === "context_length_exceeded" ||
       /prompt is too long/i.test(reason.description ?? ""))
   ) {
     return { kind: "overflow" };
   }
 
-  // OpenAI's and Anthropic's own SDKs obey this before anything else.
   if (header(headers, "x-should-retry") === "true") {
     return retry;
   }
@@ -337,7 +294,6 @@ export const classifyError = (
     return fail;
   }
 
-  // Effect files these under errors that are not retried.
   if (status === 408 || status === 409) {
     return retry;
   }
@@ -347,7 +303,6 @@ export const classifyError = (
     case "InternalProviderError":
       return retry;
     case "NetworkError":
-      // The others mean the request could not be built, which retrying won't fix.
       return reason.reason === "TransportError" ? retry : fail;
     case "UnknownError":
       return status !== undefined && status >= 400 && status < 500 ? fail : retry;
@@ -355,9 +310,7 @@ export const classifyError = (
     case "AuthenticationError":
     case "ContentPolicyError":
     case "InvalidRequestError":
-    // Usually a change in the provider's API, which does not pass.
     case "InvalidResponseError":
-    // Nothing offers tools or asks for structured output yet.
     case "InvalidOutputError":
     case "StructuredOutputError":
     case "UnsupportedSchemaError":

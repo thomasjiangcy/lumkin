@@ -57,7 +57,6 @@ it.live("signs in to ChatGPT with the address pasted back, with a new link if it
       .expect(HtmlLocator.role("button", { name: "Signing in…" }))
       .toBeDisabled()
       .resolve(FinishSignIn, ModelCardMessage.FailedSignIn())
-      // Each link works once.
       .expectExact(StartSignIn.make())
       .expect(alert)
       .toHaveText("That didn't work. Sign in to ChatGPT again, and paste what it ends on.")
@@ -152,7 +151,6 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
       .resolve(ConnectKey, ModelCardMessage.FailedKey())
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.")
-      // What was typed stays, to try again.
       .expect(keyBox)
       .toHaveValue("sk-test")
       .click(connect)
@@ -184,7 +182,6 @@ it.live("checks Claude Code once Anthropic is picked, and says whether it's sign
       .resolve(CheckClaude, ModelCardMessage.CheckedClaude({ signedIn: false, plan: null }))
       .expect(signedOut)
       .toHaveCount(1)
-      // Checked again each time it's opened.
       .click(back)
       .click(pickAnthropic)
       .expectExact(CheckClaude.make())
@@ -231,7 +228,6 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
       .expectMount(ClaudeSignIn())
       .expect(Locator.text("Signing in to Claude Code here"))
       .toHaveCount(1)
-      // Nothing to leave by while it runs, but Cancel.
       .expect(back)
       .toBeAbsent()
       .expect(useAnthropicKey)
@@ -302,7 +298,6 @@ it.live("uses the Claude plan once Claude Code is signed in, saying in the card 
       .toBeDisabled()
       .expect(back)
       .toBeDisabled()
-      // Not connected: it says so, and Use it comes back.
       .resolve(UseClaude, ModelCardMessage.FailedUseClaude())
       .expect(alert)
       .toHaveText("That didn't connect. Check your connection, and try again.")
@@ -415,7 +410,6 @@ it.live("connects an Anthropic API key, from under the Claude plan", () =>
       .resolve(CheckClaude, ModelCardMessage.CheckedClaude({ signedIn: false, plan: null }))
       .click(useAnthropicKey)
       .type(anthropicKeyBox, "sk-ant-test")
-      // Back to the plan, with nothing kept.
       .click(back)
       .expect(anthropicKeyBox)
       .toBeAbsent()

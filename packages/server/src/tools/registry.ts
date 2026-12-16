@@ -25,7 +25,6 @@ import { webSearch } from "./web-search.ts";
 import { writeFile } from "./write-file.ts";
 import type { Arguments, Tool } from "./tool.ts";
 
-/** A tool as the thread runs it, where long results are kept in the output store. */
 export type RegisteredTool = Tool<Arguments, OutputStore>;
 
 const noEnvironment: ReadonlyArray<RegisteredTool> = [
@@ -35,13 +34,11 @@ const noEnvironment: ReadonlyArray<RegisteredTool> = [
   webFetch,
 ];
 
-/** The tools offered to the model. Tests register their own. */
 export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   "lumkin/ToolRegistry",
   { defaultValue: () => noEnvironment },
 );
 
-/** `tool`, always given `service` as `tag`. */
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
   tag: Context.Key<Identifier, Shape>,
@@ -51,7 +48,6 @@ const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   run: (args, context) => Effect.provideService(tool.run(args, context), tag, service),
 });
 
-/** `tool`, always given what it needs from `context`. */
 const withContext = <Parameters extends Arguments, R, Provided>(
   tool: Tool<Parameters, R>,
   context: Context.Context<Provided>,
@@ -60,13 +56,6 @@ const withContext = <Parameters extends Arguments, R, Provided>(
   run: (args, context_) => Effect.provide(tool.run(args, context_), context),
 });
 
-/**
- * Every tool, with web searches made with `search`, and scripts that call the servers in `mcp`.
- * Those that act on files or run commands come only with an environment, and act in it. Handing a
- * message to a thread and changing a setting come with the database and updates, changing a
- * setting with the model connections too, and reading a file with the file store, to keep pictures
- * and PDFs it shows the model.
- */
 export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,

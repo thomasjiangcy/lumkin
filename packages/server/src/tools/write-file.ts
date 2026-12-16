@@ -11,7 +11,6 @@ export const writeFile = makeTool({
     path: Schema.String.annotate({ description: "Relative to the working folder, or absolute." }),
     content: Schema.String,
   }),
-  // The same contents again leave the same file.
   replay: "safe",
   run: ({ path, content }) => {
     const bytes = new TextEncoder().encode(content);

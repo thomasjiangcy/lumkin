@@ -170,8 +170,6 @@ it.live("stops a command at the timeout it was given, and says so", () =>
       ),
     );
 
-    // Once the command has written the file, it has started, and so has its timer. It starts no
-    // process after that, which a stop could miss and leave to be killed 2 s later.
     yield* TestClock.withLive(
       readAll("started", { maxBytes: 100 }).pipe(
         Effect.retry(Schedule.spaced(Duration.millis(10))),
@@ -316,7 +314,6 @@ it.live("keeps the file's own line endings and byte order mark", () =>
         { oldText: "two\n", newText: "2\n2.5\n" },
       ])).content,
     ).toBe("\uFEFFone\r\n2\r\n2.5\r\nthree\r\n");
-    // Only the lines it touches change, so a file mixing endings keeps the others.
     expect(
       (yield* edited("mixed.txt", "one\r\ntwo\nthree\r\n", [{ oldText: "three", newText: "3" }]))
         .content,
@@ -332,7 +329,6 @@ it.live("finds text that differs only in trailing spaces or typographic quotes a
       [{ oldText: 'She said "hello" - twice.', newText: 'She said "goodbye".' }],
     );
 
-    // The line it touched is rewritten. The others keep their bytes, trailing spaces included.
     expect(result).toEqual({
       said: "Replaced 1 block in story.md.",
       content: '# Title  \nShe said "goodbye".\nKept   \n',
@@ -377,7 +373,6 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "edit_file",
       "shell",
     ]);
-    // Each brings the environment it was given, so running it needs none.
     expect(yield* shown(run?.run({ command: "echo here" }, context) ?? Effect.succeed([]))).toBe(
       "here\n[Exit code 0.]",
     );

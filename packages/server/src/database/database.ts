@@ -14,10 +14,7 @@ export const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(
 const configure = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  // Every write is on disk before the next, even if the power goes, so a tool that can't be run
-  // twice is never run without a record that it started.
   yield* sql`pragma synchronous = full`;
-  // Otherwise "insert or replace" skips delete triggers.
   yield* sql`pragma recursive_triggers = on`;
 });
 

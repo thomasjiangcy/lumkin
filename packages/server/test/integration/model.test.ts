@@ -53,7 +53,6 @@ const cases = {
   "told to retry": [{ status: 400, message: "Bad.", headers: { "x-should-retry": "true" } }, retry],
 } as const;
 
-/** Anthropic says some things differently. */
 const anthropicCases = {
   "prompt too long": [
     {
@@ -89,7 +88,6 @@ it.live("classifies failed calls", () =>
         anthropic({ model: "claude-x", apiKey: Redacted.make("test"), apiUrl: url }),
       );
     }
-    // Nothing listens on port 1.
     results["unreachable"] = yield* classify(emulatedModel("http://127.0.0.1:1"));
     results["no reply in time"] = describeFailure(classifyError(new Cause.TimeoutError(), now));
 
@@ -127,15 +125,9 @@ it.live("asks the model connected, at the address given, which may need no key",
     ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
 
     expect(reply.text).toBe("Hi.");
-    // Without the trailing slash, or the path would have two.
     expect((yield* calls(url))[0]).toMatchObject({ path: "/v1/responses" });
-    // Lumkin's default model, which it knows.
     expect(model).toEqual({ provider: "openai", model: "gpt-6.2-sol", contextWindow: 500_000 });
-  }).pipe(
-    Effect.scoped,
-    // Where the connections are kept.
-    Effect.provide(inNewDataDirectory(ServerDatabase)),
-  ),
+  }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
 );
 
 it.live("asks Anthropic's model with a key, at the address given", () =>
@@ -156,12 +148,10 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
     ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
 
     expect(reply.text).toBe("Hi.");
-    // Without the trailing slash, or the path would have two.
     expect((yield* calls(url))[0]).toMatchObject({
       path: "/v1/messages",
       model: "claude-opus-5-5",
     });
-    // Lumkin's default Anthropic model, which it knows.
     expect(model).toEqual({
       provider: "anthropic",
       model: "claude-opus-5-5",

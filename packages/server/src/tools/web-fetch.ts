@@ -9,17 +9,14 @@ import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const largest = 10_000_000;
 
-/** Reaches only public addresses, so a page can't send Lumkin to its own server or the local network. */
 const publicWeb = NodeHttpClient.layerNodeHttpNoAgent.pipe(
   Layer.provide(
     Layer.succeed(NodeHttpClient.HttpAgent, { http: globalHttpAgent, https: globalHttpsAgent }),
   ),
 );
 
-/** The page's main content, under its title and where it's from, without menus, sidebars or footers. */
 const read = (html: string, url: string) =>
   Effect.tryPromise({
-    // Defuddle can fetch transcripts and comments itself, which would get past the guard above.
     try: () => Defuddle(parseHTML(html).document, url, { markdown: true, useAsync: false }),
     catch: (error) =>
       new ToolFailed({
@@ -43,7 +40,6 @@ const decode = (bytes: Uint8Array, charset: string | undefined) => {
   }
 };
 
-/** `web` is how it reaches the web, which tests set to reach their own server. */
 export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
   makeTool({
     name: "web_fetch",

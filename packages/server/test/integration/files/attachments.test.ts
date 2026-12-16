@@ -93,7 +93,6 @@ it.live("copies the files a message has into the thread's workspace, under their
         fs.readFileString(`${workspace}/${workspacePath(file)}`),
       ),
     ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
-    // Without a workspace, there's nowhere to copy them, and nothing goes wrong.
     yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(none));
   }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer])),
 );

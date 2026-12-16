@@ -92,7 +92,6 @@ const thread = {
 
 const tool = HtmlLocator.role("button", { name: "Ran ls" });
 const output = Locator.text("trip.md");
-// A turn's steps, under its line once that's opened.
 const step = (name: string) =>
   Locator.inside(
     HtmlLocator.role("group", { name: "Steps" }),
@@ -431,7 +430,6 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
   }),
 );
 
-// In main: the owner's message (1), and Lumkin's reply (2), which ends the turn.
 const kyoto = {
   ...empty,
   events: [
@@ -506,7 +504,6 @@ it.live("says under a message what its thread has, in plain words, and opens it"
       .toHaveAttribute("class", "thread-line current")
       .expect(Locator.text("Booked two nights: Shiraume"))
       .toHaveCount(1)
-      // While Lumkin works in it, that's what its line says.
       .expect(HtmlLocator.role("button", { name: "1 reply. Lumkin is replying" }))
       .toHaveCount(1)
       .click(booked)
@@ -611,7 +608,6 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
   }),
 );
 
-// In thread 3: the owner's message (10), read, then Lumkin's answer (11), not yet.
 const gardens = {
   ...empty,
   parentEventId: 2,
@@ -680,11 +676,9 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
       .loaded("main", kyoto)
       .expect(Locator.text("New"))
       .toHaveCount(1)
-      // Read now, but the rule stays where it was while the thread is open.
       .loaded("thread", { ...gardens, readUpTo: 12 })
       .expect(Locator.text("New"))
       .toHaveCount(1)
-      // Nothing is read while the tab is hidden, and what came meanwhile is once it's back.
       .visibility(false)
       .loaded("thread", later)
       .visibility(true)
@@ -693,7 +687,6 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
   }),
 );
 
-// Then the owner's next message (4), and a reply with a link (5) that has no thread yet.
 const itami = {
   ...kyoto,
   events: [
@@ -758,12 +751,10 @@ it.live(
         .emitted(ThreadViewEvents.OpenedThread({ id: 3 }))
         .fire(Locator.text("Fly into "), "click", tap)
         .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }))
-        // A mouse's click on the words is left to select them.
         .fire(Locator.text("Fly into "), "click", { ...tap, pointerType: "mouse" })
         .expectIgnored()
         .fire(HtmlLocator.role("link", { name: "Itami" }), "click", tap)
         .expectIgnored()
-        // With a pointer, the way to start one is under the reply.
         .click(HtmlLocator.role("button", { name: "Reply in thread" }))
         .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }));
     }),
@@ -834,12 +825,10 @@ it.live("uploads files as they're attached, and sends them with what's written",
       .expect(HtmlLocator.role("progressbar", { name: "Uploading dusk.jpg" }))
       .toHaveCount(1)
       .type(box, "Which is better?")
-      // Not until every file is up.
       .expect(send)
       .toBeDisabled()
       .next(uploadPicture, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h1" }))
       .end(uploadPicture)
-      // Shown from Lumkin once it has it, as it will be once sent.
       .expect(thumbnail)
       .toHaveAttributes({ src: "/files/h1" })
       .next(uploadNotes, ThreadViewMessage.Uploaded({ key: "file-2", hash: "h2" }))
@@ -856,7 +845,6 @@ it.live("uploads files as they're attached, and sends them with what's written",
         }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
-      // In the message now, and no longer in the box.
       .expect(HtmlLocator.role("link", { name: "Open dusk.jpg" }))
       .toHaveAttributes({ href: "/files/h1" })
       .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
@@ -865,7 +853,6 @@ it.live("uploads files as they're attached, and sends them with what's written",
         SendMessage,
         ThreadViewMessage.FailedSendMessage({ key: "sent-1", text: "Which is better?" }),
       )
-      // Back in the box with what was written, ready to send again.
       .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
       .toHaveCount(1)
       .expect(HtmlLocator.role("button", { name: "Remove notes.txt" }))
@@ -1028,7 +1015,6 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(said)
       .toHaveCount(1)
-      // The thread may have it before the server's answer is back.
       .loaded("thread", sent)
       .expectMount(Counting())
       .expect(said)
@@ -1087,13 +1073,11 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
       .expectMount(Counting())
       .expect(Locator.text("Thinking"))
       .toHaveCount(1)
-      // Once it's slow, it says for how long.
       .mounted(Counting, 5)
       .expect(Locator.text("Thinking · 5s"))
       .toHaveCount(1)
       .expect(send)
       .toBeAbsent()
-      // Something written is sent, never stopped.
       .type(box, "Also")
       .expect(stop)
       .toBeAbsent()
@@ -1103,7 +1087,6 @@ it.live("turns Send into Stop while Lumkin works and nothing is written, and sto
       .click(stop)
       .expectExact(StopTurn.make({ thread: "main" }))
       .keepPending(StopTurn)
-      // Pressed again before it's heard back, it still asks only once.
       .click(stop)
       .expectExact(StopTurn.make({ thread: "main" }))
       .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: false }))
@@ -1153,7 +1136,6 @@ it.live("keeps the message box closed until a model is connected", () =>
       .toHaveAttributes({ placeholder: "Connect a provider to start" })
       .expect(send)
       .toBeDisabled()
-      // A message from before waits for the model, so nothing is thinking about it yet.
       .expect(Locator.text("Thinking"))
       .toBeAbsent()
       .mounted(PastedFiles, [picture])
@@ -1192,7 +1174,6 @@ it.live("welcomes the owner once the card says the model is connected, then lets
       .toHaveText("Hi, I'm Lumkin.")
       .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
       .loaded("thread", empty)
-      // A moment later, the old words fade, then the card goes as the greeting comes.
       .expectExact(WaitToWelcome.make({ ms: 900 }))
       .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
       .expect(heading)
@@ -1209,7 +1190,6 @@ it.live("welcomes the owner once the card says the model is connected, then lets
 
 type Failure = { message: string; retryable: boolean; reason?: string; resetAt?: number };
 
-/** A turn whose last model call failed. */
 const failedWith = (error: Failure, api = "claude-code", provider = "anthropic") => ({
   ...empty,
   events: [
@@ -1271,7 +1251,6 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
         Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
       )
       .toHaveCount(1)
-      // The card opens at Claude's plan.
       .click(signInAgain)
       .childEmit(ModelCard, "claude", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
@@ -1293,7 +1272,6 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
       .toHaveCount(1)
-      // The card opens at the providers.
       .click(HtmlLocator.role("button", { name: "Connect it again" }))
       .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
@@ -1437,7 +1415,6 @@ it.live("puts a line in the ask's place once search is connected from it, and go
       .expect(step("Searched the web for Kyoto concerts this weekend"))
       .toHaveCount(1)
       .loaded("thread", answered)
-      // The turn is over, so the button sends again.
       .expect(stop)
       .toBeAbsent()
       .expect(send)

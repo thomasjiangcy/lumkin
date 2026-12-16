@@ -24,25 +24,15 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
-/**
- * OpenAI's sign-in, which lets an app use the owner's ChatGPT plan through OpenAI's own API. The
- * owner signs in on OpenAI's site, which then sends their browser to this address on their own
- * machine. Lumkin isn't there, so the page doesn't load, and the owner pastes its address back.
- */
 export const issuer = "https://auth.openai.com";
 const redirectUri = "http://127.0.0.1:1455/auth/callback";
 const resource = "https://api.openai.com/v1";
-// The last one is what allows using the plan.
 const planScope = "chatgpt.tokens.use.direct";
 const scope = `openid profile email offline_access resource.invoke ${planScope}`;
-// Used to register the first time. OpenAI then gives this host a client id of its own.
 const registering = "dynamic_agent_client";
 
-/** How long the owner has to sign in and paste the address back. */
 const signInLasts = Duration.minutes(10);
-// Anyone signed in as the owner can start one, so past this the oldest are forgotten.
 const mostKept = 10;
-// Refreshed a little early, so a token doesn't expire on its way.
 const refreshAhead = Duration.minutes(1);
 
 const secretName = "chatgpt";
@@ -53,10 +43,8 @@ const Tokens = Schema.Struct({
   expiresAt: Schema.Int,
 });
 
-/** What's kept, as one secret. */
 const Kept = Schema.fromJsonString(
   Schema.Struct({
-    // Who this host is to OpenAI, made once, and the client id OpenAI gave it.
     hostId: Schema.String,
     clientId: Schema.NullOr(Schema.String),
     tokens: Schema.NullOr(Tokens),
@@ -71,7 +59,6 @@ const TokenResponse = Schema.Struct({
   scope: Schema.optionalKey(Schema.String),
 });
 
-/** Why a pasted address didn't sign in. Says nothing secret, so it can be logged. */
 export class SignInFailed extends Data.TaggedError("SignInFailed")<{
   readonly reason: string;
 }> {}
@@ -84,12 +71,10 @@ interface Pending {
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
 
-/** `issuerUrl` is where OpenAI's sign-in is, given for tests. */
 export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
   const secrets = yield* SecretStore;
   const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
   const pending = yield* Ref.make<ReadonlyMap<string, Pending>>(new Map());
-  // Each refresh token works once, so two refreshes at once would lose the sign-in.
   const refreshing = yield* Semaphore.make(1);
 
   const read = secrets.get(secretName).pipe(
@@ -99,7 +84,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
         onSome: (value) => Effect.asSome(Schema.decodeEffect(Kept)(Redacted.value(value))),
       }),
     ),
-    // Only Lumkin writes it, so it can only be unreadable through a bug.
     Effect.catchTag("SchemaError", Effect.die),
   );
 
@@ -108,7 +92,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
       secrets.set(secretName, Redacted.make(value)),
     ).pipe(Effect.catchTag("SchemaError", Effect.die));
 
-  /** Asks OpenAI for tokens. */
   const grant = (form: Record<string, string>) =>
     client
       .execute(
@@ -131,7 +114,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
       clientId: null,
       tokens: null,
     }));
-    // So that signing in again is the same host, and keeps its client id.
     yield* keep(kept);
 
     const verifier = random(32);
@@ -159,7 +141,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
       ext_agent_host_id: kept.hostId,
     });
     if (kept.clientId === null) {
-      // The name OpenAI shows the owner.
       params.set("agent_name_hint", "Lumkin");
     }
 
@@ -177,7 +158,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
     const got = callback.searchParams;
     const state = got.get("state") ?? "";
     const now = yield* Clock.currentTimeMillis;
-    // Each can be used once.
     const started = yield* Ref.modify(pending, (previous) => {
       const rest = new Map(previous);
       rest.delete(state);
@@ -199,7 +179,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
         onSome: Effect.succeed,
       }),
     );
-    // The first time, OpenAI says here which client id it gave this host.
     const clientId = got.get("client_id") ?? kept.clientId;
     if (clientId === null) {
       return yield* failed("OpenAI gave no client id");
@@ -240,7 +219,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
       refresh_token: tokens.refresh,
     }).pipe(
       Effect.asSome,
-      // OpenAI turned it down, so the owner signs in again.
       Effect.catchIf(
         (error) =>
           error._tag === "HttpClientError" &&
@@ -259,7 +237,6 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
       return Option.none();
     }
 
-    // The refresh token is new too, and the old one no longer works.
     yield* keep({ ...kept.value, tokens: yield* tokensFrom(response.value) });
 
     return Option.some(Redacted.make(response.value.access_token));
@@ -283,20 +260,12 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
 export class ChatGpt extends Context.Service<
   ChatGpt,
   {
-    /** Where the owner signs in. */
     readonly signIn: Effect.Effect<{ readonly url: string }, SecretError>;
-    /** Finishes signing in, from the address the owner's browser ended up on. */
     readonly finish: (
       address: Redacted.Redacted<string>,
     ) => Effect.Effect<void, SignInFailed | SecretError>;
-    /** Whether the owner has signed in, and OpenAI still accepted it when last asked. */
     readonly signedIn: Effect.Effect<boolean, SecretError>;
-    /** Forgets the sign-in, but not who this host is, so signing in again keeps its client id. */
     readonly forget: Effect.Effect<void, SecretError>;
-    /**
-     * A token for OpenAI's API, refreshed when it's about to expire. None if the owner hasn't
-     * signed in, or OpenAI no longer accepts the sign-in.
-     */
     readonly token: Effect.Effect<
       Option.Option<Redacted.Redacted<string>>,
       HttpClientError.HttpClientError | SecretError
@@ -305,7 +274,6 @@ export class ChatGpt extends Context.Service<
 >()("lumkin/connections/ChatGpt") {
   static readonly layerAt = (issuerUrl: string) => Layer.effect(ChatGpt, make(issuerUrl));
 
-  /** Signed in with OpenAI itself, kept with the other secrets. */
   static readonly layer = ChatGpt.layerAt(issuer).pipe(
     Layer.provide(FetchHttpClient.layer),
     Layer.provide(LocalSecrets.layer),

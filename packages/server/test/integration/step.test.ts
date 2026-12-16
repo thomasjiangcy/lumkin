@@ -49,7 +49,6 @@ const iterate = Effect.gen(function* () {
   yield* releaseClaim(claim);
 });
 
-// What the log holds, without what is the same on every reply.
 const replies = Effect.map(readEvents(1), (events) =>
   events.flatMap((event): ReadonlyArray<unknown> => {
     switch (event.type) {
@@ -72,7 +71,6 @@ const replies = Effect.map(readEvents(1), (events) =>
   }),
 );
 
-// Running it twice would leave two notes, so it is not run again after a crash.
 const note = makeTool({
   name: "note",
   description: "Keeps a note.",
@@ -117,8 +115,6 @@ it.live("records the reply and its reasoning, and sends both back", () =>
     ]);
 
     yield* say("Again.").pipe(Effect.andThen(iterate), Effect.provide(emulatedModel(url)));
-    // The emulator leaves reasoning out of what it records. prompt.test.ts covers sending it back.
-    // Replies are streamed, since ChatGPT plans take nothing else.
     expect((yield* calls(url))[1]).toMatchObject({
       stream: true,
       messages: [
@@ -198,7 +194,6 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
     };
     expect(yield* replies).toMatchObject(["input", busy, busy, busy, "failed"]);
 
-    // A new input starts the count again.
     yield* setRules(url, [
       {
         id: "limited",
@@ -209,7 +204,6 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
     yield* say("Hi again.").pipe(Effect.andThen(iterate), Effect.provide(model));
     const events = yield* replies;
 
-    // It says when the provider can be asked again.
     expect(events.slice(5)).toMatchObject([
       "input",
       {
@@ -298,7 +292,6 @@ it.live("after a crash, reruns only what is safe to run again", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([answer]);
 
-    // The server stopped while the first two calls were running.
     yield* say("Note the time.");
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
@@ -358,7 +351,6 @@ it.live("runs calls that can run in parallel at the same time", () =>
     ]);
     const arrived = yield* Ref.make(0);
     const together = yield* Deferred.make<void>();
-    // Each call waits for the other, so run one at a time, the first would wait alone.
     const meet = makeTool({
       name: "meet",
       description: "Waits for another call.",

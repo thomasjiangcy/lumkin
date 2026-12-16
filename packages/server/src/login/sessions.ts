@@ -5,10 +5,8 @@ import { SqlClient } from "effect/sql";
 
 import { hashOf } from "./links.ts";
 
-/** How long a browser stays signed in. */
 export const sessionLasts = Duration.days(30);
 
-/** How the cookie is set. Only Lumkin's own pages send it, not other sites' requests to it. */
 export const sessionCookieOptions = {
   path: "/",
   httpOnly: true,
@@ -17,7 +15,6 @@ export const sessionCookieOptions = {
   maxAge: sessionLasts,
 } as const;
 
-/** A new session's token, of which only the hash is kept. */
 export const newSession = Effect.fn("login.newSession")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
@@ -32,7 +29,6 @@ export const newSession = Effect.fn("login.newSession")(function* () {
   return token;
 });
 
-/** Whether `token` is a session's, which hasn't expired or ended. */
 export const isSession = Effect.fn("login.isSession")(function* (token: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;

@@ -8,7 +8,6 @@ import { createZstdDecompress } from "node:zlib";
 
 import { Effect } from "effect";
 
-/** The Claude Code the Agent SDK was made for, on this platform. */
 export interface Release {
   readonly version: string;
   readonly platform: string;
@@ -16,13 +15,11 @@ export interface Release {
   readonly size: number;
 }
 
-// The build sets it, from the Agent SDK's own manifest. Run from source, there is none.
 declare const LUMKIN_CLAUDE_CODE: Release | undefined;
 
 export const release: Release | undefined =
   typeof LUMKIN_CLAUDE_CODE === "object" ? LUMKIN_CLAUDE_CODE : undefined;
 
-/** Where Anthropic publishes each release of Claude Code, the same place its installer uses. */
 export const anthropic = "https://downloads.claude.ai/claude-code-releases";
 
 export type Download =
@@ -30,11 +27,6 @@ export type Download =
   | { readonly _tag: "Downloading"; readonly received: number; readonly total: number | null }
   | { readonly _tag: "Failed"; readonly message: string };
 
-/**
- * Claude Code for `release`, kept under `directory`. The first time it's wanted, it's downloaded
- * from `from`, compressed, and checked against the release's checksum before it's used. Older
- * releases are then deleted.
- */
 export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
   release: Release,
   directory: string,
@@ -125,7 +117,6 @@ export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
   );
 
   return {
-    /** Where it is, or how its download goes, which starts the first time it's asked. */
     state: Effect.gen(function* () {
       if (state === undefined || state._tag === "Ready") {
         if (yield* present) {
@@ -134,7 +125,6 @@ export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
       }
       return state === undefined || state._tag === "Ready" ? yield* start : state;
     }),
-    /** Downloads it again, after it failed. */
     retry: Effect.gen(function* () {
       return state?._tag === "Downloading" ? state : yield* start;
     }),

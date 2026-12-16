@@ -36,10 +36,8 @@ it.live("stops a command when its output is no longer read, along with what it s
 it.live("keeps the server's environment variables from commands", () =>
   Effect.gen(function* () {
     const { stdout } = yield* run("env", { timeout });
-    // Only names, so that a failure doesn't print the server's API keys.
     const names = stdout.split("\n").map((line) => line.split("=")[0]);
 
-    // Vitest sets this in the server's own environment.
     expect(names).not.toContain("VITEST");
     expect(names).toContain("PATH");
   }).pipe(Effect.provide(Local)),

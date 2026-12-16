@@ -53,14 +53,12 @@ type Events = (typeof Events.Type)["events"];
 
 const stop = HttpClient.execute(HttpClientRequest.post("/threads/main/stop"));
 
-/** Tries until it succeeds, for up to ten seconds. */
 const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.retry(Schedule.spaced(Duration.millis(50))),
     Effect.timeout(Duration.seconds(10)),
   );
 
-/** The main thread's events, once they are `ready`. */
 const eventsOnce = (ready: (events: Events) => boolean) =>
   HttpClient.get("/threads/main/events").pipe(
     Effect.flatMap((response) => response.json),
@@ -70,12 +68,10 @@ const eventsOnce = (ready: (events: Events) => boolean) =>
     eventually,
   );
 
-/** The main thread's events, once its turn has finished. */
 const finishedTurn = eventsOnce((events) => events.at(-1)?.type === "turn-finished");
 
 const types = (events: Events) => events.map(({ type }) => type);
 
-/** Whether a process with this id is still running. */
 const running = (pid: number) =>
   Effect.sync(() => {
     try {
@@ -106,7 +102,6 @@ it.live("answers a message sent through the API", () =>
       expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Hello." }] });
     }).pipe(Effect.provide(Lumkin(url, none)));
 
-    // Without an environment, no tool acts on files or runs commands.
     expect((yield* calls(url))[0]).toMatchObject({
       tools: [
         "current_time",
@@ -156,7 +151,6 @@ it.live("copies a message's files into the workspace, where the model reads on i
       const events = yield* finishedTurn;
 
       expect(yield* fs.readFileString(`${directory}/${path}`)).toBe(rows);
-      // The first page came with the message, and where the rest is.
       expect((yield* calls(url))[0].messages.at(-1).parts.at(-1).text).toMatch(
         new RegExp(
           `^<message id="1">\nThe file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]\n</message>$`,
@@ -275,10 +269,8 @@ it.live("stops a turn while the model is answering, and starts the next with wha
 
     yield* Effect.gen(function* () {
       yield* send("Hi.");
-      // The model has been asked, and is taking its time.
       yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
       yield* send("Never mind, something else.");
-      // For the next turn. The call already made keeps to the slow rule.
       yield* setRules(url, [{ id: "quick", reply: [{ type: "text", text: "Sure." }] }]);
 
       expect((yield* stop).status).toBe(204);
@@ -310,7 +302,6 @@ it.live("stops a turn while a command runs, and the command with it", () =>
           {
             type: "tool_call",
             name: "shell",
-            // Started by the command, so that it shows the command was stopped with what it started.
             arguments: { command: "sleep 30 & echo $! > child; wait" },
           },
         ],
@@ -320,7 +311,6 @@ it.live("stops a turn while a command runs, and the command with it", () =>
 
     yield* Effect.gen(function* () {
       yield* send("Take your time.");
-      // Once the command has written its child's id, both are running.
       const child = yield* fs.readFileString(`${directory}/child`).pipe(
         Effect.filterOrFail((pid) => pid.endsWith("\n")),
         Effect.map(Number),
@@ -344,11 +334,9 @@ it.live("stops a turn while a command runs, and the command with it", () =>
         isError: true,
       });
       expect(events[4]?.data).toEqual({ reason: "stopped" });
-      // What the command started is gone too, once the system has cleared it away.
       yield* Effect.filterOrFail(running(child), (alive) => !alive).pipe(eventually);
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
 
-    // The model wasn't asked again.
     expect(yield* calls(url)).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -382,8 +370,6 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(first);
         yield* finishedTurn;
-        // With the tools, the first leaves the prompt under 80% of 2,350, so nothing starts in the
-        // background. The second, about 500 tokens, takes it past 95%.
         yield* send(second);
         const events = yield* eventsOnce((events) => events.length === 7);
 
@@ -404,10 +390,7 @@ it.live(
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
-      // A fourth may follow: the summary plus the second message are past 80% again, so the next
-      // summary starts in the background.
       expect(asked.length).toBeGreaterThanOrEqual(3);
-      // The summary was asked for with the first message, and the answer with the summary in its place.
       expect(asked[1]).toContain("Trip plans");
       expect(asked[2]).toContain("The owner is planning Kyoto in spring.");
       expect(asked[2]).toContain("Hotel: Gion");
@@ -437,7 +420,6 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
       { id: "answer", reply: [{ type: "text", text: "Noted." }] },
     ]);
 
-    // With no known context window, it never compacts ahead of time.
     yield* Effect.gen(function* () {
       yield* send("First.");
       yield* finishedTurn;
@@ -455,7 +437,6 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
         "turn-finished",
       ]);
       expect(events[4]?.data).toMatchObject({ stopReason: "error" });
-      // The message it failed on is kept as it was, not summarised.
       expect(events[5]?.data).toMatchObject({ upTo: 3 });
       expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
     }).pipe(Effect.provide(Lumkin(url, none)));
@@ -476,11 +457,8 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        // With the tools, about 2,240 tokens of 2,400: under 95% before the reply, past 80% after it.
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
         yield* finishedTurn;
-        // The summary was asked for after the reply, and is held once it's back. Nothing outside
-        // the server shows when that is, so this gives it a moment: it takes a few milliseconds.
         yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
         yield* Effect.sleep(Duration.millis(300));
         yield* send("Thanks.");
@@ -495,7 +473,6 @@ it.live(
           "model-responded",
           "turn-finished",
         ]);
-        // Made after the first reply, so it covers only the first message.
         expect(events[4]?.data).toMatchObject({
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
@@ -525,7 +502,6 @@ const sendTo = (threadId: number, text: string) =>
     HttpClient.execute,
   );
 
-/** The thread's own events, once its turn has finished. */
 const finishedIn = (threadId: number) =>
   HttpClient.get(`/threads/${threadId}/events`).pipe(
     Effect.flatMap((response) => response.json),
@@ -557,7 +533,6 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
       yield* send("What's the weather like?");
       yield* eventsOnce((events) => events.length === 6);
 
-      // On Lumkin's reply about flights.
       const thread = yield* startThread(2);
       yield* sendTo(thread, "Book the 9:00.");
       const events = yield* finishedIn(thread);
@@ -594,7 +569,6 @@ it.live(
         yield* send("Find flights to Kyoto.");
         const main = yield* finishedTurn;
 
-        // Main asks the model once, and answers nothing itself.
         expect(types(main).filter((type) => type === "model-responded")).toHaveLength(1);
         expect(main.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
           isError: false,
@@ -702,13 +676,11 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       yield* send(first);
       yield* finishedTurn;
 
-      // On the owner's message. The second takes the thread past 95%, as it would main.
       const thread = yield* startThread(1);
       yield* sendTo(thread, second);
       const events = yield* finishedIn(thread);
 
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
-      // Main's whole turn is in the summary.
       expect(events[1]?.data).toMatchObject({ upTo: 3 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
     }).pipe(Effect.provide(Lumkin(url, none, 1500)));

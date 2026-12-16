@@ -26,7 +26,6 @@ import { SignedInAsOwner } from "./browser-headers.ts";
 import { ConnectedToEmulator, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, NewDatabase, searchAt, ServerDatabase } from "./new-database.ts";
 
-// Copied from Parallel's TypeScript SDK, which embeds it in scripts/mock to test against.
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
 const steady = createRequire(import.meta.url).resolve("@stdy/cli/steady.js");
 
@@ -42,10 +41,6 @@ const freePort = Effect.promise(
     }),
 );
 
-/**
- * Steady, answering as Parallel's API does by its published spec, with the spec's examples. It
- * turns down any request the spec doesn't allow.
- */
 const startParallel = Effect.gen(function* () {
   const port = yield* freePort;
   const url = `http://127.0.0.1:${port}`;
@@ -127,7 +122,6 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.timeout(Duration.seconds(10)),
   );
 
-/** The main thread's events, once its turn has finished. */
 const finishedTurn = soon(
   read.pipe(
     Effect.map(({ events }) => events),
@@ -135,7 +129,6 @@ const finishedTurn = soon(
   ),
 );
 
-/** The call the main thread's turn is waiting on the owner for. */
 const asked = soon(
   read.pipe(
     Effect.map(({ asks }) => asks[0]),
@@ -152,7 +145,6 @@ const send = (text: string) =>
 const finished = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
   events.find(({ type }) => type === "tool-finished")?.data;
 
-/** A server and its workers, with the model searching once and then answering. */
 const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const parallelUrl = yield* startParallel;

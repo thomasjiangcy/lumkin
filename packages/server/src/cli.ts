@@ -33,19 +33,16 @@ import { version } from "./version.ts";
 import { Workers } from "./workers.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
-  // It's meant to sit behind a proxy that serves HTTPS, so by default only this machine reaches it.
   host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
 });
 
-// Later layers are released last, so telemetry still records everything else closing.
 const Lumkin = Layer.mergeAll(
   Server.pipe(Layer.provide(HttpServer)),
   Workers,
   WatchQueue,
   Polling,
 ).pipe(
-  // One Wakeup, one Updates and one Stops, shared by the server and the workers.
   Layer.provide([
     Models.layer,
     ConnectedSearch.layer,
@@ -57,8 +54,6 @@ const Lumkin = Layer.mergeAll(
     toListeners,
     toWorkers,
   ]),
-  // One of each for the server, where the owner connects them, and the model, which uses them.
-  // The Claude Code conversations outlive each step, like the sign-ins.
   Layer.provide(ClaudeConversations.layer()),
   Layer.provide([
     ChatGpt.layer,
@@ -78,7 +73,6 @@ const serve = Command.make("serve", {}, () => Layer.launch(Lumkin)).pipe(
   Command.withDescription("Runs the server until it is stopped."),
 );
 
-// Only the link goes to stdout, so that a script can take it with $(lumkin init).
 const init = Command.make("init", {}, () =>
   Effect.gen(function* () {
     const link = yield* newPasskeyLink(yield* publicUrl);
@@ -95,7 +89,6 @@ const printVersion = Command.make("version", {}, () => Console.log(version)).pip
   Command.withDescription("Prints which release this is."),
 );
 
-/** What can be done with Lumkin on the machine it runs on. */
 export const cli = Command.make("lumkin").pipe(
   Command.withSubcommands([serve, init, printVersion]),
 );

@@ -58,7 +58,6 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   FailedUpload: { key: Schema.String, failure: Schema.String },
   RequestedSend: {},
   SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
-  // Sent as the first message of a thread, which sending it started.
   StartedThread: {
     key: Schema.String,
     queueId: Schema.Int,
@@ -78,27 +77,18 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
-  // Read more of the thread, or the tab was shown or hidden, which says so.
   Looked: { visible: Schema.NullOr(Schema.Boolean) },
 });
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
   OpenedThread: { id: Schema.Int },
-  // To reply in a thread on a reply of Lumkin's that has none yet.
   OpenedReply: { eventId: Schema.Int },
-  // The first message sent here started the thread.
   StartedThread: { id: Schema.Int },
 });
 
-// A thread, or the message in main a thread is to start on.
 const SendTo = Schema.Union([ThreadId, Schema.Struct({ on: Schema.Int })]);
 
-/**
- * Sends what the owner wrote to a thread, where it waits for a worker to take it in. The first
- * message of a thread starts it on the message in main it's on.
- */
 export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
-  // The thread, the key it's shown under on the page, what it says, and the files it has.
   args: {
     thread: SendTo,
     key: Schema.String,
@@ -106,7 +96,6 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
     files: Schema.Array(FilePart),
   },
   success: ThreadViewMessage,
-  // One at a time, so messages arrive in the order they were sent.
   mode: "queue",
 }) {
   static readonly layer = this.toLayer(
@@ -114,9 +103,7 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ thread, key: shown, text, files }) => {
-        // The same key on each try, so a message whose answer was lost isn't added twice.
         const key = crypto.randomUUID();
-        // Starting one that's started already gives the same thread.
         const to =
           typeof thread === "object"
             ? Effect.map(
@@ -160,11 +147,6 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
   );
 }
 
-/**
- * Uploads a file attached to the message being written, saying how much is up as it goes. A
- * picture is shown from the file itself until it's up. Fetch can't tell how much of a body it has
- * sent, so this uses XMLHttpRequest.
- */
 export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile", {
   args: { key: Schema.String, file: Schema.instanceOf(File) },
   success: ThreadViewMessage,
@@ -214,7 +196,6 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
   );
 }
 
-/** Stops what Lumkin is doing in a thread, at once. Messages still waiting are kept. */
 export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
   args: { thread: ThreadId },
   success: ThreadViewMessage,
@@ -234,7 +215,6 @@ export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
   );
 }
 
-/** Tells Lumkin the owner has seen the thread up to an event. Missing one is no matter. */
 export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
   args: { thread: Schema.Int, upTo: Schema.Int },
   success: Schema.Void,
@@ -249,27 +229,17 @@ export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
   );
 }
 
-/** Waits a moment while the page says the model is connected. */
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
   Effect.as(Effect.sleep(ms), ThreadViewMessage.WaitedToWelcome()),
 );
 
-// How close to the end still counts as at the latest, in pixels.
 const near = 24;
 const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
 
-/** The seconds since the line it's on appeared. */
 export const Counting = Mount.makeStream("Counting", {}, () =>
   Stream.fromSchedule(Schedule.spaced("1 second")).pipe(Stream.map((count) => count + 1)),
 );
 
-/**
- * Keeps the thread at the latest, as a chat does. It opens there, or at the "New" rule when there's
- * more unread than fits, follows what arrives while it's there, and goes there when a message is
- * sent here. A long reply is followed until its start
- * reaches the top, and held there to be read down, unless the owner has read on past it. Whatever
- * arrives rises in. It reports whether the latest is in view, for the button that jumps there.
- */
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
   { args: { sent: Schema.NullOr(Schema.String), unread: Schema.NullOr(Schema.String) } },
@@ -404,10 +374,8 @@ export const FollowLatest = Mount.makeStream(
     ),
 );
 
-// The column, whose end is the latest.
 export const latest = Html.ref("latest", "div");
 
-/** Where and when the page was opened. */
 interface Clock {
   readonly now: number;
   readonly timeZone: string;
@@ -416,7 +384,6 @@ interface Clock {
 const zoned = (time: number, { timeZone }: Clock) => DateTime.makeZonedUnsafe(time, { timeZone });
 
 const dayLabel = (day: number, clock: Clock) => {
-  // A day with a change to or from summer time is an hour shorter or longer.
   const ago = Math.round((dayOf(clock.now, clock.timeZone) - day) / 86_400_000);
 
   return ago === 0
@@ -429,7 +396,6 @@ const dayLabel = (day: number, clock: Clock) => {
 const timeOf = (time: number, clock: Clock) =>
   DateTime.format(zoned(time, clock), { hour: "numeric", minute: "2-digit" });
 
-/** When something resets: today, later this week, or further off. */
 const resetsAt = (time: number, clock: Clock) => {
   const days = Math.round(
     (dayOf(time, clock.timeZone) - dayOf(clock.now, clock.timeZone)) / 86_400_000,
@@ -453,7 +419,6 @@ const greeting = (clock: Clock) => {
       : "Good evening.";
 };
 
-// Each reply is parsed once. Markdown the parser won't take is shown as it was written.
 const parsed = new Map<string, Markdown.Document>();
 const documentOf = (text: string) => {
   let document = parsed.get(text);
@@ -507,7 +472,6 @@ const plainBlock = (block: Markdown.Block): ReadonlyArray<string> => {
 
 const previewLength = 200;
 
-/** What was written, without its markdown, on one line and cut short. */
 const plainOf = (text: string) => {
   const blocks = documentOf(text).blocks;
   const plain = (blocks.length === 0 ? text : blocks.flatMap(plainBlock).join(" "))
@@ -548,10 +512,6 @@ const ReplyIcon = (h: H) =>
 
 const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
 
-/**
- * Under a message with a thread: how many replies, and the latest's start, that Lumkin is replying,
- * or that a card in it waits for the owner.
- */
 const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
   const marked = !current && (thread.unread || thread.asking);
   const doing = thread.asking ? "Waiting for you" : thread.working && "Lumkin is replying";
@@ -568,7 +528,6 @@ const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
           : thread.working
             ? "Lumkin is replying in this thread"
             : "Open the thread",
-        // Read as one, since the parts sit apart with nothing between them.
         "aria-label": [
           thread.unread && !current && "New replies",
           thread.replies > 0 && countWords(thread.replies),
@@ -601,7 +560,6 @@ const Words = (h: H, words: ToolWords, done: boolean) =>
       words.code !== undefined && h.code(words.code),
     );
 
-// A tap on a link or in code is theirs, not the reply's: only the innermost handler gets an event.
 const keeps = () => undefined;
 const views = {
   Link: (
@@ -624,7 +582,6 @@ const Said = (h: H, text: string) => {
   return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document, { views });
 };
 
-/** Beside a reply of Lumkin's with no thread, where a pointer can reach it. */
 const ReplyButton = (h: H, eventId: number) =>
   h.button
     .class("reply")
@@ -632,7 +589,6 @@ const ReplyButton = (h: H, eventId: number) =>
     .on("click", ThreadViewMessage.ClickedReply({ eventId }))
     .children(ReplyIcon(h));
 
-/** Lumkin's flame, beside the last of its bubbles in a row. It sways while Lumkin works. */
 const Avatar = (h: H, working: boolean) =>
   h.div.class("avatar", working && "working").children(Flame(h));
 
@@ -641,7 +597,6 @@ const lasted = (seconds: number) =>
 
 type Waited = { readonly key: string; readonly seconds: number } | null;
 
-// Counted from when the wait began, so it goes on where it was when the line changes around it.
 const ThinkingWords = (h: H, key: string, waited: Waited) => {
   const seconds = waited?.key === key ? waited.seconds : 0;
 
@@ -651,7 +606,6 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
     .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
-/** Lumkin's bubble while it waits on the model, and once that's slow, for how long. */
 const Thinking = (h: H, key: string, waited: Waited) =>
   h.div
     .key(key)
@@ -665,10 +619,6 @@ const Thinking = (h: H, key: string, waited: Waited) =>
 
 type Steps = Extract<Item, { kind: "steps" }>;
 
-/**
- * What Lumkin did for a message, in one line that opens to each step. While the turn runs, the line
- * is the step going on; once it's done, what it did.
- */
 const StepsLine = (
   h: H,
   item: Steps,
@@ -740,7 +690,6 @@ const Line = (
     }
     case "said":
       return h.div.key(item.key).class("said").children(Said(h, item.text));
-    // Opens like a tool line. Under a heading alone, there's nothing more to show.
     case "thought": {
       const more = item.text !== "";
       const isOpen = more && open.includes(item.key);
@@ -762,7 +711,6 @@ const Line = (
       const done = item.state === "done";
       const stopped = item.state === "stopped";
       const skipped = item.state === "skipped";
-      // Before it's done, there's only the line itself to read in full.
       const opens = done || (item.words.code ?? "") !== "";
       const isOpen = opens && open.includes(item.key);
 
@@ -795,7 +743,6 @@ const Line = (
         .class("connected-line")
         .attr("role", "status")
         .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
-    // Drawn by the page, which holds what's typed into it, and how long Lumkin has been thinking.
     case "ask":
     case "pending":
     case "steps":
@@ -815,11 +762,6 @@ type Reply = {
   readonly start: number | null;
 } | null;
 
-/**
- * One of Lumkin's answers in its bubble, under the steps that led to it when they're shown, with the
- * flame beside it when it's the last of Lumkin's bubbles in a row. On a phone, a tap on it opens its
- * thread; on a wide screen, the button beside it starts one.
- */
 const Bubble = (
   h: H,
   item: Extract<Item, { kind: "said" }>,
@@ -854,7 +796,6 @@ const Bubble = (
     );
 };
 
-/** What Lumkin did, in a bubble of its own when no answer follows it, as while it works. */
 const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<typeof StepsLine>) =>
   h.div
     .key(item.key)
@@ -876,7 +817,6 @@ const modelName = ({ api, provider }: Why) =>
       ? providerNames[provider]
       : provider;
 
-/** What went wrong, then what the owner can do about it. */
 const Failure = (h: H, why: Why | null, clock: Clock) => {
   const tryAgain = "Send a message to try again.";
   const after = (resetAt: number | null, otherwise: string) =>
@@ -944,7 +884,6 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   }
 };
 
-/** Loaded, and no model is connected yet. */
 const needsModel = (
   thread: AsyncResult.AsyncResult<{ readonly connections: typeof Connections.Type }, unknown>,
 ) => AsyncResult.isSuccess(thread) && !thread.value.connections.model.connected;
@@ -958,34 +897,22 @@ const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   jump: ThreadViewMessage.ClickedJumpToLatest(),
 };
 
-/** A thread with Lumkin: what's been said in it, and the box to say more. */
 export const ThreadView = Html.component({
   name: "ThreadView",
   props: Schema.Struct({
-    // Nothing for a thread not started yet, which its first message starts.
     thread: Schema.NullOr(ThreadId),
-    // The message in main a thread opened from this page is on, so it shows before it's read.
     on: Schema.NullOr(Schema.Int),
-    // The thread open beside main, whose line is marked.
     open: Schema.NullOr(Schema.Int),
-    // While it's open beside main, which time it's been opened, as each starts its "New" rule
-    // afresh. It's read as far as it shows while the tab is in view. Nothing for main.
     showing: Schema.NullOr(Schema.Int),
-    // When and where the page was opened, for the greeting and for naming days.
     now: Schema.Number,
     timeZone: Schema.String,
-    // Whether Enter sends, as with a keyboard. On a phone, Enter starts a new line.
     enterSends: Schema.Boolean,
   }),
   model: Schema.Struct({
-    // The tool lines opened to show what each tool gave back.
     open: Schema.Array(Schema.String),
     draft: Schema.String,
-    // What went wrong with the last message sent, until the next is sent.
     notice: Schema.NullOr(Schema.String),
-    // How many messages this page has sent, which names the next.
     count: Schema.Int,
-    // The messages sent from this page. Sending one goes to the latest.
     sent: Schema.Array(
       Schema.Struct({
         key: Schema.String,
@@ -995,25 +922,14 @@ export const ThreadView = Html.component({
         time: Schema.NullOr(Schema.Number),
       }),
     ),
-    // The files attached to the message being written, in the order they were added.
     attached: Schema.Array(Attached),
-    // How many files this page has had attached, which names the next.
     attachedCount: Schema.Int,
-    // Files are being dragged over the page.
     dropping: Schema.Boolean,
-    // Whether the latest is in view.
     atLatest: Schema.Boolean,
-    // How long Lumkin has been thinking, on the line that says so.
     waited: Schema.NullOr(Schema.Struct({ key: Schema.String, seconds: Schema.Int })),
-    // Asked Lumkin to stop, and not yet heard back.
     stopping: Schema.Boolean,
-    // Just connected the model from this page: the card says so, the old words fade, and then the
-    // card goes as the greeting arrives. Only on the page: it isn't kept anywhere.
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
-    // Asked to connect the model again after a turn failed, though it's still connected: from the
-    // providers, or Claude's plan when its sign-in has lapsed.
     reconnecting: Schema.NullOr(Schema.Literals(["providers", "claude"])),
-    // The ask last answered by connecting it here, said where it was. Only on the page.
     connected: Schema.NullOr(
       Schema.Struct({
         key: Schema.String,
@@ -1021,13 +937,9 @@ export const ThreadView = Html.component({
         capability: Ask.fields.capability,
       }),
     ),
-    // Whether the tab is in view.
     visible: Schema.Boolean,
-    // The time it was opened that the "New" rule is for, and the last event read before then,
-    // with Lumkin's answers after it. Nothing, with none.
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
-    // The furthest this page has said it's read.
     marked: Schema.Int,
   }),
   message: ThreadViewMessage,
@@ -1038,7 +950,6 @@ export const ThreadView = Html.component({
       args: ({ props }) => (props.thread === null ? undefined : { thread: props.thread }),
       onChange: () => ThreadViewMessage.Looked({ visible: null }),
     },
-    // A thread shows the message in main it's on.
     main: {
       query: ReadThread,
       args: ({ props }) => (props.thread === "main" ? undefined : { thread: "main" as const }),
@@ -1079,7 +990,6 @@ export const ThreadView = Html.component({
       $.evolve({ attached: (attached) => attached.filter((file) => file.key !== key) }).run(
         Command.interrupt(UploadFile, { key }),
       ),
-    // Up to the most a message can have. Each starts uploading at once.
     PickedFiles: ($, { files }) => {
       if (needsModel($.queries.thread)) {
         return $.model;
@@ -1123,7 +1033,6 @@ export const ThreadView = Html.component({
         attached: (attached) =>
           attached.map((file) => (file.key === key ? { ...file, progress } : file)),
       }),
-    // A picture is shown from Lumkin from now on, as it will be once sent.
     Uploaded: ($, { key, hash }) =>
       $.evolve({
         attached: (attached) =>
@@ -1145,7 +1054,6 @@ export const ThreadView = Html.component({
             file.key === key ? { ...file, progress: null, failure, preview: null } : file,
           ),
       }),
-    // Lumkin may be working on an earlier one. A message sent meanwhile waits its turn.
     RequestedSend: ($) => {
       const text = $.model.draft.trim();
       const key = `sent-${$.model.count + 1}`;
@@ -1153,7 +1061,6 @@ export const ThreadView = Html.component({
         hash === null ? [] : [{ type: "file" as const, hash, name, mediaType, size }],
       );
 
-      // Shown at once, at the top, before the server has it.
       return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
         ? $.model
         : $.evolve({
@@ -1175,7 +1082,6 @@ export const ThreadView = Html.component({
       $.evolve({
         sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
       }),
-    // Taken off the page, and put back in the box, ahead of anything written since.
     FailedSendMessage: ($, { key, text }) => {
       const files = $.model.sent.find((each) => each.key === key)?.files ?? [];
 
@@ -1208,8 +1114,6 @@ export const ThreadView = Html.component({
           behavior: "smooth",
         }),
       ),
-    // Once, however often it's pressed. The thread says when the turn has ended.
-    // A thread not started yet has nothing to stop.
     RequestedStop: ($) => {
       const thread = $.props.thread;
 
@@ -1222,22 +1126,17 @@ export const ThreadView = Html.component({
         stopping: false,
         notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
       }),
-    // The card stays, to say so, while the thread hears the same.
     ConnectedModel: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
-    // The old words fade first, so they never change under the eye.
     WaitedToWelcome: ($) =>
       $.model.welcome === "connected"
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
-    // Claude Code's own sign-in, or the choice of provider, in the card below.
     RequestedReconnect: ($, { claude }) =>
       $.evolve({ reconnecting: claude ? "claude" : "providers" }),
-    // Said where the ask was, until the thread catches up.
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
-    // Each time it's opened, the rule goes above what Lumkin said since it was last read.
     Looked: ($, { visible }) => {
       const thread = $.queries.thread;
       const id = $.props.thread;
@@ -1291,7 +1190,6 @@ export const ThreadView = Html.component({
     },
   ) => {
     const main = h.queries.main;
-    // Until it's read, a thread opened here is its message alone, with main's connections.
     const thread =
       !AsyncResult.isSuccess(h.queries.thread) && h.props.on !== null && AsyncResult.isSuccess(main)
         ? AsyncResult.success({
@@ -1308,7 +1206,6 @@ export const ThreadView = Html.component({
     const parent = AsyncResult.isSuccess(main)
       ? main.value.events.find(({ id }) => id === parentEventId)
       : undefined;
-    // A thread carries on from its message's day, so it only says a later one.
     const from = parent === undefined ? undefined : dayOf(parent.createdAt, h.props.timeZone);
     const projected = loaded
       ? project(
@@ -1320,13 +1217,11 @@ export const ThreadView = Html.component({
         )
       : { items: [], working: false };
     const closed = needsModel(thread);
-    // Nothing works on a message that waits for a model, so it isn't shown as thought about.
     const shown = withConnected(
       closed ? projected.items.filter((item) => item.kind !== "pending") : projected.items,
       connected,
     );
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
-    // A message on its way to Lumkin counts as work.
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
@@ -1348,10 +1243,8 @@ export const ThreadView = Html.component({
         : null;
     const last = groups.at(-1);
     const scroller = h.main.class("scroller");
-    // Where the cards in it answer: none come before the thread is started.
     const at = h.props.thread;
     const start = reconnecting ?? "providers";
-    // Keyed by where it starts, so connecting again starts it there.
     const modelCard =
       (closed || reconnecting !== null || welcome !== null) &&
       ModelCard(h, {
@@ -1369,7 +1262,6 @@ export const ThreadView = Html.component({
       const on = lines.get(key);
       return on !== undefined && ThreadLine(h, on, on.id === h.props.open);
     };
-    // Only main's replies take threads.
     const replyAt =
       loaded && h.props.thread === "main"
         ? replyKeys(thread.value.events)
@@ -1383,7 +1275,6 @@ export const ThreadView = Html.component({
           ? { tap: ThreadViewMessage.ClickedReply({ eventId }), start: eventId }
           : { tap: ThreadViewMessage.ClickedThread({ id: on.id }), start: null };
     };
-    // Lumkin's cards and how a turn ended aren't bubbles: they're lined up with its bubbles.
     const aside = (key: string) => h.div.key(`aside-${key}`).class("lumkin", "aside");
     const drawn = (item: Item, before: Item | undefined, next: Item | undefined) => {
       switch (item.kind) {
@@ -1411,7 +1302,6 @@ export const ThreadView = Html.component({
           return Line(h, item, clock, open, threadLine(item.key));
       }
     };
-    // A thread starts with the message in main it's on, and how many replies follow it.
     const replies = AsyncResult.isSuccess(main)
       ? (main.value.threads.find(({ id }) => id === h.props.thread)?.replies ?? 0)
       : 0;
@@ -1427,14 +1317,11 @@ export const ThreadView = Html.component({
           ),
           replies > 0 && h.div.class("replies-rule").children(countWords(replies)),
         );
-    // Only main greets, before anything has been said in it. A thread starts on a message.
     const greets = loaded && items.length === 0 && h.props.thread === "main";
-    // It says who it is once, before it can do anything. After that, it greets.
     const introduces = welcome === null ? closed : welcome !== "going";
 
     const page = h.div.class("thread", offline && "offline", greets && "empty");
 
-    // Files can be dropped anywhere on it, once there's a model to send them to.
     return (
       closed
         ? page
@@ -1470,7 +1357,6 @@ export const ThreadView = Html.component({
                 ),
             on,
             groups.length === 0 && modelCard,
-            // The card goes in the last exchange, under the message it's for.
             groups.map((group) =>
               h.div
                 .key(group.key)

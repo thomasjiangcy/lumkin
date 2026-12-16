@@ -13,7 +13,6 @@ export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
   readonly threadId: number;
 }> {}
 
-/** A new, empty thread. Returns its id. */
 export const startThread = Effect.fn("threads.start")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
@@ -28,7 +27,6 @@ export const startThread = Effect.fn("threads.start")(function* () {
   return id;
 });
 
-/** The event isn't a message in main: the owner's, or Lumkin's reply. Or there is no such event. */
 export class NotAMessage extends Data.TaggedError("NotAMessage")<{
   readonly eventId: number;
 }> {}
@@ -37,10 +35,6 @@ const isMessage = (event: Event) =>
   event.type === "input" ||
   (event.type === "model-responded" && event.data.content.some((part) => part.type === "text"));
 
-/**
- * The thread on a message in main, started if it has none. Returns its id, the same one each time
- * for the same message.
- */
 export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: number) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
@@ -81,14 +75,8 @@ export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEvent
   );
 });
 
-/** Why a message can't be handed to a thread, as the model is told. */
 export class CantHandOff extends Data.TaggedError("CantHandOff")<{ readonly why: string }> {}
 
-/**
- * Hands the owner's message to a thread of its own, which answers it in place of main. Only from
- * main, and only a message the turn in main is answering. The thread reads main up to the message,
- * and starts at once. Handed again, it gives the same thread.
- */
 export const handOff = Effect.fn("threads.handOff")(function* (
   fromThread: number,
   messageId: number,
@@ -151,14 +139,12 @@ export const handOff = Effect.fn("threads.handOff")(function* (
     }),
   );
 
-  // After the commit, so the woken worker finds it, and main's list shows it.
   yield* wake;
   yield* threadChanged(main);
 
   return id;
 });
 
-/** The id of the main thread, which always exists. */
 export const mainThread = Effect.fn("threads.main")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
@@ -185,9 +171,7 @@ const ensureExists = Effect.fnUntraced(function* (threadId: number) {
   }
 });
 
-/** The idempotency key was first used for a message to another thread. */
 export class KeyUsedElsewhere extends Data.TaggedError("KeyUsedElsewhere")<{
-  /** The thread it was used in. */
   readonly threadId: number;
 }> {}
 
@@ -209,10 +193,6 @@ const receive = Effect.fnUntraced(function* (
   return { id, createdAt };
 });
 
-/**
- * Adds a message to the thread's queue, where a worker will take it. Sent again with the
- * same idempotency key, it returns what the first returned.
- */
 export const sendMessage = Effect.fn("threads.send")(function* (
   threadId: number,
   authorId: number,
@@ -222,31 +202,26 @@ export const sendMessage = Effect.fn("threads.send")(function* (
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
 
-  return yield* (
-    sql
-      .withTransaction(
-        Effect.gen(function* () {
-          yield* ensureExists(threadId);
-          const before = yield* sentBefore(idempotencyKey);
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* ensureExists(threadId);
+        const before = yield* sentBefore(idempotencyKey);
 
-          if (Option.isNone(before)) {
-            // Writing again is going on without what was asked for.
-            yield* answerAsks(threadId, "declined");
-            return yield* receive(threadId, authorId, content, idempotencyKey);
-          }
-          if (before.value.threadId !== threadId) {
-            return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });
-          }
+        if (Option.isNone(before)) {
+          yield* answerAsks(threadId, "declined");
+          return yield* receive(threadId, authorId, content, idempotencyKey);
+        }
+        if (before.value.threadId !== threadId) {
+          return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });
+        }
 
-          return { id: before.value.id, createdAt: before.value.createdAt };
-        }),
-      )
-      // After the commit, so that the woken worker, and whoever is listening, finds the message.
-      .pipe(Effect.tap(() => Effect.andThen(wake, threadChanged(threadId))))
-  );
+        return { id: before.value.id, createdAt: before.value.createdAt };
+      }),
+    )
+    .pipe(Effect.tap(() => Effect.andThen(wake, threadChanged(threadId))));
 });
 
-// What a preview reads of a message or a reply: its text, else the names of its files.
 const Parts = Schema.fromJsonString(
   Schema.Array(
     Schema.Struct({
@@ -270,11 +245,6 @@ const preview = (parts: typeof Parts.Type) => {
   return said.length > previewLength ? `${said.slice(0, previewLength - 1)}…` : said;
 };
 
-/**
- * The threads on messages in this one, in the order of their messages: how many replies each has,
- * counting messages still waiting, the latest, whether Lumkin is busy in it, and whether it has
- * answered since the owner last read it.
- */
 const threadsOn = Effect.fnUntraced(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -340,17 +310,12 @@ const threadRow = Effect.fnUntraced(function* (threadId: number) {
   return yield* find(threadId);
 });
 
-/** Where the thread forks from main, or nothing for main. */
 export const forkOf = Effect.fnUntraced(function* (threadId: number) {
   const { parentEventId } = yield* threadRow(threadId);
 
   return parentEventId === null ? undefined : { threadId, parentEventId };
 });
 
-/**
- * The owner has seen the thread up to the event with the id `upTo`. Only ever further on, and no
- * further than its last event, so a reader behind another can't take it back.
- */
 export const markRead = Effect.fn("threads.markRead")(function* (threadId: number, upTo: number) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -362,17 +327,11 @@ export const markRead = Effect.fn("threads.markRead")(function* (threadId: numbe
     returning id
   `;
 
-  // Whoever lists the thread shows it read.
   if (moved.length > 0) {
     yield* threadChanged(threadId);
   }
 });
 
-/**
- * The message it's on, how far the owner has read it, its events, then the inputs still waiting,
- * what it's asking the owner to connect, and the threads on its messages, as one consistent view. With `after`, only the events
- * after the one with that id, and still every waiting input, open ask and thread.
- */
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 

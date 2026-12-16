@@ -6,7 +6,6 @@ import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections } from "#model/providers.ts";
 import { Updates } from "#updates.ts";
 
-/** What the settings in each namespace are about, as the model is told. */
 export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
   model: "The model you think with.",
@@ -14,7 +13,6 @@ export const namespaces = {
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
-/** What a setting's check can look at. */
 export type CheckNeeds = ModelConnections | Models | SqlClient.SqlClient;
 
 const checkModel = (name: string, effort: typeof ReasoningEffort.Type | "") =>
@@ -22,21 +20,15 @@ const checkModel = (name: string, effort: typeof ReasoningEffort.Type | "") =>
     Effect.mapError((why) => new CantChange({ why })),
   );
 
-/**
- * What each setting takes and does, as the model is told, and its value until the owner changes
- * it.
- */
 export const settingsAbout: {
   readonly [K in keyof typeof Settings.Type]: K extends Key
     ? {
         readonly takes: string;
         readonly description: string;
         readonly default: (typeof Settings.Type)[K];
-        /** Refuses a value that fits but can't be used now. */
         readonly check?: (
           value: (typeof Settings.Type)[keyof typeof Settings.Type],
         ) => Effect.Effect<void, CantChange, CheckNeeds>;
-        /** Set back to their defaults when this one changes. */
         readonly clears?: ReadonlyArray<Key>;
       }
     : never;
@@ -101,7 +93,6 @@ const parsed = (text: string): unknown => {
 
 export class CantChange extends Data.TaggedError("CantChange")<{ readonly why: string }> {}
 
-/** Each setting, as the owner set it or at its default. */
 export const readSettings = Effect.fn("settings.read")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ readonly key: string; readonly value: string }>`
@@ -119,10 +110,6 @@ export const readSettings = Effect.fn("settings.read")(function* () {
   ).pipe(Effect.orDie);
 });
 
-/**
- * Sets `key` to `value`, once both are a setting and a value it takes, and tells the pages. A value
- * written as JSON text, such as "true", counts as that value. Returns the value set.
- */
 export const changeSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {
   const setting = keys.find((each) => each === key);
   if (setting === undefined) {

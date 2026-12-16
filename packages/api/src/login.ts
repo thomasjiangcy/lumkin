@@ -1,10 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiSecurity } from "effect/http-api";
 
-/**
- * The cookie a session's token is kept in. `__Host-` makes browsers only take it over HTTPS (or
- * localhost), for the whole site, and from this host alone.
- */
 export const SessionCookie = HttpApiSecurity.apiKey({ key: "__Host-lumkin_session", in: "cookie" });
 
 const Descriptor = Schema.Struct({
@@ -15,10 +11,6 @@ const Descriptor = Schema.Struct({
 
 const Requirement = Schema.Literals(["discouraged", "preferred", "required"]);
 
-/**
- * What the browser needs to make a passkey, as `PublicKeyCredential.parseCreationOptionsFromJSON`
- * takes it. Its arrays are mutable because the browser's types are.
- */
 export const CreationOptions = Schema.Struct({
   rp: Schema.Struct({ id: Schema.optionalKey(Schema.String), name: Schema.String }),
   user: Schema.Struct({ id: Schema.String, name: Schema.String, displayName: Schema.String }),
@@ -43,10 +35,6 @@ export const CreationOptions = Schema.Struct({
   extensions: Schema.optionalKey(Schema.Struct({ credProps: Schema.optionalKey(Schema.Boolean) })),
 });
 
-/**
- * What the browser needs to sign in with a passkey, as
- * `PublicKeyCredential.parseRequestOptionsFromJSON` takes it.
- */
 export const RequestOptions = Schema.Struct({
   challenge: Schema.String,
   rpId: Schema.optionalKey(Schema.String),
@@ -54,7 +42,6 @@ export const RequestOptions = Schema.Struct({
   userVerification: Schema.optionalKey(Requirement),
 });
 
-/** What the browser sends back from `navigator.credentials.create`, as `credential.toJSON()`. */
 export const RegistrationResponse = Schema.Struct({
   id: Schema.String,
   rawId: Schema.String,
@@ -67,7 +54,6 @@ export const RegistrationResponse = Schema.Struct({
   clientExtensionResults: Schema.Struct({}),
 });
 
-/** What the browser sends back from `navigator.credentials.get`, as `credential.toJSON()`. */
 export const AuthenticationResponse = Schema.Struct({
   id: Schema.String,
   rawId: Schema.String,

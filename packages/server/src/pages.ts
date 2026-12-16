@@ -9,8 +9,6 @@ import { SessionCookie } from "@lumkin/api/login.ts";
 import { isSession } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
-// Pages built by packages/web. The executable carries them as assets named `web/<path>`. From
-// source, they are where `pnpm --filter @lumkin/web build` puts them.
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
   sea.isSea()
     ? Effect.sync(() =>
@@ -22,9 +20,6 @@ const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
         Effect.option,
       );
 
-// Pages may only run their own files, use their own fonts and pictures, and only talk to Lumkin. The terminal
-// Claude Code signs in through is WebAssembly, which needs leave to compile, and it draws its rows
-// with style attributes. Lumkin itself never puts HTML into a page.
 const policy = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -64,7 +59,6 @@ const contentTypes: Record<string, string> = {
   svg: "image/svg+xml",
 };
 
-// Only a plain file name, so that nothing outside the assets can be asked for.
 const assetName = /^[\w-]+\.(js|css|woff2|wasm|svg)$/;
 
 const asset = Effect.gen(function* () {
@@ -76,7 +70,6 @@ const asset = Effect.gen(function* () {
     onNone: () => HttpServerResponse.empty({ status: 404 }),
     onSome: (body) =>
       HttpServerResponse.uint8Array(body, { contentType }).pipe(
-        // Each name has a hash of what's in it, so it never changes.
         HttpServerResponse.setHeaders({
           "cache-control": "public, max-age=31536000, immutable",
           "x-content-type-options": "nosniff",
@@ -85,12 +78,10 @@ const asset = Effect.gen(function* () {
   });
 });
 
-/** Setting up, until Lumkin has its owner. Then there's nothing to set up, so it's the main thread. */
 const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
 
-/** The main thread, for the owner only. Anyone else is sent to sign in first. */
 const mainThread = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const token = request.cookies[SessionCookie.key];

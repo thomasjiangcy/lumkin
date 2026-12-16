@@ -5,12 +5,10 @@ import { Effect, Queue, Stream } from "effect";
 import { Arrow } from "#components/icons.ts";
 import { type Attached, AttachedFile } from "./attachments.ts";
 
-// Something to send, and nothing still on its way up or turned down.
 export const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
   (draft.trim() !== "" || attached.length > 0) &&
   attached.every((file) => file.hash !== null && file.failure === null);
 
-/** Files pasted into the message box. A paste of only text goes into the box as usual. */
 export const PastedFiles = Mount.makeStream("PastedFiles", {}, (box: HTMLElement) =>
   Stream.callback<ReadonlyArray<File>>(
     Effect.fnUntraced(function* (queue) {
@@ -29,7 +27,6 @@ export const PastedFiles = Mount.makeStream("PastedFiles", {}, (box: HTMLElement
   ),
 );
 
-/** What the page hears from the message box. */
 export interface ComposerMessages<M> {
   readonly typed: (text: string) => M;
   readonly picked: (files: ReadonlyArray<File>) => M;
@@ -49,7 +46,6 @@ const Square = <M>(h: Html.H<M>) =>
 const up = "M8 13V3.5M3.5 7.5 8 3l4.5 4.5";
 const down = "M8 3v9.5M3.5 8.5 8 13l4.5-4.5";
 
-/** Shown while the latest is out of view, above the message box. */
 const Jump = <M>(h: Html.H<M>, shown: boolean, jumped: M) =>
   h.button
     .class("button", "jump", shown && "shown")
@@ -69,7 +65,6 @@ const Plus = <M>(h: Html.H<M>) =>
       }),
     );
 
-/** The message box. It grows with what's written in it, up to a few lines. */
 export const Composer = <M>(
   h: Html.H<M>,
   draft: string,
@@ -77,12 +72,9 @@ export const Composer = <M>(
   enterSends: boolean,
   notice: string | null,
   atLatest: boolean,
-  // Lumkin is working and nothing is written, so the button stops it rather than sends.
   stops: boolean,
   offline: boolean,
-  // No model is connected yet, so nothing can be written or sent.
   closed: boolean,
-  // What the box is for, as it says when empty.
   label: string,
   on: ComposerMessages<M>,
 ) =>
@@ -113,7 +105,6 @@ export const Composer = <M>(
               .disabled(closed)
               .on("change", ({ files }) => (files.length > 0 ? on.picked(files) : undefined)),
           ),
-        // The hidden copy of the text sizes the box, since a textarea doesn't grow by itself.
         h.div
           .class("grows")
           .attr("data-text", `${draft} `)
@@ -136,7 +127,6 @@ export const Composer = <M>(
                 { preventDefault: true },
               ),
           ),
-        // One button, in the same place: Send, or Stop while Lumkin works and nothing is written.
         h.button
           .class("button", "primary", "send", stops && "stops")
           .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })

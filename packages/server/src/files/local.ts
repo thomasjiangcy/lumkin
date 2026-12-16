@@ -15,10 +15,6 @@ const toFileError = (error: PlatformError.PlatformError) =>
 
 const isHash = (hash: string) => /^[0-9a-f]{64}$/.test(hash);
 
-/**
- * A folder on this machine. Each file is at `ab/abcd…`, after the first two characters of its
- * hash, so that no one folder holds every file.
- */
 export const local = Effect.fn("files.local")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -30,7 +26,6 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
 
   const put = <E>(contents: Stream.Stream<Uint8Array, E>) =>
     Effect.gen(function* () {
-      // Its hash isn't known until the end, so it is written in the root, then moved.
       const partial = path.join(root, `${yield* Random.nextIntBetween(0, 1e9)}.partial`);
       const hash = createHash("sha256");
       let size = 0;
@@ -49,7 +44,6 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
         yield* fs
           .makeDirectory(path.dirname(target), { recursive: true })
           .pipe(Effect.mapError(toFileError));
-        // The same contents may be there already, which this replaces with the same bytes.
         yield* fs.rename(partial, target).pipe(Effect.mapError(toFileError));
 
         return stored;
@@ -66,7 +60,6 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
 
 export const layerAt = (directory: string) => Layer.effect(FileStore, local(directory));
 
-/** In `files` under the data directory. */
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 

@@ -29,7 +29,6 @@ const responded = (
 
 const text = (text: string) => ({ type: "text", text }) as const;
 
-// The owner's words as the model is given them, between tags with the message's id.
 const said = (id: number, words: string) => text(`<message id="${id}">\n${words}\n</message>`);
 
 it("builds the prompt from the log", () => {
@@ -84,7 +83,6 @@ it("builds the prompt from the log", () => {
       content: [{ type: "toolCall", id: "unknown", name: "send", arguments: { to: "Sam" } }],
       stopReason: "toolUse",
     }),
-    // The log ends here, as it would if the worker stopped while the tool ran.
     { type: "tool-started", data: { toolCallId: "unknown", name: "send", arguments: {} } },
   ]);
 
@@ -432,7 +430,6 @@ it("tells the model where each file's copy is, when it can read them in a worksp
           text: '<message id="1">\nThe file "cat.png" (image/png, 3 bytes), at attachments/9f86d081/cat.png:',
         }),
         Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
-        // As read_file gives a page, so the model reads on from there.
         Prompt.makePart("text", {
           text: 'The file "data.csv" (text/csv, 3 bytes), at attachments/60303ae2/data.csv:\na,b\n1,2\n[Lines 1–2 shown. More from offset 3.]',
         }),

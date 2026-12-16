@@ -56,7 +56,6 @@ const startServer = Effect.acquireRelease(
 
 const context = { threadId: 1, callId: "call_0" };
 
-// This machine is out of reach for the real tool, so the test server is reached without its guard.
 const reachingAnything = makeWebFetch(NodeHttpClient.layerNodeHttp);
 
 const fetched = (url: string) =>

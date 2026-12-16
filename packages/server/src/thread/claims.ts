@@ -15,10 +15,6 @@ const expiry = Effect.map(Clock.currentTimeMillis, (now) => ({
   expiresAt: now + Duration.toMillis(claimLasts),
 }));
 
-/**
- * Takes the thread that has something to do, is not claimed, isn't waiting for the owner or for
- * main, and was active longest ago.
- */
 export const claimThread = Effect.fn("claims.claim")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { now, expiresAt } = yield* expiry;
@@ -70,10 +66,6 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
   return yield* claim(undefined);
 });
 
-/**
- * How long until the soonest claim that was held at `since` runs out, if one was: no time at all
- * if it has already. Its thread may need a worker then, if the one holding it stopped renewing it.
- */
 export const nextExpiry = Effect.fn("claims.nextExpiry")(function* (since: number) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
@@ -89,7 +81,6 @@ export const nextExpiry = Effect.fn("claims.nextExpiry")(function* (since: numbe
   return Option.map(Option.fromNullOr(expiresAt), (at) => Duration.millis(Math.max(0, at - now)));
 });
 
-/** Does nothing if another worker has claimed the thread since. */
 export const releaseClaim = Effect.fn("claims.release")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 

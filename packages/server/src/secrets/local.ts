@@ -10,7 +10,6 @@ import { SecretError, SecretStore } from "./store.ts";
 
 const algorithm = "aes-256-gcm";
 const keyBytes = 32;
-// GCM's usual nonce size. A new random one for every value written.
 const nonceBytes = 12;
 
 const Sealed = Schema.Struct({
@@ -21,15 +20,10 @@ const Sealed = Schema.Struct({
 
 const failure = (message: string) => (cause: unknown) => new SecretError({ message, cause });
 
-/**
- * The key in `file`, made the first time, readable only by the user Lumkin runs as. It's kept out
- * of the database, so a copy of the database alone reveals nothing. Losing it loses every secret.
- */
 const readOrMakeKey = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem;
   const made = randomBytes(keyBytes).toString("base64url");
 
-  // Only if there is none, so two starts at once can't each make their own.
   yield* fs.writeFileString(file, `${made}\n`, { flag: "wx", mode: 0o600 }).pipe(
     Effect.catchIf(
       (error) => error.reason._tag === "AlreadyExists",
@@ -52,10 +46,6 @@ const readOrMakeKey = Effect.fnUntraced(function* (file: string) {
   return key;
 });
 
-/**
- * In Lumkin's database, each value encrypted with AES-256-GCM under the key in `keyFile`. The
- * name is bound to its value, so a value moved to another name can't be read.
- */
 export const local = Effect.fn("secrets.local")(function* (keyFile: string) {
   const sql = yield* SqlClient.SqlClient;
   const key = yield* readOrMakeKey(keyFile);
@@ -77,7 +67,6 @@ export const local = Effect.fn("secrets.local")(function* (keyFile: string) {
 
         return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
       },
-      // Without the cause, which says nothing useful and might one day say more than it should.
       catch: () =>
         new SecretError({
           message: `The secret "${name}" can't be read with this key, so it may have been made with another`,
@@ -124,7 +113,6 @@ export const local = Effect.fn("secrets.local")(function* (keyFile: string) {
 
 export const layerAt = (keyFile: string) => Layer.effect(SecretStore, local(keyFile));
 
-/** With the key in `secret.key` under the data directory, beside the database rather than in it. */
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 

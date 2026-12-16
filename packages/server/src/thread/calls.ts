@@ -18,14 +18,9 @@ type Call = Extract<
 const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
   tools.find((tool) => tool.name === name);
 
-// As in pi: one call that can't run alongside the others makes them all run in order.
 const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<RegisteredTool>) =>
   calls.every(({ name }) => toolNamed(tools, name)?.execution === "parallel");
 
-/**
- * The calls in the latest reply that are still to run, in order. None once anything but tool
- * events follows the reply, such as a new input.
- */
 export const callsToRun = (
   events: ReadonlyArray<Event>,
   tools: ReadonlyArray<RegisteredTool>,
@@ -42,7 +37,6 @@ export const callsToRun = (
         finished.add(event.data.toolCallId);
         break;
       case "model-responded": {
-        // Not sent to the model again, so neither are its calls.
         if (event.data.stopReason === "error" || event.data.stopReason === "aborted") {
           return [];
         }
@@ -55,9 +49,7 @@ export const callsToRun = (
           if (finished.has(call.id)) {
             continue;
           }
-          // Running it again could do something twice, so its outcome stays unknown.
           if (started.has(call.id) && toolNamed(tools, call.name)?.replay !== "safe") {
-            // Calls in order may depend on it, so the ones after it don't run either.
             if (parallel) {
               continue;
             }
@@ -76,7 +68,6 @@ export const callsToRun = (
   return [];
 };
 
-/** The calls in the latest reply that started and haven't finished. */
 export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<string> => {
   const finished = new Set<string>();
   const unfinished: Array<string> = [];
@@ -108,7 +99,6 @@ type Ran =
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
 
-// What it was asked and what it returned stay out of telemetry, since they can be private.
 const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: string) =>
   tool.run(args, { threadId, callId }).pipe(
     Effect.timeout(toolLasts),
@@ -122,7 +112,6 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: 
           isError: true,
         }),
     }),
-    // A bug is for us to fix, so its details go to the logs rather than to the model.
     Effect.catchDefect((defect) =>
       Effect.as(Effect.logError("Tool failed", Cause.die(defect)), failedUnexpectedly),
     ),
@@ -146,10 +135,6 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: 
     }),
   );
 
-/**
- * Returns whether the owner was asked to connect something for it. Then it stays started without a
- * finish, like a call stopped partway, until the owner answers. Interruption is not caught.
- */
 const runCall = Effect.fnUntraced(function* (
   claim: Claim,
   call: Call,
@@ -191,10 +176,6 @@ const runCall = Effect.fnUntraced(function* (
   return false;
 });
 
-/**
- * All at once if they can run in parallel, otherwise one at a time in the order the model asked,
- * stopping at one the owner was asked about. Returns whether the owner was asked about any.
- */
 export const runCalls = Effect.fn("thread.runCalls")(function* (
   claim: Claim,
   calls: ReadonlyArray<Call>,

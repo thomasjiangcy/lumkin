@@ -29,7 +29,6 @@ const pasted = {
 const signIn = { ...pasted, step: "signIn" as const };
 const saved = { ...props, clientSaved: true };
 
-// Each is at /__workbench/GoogleAsk/<key> while `pnpm workbench` runs.
 export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "1-setup": { props },
   "2-pasted": { props, model: pasted },

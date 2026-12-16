@@ -8,7 +8,6 @@ const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
 
 const usage = { input: 1000, output: 100, cacheRead: 500, cacheWrite: 0 };
 const text = (text: string) => ({ type: "text", text }) as const;
-// About 250 tokens.
 const long = "word ".repeat(200);
 
 const input = (queueId: number, said: string): NewEvent => ({
@@ -62,11 +61,8 @@ it("doesn't trust a reply from before the latest summary", () => {
 it("keeps a tool call with its result, cutting before a message or a reply", () => {
   const events = log([input(1, long), ...ran, responded([text("Done.")]), input(2, "Thanks.")]);
 
-  // Keeping a little keeps the latest message.
   expect(cutPoint(events, 1)).toBe(5);
-  // Keeping more takes in the reply with the call and its result, never its result alone.
   expect(cutPoint(events, 100)).toBe(1);
-  // It never summarises nothing.
   expect(cutPoint(log([input(1, "Hi.")]), 1)).toBeUndefined();
 });
 

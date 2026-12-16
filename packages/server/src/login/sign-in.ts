@@ -30,7 +30,6 @@ const findPasskey = Effect.fnUntraced(function* (credentialId: string) {
   return yield* find(credentialId);
 });
 
-/** What the browser needs to sign in with any of the owner's passkeys for `publicUrl`. */
 export const authenticationOptions = Effect.fn("login.authenticationOptions")(function* (
   publicUrl: URL,
 ) {
@@ -42,12 +41,9 @@ export const authenticationOptions = Effect.fn("login.authenticationOptions")(fu
 
   yield* (yield* Challenges).keep(challenge);
 
-  // What was asked for, with the challenge. No `allowCredentials` lets the browser offer any
-  // passkey Lumkin's owner has.
   return { challenge, rpId, timeout, userVerification: "required" as const };
 });
 
-/** Checks the passkey's answer, and starts a session. Returns the session's token. */
 export const signIn = Effect.fn("login.signIn")(function* (
   publicUrl: URL,
   response: typeof AuthenticationResponse.Type,

@@ -6,7 +6,6 @@ import { defineConfig, type Plugin } from "vite";
 
 const workbenchFiles = new URL("src/workbench/files/", import.meta.url);
 
-// What Lumkin would give back from /files, for pictures in the workbench's threads.
 const files: Plugin = {
   name: "workbench-files",
   apply: "serve",
@@ -25,7 +24,6 @@ const files: Plugin = {
 
 export default defineConfig({
   plugins: [
-    // `pnpm workbench` shows each case in a *.cases.ts file at /__workbench/, and pages parked in src/workbench, which never ship.
     DevToolsVite.plugin({
       workbench: { cases: "/src/**/*.cases.ts", setup: "/src/workbench/styles.css" },
     }),

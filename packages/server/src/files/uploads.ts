@@ -4,7 +4,6 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { maxUploadBytes, Upload } from "@lumkin/api";
 import { FileStore } from "./store.ts";
 
-/** Larger uploads are refused. Tests set their own. */
 export const MaxUploadBytes = Context.Reference<number>("lumkin/MaxUploadBytes", {
   defaultValue: () => maxUploadBytes,
 });
@@ -17,7 +16,6 @@ export class FileNotFound extends Data.TaggedError("FileNotFound")<{
   readonly hash: string;
 }> {}
 
-/** A message's file, before the server has filled in what it knows about it. */
 export type FileReference = {
   readonly type: "file";
   readonly hash: string;
@@ -37,7 +35,6 @@ export const findFile = Effect.fnUntraced(function* (hash: string) {
   return yield* find(hash);
 });
 
-// Fails the stream as soon as it goes past the limit, without reading the rest.
 const limited = <E>(contents: Stream.Stream<Uint8Array, E>, maxBytes: number) =>
   Stream.suspend(() => {
     let size = 0;
@@ -51,10 +48,6 @@ const limited = <E>(contents: Stream.Stream<Uint8Array, E>, maxBytes: number) =>
     });
   });
 
-/**
- * Keeps the contents, and what they are. Contents uploaded before keep the media type they were
- * first uploaded with.
- */
 export const upload = Effect.fn("files.upload")(function* <E>(
   contents: Stream.Stream<Uint8Array, E>,
   mediaType: string,
@@ -72,7 +65,6 @@ export const upload = Effect.fn("files.upload")(function* <E>(
   return Option.getOrThrow(yield* findFile(hash));
 });
 
-/** The message's content, with each file's media type and size filled in. */
 export const fillInFiles = Effect.fn("files.fillIn")(function* (
   parts: ReadonlyArray<{ readonly type: "text"; readonly text: string } | FileReference>,
 ) {

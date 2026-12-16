@@ -18,10 +18,8 @@ import { Search } from "#search/search.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 
-/** How many threads are worked on at once. */
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
-/** One step, with the model connected now, and tools for the thread's environment, if it has one. */
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const environments = yield* Environments;
   const environment = yield* environments.forThread(claim.threadId);
@@ -30,7 +28,6 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
   if (Option.isNone(model)) {
-    // Only claimed while one was, so it was forgotten since. Failing ends the turn.
     return yield* Effect.die(new Error("No model is connected"));
   }
 
@@ -56,7 +53,6 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   );
 });
 
-/** Takes messages from the queue and works on their threads, until the server stops. */
 export const Workers = Layer.effectDiscard(
   Effect.gen(function* () {
     const models = yield* Models;
@@ -65,5 +61,4 @@ export const Workers = Layer.effectDiscard(
 
     yield* Effect.forkScoped(Effect.all(workers, { concurrency: "unbounded", discard: true }));
   }),
-  // Summaries made in the background are held for whichever worker takes the thread next.
 ).pipe(Layer.provide(Summaries.layerMemory));

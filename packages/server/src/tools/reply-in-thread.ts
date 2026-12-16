@@ -10,7 +10,6 @@ export const replyInThread = makeTool({
   parameters: Schema.Struct({
     messageId: Schema.Int.annotate({ description: "The id in the message's <message> tag." }),
   }),
-  // Handed again, the same thread.
   replay: "safe",
   execution: "parallel",
   skippable: false,

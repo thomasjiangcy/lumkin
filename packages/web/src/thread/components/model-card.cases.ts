@@ -41,14 +41,10 @@ const anthropic = (claude: Model["claude"]) => ({
   model: model({ provider: "anthropic", claude }),
 });
 
-// Each is at /__workbench/ModelCard/<key> while `pnpm workbench` runs. The card in its place in an
-// empty thread is the page's needs-model case.
 export const ModelCardCases = Case.make(ModelCardNoDeps, {
   providers: { props, model: model({}) },
-  // Asked for by a call in the thread, which goes on without one on Not now.
   asked: { props: asked, model: model({}) },
   "asked-declining": { props: asked, model: model({ declining: true }) },
-  // Picked a provider: OpenAI's plan, or its key under it. Anthropic's key, straight away.
   openai: { props, model: model({ provider: "openai" }) },
   "anthropic-key": { props, model: model({ provider: "anthropic", keying: keying({}) }) },
   "claude-checking": anthropic({ state: "checking", plan: null }),
@@ -112,7 +108,6 @@ export const ModelCardCases = Case.make(ModelCardNoDeps, {
     props,
     model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
   },
-  // Just connected: the card says so a moment, before it goes and the greeting comes.
   "connected-plan": {
     props: welcomed,
     model: model({

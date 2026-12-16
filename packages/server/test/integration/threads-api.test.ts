@@ -67,8 +67,6 @@ const responded = (
   },
 });
 
-// In main: the owner's message (1), Lumkin calling a tool (2), and its reply (3). Then the owner's
-// message in thread 2 (4).
 const aTurnInMain = Effect.gen(function* () {
   yield* post("/threads/main/messages", message("Plan a trip to Kyoto."));
   const main = Option.getOrThrow(yield* claimThread());
@@ -107,7 +105,6 @@ it.live("refuses what isn't a message in main", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
 
-    // A tool call, a message in another thread, and no event at all.
     for (const eventId of [2, 4, 99]) {
       expect(yield* start(eventId)).toEqual({ status: 422, body: undefined });
     }
@@ -141,7 +138,6 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
 
-    // On Lumkin's reply: a turn that books, then one that fails.
     expect(yield* start(3)).toEqual({ status: 200, body: { id: 3 } });
     yield* post("/threads/3/messages", message("Book the 9:00."));
     const booking = Option.getOrThrow(yield* claimThread());
@@ -169,7 +165,6 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
     yield* appendEvent(booking, responded([{ type: "text", text: "Sorry," }], "error"));
     yield* appendEvent(booking, { type: turnFinished, data: { reason: "failed" } });
 
-    // On the owner's message, with a message still waiting.
     yield* start(1);
     yield* post("/threads/4/messages", message("Where   to\nstay?"));
 
@@ -179,7 +174,6 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
         { id: 3, parentEventId: 3, replies: 3, latest: "Cancel it.", working: false },
       ],
     });
-    // Threads hang off main alone.
     expect(yield* read(3)).toMatchObject({ threads: [] });
   }).pipe(Effect.provide(TestServer)),
 );
@@ -201,13 +195,11 @@ it.live("marks how far the owner has read a thread, only ever further on", () =>
     expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
 
-    // A reader behind another doesn't take it back, and none goes past the last event.
     yield* post("/threads/3/read", { upTo: booked.id - 1 });
     expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
     yield* post("/threads/3/read", { upTo: booked.id + 100 });
     expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
 
-    // The owner's own message isn't news. Lumkin's next answer is.
     yield* post("/threads/3/messages", message("And a hotel?"));
     yield* takeInputs(thread);
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
@@ -246,13 +238,11 @@ it.live("hands the owner's message to a thread only from main, while its turn an
     yield* takeInputs(main);
 
     const handed = yield* handOff(main.threadId, 1);
-    // Handed again, as when the call runs again, it's the same thread.
     expect(yield* handOff(main.threadId, 1)).toBe(handed);
     expect(yield* read(handed)).toMatchObject({ parentEventId: 1, events: [] });
     expect(yield* read("main")).toMatchObject({
       threads: [{ id: handed, parentEventId: 1, replies: 0, working: true }],
     });
-    // It reads main up to the message alone.
     expect((yield* readHistory(handed)).map(({ id }) => id)).toEqual([1]);
 
     const why = (messageId: number, from = main.threadId) =>
@@ -263,7 +253,6 @@ it.live("hands the owner's message to a thread only from main, while its turn an
     expect(yield* why(1, handed)).toBe("reply_in_thread works only in main.");
     expect(yield* why(99)).toBe("There's no message of the owner's with id 99.");
 
-    // A message answered in an earlier turn (4), and one with a thread the owner started (7).
     yield* appendEvent(main, responded([{ type: "text", text: "On it." }]));
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
     yield* post("/threads/main/messages", message("And a hotel."));
@@ -297,7 +286,6 @@ it.live("previews a long reply cut short, and a message of files by their names"
     yield* start(1);
 
     yield* post("/threads/3/messages", message("Kyoto ".repeat(200)));
-    // Queued as it is, without uploading the file.
     yield* addInput({
       threadId: 4,
       data: {

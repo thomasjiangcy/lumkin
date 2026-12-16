@@ -7,10 +7,8 @@ import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 const secretName = "openai";
 
-/** OpenAI itself. */
 const openAiUrl = "https://api.openai.com/v1";
 
-/** What's kept, as one secret, key and all. */
 const Kept = Schema.fromJsonString(
   Schema.Struct({
     url: Schema.String,
@@ -20,7 +18,6 @@ const Kept = Schema.fromJsonString(
   }),
 );
 
-/** Where to send requests, with what. */
 export interface Connection {
   readonly url: string;
   readonly key: Redacted.Redacted<string> | undefined;
@@ -33,7 +30,6 @@ export const make = Effect.gen(function* () {
 
   const connect = (connection: typeof OpenAiConnection.Type) =>
     Schema.encodeEffect(Kept)({
-      // Paths are added after it, so a trailing slash would double up.
       url: (connection.url ?? openAiUrl).replace(/\/+$/, ""),
       key: connection.key === undefined ? null : Redacted.value(connection.key),
       model: connection.model ?? defaultModel,
@@ -59,18 +55,15 @@ export const make = Effect.gen(function* () {
           ),
       }),
     ),
-    // Only Lumkin writes it, so it can only be unreadable through a bug.
     Effect.catchTag("SchemaError", Effect.die),
   );
 
   return OpenAiApi.of({ connect, connection, forget: secrets.remove(secretName) });
 });
 
-/** OpenAI's API, or anything that answers the same way, connected with an address and a key. */
 export class OpenAiApi extends Context.Service<
   OpenAiApi,
   {
-    /** Replaces what was connected before. */
     readonly connect: (
       connection: typeof OpenAiConnection.Type,
     ) => Effect.Effect<void, SecretError>;
@@ -80,6 +73,5 @@ export class OpenAiApi extends Context.Service<
 >()("lumkin/connections/OpenAiApi") {
   static readonly layerNoDeps = Layer.effect(OpenAiApi, make);
 
-  /** Kept with the other secrets. */
   static readonly layer = OpenAiApi.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
 }

@@ -1,10 +1,6 @@
 import { Effect } from "effect";
 import { chromium } from "playwright-core";
 
-/**
- * A page in full Chromium, which makes passkeys with Chrome's virtual authenticator: one on this
- * device that always confirms it's you. The browser closes with the scope.
- */
 export const newPage = Effect.gen(function* () {
   const browser = yield* Effect.acquireRelease(
     Effect.promise(() => chromium.launch({ channel: "chromium" })),

@@ -8,7 +8,6 @@ import type { Event } from "./events.ts";
 
 type Attached = typeof File.Type;
 
-/** What the model is given of each file it can see, by hash: its bytes, or a page of its text. */
 export type Loaded = ReadonlyMap<string, Uint8Array | Page>;
 
 const megabytes = 1024 ** 2;
@@ -16,10 +15,6 @@ const images = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const text =
   /^(text\/.+|application\/(json|xml|javascript|x-yaml|yaml|toml|sql|x-sh|octet-stream)|application\/.+\+(json|xml))$/;
 
-/**
- * The most a file of this type can be for the model to be shown it whole, as an image or a
- * document. None, if it can't be. The limits are about the strictest of the providers'.
- */
 export const largestShown = (mediaType: string) =>
   images.has(mediaType)
     ? 5 * megabytes
@@ -27,7 +22,6 @@ export const largestShown = (mediaType: string) =>
       ? 30 * megabytes
       : undefined;
 
-/** How the model sees a file: itself, as an image or a document, a page of its text, or only its name. */
 export const shownAs = ({ mediaType, size }: Attached) => {
   const largest = largestShown(mediaType);
 
@@ -40,10 +34,6 @@ export const shownAs = ({ mediaType, size }: Attached) => {
       : "named";
 };
 
-/**
- * Where a file is copied in the thread's workspace, by its hash and name, so the same file is
- * always in the same place and the prompt can say where without looking.
- */
 export const workspacePath = ({
   hash,
   name,
@@ -67,10 +57,6 @@ const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"
     ),
   );
 
-/**
- * Copies the files in `events` into the thread's workspace, if it has one, for its tools to use. A
- * file that can't be copied is left out.
- */
 export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   threadId: number,
   events: ReadonlyArray<Event>,
@@ -111,10 +97,6 @@ const join = (chunks: ReadonlyArray<Uint8Array>) => {
   return bytes;
 };
 
-/**
- * What the files in `events`, those the prompt keeps, show the model: the owner's and those tools
- * gave. A file that can't be read is only named.
- */
 export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: ReadonlyArray<Event>) {
   const store = yield* FileStore;
   const files = filesIn(events, ["input", "tool-finished"]);
@@ -132,7 +114,6 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: Readon
           case "page": {
             const page = yield* readPage(Stream.decodeText(store.get(file.hash)), {});
 
-            // Not text after all.
             if (!page.lines.some((line) => line.includes("\u0000"))) {
               loaded.set(file.hash, page);
             }

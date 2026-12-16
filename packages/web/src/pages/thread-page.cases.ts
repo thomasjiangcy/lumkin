@@ -10,7 +10,6 @@ import { PageRoute, ThreadPage } from "./thread-page.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
 
-// 8:15 on Tuesday 1 December 2026, in Tokyo.
 const minute = 60_000;
 const now = Date.UTC(2026, 10, 30, 23, 15);
 const at = (minutes: number) => now - minutes * minute;
@@ -87,7 +86,6 @@ const reads = {
   main: { parentEventId: null, readUpTo: null, events: main },
   2: { parentEventId: 4, readUpTo: 12, events: flights },
   3: { parentEventId: 5, readUpTo: 13, events: ryokans },
-  // Read up to the owner's message, so Lumkin's answer is new.
   4: { parentEventId: 2, readUpTo: 14, events: plan },
 };
 const threads = [
@@ -157,14 +155,10 @@ const opened = (url: string) => ({
   layer: layer(url),
 });
 
-// Each is at /__workbench/ThreadPage/<key> while `pnpm workbench` runs. Narrower than 61rem, an open
-// thread is a drawer.
 export const ThreadPageCases = Case.make(ThreadPage, {
   main: opened("/"),
   open: opened("/?thread=2"),
   replying: opened("/?thread=3"),
-  // Lumkin answered since it was last read: a dot on its line, and "New" above the answer.
   "new-replies": opened("/?thread=4"),
-  // A reply of Lumkin's with no thread, opened to start one.
   start: opened("/?on=6"),
 });

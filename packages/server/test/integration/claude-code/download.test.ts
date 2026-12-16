@@ -19,10 +19,6 @@ const releaseOf = (version: string, content: Uint8Array): Release => ({
   size: content.length,
 });
 
-/**
- * A stand-in for Anthropic's download server, serving `content` compressed for any release. Held,
- * it sends the first half, and the rest only once released.
- */
 const startServer = (content: Uint8Array, held = false) =>
   Effect.gen(function* () {
     const requests = yield* Ref.make(0);
@@ -84,9 +80,7 @@ it.live("downloads Claude Code the first time it's wanted, and keeps it", () =>
 
     expect(ready).toEqual({ _tag: "Ready", path });
     expect(new Uint8Array(yield* fs.readFile(path))).toEqual(program);
-    // A program, which it can run.
     expect(((yield* fs.stat(path)).mode & 0o111) !== 0).toBe(true);
-    // Kept, so it isn't downloaded again, also by a Lumkin started again.
     expect((yield* (yield* downloader(releaseOf("2.0.0", program), folder, url)).state)._tag).toBe(
       "Ready",
     );
@@ -131,7 +125,6 @@ it.live("refuses a download that isn't the release, until asked to try again", (
       message: "What was downloaded isn't the Claude Code it should be.",
     });
     expect(yield* fs.exists(join(folder, "2.0.0", "claude"))).toBe(false);
-    // Asked again, it still says so, rather than download again by itself.
     expect((yield* failing.state)._tag).toBe("Failed");
     expect(yield* Ref.get(wrong.requests)).toBe(1);
 
@@ -157,7 +150,6 @@ it.live("deletes an older release once a newer one is downloaded", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-/** Lumkin's ClaudeCode as a release has it, downloading from `url` into a new data folder. */
 const Released = (url: string, release: Release) =>
   Effect.gen(function* () {
     const data = yield* newFolder;
@@ -186,7 +178,6 @@ it.live("tells the owner how the download goes before Claude Code can be asked",
         claudeCode.status,
         (status) => status._tag === "Downloading" && status.received > 0,
       );
-      // Not to be run until it's all here.
       const executable = yield* Effect.flip(claudeCode.executable);
       yield* release;
       return [first, partway, executable] as const;

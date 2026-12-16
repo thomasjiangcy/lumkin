@@ -8,10 +8,8 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 
 export type Provider = typeof ModelProvider.Type;
 
-/** Where each provider's connection is kept. */
 export type ModelConnections = ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan;
 
-/** The providers connected now, in the order one is chosen when none is set. */
 export const connectedProviders = Effect.gen(function* () {
   const openAi = yield* Effect.flatMap(OpenAiApi, ({ connection }) => connection);
   const anthropic = yield* Effect.flatMap(AnthropicApi, ({ connection }) => connection);

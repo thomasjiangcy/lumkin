@@ -193,10 +193,6 @@ const preview = (id: ThreadId, model: Model) => {
 
 const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
 
-/**
- * Under a message that has a thread: the arrow, or a dot when something's new; how many replies; and
- * the last one's start, or that Lumkin is replying.
- */
 const ThreadLine = (h: H, id: ThreadId, model: Model) => {
   const working = model.working.includes(id);
   const count = replies(id, model);
@@ -291,7 +287,6 @@ const Entry = (h: H, entry: Entry, model: Model, inThread: boolean) => {
   }
 };
 
-/** The message box, as the page has it, with what it says when empty. */
 const Composer = (h: H, placeholder: string, draft: string) =>
   h.div.class("dock").children(
     h.form
@@ -345,7 +340,6 @@ const MainView = (h: H, model: Model) => {
     );
 };
 
-/** A thread's entries, with "New" before the first reply that came while it was away. */
 const threadEntries = (h: H, id: ThreadId, model: Model) => {
   const entries = [
     ...shown(id, model),
@@ -399,7 +393,6 @@ const ThreadView = (h: H, id: ThreadId, model: Model) => {
   );
 };
 
-/** On a phone, holding one of Lumkin's replies: what can be done with it. */
 const Sheet = (h: H) =>
   h.div.class("sheet-layer").children(
     h.div.class("sheet-backdrop").on("click", Msg.ClosedSheet()),
@@ -455,10 +448,6 @@ const opened = (model: Model, id: ThreadId): Model => {
   };
 };
 
-/**
- * Threads off messages in the main thread, as Slack has them: a prototype with made-up data. A thread
- * stays drawn once closed, so it can slide away.
- */
 export const ThreadsPrototype = Html.component({
   name: "ThreadsPrototype",
   model: ThreadsPrototypeModel,

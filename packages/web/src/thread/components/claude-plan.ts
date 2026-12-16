@@ -5,7 +5,6 @@ import { Effect, Schema } from "effect";
 import { Logo } from "#components/logos.ts";
 import { AskFlag, AskHead, Connected } from "./ask.ts";
 
-/** Claude Code on the server: whether it's there and signed in, and the plan it's signed in to. */
 export const ClaudeState = Schema.Struct({
   state: Schema.Literals([
     "checking",
@@ -19,7 +18,6 @@ export const ClaudeState = Schema.Struct({
     "no-sign-in",
   ]),
   plan: Schema.NullOr(Schema.String),
-  // How much of Claude Code has come, in bytes, while it downloads.
   download: Schema.optionalKey(Schema.Struct({ received: Schema.Number, total: Schema.Number })),
 });
 
@@ -27,7 +25,6 @@ export const checking = { state: "checking", plan: null } as const;
 
 export type Claude = typeof ClaudeState.Type;
 
-/** What the card hears from the Claude plan's step. */
 export interface ClaudeAskMessages<M> {
   readonly checkAgain: M;
   readonly retryDownload: M;
@@ -39,16 +36,11 @@ export interface ClaudeAskMessages<M> {
   readonly useKey: M;
 }
 
-/**
- * Claude Code's own sign-in, running on Lumkin's machine, shown in a terminal: what it prints comes
- * here as it is, and what's typed goes back. Ends with the socket's close code once it's over.
- */
 export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement) =>
   Effect.callback<number>((resume) => {
     let socket: WebSocket | undefined;
     let terminal: { destroy(): void } | undefined;
 
-    // A tap opens a link, not only Cmd- or Ctrl-click, so it works on a phone.
     const openLink = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (link instanceof HTMLAnchorElement) {
@@ -59,7 +51,6 @@ export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement
     };
     element.addEventListener("click", openLink, true);
 
-    // Loaded only now, so the page stays small for everyone else.
     Promise.all([import("@wterm/dom"), import("@wterm/ghostty")])
       .then(async ([{ WTerm }, { GhosttyCore }]) => {
         const send = (message: object) => {
@@ -105,7 +96,6 @@ const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   "no-sign-in": "Couldn't open Claude Code's sign-in",
 };
 
-/** Claude's plan, through the Claude Code on the server, which keeps its own sign-in. */
 export const ClaudeAsk = <M>(
   h: Html.H<M>,
   title: string,

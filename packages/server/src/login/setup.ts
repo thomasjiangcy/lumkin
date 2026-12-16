@@ -12,20 +12,16 @@ import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
 import { newSession } from "./sessions.ts";
 
-/** The link is wrong, expired or used, or Lumkin has an owner already. Which isn't said. */
 export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
 
-/** The browser's answer isn't a passkey made for this setup. */
 export class PasskeyNotVerified extends Data.TaggedError("PasskeyNotVerified") {}
 
-/** Whether Lumkin has its owner yet, which it has once a passkey is registered. */
 export const hasOwner = Effect.fn("login.hasOwner")(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return (yield* sql`select 1 from passkeys limit 1`).length > 0;
 });
 
-// Lumkin has one person, its owner, so the WebAuthn user never changes.
 const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };
 
 const ensureUsable = Effect.fnUntraced(function* (token: string) {
@@ -42,7 +38,6 @@ const ensureUsable = Effect.fnUntraced(function* (token: string) {
   }
 });
 
-/** What the browser needs to make a passkey for `publicUrl`, if the link's token is usable. */
 export const registrationOptions = Effect.fn("login.registrationOptions")(function* (
   publicUrl: URL,
   token: string,
@@ -66,10 +61,6 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
   return options;
 });
 
-/**
- * Checks the new passkey, then at once saves it, uses up the link and starts a session. Returns the
- * session's token.
- */
 export const register = Effect.fn("login.register")(function* (
   publicUrl: URL,
   token: string,
@@ -116,7 +107,6 @@ export const register = Effect.fn("login.register")(function* (
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
-      // Again, so that two answers for one link can't both be saved.
       yield* ensureUsable(token);
       yield* sql`insert into passkeys ${sql.insert({
         credential_id: credential.id,

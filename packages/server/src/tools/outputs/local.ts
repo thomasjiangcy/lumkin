@@ -11,11 +11,8 @@ const toOutputError = (error: PlatformError.PlatformError) =>
     message: error.message,
   });
 
-// Encoded so that an ID such as "../x" stays a single name inside its thread's folder. With
-// no dots left in it, it can't be mistaken for a partial file either.
 const fileName = (callId: string) => encodeURIComponent(callId).replaceAll(".", "%2E");
 
-/** A folder on this machine, with one folder in it for each thread. */
 export const local = Effect.fn("outputs.local")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -47,7 +44,6 @@ export const local = Effect.fn("outputs.local")(function* (directory: string) {
 
 export const layerAt = (directory: string) => Layer.effect(OutputStore, local(directory));
 
-/** In `outputs` under the data directory. */
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 

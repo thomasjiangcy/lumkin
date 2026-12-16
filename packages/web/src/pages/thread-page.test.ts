@@ -16,7 +16,6 @@ const props = (url: string) => ({
 });
 const panel = HtmlLocator.role("region", { name: "Thread" });
 const close = HtmlLocator.role("button", { name: "Close the thread" });
-// A closed thread stays drawn, out of reach, while it slides away.
 const away = Locator.attr("inert");
 
 it.live("opens a thread from its line in main, and goes back to main when it's closed", () =>
@@ -51,7 +50,6 @@ it.live("opens the thread its address names, and closes it in place", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadPage, props("/?thread=3"));
 
-    // Not opened from this page, so there's nowhere to go back to.
     scene
       .expect(panel)
       .toHaveCount(1)
@@ -78,7 +76,6 @@ it.live("swaps one open thread for another in the same place in history", () =>
         ),
       )
       .resolve(Router.PatchSearch, "navigated")
-      // The thread already open stays as it is.
       .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }));
   }),
 );
@@ -97,7 +94,6 @@ it.live("opens a reply with no thread empty, and starts it in the same place in 
       .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?on=6") }))
       .expect(panel)
       .toHaveCount(1)
-      // Its first message started it: the address names the thread, and the view stays.
       .childEmit(ThreadView, "on-6", ThreadViewEvents.StartedThread({ id: 4 }))
       .expectExact(Router.patchSearch(PageRoute, at("/?on=6"), { thread: 4, on: undefined }))
       .resolve(Router.PatchSearch, "navigated")

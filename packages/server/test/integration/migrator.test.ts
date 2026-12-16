@@ -140,7 +140,6 @@ it.live("keeps rows that refer to a table while it is rebuilt", () =>
       expect(yield* sql`select * from person`).toEqual([{ id: 1, name: "unknown" }]);
       expect(yield* sql`select * from pet`).toEqual([{ person_id: 1 }]);
 
-      // Foreign keys are enforced again.
       yield* sql`insert into pet values (2)`.pipe(Effect.flip);
     }).pipe(Effect.provide(open(directory, [person, pet, named])));
   }).pipe(Effect.provide(Files)),

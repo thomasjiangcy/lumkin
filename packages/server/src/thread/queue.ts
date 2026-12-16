@@ -38,7 +38,6 @@ export const addInput = Effect.fn("queue.add")(function* (input: typeof NewInput
   return yield* insert(input);
 });
 
-/** Not taken yet, oldest first. */
 export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -53,7 +52,6 @@ export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: num
   return yield* find(threadId);
 });
 
-/** Moves every waiting input into the thread's events, all or none. */
 export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
@@ -74,14 +72,12 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
         }),
       );
 
-      // The transaction holds the write lock, so nothing has been added since.
       yield* sql`delete from queue where thread_id = ${threadId}`;
 
       return { inputs, events };
     }),
   );
 
-  // How long the oldest input waited to be taken. One that arrives during a step waits for it.
   const [oldest] = inputs;
   if (oldest !== undefined) {
     yield* threadChanged(threadId);
@@ -96,11 +92,6 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   return events;
 });
 
-/**
- * How long the oldest input not yet taken has waited, in milliseconds, or 0 when none is waiting.
- * It keeps rising when no worker takes inputs, whether they are stuck, busy or not running. An
- * input sent during a step also waits for that step to finish.
- */
 export const oldestWait = Metric.gauge("lumkin.queue.oldest_wait_ms");
 
 const measureOldestWait = Effect.fnUntraced(function* () {
@@ -119,10 +110,6 @@ const measureOldestWait = Effect.fnUntraced(function* () {
   );
 });
 
-/**
- * Measures `oldestWait` every 5 seconds, apart from the workers. Sentry reads it every 10. Each
- * look is a query, so it isn't traced.
- */
 export const WatchQueue = Layer.effectDiscard(
   measureOldestWait().pipe(
     Effect.catchCause((cause) => Effect.logWarning("Could not measure the queue", cause)),

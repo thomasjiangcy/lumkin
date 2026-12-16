@@ -18,10 +18,6 @@ type PlainEvent = typeof PlainEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
 
-/**
- * What a tool line says while the tool runs, and once it has. `code` is shown as code after. In a
- * turn's summary, `tally` counts the calls, or else `did` says it once.
- */
 export interface ToolWords {
   readonly doing: string;
   readonly did: string;
@@ -37,10 +33,8 @@ export interface Tally {
 const times = (count: number) => (count === 2 ? "twice" : `${count} times`);
 const counted = (one: string, many: (count: number) => string): Tally => ({ one, many });
 
-/** One thing on the page. Its key stays the same as more events arrive, so nothing shown moves. */
 export type Item =
   | { readonly kind: "day"; readonly key: string; readonly day: number }
-  // A message sent from this page has no time until the thread has it.
   | {
       readonly kind: "you";
       readonly key: string;
@@ -49,7 +43,6 @@ export type Item =
       readonly time: number | null;
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
-  // What the model thought, under the heading its summary starts with, when it has one.
   | {
       readonly kind: "thought";
       readonly key: string;
@@ -60,28 +53,21 @@ export type Item =
       readonly kind: "tool";
       readonly key: string;
       readonly words: ToolWords;
-      // Asked for, then running, then done or stopped partway. Only a done tool has output. One
-      // waiting needs the owner to connect something first, and is skipped if they don't.
       readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
       readonly output: string;
       readonly failed: boolean;
     }
-  // Under the calls waiting on it, asking the owner to connect what they need.
   | {
       readonly kind: "ask";
       readonly key: string;
       readonly capability: Ask["capability"];
       readonly toolCallIds: ReadonlyArray<string>;
-      // For Google: whether Lumkin's client is made, whether an account is connected already, and
-      // an account to sign in to again.
       readonly clientSaved: boolean;
       readonly adding: boolean;
       readonly account: string | null;
-      // For a model: the connected one to switch to, once the owner says so.
       readonly switching: NonNullable<Ask["switching"]> | null;
       readonly bot: string | null;
     }
-  // Where an ask was, once the owner connected what it asked for from this page.
   | {
       readonly kind: "connected";
       readonly key: string;
@@ -90,7 +76,6 @@ export type Item =
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
   | { readonly kind: "stopped"; readonly key: string }
-  // What Lumkin did for a message, as one line. While the turn runs, it took over the wait.
   | {
       readonly kind: "steps";
       readonly key: string;
@@ -101,7 +86,6 @@ export type Item =
 
 export type Step = Extract<Item, { kind: "thought" | "tool" | "said" }>;
 
-/** Why the last model call of a failed turn failed, and whose model it was. */
 export interface Why {
   readonly api: string;
   readonly provider: string;
@@ -112,7 +96,6 @@ export interface Why {
 
 export interface Thread {
   readonly items: ReadonlyArray<Item>;
-  /** Lumkin has something it hasn't finished: a message it hasn't answered, or a turn going on. */
   readonly working: boolean;
 }
 
@@ -128,7 +111,6 @@ const serviceNames = [
   ["calendar", "your calendar"],
 ] as const;
 
-// Which services a script uses, from what it calls, until each call is a line of its own.
 const scriptWords = (code: string): ToolWords => {
   const used = serviceNames
     .filter(([service]) => new RegExp(`\\b${service}\\.\\w+\\s*\\(`).test(code))
@@ -144,7 +126,6 @@ const scriptWords = (code: string): ToolWords => {
     : { doing: `Using ${used}`, did: `Used ${used}` };
 };
 
-/** Plain words for each of Lumkin's tools, from what it was asked to do. */
 export const toolWords = (name: string, args: unknown): ToolWords => {
   const arg = (key: string) => (Predicate.hasProperty(args, key) ? asString(args[key]) : "");
 
@@ -232,7 +213,6 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
   }
 };
 
-/** A thinking summary's own heading, such as `**Planning the search**`, and the rest of it. */
 export const thoughtOf = (thinking: string) => {
   const [first = "", ...rest] = thinking.trim().split("\n");
   const heading = /^\*\*(.+)\*\*$/.exec(first.trim())?.[1] ?? /^#+\s+(.+)$/.exec(first.trim())?.[1];
@@ -242,24 +222,16 @@ export const thoughtOf = (thinking: string) => {
     : { heading: heading.trim(), text: rest.join("\n").trim() };
 };
 
-/** When the day that `time` is in began, in `timeZone`. */
 export const dayOf = (time: number, timeZone: string) =>
   DateTime.toEpochMillis(DateTime.startOf(DateTime.makeZonedUnsafe(time, { timeZone }), "day"));
 
 type Tool = Extract<Item, { kind: "tool" }>;
 
-/**
- * What the page shows, built from the thread's events, the messages still waiting, and what the
- * thread is asking the owner to connect. Failed model calls are retried and never shown. Thinking
- * is shown only when the provider gave its words. A waiting message is shown the same as one taken
- * in.
- */
 export const project = (
   events: ReadonlyArray<PlainEvent>,
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
   asks: ReadonlyArray<Ask> = [],
-  // The day it carries on from, already said above it, as a thread does from its message.
   from?: number,
 ): Thread => {
   const items: Array<Item> = [];
@@ -268,7 +240,6 @@ export const project = (
   let working = false;
   let why: Why | null = null;
 
-  // Keyed by the message's place in the queue, so it stays put once a worker takes it in.
   const you = (queueId: number, content: Content, time: number) => {
     if (dayOf(time, timeZone) !== day) {
       day = dayOf(time, timeZone);
@@ -324,7 +295,6 @@ export const project = (
           if (part.type === "text" && part.text.trim() !== "") {
             items.push({ kind: "said", key: `said-${event.id}-${index}`, text: part.text });
           }
-          // Its thread's line, under the message, says it.
           if (part.type === "toolCall" && part.name !== "reply_in_thread") {
             tools.set(part.id, items.length);
             items.push({
@@ -381,7 +351,6 @@ export const project = (
     }
   }
 
-  // One card for all the calls that need the same thing, after the last of them.
   const first = asks.find(({ toolCallId }) => tools.has(toolCallId));
   const asking = asks.filter(
     ({ toolCallId, capability, switching }) =>
@@ -409,31 +378,24 @@ export const project = (
     you(message.id, message.content, message.createdAt);
   }
 
-  // A running tool already says that Lumkin is working, and an ask that it waits on the owner.
   const last = items.at(-1);
   if (
     working &&
     last?.kind !== "ask" &&
     !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
   ) {
-    // Keyed by its place, so each wait is a line of its own.
     items.push({ kind: "pending", key: `pending-${items.length}` });
   }
 
   return { items, working };
 };
 
-/** An ask the owner answered by connecting from this page, and the first call it was for. */
 export interface Connected {
   readonly key: string;
   readonly toolCallId: string;
   readonly capability: Ask["capability"];
 }
 
-/**
- * The items, with the ask that was connected from this page said to be connected, ahead of the
- * first call it was for, where it stays once the thread no longer asks.
- */
 export const withConnected = (
   items: ReadonlyArray<Item>,
   connected: Connected | null,
@@ -450,16 +412,11 @@ export const withConnected = (
     : [...without.slice(0, at), { kind: "connected", key, capability }, ...without.slice(at)];
 };
 
-/** A message and what came of it: from the message, or the day line before it, to the next. */
 export interface Exchange {
   readonly key: string;
   readonly items: ReadonlyArray<Item>;
 }
 
-/**
- * The items, in exchanges. Messages sent one after another share one. An exchange is keyed by its
- * first message, so it stays the same as it grows, and when a day line comes in ahead of it.
- */
 export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> => {
   const all: Array<Exchange> = [];
   let current: Array<Item> = [];
@@ -482,21 +439,14 @@ export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> =
   return all;
 };
 
-/** A message sent from this page. It has its place in the queue once the server has it. */
 export interface Sent {
   readonly key: string;
   readonly text: string;
   readonly files: ReadonlyArray<Attachment>;
   readonly queueId: number | null;
-  // When the server received it.
   readonly time: number | null;
 }
 
-/**
- * The items, with each message sent from this page shown at once and under its own key, which it
- * keeps once the thread has it, so it doesn't move or arrive twice. Before its place in the queue
- * is known, the thread's copy is the message with the same text that no other has claimed.
- */
 export const withSent = (
   items: ReadonlyArray<Item>,
   sent: ReadonlyArray<Sent>,
@@ -519,8 +469,6 @@ export const withSent = (
     return { ...item, key: mine.key };
   };
   const shown = items.map(claim);
-  // Under a day line when it starts a new day, as the thread will have it. Until the server says
-  // when it got the message, that's taken to be now.
   let day = shown.findLast((item) => item.kind === "day")?.day ?? from;
   const waiting = [...unclaimed].flatMap((each): Array<Item> => {
     const on = dayOf(each.time ?? now, timeZone);
@@ -537,7 +485,6 @@ export const withSent = (
     day = on;
     return [{ kind: "day", key: `day-${on}`, day: on }, you];
   });
-  // Ahead of Lumkin's flame, where the thread puts a message that waits.
   const working = shown.at(-1)?.kind === "pending" ? 1 : 0;
 
   return [
@@ -550,7 +497,6 @@ export const withSent = (
 const isStep = (item: Item): item is Step =>
   item.kind === "thought" || item.kind === "tool" || item.kind === "said";
 
-// What came after a message: its steps folded into one line, and what's left after it.
 const fold = (stretch: ReadonlyArray<Item>, running: boolean): ReadonlyArray<Item> => {
   const last = stretch.findLastIndex((item) => isStep(item) && item.kind !== "said");
   if (last === -1) {
@@ -573,11 +519,6 @@ const fold = (stretch: ReadonlyArray<Item>, running: boolean): ReadonlyArray<Ite
   ];
 };
 
-/**
- * The items, with what Lumkin did for each message folded into one line: its thoughts, tool calls
- * and what it said between them. Only the answer after the last of them stays out, with anything
- * that needs the owner and how the turn ended.
- */
 export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyArray<Item> => {
   const all: Array<Item> = [];
   let stretch: Array<Item> = [];
@@ -594,10 +535,6 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
   return [...all, ...fold(stretch, working)];
 };
 
-/**
- * The step a running turn shows: of the calls not done yet, one running, else one waiting on the
- * owner, else the next to start. Without any, it's thinking.
- */
 export const runningStep = (steps: ReadonlyArray<Step>) => {
   const calls = steps.filter((step) => step.kind === "tool");
 
@@ -611,10 +548,6 @@ export const runningStep = (steps: ReadonlyArray<Step>) => {
 
 const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
-/**
- * What a finished turn did, in a line: each kind of call counted, in the order it first came, the
- * first three of them.
- */
 export const summaryOf = (steps: ReadonlyArray<Step>) => {
   const tallies = new Map<string, { readonly tally: Tally; count: number }>();
 
@@ -649,7 +582,6 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
   return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
 };
 
-// The key of a reply's last words, which a thread on it goes under.
 const lastWordsOf = (event: PlainEvent) => {
   if (event.type !== "model-responded") {
     return undefined;
@@ -660,7 +592,6 @@ const lastWordsOf = (event: PlainEvent) => {
   return last === -1 ? undefined : `said-${event.id}-${last}`;
 };
 
-/** Lumkin's replies by the key of their last words, each with its message in the log. */
 export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string, number> =>
   new Map(
     events.flatMap((event): Array<[string, number]> => {
@@ -669,14 +600,9 @@ export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string
     }),
   );
 
-/** One of Lumkin's answers, which can be news to the owner: the response that ends its turn. */
 export const isAnswer = (event: PlainEvent) =>
   event.type === "model-responded" && event.data.stopReason === "stop";
 
-/**
- * Where a "New" rule goes: the key of the first item of Lumkin's from after the event with the id
- * `after`. Nothing, with none.
- */
 export const firstNew = (
   items: ReadonlyArray<Item>,
   events: ReadonlyArray<PlainEvent>,
@@ -708,10 +634,6 @@ export const firstNew = (
   return items.find((item) => (eventOf(item.key) ?? 0) > after)?.key ?? null;
 };
 
-/**
- * Each thread by the key of the line it goes under. Your message is under the key it was sent from
- * this page with, if it was. A reply of Lumkin's is under the last of its words.
- */
 export const threadLines = (
   events: ReadonlyArray<PlainEvent>,
   threads: ReadonlyArray<ThreadOn>,
@@ -732,7 +654,6 @@ export const threadLines = (
   );
 };
 
-/** The message a thread is on, as main shows it: your words and files, or Lumkin's words. */
 export const parentOf = (
   events: ReadonlyArray<PlainEvent>,
   parentEventId: number,

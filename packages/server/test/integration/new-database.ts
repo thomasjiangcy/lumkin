@@ -19,17 +19,12 @@ import { Database } from "#database/database.ts";
 
 const anotherThread = Layer.effectDiscard(startThread());
 
-/**
- * `layer`, keeping its data in a new temporary folder. Its database starts with two empty
- * threads: the main one, 1, and another, 2. Its settings are given to what is built on it too.
- */
 export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.SqlClient, E, R>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return Layer.provideMerge(anotherThread, layer).pipe(
-      // Ahead of the environment, which still gives the rest, such as `PATH` for commands.
       Layer.provideMerge(
         ConfigProvider.layerAdd(
           ConfigProvider.fromUnknown({
@@ -44,15 +39,6 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 
 export const NewDatabase = inNewDataDirectory(Database);
 
-/**
- * The database, with what the server keeps in it besides: the connections, and the model and web
- * search they connect, as Lumkin has them. Nothing here connects one, so neither is ever asked.
- * Claude Code comes too, unasked.
- */
-/**
- * Web search as Lumkin has it, asking Parallel's API at `parallelUrl`, or Parallel itself. Nothing
- * is connected until a test connects it.
- */
 export const searchAt = (parallelUrl?: string) =>
   ConnectedSearch.layerAt(parallelUrl).pipe(Layer.provideMerge(Parallel.layer));
 

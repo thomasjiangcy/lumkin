@@ -6,7 +6,6 @@ export class FileError extends Data.TaggedError("FileError")<{
   readonly message: string;
 }> {}
 
-/** The command could not be run. A command that runs and fails is a result instead. */
 export class ExecError extends Data.TaggedError("ExecError")<{
   readonly message: string;
 }> {}
@@ -16,42 +15,24 @@ export type ExecOptions = {
   readonly cwd?: string;
 };
 
-/** Output as the command writes it, then exactly one `exit`. */
 export type ExecOutput =
   | { readonly type: "stdout"; readonly bytes: Uint8Array }
   | { readonly type: "stderr"; readonly bytes: Uint8Array }
   | {
       readonly type: "exit";
-      /** Missing when the command was killed or the environment didn't report one. */
       readonly exitCode: number | undefined;
       readonly timedOut: boolean;
     };
 
-/**
- * Where tools act: a file system and a shell. One of your machines, a sandbox, or a local folder.
- * Relative paths resolve against `cwd`, but nothing stops a path or command from going outside it.
- *
- * Everything streams, so nothing has to fit in memory. Tools mostly use the helpers below, which
- * collect up to a limit.
- */
 export class Environment extends Context.Service<
   Environment,
   {
-    /** Absolute. */
     readonly cwd: string;
     readonly readFile: (path: string) => Stream.Stream<Uint8Array, FileError>;
-    /**
-     * Replaces the file only once all of `contents` has arrived, so a failure leaves it as it was.
-     * Creates missing parent directories.
-     */
     readonly writeFile: <E>(
       path: string,
       contents: Stream.Stream<Uint8Array, E>,
     ) => Effect.Effect<void, FileError | E>;
-    /**
-     * Runs through the environment's shell. Every environment stops the command at `timeout`.
-     * Ending the stream early stops the reading, and stops the command too where the environment can.
-     */
     readonly exec: (command: string, options: ExecOptions) => Stream.Stream<ExecOutput, ExecError>;
   }
 >()("lumkin/Environment") {}
@@ -68,7 +49,6 @@ const concat = (chunks: ReadonlyArray<Uint8Array>) => {
   return bytes;
 };
 
-/** The whole file, unless it is larger than `maxBytes`. */
 export const readAll = Effect.fn("environment.readAll")(function* (
   path: string,
   options: { readonly maxBytes: number },
@@ -104,7 +84,6 @@ export const writeAll = Effect.fn("environment.writeAll")(function* (
   yield* env.writeFile(path, Stream.make(contents));
 });
 
-/** Keeps the last `limit` bytes of what it is given. */
 const tail = (limit: number) => {
   const chunks: Array<Uint8Array> = [];
   let size = 0;
@@ -133,7 +112,6 @@ const tail = (limit: number) => {
 };
 
 export type RunOptions = ExecOptions & {
-  /** Per stream, keeping the end. Default 1 MB. */
   readonly maxOutputBytes?: number;
 };
 
@@ -145,7 +123,6 @@ export type RunResult = {
   readonly timedOut: boolean;
 };
 
-/** Runs a command to its end, keeping the end of its output. */
 export const run = Effect.fn("environment.run")(function* (command: string, options: RunOptions) {
   const env = yield* Environment;
   const limit = options.maxOutputBytes ?? 1_000_000;

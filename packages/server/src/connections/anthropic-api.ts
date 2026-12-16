@@ -7,10 +7,8 @@ import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 const secretName = "anthropic";
 
-/** Anthropic itself. Requests add `/v1/messages` to it. */
 const anthropicUrl = "https://api.anthropic.com";
 
-/** What's kept, as one secret, key and all. */
 const Kept = Schema.fromJsonString(
   Schema.Struct({
     url: Schema.String,
@@ -20,7 +18,6 @@ const Kept = Schema.fromJsonString(
   }),
 );
 
-/** Where to send requests, with what. */
 export interface Connection {
   readonly url: string;
   readonly key: Redacted.Redacted<string>;
@@ -33,7 +30,6 @@ export const make = Effect.gen(function* () {
 
   const connect = (connection: typeof AnthropicConnection.Type) =>
     Schema.encodeEffect(Kept)({
-      // Paths are added after it, so a trailing slash would double up.
       url: (connection.url ?? anthropicUrl).replace(/\/+$/, ""),
       key: Redacted.value(connection.key),
       model: connection.model ?? defaultAnthropicModel,
@@ -59,18 +55,15 @@ export const make = Effect.gen(function* () {
           ),
       }),
     ),
-    // Only Lumkin writes it, so it can only be unreadable through a bug.
     Effect.catchTag("SchemaError", Effect.die),
   );
 
   return AnthropicApi.of({ connect, connection, forget: secrets.remove(secretName) });
 });
 
-/** Anthropic's API, connected with a key. */
 export class AnthropicApi extends Context.Service<
   AnthropicApi,
   {
-    /** Replaces what was connected before. */
     readonly connect: (
       connection: typeof AnthropicConnection.Type,
     ) => Effect.Effect<void, SecretError>;
@@ -80,6 +73,5 @@ export class AnthropicApi extends Context.Service<
 >()("lumkin/connections/AnthropicApi") {
   static readonly layerNoDeps = Layer.effect(AnthropicApi, make);
 
-  /** Kept with the other secrets. */
   static readonly layer = AnthropicApi.layerNoDeps.pipe(Layer.provide(LocalSecrets.layer));
 }

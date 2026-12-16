@@ -1,6 +1,4 @@
-/* Connecting Google: making Lumkin a client the first time, then signing in each account. */
 @scope (.google-ask) {
-  /* The return address, to copy into the client in Google Cloud. */
   .address {
     display: flex;
     align-items: center;
@@ -27,7 +25,6 @@
     }
   }
 
-  /* Opens Google's page in a new tab, carrying Google's "G" so it's known at a glance. */
   .google-sign-in {
     display: inline-flex;
     align-items: center;

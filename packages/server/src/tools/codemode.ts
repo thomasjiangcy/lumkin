@@ -9,10 +9,8 @@ import { CallFailed, runScript, type ScriptFunction } from "#codemode/run.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-// A server that's down is asked again on every step, so it mustn't hold each one up for long.
 const listingLasts = Duration.seconds(10);
 
-// A server signed in to with several accounts is one service, whose functions take the account.
 type Service = {
   readonly namespace: string;
   readonly servers: ReadonlyArray<Server>;
@@ -49,7 +47,6 @@ const firstLine = (description: string | undefined) => {
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
-/** What the model is told is connected, for the instructions. Empty when nothing is. */
 export const servicesIndex = Effect.map(services, (found) =>
   found.length === 0
     ? ""
@@ -75,7 +72,6 @@ export const servicesIndex = Effect.map(services, (found) =>
       ].join("\n\n"),
 );
 
-// Without an output schema, a call gives back the text the tool returned.
 const withAccount = (
   { properties, required, ...schema }: McpTool["inputSchema"],
   accounts: ReadonlyArray<string>,
@@ -152,7 +148,6 @@ const returned = (result: CallToolResult) => {
   return Effect.succeed(result.structuredContent ?? said);
 };
 
-// The server for the account asked for, or why there isn't one.
 const serverFor = ({ servers, accounts }: Service, account: unknown): Server | string => {
   const found =
     accounts.length === 0 || (account === undefined && servers.length === 1)

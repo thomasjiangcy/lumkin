@@ -15,8 +15,6 @@ import { hasOwner } from "#login/setup.ts";
 const app = "http://localhost:4000";
 const lifetime = 120_000;
 
-// Like the setup link, keep the one-use secret in the fragment and out of HTTP logs.
-// Cookies belong to a host, so the usual localhost session also works on Lumkin's port.
 const page = `<!doctype html><meta charset="utf-8"><title>Local Lumkin</title>
 <p>Signing in to local Lumkin…</p>
 <script type="module">
@@ -29,7 +27,6 @@ const page = `<!doctype html><meta charset="utf-8"><title>Local Lumkin</title>
   else document.querySelector("p").textContent = "Run pnpm dev:login for a fresh link.";
 </script>`;
 
-// Only this short-lived process knows the secret. No extra route or auth mode on the app.
 export async function loginLink(filename: string) {
   const db = SqliteClient.layer({ filename });
   if (!(await Effect.runPromise(hasOwner().pipe(Effect.provide(db))))) {

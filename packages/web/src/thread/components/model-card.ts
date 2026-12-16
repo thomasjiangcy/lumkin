@@ -53,14 +53,12 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   Left: {},
 });
 
-/** The model is connected, and later the card has gone, once the page has said so. */
 export const ModelCardEvents = UiSchema.TaggedEnum({ Connected: {}, Left: {} });
 
 type H = Html.H<typeof ModelCardMessage.Type>;
 
 const ease = "cubic-bezier(0.22, 0.9, 0.3, 1)";
 
-/** A sign-in under way: the link once the server has made it, and what's pasted back. */
 const Steps = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   answer: Schema.String,
@@ -68,7 +66,6 @@ const Steps = Schema.Struct({
   failed: Schema.Boolean,
 });
 
-/** An API key being given, in place of a plan. */
 const Keying = Schema.Struct({
   key: Schema.String,
   connecting: Schema.Boolean,
@@ -78,7 +75,6 @@ const Keying = Schema.Struct({
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
 
-/** Goes on without a model, for the calls that asked for one. One answered already counts. */
 export class DeclineModelAsks extends Command.Service<DeclineModelAsks>()(
   "thread/DeclineModelAsks",
   {
@@ -101,7 +97,6 @@ export class DeclineModelAsks extends Command.Service<DeclineModelAsks>()(
   );
 }
 
-/** Asks the server where the owner signs in to ChatGPT. Each link works once. */
 export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSignIn", {
   success: ModelCardMessage,
 }) {
@@ -120,7 +115,6 @@ export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSig
   );
 }
 
-/** Finishes signing in to ChatGPT, with the address the owner's browser ended up on. */
 export class FinishSignIn extends Command.Service<FinishSignIn>()("thread/FinishSignIn", {
   args: { address: Schema.String },
   success: ModelCardMessage,
@@ -140,7 +134,6 @@ export class FinishSignIn extends Command.Service<FinishSignIn>()("thread/Finish
   );
 }
 
-/** Connects the model with a provider's API key. Nothing checks it: the first call shows if it works. */
 export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey", {
   args: { provider: Provider, key: Schema.String },
   success: ModelCardMessage,
@@ -167,7 +160,6 @@ export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey
   );
 }
 
-/** What the page hears of the Claude Code on Lumkin's machine, or of its download. */
 const heardOf = (status: typeof ClaudeStatus.Type) => {
   switch (status._tag) {
     case "Ready":
@@ -185,10 +177,6 @@ const heardOf = (status: typeof ClaudeStatus.Type) => {
   }
 };
 
-/**
- * Asks whether the Claude Code on Lumkin's machine is signed in to a plan. A release downloads it
- * the first time, and answers how that's going.
- */
 export class CheckClaude extends Command.Service<CheckClaude>()("thread/CheckClaude", {
   success: ModelCardMessage,
 }) {
@@ -207,7 +195,6 @@ export class CheckClaude extends Command.Service<CheckClaude>()("thread/CheckCla
   );
 }
 
-/** Downloads Claude Code again, after its download failed. */
 export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
   "thread/RetryClaudeDownload",
   { success: ModelCardMessage },
@@ -227,12 +214,10 @@ export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
   );
 }
 
-/** Waits before asking again how Claude Code's download is going. */
 export const WaitForClaudeDownload = Command.make("WaitForClaudeDownload", {}, () =>
   Effect.as(Effect.sleep(2000), ModelCardMessage.WaitedForClaudeDownload()),
 );
 
-/** Makes the owner's Claude plan the model, through the Claude Code signed in on Lumkin's machine. */
 export class UseClaude extends Command.Service<UseClaude>()("thread/UseClaude", {
   success: ModelCardMessage,
 }) {
@@ -251,10 +236,6 @@ export class UseClaude extends Command.Service<UseClaude>()("thread/UseClaude", 
   );
 }
 
-/**
- * Takes the model card away once it has said it's connected. It's drawn where it was, out of the
- * way, as it fades, while the greeting above it slides down into its place.
- */
 export const CardLeaves = Mount.make(
   "CardLeaves",
   { args: { going: Schema.Boolean } },
@@ -262,7 +243,6 @@ export const CardLeaves = Mount.make(
     Effect.gen(function* () {
       const column = card.parentElement;
       const hello = column?.querySelector<HTMLElement>(":scope > .hello") ?? null;
-      // Read before anything changes, which is while it isn't going yet.
       let at = card.getBoundingClientRect();
       let before = hello?.getBoundingClientRect().top ?? 0;
 
@@ -278,7 +258,6 @@ export const CardLeaves = Mount.make(
       );
 
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // It travels further than anything else on the page, so it eases in as well as out.
       const settle = "cubic-bezier(0.45, 0, 0.2, 1)";
       const moves = still ? 1 : 620;
       let by = 0;
@@ -296,7 +275,6 @@ export const CardLeaves = Mount.make(
           width: `${at.width}px`,
           boxSizing: "border-box",
           margin: "0",
-          // Its way in holds its opacity and transform, so it ends for these to move.
           animation: "none",
         });
         by = before - hello.getBoundingClientRect().top;
@@ -323,10 +301,6 @@ export const CardLeaves = Mount.make(
     }),
 );
 
-/**
- * How signing in to ChatGPT goes. Lumkin may run on another machine, where OpenAI's sign-in can't
- * hand back to it by itself, so the owner brings back the address it ends on.
- */
 const signInWords = {
   open: "Sign in to ChatGPT",
   answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
@@ -344,11 +318,6 @@ const onClaude: ClaudeAskMessages<typeof ModelCardMessage.Type> = {
   useKey: ModelCardMessage.RequestedKey(),
 };
 
-/**
- * Asks for a model to think with. Nothing else can happen without one, so it can't be put off. The
- * owner picks a provider first, then how to connect it: OpenAI's ChatGPT plan, or an API key.
- * Once signing in, the plan stays shown, with the steps under it.
- */
 const ModelAsk = (
   h: H,
   provider: Provider | null,
@@ -357,12 +326,10 @@ const ModelAsk = (
   claude: Claude | null,
   flag: string | null,
   done: boolean,
-  // When a call asked for it: whether Not now is going through.
   declining: boolean | null,
 ) => {
   const title = "model-ask-title";
 
-  // Each step is keyed, so a new one fades in. The card keeps its key, so it doesn't rise again.
   if (provider === null) {
     return h.form
       .key("model-ask")
@@ -431,7 +398,6 @@ const ModelAsk = (
             h,
             title,
             "Sign in with a plan you already have",
-            // Signing in has its own way back, under it.
             steps === null && ModelCardMessage.RequestedProviders(),
           ),
           AskFlag(h, flag),
@@ -453,7 +419,6 @@ const ModelAsk = (
     );
 };
 
-/** A provider, pressed whole: its mark, its name and the ways it connects. */
 const ProviderChoice = (h: H, provider: Provider, ways: string) =>
   h.button
     .class("provider")
@@ -461,16 +426,16 @@ const ProviderChoice = (h: H, provider: Provider, ways: string) =>
     .on("click", ModelCardMessage.PickedProvider({ provider }))
     .children(
       Logo(h, provider),
-      h.span.class("provider-text").children(
-        h.span.class("provider-name").children(providerNames[provider]),
-        // Read as two words, not one. In the flex row, it takes no room.
-        " ",
-        h.span.class("provider-ways").children(ways),
-      ),
+      h.span
+        .class("provider-text")
+        .children(
+          h.span.class("provider-name").children(providerNames[provider]),
+          " ",
+          h.span.class("provider-ways").children(ways),
+        ),
       Arrow(h, "M6 3.5 10.5 8 6 12.5"),
     );
 
-/** What's typed goes to the server, never to the model. */
 const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
   const name = providerNames[provider];
   const placeholder = `Paste your ${name} API key`;
@@ -523,7 +488,6 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
     );
 };
 
-/** The plan's page opens in a new tab, and what it ends on comes back here. */
 const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
   const words = signInWords;
   const ready = signingIn.url !== null && !signingIn.finishing;
@@ -578,34 +542,21 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
   ];
 };
 
-/**
- * Asks for a model to think with, until one is connected. It says when it is, and the page says
- * when it's welcomed: the card says Connected, then goes.
- */
 export const ModelCardNoDeps = Html.component({
   name: "ModelCard",
   props: Schema.Struct({
-    // Where it opens: the providers, or Claude's plan when its sign-in has lapsed.
     start: Schema.Literals(["providers", "claude"]),
-    // How far the page is in welcoming the owner, once the model is connected.
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
-    // The calls that asked for a model, in the thread they're in, when it's an ask.
     asking: Schema.optionalKey(
       Schema.Struct({ thread: ThreadId, toolCallIds: Schema.Array(Schema.String) }),
     ),
   }),
   model: Schema.Struct({
-    // The provider picked, once the owner has picked one.
     provider: Schema.NullOr(Provider),
-    // Signing in to ChatGPT, if under way.
     signingIn: Schema.NullOr(Steps),
-    // Claude Code on the server, once Anthropic is picked.
     claude: Schema.NullOr(ClaudeState),
-    // Giving an API key, if under way.
     keying: Schema.NullOr(Keying),
-    // What went wrong with the last thing tried, said in the card.
     flag: Schema.NullOr(Schema.String),
-    // Once connected: an ask says so until the thread hears.
     connected: Schema.Boolean,
     declining: Schema.Boolean,
   }),
@@ -667,9 +618,7 @@ export const ModelCardNoDeps = Html.component({
             FinishSignIn.make({ address: signingIn.answer }),
           );
     },
-    // The card stays, to say so, until the page has welcomed the owner.
     SignedIn: ($) => $.evolve({ connected: true }).emit(ModelCardEvents.Connected()),
-    // Each link works once, so a new one is needed.
     FailedSignIn: ($) =>
       $.evolve({
         signingIn: (signingIn) =>
@@ -694,14 +643,12 @@ export const ModelCardNoDeps = Html.component({
       $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
     RequestedCancelKey: ($) => $.evolve({ keying: null }),
     RequestedCheckClaude: ($) => $.evolve({ claude: checking }).run(CheckClaude.make()),
-    // Not if the owner went back meanwhile.
     CheckedClaude: ($, { signedIn, plan }) =>
       $.evolve({
         claude: (claude) => claude && { state: signedIn ? "signed-in" : "signed-out", plan },
       }),
     FailedCheckClaude: ($) =>
       $.evolve({ claude: (claude) => claude && { state: "unavailable", plan: null } }),
-    // Asked again in a moment, while the owner is still on the step.
     DownloadingClaude: ($, { received, total }) =>
       $.model.claude === null
         ? $.model
@@ -720,7 +667,6 @@ export const ModelCardNoDeps = Html.component({
       $.evolve({ claude: { state: "downloading", plan: null } }).run(RetryClaudeDownload.make()),
     RequestedClaudeSignIn: ($) =>
       $.evolve({ claude: (claude) => claude && { ...claude, state: "signing-in" } }),
-    // Over, however it ended: Claude Code says whether it's signed in now.
     ClosedClaudeSignIn: ($, { code }) =>
       code === 4000
         ? $.evolve({ claude: (claude) => claude && { ...claude, state: "no-sign-in" } })
@@ -744,7 +690,6 @@ export const ModelCardNoDeps = Html.component({
         ? $.model
         : $.evolve({ declining: true, flag: null }).run(DeclineModelAsks.make(asking));
     },
-    // The thread stops asking once it hears, and the card goes.
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineAsks: ($) =>
       $.evolve({

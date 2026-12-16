@@ -24,7 +24,6 @@ it.live("exits with 1, saying why, without a usable LUMKIN_URL", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
-    // Each start costs a few hundred milliseconds, so they run at once.
     const [missing, insecure] = yield* Effect.all(
       [
         run(["init"], { LUMKIN_DATA_DIR: directory }),

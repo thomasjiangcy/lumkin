@@ -102,7 +102,6 @@ it.live("matches schema.sql", ({ expect }) =>
 
 it("has one statement in each migration string", () => {
   const database = new DatabaseSync(":memory:");
-  // The migrator's own table, which a migration may read, with one applied.
   database.exec("create table migrations (applied_at integer not null) strict");
   database.exec("insert into migrations (applied_at) values (0)");
   const statements = migrations.flatMap((migration) => migration.statements);

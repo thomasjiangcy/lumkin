@@ -27,7 +27,6 @@ const TestServer = FromLumkinPages.pipe(
           toWorkers,
         ),
       ),
-      // The server reads the time from it too.
       Layer.provideMerge(TestClock.layer()),
     ),
   ),
@@ -56,7 +55,6 @@ it.live("gives passkey options only for the newest link, until it expires", () =
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
 
-    // The same answer for each, so that it says nothing about which links there are.
     const refused = [replaced, "unknown"].map((token) =>
       Effect.map(optionsFor(token), (r) => r.status),
     );
@@ -84,7 +82,6 @@ it.live("shows the setup page until there's an owner, then goes to the thread", 
       created_at: 0,
     })}`;
 
-    // As it answers, rather than where a browser would go next.
     const after = yield* HttpClient.get("/setup").pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     );

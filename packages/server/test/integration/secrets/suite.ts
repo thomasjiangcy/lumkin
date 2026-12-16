@@ -10,7 +10,6 @@ const valueOf = (name: string) =>
     return Option.map(yield* store.get(name), Redacted.value);
   });
 
-/** What every secret store must do. Each test gets a new store from `make`. */
 export const secretStoreSuite = (name: string, make: Layer.Layer<SecretStore, unknown>) =>
   describe(name, () => {
     it.live("gives back what was set, and nothing for a name never set", () =>

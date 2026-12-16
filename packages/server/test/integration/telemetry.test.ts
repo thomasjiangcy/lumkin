@@ -44,7 +44,6 @@ const Items = Schema.fromJsonString(
   }),
 );
 
-// A Sentry envelope is a header line, then a header line and a payload line for each item.
 const itemsOfType = (type: string, envelopes: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const found = [];
@@ -72,7 +71,6 @@ const collect = Effect.gen(function* () {
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const bytes = new Uint8Array(yield* request.arrayBuffer);
-      // Sentry compresses larger envelopes.
       const body = new TextDecoder().decode(
         request.headers["content-encoding"] === "gzip" ? gunzipSync(bytes) : bytes,
       );
@@ -104,7 +102,6 @@ const sendingTo = (endpoint: string) => configured({ SENTRY_SPOTLIGHT: `${endpoi
 
 const Collector = NodeHttpServer.layerServer(createServer, { port: 0, host: "127.0.0.1" });
 
-// Sentry has one client for the whole process, so these tests cannot overlap.
 describe("telemetry", { concurrent: false }, () => {
   it.live("sends one trace for a request before shutdown finishes", () =>
     Effect.gen(function* () {
@@ -161,18 +158,15 @@ describe("telemetry", { concurrent: false }, () => {
             clientExtensionResults: {},
           };
 
-          // Each way a request can go: accepted, refused, not verified and not understood.
           yield* post("/setup/options", { token });
           yield* post("/setup/options", { token: `${token}x` });
           yield* post("/setup", { token, response });
           yield* post("/setup", { token, response: { ...response, response: {} } });
-          // Signed in, then signed out, and refused after.
           yield* post(
             "/threads/main/messages",
             { content: [{ type: "text", text: "Hi." }] },
             cookie,
           );
-          // An address pasted back from signing in to ChatGPT holds a code to sign in with.
           yield* post(
             "/connections/chatgpt/finish",
             { address: `http://127.0.0.1:1455/auth/callback?code=${code}&state=a` },

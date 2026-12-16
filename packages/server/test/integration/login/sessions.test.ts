@@ -22,7 +22,6 @@ const TestServer = Server.pipe(
       toWorkers,
     ),
   ),
-  // The server reads the time from it too.
   Layer.provideMerge(TestClock.layer()),
 );
 

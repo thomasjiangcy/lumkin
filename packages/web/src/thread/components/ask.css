@@ -1,7 +1,3 @@
-/*
- * A card asking the owner for something Lumkin waits on, on the same raised paper as the message
- * box. What's typed in it goes to the server, never to the model. Where it sits is up to the page.
- */
 @scope (.ask) {
   :scope {
     display: flex;
@@ -19,7 +15,6 @@
     text-wrap: balance;
   }
 
-  /* What a provider costs, under the title of an ask for one. */
   .ask-facts {
     margin: 0;
     color: var(--ink-2);
@@ -40,7 +35,6 @@
     text-wrap: pretty;
   }
 
-  /* Set into the paper, where the card's raised controls sit on it. */
   .ask-key {
     box-sizing: border-box;
     width: 100%;
@@ -128,7 +122,6 @@
     margin-top: 0.25rem;
   }
 
-  /* A link that looks like the card's buttons, opening another site in a new tab. */
   .ask-open {
     display: inline-flex;
     align-items: center;

@@ -19,7 +19,6 @@ import {
 } from "./thread.ts";
 
 type PlainEvent = typeof PlainEventSchema.Type;
-// An event before the server logs it.
 type Unlogged = PlainEvent extends infer E
   ? E extends PlainEvent
     ? Omit<E, "id" | "threadId" | "createdAt">
@@ -28,7 +27,6 @@ type Unlogged = PlainEvent extends infer E
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
-// 8:00 on 1 December 2026 in Tokyo, the page's time zone in these tests.
 const zone = "Asia/Tokyo";
 const hour = 3_600_000;
 const midnight = Date.UTC(2026, 10, 30, 15);
@@ -236,7 +234,6 @@ describe("project", () => {
         },
       }),
       finished("failed"),
-      // Failed with no call to blame, as when a step keeps crashing.
       input(2, "Again"),
       finished("failed"),
     ];
