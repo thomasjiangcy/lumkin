@@ -75,7 +75,7 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
   }).pipe(Effect.provide(TestServer)),
 );
 
-it.live("adds a message to a thread, and shows it once taken", () =>
+it.live("adds a message to a thread, from the owner, and shows it once taken", () =>
   Effect.gen(function* () {
     const sent = yield* post("/threads/1/messages", message("Hello."));
 
@@ -95,6 +95,7 @@ it.live("adds a message to a thread, and shows it once taken", () =>
             type: "input",
             data: {
               queueId: 1,
+              authorId: 1,
               receivedAt: expect.any(Number),
               content: message("Hello.").content,
             },
@@ -122,7 +123,7 @@ it.live("gives a reader only the events after the last it has, and all that's wa
 
     expect((yield* read("main")).body).toMatchObject({ events: [{ id: 1 }, { id: 2 }], waiting });
     expect((yield* read("main", "?after=1")).body).toMatchObject({
-      events: [{ id: 2, data: { content: message("Two.").content } }],
+      events: [{ id: 2, data: { authorId: 1, content: message("Two.").content } }],
       waiting,
     });
     expect((yield* read("main", "?after=2")).body).toEqual({

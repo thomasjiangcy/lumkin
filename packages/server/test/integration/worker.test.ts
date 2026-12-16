@@ -42,7 +42,7 @@ const reply = Effect.fnUntraced(function* (claim: Claim) {
 
 it.live("takes the input, runs a step and finishes the turn", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* runIteration(yield* claim, reply);
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
@@ -51,11 +51,11 @@ it.live("takes the input, runs a step and finishes the turn", () =>
 
 it.live("adds an input that arrives during a step to the same turn", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     const claimed = yield* claim;
 
     yield* runIteration(claimed, (claim) =>
-      Effect.andThen(addInput({ threadId: 1, data: { content: [] } }), reply(claim)),
+      Effect.andThen(addInput({ threadId: 1, data: { authorId: 1, content: [] } }), reply(claim)),
     );
     expect(yield* types).toEqual(["input", "model-responded"]);
 
@@ -72,7 +72,7 @@ it.live("adds an input that arrives during a step to the same turn", () =>
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     const claimed = yield* claim;
 
     yield* runIteration(claimed, () => Effect.succeed("continue"));
@@ -101,10 +101,10 @@ it.live("works on several threads at a time", () =>
       return yield* reply(claim);
     });
 
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(Effect.all([work(step), work(step)], { concurrency: "unbounded" }));
     yield* Deferred.await(started);
-    yield* addInput({ threadId: 2, data: { content: [] } });
+    yield* addInput({ threadId: 2, data: { authorId: 1, content: [] } });
     yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
@@ -129,7 +129,7 @@ it.live("starts at once when woken, without waiting for its next look", () =>
     yield* Deferred.await(waiting);
 
     // The clock never moves, so only the wake-up can start the step.
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* wake;
 
     yield* Deferred.await(replied);
@@ -168,7 +168,7 @@ it.live("looks when woken, when a claim runs out, or after a minute; traces look
     yield* TestClock.adjust(Duration.seconds(1));
     yield* Queue.take(waiting);
     // Another worker takes the thread, and then stops renewing its claim.
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* claim;
     yield* wake;
     yield* Queue.take(waiting);
@@ -201,7 +201,7 @@ it.live("looks when woken, when a claim runs out, or after a minute; traces look
 it.live("releases the claim when it is stopped", () =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     const worker = yield* Effect.forkChild(
       work(() => Effect.andThen(Deferred.succeed(started, undefined), Effect.never)),
     );
@@ -217,7 +217,7 @@ it.live("keeps its claim during a long step", () =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
     const finish = yield* Deferred.make<void>();
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(
       work((claim) =>
         Deferred.succeed(started, undefined).pipe(
@@ -249,7 +249,7 @@ it.live("stops a step whose claim is lost", () =>
     const sql = yield* SqlClient.SqlClient;
     const started = yield* Deferred.make<void>();
     const stopped = yield* Deferred.make<void>();
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(
       work(() =>
         Deferred.succeed(started, undefined).pipe(
@@ -298,7 +298,7 @@ it.live("tries a step that fails again 2 seconds later, also when the failure is
           ? yield* Effect.die(new Error("A bug."))
           : yield* reply(claim);
       });
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(work(step));
     yield* tried(attempts, 0, 1);
 
@@ -320,7 +320,7 @@ it.live("tries a step that fails again 2 seconds later, also when the failure is
 it.live("ends the turn as failed when a step fails four times in a row", () =>
   Effect.gen(function* () {
     const attempts = yield* Queue.unbounded<void>();
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(
       work(() => Effect.andThen(Queue.offer(attempts, undefined), Effect.fail("failed"))),
     );
@@ -351,7 +351,7 @@ it.live("doesn't try a step again when its claim is lost", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const attempts = yield* Queue.unbounded<void>();
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     yield* Effect.forkScoped(
       work((claimed) =>
         Effect.gen(function* () {

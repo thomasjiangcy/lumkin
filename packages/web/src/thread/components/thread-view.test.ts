@@ -38,6 +38,7 @@ const asked = {
   type: "input" as const,
   data: {
     queueId: 1,
+    authorId: 1,
     receivedAt: props.now,
     content: [{ type: "text" as const, text: "What's in my notes?" }],
   },
@@ -438,6 +439,7 @@ const kyoto = {
       type: "input" as const,
       data: {
         queueId: 1,
+        authorId: 1,
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Plan Kyoto." }],
       },
@@ -619,6 +621,7 @@ const gardens = {
       type: "input" as const,
       data: {
         queueId: 3,
+        authorId: 1,
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Gardens?" }],
       },
@@ -699,6 +702,7 @@ const itami = {
       type: "input" as const,
       data: {
         queueId: 2,
+        authorId: 1,
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Fly?" }],
       },

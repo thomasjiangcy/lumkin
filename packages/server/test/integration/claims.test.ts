@@ -32,7 +32,10 @@ it.live("claims a thread with something to do", () =>
   Effect.gen(function* () {
     expect(yield* claimed).toBeUndefined();
 
-    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "waiting" }] } });
+    yield* addInput({
+      threadId: 1,
+      data: { authorId: 1, content: [{ type: "text", text: "waiting" }] },
+    });
     const waiting = Option.getOrThrow(yield* claimThread());
     expect(waiting.threadId).toBe(1);
     yield* takeInputs(waiting);
@@ -47,7 +50,7 @@ it.live("claims a thread with something to do", () =>
 
     yield* addInput({
       threadId: 1,
-      data: { content: [{ type: "text", text: "the next turn" }] },
+      data: { authorId: 1, content: [{ type: "text", text: "the next turn" }] },
     });
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
@@ -55,7 +58,10 @@ it.live("claims a thread with something to do", () =>
 
 it.live("leaves a thread waiting on the owner unclaimed, until they answer", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "search" }] } });
+    yield* addInput({
+      threadId: 1,
+      data: { authorId: 1, content: [{ type: "text", text: "search" }] },
+    });
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
     yield* openAsk(1, "call_0", "search");
@@ -70,8 +76,8 @@ it.live("leaves a thread waiting on the owner unclaimed, until they answer", () 
 
 it.live("lets only one worker claim a thread, without blocking others", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [] } });
-    yield* addInput({ threadId: 2, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: 2, data: { authorId: 1, content: [] } });
 
     const all = yield* Effect.all([claimed, claimed, claimed, claimed], {
       concurrency: "unbounded",
@@ -87,7 +93,7 @@ it.live("claims the thread that was active longest ago", () =>
     yield* startThread();
     const claims = yield* Effect.forEach([1, 2, 3], (threadId) =>
       Effect.gen(function* () {
-        yield* addInput({ threadId, data: { content: [] } });
+        yield* addInput({ threadId, data: { authorId: 1, content: [] } });
         const claim = Option.getOrThrow(yield* claimThread());
         yield* takeInputs(claim);
 
@@ -107,7 +113,7 @@ it.live("claims the thread that was active longest ago", () =>
 
 it.live("lets another worker claim a thread once the claim expires", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [] } });
+    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
     const first = Option.getOrThrow(yield* claimThread());
 
     yield* TestClock.adjust(claimLasts);
@@ -124,11 +130,17 @@ it.live("lets another worker claim a thread once the claim expires", () =>
 
 it.live("leaves a thread on a message unclaimed until main finishes the turn it's in", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { content: [{ type: "text", text: "Plan a trip." }] } });
+    yield* addInput({
+      threadId: 1,
+      data: { authorId: 1, content: [{ type: "text", text: "Plan a trip." }] },
+    });
     const main = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(main);
     const thread = yield* startThreadOn(1);
-    yield* addInput({ threadId: thread, data: { content: [{ type: "text", text: "Hotels?" }] } });
+    yield* addInput({
+      threadId: thread,
+      data: { authorId: 1, content: [{ type: "text", text: "Hotels?" }] },
+    });
 
     expect(yield* claimed).toBeUndefined();
 

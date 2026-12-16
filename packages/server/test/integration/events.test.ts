@@ -26,7 +26,7 @@ const responded = {
 
 const claim = (threadId: number) =>
   Effect.gen(function* () {
-    yield* addInput({ threadId, data: { content: [] } });
+    yield* addInput({ threadId, data: { authorId: 1, content: [] } });
 
     return Option.getOrThrow(yield* claimThread());
   });

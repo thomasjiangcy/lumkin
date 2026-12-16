@@ -32,6 +32,7 @@ const sent = (
   type: "input",
   data: {
     queueId: 1,
+    authorId: 1,
     receivedAt: 0,
     content: files.map((file) => ({ type: "file", ...file })),
   },

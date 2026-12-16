@@ -13,7 +13,7 @@ const long = "word ".repeat(200);
 
 const input = (queueId: number, said: string): NewEvent => ({
   type: "input",
-  data: { queueId, receivedAt: 0, content: [text(said)] },
+  data: { queueId, authorId: 1, receivedAt: 0, content: [text(said)] },
 });
 
 const responded = (

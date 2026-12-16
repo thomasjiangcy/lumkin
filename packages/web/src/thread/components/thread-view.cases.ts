@@ -40,7 +40,7 @@ const log = (events: ReadonlyArray<Unnumbered>): Array<PlainEvent> =>
 
 const input = (queueId: number, said: string, at: number): Unnumbered => ({
   type: "input",
-  data: { queueId, receivedAt: at, content: text(said) },
+  data: { queueId, authorId: 1, receivedAt: at, content: text(said) },
   createdAt: at,
 });
 
@@ -590,7 +590,12 @@ const withFiles = (
   at: number,
 ): Unnumbered => ({
   type: "input",
-  data: { queueId, receivedAt: at, content: [...(said === "" ? [] : text(said)), ...files] },
+  data: {
+    queueId,
+    authorId: 1,
+    receivedAt: at,
+    content: [...(said === "" ? [] : text(said)), ...files],
+  },
   createdAt: at,
 });
 

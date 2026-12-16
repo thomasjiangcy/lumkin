@@ -21,6 +21,7 @@ import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
+import { ownerId } from "#people.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
@@ -141,8 +142,10 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("send", ({ params, headers, payload }) =>
-      Effect.all([threadId(params.id), fillInFiles(payload.content)]).pipe(
-        Effect.flatMap(([id, content]) => sendMessage(id, content, headers["idempotency-key"])),
+      Effect.all([threadId(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
+        Effect.flatMap(([id, author, content]) =>
+          sendMessage(id, author, content, headers["idempotency-key"]),
+        ),
         Effect.catchTags({
           ThreadNotFound: () => Effect.fail(new HttpApiError.NotFound()),
           KeyUsedElsewhere: () => Effect.fail(new HttpApiError.UnprocessableEntity()),

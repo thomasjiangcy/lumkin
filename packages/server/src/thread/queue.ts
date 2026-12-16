@@ -5,7 +5,7 @@ import { Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, threadChanged } from "./events.ts";
 
-const QueueData = Schema.Struct({ content: Content });
+const QueueData = Schema.Struct({ authorId: Schema.Int, content: Content });
 
 const Input = Schema.Struct({
   id: Schema.Int,
@@ -65,7 +65,12 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendInTransaction(claim, {
           type: "input",
-          data: { queueId: id, receivedAt: createdAt, content: data.content },
+          data: {
+            queueId: id,
+            authorId: data.authorId,
+            receivedAt: createdAt,
+            content: data.content,
+          },
         }),
       );
 

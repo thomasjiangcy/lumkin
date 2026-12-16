@@ -30,6 +30,23 @@ CREATE TRIGGER thread_parent_never_changes before update of parent_event_id on t
       select raise(abort, 'the message a thread is on never changes');
     end;
 
+CREATE TABLE people (
+      id integer primary key autoincrement,
+      name text,
+      owner integer check (owner = 1),
+      created_at integer not null
+    ) strict;
+
+CREATE UNIQUE INDEX one_owner on people (owner);
+
+CREATE TRIGGER owner_never_changes before update of owner on people begin
+      select raise(abort, 'who the owner is never changes');
+    end;
+
+CREATE TRIGGER owner_is_kept before delete on people when old.owner = 1 begin
+      select raise(abort, 'the owner is never removed');
+    end;
+
 CREATE TABLE events (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),

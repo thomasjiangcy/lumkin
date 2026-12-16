@@ -43,7 +43,7 @@ const logged = (event: Unlogged): PlainEvent => ({
 });
 
 const input = (queueId: number, said: string, receivedAt = morning) =>
-  logged({ type: "input", data: { queueId, receivedAt, content: text(said) } });
+  logged({ type: "input", data: { queueId, authorId: 1, receivedAt, content: text(said) } });
 
 const responded = (
   content: Extract<PlainEvent, { type: "model-responded" }>["data"]["content"],
