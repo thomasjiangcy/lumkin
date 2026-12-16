@@ -67,6 +67,7 @@ export type Item =
       readonly account: string | null;
       readonly switching: NonNullable<Ask["switching"]> | null;
       readonly bot: string | null;
+      readonly paired: boolean;
     }
   | {
       readonly kind: "connected";
@@ -371,6 +372,7 @@ export const project = (
       account: first.account ?? null,
       switching: first.switching ?? null,
       bot: first.bot ?? null,
+      paired: first.paired ?? false,
     });
   }
 

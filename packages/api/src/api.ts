@@ -151,6 +151,7 @@ export const Ask = Schema.Struct({
   account: Schema.optionalKey(Schema.String),
   switching: Schema.optionalKey(ModelSwitch),
   bot: Schema.optionalKey(Schema.String),
+  paired: Schema.optionalKey(Schema.Boolean),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")

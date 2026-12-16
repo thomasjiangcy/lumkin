@@ -15,6 +15,7 @@ import { providerWords } from "@lumkin/api";
 import type { ModelConnections } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import { Telegram } from "#connections/telegram.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 
@@ -32,6 +33,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const index = yield* servicesIndex;
+  const bot = yield* Effect.flatMap(Telegram, (telegram) => Effect.orDie(telegram.bot));
   const services = yield* Effect.context<
     SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
   >();
@@ -44,6 +46,11 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
         instructions,
         `You think with ${model.value.name}, through the owner's ${providerWords[model.value.provider]}.`,
         index,
+        Option.match(bot, {
+          onNone: () => "",
+          onSome: ({ username }) =>
+            `The owner connected their Telegram bot, @${username}. Connecting "telegram" again replaces it, so only do that when they want a different bot.`,
+        }),
       ]
         .filter((part) => part !== "")
         .join("\n\n"),

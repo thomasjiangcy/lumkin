@@ -28,16 +28,6 @@ export const newPairingLink = Effect.fn("telegram.newPairingLink")(function* (us
   return { username, link: `https://t.me/${username}?start=${token}`, expiresAt };
 });
 
-export const ownerPaired = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const found = yield* sql`
-    select 1 from identities join people on people.id = identities.person_id
-    where people.owner = 1 and identities.provider = 'telegram'
-  `;
-
-  return found.length > 0;
-}).pipe(Effect.withSpan("telegram.ownerPaired"));
-
 export const pair = Effect.fn("telegram.pair")(function* (
   token: string,
   user: { readonly id: number; readonly name: string },

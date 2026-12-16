@@ -14,7 +14,7 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
-import { newPairingLink, ownerPaired } from "#telegram/pairing.ts";
+import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
 import { connected, Models } from "#model/models.ts";
 import type { Provider } from "#model/providers.ts";
@@ -141,8 +141,10 @@ const withTelegramBot = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type
 
   return Option.match(bot, {
     onNone: () => asks,
-    onSome: ({ username }) =>
-      asks.map((ask) => (ask.capability === "telegram" ? { ...ask, bot: username } : ask)),
+    onSome: ({ username, started }) =>
+      asks.map((ask) =>
+        ask.capability === "telegram" ? { ...ask, bot: username, paired: started } : ask,
+      ),
   });
 });
 
@@ -482,9 +484,8 @@ const ConnectionHandlers = HttpApiBuilder.group(
                 ),
             }),
           );
-          yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
+          const paired = yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
 
-          const paired = yield* Effect.orDie(ownerPaired);
           if (paired) {
             yield* Effect.orDie(telegramConnected(username));
           } else {

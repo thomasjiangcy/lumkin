@@ -6,7 +6,6 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
 import { Telegram, type Update } from "#connections/telegram.ts";
-import { ownerPaired } from "#telegram/pairing.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -27,6 +26,7 @@ const Read = Schema.Struct({
       toolCallId: Schema.String,
       capability: Schema.String,
       bot: Schema.optionalKey(Schema.String),
+      paired: Schema.optionalKey(Schema.Boolean),
     }),
   ),
 });
@@ -190,7 +190,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         Option.some({ kind: "reply", chatId: 42, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
-      expect(yield* ownerPaired).toBe(true);
+      expect(Option.map(yield* telegram.bot, ({ started }) => started)).toEqual(Option.some(true));
 
       const events = yield* finishedTurn;
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
@@ -250,4 +250,40 @@ it.live("leaves a group anyone but the owner adds it to, and stays in the owner'
       );
     }),
   ),
+);
+
+it.live(
+  "keeps the owner paired when the same bot reconnects, and asks them to start a new one",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const telegram = yield* Telegram;
+        const started = Effect.map(
+          telegram.bot,
+          Option.map(({ started }) => started),
+        );
+        const family = { token: Redacted.make("456:fake"), username: "lumkin_family_bot" };
+
+        expect(yield* telegram.connect(bot)).toBe(false);
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        expect(yield* telegram.connect(bot)).toBe(true);
+
+        yield* post("/threads/main/messages", {
+          content: [{ type: "text", text: "Use my family bot instead" }],
+        });
+        expect(yield* asked).toMatchObject({ bot: "lumkin_home_bot", paired: true });
+
+        expect(yield* telegram.connect(family)).toBe(false);
+        expect(yield* asked).toMatchObject({ bot: "lumkin_family_bot", paired: false });
+        expect(yield* answer(family.username, added(7))).toEqual(Option.none());
+
+        const { username, link } = yield* pairing;
+        expect(username).toBe("lumkin_family_bot");
+        expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
+          Option.some({ kind: "reply", chatId: 42, text: pairedWords }),
+        );
+        expect(yield* started).toEqual(Option.some(true));
+        yield* finishedTurn;
+      }),
+    ),
 );

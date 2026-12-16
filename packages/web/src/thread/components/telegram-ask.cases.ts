@@ -7,7 +7,9 @@ const props = {
   thread: "main" as const,
   toolCallIds: ["call-telegram"],
   bot: null,
+  paired: false,
 };
+const replaceProps = { ...props, bot: "lumkin_home_bot", paired: true };
 const typed = {
   step: "token" as const,
   token: "8412093317:AAHq2vXf9kLm3pR7sT1uW5yZ0bC4dE6gJ8",
@@ -20,7 +22,9 @@ const typed = {
   expiresAt: 0,
   opened: false,
   expired: false,
+  replacing: null,
 };
+const replacing = { ...typed, token: "", replacing: "lumkin_home_bot" };
 const pairing = {
   ...typed,
   step: "pair" as const,
@@ -43,4 +47,29 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
   "pair-opened": { props, model: { ...pairing, opened: true } },
   "pair-expired": { props, model: { ...pairing, expired: true } },
   "pair-failed": { props, model: { ...pairing, link: null, failure: "failed" } },
+  replace: { props: replaceProps },
+  "replace-typed": { props: replaceProps, model: { ...replacing, token: typed.token } },
+  "replace-connecting": {
+    props: replaceProps,
+    model: { ...replacing, token: typed.token, connecting: true },
+  },
+  "replace-start": {
+    props: replaceProps,
+    model: {
+      ...pairing,
+      replacing: "lumkin_home_bot",
+      username: "lumkin_family_bot",
+      link: "https://t.me/lumkin_family_bot?start=Qa7nW4",
+    },
+  },
+  "replace-start-opened": {
+    props: replaceProps,
+    model: {
+      ...pairing,
+      replacing: "lumkin_home_bot",
+      username: "lumkin_family_bot",
+      link: "https://t.me/lumkin_family_bot?start=Qa7nW4",
+      opened: true,
+    },
+  },
 });

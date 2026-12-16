@@ -27,10 +27,11 @@ export class TelegramUnavailable extends Data.TaggedError("TelegramUnavailable")
 export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
+  readonly started: boolean;
 }
 
 const Saved = Schema.fromJsonString(
-  Schema.Struct({ token: Schema.String, username: Schema.String }),
+  Schema.Struct({ token: Schema.String, username: Schema.String, started: Schema.Boolean }),
 );
 
 const Reply = Schema.Struct({
@@ -99,6 +100,11 @@ export const make = Effect.gen(function* () {
       if (reply.error_code === 401 || reply.error_code === 404) {
         return yield* new TokenRefused();
       }
+      if (reply.error_code === 409) {
+        yield* Effect.logWarning(
+          "Another Lumkin is reading this bot's messages, and Telegram lets only one at a time",
+        );
+      }
       const retryAfter = reply.parameters?.retry_after;
 
       return yield* new TelegramUnavailable(
@@ -111,13 +117,19 @@ export const make = Effect.gen(function* () {
       Option.match({
         onNone: () => Effect.succeedNone,
         onSome: (value) =>
-          Effect.map(Schema.decodeEffect(Saved)(Redacted.value(value)), ({ token, username }) =>
-            Option.some<Bot>({ token: Redacted.make(token), username }),
+          Effect.map(Schema.decodeEffect(Saved)(Redacted.value(value)), (saved) =>
+            Option.some<Bot>({ ...saved, token: Redacted.make(saved.token) }),
           ),
       }),
     ),
     Effect.catchTag("SchemaError", Effect.die),
   );
+
+  const save = (saved: Bot) =>
+    Schema.encodeEffect(Saved)({ ...saved, token: Redacted.value(saved.token) }).pipe(
+      Effect.flatMap((value) => secrets.set(secretName, Redacted.make(value))),
+      Effect.catchTag("SchemaError", Effect.die),
+    );
 
   return Telegram.of({
     botUsername: Effect.fn("telegram.getMe")(function* (token) {
@@ -128,13 +140,24 @@ export const make = Effect.gen(function* () {
         Effect.map(({ username }) => username),
       );
     }),
-    connect: ({ token, username }) =>
-      Schema.encodeEffect(Saved)({ token: Redacted.value(token), username }).pipe(
-        Effect.flatMap((value) => secrets.set(secretName, Redacted.make(value))),
-        Effect.catchTag("SchemaError", Effect.die),
-        Effect.andThen(SubscriptionRef.update(version, (n) => n + 1)),
-        Effect.withSpan("telegram.connect"),
-      ),
+    connect: Effect.fn("telegram.connect")(function* ({ token, username }) {
+      const started = Option.exists(
+        yield* bot,
+        (current) => current.username === username && current.started,
+      );
+
+      yield* save({ token, username, started });
+      yield* SubscriptionRef.update(version, (n) => n + 1);
+
+      return started;
+    }),
+    started: Effect.fn("telegram.started")(function* () {
+      const current = yield* bot;
+
+      if (Option.isSome(current)) {
+        yield* save({ ...current.value, started: true });
+      }
+    }),
     bot,
     changes: Stream.map(SubscriptionRef.changes(version), () => undefined),
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
@@ -176,7 +199,8 @@ export class Telegram extends Context.Service<
     readonly botUsername: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<string, TokenRefused | TelegramUnavailable>;
-    readonly connect: (bot: Bot) => Effect.Effect<void, SecretError>;
+    readonly connect: (bot: Omit<Bot, "started">) => Effect.Effect<boolean, SecretError>;
+    readonly started: () => Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;
     readonly changes: Stream.Stream<void>;
     readonly updates: (

@@ -129,6 +129,7 @@ export const TelegramAskNoDeps = Html.component({
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
     bot: Schema.NullOr(Schema.String),
+    paired: Schema.Boolean,
   }),
   model: Schema.Struct({
     step: Schema.Literals(["token", "pair"]),
@@ -142,25 +143,28 @@ export const TelegramAskNoDeps = Html.component({
     expiresAt: Schema.Int,
     opened: Schema.Boolean,
     expired: Schema.Boolean,
+    replacing: Schema.NullOr(Schema.String),
   }),
   message: TelegramAskMessage,
 }).make({
   init: ($) => {
+    const replacing = $.props.paired ? $.props.bot : null;
     const model = {
-      step: $.props.bot === null ? ("token" as const) : ("pair" as const),
+      step: $.props.bot === null || replacing !== null ? ("token" as const) : ("pair" as const),
       token: "",
       connecting: false,
       connected: false,
       declining: false,
       failure: null,
-      username: $.props.bot,
+      username: replacing === null ? $.props.bot : null,
       link: null,
       expiresAt: 0,
       opened: false,
       expired: false,
+      replacing,
     };
 
-    return $.props.bot === null ? $.set(model) : $.set(model).run(PairTelegram.make({}));
+    return model.step === "token" ? $.set(model) : $.set(model).run(PairTelegram.make({}));
   },
   update: {
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
@@ -217,17 +221,28 @@ export const TelegramAskNoDeps = Html.component({
         .class("ask", "telegram-ask", "paper")
         .attrs({ "aria-labelledby": title })
         .children(
-          h.p.class("ask-title").attr("id", title).children("Pair your Telegram account"),
+          h.p
+            .class("ask-title")
+            .attr("id", title)
+            .children(
+              model.replacing === null ? "Pair your Telegram account" : "Start your new bot",
+            ),
           h.p
             .class("ask-facts")
             .children(
               model.opened
                 ? ["Tap Start in ", Handle, ". This card closes once Lumkin hears from you."]
-                : [
-                    "Open ",
-                    Handle,
-                    " and tap Start, so Lumkin knows which Telegram account is yours.",
-                  ],
+                : model.replacing === null
+                  ? [
+                      "Open ",
+                      Handle,
+                      " and tap Start, so Lumkin knows which Telegram account is yours.",
+                    ]
+                  : [
+                      "Open ",
+                      Handle,
+                      " and tap Start. Telegram only lets a bot message you once you have.",
+                    ],
             ),
           AskFlag(
             h,
@@ -269,15 +284,24 @@ export const TelegramAskNoDeps = Html.component({
     }
 
     return h.form
-      .class("ask", "paper", model.failure === "refused" && "rejected")
+      .class("ask", "telegram-ask", "paper", model.failure === "refused" && "rejected")
       .attrs({ "aria-labelledby": title })
       .on("submit", TelegramAskMessage.RequestedConnect())
       .children(
-        h.p.class("ask-title").attr("id", title).children("Connect Telegram"),
+        h.p
+          .class("ask-title")
+          .attr("id", title)
+          .children(model.replacing === null ? "Connect Telegram" : "Replace your Telegram bot"),
         h.p
           .class("ask-facts")
           .children(
-            "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free.",
+            model.replacing === null
+              ? "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free."
+              : [
+                  "You talk to Lumkin through ",
+                  h.span.class("handle").children(`@${model.replacing}`),
+                  " now. A new bot takes its place, and the old one goes quiet.",
+                ],
           ),
         h.ol.class("steps").children(
           h.li.children(
@@ -315,7 +339,15 @@ export const TelegramAskNoDeps = Html.component({
                 .class("button", "primary")
                 .attr("type", "submit")
                 .disabled(busy || model.token.trim() === "")
-                .children(model.connecting ? "Connecting…" : "Connect"),
+                .children(
+                  model.replacing === null
+                    ? model.connecting
+                      ? "Connecting…"
+                      : "Connect"
+                    : model.connecting
+                      ? "Replacing…"
+                      : "Replace",
+                ),
             ),
       );
   },
