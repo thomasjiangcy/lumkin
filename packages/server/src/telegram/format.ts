@@ -16,7 +16,7 @@ interface Style {
 const limit = 4096;
 const longestLine = 800;
 
-const escape = (text: string) =>
+export const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 const html: Style = {

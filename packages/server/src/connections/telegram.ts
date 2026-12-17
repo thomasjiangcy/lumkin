@@ -28,6 +28,17 @@ export class MessageRefused extends Data.TaggedError("MessageRefused")<{
   readonly chatGone: boolean;
 }> {}
 
+export type Button =
+  | { readonly text: string; readonly url: string }
+  | { readonly text: string; readonly callback_data: string };
+
+export interface Card {
+  readonly chat_id: number;
+  readonly text: string;
+  readonly parse_mode: "HTML";
+  readonly reply_markup: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
+}
+
 export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
@@ -58,6 +69,13 @@ const Decoded = Schema.Struct({
       chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
       from: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
       text: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  callback_query: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.String,
+      from: Schema.Struct({ id: Schema.Number }),
+      data: Schema.optionalKey(Schema.String),
     }),
   ),
   my_chat_member: Schema.optionalKey(
@@ -180,7 +198,7 @@ export const make = Effect.gen(function* () {
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
-        allowed_updates: ["message", "my_chat_member"],
+        allowed_updates: ["message", "my_chat_member", "callback_query"],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
         Effect.catchTag("MessageRefused", unavailable),
@@ -215,6 +233,27 @@ export const make = Effect.gen(function* () {
         Effect.map(({ message_id }) => message_id),
       );
     }),
+    sendCard: Effect.fn("telegram.sendCard")(function* (token, card) {
+      const sent = yield* call(token, "sendMessage", card).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+      );
+
+      return yield* Schema.decodeUnknownEffect(Sent)(sent).pipe(
+        Effect.mapError(() => new TelegramUnavailable({})),
+        Effect.map(({ message_id }) => message_id),
+      );
+    }),
+    closeCard: Effect.fn("telegram.editMessageText")(function* (token, chatId, messageId, text) {
+      yield* call(token, "editMessageText", {
+        chat_id: chatId,
+        message_id: messageId,
+        text,
+        parse_mode: "HTML",
+      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
+    }),
+    answerButton: Effect.fn("telegram.answerCallbackQuery")(function* (token, id) {
+      yield* call(token, "answerCallbackQuery", { callback_query_id: id });
+    }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
     }),
@@ -244,6 +283,20 @@ export class Telegram extends Context.Service<
       text: string,
       html?: boolean,
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly sendCard: (
+      token: Redacted.Redacted<string>,
+      card: Card,
+    ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly closeCard: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      messageId: number,
+      text: string,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly answerButton: (
+      token: Redacted.Redacted<string>,
+      id: string,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly typing: (
       token: Redacted.Redacted<string>,
       chatId: number,

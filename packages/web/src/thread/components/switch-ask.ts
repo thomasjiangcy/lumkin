@@ -3,7 +3,7 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi, type ModelProvider, ModelSwitch, providerWords } from "@lumkin/api";
+import { LumkinApi, type ModelProvider, ModelSwitch, switchQuestion } from "@lumkin/api";
 import { Check } from "#components/icons.ts";
 import { AskFlag, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -102,7 +102,7 @@ export const SwitchAskNoDeps = Html.component({
   },
   view: (h, { switching, switched, declining, failed }) => {
     const title = `${h.props.id}-title`;
-    const { provider, name } = h.props.to;
+    const { provider } = h.props.to;
     const busy = switching || declining || switched;
 
     return h.form
@@ -110,16 +110,7 @@ export const SwitchAskNoDeps = Html.component({
       .attrs({ "aria-labelledby": title })
       .on("submit", SwitchAskMessage.RequestedSwitch())
       .children(
-        h.p
-          .class("ask-title")
-          .attr("id", title)
-          .children(
-            name === null
-              ? `Switch to your ${providerWords[provider]}?`
-              : name === ""
-                ? `Switch back to your ${providerWords[provider]}'s own model?`
-                : `Switch to ${name}?`,
-          ),
+        h.p.class("ask-title").attr("id", title).children(switchQuestion(h.props.to)),
         h.p
           .class("ask-facts")
           .children(

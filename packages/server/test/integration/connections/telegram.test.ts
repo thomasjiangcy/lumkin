@@ -9,7 +9,9 @@ import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
-import { recordSent } from "#external/threads.ts";
+import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
+import { cardFor, closedText } from "#telegram/cards.ts";
+import { firstOpenAsk } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
@@ -464,5 +466,80 @@ it.live(
         expect(third.index).toBe(0);
       }),
       [{ id: "reply", match: { hasToolResult: false }, reply: [{ type: "text", text: long }] }],
+    ),
+);
+
+const pressing = (id: number, from: number, data: string) =>
+  update({ update_id: id, callback_query: { id: `press-${id}`, from: { id: from }, data } });
+
+it.live(
+  "sends an open ask as a card once, answers its Not now from the owner, and closes it after",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* answer(bot.username, message(10, { text: "What's the weather today?" }));
+
+        const [linked] = yield* sql<{ readonly id: number; readonly threadId: number }>`
+        select id, thread_id as threadId from external_threads where external_id = '42'
+      `;
+        const { id: externalThreadId, threadId } = linked ?? { id: 0, threadId: 0 };
+        const ask = yield* soon(
+          firstOpenAsk(threadId).pipe(
+            Effect.filterOrFail(Option.isSome),
+            Effect.map(({ value }) => value),
+          ),
+        );
+        expect(ask).toMatchObject({ capability: "google", switching: null });
+        expect(yield* typingIn(threadId)).toEqual(Option.none());
+
+        const card = cardFor(ask, 42, "https://lumkin.example");
+        expect(card.reply_markup.inline_keyboard[0]?.[1]).toEqual({
+          text: "Set it up",
+          url: `https://lumkin.example/asks/${ask.id}`,
+        });
+        expect(yield* sentFor(ask.eventId)).toBe(false);
+        yield* recordSent({
+          externalThreadId,
+          externalId: "30",
+          eventId: ask.eventId,
+          part: 0,
+          payload: JSON.stringify(card),
+        });
+        expect(yield* sentFor(ask.eventId)).toBe(true);
+        expect(yield* answeredCards(externalThreadId)).toEqual([]);
+
+        expect(yield* answer(bot.username, pressing(20, 8, `no:${ask.id}`))).toEqual(
+          Option.some({ kind: "acknowledge", id: "press-20" }),
+        );
+        expect(Option.isSome(yield* firstOpenAsk(threadId))).toBe(true);
+
+        expect(yield* answer(bot.username, pressing(21, 7, `no:${ask.id}`))).toEqual(
+          Option.some({ kind: "acknowledge", id: "press-21" }),
+        );
+        const [answered] = yield* soon(
+          answeredCards(externalThreadId).pipe(Effect.filterOrFail((cards) => cards.length > 0)),
+        );
+        expect(answered).toMatchObject({ externalId: "30", result: declinedResult("google") });
+        expect(closedText(answered?.payload ?? "", answered?.result ?? null)).toBe(
+          `${card.text}\n\nNot now.`,
+        );
+        expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.id}`))).toEqual(
+          Option.some({ kind: "acknowledge", id: "press-22" }),
+        );
+
+        yield* recordEdited(answered?.id ?? 0);
+        expect(yield* answeredCards(externalThreadId)).toEqual([]);
+      }),
+      [
+        {
+          id: "connect",
+          match: { hasToolResult: false },
+          reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+        },
+        { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
+      ],
     ),
 );

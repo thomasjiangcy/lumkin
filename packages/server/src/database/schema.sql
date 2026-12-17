@@ -121,6 +121,7 @@ CREATE TABLE external_messages (
       payload text,
       event_id integer references events (id),
       part integer,
+      edited_at integer,
       created_at integer not null,
       unique (external_thread_id, external_id),
       unique (event_id, part),

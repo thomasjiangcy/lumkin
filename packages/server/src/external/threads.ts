@@ -71,6 +71,7 @@ export const recordSent = Effect.fn("external.recordSent")(function* (message: {
   readonly externalId: string;
   readonly eventId: number;
   readonly part: number;
+  readonly payload?: string;
 }) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
@@ -82,9 +83,53 @@ export const recordSent = Effect.fn("external.recordSent")(function* (message: {
       direction: "out",
       event_id: message.eventId,
       part: message.part,
+      payload: message.payload ?? null,
       created_at: createdAt,
     })} on conflict do nothing
   `;
+});
+
+export const sentFor = Effect.fn("external.sentFor")(function* (eventId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const sent = yield* sql`select 1 from external_messages where event_id = ${eventId}`;
+
+  return sent.length > 0;
+});
+
+export const answeredCards = Effect.fn("external.answeredCards")(function* (
+  externalThreadId: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Schema.Struct({
+      id: Schema.Int,
+      externalId: Schema.String,
+      payload: Schema.String,
+      result: Schema.NullOr(Schema.String),
+    }),
+    execute: (id) => sql`
+      select sent.id, sent.external_id as externalId, sent.payload,
+        json_extract(finished.data, '$.content[0].text') as result
+      from external_messages sent
+      join events started on started.id = sent.event_id and started.type = 'tool-started'
+      join events finished on finished.thread_id = started.thread_id
+        and finished.type = 'tool-finished'
+        and json_extract(finished.data, '$.toolCallId') = json_extract(started.data, '$.toolCallId')
+      where sent.external_thread_id = ${id} and sent.direction = 'out'
+        and sent.payload is not null and sent.edited_at is null
+      order by sent.id
+    `,
+  });
+
+  return yield* find(externalThreadId);
+});
+
+export const recordEdited = Effect.fn("external.recordEdited")(function* (id: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const editedAt = yield* Clock.currentTimeMillis;
+
+  yield* sql`update external_messages set edited_at = ${editedAt} where id = ${id}`;
 });
 
 export const setBlocked = Effect.fn("external.setBlocked")(function* (

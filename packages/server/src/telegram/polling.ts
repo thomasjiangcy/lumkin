@@ -4,10 +4,12 @@ import type { SqlClient } from "effect/sql";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
-import { connectedAsks } from "#thread/asks.ts";
+import { decline, switchModel } from "#thread/answers.ts";
+import { askGroup, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
+import { pressed } from "./cards.ts";
 import { received } from "./messages.ts";
 import { pair } from "./pairing.ts";
 
@@ -29,11 +31,43 @@ export const telegramConnected = Effect.fn("telegram.connected")(function* (user
 
 export type Action =
   | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
-  | { readonly kind: "leave"; readonly chatId: number };
+  | { readonly kind: "leave"; readonly chatId: number }
+  | { readonly kind: "acknowledge"; readonly id: string };
+
+const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
+  const button = pressed(data);
+
+  if (button === null) {
+    return;
+  }
+  const group = yield* askGroup(button.askId);
+
+  if (Option.isNone(group)) {
+    return;
+  }
+  const { thread, first, rest } = group.value;
+
+  if (button.answer === "decline") {
+    yield* decline(
+      thread,
+      [first, ...rest].map(({ toolCallId }) => toolCallId),
+    );
+  } else {
+    yield* switchModel(thread, first.toolCallId);
+  }
+});
 
 const away = new Set(["left", "kicked"]);
 
 export const answer = Effect.fn("telegram.answer")(function* (username: string, update: Update) {
+  const query = update.callback_query;
+
+  if (query !== undefined) {
+    if (yield* isOwner("telegram", String(query.from.id))) {
+      yield* press(query.data);
+    }
+    return Option.some<Action>({ kind: "acknowledge", id: query.id });
+  }
   const membership = update.my_chat_member;
 
   if (membership !== undefined && membership.chat.type === "private") {
@@ -83,14 +117,22 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
   });
 });
 
-const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) =>
-  action.kind === "reply"
-    ? telegram
+const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) => {
+  switch (action.kind) {
+    case "reply":
+      return telegram
         .sendMessage(bot.token, action.chatId, action.text)
-        .pipe(Effect.catch(() => Effect.logWarning("Couldn't reply on Telegram")))
-    : telegram
+        .pipe(Effect.catch(() => Effect.logWarning("Couldn't reply on Telegram")));
+    case "leave":
+      return telegram
         .leaveChat(bot.token, action.chatId)
         .pipe(Effect.catch(() => Effect.logWarning("Couldn't leave a Telegram group")));
+    case "acknowledge":
+      return telegram
+        .answerButton(bot.token, action.id)
+        .pipe(Effect.catch(() => Effect.logWarning("Couldn't answer a Telegram button")));
+  }
+};
 
 const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Service, bot: Bot) {
   let offset: number | undefined;

@@ -132,6 +132,13 @@ export const switchedResult = (key: "model.provider" | "model.name", value: stri
       ? "The owner switched you back to the model you were connected with."
       : `The owner switched you to ${value}.`;
 
+export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
+  name === null
+    ? `Switch to your ${providerWords[provider]}?`
+    : name === ""
+      ? `Switch back to your ${providerWords[provider]}'s own model?`
+      : `Switch to ${name}?`;
+
 export const notSwitchedResult = "The owner chose not to switch.";
 
 export const connectedAccount = (result: string) =>
