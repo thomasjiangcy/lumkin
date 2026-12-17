@@ -18,6 +18,7 @@
     "@effect/ai-openai": "4.1.7",
     "@effect/platform-node": "4.1.7",
     "@effect/sql-sqlite-node": "4.1.7",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
     "@lumkin/api": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@sentry/effect": "11.17.0",

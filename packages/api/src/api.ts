@@ -122,7 +122,7 @@ export const connectedResult = (capability: typeof Capability.Type, account: str
     : capability === "model"
       ? `The owner connected their ${account}, which you think with from now on.`
       : capability === "telegram"
-        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, but your replies don't go back to Telegram yet.`
+        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`
         : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
 
 export const switchedResult = (key: "model.provider" | "model.name", value: string) =>

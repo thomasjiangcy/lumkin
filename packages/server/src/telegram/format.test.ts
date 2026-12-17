@@ -1,0 +1,64 @@
+import { expect, it } from "@effect/vitest";
+
+import { parts } from "./format.ts";
+
+it("turns Markdown into Telegram's HTML, with a plain copy", () => {
+  const markdown = [
+    "## Thursday",
+    "I **booked** the *9am* slot at [Café Nord](https://example.com/?a=1&b=2). ~~No~~ `x < y`.",
+    "- one\n- two\n  - deeper",
+    "3. third\n4. fourth",
+    "> quoted",
+    "```ts\nconst a = 1 < 2;\n```",
+    "| Day | Time |\n| --- | --- |\n| Thu | 9am |",
+  ].join("\n\n");
+
+  expect(parts(markdown)).toEqual([
+    {
+      html: [
+        "<b>Thursday</b>",
+        'I <b>booked</b> the <i>9am</i> slot at <a href="https://example.com/?a=1&amp;b=2">Café Nord</a>. <s>No</s> <code>x &lt; y</code>.',
+        "• one\n• two\n   • deeper",
+        "3. third\n4. fourth",
+        "<blockquote>quoted</blockquote>",
+        '<pre><code class="language-ts">const a = 1 &lt; 2;</code></pre>',
+        "<b>Day | Time</b>\nThu | 9am",
+      ].join("\n\n"),
+      plain: [
+        "Thursday",
+        "I booked the 9am slot at Café Nord (https://example.com/?a=1&b=2). No x < y.",
+        "• one\n• two\n   • deeper",
+        "3. third\n4. fourth",
+        "quoted",
+        "const a = 1 < 2;",
+        "Day | Time\nThu | 9am",
+      ].join("\n\n"),
+    },
+  ]);
+});
+
+it("splits a long reply between paragraphs, and a long paragraph between lines", () => {
+  const paragraph = "word ".repeat(300).trim();
+  const split = parts([paragraph, paragraph, paragraph].join("\n\n"));
+
+  expect(split.map(({ plain }) => plain)).toEqual([`${paragraph}\n\n${paragraph}`, paragraph]);
+
+  const code = Array.from({ length: 600 }, (_, i) => `line ${i} & more`).join("\n");
+  const long = parts(`\`\`\`\n${code}\n\`\`\``);
+
+  expect(long.length).toBeGreaterThan(1);
+  expect(long.every(({ html }) => html.length <= 4096)).toBe(true);
+  expect(long.map(({ plain }) => plain).join("\n")).toBe(code);
+  expect(long[0]?.html.startsWith("line 0 &amp; more\nline 1")).toBe(true);
+});
+
+it("sends Markdown the page can't read as it is, the way the page shows it", () => {
+  expect(parts("Use <b>this</b> & **that**")).toEqual([
+    { html: "Use &lt;b&gt;this&lt;/b&gt; &amp; **that**", plain: "Use <b>this</b> & **that**" },
+  ]);
+});
+
+it("sends nothing for a reply with no text", () => {
+  expect(parts("")).toEqual([]);
+  expect(parts("  \n\n ")).toEqual([]);
+});

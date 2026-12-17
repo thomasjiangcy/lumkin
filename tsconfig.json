@@ -20,6 +20,7 @@
           "globalDateInEffect": "error",
           "globalTimers": "error",
           "globalTimersInEffect": "error",
+          "experimentalApiUsage": "off",
           "unstableApiUsage": "off"
         }
       }

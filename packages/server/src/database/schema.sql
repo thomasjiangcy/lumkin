@@ -65,6 +65,7 @@ CREATE TABLE external_threads (
       external_id text not null,
       audience text not null check (audience in ('private', 'shared')),
       thread_id integer not null unique references threads (id),
+      blocked_at integer,
       created_at integer not null,
       unique (provider, external_id)
     ) strict;
@@ -118,9 +119,13 @@ CREATE TABLE external_messages (
       direction text not null check (direction in ('in', 'out')),
       queue_id integer,
       payload text,
+      event_id integer references events (id),
+      part integer,
       created_at integer not null,
       unique (external_thread_id, external_id),
-      check (direction = 'out' or (queue_id is not null and payload is not null))
+      unique (event_id, part),
+      check (direction = 'out' or (queue_id is not null and payload is not null)),
+      check (direction = 'in' or (event_id is not null and part is not null))
     ) strict;
 
 CREATE TABLE files (

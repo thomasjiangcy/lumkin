@@ -21,6 +21,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { Delivery } from "#telegram/delivery.ts";
 import { Polling } from "#telegram/polling.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
@@ -42,6 +43,7 @@ const Lumkin = Layer.mergeAll(
   Workers,
   WatchQueue,
   Polling,
+  Delivery,
 ).pipe(
   Layer.provide([
     Models.layer,
