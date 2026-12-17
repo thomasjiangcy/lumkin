@@ -53,7 +53,7 @@ const thread = {
   readUpTo: null,
   threads: [],
   connections: {
-    model: { connected: true },
+    model: { connected: true, refused: null },
     search: { connected: false },
     telegram: { bot: null, started: false, refused: false },
   },
@@ -119,7 +119,7 @@ it.live("greets the owner before anything has been said", () =>
         readUpTo: null,
         threads: [],
         connections: {
-          model: { connected: true },
+          model: { connected: true, refused: null },
           search: { connected: false },
           telegram: { bot: null, started: false, refused: false },
         },
@@ -374,7 +374,7 @@ const empty = {
   readUpTo: null,
   threads: [],
   connections: {
-    model: { connected: true },
+    model: { connected: true, refused: null },
     search: { connected: false },
     telegram: { bot: null, started: false, refused: false },
   },
@@ -1008,7 +1008,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       readUpTo: null,
       threads: [],
       connections: {
-        model: { connected: true },
+        model: { connected: true, refused: null },
         search: { connected: false },
         telegram: { bot: null, started: false, refused: false },
       },
@@ -1140,7 +1140,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         readUpTo: null,
         threads: [],
         connections: {
-          model: { connected: false },
+          model: { connected: false, refused: null },
           search: { connected: false },
           telegram: { bot: null, started: false, refused: false },
         },
@@ -1184,7 +1184,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         readUpTo: null,
         threads: [],
         connections: {
-          model: { connected: false },
+          model: { connected: false, refused: null },
           search: { connected: false },
           telegram: { bot: null, started: false, refused: false },
         },
@@ -1499,4 +1499,33 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
       .expect(disconnected)
       .toBeAbsent();
   }),
+);
+
+it.live(
+  "shows a model that stopped accepting Lumkin above Main's message box, and opens its card",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ThreadView, props);
+      const disconnected = Locator.text("Your ChatGPT plan is disconnected");
+
+      scene
+        .expectMount(PastedFiles())
+        .loaded("thread", {
+          ...thread,
+          connections: {
+            ...thread.connections,
+            model: { connected: true, refused: "chatgpt_plan" },
+          },
+        })
+        .expectMount(FollowLatest({ sent: null, unread: null }))
+        .expectMount(Counting())
+        .expect(disconnected)
+        .toHaveCount(1)
+        .click(HtmlLocator.role("button", { name: "Connect it again" }))
+        .expect(disconnected)
+        .toBeAbsent()
+        .childEmit(ModelCard, "providers", ModelCardEvents.Left())
+        .expect(disconnected)
+        .toHaveCount(1);
+    }),
 );

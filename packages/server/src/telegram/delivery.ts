@@ -1,8 +1,9 @@
-import { Duration, Effect, FiberMap, Layer, Option, Queue, Schedule, Stream } from "effect";
+import { Clock, Duration, Effect, FiberMap, Layer, Option, Queue, Schedule, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import {
   type Bot,
+  type Card,
   type MessageRefused,
   Telegram,
   type TelegramUnavailable,
@@ -18,10 +19,11 @@ import {
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
+import type { Why } from "@lumkin/api/failures.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
-import { cardFor, closedText } from "./cards.ts";
+import { cardFor, closedText, failureNotice } from "./cards.ts";
 import { refused } from "./polling.ts";
 import { parts } from "./format.ts";
 
@@ -32,28 +34,54 @@ const backoff = Schedule.min([
   Schedule.spaced(Duration.minutes(5)),
 ]);
 
+type Next = {
+  readonly externalThreadId: number;
+  readonly chatId: number;
+  readonly eventId: number;
+} & (
+  | { readonly kind: "failed"; readonly why: Why | null }
+  | {
+      readonly kind: "reply";
+      readonly index: number;
+      readonly html: string;
+      readonly plain: string;
+    }
+);
+
 export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: number) {
   const linked = yield* linkedState(provider, threadId);
 
   if (Option.isNone(linked)) {
-    return Option.none();
+    return Option.none<Next>();
   }
   const { id, externalId } = linked.value;
+  const at = { externalThreadId: id, chatId: Number(externalId) };
 
-  for (const { eventId, text, sent } of yield* unsentReplies(id)) {
-    const part = parts(text)[sent];
+  for (const unsent of yield* unsentReplies(id)) {
+    if (unsent.kind === "failed") {
+      if (unsent.sent === 0) {
+        return Option.some<Next>({
+          ...at,
+          kind: "failed",
+          eventId: unsent.eventId,
+          why: unsent.why,
+        });
+      }
+      continue;
+    }
+    const part = parts(unsent.text)[unsent.sent];
 
     if (part !== undefined) {
-      return Option.some({
-        externalThreadId: id,
-        chatId: Number(externalId),
-        eventId,
-        index: sent,
+      return Option.some<Next>({
+        ...at,
+        kind: "reply",
+        eventId: unsent.eventId,
+        index: unsent.sent,
         ...part,
       });
     }
   }
-  return Option.none();
+  return Option.none<Next>();
 });
 
 type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>>;
@@ -140,6 +168,30 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
   return true;
 });
 
+const sendLinked = (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  chatId: number,
+  card: Card,
+  linkInText: Card,
+) =>
+  persist(
+    telegram,
+    bot,
+    chatId,
+    telegram.sendCard(bot.token, card).pipe(
+      Effect.map((messageId) => ({ messageId, card })),
+      Effect.catchTag("MessageRefused", (refused) =>
+        refused.chatGone
+          ? Effect.fail(refused)
+          : Effect.map(telegram.sendCard(bot.token, linkInText), (messageId) => ({
+              messageId,
+              card: linkInText,
+            })),
+      ),
+    ),
+  );
+
 const sendCard = Effect.fn("telegram.sendCard")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
@@ -153,22 +205,12 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   if (Option.isNone(ask) || (yield* sentFor(ask.value.eventId))) {
     return;
   }
-  const card = cardFor(ask.value, chatId, origin);
-  const sent = yield* persist(
+  const sent = yield* sendLinked(
     telegram,
     bot,
     chatId,
-    telegram.sendCard(bot.token, card).pipe(
-      Effect.map((messageId) => ({ messageId, card })),
-      Effect.catchTag("MessageRefused", (refused) =>
-        refused.chatGone
-          ? Effect.fail(refused)
-          : Effect.map(
-              telegram.sendCard(bot.token, cardFor(ask.value, chatId, origin, "text")),
-              (messageId) => ({ messageId, card: cardFor(ask.value, chatId, origin, "text") }),
-            ),
-      ),
-    ),
+    cardFor(ask.value, chatId, origin),
+    cardFor(ask.value, chatId, origin, "text"),
   );
 
   if (Option.isSome(sent)) {
@@ -204,6 +246,28 @@ const deliver = Effect.fn("telegram.deliver")(function* (
 
     if (Option.isNone(next)) {
       break;
+    }
+    if (next.value.kind === "failed") {
+      const { eventId, why } = next.value;
+      const now = yield* Clock.currentTimeMillis;
+      const sent = yield* sendLinked(
+        telegram,
+        bot,
+        chatId,
+        failureNotice(why, chatId, origin, now),
+        failureNotice(why, chatId, origin, now, "text"),
+      );
+
+      if (Option.isNone(sent)) {
+        return;
+      }
+      yield* recordSent({
+        externalThreadId,
+        externalId: String(sent.value.messageId),
+        eventId,
+        part: 0,
+      });
+      continue;
     }
     const { eventId, index, html, plain } = next.value;
     const sent = yield* persist(

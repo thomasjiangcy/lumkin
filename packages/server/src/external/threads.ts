@@ -203,15 +203,32 @@ const Texts = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) })),
 );
 
+const Failure = Schema.fromJsonString(
+  Schema.Struct({
+    api: Schema.String,
+    provider: Schema.String,
+    reason: Schema.NullOr(Schema.String),
+    message: Schema.String,
+    resetAt: Schema.NullOr(Schema.Number),
+  }),
+);
+
 export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   externalThreadId: number,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
-    Result: Schema.Struct({ eventId: Schema.Int, content: Texts, sent: Schema.Int }),
+    Result: Schema.Struct({
+      eventId: Schema.Int,
+      kind: Schema.Literals(["reply", "failed"]),
+      content: Schema.NullOr(Texts),
+      why: Schema.NullOr(Failure),
+      sent: Schema.Int,
+    }),
     execute: (id) => sql`
-      select events.id as eventId, json_extract(events.data, '$.content') as content,
+      select events.id as eventId, 'reply' as kind,
+        json_extract(events.data, '$.content') as content, null as why,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -219,13 +236,43 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and json_extract(events.data, '$.stopReason') = 'stop'
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
-      order by events.id
+      union all
+      select events.id, 'failed', null,
+        (select case when json_extract(responded.data, '$.error') is null then null
+            else json_object(
+              'api', json_extract(responded.data, '$.api'),
+              'provider', json_extract(responded.data, '$.provider'),
+              'reason', json_extract(responded.data, '$.error.reason'),
+              'message', json_extract(responded.data, '$.error.message'),
+              'resetAt', json_extract(responded.data, '$.error.resetAt')) end
+          from events responded
+          where responded.thread_id = events.thread_id and responded.type = 'model-responded'
+            and responded.id < events.id
+            and responded.id > coalesce((select max(input.id) from events input
+              where input.thread_id = events.thread_id and input.type = 'input'
+                and input.id < events.id), 0)
+          order by responded.id desc limit 1),
+        (select count(*) from external_messages
+          where external_messages.event_id = events.id)
+      from external_threads join events on events.thread_id = external_threads.thread_id
+      where external_threads.id = ${id} and events.type = 'turn-finished'
+        and json_extract(events.data, '$.reason') = 'failed'
+        and events.id >= coalesce((select max(event_id) from external_messages
+          where external_thread_id = ${id}), 0)
+      order by eventId
     `,
   });
 
-  return (yield* find(externalThreadId)).map(({ eventId, content, sent }) => ({
-    eventId,
-    sent,
-    text: content.flatMap(({ type, text }) => (type === "text" && text ? [text] : [])).join("\n\n"),
-  }));
+  return (yield* find(externalThreadId)).map(({ eventId, kind, content, why, sent }) =>
+    kind === "failed"
+      ? { kind, eventId, sent, why }
+      : {
+          kind,
+          eventId,
+          sent,
+          text: (content ?? [])
+            .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
+            .join("\n\n"),
+        },
+  );
 });

@@ -87,13 +87,8 @@ export type Item =
 
 export type Step = Extract<Item, { kind: "thought" | "tool" | "said" }>;
 
-export interface Why {
-  readonly api: string;
-  readonly provider: string;
-  readonly reason: string | null;
-  readonly message: string;
-  readonly resetAt: number | null;
-}
+export type { Why } from "@lumkin/api/failures.ts";
+import type { Why } from "@lumkin/api/failures.ts";
 
 export interface Thread {
   readonly items: ReadonlyArray<Item>;

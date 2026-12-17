@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { declinedResult, notSwitchedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 
-import { cardFor, closedText, pressed } from "./cards.ts";
+import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
 const search = cardFor({ id: 4, capability: "search", switching: null }, 42, origin);
@@ -79,4 +79,42 @@ it("reads which button was pressed for which ask", () => {
   expect(pressed("switch:5")).toEqual({ answer: "switch", askId: 5 });
   expect(pressed("switch:")).toBeNull();
   expect(pressed(undefined)).toBeNull();
+});
+
+const failed = (reason: string, resetAt: number | null = null) => ({
+  api: "openai-responses",
+  provider: "openai",
+  reason,
+  message: "Incorrect API key provided.",
+  resetAt,
+});
+const now = 1_800_000_000_000;
+
+it("tells the owner on Telegram why Lumkin couldn't reply", () => {
+  expect(failureNotice(failed("InternalProviderError"), 42, origin, now)).toEqual({
+    chat_id: 42,
+    text: "⚠️ Lumkin couldn't reply. OpenAI had a problem on its side. Send a message to try again.",
+    parse_mode: "HTML",
+  });
+  expect(failureNotice(failed("RateLimitError", now + 5 * 60_000), 42, origin, now).text).toBe(
+    "⚠️ Lumkin couldn't reply. OpenAI has had too many requests. It asked to wait about 5 minutes. Send a message then to try again.",
+  );
+  expect(failureNotice(null, 42, origin, now).text).toBe(
+    "⚠️ Lumkin couldn't finish this. Send a message to try again.",
+  );
+  expect(failureNotice(failed("SomethingNew"), 42, origin, now).text).toBe(
+    "⚠️ Lumkin couldn't reply. OpenAI couldn't answer this. Send a message to try again.\n\nIncorrect API key provided.",
+  );
+});
+
+it("links Lumkin's page when the model needs connecting again", () => {
+  expect(failureNotice(failed("AuthenticationError"), 42, origin, now)).toEqual({
+    chat_id: 42,
+    text: "⚠️ OpenAI didn't accept Lumkin's connection. Connect it again on Lumkin's page, then send a message to carry on.",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "Connect it again", url: origin }]] },
+  });
+  expect(failureNotice(failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
+    "⚠️ OpenAI didn't accept Lumkin's connection. Connect it again on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
+  );
 });

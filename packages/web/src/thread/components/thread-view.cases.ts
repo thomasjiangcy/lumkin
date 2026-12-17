@@ -507,7 +507,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           readUpTo: null,
           threads: [],
           connections: {
-            model: { connected: true },
+            model: { connected: true, refused: null },
             search: { connected: true },
             telegram: { bot: null, started: false, refused: false },
           },
@@ -653,6 +653,7 @@ const showing = (
   asks: ReadonlyArray<typeof Ask.Type> = [],
   showSteps = true,
   telegram: typeof Connections.Type.telegram = { bot: null, started: false, refused: false },
+  refused: typeof Connections.Type.model.refused = null,
 ) =>
   Layer.merge(
     ReadThread.toLayer(() =>
@@ -664,7 +665,7 @@ const showing = (
         readUpTo: null,
         threads: [],
         connections: {
-          model: { connected: model },
+          model: { connected: model, refused },
           search: { connected: false },
           telegram,
         },
@@ -743,6 +744,18 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
   "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
+  "model-disconnected": {
+    props,
+    layer: showing(history, true, true, [], true, undefined, "chatgpt_plan"),
+  },
+  "claude-signed-out": {
+    props,
+    layer: showing(history, true, true, [], true, undefined, "claude_plan"),
+  },
+  "model-and-telegram-disconnected": {
+    props,
+    layer: showing(history, true, true, [], true, refusedBot, "openai_api"),
+  },
   "telegram-disconnected": {
     props,
     layer: showing(history, true, true, [], true, refusedBot),

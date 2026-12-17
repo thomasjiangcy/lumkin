@@ -132,7 +132,7 @@ const layer = (url: string) =>
         asks: [],
         threads: thread === "main" ? threads : [],
         connections: {
-          model: { connected: true },
+          model: { connected: true, refused: null },
           search: { connected: false },
           telegram: { bot: null, started: false, refused: false },
         },
