@@ -28,6 +28,7 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ConnectedToEmulator, startEmulator } from "./emulator.ts";
 import { startMcpServer } from "./mcp-server.ts";
+import { startPlatform } from "./parallel/platform.ts";
 import { inNewDataDirectory, NewDatabase, searchAt, ServerDatabase } from "./new-database.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
@@ -224,10 +225,13 @@ const send = (text: string) =>
 const finished = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
   events.find(({ type }) => type === "tool-finished")?.data;
 
-const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+type Platform = Effect.Success<typeof startPlatform>;
+
+const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const parallelUrl = yield* startParallel;
     const free = yield* startFreeParallel;
+    const platform = yield* startPlatform;
     const { url } = yield* startEmulator([
       {
         id: "search",
@@ -237,7 +241,7 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ]);
 
-    return yield* test.pipe(
+    return yield* test(platform).pipe(
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
@@ -245,7 +249,7 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([
                 ConnectedToEmulator(url),
-                searchAt(parallelUrl, free.url),
+                searchAt(parallelUrl, free.url, platform.url),
                 none,
                 inProcess,
                 toListeners,
@@ -264,7 +268,7 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   }).pipe(Effect.scoped);
 
 it.live("asks the owner to connect search, and searches once they do", () =>
-  serving(
+  serving(() =>
     Effect.gen(function* () {
       expect((yield* connections).search.connected).toBe(false);
 
@@ -290,7 +294,7 @@ it.live("asks the owner to connect search, and searches once they do", () =>
 );
 
 it.live("searches with Parallel's free tier once the owner says yes", () =>
-  serving(
+  serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId, ranOut } = yield* asked;
@@ -310,10 +314,108 @@ it.live("searches with Parallel's free tier once the owner says yes", () =>
   ),
 );
 
+const signInStarted = HttpClient.get("/connections/parallel/start").pipe(
+  Effect.flatMap((response) => response.json),
+);
+
+it.live("signs in to Parallel, makes a key for Lumkin, and searches with it", () =>
+  serving((platform) =>
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId } = yield* asked;
+
+      expect(yield* signInStarted).toEqual({ approve: true });
+      expect(yield* signInStarted).toEqual({ approve: true });
+      yield* platform.decide("device-1", "approved");
+      yield* platform.decide("device-2", "approved");
+      const events = yield* finishedTurn;
+
+      expect((yield* connections).search.connected).toBe(true);
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: found }],
+        isError: false,
+      });
+      expect(platform.seen.filter(({ path }) => path !== "/getServiceKeys/token")).toEqual([
+        {
+          method: "POST",
+          path: "/getServiceKeys/register",
+          authorization: undefined,
+          body: { client_name: "Lumkin" },
+        },
+        {
+          method: "POST",
+          path: "/getServiceKeys/device/code",
+          authorization: undefined,
+          body: {
+            client_id: "lumkin-1",
+            resource: "https://api.parallel.ai/account/service",
+            scope: "apps:read apps:create keys:create",
+          },
+        },
+        { method: "GET", path: "/device", authorization: undefined, body: {} },
+        expect.objectContaining({ path: "/getServiceKeys/device/code" }),
+        { method: "GET", path: "/device", authorization: undefined, body: {} },
+        {
+          method: "GET",
+          path: "/account/service/v1/apps",
+          authorization: "Bearer access-device-2",
+          body: {},
+        },
+        {
+          method: "POST",
+          path: "/account/service/v1/apps",
+          authorization: "Bearer access-device-2",
+          body: { app_name: "Lumkin" },
+        },
+        {
+          method: "POST",
+          path: "/account/service/v1/apps/app-1/keys",
+          authorization: "Bearer access-device-2",
+          body: { api_key_name: expect.stringMatching(/^Lumkin \d{4}-\d{2}-\d{2}$/) },
+        },
+      ]);
+      expect(
+        platform.seen.filter(({ path }) => path === "/getServiceKeys/token").at(-1)?.body,
+      ).toEqual({
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+        client_id: "lumkin-1",
+        device_code: "device-2",
+      });
+    }),
+  ),
+);
+
+it.live("keeps asking when the owner turns down signing in to Parallel", () =>
+  serving((platform) =>
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId } = yield* asked;
+
+      yield* signInStarted;
+      yield* platform.decide("device-1", "denied");
+      yield* soon(
+        Effect.sync(() =>
+          platform.seen.filter(({ path }) => path === "/getServiceKeys/token").at(-1),
+        ).pipe(
+          Effect.filterOrFail(
+            (last) => last !== undefined && last.body["device_code"] === "device-1",
+          ),
+        ),
+      );
+      yield* Effect.sleep(Duration.millis(200));
+
+      expect((yield* connections).search.connected).toBe(false);
+      expect((yield* read).asks.map((ask) => ask.toolCallId)).toEqual([toolCallId]);
+      expect(platform.seen.filter(({ path }) => path.startsWith("/account"))).toEqual([]);
+    }),
+  ),
+);
+
 const declined = [{ type: "text", text: declinedResult("search") }];
 
 it.live("goes on without searching when the owner says not now", () =>
-  serving(
+  serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId } = yield* asked;
@@ -329,7 +431,7 @@ it.live("goes on without searching when the owner says not now", () =>
 );
 
 it.live("takes a new message as not now", () =>
-  serving(
+  serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId } = yield* asked;
@@ -344,7 +446,7 @@ it.live("takes a new message as not now", () =>
 );
 
 it.live("ends the turn when stopped while asking", () =>
-  serving(
+  serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId } = yield* asked;

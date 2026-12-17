@@ -70,13 +70,13 @@ it("asks before searching with Parallel's free tier, and offers a key once it ru
     cardFor({ id: 7, capability: "search", switching: null, ranOut: true }, 42, origin),
   ).toEqual({
     chat_id: 42,
-    text: "Parallel's free searches have run out for now. I can search again later, or now if you add a Parallel API key on Lumkin's page.",
+    text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
         [
           { text: "Not now", callback_data: "no:7" },
-          { text: "Set it up", url: "https://lumkin.example/asks/7" },
+          { text: "Sign in to Parallel", url: "https://lumkin.example/asks/7" },
         ],
       ],
     },
