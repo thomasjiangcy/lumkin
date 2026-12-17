@@ -56,6 +56,7 @@ export const AskCard = <M>(
           toolCallIds: item.toolCallIds,
           bot: item.bot,
           paired: item.paired,
+          reconnecting: false,
         },
       });
     case "search":

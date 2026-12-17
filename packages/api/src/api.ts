@@ -294,6 +294,11 @@ const SignInGroup = HttpApiGroup.make("signIn")
 export const Connections = Schema.Struct({
   model: Schema.Struct({ connected: Schema.Boolean }),
   search: Schema.Struct({ connected: Schema.Boolean }),
+  telegram: Schema.Struct({
+    bot: Schema.NullOr(Schema.String),
+    started: Schema.Boolean,
+    refused: Schema.Boolean,
+  }),
 });
 
 export const OpenAiConnection = Schema.Struct({

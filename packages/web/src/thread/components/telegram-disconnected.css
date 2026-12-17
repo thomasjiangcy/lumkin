@@ -1,0 +1,59 @@
+@scope (.disconnected) {
+  :scope {
+    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent),
+      0 2px 5px -1px var(--lift);
+  }
+
+  .disconnected-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .disconnected-words {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .ask-title {
+    color: var(--danger);
+  }
+
+  .disconnected-mark {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.625rem;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  .disconnected-badge {
+    position: absolute;
+    right: -0.3125rem;
+    bottom: -0.3125rem;
+    display: grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 6%, var(--surface));
+    color: var(--surface);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+}

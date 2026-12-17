@@ -20,6 +20,7 @@ import {
   ThreadViewEvents,
   WaitToWelcome,
 } from "./thread-view.ts";
+import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
 import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
@@ -51,7 +52,11 @@ const thread = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: { model: { connected: true }, search: { connected: false } },
+  connections: {
+    model: { connected: true },
+    search: { connected: false },
+    telegram: { bot: null, started: false, refused: false },
+  },
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -113,7 +118,11 @@ it.live("greets the owner before anything has been said", () =>
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: { model: { connected: true }, search: { connected: false } },
+        connections: {
+          model: { connected: true },
+          search: { connected: false },
+          telegram: { bot: null, started: false, refused: false },
+        },
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -364,7 +373,11 @@ const empty = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: { model: { connected: true }, search: { connected: false } },
+  connections: {
+    model: { connected: true },
+    search: { connected: false },
+    telegram: { bot: null, started: false, refused: false },
+  },
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -994,7 +1007,11 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       parentEventId: null,
       readUpTo: null,
       threads: [],
-      connections: { model: { connected: true }, search: { connected: false } },
+      connections: {
+        model: { connected: true },
+        search: { connected: false },
+        telegram: { bot: null, started: false, refused: false },
+      },
       settings: {
         "ui.show_steps": true,
         "model.provider": "" as const,
@@ -1122,7 +1139,11 @@ it.live("keeps the message box closed until a model is connected", () =>
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: { model: { connected: false }, search: { connected: false } },
+        connections: {
+          model: { connected: false },
+          search: { connected: false },
+          telegram: { bot: null, started: false, refused: false },
+        },
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -1162,7 +1183,11 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: { model: { connected: false }, search: { connected: false } },
+        connections: {
+          model: { connected: false },
+          search: { connected: false },
+          telegram: { bot: null, started: false, refused: false },
+        },
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -1437,6 +1462,41 @@ it.live("says the search was skipped once the owner says not now", () =>
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
       .toHaveCount(1)
       .expect(searchConnected)
+      .toBeAbsent();
+  }),
+);
+
+it.live("shows a refused Telegram bot above Main's message box until it's connected again", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const refused = {
+      ...thread,
+      connections: {
+        ...thread.connections,
+        telegram: { bot: "lumkin_home_bot", started: true, refused: true },
+      },
+    };
+    const disconnected = Locator.text("Your Telegram bot is disconnected");
+    const again = HtmlLocator.role("button", { name: "Connect it again" });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", thread)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .expect(disconnected)
+      .toBeAbsent()
+      .loaded("thread", refused)
+      .expect(disconnected)
+      .toHaveCount(1)
+      .click(again)
+      .expect(disconnected)
+      .toBeAbsent()
+      .childEmit(TelegramAsk, "telegram-reconnect", TelegramAskEvents.Cancelled())
+      .expect(disconnected)
+      .toHaveCount(1)
+      .loaded("thread", thread)
+      .expect(disconnected)
       .toBeAbsent();
   }),
 );

@@ -380,6 +380,13 @@ const ConnectionHandlers = HttpApiBuilder.group(
             connected,
           })),
           search: Effect.map(search.connected, (connected) => ({ connected })),
+          telegram: Effect.map(
+            Effect.orDie(telegram.bot),
+            Option.match({
+              onNone: () => ({ bot: null, started: false, refused: false }),
+              onSome: ({ username, started, refused }) => ({ bot: username, started, refused }),
+            }),
+          ),
         }),
       )
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))

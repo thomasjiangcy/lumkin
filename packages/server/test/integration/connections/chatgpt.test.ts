@@ -248,6 +248,7 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       expect(yield* connections).toEqual({
         model: { connected: false },
         search: { connected: false },
+        telegram: { bot: null, started: false, refused: false },
       });
 
       yield* send;
@@ -257,6 +258,7 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       expect(yield* connections).toEqual({
         model: { connected: true },
         search: { connected: false },
+        telegram: { bot: null, started: false, refused: false },
       });
 
       yield* finishedTurns(1);

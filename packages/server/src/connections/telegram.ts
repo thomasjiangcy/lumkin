@@ -43,10 +43,16 @@ export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
   readonly started: boolean;
+  readonly refused: boolean;
 }
 
 const Saved = Schema.fromJsonString(
-  Schema.Struct({ token: Schema.String, username: Schema.String, started: Schema.Boolean }),
+  Schema.Struct({
+    token: Schema.String,
+    username: Schema.String,
+    started: Schema.Boolean,
+    refused: Schema.optionalKey(Schema.Boolean),
+  }),
 );
 
 const Reply = Schema.Struct({
@@ -151,7 +157,11 @@ export const make = Effect.gen(function* () {
         onNone: () => Effect.succeedNone,
         onSome: (value) =>
           Effect.map(Schema.decodeEffect(Saved)(Redacted.value(value)), (saved) =>
-            Option.some<Bot>({ ...saved, token: Redacted.make(saved.token) }),
+            Option.some<Bot>({
+              ...saved,
+              token: Redacted.make(saved.token),
+              refused: saved.refused === true,
+            }),
           ),
       }),
     ),
@@ -181,7 +191,7 @@ export const make = Effect.gen(function* () {
         (current) => current.username === username && current.started,
       );
 
-      yield* save({ token, username, started });
+      yield* save({ token, username, started, refused: false });
       yield* SubscriptionRef.update(version, (n) => n + 1);
 
       return started;
@@ -191,6 +201,18 @@ export const make = Effect.gen(function* () {
 
       if (Option.isSome(current)) {
         yield* save({ ...current.value, started: true });
+      }
+    }),
+    refused: Effect.fn("telegram.refused")(function* (token) {
+      const current = yield* bot;
+
+      if (
+        Option.isSome(current) &&
+        !current.value.refused &&
+        Redacted.value(current.value.token) === Redacted.value(token)
+      ) {
+        yield* save({ ...current.value, refused: true });
+        yield* SubscriptionRef.update(version, (n) => n + 1);
       }
     }),
     bot,
@@ -269,8 +291,11 @@ export class Telegram extends Context.Service<
     readonly botUsername: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<string, TokenRefused | TelegramUnavailable>;
-    readonly connect: (bot: Omit<Bot, "started">) => Effect.Effect<boolean, SecretError>;
+    readonly connect: (
+      bot: Omit<Bot, "started" | "refused">,
+    ) => Effect.Effect<boolean, SecretError>;
     readonly started: () => Effect.Effect<void, SecretError>;
+    readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;
     readonly changes: Stream.Stream<void>;
     readonly updates: (

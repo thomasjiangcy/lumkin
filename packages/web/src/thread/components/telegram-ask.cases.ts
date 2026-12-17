@@ -8,8 +8,10 @@ const props = {
   toolCallIds: ["call-telegram"],
   bot: null,
   paired: false,
+  reconnecting: false,
 };
 const replaceProps = { ...props, bot: "lumkin_home_bot", paired: true };
+const reconnectProps = { ...props, bot: "lumkin_home_bot", paired: true, reconnecting: true };
 const typed = {
   step: "token" as const,
   token: "8412093317:AAHq2vXf9kLm3pR7sT1uW5yZ0bC4dE6gJ8",
@@ -48,6 +50,7 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
   "pair-expired": { props, model: { ...pairing, expired: true } },
   "pair-failed": { props, model: { ...pairing, link: null, failure: "failed" } },
   replace: { props: replaceProps },
+  reconnect: { props: reconnectProps },
   "replace-typed": { props: replaceProps, model: { ...replacing, token: typed.token } },
   "replace-connecting": {
     props: replaceProps,
