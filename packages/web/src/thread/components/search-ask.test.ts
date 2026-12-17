@@ -22,7 +22,10 @@ const props = {
 const keyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connect = HtmlLocator.role("button", { name: "Connect" });
 const notNow = HtmlLocator.role("button", { name: "Not now" });
-const useKey = HtmlLocator.role("button", { name: "Use an API key" });
+const useKey = HtmlLocator.role("button", { name: "use an API key" });
+const signIn = HtmlLocator.role("link", { name: "Sign in to Parallel" });
+const openAgain = HtmlLocator.role("link", { name: "Open Parallel again" });
+const finish = Locator.text("Finish signing in on Parallel's page, in the other tab.");
 const free = HtmlLocator.role("button", { name: "Search with Parallel" });
 
 it.live(
@@ -65,6 +68,44 @@ it.live("offers a key when the free searches ran out, and goes back from it", ()
       .click(HtmlLocator.role("button", { name: "Back" }))
       .expect(Locator.text("Parallel's free searches ran out for now"))
       .toHaveCount(1);
+  }),
+);
+
+it.live("signs in to Parallel in another tab when the free searches ran out", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(SearchAskNoDeps, { ...props, ranOut: true });
+
+    scene
+      .expect(signIn)
+      .toHaveAttribute("href", "/connections/parallel/start")
+      .expect(signIn)
+      .toHaveAttribute("target", "_blank")
+      .expect(finish)
+      .toBeAbsent()
+      .click(signIn)
+      .expect(finish)
+      .toHaveCount(1)
+      .expect(signIn)
+      .toBeAbsent()
+      .expect(openAgain)
+      .toHaveAttribute("href", "/connections/parallel/start")
+      .expect(useKey)
+      .toBeAbsent();
+  }),
+);
+
+it.live("offers to sign in to Parallel the first time too", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(SearchAskNoDeps, props);
+
+    scene
+      .click(HtmlLocator.role("link", { name: "Sign in" }))
+      .expect(finish)
+      .toHaveCount(1)
+      .expect(openAgain)
+      .toHaveAttribute("href", "/connections/parallel/start")
+      .expect(free)
+      .toBeAbsent();
   }),
 );
 

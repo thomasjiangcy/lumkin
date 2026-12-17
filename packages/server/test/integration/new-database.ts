@@ -1,5 +1,6 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
@@ -16,6 +17,7 @@ import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
+import * as LocalSecrets from "#secrets/local.ts";
 
 const anotherThread = Layer.effectDiscard(startThread());
 
@@ -39,8 +41,17 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 
 export const NewDatabase = inNewDataDirectory(Database);
 
-export const searchAt = (parallelUrl?: string, freeUrl?: string) =>
-  ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(Layer.provideMerge(Parallel.layer));
+export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: string) =>
+  ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(
+    Layer.provideMerge(
+      platformUrl === undefined
+        ? Parallel.layer
+        : Parallel.layerAt({ platform: platformUrl, account: platformUrl }).pipe(
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provide(LocalSecrets.layer),
+          ),
+    ),
+  );
 
 export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 

@@ -10,6 +10,7 @@ const props = {
 };
 const fresh = {
   keying: false,
+  signingIn: false,
   key: "",
   allowing: false,
   connecting: false,
@@ -23,7 +24,9 @@ export const SearchAskCases = Case.make(SearchAskNoDeps, {
   "1-starting": { props, model: { ...fresh, allowing: true } },
   "1-failed": { props, model: { ...fresh, failure: "failed" } },
   "1-not-now": { props, model: { ...fresh, declining: true } },
+  "1-signing-in": { props, model: { ...fresh, signingIn: true } },
   "2-ran-out": { props: { ...props, ranOut: true } },
+  "2-signing-in": { props: { ...props, ranOut: true }, model: { ...fresh, signingIn: true } },
   "3-key": { props, model: { ...fresh, keying: true } },
   "3-typed": { props, model: typed },
   "3-connecting": { props, model: { ...typed, connecting: true } },

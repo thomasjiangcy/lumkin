@@ -25,7 +25,7 @@ export const freeSearchWords =
   "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.";
 
 export const ranOutWords =
-  "Parallel's free searches have run out for now. I can search again later, or now if you add a Parallel API key on Lumkin's page";
+  "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page";
 
 export const cardFor = (
   ask: Asked,
@@ -69,7 +69,17 @@ export const cardFor = (
         chat_id: chatId,
         text: `${needs}.`,
         parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[notNow, { text: "Set it up", url: page }]] },
+        reply_markup: {
+          inline_keyboard: [
+            [
+              notNow,
+              {
+                text: ask.capability === "search" ? "Sign in to Parallel" : "Set it up",
+                url: page,
+              },
+            ],
+          ],
+        },
       }
     : {
         chat_id: chatId,

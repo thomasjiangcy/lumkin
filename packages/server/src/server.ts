@@ -601,9 +601,36 @@ const finishGoogleSignIn = Effect.gen(function* () {
   );
 });
 
-const GoogleSignIn = Layer.mergeAll(
+const startParallelSignIn = Effect.gen(function* () {
+  if (!(yield* signedIn)) {
+    return HttpServerResponse.redirect("/sign-in");
+  }
+
+  const parallel = yield* Parallel;
+  const { origin } = yield* publicUrl;
+  const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();
+
+  return yield* parallel
+    .signIn(origin, searchConnected().pipe(Effect.provide(context), Effect.orDie))
+    .pipe(
+      Effect.map(({ url }) => HttpServerResponse.redirect(url)),
+      Effect.catchTag("ParallelSignInFailed", ({ reason }) =>
+        Effect.as(
+          Effect.logWarning(`Couldn't start signing in to Parallel: ${reason}`),
+          HttpServerResponse.text(
+            `Parallel didn't start signing in: ${reason}. Go back to Lumkin and try again in a moment.`,
+            { status: 502 },
+          ),
+        ),
+      ),
+      Effect.orDie,
+    );
+});
+
+const SignInRoutes = Layer.mergeAll(
   HttpRouter.add("GET", "/connections/google/start", startGoogleSignIn),
   HttpRouter.add("GET", "/connections/google/finish", finishGoogleSignIn),
+  HttpRouter.add("GET", "/connections/parallel/start", startParallelSignIn),
 );
 
 const Routes = Layer.mergeAll(
@@ -621,7 +648,7 @@ const Routes = Layer.mergeAll(
     Layer.provide(SignedInWithSession),
   ),
   Pages,
-  GoogleSignIn,
+  SignInRoutes,
   SameOrigin,
 );
 
