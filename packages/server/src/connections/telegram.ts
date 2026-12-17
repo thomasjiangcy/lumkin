@@ -24,6 +24,10 @@ export class TelegramUnavailable extends Data.TaggedError("TelegramUnavailable")
   readonly retryAfter?: Duration.Duration;
 }> {}
 
+export class MessageRefused extends Data.TaggedError("MessageRefused")<{
+  readonly chatGone: boolean;
+}> {}
+
 export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
@@ -38,10 +42,13 @@ const Reply = Schema.Struct({
   ok: Schema.Boolean,
   result: Schema.optionalKey(Schema.Unknown),
   error_code: Schema.optionalKey(Schema.Int),
+  description: Schema.optionalKey(Schema.String),
   parameters: Schema.optionalKey(Schema.Struct({ retry_after: Schema.optionalKey(Schema.Int) })),
 });
 
 const Me = Schema.Struct({ username: Schema.String });
+
+const Sent = Schema.Struct({ message_id: Schema.Int });
 
 const Decoded = Schema.Struct({
   update_id: Schema.Int,
@@ -67,6 +74,8 @@ export type Update = typeof Decoded.Type & { readonly raw: unknown };
 const UpdateId = Schema.Struct({ update_id: Schema.Int });
 
 const tokenShape = /^\d+:[\w-]+$/;
+
+const unavailable = () => Effect.fail(new TelegramUnavailable({}));
 
 export const make = Effect.gen(function* () {
   const secrets = yield* SecretStore;
@@ -101,6 +110,11 @@ export const make = Effect.gen(function* () {
       if (reply.error_code === 401 || reply.error_code === 404) {
         return yield* new TokenRefused();
       }
+      if (reply.error_code === 403 || reply.error_code === 400) {
+        return yield* new MessageRefused({
+          chatGone: reply.error_code === 403 || /chat not found/i.test(reply.description ?? ""),
+        });
+      }
       if (reply.error_code === 409) {
         yield* Effect.logWarning(
           "Another Lumkin is reading this bot's messages, and Telegram lets only one at a time",
@@ -134,7 +148,9 @@ export const make = Effect.gen(function* () {
 
   return Telegram.of({
     botUsername: Effect.fn("telegram.getMe")(function* (token) {
-      const me = yield* call(token, "getMe", {});
+      const me = yield* call(token, "getMe", {}).pipe(
+        Effect.catchTag("MessageRefused", unavailable),
+      );
 
       return yield* Schema.decodeUnknownEffect(Me)(me).pipe(
         Effect.mapError(() => new TelegramUnavailable({})),
@@ -167,6 +183,7 @@ export const make = Effect.gen(function* () {
         allowed_updates: ["message", "my_chat_member"],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
+        Effect.catchTag("MessageRefused", unavailable),
         Effect.timeoutOrElse({
           duration: Duration.seconds(70),
           orElse: () => Effect.fail(new TelegramUnavailable({})),
@@ -186,8 +203,20 @@ export const make = Effect.gen(function* () {
         }),
       );
     }),
-    sendMessage: Effect.fn("telegram.sendMessage")(function* (token, chatId, text) {
-      yield* call(token, "sendMessage", { chat_id: chatId, text });
+    sendMessage: Effect.fn("telegram.sendMessage")(function* (token, chatId, text, html = false) {
+      const sent = yield* call(token, "sendMessage", {
+        chat_id: chatId,
+        text,
+        ...(html ? { parse_mode: "HTML" } : {}),
+      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
+
+      return yield* Schema.decodeUnknownEffect(Sent)(sent).pipe(
+        Effect.mapError(() => new TelegramUnavailable({})),
+        Effect.map(({ message_id }) => message_id),
+      );
+    }),
+    typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
+      yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
     }),
     leaveChat: Effect.fn("telegram.leaveChat")(function* (token, chatId) {
       yield* call(token, "leaveChat", { chat_id: chatId });
@@ -213,11 +242,16 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
       text: string,
-    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable>;
+      html?: boolean,
+    ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly typing: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly leaveChat: (
       token: Redacted.Redacted<string>,
       chatId: number,
-    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable>;
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
   }
 >()("lumkin/connections/Telegram") {
   static readonly layerNoDeps = Layer.effect(Telegram, make);

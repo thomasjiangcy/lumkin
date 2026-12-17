@@ -2,6 +2,7 @@ import { Duration, Effect, Layer, Option, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
+import { setBlocked } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
@@ -11,7 +12,7 @@ import { received } from "./messages.ts";
 import { pair } from "./pairing.ts";
 
 export const pairedWords =
-  "Hi, it's Lumkin. You're paired, so I'll know it's you here. For now my replies show on Lumkin's page, not here.";
+  "Hi, it's Lumkin. You're paired, so I'll know it's you here. Message me here as you would on Lumkin's page.";
 
 export const expiredWords = "That link has expired. Open the new one from Lumkin's page.";
 
@@ -35,11 +36,18 @@ const away = new Set(["left", "kicked"]);
 export const answer = Effect.fn("telegram.answer")(function* (username: string, update: Update) {
   const membership = update.my_chat_member;
 
+  if (membership !== undefined && membership.chat.type === "private") {
+    const blocked = membership.new_chat_member.status === "kicked";
+    const thread = yield* setBlocked("telegram", String(membership.chat.id), blocked);
+
+    if (Option.isSome(thread)) {
+      yield* threadChanged(thread.value);
+    }
+    return Option.none<Action>();
+  }
   if (membership !== undefined) {
     const joined =
-      membership.chat.type !== "private" &&
-      away.has(membership.old_chat_member.status) &&
-      !away.has(membership.new_chat_member.status);
+      away.has(membership.old_chat_member.status) && !away.has(membership.new_chat_member.status);
 
     return joined && !(yield* isOwner("telegram", String(membership.from.id)))
       ? Option.some<Action>({ kind: "leave", chatId: membership.chat.id })

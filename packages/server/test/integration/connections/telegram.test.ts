@@ -7,7 +7,9 @@ import { SqlClient } from "effect/sql";
 
 import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
 import { Telegram, type Update } from "#connections/telegram.ts";
+import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
+import { recordSent } from "#external/threads.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
@@ -116,16 +118,21 @@ const asked = soon(
 const post = (path: string, body: unknown = {}) =>
   HttpClientRequest.post(path).pipe(HttpClientRequest.bodyJsonUnsafe(body), HttpClient.execute);
 
-const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+const connecting = [
+  {
+    id: "connect",
+    match: { hasToolResult: false },
+    reply: [{ type: "tool_call", name: "connect", arguments: { service: "telegram" } }],
+  },
+  { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+];
+
+const serving = <A, E, R>(
+  test: Effect.Effect<A, E, R>,
+  rules: ReadonlyArray<unknown> = connecting,
+) =>
   Effect.gen(function* () {
-    const { url } = yield* startEmulator([
-      {
-        id: "connect",
-        match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "connect", arguments: { service: "telegram" } }],
-      },
-      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
-    ]);
+    const { url } = yield* startEmulator(rules);
 
     return yield* test.pipe(
       Effect.provide(
@@ -185,7 +192,7 @@ it("tells the model the bot's address, and the page which bot", () => {
   const result = connectedResult("telegram", "lumkin_home_bot");
 
   expect(result).toBe(
-    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, but your replies don't go back to Telegram yet.",
+    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.",
   );
   expect(connectedAccount(result)).toBe("@lumkin_home_bot");
 });
@@ -378,5 +385,84 @@ it.live(
           text: "Can you check Thursday?",
         });
       }),
+    ),
+);
+
+const long = `**Booked.** ${"Thursday works. ".repeat(200).trim()}\n\n${"Friday too. ".repeat(250).trim()}`;
+
+const membership = (from: string, to: string) =>
+  update({
+    update_id: 3,
+    my_chat_member: {
+      chat: { id: 42, type: "private" },
+      from: { id: 7 },
+      old_chat_member: { status: from },
+      new_chat_member: { status: to },
+    },
+  });
+
+it.live(
+  "hands each finished reply to Telegram once, in parts, and stops while the owner blocks the bot",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
+
+        const [linked] = yield* sql<{ readonly threadId: number }>`
+        select thread_id as threadId from external_threads where external_id = '42'
+      `;
+        const threadId = linked?.threadId ?? 0;
+        const next = nextPart(threadId);
+        const replied = soon(
+          next.pipe(
+            Effect.filterOrFail(Option.isSome),
+            Effect.map(({ value }) => value),
+          ),
+        );
+
+        const first = yield* replied;
+        expect(first).toMatchObject({ chatId: 42, index: 0 });
+        expect(first.html.startsWith("<b>Booked.</b> Thursday works.")).toBe(true);
+        expect(first.plain.startsWith("Booked. Thursday works.")).toBe(true);
+        expect(yield* typingIn(threadId)).toEqual(Option.none());
+
+        yield* recordSent({
+          externalThreadId: first.externalThreadId,
+          externalId: "20",
+          eventId: first.eventId,
+          part: 0,
+        });
+        const second = yield* replied;
+        expect(second).toMatchObject({ eventId: first.eventId, index: 1 });
+        expect(second.plain).toBe("Friday too. ".repeat(250).trim());
+
+        yield* recordSent({
+          externalThreadId: first.externalThreadId,
+          externalId: "21",
+          eventId: first.eventId,
+          part: 1,
+        });
+        expect(yield* next).toEqual(Option.none());
+
+        yield* answer(bot.username, membership("member", "kicked"));
+        yield* answer(bot.username, message(11, { text: "And Friday?" }));
+        const answered = soon(
+          sql<{ readonly count: number }>`
+          select count(*) as count from events
+          where thread_id = ${threadId} and type = 'turn-finished'
+        `.pipe(Effect.filterOrFail(([row]) => row?.count === 2)),
+        );
+        yield* answered;
+        expect(yield* next).toEqual(Option.none());
+
+        yield* answer(bot.username, membership("kicked", "member"));
+        const third = yield* replied;
+        expect(third.eventId).toBeGreaterThan(first.eventId);
+        expect(third.index).toBe(0);
+      }),
+      [{ id: "reply", match: { hasToolResult: false }, reply: [{ type: "text", text: long }] }],
     ),
 );
