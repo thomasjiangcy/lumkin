@@ -25,7 +25,7 @@ import { Telegram } from "#connections/telegram.ts";
 import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
 import { connected, Models } from "#model/models.ts";
-import type { Provider } from "#model/providers.ts";
+import { connectedProviders, type Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -391,6 +391,14 @@ const ConnectionHandlers = HttpApiBuilder.group(
       name: typeof Linkable.Type,
     ): Effect.Effect<typeof ConnectionState.Type, SecretError> => {
       switch (name) {
+        case "model":
+          return connectedProviders.pipe(
+            Effect.map((providers) => ({ _tag: "model" as const, providers })),
+            Effect.provideService(ChatGpt, chatGpt),
+            Effect.provideService(OpenAiApi, openAiApi),
+            Effect.provideService(AnthropicApi, anthropicApi),
+            Effect.provideService(ClaudePlan, claudePlan),
+          );
         case "search":
           return Effect.map(search.connected, (connected) => ({ _tag: "search", connected }));
         case "google":

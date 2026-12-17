@@ -147,6 +147,10 @@ it.live(
         url: `${emulator.url}/v1`,
       });
       expect(connected.status).toBe(204);
+      expect(yield* call(page, "GET", "/connections/model/state")).toEqual({
+        status: 200,
+        body: { _tag: "model", providers: ["openai_api"] },
+      });
       yield* Effect.promise(() =>
         page.getByText("Which provider should Lumkin use?").waitFor({ state: "detached" }),
       );
