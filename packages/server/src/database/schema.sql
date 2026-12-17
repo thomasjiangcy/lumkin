@@ -59,6 +59,16 @@ CREATE TABLE identities (
 
 CREATE INDEX identities_by_person on identities (person_id);
 
+CREATE TABLE external_threads (
+      id integer primary key autoincrement,
+      provider text not null,
+      external_id text not null,
+      audience text not null check (audience in ('private', 'shared')),
+      thread_id integer not null unique references threads (id),
+      created_at integer not null,
+      unique (provider, external_id)
+    ) strict;
+
 CREATE TABLE events (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
@@ -100,6 +110,18 @@ CREATE TABLE idempotency_keys (
     ) strict;
 
 CREATE INDEX idempotency_keys_by_thread on idempotency_keys (thread_id);
+
+CREATE TABLE external_messages (
+      id integer primary key autoincrement,
+      external_thread_id integer not null references external_threads (id),
+      external_id text not null,
+      direction text not null check (direction in ('in', 'out')),
+      queue_id integer,
+      payload text,
+      created_at integer not null,
+      unique (external_thread_id, external_id),
+      check (direction = 'out' or (queue_id is not null and payload is not null))
+    ) strict;
 
 CREATE TABLE files (
       hash text primary key,

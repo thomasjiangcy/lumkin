@@ -7,10 +7,11 @@ import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
+import { received } from "./messages.ts";
 import { pair } from "./pairing.ts";
 
 export const pairedWords =
-  "Hi, it's Lumkin. You're paired, so I'll know it's you here. I can't read messages here yet.";
+  "Hi, it's Lumkin. You're paired, so I'll know it's you here. For now my replies show on Lumkin's page, not here.";
 
 export const expiredWords = "That link has expired. Open the new one from Lumkin's page.";
 
@@ -45,15 +46,16 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
       : Option.none<Action>();
   }
   const message = update.message;
-  const start = message?.text === undefined ? null : /^\/start (\S+)$/.exec(message.text);
-  const code = start?.[1];
 
-  if (
-    message === undefined ||
-    message.chat.type !== "private" ||
-    message.from === undefined ||
-    code === undefined
-  ) {
+  if (message === undefined || message.chat.type !== "private" || message.from === undefined) {
+    return Option.none<Action>();
+  }
+  const code = /^\/start (\S+)$/.exec(message.text ?? "")?.[1];
+
+  if (code === undefined) {
+    if (message.text !== "/start" && (yield* isOwner("telegram", String(message.from.id)))) {
+      yield* received(update);
+    }
     return Option.none<Action>();
   }
   const result = yield* pair(code, { id: message.from.id, name: message.from.first_name });
