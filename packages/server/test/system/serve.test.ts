@@ -81,6 +81,15 @@ it.live(
       expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
       const thread = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
       expect([thread.status, thread.headers.get("location")]).toEqual([302, "/sign-in"]);
+      const linked = yield* Effect.promise(() =>
+        fetch(`${url}/connect/search`, { redirect: "manual" }),
+      );
+      expect([linked.status, linked.headers.get("location")]).toEqual([
+        302,
+        "/sign-in?next=%2Fconnect%2Fsearch",
+      ]);
+      const unknown = yield* Effect.promise(() => fetch(`${url}/connect/nothing`));
+      expect(unknown.status).toBe(404);
 
       const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
       const link = init.stdout.trim();
@@ -117,9 +126,23 @@ it.live(
         await page.waitForURL(`${url}/sign-in`);
       });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
-      expect(yield* clickThrough(page, url, `${url}/sign-in`, "Sign in")).toBe("Hi, I'm Lumkin.");
+      yield* Effect.promise(async () => {
+        await page.goto(`${url}/connect/search`);
+        await page.waitForURL(`${url}/sign-in?next=%2Fconnect%2Fsearch`);
+        await page.getByRole("button", { name: "Sign in" }).click();
+        await page.waitForURL(`${url}/connect/search`);
+        await page.getByRole("button", { name: "Connect" }).waitFor();
+        expect(await page.getByRole("button", { name: "Not now" }).count()).toBe(0);
+      });
+      expect(yield* call(page, "GET", "/connections/search/state")).toEqual({
+        status: 200,
+        body: { _tag: "search", connected: false },
+      });
 
-      yield* Effect.promise(() => page.getByText("Which provider should Lumkin use?").waitFor());
+      yield* Effect.promise(async () => {
+        await page.goto(`${url}/`);
+        await page.getByText("Which provider should Lumkin use?").waitFor();
+      });
       const connected = yield* call(page, "POST", "/connections/openai", {
         url: `${emulator.url}/v1`,
       });

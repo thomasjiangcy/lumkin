@@ -144,7 +144,7 @@ export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
   props: Schema.Struct({
     id: Schema.String,
-    thread: ThreadId,
+    thread: Schema.NullOr(ThreadId),
     toolCallIds: Schema.Array(Schema.String),
     clientSaved: Schema.Boolean,
     adding: Schema.Boolean,
@@ -192,12 +192,15 @@ export const GoogleAskNoDeps = Html.component({
     RequestedCopy: ($) => $.run(CopyAddress.make({ address: $.props.returnAddress })),
     SucceededCopyAddress: ($) => $.evolve({ copied: true }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, flag: null }),
-    RequestedDecline: ($) =>
-      $.model.declining
+    RequestedDecline: ($) => {
+      const { thread, toolCallIds } = $.props;
+
+      return $.model.declining || thread === null
         ? $.model
         : $.evolve({ declining: true, flag: null }).run(
-            DeclineGoogleAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
-          ),
+            DeclineGoogleAsks.make({ thread, toolCallIds }),
+          );
+    },
     SucceededDeclineGoogleAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineGoogleAsks: ($) => $.evolve({ declining: false, flag: "failed" }),
   },
@@ -207,12 +210,14 @@ export const GoogleAskNoDeps = Html.component({
     const named = adding ? "Add another Google account" : "Connect Google";
     const busy = model.saving || model.declining;
 
-    const notNow = h.button
-      .class("button", "quiet")
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", GoogleAskMessage.RequestedDecline())
-      .children(model.declining ? "Skipping…" : "Not now");
+    const notNow =
+      h.props.thread !== null &&
+      h.button
+        .class("button", "quiet")
+        .attr("type", "button")
+        .disabled(busy)
+        .on("click", GoogleAskMessage.RequestedDecline())
+        .children(model.declining ? "Skipping…" : "Not now");
 
     if (model.step === "setup") {
       return h.form

@@ -2,9 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
+import { Linkable } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { isSession } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
@@ -82,17 +83,31 @@ const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
 
-const mainThread = Effect.gen(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest;
-  const token = request.cookies[SessionCookie.key];
-  const signedIn = token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
+const signedIn = Effect.gen(function* () {
+  const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
 
-  return signedIn ? yield* page : HttpServerResponse.redirect("/sign-in");
+  return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
+});
+
+const mainThread = Effect.flatMap(signedIn, (yes) =>
+  yes ? page : Effect.succeed(HttpServerResponse.redirect("/sign-in")),
+);
+
+const connect = Effect.gen(function* () {
+  const { name = "" } = yield* HttpRouter.params;
+
+  if (!Schema.is(Linkable)(name)) {
+    return HttpServerResponse.empty({ status: 404 });
+  }
+  return (yield* signedIn)
+    ? yield* page
+    : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(`/connect/${name}`)}`);
 });
 
 export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/", mainThread),
   HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/sign-in", page),
+  HttpRouter.add("GET", "/connect/:name", connect),
   HttpRouter.add("GET", "/assets/:name", asset),
 );

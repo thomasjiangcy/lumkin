@@ -282,6 +282,14 @@ export const Connections = Schema.Struct({
   search: Schema.Struct({ connected: Schema.Boolean }),
 });
 
+export const Linkable = Schema.Literals(["search", "google", "telegram"]);
+
+export const ConnectionState = Schema.TaggedUnion({
+  search: { connected: Schema.Boolean },
+  google: { clientSaved: Schema.Boolean, accounts: Schema.Int },
+  telegram: { bot: Schema.NullOr(Schema.String), paired: Schema.Boolean },
+});
+
 export const OpenAiConnection = Schema.Struct({
   url: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/))),
   key: Schema.optionalKey(Schema.Redacted(Schema.NonEmptyString)),
@@ -324,6 +332,12 @@ export const ClaudePlanConnection = Schema.Struct({
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Connections }))
+  .add(
+    HttpApiEndpoint.get("state", "/connections/:name/state", {
+      params: { name: Linkable },
+      success: ConnectionState,
+    }),
+  )
   .add(
     HttpApiEndpoint.post("signInToChatGpt", "/connections/chatgpt/sign-in", {
       success: Schema.Struct({ url: Schema.String }),

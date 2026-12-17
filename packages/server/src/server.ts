@@ -4,8 +4,16 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import { type Ask, LumkinApi, providerWords, TooLarge } from "@lumkin/api";
+import {
+  type Ask,
+  type ConnectionState,
+  type Linkable,
+  LumkinApi,
+  providerWords,
+  TooLarge,
+} from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
+import type { SecretError } from "#secrets/store.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Google } from "#connections/google.ts";
@@ -379,6 +387,30 @@ const ConnectionHandlers = HttpApiBuilder.group(
         Effect.provide(context),
       );
 
+    const connectionState = (
+      name: typeof Linkable.Type,
+    ): Effect.Effect<typeof ConnectionState.Type, SecretError> => {
+      switch (name) {
+        case "search":
+          return Effect.map(search.connected, (connected) => ({ _tag: "search", connected }));
+        case "google":
+          return Effect.map(
+            Effect.all([google.clientSaved, google.accounts]),
+            ([clientSaved, accounts]) => ({
+              _tag: "google",
+              clientSaved,
+              accounts: accounts.length,
+            }),
+          );
+        case "telegram":
+          return Effect.map(telegram.bot, (bot) => ({
+            _tag: "telegram",
+            bot: Option.match(bot, { onNone: () => null, onSome: ({ username }) => username }),
+            paired: Option.exists(bot, ({ started }) => started),
+          }));
+      }
+    };
+
     return handlers
       .handle("list", () =>
         Effect.all({
@@ -388,6 +420,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
           search: Effect.map(search.connected, (connected) => ({ connected })),
         }),
       )
+      .handle("state", ({ params }) => Effect.orDie(connectionState(params.name)))
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(
