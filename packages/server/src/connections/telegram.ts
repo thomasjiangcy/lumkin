@@ -35,6 +35,7 @@ export type Button =
 export interface Card {
   readonly chat_id: number;
   readonly text: string;
+  readonly parse_mode: "HTML";
   readonly reply_markup: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
 }
 
@@ -243,9 +244,12 @@ export const make = Effect.gen(function* () {
       );
     }),
     closeCard: Effect.fn("telegram.editMessageText")(function* (token, chatId, messageId, text) {
-      yield* call(token, "editMessageText", { chat_id: chatId, message_id: messageId, text }).pipe(
-        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
-      );
+      yield* call(token, "editMessageText", {
+        chat_id: chatId,
+        message_id: messageId,
+        text,
+        parse_mode: "HTML",
+      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
     }),
     answerButton: Effect.fn("telegram.answerCallbackQuery")(function* (token, id) {
       yield* call(token, "answerCallbackQuery", { callback_query_id: id });

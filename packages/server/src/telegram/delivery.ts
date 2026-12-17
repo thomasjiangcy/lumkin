@@ -21,7 +21,7 @@ import {
 import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
-import { cardFor, closedText, withLinkInText } from "./cards.ts";
+import { cardFor, closedText } from "./cards.ts";
 import { parts } from "./format.ts";
 
 const provider = "telegram";
@@ -152,10 +152,10 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
       Effect.catchTag("MessageRefused", (refused) =>
         refused.chatGone
           ? Effect.fail(refused)
-          : Effect.map(telegram.sendCard(bot.token, withLinkInText(card)), (messageId) => ({
-              messageId,
-              card: withLinkInText(card),
-            })),
+          : Effect.map(
+              telegram.sendCard(bot.token, cardFor(ask.value, chatId, origin, "text")),
+              (messageId) => ({ messageId, card: cardFor(ask.value, chatId, origin, "text") }),
+            ),
       ),
     ),
     chatId,

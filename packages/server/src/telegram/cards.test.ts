@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { declinedResult, notSwitchedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 
-import { cardFor, closedText, pressed, withLinkInText } from "./cards.ts";
+import { cardFor, closedText, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
 const search = cardFor({ id: 4, capability: "search", switching: null }, 42, origin);
@@ -17,6 +17,7 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
   expect(search).toEqual({
     chat_id: 42,
     text: "I need web search for this. You set it up on Lumkin's page.",
+    parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
         [
@@ -29,6 +30,7 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
   expect(switching).toEqual({
     chat_id: 42,
     text: "Switch to your Claude plan? It applies from your next message, in every thread.",
+    parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
         [
@@ -40,12 +42,23 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
   });
 });
 
-it("puts the link in the text when Telegram won't take it as a button", () => {
-  expect(withLinkInText(search)).toEqual({
+it("shows the page's address when Telegram won't take it as a button", () => {
+  expect(cardFor({ id: 4, capability: "search", switching: null }, 42, origin, "text")).toEqual({
     chat_id: 42,
-    text: "I need web search for this. You set it up on Lumkin's page.\n\nhttps://lumkin.example/asks/4",
+    text: "I need web search for this. You set it up on Lumkin's page:\n\n<code>https://lumkin.example/asks/4</code>",
+    parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Not now", callback_data: "no:4" }]] },
   });
+});
+
+it("escapes what the card says", () => {
+  expect(
+    cardFor(
+      { id: 6, capability: "model", switching: { provider: "openai_api", name: "a<b>&c" } },
+      42,
+      origin,
+    ).text,
+  ).toBe("Switch to a&lt;b&gt;&amp;c? It applies from your next message, in every thread.");
 });
 
 it("says how a card was answered, from the call's result", () => {

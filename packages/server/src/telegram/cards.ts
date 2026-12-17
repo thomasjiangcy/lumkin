@@ -11,6 +11,7 @@ import {
 import { stoppedResult } from "@lumkin/api/events.ts";
 
 import type { Card } from "#connections/telegram.ts";
+import { escape } from "./format.ts";
 
 export interface Asked {
   readonly id: number;
@@ -18,35 +19,41 @@ export interface Asked {
   readonly switching: typeof ModelSwitch.Type | null;
 }
 
-export const cardFor = (ask: Asked, chatId: number, origin: string): Card => {
+export const cardFor = (
+  ask: Asked,
+  chatId: number,
+  origin: string,
+  pageLinked: "button" | "text" = "button",
+): Card => {
   const notNow = { text: "Not now", callback_data: `no:${ask.id}` };
+  const page = `${origin}/asks/${ask.id}`;
+  const needs = `I need ${escape(capabilityWords[ask.capability])} for this. You set it up on Lumkin's page`;
 
-  return ask.switching === null
+  if (ask.switching !== null) {
+    return {
+      chat_id: chatId,
+      text: escape(
+        `${switchQuestion(ask.switching)} It applies from your next message, in every thread.`,
+      ),
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${ask.id}` }]],
+      },
+    };
+  }
+  return pageLinked === "button"
     ? {
         chat_id: chatId,
-        text: `I need ${capabilityWords[ask.capability]} for this. You set it up on Lumkin's page.`,
-        reply_markup: {
-          inline_keyboard: [[notNow, { text: "Set it up", url: `${origin}/asks/${ask.id}` }]],
-        },
+        text: `${needs}.`,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[notNow, { text: "Set it up", url: page }]] },
       }
     : {
         chat_id: chatId,
-        text: `${switchQuestion(ask.switching)} It applies from your next message, in every thread.`,
-        reply_markup: {
-          inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${ask.id}` }]],
-        },
+        text: `${needs}:\n\n<code>${escape(page)}</code>`,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[notNow]] },
       };
-};
-
-export const withLinkInText = (card: Card): Card => {
-  const buttons = card.reply_markup.inline_keyboard.flat();
-  const links = buttons.flatMap((button) => ("url" in button ? [button.url] : []));
-
-  return {
-    ...card,
-    text: [card.text, ...links].join("\n\n"),
-    reply_markup: { inline_keyboard: [buttons.filter((button) => !("url" in button))] },
-  };
 };
 
 const Sent = Schema.fromJsonString(
