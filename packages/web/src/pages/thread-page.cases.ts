@@ -131,7 +131,11 @@ const layer = (url: string) =>
         waiting: [],
         asks: [],
         threads: thread === "main" ? threads : [],
-        connections: { model: { connected: true }, search: { connected: false } },
+        connections: {
+          model: { connected: true },
+          search: { connected: false },
+          telegram: { bot: null, started: false, refused: false },
+        },
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,

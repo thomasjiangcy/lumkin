@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { type Ask, connectedResult, declinedResult } from "@lumkin/api";
+import { type Ask, type Connections, connectedResult, declinedResult } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
@@ -506,7 +506,11 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           parentEventId: null,
           readUpTo: null,
           threads: [],
-          connections: { model: { connected: true }, search: { connected: true } },
+          connections: {
+            model: { connected: true },
+            search: { connected: true },
+            telegram: { bot: null, started: false, refused: false },
+          },
           settings: {
             "ui.show_steps": showSteps,
             "model.provider": "" as const,
@@ -640,12 +644,15 @@ const attaching = (
 });
 const video = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
 
+const refusedBot = { bot: "lumkin_home_bot", started: true, refused: true };
+
 const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
   model = true,
   asks: ReadonlyArray<typeof Ask.Type> = [],
   showSteps = true,
+  telegram: typeof Connections.Type.telegram = { bot: null, started: false, refused: false },
 ) =>
   Layer.merge(
     ReadThread.toLayer(() =>
@@ -656,7 +663,11 @@ const showing = (
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: { model: { connected: model }, search: { connected: false } },
+        connections: {
+          model: { connected: model },
+          search: { connected: false },
+          telegram,
+        },
         settings: {
           "ui.show_steps": showSteps,
           "model.provider": "" as const,
@@ -684,6 +695,7 @@ const model = (changes: Partial<Model>): Model => ({
   stopping: false,
   welcome: null,
   reconnecting: null,
+  reconnectingTelegram: false,
   connected: null,
   visible: true,
   ruleFor: null,
@@ -731,6 +743,15 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
   "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
+  "telegram-disconnected": {
+    props,
+    layer: showing(history, true, true, [], true, refusedBot),
+  },
+  "telegram-reconnecting": {
+    props,
+    model: model({ reconnectingTelegram: true }),
+    layer: showing(history, true, true, [], true, refusedBot),
+  },
   "search-connected": {
     props,
     model: model({

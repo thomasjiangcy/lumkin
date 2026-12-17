@@ -1,4 +1,4 @@
-import { Mount } from "@effect/ui";
+import { Mount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Effect, Queue, Stream } from "effect";
 
@@ -65,7 +65,7 @@ const Plus = <M>(h: Html.H<M>) =>
       }),
     );
 
-export const Composer = <M>(
+export const Composer = <M, R = never>(
   h: Html.H<M>,
   draft: string,
   attached: ReadonlyArray<Attached>,
@@ -77,6 +77,7 @@ export const Composer = <M>(
   closed: boolean,
   label: string,
   on: ComposerMessages<M>,
+  above?: View.Content<M, R>,
 ) =>
   h.div.class("dock").children(
     Jump(h, !atLatest, on.jump),
@@ -85,6 +86,7 @@ export const Composer = <M>(
       .class("status")
       .attr("role", "status")
       .children(offline && "Reconnecting"),
+    above,
     h.form
       .class("composer", "paper")
       .on("submit", on.send)

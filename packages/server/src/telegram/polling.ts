@@ -134,6 +134,15 @@ const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) => {
   }
 };
 
+export const refused = Effect.fn("telegram.refused")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+) {
+  yield* Effect.logWarning("Telegram turned down the bot's token, so Lumkin stopped using it");
+  yield* Effect.orDie(telegram.refused(bot.token));
+  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
+});
+
 const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Service, bot: Bot) {
   let offset: number | undefined;
 
@@ -142,11 +151,7 @@ const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Ser
       Effect.catchTags({
         TelegramUnavailable: ({ retryAfter }) =>
           Effect.as(Effect.sleep(retryAfter ?? Duration.seconds(5)), []),
-        TokenRefused: () =>
-          Effect.andThen(
-            Effect.logWarning("Telegram turned down the bot's token, so Lumkin stopped listening"),
-            Effect.never,
-          ),
+        TokenRefused: () => Effect.andThen(refused(telegram, bot), Effect.never),
       }),
     );
 
@@ -181,7 +186,7 @@ export const Polling = Layer.effectDiscard(
             Effect.flatMap(
               Option.match({
                 onNone: () => Effect.never,
-                onSome: (bot) => poll(telegram, bot),
+                onSome: (bot) => (bot.refused ? Effect.never : poll(telegram, bot)),
               }),
             ),
           ),

@@ -22,6 +22,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
 import { cardFor, closedText } from "./cards.ts";
+import { refused } from "./polling.ts";
 import { parts } from "./format.ts";
 
 const provider = "telegram";
@@ -66,7 +67,12 @@ export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: numb
 
 type Failure = TokenRefused | TelegramUnavailable | MessageRefused;
 
-const persist = <A, R>(effect: Effect.Effect<A, Failure, R>, chatId: number) =>
+const persist = <A, R>(
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  chatId: number,
+  effect: Effect.Effect<A, Failure, R>,
+) =>
   effect.pipe(
     Effect.tapError((error) =>
       error._tag === "TelegramUnavailable" || (error._tag === "MessageRefused" && !error.chatGone)
@@ -86,7 +92,7 @@ const persist = <A, R>(effect: Effect.Effect<A, Failure, R>, chatId: number) =>
     }),
     Effect.map(Option.some),
     Effect.catchTags({
-      TokenRefused: () => Effect.succeedNone,
+      TokenRefused: () => Effect.as(refused(telegram, bot), Option.none<A>()),
       TelegramUnavailable: () => Effect.succeedNone,
       MessageRefused: () =>
         Effect.as(
@@ -109,6 +115,9 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
 ) {
   for (const card of yield* answeredCards(externalThreadId)) {
     const closed = yield* persist(
+      telegram,
+      bot,
+      chatId,
       telegram
         .closeCard(
           bot.token,
@@ -121,7 +130,6 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
             refused.chatGone ? Effect.fail(refused) : Effect.void,
           ),
         ),
-      chatId,
     );
 
     if (Option.isNone(closed)) {
@@ -147,6 +155,9 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   }
   const card = cardFor(ask.value, chatId, origin);
   const sent = yield* persist(
+    telegram,
+    bot,
+    chatId,
     telegram.sendCard(bot.token, card).pipe(
       Effect.map((messageId) => ({ messageId, card })),
       Effect.catchTag("MessageRefused", (refused) =>
@@ -158,7 +169,6 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
             ),
       ),
     ),
-    chatId,
   );
 
   if (Option.isSome(sent)) {
@@ -197,6 +207,9 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
     const { eventId, index, html, plain } = next.value;
     const sent = yield* persist(
+      telegram,
+      bot,
+      chatId,
       telegram
         .sendMessage(bot.token, chatId, html, true)
         .pipe(
@@ -206,7 +219,6 @@ const deliver = Effect.fn("telegram.deliver")(function* (
               : telegram.sendMessage(bot.token, chatId, plain),
           ),
         ),
-      chatId,
     );
 
     if (Option.isNone(sent)) {
@@ -288,7 +300,7 @@ export const Delivery = Layer.effectDiscard(
             Effect.flatMap(
               Option.match({
                 onNone: () => Effect.never,
-                onSome: (bot) => Effect.scoped(run(telegram, bot)),
+                onSome: (bot) => (bot.refused ? Effect.never : Effect.scoped(run(telegram, bot))),
               }),
             ),
           ),

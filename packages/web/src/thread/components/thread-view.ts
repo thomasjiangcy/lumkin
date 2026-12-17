@@ -39,6 +39,7 @@ import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard } from "./model-card.ts";
+import { TelegramDisconnected } from "./telegram-disconnected.ts";
 import { providerNames } from "#domain/providers.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
@@ -71,6 +72,8 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { claude: Schema.Boolean },
+  RequestedTelegramReconnect: {},
+  CancelledTelegramReconnect: {},
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
@@ -928,6 +931,7 @@ export const ThreadView = Html.component({
     stopping: Schema.Boolean,
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     reconnecting: Schema.NullOr(Schema.Literals(["providers", "claude"])),
+    reconnectingTelegram: Schema.Boolean,
     connected: Schema.NullOr(
       Schema.Struct({
         key: Schema.String,
@@ -968,6 +972,7 @@ export const ThreadView = Html.component({
     stopping: false,
     welcome: null,
     reconnecting: null,
+    reconnectingTelegram: false,
     connected: null,
     visible: true,
     ruleFor: null,
@@ -1132,6 +1137,8 @@ export const ThreadView = Html.component({
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
     RequestedReconnect: ($, { claude }) =>
       $.evolve({ reconnecting: claude ? "claude" : "providers" }),
+    RequestedTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: true }),
+    CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: false }),
     ConnectedSearch: ($, { key, toolCallId }) =>
       $.evolve({ connected: { key, toolCallId, capability: "search" } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
@@ -1182,6 +1189,7 @@ export const ThreadView = Html.component({
       waited,
       welcome,
       reconnecting,
+      reconnectingTelegram,
       connected,
       ruleFor,
       newAfter,
@@ -1240,6 +1248,14 @@ export const ThreadView = Html.component({
           )
         : null;
     const last = groups.at(-1);
+    const bot = loaded ? thread.value.connections.telegram : null;
+    const telegram =
+      h.props.thread === "main" &&
+      bot !== null &&
+      bot.bot !== null &&
+      (bot.refused || (reconnectingTelegram && !bot.started))
+        ? bot.bot
+        : null;
     const scroller = h.main.class("scroller");
     const at = h.props.thread;
     const start = reconnecting ?? "providers";
@@ -1393,6 +1409,14 @@ export const ThreadView = Html.component({
         closed,
         h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
+        telegram === null
+          ? undefined
+          : TelegramDisconnected(h, {
+              bot: telegram,
+              reconnecting: reconnectingTelegram,
+              reconnect: ThreadViewMessage.RequestedTelegramReconnect(),
+              cancel: ThreadViewMessage.CancelledTelegramReconnect(),
+            }),
       ),
       dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
     );

@@ -43,6 +43,10 @@
     }
   }
 
+  :scope > .ask {
+    margin-bottom: 0.625rem;
+  }
+
   .status {
     margin: 0 0 0.375rem;
     color: var(--ink-2);

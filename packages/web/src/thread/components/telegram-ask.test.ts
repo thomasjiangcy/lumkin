@@ -9,6 +9,7 @@ import {
   LinkLapses,
   PairTelegram,
   TelegramAskMessage,
+  TelegramAskEvents,
   TelegramAskNoDeps,
 } from "./telegram-ask.ts";
 
@@ -18,6 +19,7 @@ const props = {
   toolCallIds: ["call-telegram"],
   bot: null,
   paired: false,
+  reconnecting: false,
 };
 const link = "https://t.me/lumkin_home_bot?start=Zx8mQ2";
 const expiresAt = 1_800_000_000_000;
@@ -244,5 +246,30 @@ it.live("replaces a paired bot, and asks the owner to start the new one", () =>
       .toHaveCount(1)
       .expect(HtmlLocator.role("link", { name: "@lumkin_family_bot" }))
       .toHaveAttribute("href", link);
+  }),
+);
+
+it.live("connects a refused bot again, and cancels without declining anything", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TelegramAskNoDeps, {
+      ...props,
+      bot: "lumkin_home_bot",
+      paired: true,
+      reconnecting: true,
+    });
+
+    scene
+      .expect(Locator.text("Telegram stopped accepting its token", { exact: false }))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("button", { name: "Not now" }))
+      .toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Cancel" }))
+      .emitted(TelegramAskEvents.Cancelled())
+      .type(tokenBox, "123:revoked")
+      .click(HtmlLocator.role("button", { name: "Connect" }))
+      .expectExact(ConnectTelegram.make({ token: "123:revoked" }))
+      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: true }))
+      .expect(HtmlLocator.role("status"))
+      .toHaveText("Connected");
   }),
 );

@@ -36,7 +36,11 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             waiting: [],
             asks: [],
             threads: [],
-            connections: { model: { connected: true }, search: { connected: false } },
+            connections: {
+              model: { connected: true },
+              search: { connected: false },
+              telegram: { bot: null, started: false, refused: false },
+            },
             settings: {
               "ui.show_steps": false,
               "model.provider": "",

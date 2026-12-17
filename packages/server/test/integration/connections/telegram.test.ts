@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
+import { connectedAccount, connectedResult, Connections, declinedResult } from "@lumkin/api";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
@@ -542,4 +542,33 @@ it.live(
         { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
       ],
     ),
+);
+
+const connections = HttpClient.get("/connections").pipe(
+  Effect.flatMap((response) => response.json),
+  Effect.flatMap(Schema.decodeUnknownEffect(Connections)),
+  Effect.map(({ telegram }) => telegram),
+);
+
+it.live("marks a bot Telegram turned down, and clears it when the owner connects it again", () =>
+  serving(
+    Effect.gen(function* () {
+      const telegram = yield* Telegram;
+
+      expect(yield* connections).toEqual({ bot: null, started: false, refused: false });
+
+      yield* telegram.connect(bot);
+      yield* telegram.started();
+      yield* telegram.refused(Redacted.make("123:an-older-token"));
+      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: false });
+
+      yield* telegram.refused(bot.token);
+      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: true });
+
+      expect(yield* telegram.connect({ ...bot, token: Redacted.make("123:revoked-and-new") })).toBe(
+        true,
+      );
+      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: false });
+    }),
+  ),
 );
