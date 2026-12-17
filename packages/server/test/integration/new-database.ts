@@ -39,10 +39,10 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
 
 export const NewDatabase = inNewDataDirectory(Database);
 
-export const searchAt = (parallelUrl?: string) =>
-  ConnectedSearch.layerAt(parallelUrl).pipe(Layer.provideMerge(Parallel.layer));
+export const searchAt = (parallelUrl?: string, freeUrl?: string) =>
+  ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(Layer.provideMerge(Parallel.layer));
 
-export const ServerSearch = searchAt();
+export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 
 export const ServerDatabase = Models.layer.pipe(
   Layer.provide(ClaudeConversations.layer()),

@@ -4,12 +4,28 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Effect } from "effect";
 
-export const startMcpServer = (serve: (request: IncomingMessage) => McpServer) =>
+export const startMcpServer = (
+  serve: (request: IncomingMessage) => McpServer,
+  status: () => number = () => 200,
+) =>
   Effect.acquireRelease(
     Effect.promise(
       () =>
         new Promise<{ readonly url: string; readonly close: () => void }>((started) => {
           const http = createServer((request, response) => {
+            const refused = status();
+
+            if (refused !== 200) {
+              response.writeHead(refused, { "content-type": "application/json" });
+              response.end(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: null,
+                  error: { code: -32000, message: "No." },
+                }),
+              );
+              return;
+            }
             const server = serve(request);
             const transport = new StreamableHTTPServerTransport({});
 

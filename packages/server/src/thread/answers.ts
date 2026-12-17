@@ -1,7 +1,9 @@
 import { Effect, Option } from "effect";
 
+import { Parallel } from "#connections/parallel.ts";
 import { changeSetting } from "#settings.ts";
-import { answerAsks, answerSwitch, switchAsked } from "./asks.ts";
+import { Updates } from "#updates.ts";
+import { answerAsks, answerSwitch, closeAsks, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -42,4 +44,19 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   yield* answerSwitch(threadId, toolCallId);
   yield* carryOn(threadId);
   return true;
+});
+
+export const searchConnected = Effect.fn("answers.searchConnected")(function* () {
+  const waited = yield* closeAsks("search");
+
+  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
+  if (waited.length > 0) {
+    yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
+    yield* Effect.forEach(waited, threadChanged, { discard: true });
+  }
+});
+
+export const useFreeSearch = Effect.fn("answers.useFreeSearch")(function* () {
+  yield* Effect.orDie(Effect.flatMap(Parallel, ({ saveFree }) => saveFree({ ranOut: false })));
+  yield* searchConnected();
 });

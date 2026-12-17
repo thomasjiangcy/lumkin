@@ -262,7 +262,7 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     });
     expect(yield* ask(2)).toEqual({
       status: 200,
-      body: { thread: 3, asks: [{ toolCallId: "call_2", capability: "search" }] },
+      body: { thread: 3, asks: [{ toolCallId: "call_2", capability: "search", ranOut: false }] },
     });
 
     yield* answerAsks(thread.threadId, "declined", "call_1");

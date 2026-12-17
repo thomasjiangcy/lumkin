@@ -7,6 +7,7 @@
 @import "./thread/components/ask.css" layer(components);
 @import "./thread/components/model-card.css" layer(components);
 @import "./thread/components/google-ask.css" layer(components);
+@import "./thread/components/search-ask.css" layer(components);
 @import "./thread/components/telegram-ask.css" layer(components);
 @import "./thread/components/disconnected.css" layer(components);
 @import "./thread/components/attachments.css" layer(components);

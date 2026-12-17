@@ -22,8 +22,8 @@ import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { decline, switchModel } from "#thread/answers.ts";
-import { answerAsks, askGroup, closeAsks, connectedAsks } from "#thread/asks.ts";
+import { decline, searchConnected, switchModel, useFreeSearch } from "#thread/answers.ts";
+import { answerAsks, askGroup, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { ownerId } from "#people.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
@@ -149,6 +149,16 @@ const withTelegramBot = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type
   });
 });
 
+const withSearchFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
+  if (!asks.some(({ capability }) => capability === "search")) {
+    return asks;
+  }
+  const free = yield* Effect.flatMap(Parallel, ({ free }) => free);
+  const ranOut = Option.isSome(free) && free.value.ranOut;
+
+  return asks.map((ask) => (ask.capability === "search" ? { ...ask, ranOut } : ask));
+});
+
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ payload }) =>
@@ -175,18 +185,21 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
         ({ parentEventId, readUpTo, events, waiting, asks, threads }) =>
-          Effect.map(Effect.flatMap(withGoogleFacts(asks), withTelegramBot), (asks) => ({
-            parentEventId,
-            readUpTo,
-            events,
-            asks,
-            threads,
-            waiting: waiting.map(({ id, data, createdAt }) => ({
-              id,
-              content: data.content,
-              createdAt,
-            })),
-          })),
+          Effect.map(
+            Effect.flatMap(Effect.flatMap(withGoogleFacts(asks), withTelegramBot), withSearchFacts),
+            (asks) => ({
+              parentEventId,
+              readUpTo,
+              events,
+              asks,
+              threads,
+              waiting: waiting.map(({ id, data, createdAt }) => ({
+                id,
+                content: data.content,
+                createdAt,
+              })),
+            }),
+          ),
       ).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
@@ -224,7 +237,10 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         }
         const { thread, first, rest } = group.value;
         const [ask = first, ...others] = yield* Effect.orDie(
-          Effect.flatMap(withGoogleFacts([first, ...rest]), withTelegramBot),
+          Effect.flatMap(
+            Effect.flatMap(withGoogleFacts([first, ...rest]), withTelegramBot),
+            withSearchFacts,
+          ),
         );
 
         return { thread, asks: [ask, ...others] as const };
@@ -471,14 +487,10 @@ const ConnectionHandlers = HttpApiBuilder.group(
           );
           yield* Effect.orDie(parallel.connect(payload.key));
 
-          const waited = yield* Effect.orDie(closeAsks("search"));
-          yield* send({ type: "connections-changed" });
-          if (waited.length > 0) {
-            yield* wake;
-            yield* Effect.forEach(waited, threadChanged, { discard: true });
-          }
+          yield* Effect.orDie(searchConnected());
         }),
       )
+      .handle("useFreeSearch", () => Effect.orDie(useFreeSearch()))
       .handle("connectTelegram", ({ payload }) =>
         Effect.gen(function* () {
           const username = yield* telegram.botUsername(payload.token).pipe(

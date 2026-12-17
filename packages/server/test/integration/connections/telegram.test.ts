@@ -6,6 +6,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { connectedAccount, connectedResult, Connections, declinedResult } from "@lumkin/api";
+import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
@@ -627,4 +628,53 @@ it.live(
         }),
       [{ id: "signed-out", error: { status: 401, message: "Who?" } }],
     ),
+);
+
+it.live("searches with Parallel's free tier when the owner presses its button on Telegram", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, message(10, { text: "What's new in Lisbon?" }));
+
+      const [linked] = yield* sql<{ readonly threadId: number }>`
+        select thread_id as threadId from external_threads where external_id = '42'
+      `;
+      const threadId = linked?.threadId ?? 0;
+      const ask = yield* soon(
+        firstOpenAsk(threadId).pipe(
+          Effect.filterOrFail(Option.isSome),
+          Effect.map(({ value }) => value),
+        ),
+      );
+      expect(ask.capability).toBe("search");
+      expect(
+        cardFor(ask, 42, "https://lumkin.example").reply_markup?.inline_keyboard[0]?.[1],
+      ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.id}` });
+
+      yield* answer(bot.username, pressing(30, 8, `search:${ask.id}`));
+      expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(Option.none());
+
+      yield* answer(bot.username, pressing(31, 7, `search:${ask.id}`));
+      expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(
+        Option.some({ ranOut: false }),
+      );
+      expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
+    }),
+    [
+      {
+        id: "search",
+        match: { hasToolResult: false },
+        reply: [
+          {
+            type: "tool_call",
+            name: "web_search",
+            arguments: { objective: "Find what's new in Lisbon.", queries: ["Lisbon news"] },
+          },
+        ],
+      },
+      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
+    ],
+  ),
 );

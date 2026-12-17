@@ -68,6 +68,7 @@ export type Item =
       readonly switching: NonNullable<Ask["switching"]> | null;
       readonly bot: string | null;
       readonly paired: boolean;
+      readonly ranOut: boolean;
     }
   | {
       readonly kind: "connected";
@@ -389,6 +390,7 @@ export const askItem = (first: Ask, asking: ReadonlyArray<Ask>): AskItem => ({
   switching: first.switching ?? null,
   bot: first.bot ?? null,
   paired: first.paired ?? false,
+  ranOut: first.ranOut ?? false,
 });
 
 export interface Connected {

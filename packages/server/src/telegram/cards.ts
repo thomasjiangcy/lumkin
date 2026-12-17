@@ -18,7 +18,14 @@ export interface Asked {
   readonly id: number;
   readonly capability: typeof Capability.Type;
   readonly switching: typeof ModelSwitch.Type | null;
+  readonly ranOut?: boolean;
 }
+
+export const freeSearchWords =
+  "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.";
+
+export const ranOutWords =
+  "Parallel's free searches have run out for now. I can search again later, or now if you add a Parallel API key on Lumkin's page";
 
 export const cardFor = (
   ask: Asked,
@@ -28,7 +35,10 @@ export const cardFor = (
 ): Card => {
   const notNow = { text: "Not now", callback_data: `no:${ask.id}` };
   const page = `${origin}/asks/${ask.id}`;
-  const needs = `I need ${escape(capabilityWords[ask.capability])} for this. You set it up on Lumkin's page`;
+  const needs =
+    ask.capability === "search"
+      ? escape(ranOutWords)
+      : `I need ${escape(capabilityWords[ask.capability])} for this. You set it up on Lumkin's page`;
 
   if (ask.switching !== null) {
     return {
@@ -39,6 +49,18 @@ export const cardFor = (
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${ask.id}` }]],
+      },
+    };
+  }
+  if (ask.capability === "search" && ask.ranOut !== true) {
+    return {
+      chat_id: chatId,
+      text: escape(freeSearchWords),
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          [notNow, { text: "Search with Parallel", callback_data: `search:${ask.id}` }],
+        ],
       },
     };
   }
@@ -72,27 +94,38 @@ const declined = new Set([notSwitchedResult, ...Capability.literals.map(declined
 
 export const closedText = (payload: string, result: string | null) => {
   const sent = Schema.decodeUnknownSync(Sent)(payload);
-  const switching = sent.reply_markup.inline_keyboard
-    .flat()
-    .some(({ callback_data }) => callback_data?.startsWith("switch:"));
+  const pressedWith = (answer: string) =>
+    sent.reply_markup.inline_keyboard
+      .flat()
+      .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
   const said =
     result === stoppedResult
       ? "Stopped."
       : result !== null && declined.has(result)
         ? "Not now."
-        : switching
+        : pressedWith("switch")
           ? "Switched."
-          : "Connected.";
+          : pressedWith("search")
+            ? "Searching with Parallel."
+            : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
 
 export const pressed = (data: string | undefined) => {
-  const [, answer, id] = /^(no|switch):(\d+)$/.exec(data ?? "") ?? [];
+  const [, answer, id] = /^(no|switch|search):(\d+)$/.exec(data ?? "") ?? [];
 
   return answer === undefined || id === undefined
     ? null
-    : { answer: answer === "no" ? ("decline" as const) : ("switch" as const), askId: Number(id) };
+    : {
+        answer:
+          answer === "no"
+            ? ("decline" as const)
+            : answer === "search"
+              ? ("search" as const)
+              : ("switch" as const),
+        askId: Number(id),
+      };
 };
 
 const about = (now: number, time: number) => {

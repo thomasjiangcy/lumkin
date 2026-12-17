@@ -20,6 +20,7 @@ import {
   unsentReplies,
 } from "#external/threads.ts";
 import type { Why } from "@lumkin/api/failures.ts";
+import { Parallel } from "#connections/parallel.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
@@ -205,12 +206,17 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   if (Option.isNone(ask) || (yield* sentFor(ask.value.eventId))) {
     return;
   }
+  const free =
+    ask.value.capability === "search"
+      ? yield* Effect.flatMap(Parallel, ({ free }) => Effect.orDie(free))
+      : Option.none();
+  const asked = { ...ask.value, ranOut: Option.isSome(free) && free.value.ranOut };
   const sent = yield* sendLinked(
     telegram,
     bot,
     chatId,
-    cardFor(ask.value, chatId, origin),
-    cardFor(ask.value, chatId, origin, "text"),
+    cardFor(asked, chatId, origin),
+    cardFor(asked, chatId, origin, "text"),
   );
 
   if (Option.isSome(sent)) {

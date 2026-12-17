@@ -9,20 +9,72 @@ import {
   SearchAskEvents,
   SearchAskMessage,
   SearchAskNoDeps,
+  UseFreeSearch,
 } from "./search-ask.ts";
 
-const props = { id: "ask-call-search", thread: 3, toolCallIds: ["call-search", "call-search-2"] };
+const props = {
+  id: "ask-call-search",
+  thread: 3,
+  toolCallIds: ["call-search", "call-search-2"],
+  ranOut: false,
+};
 
 const keyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connect = HtmlLocator.role("button", { name: "Connect" });
 const notNow = HtmlLocator.role("button", { name: "Not now" });
+const useKey = HtmlLocator.role("button", { name: "Use an API key" });
+const free = HtmlLocator.role("button", { name: "Search with Parallel" });
+
+it.live(
+  "asks before searching with Parallel's free tier, and goes on once the owner says yes",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(SearchAskNoDeps, props);
+
+      scene
+        .expect(Locator.text("Search the web with Parallel?"))
+        .toHaveCount(1)
+        .expect(keyBox)
+        .toBeAbsent()
+        .click(free)
+        .expectExact(UseFreeSearch.make({}))
+        .expect(HtmlLocator.role("button", { name: "Starting…" }))
+        .toBeDisabled()
+        .resolve(UseFreeSearch, SearchAskMessage.FailedUseFreeSearch())
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("That didn't go through. Check your connection, and try again.")
+        .click(free)
+        .expectExact(UseFreeSearch.make({}))
+        .resolve(UseFreeSearch, SearchAskMessage.SucceededUseFreeSearch())
+        .emitted(SearchAskEvents.Connected());
+    }),
+);
+
+it.live("offers a key when the free searches ran out, and goes back from it", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(SearchAskNoDeps, { ...props, ranOut: true });
+
+    scene
+      .expect(Locator.text("Parallel's free searches ran out for now"))
+      .toHaveCount(1)
+      .expect(free)
+      .toBeAbsent()
+      .click(useKey)
+      .expect(Locator.text("Use a Parallel API key"))
+      .toHaveCount(1)
+      .click(HtmlLocator.role("button", { name: "Back" }))
+      .expect(Locator.text("Parallel's free searches ran out for now"))
+      .toHaveCount(1);
+  }),
+);
 
 it.live("asks for a Parallel key, and says it's connected once Parallel takes it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(SearchAskNoDeps, props);
 
     scene
-      .expect(Locator.text("Connect web search to look this up"))
+      .click(useKey)
+      .expect(Locator.text("Use a Parallel API key"))
       .toHaveCount(1)
       .expect(HtmlLocator.role("link", { name: "Get a key from Parallel" }))
       .toHaveAttribute("href", "https://platform.parallel.ai")
@@ -57,6 +109,7 @@ it.live("says when Parallel didn't answer, or the key didn't reach Lumkin", () =
     const scene = yield* HtmlScene.make(SearchAskNoDeps, props);
 
     scene
+      .click(useKey)
       .type(keyBox, "pk-right")
       .click(connect)
       .expectExact(ConnectSearch.make({ key: "pk-right" }))

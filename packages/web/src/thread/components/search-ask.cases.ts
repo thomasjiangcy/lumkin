@@ -2,15 +2,31 @@ import { Case } from "@effect/ui/testing";
 
 import { SearchAskNoDeps } from "./search-ask.ts";
 
-const props = { id: "ask-call-search", thread: "main" as const, toolCallIds: ["call-search"] };
-const typed = { key: "pk_live_8f2c", connecting: false, declining: false, failure: null };
+const props = {
+  id: "ask-call-search",
+  thread: "main" as const,
+  toolCallIds: ["call-search"],
+  ranOut: false,
+};
+const fresh = {
+  keying: false,
+  key: "",
+  allowing: false,
+  connecting: false,
+  declining: false,
+  failure: null,
+};
+const typed = { ...fresh, keying: true, key: "pk_live_8f2c" };
 
 export const SearchAskCases = Case.make(SearchAskNoDeps, {
-  ready: { props },
-  typed: { props, model: typed },
-  connecting: { props, model: { ...typed, connecting: true } },
-  refused: { props, model: { ...typed, failure: "refused" } },
-  unavailable: { props, model: { ...typed, failure: "unavailable" } },
-  failed: { props, model: { ...typed, failure: "failed" } },
-  declining: { props, model: { ...typed, key: "", declining: true } },
+  "1-ask": { props },
+  "1-starting": { props, model: { ...fresh, allowing: true } },
+  "1-failed": { props, model: { ...fresh, failure: "failed" } },
+  "1-not-now": { props, model: { ...fresh, declining: true } },
+  "2-ran-out": { props: { ...props, ranOut: true } },
+  "3-key": { props, model: { ...fresh, keying: true } },
+  "3-typed": { props, model: typed },
+  "3-connecting": { props, model: { ...typed, connecting: true } },
+  "3-refused": { props, model: { ...typed, failure: "refused" } },
+  "3-unavailable": { props, model: { ...typed, failure: "unavailable" } },
 });
