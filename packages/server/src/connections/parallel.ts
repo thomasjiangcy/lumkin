@@ -19,10 +19,14 @@ import { type SecretError, SecretStore } from "#secrets/store.ts";
 const secretName = "parallel";
 const freeName = "parallel.free";
 const clientName = "parallel.client";
+const appSecret = "parallel.app";
 
 const accountResource = "https://api.parallel.ai/account/service";
 const scope = "apps:read apps:create keys:create";
 const appName = "Lumkin";
+
+const nameFor = (origin: string) =>
+  `${appName} ${new URL(origin).host.replaceAll(/[^A-Za-z0-9 _-]/g, "-")}`.slice(0, 52);
 
 const Free = Schema.fromJsonString(Schema.Struct({ ranOut: Schema.Boolean }));
 
@@ -123,30 +127,39 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
       }),
     );
 
-  const makeKey = Effect.fn("parallel.makeKey")(function* (token: Redacted.Redacted<string>) {
+  const makeKey = Effect.fn("parallel.makeKey")(function* (
+    token: Redacted.Redacted<string>,
+    name: string,
+  ) {
     const account = (request: HttpClientRequest.HttpClientRequest) =>
       ok.execute(HttpClientRequest.bearerToken(request, Redacted.value(token)));
     const { apps } = yield* account(
       HttpClientRequest.get(`${urls.account}/account/service/v1/apps`),
     ).pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Apps)));
-    const app =
-      apps.find(({ app_name }) => app_name === appName) ??
-      (yield* account(
-        HttpClientRequest.post(`${urls.account}/account/service/v1/apps`).pipe(
-          HttpClientRequest.bodyJsonUnsafe({ app_name: appName }),
-        ),
-      ).pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(App))));
+    const saved = Option.map(yield* secrets.get(appSecret), Redacted.value);
+    const appId =
+      Option.isSome(saved) && apps.some(({ app_id }) => app_id === saved.value)
+        ? saved.value
+        : (yield* account(
+            HttpClientRequest.post(`${urls.account}/account/service/v1/apps`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ app_name: name }),
+            ),
+          ).pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(App)))).app_id;
+    yield* secrets.set(appSecret, Redacted.make(appId));
     const made = DateTime.formatIsoDateUtc(yield* DateTime.now);
     const { raw_api_key } = yield* account(
-      HttpClientRequest.post(`${urls.account}/account/service/v1/apps/${app.app_id}/keys`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ api_key_name: `${appName} ${made}` }),
+      HttpClientRequest.post(`${urls.account}/account/service/v1/apps/${appId}/keys`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ api_key_name: `${name} ${made}` }),
       ),
     ).pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Key)));
 
     return Redacted.make(raw_api_key);
   });
 
-  const signIn = Effect.fn("parallel.signIn")(function* (connected: Effect.Effect<void>) {
+  const signIn = Effect.fn("parallel.signIn")(function* (
+    origin: string,
+    connected: Effect.Effect<void>,
+  ) {
     const id = yield* clientId.pipe(
       Effect.catchTags({
         HttpClientError: () => failed("Parallel didn't let Lumkin register"),
@@ -167,7 +180,7 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
     yield* FiberHandle.run(
       waiting,
       approval(id, device).pipe(
-        Effect.flatMap(makeKey),
+        Effect.flatMap((token) => makeKey(token, nameFor(origin))),
         Effect.flatMap((key) => secrets.set(secretName, key)),
         Effect.andThen(connected),
         Effect.catch((error) =>
@@ -209,6 +222,7 @@ export class Parallel extends Context.Service<
     readonly free: Effect.Effect<Option.Option<Free>, SecretError>;
     readonly saveFree: (free: Free) => Effect.Effect<void, SecretError>;
     readonly signIn: (
+      origin: string,
       connected: Effect.Effect<void>,
     ) => Effect.Effect<{ readonly url: string }, ParallelSignInFailed | SecretError>;
   }

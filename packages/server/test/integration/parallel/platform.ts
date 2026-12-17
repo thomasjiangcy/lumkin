@@ -93,6 +93,7 @@ export const startPlatform = Effect.acquireRelease(
     return {
       url: origin,
       seen,
+      apps,
       decide: (code: string, decision: "approved" | "denied") =>
         Effect.sync(() => codes.set(code, decision)),
       close: () => new Promise<void>((resolve) => server.close(() => resolve())),

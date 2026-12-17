@@ -318,72 +318,89 @@ const signInStarted = HttpClient.get("/connections/parallel/start").pipe(
   Effect.flatMap((response) => response.json),
 );
 
-it.live("signs in to Parallel, makes a key for Lumkin, and searches with it", () =>
-  serving((platform) =>
-    Effect.gen(function* () {
-      yield* send("What's new?");
-      const { toolCallId } = yield* asked;
+it.live(
+  "signs in to Parallel, makes a key in an app of this Lumkin's own, and searches with it",
+  () =>
+    serving((platform) =>
+      Effect.gen(function* () {
+        platform.apps.push({ app_id: "app-other", app_name: "Lumkin localhost" });
+        yield* send("What's new?");
+        const { toolCallId } = yield* asked;
 
-      expect(yield* signInStarted).toEqual({ approve: true });
-      expect(yield* signInStarted).toEqual({ approve: true });
-      yield* platform.decide("device-1", "approved");
-      yield* platform.decide("device-2", "approved");
-      const events = yield* finishedTurn;
+        expect(yield* signInStarted).toEqual({ approve: true });
+        expect(yield* signInStarted).toEqual({ approve: true });
+        yield* platform.decide("device-1", "approved");
+        yield* platform.decide("device-2", "approved");
+        const events = yield* finishedTurn;
 
-      expect((yield* connections).search.connected).toBe(true);
-      expect(finished(events)).toEqual({
-        toolCallId,
-        content: [{ type: "text", text: found }],
-        isError: false,
-      });
-      expect(platform.seen.filter(({ path }) => path !== "/getServiceKeys/token")).toEqual([
-        {
-          method: "POST",
-          path: "/getServiceKeys/register",
-          authorization: undefined,
-          body: { client_name: "Lumkin" },
-        },
-        {
-          method: "POST",
-          path: "/getServiceKeys/device/code",
-          authorization: undefined,
-          body: {
-            client_id: "lumkin-1",
-            resource: "https://api.parallel.ai/account/service",
-            scope: "apps:read apps:create keys:create",
+        expect((yield* connections).search.connected).toBe(true);
+        expect(finished(events)).toEqual({
+          toolCallId,
+          content: [{ type: "text", text: found }],
+          isError: false,
+        });
+        expect(platform.seen.filter(({ path }) => path !== "/getServiceKeys/token")).toEqual([
+          {
+            method: "POST",
+            path: "/getServiceKeys/register",
+            authorization: undefined,
+            body: { client_name: "Lumkin" },
           },
-        },
-        { method: "GET", path: "/device", authorization: undefined, body: {} },
-        expect.objectContaining({ path: "/getServiceKeys/device/code" }),
-        { method: "GET", path: "/device", authorization: undefined, body: {} },
-        {
-          method: "GET",
-          path: "/account/service/v1/apps",
-          authorization: "Bearer access-device-2",
-          body: {},
-        },
-        {
-          method: "POST",
-          path: "/account/service/v1/apps",
-          authorization: "Bearer access-device-2",
-          body: { app_name: "Lumkin" },
-        },
-        {
-          method: "POST",
-          path: "/account/service/v1/apps/app-1/keys",
-          authorization: "Bearer access-device-2",
-          body: { api_key_name: expect.stringMatching(/^Lumkin \d{4}-\d{2}-\d{2}$/) },
-        },
-      ]);
-      expect(
-        platform.seen.filter(({ path }) => path === "/getServiceKeys/token").at(-1)?.body,
-      ).toEqual({
-        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-        client_id: "lumkin-1",
-        device_code: "device-2",
-      });
-    }),
-  ),
+          {
+            method: "POST",
+            path: "/getServiceKeys/device/code",
+            authorization: undefined,
+            body: {
+              client_id: "lumkin-1",
+              resource: "https://api.parallel.ai/account/service",
+              scope: "apps:read apps:create keys:create",
+            },
+          },
+          { method: "GET", path: "/device", authorization: undefined, body: {} },
+          expect.objectContaining({ path: "/getServiceKeys/device/code" }),
+          { method: "GET", path: "/device", authorization: undefined, body: {} },
+          {
+            method: "GET",
+            path: "/account/service/v1/apps",
+            authorization: "Bearer access-device-2",
+            body: {},
+          },
+          {
+            method: "POST",
+            path: "/account/service/v1/apps",
+            authorization: "Bearer access-device-2",
+            body: { app_name: "Lumkin localhost" },
+          },
+          {
+            method: "POST",
+            path: "/account/service/v1/apps/app-2/keys",
+            authorization: "Bearer access-device-2",
+            body: { api_key_name: expect.stringMatching(/^Lumkin localhost \d{4}-\d{2}-\d{2}$/) },
+          },
+        ]);
+        expect(
+          platform.seen.filter(({ path }) => path === "/getServiceKeys/token").at(-1)?.body,
+        ).toEqual({
+          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+          client_id: "lumkin-1",
+          device_code: "device-2",
+        });
+
+        yield* signInStarted;
+        yield* platform.decide("device-3", "approved");
+        const keys = yield* soon(
+          Effect.sync(() =>
+            platform.seen.filter(({ path }) => path.endsWith("/keys")).map(({ path }) => path),
+          ).pipe(Effect.filterOrFail((paths) => paths.length === 2)),
+        );
+
+        expect(keys).toEqual([
+          "/account/service/v1/apps/app-2/keys",
+          "/account/service/v1/apps/app-2/keys",
+        ]);
+        expect(platform.apps.map(({ app_id }) => app_id)).toEqual(["app-other", "app-2"]);
+      }),
+    ),
 );
 
 it.live("keeps asking when the owner turns down signing in to Parallel", () =>

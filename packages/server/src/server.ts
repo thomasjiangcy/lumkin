@@ -607,21 +607,24 @@ const startParallelSignIn = Effect.gen(function* () {
   }
 
   const parallel = yield* Parallel;
+  const { origin } = yield* publicUrl;
   const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();
 
-  return yield* parallel.signIn(searchConnected().pipe(Effect.provide(context), Effect.orDie)).pipe(
-    Effect.map(({ url }) => HttpServerResponse.redirect(url)),
-    Effect.catchTag("ParallelSignInFailed", ({ reason }) =>
-      Effect.as(
-        Effect.logWarning(`Couldn't start signing in to Parallel: ${reason}`),
-        HttpServerResponse.text(
-          `Parallel didn't start signing in: ${reason}. Go back to Lumkin and try again in a moment.`,
-          { status: 502 },
+  return yield* parallel
+    .signIn(origin, searchConnected().pipe(Effect.provide(context), Effect.orDie))
+    .pipe(
+      Effect.map(({ url }) => HttpServerResponse.redirect(url)),
+      Effect.catchTag("ParallelSignInFailed", ({ reason }) =>
+        Effect.as(
+          Effect.logWarning(`Couldn't start signing in to Parallel: ${reason}`),
+          HttpServerResponse.text(
+            `Parallel didn't start signing in: ${reason}. Go back to Lumkin and try again in a moment.`,
+            { status: 502 },
+          ),
         ),
       ),
-    ),
-    Effect.orDie,
-  );
+      Effect.orDie,
+    );
 });
 
 const SignInRoutes = Layer.mergeAll(
