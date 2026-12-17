@@ -1,4 +1,4 @@
-@scope (.connect-page) {
+@scope (.ask-page) {
   :scope {
     display: flex;
     flex-direction: column;
@@ -8,7 +8,7 @@
     padding: 0 1.5rem;
   }
 
-  .connect-brand {
+  .ask-page-brand {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -21,19 +21,19 @@
     }
   }
 
-  .connect-done {
+  .ask-ended {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
   }
 
-  .connect-title {
+  .ask-ended-title {
     margin: 0;
     font-size: 1.0625rem;
     font-weight: 500;
   }
 
-  .connect-note {
+  .ask-ended-note {
     margin: 0;
     color: var(--ink-2);
     font-size: 0.9375rem;

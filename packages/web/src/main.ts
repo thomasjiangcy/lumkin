@@ -1,10 +1,9 @@
 import { Router } from "@effect/ui";
 import { BrowserHost, BrowserRouter } from "@effect/ui/html";
-import { Clock, DateTime, Effect, Layer, Schema } from "effect";
+import { Clock, DateTime, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { Linkable } from "@lumkin/api";
-import { ConnectPage } from "#pages/connect/connect-page.ts";
+import { AskPage } from "#pages/asks/ask-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { OpenThread } from "#pages/open-thread.ts";
@@ -18,10 +17,10 @@ if (location.pathname !== "/setup" && location.hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
 
-const connectionAt = (path: string) => {
-  const name = /^\/connect\/([a-z]+)$/.exec(path)?.[1];
+const askAt = (path: string) => {
+  const id = /^\/asks\/([1-9]\d*)$/.exec(path)?.[1];
 
-  return Schema.is(Linkable)(name) ? name : null;
+  return id === undefined ? null : Number(id);
 };
 
 const page = (root: HTMLElement) => {
@@ -32,7 +31,11 @@ const page = (root: HTMLElement) => {
 
     return Effect.all([Clock.currentTimeMillis, Router.currentRoute(PageRoute)]).pipe(
       Effect.map(([now, route]) =>
-        BrowserHost.mount(ThreadPage, { route, now, timeZone, enterSends }, root),
+        BrowserHost.mount(
+          ThreadPage,
+          { route, now, timeZone, enterSends, origin: location.origin },
+          root,
+        ),
       ),
       Layer.unwrap,
       Layer.provide([
@@ -48,12 +51,12 @@ const page = (root: HTMLElement) => {
     );
   }
 
-  const connecting = connectionAt(location.pathname);
+  const asking = askAt(location.pathname);
 
-  if (connecting !== null) {
-    document.title = "Connect · Lumkin";
+  if (asking !== null) {
+    document.title = "Lumkin";
 
-    return BrowserHost.mount(ConnectPage, { name: connecting, origin: location.origin }, root);
+    return BrowserHost.mount(AskPage, { id: asking, origin: location.origin }, root);
   }
 
   if (location.pathname === "/sign-in") {
@@ -63,7 +66,7 @@ const page = (root: HTMLElement) => {
     return BrowserHost.mount(SignInPage, {}, root).pipe(
       Layer.provide([
         UsePasskey.layer,
-        connectionAt(next) !== null ? OpenThread.layerTo(next) : OpenThread.layer,
+        askAt(next) !== null ? OpenThread.layerTo(next) : OpenThread.layer,
       ]),
     );
   }

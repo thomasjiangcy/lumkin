@@ -78,7 +78,7 @@ export const SearchAskNoDeps = Html.component({
   name: "SearchAsk",
   props: Schema.Struct({
     id: Schema.String,
-    thread: Schema.NullOr(ThreadId),
+    thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
   }),
   model: Schema.Struct({
@@ -102,15 +102,12 @@ export const SearchAskNoDeps = Html.component({
     SucceededConnectSearch: ($) =>
       $.evolve({ key: "", connecting: false }).emit(SearchAskEvents.Connected()),
     FailedConnectSearch: ($, { failure }) => $.evolve({ connecting: false, failure }),
-    RequestedDecline: ($) => {
-      const { thread, toolCallIds } = $.props;
-
-      return $.model.declining || thread === null
+    RequestedDecline: ($) =>
+      $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineAsks.make({ thread, toolCallIds }),
-          );
-    },
+            DeclineAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
+          ),
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
@@ -150,13 +147,12 @@ export const SearchAskNoDeps = Html.component({
           h.p.class("ask-flag").attr("role", "alert").children(failureWords[failure]),
         h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
         h.div.class("ask-actions").children(
-          h.props.thread !== null &&
-            h.button
-              .class("button", "quiet")
-              .attr("type", "button")
-              .disabled(busy)
-              .on("click", SearchAskMessage.RequestedDecline())
-              .children(declining ? "Skipping…" : "Not now"),
+          h.button
+            .class("button", "quiet")
+            .attr("type", "button")
+            .disabled(busy)
+            .on("click", SearchAskMessage.RequestedDecline())
+            .children(declining ? "Skipping…" : "Not now"),
           h.button
             .class("button", "primary")
             .attr("type", "submit")

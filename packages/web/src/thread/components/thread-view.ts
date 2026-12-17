@@ -33,15 +33,12 @@ import {
   type ToolWords,
   type Why,
 } from "#domain/thread.ts";
-import { GoogleAsk } from "./google-ask.ts";
-import { SearchAsk } from "./search-ask.ts";
-import { TelegramAsk } from "./telegram-ask.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
+import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard } from "./model-card.ts";
-import { SwitchAsk } from "./switch-ask.ts";
 import { providerNames } from "#domain/providers.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
@@ -907,6 +904,7 @@ export const ThreadView = Html.component({
     now: Schema.Number,
     timeZone: Schema.String,
     enterSends: Schema.Boolean,
+    origin: Schema.String,
   }),
   model: Schema.Struct({
     open: Schema.Array(Schema.String),
@@ -1366,64 +1364,15 @@ export const ThreadView = Html.component({
                     item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
                     item.kind === "ask" && at !== null
                       ? aside(item.key).children(
-                          item.capability === "model" && item.switching !== null
-                            ? SwitchAsk(h, {
-                                key: item.key,
-                                props: {
-                                  id: item.key,
-                                  thread: at,
-                                  toolCallIds: item.toolCallIds,
-                                  to: item.switching,
-                                },
-                              })
-                            : item.capability === "model"
-                              ? ModelCard(h, {
-                                  key: item.key,
-                                  props: {
-                                    start: "providers",
-                                    welcome: null,
-                                    asking: { thread: at, toolCallIds: item.toolCallIds },
-                                  },
-                                })
-                              : item.capability === "google"
-                                ? GoogleAsk(h, {
-                                    key: item.key,
-                                    props: {
-                                      id: item.key,
-                                      thread: at,
-                                      toolCallIds: item.toolCallIds,
-                                      clientSaved: item.clientSaved,
-                                      adding: item.adding,
-                                      account: item.account,
-                                      returnAddress: `${location.origin}/connections/google/finish`,
-                                    },
-                                  })
-                                : item.capability === "telegram"
-                                  ? TelegramAsk(h, {
-                                      key: item.key,
-                                      props: {
-                                        id: item.key,
-                                        thread: at,
-                                        toolCallIds: item.toolCallIds,
-                                        bot: item.bot,
-                                        paired: item.paired,
-                                      },
-                                    })
-                                  : SearchAsk(h, {
-                                      key: item.key,
-                                      props: {
-                                        id: item.key,
-                                        thread: at,
-                                        toolCallIds: item.toolCallIds,
-                                      },
-                                      onEmit: {
-                                        Connected: () =>
-                                          ThreadViewMessage.ConnectedSearch({
-                                            key: item.key,
-                                            toolCallId: item.toolCallIds[0] ?? "",
-                                          }),
-                                      },
-                                    }),
+                          AskCard(h, {
+                            item,
+                            thread: at,
+                            origin: h.props.origin,
+                            connectedSearch: ThreadViewMessage.ConnectedSearch({
+                              key: item.key,
+                              toolCallId: item.toolCallIds[0] ?? "",
+                            }),
+                          }),
                         )
                       : drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),

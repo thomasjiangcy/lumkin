@@ -126,7 +126,7 @@ export const TelegramAskNoDeps = Html.component({
   name: "TelegramAsk",
   props: Schema.Struct({
     id: Schema.String,
-    thread: Schema.NullOr(ThreadId),
+    thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
     bot: Schema.NullOr(Schema.String),
     paired: Schema.Boolean,
@@ -186,15 +186,12 @@ export const TelegramAskNoDeps = Html.component({
     OpenedTelegram: ($) => $.evolve({ opened: true, expired: false }),
     LinkLapsed: ($) =>
       $.evolve({ link: null, expired: $.model.opened, opened: false }).run(PairTelegram.make({})),
-    RequestedDecline: ($) => {
-      const { thread, toolCallIds } = $.props;
-
-      return $.model.declining || thread === null
+    RequestedDecline: ($) =>
+      $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineTelegramAsks.make({ thread, toolCallIds }),
-          );
-    },
+            DeclineTelegramAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
+          ),
     SucceededDeclineTelegramAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineTelegramAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
@@ -202,14 +199,12 @@ export const TelegramAskNoDeps = Html.component({
     const title = `${h.props.id}-title`;
     const busy = model.connecting || model.connected || model.declining;
 
-    const notNow =
-      h.props.thread !== null &&
-      h.button
-        .class("button", "quiet")
-        .attr("type", "button")
-        .disabled(busy)
-        .on("click", TelegramAskMessage.RequestedDecline())
-        .children(model.declining ? "Skipping…" : "Not now");
+    const notNow = h.button
+      .class("button", "quiet")
+      .attr("type", "button")
+      .disabled(busy)
+      .on("click", TelegramAskMessage.RequestedDecline())
+      .children(model.declining ? "Skipping…" : "Not now");
 
     if (model.step === "pair") {
       const handle = `@${model.username ?? ""}`;

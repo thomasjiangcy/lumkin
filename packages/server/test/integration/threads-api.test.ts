@@ -231,6 +231,47 @@ it.live("says which threads wait for the owner to answer a card", () =>
   }).pipe(Effect.provide(TestServer)),
 );
 
+it.live("reads an open ask by its id, with the others of its kind, until it's answered", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
+    yield* start(3);
+    yield* post("/threads/3/messages", message("Check my calendar and the news."));
+    const thread = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(thread);
+    yield* openAsk(thread.threadId, "call_1", "google");
+    yield* openAsk(thread.threadId, "call_2", "search");
+    yield* openAsk(thread.threadId, "call_3", "google");
+    const ask = (id: number) =>
+      Effect.flatMap(HttpClient.get(`/open-asks/${id}`), (response) =>
+        Effect.map(response.status === 200 ? response.json : Effect.succeed(undefined), (body) => ({
+          status: response.status,
+          body,
+        })),
+      );
+    const google = (toolCallId: string) => ({
+      toolCallId,
+      capability: "google",
+      clientSaved: false,
+      adding: false,
+    });
+
+    expect(yield* ask(1)).toEqual({
+      status: 200,
+      body: { thread: 3, asks: [google("call_1"), google("call_3")] },
+    });
+    expect(yield* ask(2)).toEqual({
+      status: 200,
+      body: { thread: 3, asks: [{ toolCallId: "call_2", capability: "search" }] },
+    });
+
+    yield* answerAsks(thread.threadId, "declined", "call_1");
+    expect(yield* ask(1)).toEqual({ status: 404, body: undefined });
+    expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_3")] } });
+    expect(yield* ask(9)).toEqual({ status: 404, body: undefined });
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("hands the owner's message to a thread only from main, while its turn answers it", () =>
   Effect.gen(function* () {
     yield* post("/threads/main/messages", message("Find flights to Kyoto."));

@@ -81,14 +81,12 @@ it.live(
       expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
       const thread = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
       expect([thread.status, thread.headers.get("location")]).toEqual([302, "/sign-in"]);
-      const linked = yield* Effect.promise(() =>
-        fetch(`${url}/connect/search`, { redirect: "manual" }),
-      );
+      const linked = yield* Effect.promise(() => fetch(`${url}/asks/1`, { redirect: "manual" }));
       expect([linked.status, linked.headers.get("location")]).toEqual([
         302,
-        "/sign-in?next=%2Fconnect%2Fsearch",
+        "/sign-in?next=%2Fasks%2F1",
       ]);
-      const unknown = yield* Effect.promise(() => fetch(`${url}/connect/nothing`));
+      const unknown = yield* Effect.promise(() => fetch(`${url}/asks/nothing`));
       expect(unknown.status).toBe(404);
 
       const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
@@ -127,16 +125,11 @@ it.live(
       });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
       yield* Effect.promise(async () => {
-        await page.goto(`${url}/connect/search`);
-        await page.waitForURL(`${url}/sign-in?next=%2Fconnect%2Fsearch`);
+        await page.goto(`${url}/asks/1`);
+        await page.waitForURL(`${url}/sign-in?next=%2Fasks%2F1`);
         await page.getByRole("button", { name: "Sign in" }).click();
-        await page.waitForURL(`${url}/connect/search`);
-        await page.getByRole("button", { name: "Connect" }).waitFor();
-        expect(await page.getByRole("button", { name: "Not now" }).count()).toBe(0);
-      });
-      expect(yield* call(page, "GET", "/connections/search/state")).toEqual({
-        status: 200,
-        body: { _tag: "search", connected: false },
+        await page.waitForURL(`${url}/asks/1`);
+        await page.getByText("This was already answered").waitFor();
       });
 
       yield* Effect.promise(async () => {
@@ -147,10 +140,6 @@ it.live(
         url: `${emulator.url}/v1`,
       });
       expect(connected.status).toBe(204);
-      expect(yield* call(page, "GET", "/connections/model/state")).toEqual({
-        status: 200,
-        body: { _tag: "model", providers: ["openai_api"] },
-      });
       yield* Effect.promise(() =>
         page.getByText("Which provider should Lumkin use?").waitFor({ state: "detached" }),
       );

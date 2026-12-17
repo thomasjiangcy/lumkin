@@ -32,6 +32,7 @@ const props = {
   now: Date.UTC(2026, 10, 30, 23),
   timeZone: "Asia/Tokyo",
   enterSends: true,
+  origin: "https://lumkin.example",
 };
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const asked = {
