@@ -13,6 +13,10 @@ const showing = (state: typeof ConnectionState.Type) =>
   );
 
 export const ConnectPageCases = Case.make(ConnectPageNoDeps, {
+  model: {
+    props: { name: "model", origin: "https://lumkin.example" },
+    layer: showing({ _tag: "model", providers: ["chatgpt_plan"] }),
+  },
   search: {
     props: { name: "search", origin: "https://lumkin.example" },
     layer: showing({ _tag: "search", connected: false }),

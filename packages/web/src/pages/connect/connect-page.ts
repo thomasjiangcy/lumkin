@@ -7,6 +7,7 @@ import { ConnectionState, Linkable } from "@lumkin/api";
 import { Flame } from "#components/flame.ts";
 import { ReadConnection } from "#queries/read-connection.ts";
 import { GoogleAsk } from "#thread/components/google-ask.ts";
+import { ModelCard } from "#thread/components/model-card.ts";
 import { SearchAsk } from "#thread/components/search-ask.ts";
 import { TelegramAsk } from "#thread/components/telegram-ask.ts";
 
@@ -14,12 +15,13 @@ type State = typeof ConnectionState.Type;
 
 export const ConnectPageMessage = UiSchema.TaggedEnum({
   ChangedConnection: { state: Schema.NullOr(ConnectionState) },
-  ConnectedSearch: {},
+  ConnectedCard: {},
 });
 
 type H = Html.H<typeof ConnectPageMessage.Type>;
 
 const named: Readonly<Record<typeof Linkable.Type, string>> = {
+  model: "Your model",
   search: "Web search",
   google: "Google",
   telegram: "Telegram",
@@ -27,6 +29,11 @@ const named: Readonly<Record<typeof Linkable.Type, string>> = {
 
 const finished = (first: State, now: State) => {
   switch (now._tag) {
+    case "model":
+      return (
+        first._tag === "model" &&
+        now.providers.some((provider) => !first.providers.includes(provider))
+      );
     case "search":
       return first._tag === "search" && !first.connected && now.connected;
     case "google":
@@ -40,10 +47,15 @@ const Card = (h: H, state: State, origin: string) => {
   const asked = { thread: null, toolCallIds: [] };
 
   switch (state._tag) {
+    case "model":
+      return ModelCard(h, {
+        props: { start: "providers", welcome: null },
+        onEmit: { Connected: () => ConnectPageMessage.ConnectedCard(), Left: () => undefined },
+      });
     case "search":
       return SearchAsk(h, {
         props: { id: "connect-search", ...asked },
-        onEmit: { Connected: () => ConnectPageMessage.ConnectedSearch() },
+        onEmit: { Connected: () => ConnectPageMessage.ConnectedCard() },
       });
     case "google":
       return GoogleAsk(h, {
@@ -83,7 +95,7 @@ export const ConnectPageNoDeps = Html.component({
   update: {
     ChangedConnection: ($, { state }) =>
       $.model.first === null && state !== null ? $.evolve({ first: state }) : $.model,
-    ConnectedSearch: ($) => $.evolve({ connected: true }),
+    ConnectedCard: ($) => $.evolve({ connected: true }),
   },
   view: (h, { first, connected }) => {
     const result = h.queries.state;

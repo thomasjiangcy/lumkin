@@ -2,6 +2,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
+import { ModelCard, ModelCardEvents } from "#thread/components/model-card.ts";
 import { SearchAsk, SearchAskEvents } from "#thread/components/search-ask.ts";
 import { ConnectPageNoDeps } from "./connect-page.ts";
 
@@ -50,5 +51,29 @@ it.live("says web search is connected when its card connects", () =>
       .childEmit(SearchAsk, SearchAskEvents.Connected())
       .expect(status)
       .toHaveText(`Web search is connected${carryingOn}`);
+  }),
+);
+
+it.live("says the model is connected when another provider is", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConnectPageNoDeps, { name: "model", origin });
+
+    scene
+      .loaded("state", { _tag: "model", providers: ["chatgpt_plan"] })
+      .loaded("state", { _tag: "model", providers: ["chatgpt_plan", "claude_plan"] })
+      .expect(status)
+      .toHaveText(`Your model is connected${carryingOn}`);
+  }),
+);
+
+it.live("says the model is connected when its card connects", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConnectPageNoDeps, { name: "model", origin });
+
+    scene
+      .loaded("state", { _tag: "model", providers: ["chatgpt_plan"] })
+      .childEmit(ModelCard, ModelCardEvents.Connected())
+      .expect(status)
+      .toHaveText(`Your model is connected${carryingOn}`);
   }),
 );

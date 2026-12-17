@@ -282,9 +282,10 @@ export const Connections = Schema.Struct({
   search: Schema.Struct({ connected: Schema.Boolean }),
 });
 
-export const Linkable = Schema.Literals(["search", "google", "telegram"]);
+export const Linkable = Schema.Literals(["model", "search", "google", "telegram"]);
 
 export const ConnectionState = Schema.TaggedUnion({
+  model: { providers: Schema.Array(ModelProvider) },
   search: { connected: Schema.Boolean },
   google: { clientSaved: Schema.Boolean, accounts: Schema.Int },
   telegram: { bot: Schema.NullOr(Schema.String), paired: Schema.Boolean },
