@@ -4,16 +4,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import {
-  type Ask,
-  type ConnectionState,
-  type Linkable,
-  LumkinApi,
-  providerWords,
-  TooLarge,
-} from "@lumkin/api";
+import { type Ask, LumkinApi, providerWords, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
-import type { SecretError } from "#secrets/store.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Google } from "#connections/google.ts";
@@ -25,12 +17,19 @@ import { Telegram } from "#connections/telegram.ts";
 import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
 import { connected, Models } from "#model/models.ts";
-import { connectedProviders, type Provider } from "#model/providers.ts";
+import type { Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "#thread/asks.ts";
+import {
+  answerAsks,
+  answerSwitch,
+  askGroup,
+  closeAsks,
+  connectedAsks,
+  switchAsked,
+} from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { ownerId } from "#people.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
@@ -236,6 +235,21 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         yield* threadChanged(id);
       }),
     )
+    .handle("ask", ({ params }) =>
+      Effect.gen(function* () {
+        const group = yield* Effect.orDie(askGroup(params.id));
+
+        if (Option.isNone(group)) {
+          return yield* new HttpApiError.NotFound();
+        }
+        const { thread, first, rest } = group.value;
+        const [ask = first, ...others] = yield* Effect.orDie(
+          Effect.flatMap(withGoogleFacts([first, ...rest]), withTelegramBot),
+        );
+
+        return { thread, asks: [ask, ...others] as const };
+      }),
+    )
     .handle("decline", ({ params }) =>
       Effect.gen(function* () {
         const { wake } = yield* Wakeup;
@@ -387,38 +401,6 @@ const ConnectionHandlers = HttpApiBuilder.group(
         Effect.provide(context),
       );
 
-    const connectionState = (
-      name: typeof Linkable.Type,
-    ): Effect.Effect<typeof ConnectionState.Type, SecretError> => {
-      switch (name) {
-        case "model":
-          return connectedProviders.pipe(
-            Effect.map((providers) => ({ _tag: "model" as const, providers })),
-            Effect.provideService(ChatGpt, chatGpt),
-            Effect.provideService(OpenAiApi, openAiApi),
-            Effect.provideService(AnthropicApi, anthropicApi),
-            Effect.provideService(ClaudePlan, claudePlan),
-          );
-        case "search":
-          return Effect.map(search.connected, (connected) => ({ _tag: "search", connected }));
-        case "google":
-          return Effect.map(
-            Effect.all([google.clientSaved, google.accounts]),
-            ([clientSaved, accounts]) => ({
-              _tag: "google",
-              clientSaved,
-              accounts: accounts.length,
-            }),
-          );
-        case "telegram":
-          return Effect.map(telegram.bot, (bot) => ({
-            _tag: "telegram",
-            bot: Option.match(bot, { onNone: () => null, onSome: ({ username }) => username }),
-            paired: Option.exists(bot, ({ started }) => started),
-          }));
-      }
-    };
-
     return handlers
       .handle("list", () =>
         Effect.all({
@@ -428,7 +410,6 @@ const ConnectionHandlers = HttpApiBuilder.group(
           search: Effect.map(search.connected, (connected) => ({ connected })),
         }),
       )
-      .handle("state", ({ params }) => Effect.orDie(connectionState(params.name)))
       .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
       .handle("finishChatGpt", ({ payload }) =>
         chatGpt.finish(payload.address).pipe(

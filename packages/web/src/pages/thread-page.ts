@@ -50,6 +50,7 @@ export const ThreadPage = Html.component({
     now: Schema.Number,
     timeZone: Schema.String,
     enterSends: Schema.Boolean,
+    origin: Schema.String,
   }),
   model: Schema.Struct({
     route: PageRoute,
@@ -116,10 +117,10 @@ export const ThreadPage = Html.component({
     },
   },
   view: (h, { route, last, started, showings }) => {
-    const { now, timeZone, enterSends } = h.props;
+    const { now, timeZone, enterSends, origin } = h.props;
     const open = panelIn(route);
     const drawn = open ?? last;
-    const clock = { now, timeZone, enterSends };
+    const clock = { now, timeZone, enterSends, origin };
     const panel =
       drawn === null
         ? null

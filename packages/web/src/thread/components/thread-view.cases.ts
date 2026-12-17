@@ -27,6 +27,7 @@ const props = {
   now: today + (8 * 60 + 15) * minute,
   timeZone,
   enterSends: true,
+  origin: "https://lumkin.example",
 };
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };

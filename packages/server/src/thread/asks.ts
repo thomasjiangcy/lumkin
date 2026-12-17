@@ -95,6 +95,38 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   );
 });
 
+export const askGroup = Effect.fn("asks.group")(function* (id: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ thread: Schema.Int, toolCallId: Schema.String }),
+    execute: (id) => sql`
+      select thread_id as thread, tool_call_id as toolCallId
+      from asks where id = ${id} and answer is null
+    `,
+  });
+  const found = yield* find(id);
+
+  if (Option.isNone(found)) {
+    return Option.none();
+  }
+  const { thread, toolCallId } = found.value;
+  const open = yield* openAsks(thread);
+  const first = open.find((ask) => ask.toolCallId === toolCallId);
+
+  if (first === undefined) {
+    return Option.none();
+  }
+  const rest = open.filter(
+    (ask) =>
+      ask !== first &&
+      ask.capability === first.capability &&
+      JSON.stringify(ask.switching) === JSON.stringify(first.switching),
+  );
+
+  return Option.some({ thread, first, rest });
+});
+
 export const switchAsked = Effect.fn("asks.switchAsked")(function* (
   threadId: number,
   toolCallId: string,

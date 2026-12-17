@@ -151,6 +151,7 @@ const opened = (url: string) => ({
     now,
     timeZone: "Asia/Tokyo",
     enterSends: true,
+    origin: "https://lumkin.example",
   },
   layer: layer(url),
 });

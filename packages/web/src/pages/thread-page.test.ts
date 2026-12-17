@@ -13,6 +13,7 @@ const props = (url: string) => ({
   now: Date.UTC(2026, 10, 30, 23),
   timeZone: "Asia/Tokyo",
   enterSends: true,
+  origin: "https://lumkin.example",
 });
 const panel = HtmlLocator.role("region", { name: "Thread" });
 const close = HtmlLocator.role("button", { name: "Close the thread" });

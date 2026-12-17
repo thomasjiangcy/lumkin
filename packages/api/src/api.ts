@@ -195,6 +195,13 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   )
   .add(HttpApiEndpoint.post("stop", "/threads/:id/stop", { params: thread }))
   .add(
+    HttpApiEndpoint.get("ask", "/open-asks/:id", {
+      params: { id: Schema.NumberFromString.check(Schema.isInt()) },
+      success: Schema.Struct({ thread: Schema.Int, asks: Schema.NonEmptyArray(Ask) }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("decline", "/threads/:id/asks/:toolCallId/decline", {
       params: { ...thread, toolCallId: Schema.String },
       error: HttpApiError.NotFoundNoContent,
@@ -282,15 +289,6 @@ export const Connections = Schema.Struct({
   search: Schema.Struct({ connected: Schema.Boolean }),
 });
 
-export const Linkable = Schema.Literals(["model", "search", "google", "telegram"]);
-
-export const ConnectionState = Schema.TaggedUnion({
-  model: { providers: Schema.Array(ModelProvider) },
-  search: { connected: Schema.Boolean },
-  google: { clientSaved: Schema.Boolean, accounts: Schema.Int },
-  telegram: { bot: Schema.NullOr(Schema.String), paired: Schema.Boolean },
-});
-
 export const OpenAiConnection = Schema.Struct({
   url: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/))),
   key: Schema.optionalKey(Schema.Redacted(Schema.NonEmptyString)),
@@ -333,12 +331,6 @@ export const ClaudePlanConnection = Schema.Struct({
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Connections }))
-  .add(
-    HttpApiEndpoint.get("state", "/connections/:name/state", {
-      params: { name: Linkable },
-      success: ConnectionState,
-    }),
-  )
   .add(
     HttpApiEndpoint.post("signInToChatGpt", "/connections/chatgpt/sign-in", {
       success: Schema.Struct({ url: Schema.String }),

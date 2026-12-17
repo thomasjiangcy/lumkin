@@ -362,18 +362,7 @@ export const project = (
   }
   if (first !== undefined) {
     const after = Math.max(...asking.map(({ toolCallId }) => tools.get(toolCallId) ?? 0));
-    items.splice(after + 1, 0, {
-      kind: "ask",
-      key: `ask-${first.toolCallId}`,
-      capability: first.capability,
-      toolCallIds: asking.map(({ toolCallId }) => toolCallId),
-      clientSaved: first.clientSaved ?? false,
-      adding: first.adding ?? false,
-      account: first.account ?? null,
-      switching: first.switching ?? null,
-      bot: first.bot ?? null,
-      paired: first.paired ?? false,
-    });
+    items.splice(after + 1, 0, askItem(first, asking));
   }
 
   for (const message of waiting) {
@@ -391,6 +380,21 @@ export const project = (
 
   return { items, working };
 };
+
+export type AskItem = Extract<Item, { kind: "ask" }>;
+
+export const askItem = (first: Ask, asking: ReadonlyArray<Ask>): AskItem => ({
+  kind: "ask",
+  key: `ask-${first.toolCallId}`,
+  capability: first.capability,
+  toolCallIds: asking.map(({ toolCallId }) => toolCallId),
+  clientSaved: first.clientSaved ?? false,
+  adding: first.adding ?? false,
+  account: first.account ?? null,
+  switching: first.switching ?? null,
+  bot: first.bot ?? null,
+  paired: first.paired ?? false,
+});
 
 export interface Connected {
   readonly key: string;
