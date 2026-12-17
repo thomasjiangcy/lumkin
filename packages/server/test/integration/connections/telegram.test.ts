@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { SqlClient } from "effect/sql";
 
 import { connectedAccount, connectedResult, declinedResult } from "@lumkin/api";
 import { Telegram, type Update } from "#connections/telegram.ts";
@@ -45,20 +46,45 @@ const pairing = HttpClientRequest.post("/connections/telegram/pairing").pipe(
 
 const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };
 
-const start = (text: string, chat: "private" | "group" = "private"): Update => ({
-  update_id: 1,
-  message: { chat: { id: 42, type: chat }, from: { id: 7, first_name: "Thomas" }, text },
-});
+const update = (fields: Omit<Update, "raw">): Update => ({ ...fields, raw: fields });
 
-const added = (by: number, from = "left", to = "member", chat = "group"): Update => ({
-  update_id: 2,
-  my_chat_member: {
-    chat: { id: -100, type: chat },
-    from: { id: by },
-    old_chat_member: { status: from },
-    new_chat_member: { status: to },
+const message = (
+  id: number,
+  fields: Record<string, unknown>,
+  { from = 7, chat = 42, type = "private" }: { from?: number; chat?: number; type?: string } = {},
+): Update => ({
+  update_id: 1000 + id,
+  message: {
+    message_id: id,
+    chat: { id: chat, type },
+    from: { id: from, first_name: "Thomas" },
+    ...(typeof fields.text === "string" ? { text: fields.text } : {}),
+  },
+  raw: {
+    update_id: 1000 + id,
+    message: {
+      message_id: id,
+      date: 1797500000,
+      chat: { id: chat, type },
+      from: { id: from, is_bot: false, first_name: "Thomas" },
+      ...fields,
+    },
   },
 });
+
+const start = (text: string, chat: "private" | "group" = "private") =>
+  message(1, { text }, { type: chat });
+
+const added = (by: number, from = "left", to = "member", chat = "group") =>
+  update({
+    update_id: 2,
+    my_chat_member: {
+      chat: { id: -100, type: chat },
+      from: { id: by },
+      old_chat_member: { status: from },
+      new_chat_member: { status: to },
+    },
+  });
 
 const codeOf = (link: string) => new URL(link).searchParams.get("start") ?? "";
 
@@ -159,7 +185,7 @@ it("tells the model the bot's address, and the page which bot", () => {
   const result = connectedResult("telegram", "lumkin_home_bot");
 
   expect(result).toBe(
-    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Messages to it don't reach you yet.",
+    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, but your replies don't go back to Telegram yet.",
   );
   expect(connectedAccount(result)).toBe("@lumkin_home_bot");
 });
@@ -284,6 +310,73 @@ it.live(
         );
         expect(yield* started).toEqual(Option.some(true));
         yield* finishedTurn;
+      }),
+    ),
+);
+
+it.live(
+  "puts the owner's direct messages in a thread of their own, and nothing from anyone else",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+        const thursday = message(10, { text: "Can you check Thursday?" });
+        for (const update of [
+          thursday,
+          thursday,
+          message(11, { photo: [{ file_id: "p1" }], caption: "Look at this" }),
+          message(12, { sticker: { file_id: "s1" } }),
+          message(13, { text: "/start" }),
+          message(14, { text: "hi" }, { from: 8, chat: 8 }),
+          message(15, { text: "hi all" }, { chat: -100, type: "group" }),
+        ]) {
+          expect(yield* answer(bot.username, update)).toEqual(Option.none());
+        }
+
+        const threads = yield* sql<{ readonly id: number; readonly threadId: number }>`
+        select id, thread_id as threadId from external_threads
+        where provider = 'telegram' and external_id = '42' and audience = 'private'
+      `;
+        expect(threads).toHaveLength(1);
+        expect(
+          yield* sql`select count(*) as count from external_threads`.pipe(
+            Effect.map(([row]) => row?.count),
+          ),
+        ).toBe(1);
+
+        const [external] = threads;
+        const { id, threadId } = external ?? { id: 0, threadId: 0 };
+        const said = yield* sql<{ readonly author: number; readonly text: string }>`
+        select author, text from (
+          select id, json_extract(data, '$.authorId') as author,
+            json_extract(data, '$.content[0].text') as text, json_extract(data, '$.queueId') as queued
+          from events where thread_id = ${threadId} and type = 'input'
+          union all
+          select id, json_extract(data, '$.authorId'), json_extract(data, '$.content[0].text'), id
+          from queue where thread_id = ${threadId}
+        ) order by queued
+      `;
+        expect(said).toEqual([
+          { author: 1, text: "Can you check Thursday?" },
+          { author: 1, text: "[sent a photo] Look at this" },
+          { author: 1, text: "[sent a sticker]" },
+        ]);
+
+        const recorded = yield* sql<{ readonly externalId: string; readonly payload: string }>`
+        select external_id as externalId, payload from external_messages
+        where external_thread_id = ${id} and direction = 'in' order by queue_id
+      `;
+        expect(recorded.map(({ externalId }) => externalId)).toEqual(["10", "11", "12"]);
+        expect(JSON.parse(recorded[0]?.payload ?? "")).toEqual({
+          message_id: 10,
+          date: 1797500000,
+          chat: { id: 42, type: "private" },
+          from: { id: 7, is_bot: false, first_name: "Thomas" },
+          text: "Can you check Thursday?",
+        });
       }),
     ),
 );

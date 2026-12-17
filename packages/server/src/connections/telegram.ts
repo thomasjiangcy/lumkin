@@ -43,10 +43,11 @@ const Reply = Schema.Struct({
 
 const Me = Schema.Struct({ username: Schema.String });
 
-export const Update = Schema.Struct({
+const Decoded = Schema.Struct({
   update_id: Schema.Int,
   message: Schema.optionalKey(
     Schema.Struct({
+      message_id: Schema.Int,
       chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
       from: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
       text: Schema.optionalKey(Schema.String),
@@ -61,7 +62,7 @@ export const Update = Schema.Struct({
     }),
   ),
 });
-export type Update = typeof Update.Type;
+export type Update = typeof Decoded.Type & { readonly raw: unknown };
 
 const UpdateId = Schema.Struct({ update_id: Schema.Int });
 
@@ -176,10 +177,11 @@ export const make = Effect.gen(function* () {
       return all.flatMap((raw) =>
         Option.match(Schema.decodeUnknownOption(UpdateId)(raw), {
           onNone: () => [],
-          onSome: ({ update_id }) => [
-            Option.getOrElse(Schema.decodeUnknownOption(Update)(raw), (): Update => ({
-              update_id,
-            })),
+          onSome: ({ update_id }): ReadonlyArray<Update> => [
+            Option.match(Schema.decodeUnknownOption(Decoded)(raw), {
+              onNone: () => ({ update_id, raw }),
+              onSome: (decoded) => ({ ...decoded, raw }),
+            }),
           ],
         }),
       );
