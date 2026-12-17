@@ -130,13 +130,13 @@ const connecting = [
 ];
 
 const serving = <A, E, R>(
-  test: Effect.Effect<A, E, R>,
+  test: Effect.Effect<A, E, R> | ((url: string) => Effect.Effect<A, E, R>),
   rules: ReadonlyArray<unknown> = connecting,
 ) =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(rules);
 
-    return yield* test.pipe(
+    return yield* (typeof test === "function" ? test(url) : test).pipe(
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
@@ -422,6 +422,7 @@ it.live(
           next.pipe(
             Effect.filterOrFail(Option.isSome),
             Effect.map(({ value }) => value),
+            Effect.filterOrFail((value) => value.kind === "reply"),
           ),
         );
 
@@ -496,7 +497,7 @@ it.live(
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
         const card = cardFor(ask, 42, "https://lumkin.example");
-        expect(card.reply_markup.inline_keyboard[0]?.[1]).toEqual({
+        expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.id}`,
         });
@@ -571,4 +572,59 @@ it.live("marks a bot Telegram turned down, and clears it when the owner connects
       expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: false });
     }),
   ),
+);
+
+it.live(
+  "tells the owner on Telegram once when a turn fails, and the page until the model is connected again",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const model = HttpClient.get("/connections").pipe(
+            Effect.flatMap((response) => response.json),
+            Effect.flatMap(Schema.decodeUnknownEffect(Connections)),
+            Effect.map(({ model }) => model.refused),
+          );
+          yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+          yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+          yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
+
+          const [linked] = yield* sql<{ readonly threadId: number }>`
+          select thread_id as threadId from external_threads where external_id = '42'
+        `;
+          const threadId = linked?.threadId ?? 0;
+          const notice = yield* soon(
+            nextPart(threadId).pipe(
+              Effect.filterOrFail(Option.isSome),
+              Effect.map(({ value }) => value),
+            ),
+          );
+
+          expect(notice).toMatchObject({
+            kind: "failed",
+            chatId: 42,
+            why: { provider: "openai", reason: "AuthenticationError" },
+          });
+          expect(yield* model).toBe("openai_api");
+
+          yield* recordSent({
+            externalThreadId: notice.externalThreadId,
+            externalId: "40",
+            eventId: notice.eventId,
+            part: 0,
+          });
+          expect(yield* nextPart(threadId)).toEqual(Option.none());
+
+          expect(
+            (yield* post("/connections/openai", {
+              url: `${url}/v1`,
+              key: "new-key",
+              model: "gpt-x",
+            })).status,
+          ).toBe(204);
+          expect(yield* model).toBeNull();
+        }),
+      [{ id: "signed-out", error: { status: 401, message: "Who?" } }],
+    ),
 );

@@ -292,7 +292,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
 export const Connections = Schema.Struct({
-  model: Schema.Struct({ connected: Schema.Boolean }),
+  model: Schema.Struct({ connected: Schema.Boolean, refused: Schema.NullOr(ModelProvider) }),
   search: Schema.Struct({ connected: Schema.Boolean }),
   telegram: Schema.Struct({
     bot: Schema.NullOr(Schema.String),

@@ -9,6 +9,7 @@ import {
   switchQuestion,
 } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
+import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
 import type { Card } from "#connections/telegram.ts";
 import { escape } from "./format.ts";
@@ -92,4 +93,57 @@ export const pressed = (data: string | undefined) => {
   return answer === undefined || id === undefined
     ? null
     : { answer: answer === "no" ? ("decline" as const) : ("switch" as const), askId: Number(id) };
+};
+
+const about = (now: number, time: number) => {
+  const minutes = Math.max(1, Math.round((time - now) / 60_000));
+  const hours = Math.round(minutes / 60);
+  const days = Math.round(hours / 24);
+
+  return minutes < 90
+    ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+    : hours < 36
+      ? `about ${hours} hours`
+      : `about ${days} days`;
+};
+
+export const failureNotice = (
+  why: Why | null,
+  chatId: number,
+  origin: string,
+  now: number,
+  pageLinked: "button" | "text" = "button",
+): Card => {
+  const words = failureWords(why, {
+    resets: (time) => `in ${about(now, time)}`,
+    waits: (time) => about(now, time),
+  });
+
+  if (words.reconnect !== null) {
+    const asked = `⚠️ ${escape(words.said)} Connect it again on Lumkin's page, then send a message to carry on`;
+
+    return pageLinked === "button"
+      ? {
+          chat_id: chatId,
+          text: `${asked}.`,
+          parse_mode: "HTML",
+          reply_markup: { inline_keyboard: [[{ text: "Connect it again", url: origin }]] },
+        }
+      : {
+          chat_id: chatId,
+          text: `${asked}:\n\n<code>${escape(origin)}</code>`,
+          parse_mode: "HTML",
+        };
+  }
+  const said = [why === null ? null : "Lumkin couldn't reply.", words.said, words.next]
+    .filter((part) => part !== null)
+    .join(" ");
+
+  return {
+    chat_id: chatId,
+    text: [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])].join(
+      "\n\n",
+    ),
+    parse_mode: "HTML",
+  };
 };

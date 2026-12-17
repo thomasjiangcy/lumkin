@@ -39,8 +39,8 @@ import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard } from "./model-card.ts";
-import { TelegramDisconnected } from "./telegram-disconnected.ts";
-import { providerNames } from "#domain/providers.ts";
+import { ModelDisconnected, TelegramDisconnected } from "./disconnected.ts";
+import { failureWords } from "@lumkin/api/failures.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
@@ -810,78 +810,33 @@ const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<typeof S
 const isBubble = (item: Item | undefined) =>
   item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
 
-const modelName = ({ api, provider }: Why) =>
-  api === "claude-code"
-    ? "Claude"
-    : provider === "openai" || provider === "anthropic"
-      ? providerNames[provider]
-      : provider;
-
 const Failure = (h: H, why: Why | null, clock: Clock) => {
-  const tryAgain = "Send a message to try again.";
-  const after = (resetAt: number | null, otherwise: string) =>
-    resetAt === null
-      ? otherwise
-      : `It resets ${resetsAt(resetAt, clock)}. Send a message then to carry on.`;
+  const words = failureWords(why, {
+    resets: (time) => resetsAt(time, clock),
+    waits: (time) => `until ${timeOf(time, clock)}`,
+  });
   const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
     `${first} `,
     h.span.children(...then),
   ];
 
-  if (why === null) {
-    return said("Lumkin couldn't finish this.", tryAgain);
-  }
+  if (words.reconnect !== null) {
+    const claude = words.reconnect === "claude";
 
-  const name = modelName(why);
-  const plan = why.api === "claude-code";
-
-  switch (why.reason) {
-    case "QuotaExhaustedError":
-      return plan
-        ? said(
-            "You've reached your Claude plan's usage limit.",
-            after(why.resetAt, "Send a message once it resets to carry on."),
-          )
-        : said(
-            `Your ${name} account is out of credit or over its limit.`,
-            after(
-              why.resetAt,
-              `Check your plan or billing with ${name}, then ${tryAgain.toLowerCase()}`,
-            ),
-          );
-    case "AuthenticationError":
-      return said(
-        plan
-          ? "Claude Code isn't signed in to your Claude plan any more."
-          : `${name} didn't accept Lumkin's connection.`,
-        h.button
-          .class("inline")
-          .attr("type", "button")
-          .on("click", ThreadViewMessage.RequestedReconnect({ claude: plan }))
-          .children(plan ? "Sign in again" : "Connect it again"),
-        ", then send a message to carry on.",
-      );
-    case "RateLimitError":
-      return said(
-        `${name} has had too many requests.`,
-        why.resetAt === null
-          ? `Wait a minute, then ${tryAgain.toLowerCase()}`
-          : `It asked to wait until ${timeOf(why.resetAt, clock)}. Send a message then to try again.`,
-      );
-    case "InternalProviderError":
-      return said(`${name} had a problem on its side.`, tryAgain);
-    case "NetworkError":
-      return said(`Lumkin couldn't reach ${name}.`, tryAgain);
-    case "TimeoutError":
-      return said(`${name} took too long to reply.`, tryAgain);
-    case "ContentPolicyError":
-      return said(`${name}'s content filter stopped the reply.`, "Try putting it another way.");
-    default:
-      return [
-        ...said(`${name} couldn't answer this.`, tryAgain),
-        h.span.class("said-why").children(why.message),
-      ];
+    return said(
+      words.said,
+      h.button
+        .class("inline")
+        .attr("type", "button")
+        .on("click", ThreadViewMessage.RequestedReconnect({ claude }))
+        .children(claude ? "Sign in again" : "Connect it again"),
+      ", then send a message to carry on.",
+    );
   }
+  return [
+    ...said(words.said, words.next),
+    words.detail !== null && h.span.class("said-why").children(words.detail),
+  ];
 };
 
 const needsModel = (
@@ -1256,6 +1211,10 @@ export const ThreadView = Html.component({
       (bot.refused || (reconnectingTelegram && !bot.started))
         ? bot.bot
         : null;
+    const model =
+      h.props.thread === "main" && loaded && reconnecting === null && !closed
+        ? thread.value.connections.model.refused
+        : null;
     const scroller = h.main.class("scroller");
     const at = h.props.thread;
     const start = reconnecting ?? "providers";
@@ -1409,14 +1368,24 @@ export const ThreadView = Html.component({
         closed,
         h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
-        telegram === null
+        model === null && telegram === null
           ? undefined
-          : TelegramDisconnected(h, {
-              bot: telegram,
-              reconnecting: reconnectingTelegram,
-              reconnect: ThreadViewMessage.RequestedTelegramReconnect(),
-              cancel: ThreadViewMessage.CancelledTelegramReconnect(),
-            }),
+          : h.div.class("disconnections").children(
+              model !== null &&
+                ModelDisconnected(h, {
+                  provider: model,
+                  reconnect: ThreadViewMessage.RequestedReconnect({
+                    claude: model === "claude_plan",
+                  }),
+                }),
+              telegram !== null &&
+                TelegramDisconnected(h, {
+                  bot: telegram,
+                  reconnecting: reconnectingTelegram,
+                  reconnect: ThreadViewMessage.RequestedTelegramReconnect(),
+                  cancel: ThreadViewMessage.CancelledTelegramReconnect(),
+                }),
+            ),
       ),
       dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
     );

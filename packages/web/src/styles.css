@@ -8,7 +8,7 @@
 @import "./thread/components/model-card.css" layer(components);
 @import "./thread/components/google-ask.css" layer(components);
 @import "./thread/components/telegram-ask.css" layer(components);
-@import "./thread/components/telegram-disconnected.css" layer(components);
+@import "./thread/components/disconnected.css" layer(components);
 @import "./thread/components/attachments.css" layer(components);
 @import "./thread/components/composer.css" layer(components);
 @import "./pages/passkey-page.css" layer(pages);

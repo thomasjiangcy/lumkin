@@ -246,7 +246,7 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
       expect(yield* connections).toEqual({
-        model: { connected: false },
+        model: { connected: false, refused: null },
         search: { connected: false },
         telegram: { bot: null, started: false, refused: false },
       });
@@ -256,7 +256,7 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       expect(yield* connections).toEqual({
-        model: { connected: true },
+        model: { connected: true, refused: null },
         search: { connected: false },
         telegram: { bot: null, started: false, refused: false },
       });

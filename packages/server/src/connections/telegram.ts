@@ -36,7 +36,7 @@ export interface Card {
   readonly chat_id: number;
   readonly text: string;
   readonly parse_mode: "HTML";
-  readonly reply_markup: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
+  readonly reply_markup?: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
 }
 
 export interface Bot {

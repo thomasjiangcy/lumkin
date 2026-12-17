@@ -16,7 +16,7 @@ import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
-import { connected, Models } from "#model/models.ts";
+import { Models, signInRefused } from "#model/models.ts";
 import type { Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
@@ -376,9 +376,15 @@ const ConnectionHandlers = HttpApiBuilder.group(
     return handlers
       .handle("list", () =>
         Effect.all({
-          model: Effect.map(Effect.provideService(connected, Models, models), (connected) => ({
-            connected,
-          })),
+          model: Effect.gen(function* () {
+            const current = yield* models.current;
+            const refused = yield* Effect.orDie(signInRefused());
+
+            return {
+              connected: Option.isSome(current),
+              refused: refused && Option.isSome(current) ? current.value.provider : null,
+            };
+          }),
           search: Effect.map(search.connected, (connected) => ({ connected })),
           telegram: Effect.map(
             Effect.orDie(telegram.bot),
