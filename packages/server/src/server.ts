@@ -22,14 +22,8 @@ import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import {
-  answerAsks,
-  answerSwitch,
-  askGroup,
-  closeAsks,
-  connectedAsks,
-  switchAsked,
-} from "#thread/asks.ts";
+import { decline, switchModel } from "#thread/answers.ts";
+import { answerAsks, askGroup, closeAsks, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { ownerId } from "#people.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
@@ -217,23 +211,9 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       }).pipe(Effect.orDie),
     )
     .handle("switchModel", ({ params }) =>
-      Effect.gen(function* () {
-        const { wake } = yield* Wakeup;
-        const id = yield* Effect.orDie(threadId(params.id));
-        const switchTo = yield* Effect.orDie(switchAsked(id, params.toolCallId));
-
-        if (Option.isNone(switchTo)) {
-          return yield* new HttpApiError.NotFound();
-        }
-        const { provider, name } = switchTo.value;
-        yield* (
-          name === null
-            ? changeSetting("model.provider", provider)
-            : changeSetting("model.name", name)
-        ).pipe(Effect.andThen(answerSwitch(id, params.toolCallId)), Effect.orDie);
-        yield* wake;
-        yield* threadChanged(id);
-      }),
+      Effect.flatMap(Effect.orDie(threadId(params.id)), (id) =>
+        Effect.orDie(switchModel(id, params.toolCallId)),
+      ).pipe(Effect.flatMap((switched) => (switched ? Effect.void : new HttpApiError.NotFound()))),
     )
     .handle("ask", ({ params }) =>
       Effect.gen(function* () {
@@ -251,17 +231,9 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       }),
     )
     .handle("decline", ({ params }) =>
-      Effect.gen(function* () {
-        const { wake } = yield* Wakeup;
-        const id = yield* Effect.orDie(threadId(params.id));
-        const answered = yield* Effect.orDie(answerAsks(id, "declined", params.toolCallId));
-
-        if (!answered) {
-          return yield* new HttpApiError.NotFound();
-        }
-        yield* wake;
-        yield* threadChanged(id);
-      }),
+      Effect.flatMap(Effect.orDie(threadId(params.id)), (id) =>
+        Effect.orDie(decline(id, [params.toolCallId])),
+      ).pipe(Effect.flatMap((declined) => (declined ? Effect.void : new HttpApiError.NotFound()))),
     ),
 );
 

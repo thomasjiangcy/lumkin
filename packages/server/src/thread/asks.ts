@@ -95,6 +95,35 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   );
 });
 
+export const firstOpenAsk = Effect.fn("asks.firstOpen")(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({
+      id: Schema.Int,
+      toolCallId: Schema.String,
+      capability: Capability,
+      eventId: Schema.Int,
+    }),
+    execute: (id) => sql`
+      select asks.id, asks.tool_call_id as toolCallId, asks.capability, events.id as eventId
+      from asks join events on events.thread_id = asks.thread_id
+        and events.type = 'tool-started'
+        and json_extract(events.data, '$.toolCallId') = asks.tool_call_id
+      where asks.thread_id = ${id} and asks.answer is null
+      order by asks.id limit 1
+    `,
+  });
+  const found = yield* find(threadId);
+
+  if (Option.isNone(found)) {
+    return Option.none();
+  }
+  const switching = yield* switchFor(threadId, found.value.toolCallId);
+
+  return Option.some({ ...found.value, switching: Option.getOrNull(switching) });
+});
+
 export const askGroup = Effect.fn("asks.group")(function* (id: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({

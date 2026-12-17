@@ -1,15 +1,27 @@
 import { Duration, Effect, FiberMap, Layer, Option, Queue, Schedule, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
-import { type Bot, Telegram } from "#connections/telegram.ts";
 import {
+  type Bot,
+  type MessageRefused,
+  Telegram,
+  type TelegramUnavailable,
+  type TokenRefused,
+} from "#connections/telegram.ts";
+import {
+  answeredCards,
   linkedState,
   linkedThreads,
+  recordEdited,
   recordSent,
+  sentFor,
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
+import { publicUrl } from "#login/public-url.ts";
+import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
+import { cardFor, closedText, withLinkInText } from "./cards.ts";
 import { parts } from "./format.ts";
 
 const provider = "telegram";
@@ -52,53 +64,149 @@ export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: numb
   return Option.flatMap(yield* linkedState(provider, threadId), typingChat);
 });
 
+type Failure = TokenRefused | TelegramUnavailable | MessageRefused;
+
+const persist = <A, R>(effect: Effect.Effect<A, Failure, R>, chatId: number) =>
+  effect.pipe(
+    Effect.tapError((error) =>
+      error._tag === "TelegramUnavailable" || (error._tag === "MessageRefused" && !error.chatGone)
+        ? Effect.andThen(
+            Effect.logWarning("Couldn't send to Telegram, so Lumkin will try again"),
+            error._tag === "TelegramUnavailable" && error.retryAfter !== undefined
+              ? Effect.sleep(error.retryAfter)
+              : Effect.void,
+          )
+        : Effect.void,
+    ),
+    Effect.retry({
+      schedule: backoff,
+      while: (error) =>
+        error._tag === "TelegramUnavailable" ||
+        (error._tag === "MessageRefused" && !error.chatGone),
+    }),
+    Effect.map(Option.some),
+    Effect.catchTags({
+      TokenRefused: () => Effect.succeedNone,
+      TelegramUnavailable: () => Effect.succeedNone,
+      MessageRefused: () =>
+        Effect.as(
+          Effect.andThen(
+            Effect.logWarning(
+              "The bot can't message this chat anymore, so Lumkin stopped sending replies there",
+            ),
+            setBlocked(provider, String(chatId), true),
+          ),
+          Option.none<A>(),
+        ),
+    }),
+  );
+
+const closeCards = Effect.fn("telegram.closeCards")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  externalThreadId: number,
+  chatId: number,
+) {
+  for (const card of yield* answeredCards(externalThreadId)) {
+    const closed = yield* persist(
+      telegram
+        .closeCard(
+          bot.token,
+          chatId,
+          Number(card.externalId),
+          closedText(card.payload, card.result),
+        )
+        .pipe(
+          Effect.catchTag("MessageRefused", (refused) =>
+            refused.chatGone ? Effect.fail(refused) : Effect.void,
+          ),
+        ),
+      chatId,
+    );
+
+    if (Option.isNone(closed)) {
+      return false;
+    }
+    yield* recordEdited(card.id);
+  }
+  return true;
+});
+
+const sendCard = Effect.fn("telegram.sendCard")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  origin: string,
+  threadId: number,
+  externalThreadId: number,
+  chatId: number,
+) {
+  const ask = yield* firstOpenAsk(threadId);
+
+  if (Option.isNone(ask) || (yield* sentFor(ask.value.eventId))) {
+    return;
+  }
+  const card = cardFor(ask.value, chatId, origin);
+  const sent = yield* persist(
+    telegram.sendCard(bot.token, card).pipe(
+      Effect.map((messageId) => ({ messageId, card })),
+      Effect.catchTag("MessageRefused", (refused) =>
+        refused.chatGone
+          ? Effect.fail(refused)
+          : Effect.map(telegram.sendCard(bot.token, withLinkInText(card)), (messageId) => ({
+              messageId,
+              card: withLinkInText(card),
+            })),
+      ),
+    ),
+    chatId,
+  );
+
+  if (Option.isSome(sent)) {
+    yield* recordSent({
+      externalThreadId,
+      externalId: String(sent.value.messageId),
+      eventId: ask.value.eventId,
+      part: 0,
+      payload: JSON.stringify(sent.value.card),
+    });
+  }
+});
+
 const deliver = Effect.fn("telegram.deliver")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
+  origin: string,
   threadId: number,
 ) {
+  const linked = yield* linkedState(provider, threadId);
+
+  if (Option.isNone(linked)) {
+    return;
+  }
+  const externalThreadId = linked.value.id;
+  const chatId = Number(linked.value.externalId);
+
+  if (!(yield* closeCards(telegram, bot, externalThreadId, chatId))) {
+    return;
+  }
   while (true) {
     const next = yield* nextPart(threadId);
 
     if (Option.isNone(next)) {
-      return;
+      break;
     }
-    const { externalThreadId, chatId, eventId, index, html, plain } = next.value;
-    const sent = yield* telegram.sendMessage(bot.token, chatId, html, true).pipe(
-      Effect.catchTag("MessageRefused", (refused) =>
-        refused.chatGone ? Effect.fail(refused) : telegram.sendMessage(bot.token, chatId, plain),
-      ),
-      Effect.tapError((error) =>
-        error._tag === "TelegramUnavailable" || (error._tag === "MessageRefused" && !error.chatGone)
-          ? Effect.andThen(
-              Effect.logWarning("Couldn't send a reply on Telegram, so Lumkin will try again"),
-              error._tag === "TelegramUnavailable" && error.retryAfter !== undefined
-                ? Effect.sleep(error.retryAfter)
-                : Effect.void,
-            )
-          : Effect.void,
-      ),
-      Effect.retry({
-        schedule: backoff,
-        while: (error) =>
-          error._tag === "TelegramUnavailable" ||
-          (error._tag === "MessageRefused" && !error.chatGone),
-      }),
-      Effect.map(Option.some),
-      Effect.catchTags({
-        TokenRefused: () => Effect.succeedNone,
-        TelegramUnavailable: () => Effect.succeedNone,
-        MessageRefused: () =>
-          Effect.as(
-            Effect.andThen(
-              Effect.logWarning(
-                "The bot can't message this chat anymore, so Lumkin stopped sending replies there",
-              ),
-              setBlocked(provider, String(chatId), true),
-            ),
-            Option.none<number>(),
+    const { eventId, index, html, plain } = next.value;
+    const sent = yield* persist(
+      telegram
+        .sendMessage(bot.token, chatId, html, true)
+        .pipe(
+          Effect.catchTag("MessageRefused", (refused) =>
+            refused.chatGone
+              ? Effect.fail(refused)
+              : telegram.sendMessage(bot.token, chatId, plain),
           ),
-      }),
+        ),
+      chatId,
     );
 
     if (Option.isNone(sent)) {
@@ -106,6 +214,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
     yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
   }
+  yield* sendCard(telegram, bot, origin, threadId, externalThreadId, chatId);
 });
 
 const typing = (telegram: typeof Telegram.Service, bot: Bot, chatId: number) =>
@@ -114,6 +223,7 @@ const typing = (telegram: typeof Telegram.Service, bot: Bot, chatId: number) =>
     .pipe(Effect.ignore, Effect.repeat(Schedule.spaced(Duration.seconds(4))));
 
 const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.Service, bot: Bot) {
+  const { origin } = yield* Effect.orDie(publicUrl);
   const updates = yield* (yield* Updates).listen("telegram-delivery");
   const typingLoops = yield* FiberMap.make<number>();
   const deliveries = yield* FiberMap.make<number>();
@@ -132,7 +242,7 @@ const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.
       deliveries,
       threadId,
       Queue.take(mailbox).pipe(
-        Effect.andThen(deliver(telegram, bot, threadId)),
+        Effect.andThen(deliver(telegram, bot, origin, threadId)),
         Effect.catchCause((cause) => Effect.logWarning("Couldn't send replies on Telegram", cause)),
         Effect.forever,
       ),
