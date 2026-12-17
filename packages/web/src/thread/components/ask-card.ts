@@ -62,7 +62,7 @@ export const AskCard = <M>(
     case "search":
       return SearchAsk(h, {
         key: item.key,
-        props: { id: item.key, thread, toolCallIds: item.toolCallIds },
+        props: { id: item.key, thread, toolCallIds: item.toolCallIds, ranOut: item.ranOut },
         ...(options.connectedSearch === undefined
           ? {}
           : { onEmit: { Connected: () => options.connectedSearch } }),

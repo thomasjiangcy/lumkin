@@ -6,7 +6,8 @@ import { stoppedResult } from "@lumkin/api/events.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
-const search = cardFor({ id: 4, capability: "search", switching: null }, 42, origin);
+const google = cardFor({ id: 4, capability: "google", switching: null }, 42, origin);
+const search = cardFor({ id: 7, capability: "search", switching: null }, 42, origin);
 const switching = cardFor(
   { id: 5, capability: "model", switching: { provider: "claude_plan", name: null } },
   42,
@@ -14,9 +15,9 @@ const switching = cardFor(
 );
 
 it("asks with Not now, and a link to the ask's page or a Switch button", () => {
-  expect(search).toEqual({
+  expect(google).toEqual({
     chat_id: 42,
-    text: "I need web search for this. You set it up on Lumkin's page.",
+    text: "I need Google for this. You set it up on Lumkin's page.",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
@@ -43,11 +44,42 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
 });
 
 it("shows the page's address when Telegram won't take it as a button", () => {
-  expect(cardFor({ id: 4, capability: "search", switching: null }, 42, origin, "text")).toEqual({
+  expect(cardFor({ id: 4, capability: "google", switching: null }, 42, origin, "text")).toEqual({
     chat_id: 42,
-    text: "I need web search for this. You set it up on Lumkin's page:\n\n<code>https://lumkin.example/asks/4</code>",
+    text: "I need Google for this. You set it up on Lumkin's page:\n\n<code>https://lumkin.example/asks/4</code>",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Not now", callback_data: "no:4" }]] },
+  });
+});
+
+it("asks before searching with Parallel's free tier, and offers a key once it runs out", () => {
+  expect(search).toEqual({
+    chat_id: 42,
+    text: "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.",
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Not now", callback_data: "no:7" },
+          { text: "Search with Parallel", callback_data: "search:7" },
+        ],
+      ],
+    },
+  });
+  expect(
+    cardFor({ id: 7, capability: "search", switching: null, ranOut: true }, 42, origin),
+  ).toEqual({
+    chat_id: 42,
+    text: "Parallel's free searches have run out for now. I can search again later, or now if you add a Parallel API key on Lumkin's page.",
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Not now", callback_data: "no:7" },
+          { text: "Set it up", url: "https://lumkin.example/asks/7" },
+        ],
+      ],
+    },
   });
 });
 
@@ -62,12 +94,15 @@ it("escapes what the card says", () => {
 });
 
 it("says how a card was answered, from the call's result", () => {
-  const sent = JSON.stringify(search);
-  const asked = "I need web search for this. You set it up on Lumkin's page.";
+  const sent = JSON.stringify(google);
+  const asked = "I need Google for this. You set it up on Lumkin's page.";
 
-  expect(closedText(sent, declinedResult("search"))).toBe(`${asked}\n\nNot now.`);
+  expect(closedText(sent, declinedResult("google"))).toBe(`${asked}\n\nNot now.`);
   expect(closedText(sent, stoppedResult)).toBe(`${asked}\n\nStopped.`);
-  expect(closedText(sent, "Singapore: 25–32°C.")).toBe(`${asked}\n\nConnected.`);
+  expect(closedText(sent, "The owner connected you@gmail.com.")).toBe(`${asked}\n\nConnected.`);
+  expect(closedText(JSON.stringify(search), "Singapore: 25–32°C.")).toMatch(
+    /\n\nSearching with Parallel\.$/,
+  );
   expect(closedText(JSON.stringify(switching), notSwitchedResult)).toMatch(/\n\nNot now\.$/);
   expect(closedText(JSON.stringify(switching), "The owner switched you.")).toMatch(
     /\n\nSwitched\.$/,
@@ -77,6 +112,7 @@ it("says how a card was answered, from the call's result", () => {
 it("reads which button was pressed for which ask", () => {
   expect(pressed("no:4")).toEqual({ answer: "decline", askId: 4 });
   expect(pressed("switch:5")).toEqual({ answer: "switch", askId: 5 });
+  expect(pressed("search:7")).toEqual({ answer: "search", askId: 7 });
   expect(pressed("switch:")).toBeNull();
   expect(pressed(undefined)).toBeNull();
 });

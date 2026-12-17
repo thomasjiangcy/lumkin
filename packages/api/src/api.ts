@@ -159,6 +159,7 @@ export const Ask = Schema.Struct({
   switching: Schema.optionalKey(ModelSwitch),
   bot: Schema.optionalKey(Schema.String),
   paired: Schema.optionalKey(Schema.Boolean),
+  ranOut: Schema.optionalKey(Schema.Boolean),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -395,6 +396,7 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
       error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
     }),
   )
+  .add(HttpApiEndpoint.post("useFreeSearch", "/connections/parallel/free"))
   .add(
     HttpApiEndpoint.post("connectTelegram", "/connections/telegram", {
       payload: TelegramConnection,

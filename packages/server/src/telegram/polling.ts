@@ -4,7 +4,7 @@ import type { SqlClient } from "effect/sql";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
-import { decline, switchModel } from "#thread/answers.ts";
+import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
 import { askGroup, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -52,6 +52,8 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
       thread,
       [first, ...rest].map(({ toolCallId }) => toolCallId),
     );
+  } else if (button.answer === "search") {
+    yield* useFreeSearch();
   } else {
     yield* switchModel(thread, first.toolCallId);
   }

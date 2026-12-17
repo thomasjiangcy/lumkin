@@ -5,25 +5,29 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Predicate, Redacted, Schedule, Schema } from "effect";
+import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 import { declinedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
+import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
-import { NotConnected } from "#tools/tool.ts";
+import { NotConnected, ToolFailed } from "#tools/tool.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ConnectedToEmulator, startEmulator } from "./emulator.ts";
+import { startMcpServer } from "./mcp-server.ts";
 import { inNewDataDirectory, NewDatabase, searchAt, ServerDatabase } from "./new-database.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
@@ -96,6 +100,75 @@ it.live("searches with Parallel once it's connected", () =>
   }).pipe(Effect.scoped),
 );
 
+const startFreeParallel = Effect.gen(function* () {
+  let status = 200;
+  const { url } = yield* startMcpServer(
+    () => {
+      const server = new McpServer(
+        { name: "parallel", version: "1.0.0" },
+        { capabilities: { tools: {} } },
+      );
+
+      server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
+      server.server.setRequestHandler(CallToolRequestSchema, () => ({
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              search_id: "search_1",
+              results: [
+                {
+                  url: "https://www.example.com",
+                  title: "Sample webpage title",
+                  publish_date: "2024-01-15",
+                  excerpts: ["Sample excerpt 1", "Sample excerpt 2"],
+                },
+              ],
+            }),
+          },
+        ],
+      }));
+      return server;
+    },
+    () => status,
+  );
+
+  return { url, limit: (to: number) => Effect.sync(() => (status = to)) };
+});
+
+it.live(
+  "searches with Parallel's free tier once the owner says yes, and tells them once when it runs out",
+  () =>
+    Effect.gen(function* () {
+      const free = yield* startFreeParallel;
+
+      yield* Effect.gen(function* () {
+        const { connected } = yield* Search;
+        const parallel = yield* Parallel;
+        const search = webSearch.run(request, context);
+
+        expect(yield* connected).toBe(false);
+        expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
+
+        yield* parallel.saveFree({ ranOut: false });
+
+        expect(yield* connected).toBe(true);
+        expect(yield* search).toEqual([{ type: "text", text: found }]);
+
+        yield* free.limit(429);
+
+        expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
+        expect(yield* parallel.free).toEqual(Option.some({ ranOut: true }));
+        expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: ranOutMessage }));
+
+        yield* free.limit(200);
+
+        expect(yield* search).toEqual([{ type: "text", text: found }]);
+        expect(yield* parallel.free).toEqual(Option.some({ ranOut: false }));
+      }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
+    }).pipe(Effect.scoped),
+);
+
 const Connections = Schema.Struct({
   model: Schema.Struct({ connected: Schema.Boolean }),
   search: Schema.Struct({ connected: Schema.Boolean }),
@@ -108,7 +181,13 @@ const connections = HttpClient.get("/connections").pipe(
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
-  asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, capability: Schema.String })),
+  asks: Schema.Array(
+    Schema.Struct({
+      toolCallId: Schema.String,
+      capability: Schema.String,
+      ranOut: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
 });
 
 const read = HttpClient.get("/threads/main/events").pipe(
@@ -148,6 +227,7 @@ const finished = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
 const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const parallelUrl = yield* startParallel;
+    const free = yield* startFreeParallel;
     const { url } = yield* startEmulator([
       {
         id: "search",
@@ -165,7 +245,7 @@ const serving = <A, E, R>(test: Effect.Effect<A, E, R>) =>
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([
                 ConnectedToEmulator(url),
-                searchAt(parallelUrl),
+                searchAt(parallelUrl, free.url),
                 none,
                 inProcess,
                 toListeners,
@@ -205,6 +285,27 @@ it.live("asks the owner to connect search, and searches once they do", () =>
         isError: false,
       });
       expect(events.at(-1)?.data).toEqual({ reason: "done" });
+    }),
+  ),
+);
+
+it.live("searches with Parallel's free tier once the owner says yes", () =>
+  serving(
+    Effect.gen(function* () {
+      yield* send("What's new?");
+      const { toolCallId, ranOut } = yield* asked;
+
+      expect(ranOut).toBe(false);
+
+      yield* post("/connections/parallel/free");
+      const events = yield* finishedTurn;
+
+      expect((yield* connections).search.connected).toBe(true);
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: [{ type: "text", text: found }],
+        isError: false,
+      });
     }),
   ),
 );

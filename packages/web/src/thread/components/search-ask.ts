@@ -5,12 +5,17 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { External } from "#components/icons.ts";
-import { declineAll } from "./ask.ts";
+import { AskFlag, AskHead, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
 export const SearchAskMessage = UiSchema.TaggedEnum({
+  RequestedFree: {},
+  SucceededUseFreeSearch: {},
+  FailedUseFreeSearch: {},
+  RequestedKey: {},
+  RequestedBack: {},
   UpdatedKey: { text: Schema.String },
   RequestedConnect: {},
   SucceededConnectSearch: {},
@@ -49,6 +54,25 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/Conn
   );
 }
 
+export class UseFreeSearch extends Command.Service<UseFreeSearch>()("thread/UseFreeSearch", {
+  args: {},
+  success: SearchAskMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.useFreeSearch().pipe(
+          Effect.match({
+            onSuccess: () => SearchAskMessage.SucceededUseFreeSearch(),
+            onFailure: () => SearchAskMessage.FailedUseFreeSearch(),
+          }),
+        );
+    }),
+  );
+}
+
 export class DeclineAsks extends Command.Service<DeclineAsks>()("thread/DeclineAsks", {
   args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
   success: SearchAskMessage,
@@ -74,15 +98,26 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
+const notNow = (h: Html.H<typeof SearchAskMessage.Type>, busy: boolean, declining: boolean) =>
+  h.button
+    .class("button", "quiet")
+    .attr("type", "button")
+    .disabled(busy)
+    .on("click", SearchAskMessage.RequestedDecline())
+    .children(declining ? "Skipping…" : "Not now");
+
 export const SearchAskNoDeps = Html.component({
   name: "SearchAsk",
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
+    ranOut: Schema.Boolean,
   }),
   model: Schema.Struct({
+    keying: Schema.Boolean,
     key: Schema.String,
+    allowing: Schema.Boolean,
     connecting: Schema.Boolean,
     declining: Schema.Boolean,
     failure: Schema.NullOr(Failure),
@@ -90,8 +125,23 @@ export const SearchAskNoDeps = Html.component({
   message: SearchAskMessage,
   events: SearchAskEvents,
 }).make({
-  init: () => ({ key: "", connecting: false, declining: false, failure: null }),
+  init: () => ({
+    keying: false,
+    key: "",
+    allowing: false,
+    connecting: false,
+    declining: false,
+    failure: null,
+  }),
   update: {
+    RequestedFree: ($) =>
+      $.model.allowing
+        ? $.model
+        : $.evolve({ allowing: true, failure: null }).run(UseFreeSearch.make({})),
+    SucceededUseFreeSearch: ($) => $.evolve({ allowing: false }).emit(SearchAskEvents.Connected()),
+    FailedUseFreeSearch: ($) => $.evolve({ allowing: false, failure: "failed" }),
+    RequestedKey: ($) => $.evolve({ keying: true, failure: null }),
+    RequestedBack: ($) => $.evolve({ keying: false, failure: null }),
     UpdatedKey: ($, { text }) => $.evolve({ key: text, failure: null }),
     RequestedConnect: ($) =>
       $.model.connecting || $.model.key.trim() === ""
@@ -111,21 +161,78 @@ export const SearchAskNoDeps = Html.component({
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
-  view: (h, { key, connecting, declining, failure }) => {
+  view: (h, { keying, key, allowing, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
+    const busy = allowing || connecting || declining;
+    const flag = AskFlag(h, failure === null ? null : failureWords[failure]);
+    const toKey = (words: string) =>
+      h.button
+        .class("inline")
+        .attr("type", "button")
+        .disabled(busy)
+        .on("click", SearchAskMessage.RequestedKey())
+        .children(words);
+
+    if (!keying) {
+      return h.div
+        .class("ask", "paper", "search-ask")
+        .attrs({ "aria-labelledby": title })
+        .children(
+          h.p
+            .class("ask-title")
+            .attr("id", title)
+            .children(
+              h.props.ranOut
+                ? "Parallel's free searches ran out for now"
+                : "Search the web with Parallel?",
+            ),
+          h.p
+            .class("ask-facts")
+            .children(
+              h.props.ranOut
+                ? "Lumkin can search again later, or now with a Parallel API key."
+                : "Lumkin looks things up with Parallel, a search service. It's free up to a limit, with nothing to sign up for. What Lumkin searches for goes to Parallel.",
+            ),
+          flag,
+          h.div.class("ask-actions").children(
+            notNow(h, busy, declining),
+            h.props.ranOut
+              ? h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .disabled(busy)
+                  .on("click", SearchAskMessage.RequestedKey())
+                  .children("Use an API key")
+              : h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .disabled(busy)
+                  .on("click", SearchAskMessage.RequestedFree())
+                  .children(allowing ? "Starting…" : "Search with Parallel"),
+          ),
+          !h.props.ranOut &&
+            h.p
+              .class("ask-note", "search-more")
+              .children(
+                "Have a Parallel account? ",
+                toKey("Use an API key"),
+                " for higher limits.",
+              ),
+        );
+    }
+
     const placeholder = "Paste your Parallel API key";
-    const busy = connecting || declining;
 
     return h.form
-      .class("ask", "paper", failure === "refused" && "rejected")
+      .class("ask", "paper", "search-ask", failure === "refused" && "rejected")
       .attrs({ "aria-labelledby": title })
       .on("submit", SearchAskMessage.RequestedConnect())
       .children(
-        h.p.class("ask-title").attr("id", title).children("Connect web search to look this up"),
+        AskHead(h, title, "Use a Parallel API key", SearchAskMessage.RequestedBack(), busy),
         h.p
           .class("ask-facts")
           .children(
-            "Lumkin searches with Parallel. Free to start, no card needed. Later, adding a card keeps about 5,000 searches a month free.",
+            "Searches with a key go on your Parallel account. Adding a card there keeps about 5,000 searches a month free, then it's about $1 per 1,000.",
           ),
         h.a
           .class("button", "ask-open")
@@ -143,16 +250,10 @@ export const SearchAskNoDeps = Html.component({
           .value(key)
           .disabled(busy)
           .on("input", ({ value }) => SearchAskMessage.UpdatedKey({ text: value })),
-        failure !== null &&
-          h.p.class("ask-flag").attr("role", "alert").children(failureWords[failure]),
+        flag,
         h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
         h.div.class("ask-actions").children(
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(busy)
-            .on("click", SearchAskMessage.RequestedDecline())
-            .children(declining ? "Skipping…" : "Not now"),
+          notNow(h, busy, declining),
           h.button
             .class("button", "primary")
             .attr("type", "submit")
@@ -164,5 +265,5 @@ export const SearchAskNoDeps = Html.component({
 });
 
 export const SearchAsk = SearchAskNoDeps.pipe(
-  Component.provide([ConnectSearch.layer, DeclineAsks.layer]),
+  Component.provide([ConnectSearch.layer, UseFreeSearch.layer, DeclineAsks.layer]),
 );

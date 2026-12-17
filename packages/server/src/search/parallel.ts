@@ -3,7 +3,7 @@ import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http"
 
 import { type Found, NoKey, type Request, SearchFailed } from "./search.ts";
 
-const Results = Schema.Struct({
+export const Results = Schema.Struct({
   results: Schema.Array(
     Schema.Struct({
       url: Schema.String,
@@ -12,6 +12,13 @@ const Results = Schema.Struct({
       excerpts: Schema.Array(Schema.String),
     }),
   ),
+});
+
+export const foundFrom = (result: (typeof Results.Type)["results"][number]): Found => ({
+  url: result.url,
+  title: result.title ?? null,
+  published: result.publish_date ?? null,
+  excerpts: result.excerpts,
 });
 
 export const parallel =
@@ -38,12 +45,7 @@ export const parallel =
 
       const { results } = yield* HttpIncomingMessage.schemaBodyJson(Results)(response);
 
-      return results.map((result): Found => ({
-        url: result.url,
-        title: result.title ?? null,
-        published: result.publish_date ?? null,
-        excerpts: result.excerpts,
-      }));
+      return results.map(foundFrom);
     }).pipe(
       Effect.catchTags({
         HttpClientError: (error) =>
