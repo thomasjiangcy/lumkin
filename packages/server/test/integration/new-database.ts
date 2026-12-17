@@ -55,19 +55,26 @@ export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: s
 
 export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 
-export const ServerDatabase = Models.layer.pipe(
-  Layer.provide(ClaudeConversations.layer()),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      ChatGpt.layer,
-      OpenAiApi.layer,
-      AnthropicApi.layer,
-      ClaudePlan.layer,
-      ServerSearch,
-      McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
-      ClaudeCode.layer,
-      Telegram.layer,
+export const serverDatabase = (telegramUrl?: string) =>
+  Models.layer.pipe(
+    Layer.provide(ClaudeConversations.layer()),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ChatGpt.layer,
+        OpenAiApi.layer,
+        AnthropicApi.layer,
+        ClaudePlan.layer,
+        ServerSearch,
+        McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+        ClaudeCode.layer,
+        telegramUrl === undefined
+          ? Telegram.layer
+          : Telegram.layerAt(telegramUrl).pipe(
+              Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
+            ),
+      ),
     ),
-  ),
-  Layer.provideMerge(Database),
-);
+    Layer.provideMerge(Database),
+  );
+
+export const ServerDatabase = serverDatabase();
