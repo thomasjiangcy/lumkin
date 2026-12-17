@@ -1,8 +1,10 @@
 import { Router } from "@effect/ui";
 import { BrowserHost, BrowserRouter } from "@effect/ui/html";
-import { Clock, DateTime, Effect, Layer } from "effect";
+import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
+import { Linkable } from "@lumkin/api";
+import { ConnectPage } from "#pages/connect/connect-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { OpenThread } from "#pages/open-thread.ts";
@@ -15,6 +17,12 @@ const root = document.getElementById("root");
 if (location.pathname !== "/setup" && location.hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
+
+const connectionAt = (path: string) => {
+  const name = /^\/connect\/([a-z]+)$/.exec(path)?.[1];
+
+  return Schema.is(Linkable)(name) ? name : null;
+};
 
 const page = (root: HTMLElement) => {
   if (location.pathname === "/") {
@@ -40,11 +48,23 @@ const page = (root: HTMLElement) => {
     );
   }
 
+  const connecting = connectionAt(location.pathname);
+
+  if (connecting !== null) {
+    document.title = "Connect · Lumkin";
+
+    return BrowserHost.mount(ConnectPage, { name: connecting, origin: location.origin }, root);
+  }
+
   if (location.pathname === "/sign-in") {
     document.title = "Sign in to Lumkin";
+    const next = new URLSearchParams(location.search).get("next") ?? "";
 
     return BrowserHost.mount(SignInPage, {}, root).pipe(
-      Layer.provide([UsePasskey.layer, OpenThread.layer]),
+      Layer.provide([
+        UsePasskey.layer,
+        connectionAt(next) !== null ? OpenThread.layerTo(next) : OpenThread.layer,
+      ]),
     );
   }
 
