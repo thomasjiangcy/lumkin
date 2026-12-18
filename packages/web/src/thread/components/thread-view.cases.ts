@@ -300,7 +300,7 @@ const declinedSearch = [
       toolCallId: "call-search",
       content: text(saidNo),
       isError: true,
-      answer: "no",
+      accepted: false,
     },
     createdAt: asked + 20_000,
   } satisfies Unnumbered,
@@ -322,7 +322,7 @@ const messagedWhileAsking = [
       toolCallId: "call-search",
       content: text(saidNo),
       isError: true,
-      answer: "no",
+      accepted: false,
     },
     createdAt: asked + 15_100,
   } satisfies Unnumbered,
@@ -351,7 +351,7 @@ const toolDone = (id: string, output: string, at: number, isError = false): Unnu
 
 const declined = (id: string, at: number): Unnumbered => ({
   type: "tool-finished",
-  data: { toolCallId: id, content: text(saidNo), isError: true, answer: "no" },
+  data: { toolCallId: id, content: text(saidNo), isError: true, accepted: false },
   createdAt: at,
 });
 
@@ -361,7 +361,7 @@ const connectedTo = (id: string, account: string, at: number): Unnumbered => ({
     toolCallId: id,
     content: text(`The owner connected ${account}.`),
     isError: false,
-    answer: "yes",
+    accepted: true,
     account,
   },
   createdAt: at,

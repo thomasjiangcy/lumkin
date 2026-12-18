@@ -93,7 +93,7 @@ const Sent = Schema.fromJsonString(
   }),
 );
 
-export const closedText = (payload: string, result: string | null, answer: "yes" | "no" | null) => {
+export const closedText = (payload: string, result: string | null, accepted: boolean | null) => {
   const sent = Schema.decodeUnknownSync(Sent)(payload);
   const pressedWith = (answer: string) =>
     sent.reply_markup.inline_keyboard
@@ -102,7 +102,7 @@ export const closedText = (payload: string, result: string | null, answer: "yes"
   const said =
     result === stoppedResult
       ? "Stopped."
-      : answer === "no"
+      : accepted === false
         ? "Not now."
         : pressedWith("switch")
           ? "Switched."

@@ -191,7 +191,7 @@ it.live("asks the owner to connect Telegram, and goes on without it when they sa
         toolCallId,
         content: [{ type: "text", text: declinedResult }],
         isError: true,
-        answer: "no",
+        accepted: false,
       });
       expect((yield* read).asks).toEqual([]);
     }),
@@ -248,7 +248,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         toolCallId,
         content: [{ type: "text", text: connectedResult("lumkin_home_bot") }],
         isError: false,
-        answer: "yes",
+        accepted: true,
         account: "@lumkin_home_bot",
       });
     }),
@@ -729,9 +729,13 @@ it.live(
         const [answered] = yield* soon(
           answeredCards(externalThreadId).pipe(Effect.filterOrFail((cards) => cards.length > 0)),
         );
-        expect(answered).toMatchObject({ externalId: "30", result: declinedResult, answer: "no" });
+        expect(answered).toMatchObject({
+          externalId: "30",
+          result: declinedResult,
+          accepted: false,
+        });
         expect(
-          closedText(answered?.payload ?? "", answered?.result ?? null, answered?.answer ?? null),
+          closedText(answered?.payload ?? "", answered?.result ?? null, answered?.accepted ?? null),
         ).toBe(`${card.text}\n\nNot now.`);
         expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-22" }),

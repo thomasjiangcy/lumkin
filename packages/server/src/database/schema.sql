@@ -176,7 +176,8 @@ CREATE TABLE asks (
       capability text not null,
       answer text check (answer in ('declined', 'stopped', 'connected')),
       account text,
-      created_at integer not null, result text,
+      result text,
+      created_at integer not null,
       unique (thread_id, tool_call_id)
     ) strict;
 

@@ -97,18 +97,18 @@ it("says how a card was answered, from the recorded answer", () => {
   const sent = JSON.stringify(google);
   const asked = "I need Google for this. You set it up on Lumkin's page.";
 
-  expect(closedText(sent, "The owner said no.", "no")).toBe(`${asked}\n\nNot now.`);
+  expect(closedText(sent, "The owner said no.", false)).toBe(`${asked}\n\nNot now.`);
   expect(closedText(sent, stoppedResult, null)).toBe(`${asked}\n\nStopped.`);
-  expect(closedText(sent, "The owner connected you@gmail.com.", "yes")).toBe(
+  expect(closedText(sent, "The owner connected you@gmail.com.", true)).toBe(
     `${asked}\n\nConnected.`,
   );
   expect(closedText(JSON.stringify(search), "Singapore: 25–32°C.", null)).toMatch(
     /\n\nSearching with Parallel\.$/,
   );
-  expect(closedText(JSON.stringify(switching), "The owner said no.", "no")).toMatch(
+  expect(closedText(JSON.stringify(switching), "The owner said no.", false)).toMatch(
     /\n\nNot now\.$/,
   );
-  expect(closedText(JSON.stringify(switching), "The owner switched you.", "yes")).toMatch(
+  expect(closedText(JSON.stringify(switching), "The owner switched you.", true)).toMatch(
     /\n\nSwitched\.$/,
   );
 });

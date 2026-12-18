@@ -92,7 +92,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
               toolCallId: ask.toolCallId,
               content: text(declinedResult),
               isError: true,
-              answer: "no",
+              accepted: false,
             },
           });
         }
@@ -103,7 +103,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
               toolCallId: ask.toolCallId,
               content: text(ask.result),
               isError: false,
-              answer: "yes",
+              accepted: true,
               ...(ask.account === null ? {} : { account: ask.account }),
             },
           });

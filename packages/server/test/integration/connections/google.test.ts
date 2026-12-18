@@ -325,7 +325,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         toolCallId,
         content: [{ type: "text", text: connectedResult("ana@example.com") }],
         isError: false,
-        answer: "yes",
+        accepted: true,
         account: "ana@example.com",
       });
       expect((yield* read).asks).toEqual([]);

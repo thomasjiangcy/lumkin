@@ -444,7 +444,7 @@ it.live("goes on without searching when the owner says not now", () =>
         toolCallId,
         content: declined,
         isError: true,
-        answer: "no",
+        accepted: false,
       });
       expect(events.at(-1)?.data).toEqual({ reason: "done" });
       expect((yield* read).asks).toEqual([]);
@@ -465,7 +465,7 @@ it.live("takes a new message as not now", () =>
         toolCallId,
         content: declined,
         isError: true,
-        answer: "no",
+        accepted: false,
       });
       expect(events.filter(({ type }) => type === "input")).toHaveLength(2);
     }),

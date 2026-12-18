@@ -302,7 +302,7 @@ export const project = (
           if (event.data.isError && output === stoppedResult) {
             return { ...tool, state: "stopped" };
           }
-          if (event.data.answer === "no") {
+          if (event.data.accepted === false) {
             return { ...tool, state: "skipped" };
           }
           const account = event.data.account ?? null;

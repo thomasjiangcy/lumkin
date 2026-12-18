@@ -1446,7 +1446,7 @@ const skipped = {
         toolCallId: "call-search",
         content: [{ type: "text" as const, text: "The owner said no." }],
         isError: true,
-        answer: "no" as const,
+        accepted: false,
       },
       id: 4,
       threadId: 1,
