@@ -97,11 +97,13 @@ export type Update = typeof Decoded.Type & { readonly raw: unknown };
 
 const UpdateId = Schema.Struct({ update_id: Schema.Int });
 
+const Found = Schema.Struct({ file_path: Schema.String });
+
 const tokenShape = /^\d+:[\w-]+$/;
 
 const unavailable = () => Effect.fail(new TelegramUnavailable({}));
 
-export const make = Effect.gen(function* () {
+export const make = Effect.fn(function* (url: string) {
   const secrets = yield* SecretStore;
   const client = yield* HttpClient.HttpClient;
   const version = yield* SubscriptionRef.make(0);
@@ -115,7 +117,7 @@ export const make = Effect.gen(function* () {
       }
       const response = yield* client
         .execute(
-          HttpClientRequest.post(`https://api.telegram.org/bot${value}/${method}`).pipe(
+          HttpClientRequest.post(`${url}/bot${value}/${method}`).pipe(
             HttpClientRequest.bodyJsonUnsafe(body),
           ),
         )
@@ -282,6 +284,22 @@ export const make = Effect.gen(function* () {
     leaveChat: Effect.fn("telegram.leaveChat")(function* (token, chatId) {
       yield* call(token, "leaveChat", { chat_id: chatId });
     }),
+    file: Effect.fn("telegram.getFile")(function* (token, fileId) {
+      const found = yield* call(token, "getFile", { file_id: fileId }).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+        Effect.flatMap(Schema.decodeUnknownEffect(Found)),
+        Effect.catchTag("SchemaError", unavailable),
+      );
+      const response = yield* client
+        .get(`${url}/file/bot${Redacted.value(token)}/${found.file_path}`)
+        .pipe(
+          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+          Effect.filterOrFail(({ status }) => status === 200),
+          Effect.mapError(() => new TelegramUnavailable({})),
+        );
+
+      return Stream.mapError(response.stream, () => new TelegramUnavailable({}));
+    }),
   });
 });
 
@@ -330,11 +348,18 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly file: (
+      token: Redacted.Redacted<string>,
+      fileId: string,
+    ) => Effect.Effect<
+      Stream.Stream<Uint8Array, TelegramUnavailable>,
+      TokenRefused | TelegramUnavailable | MessageRefused
+    >;
   }
 >()("lumkin/connections/Telegram") {
-  static readonly layerNoDeps = Layer.effect(Telegram, make);
+  static readonly layerAt = (url: string) => Layer.effect(Telegram, make(url));
 
-  static readonly layer = Telegram.layerNoDeps.pipe(
+  static readonly layer = Telegram.layerAt("https://api.telegram.org").pipe(
     Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
   );
 }

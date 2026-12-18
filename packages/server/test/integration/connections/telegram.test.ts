@@ -1,6 +1,18 @@
+import { createHash } from "node:crypto";
+
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
+import {
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Redacted,
+  Schedule,
+  Schema,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -9,11 +21,13 @@ import { connectedAccount, connectedResult, Connections, declinedResult } from "
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
+import { DownloadTime } from "#telegram/messages.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText } from "#telegram/cards.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
+import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -22,8 +36,9 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
-import { ConnectedToEmulator, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
+import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
+import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
+import { startTelegramApi } from "./telegram-api.ts";
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
@@ -133,6 +148,7 @@ const connecting = [
 const serving = <A, E, R>(
   test: Effect.Effect<A, E, R> | ((url: string) => Effect.Effect<A, E, R>),
   rules: ReadonlyArray<unknown> = connecting,
+  telegramUrl?: string,
 ) =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(rules);
@@ -147,7 +163,7 @@ const serving = <A, E, R>(
               Layer.provideMerge([inProcess, toListeners]),
               Layer.provideMerge(
                 inNewDataDirectory(
-                  Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer),
+                  Layer.mergeAll(serverDatabase(telegramUrl), LocalOutputs.layer, LocalFiles.layer),
                 ),
               ),
             ),
@@ -337,7 +353,7 @@ it.live(
         for (const update of [
           thursday,
           thursday,
-          message(11, { photo: [{ file_id: "p1" }], caption: "Look at this" }),
+          message(11, { voice: { file_id: "v1" }, caption: "Listen to this" }),
           message(12, { sticker: { file_id: "s1" } }),
           message(13, { text: "/start" }),
           message(14, { text: "hi" }, { from: 8, chat: 8 }),
@@ -371,7 +387,7 @@ it.live(
       `;
         expect(said).toEqual([
           { author: 1, text: "Can you check Thursday?" },
-          { author: 1, text: "[sent a photo] Look at this" },
+          { author: 1, text: "[sent a voice message] Listen to this" },
           { author: 1, text: "[sent a sticker]" },
         ]);
 
@@ -389,6 +405,159 @@ it.live(
         });
       }),
     ),
+);
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+const hosted = {
+  "photo-small": { path: "photos/file_1.jpg", bytes: bytes("small picture") },
+  "photo-large": { path: "photos/file_2.jpg", bytes: bytes("large picture") },
+  plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
+  notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
+  slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
+};
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+const Called = Schema.Struct({
+  messages: Schema.Array(
+    Schema.Struct({ parts: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)) }),
+  ),
+});
+
+const inputsOf = (threadId: number) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql<{ readonly content: string }>`
+      select content from (
+        select json_extract(data, '$.content') as content, json_extract(data, '$.queueId') as queued
+        from events where thread_id = ${threadId} and type = 'input'
+        union all
+        select json_extract(data, '$.content'), id from queue where thread_id = ${threadId}
+      ) order by queued
+    `.pipe(Effect.map((rows) => rows.map(({ content }) => JSON.parse(content)))),
+  );
+
+const storedText = (hash: string) =>
+  Effect.flatMap(FileStore, ({ get }) =>
+    Stream.runCollect(Stream.decodeText(get(hash))).pipe(Effect.map((chunks) => chunks.join(""))),
+  );
+
+it.live(
+  "downloads the owner's photos and documents into files the model reads, and says which it couldn't get in time",
+  () =>
+    Effect.gen(function* () {
+      const api = yield* startTelegramApi(Redacted.value(bot.token), hosted);
+
+      yield* serving(
+        (url) =>
+          Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+            yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+            for (const update of [
+              message(11, {
+                photo: [
+                  { file_id: "photo-small", width: 90, height: 60, file_size: 13 },
+                  { file_id: "photo-large", width: 1280, height: 853, file_size: 13 },
+                ],
+                caption: "Look at this",
+              }),
+              message(12, {
+                document: {
+                  file_id: "plan",
+                  file_name: "plan.pdf",
+                  mime_type: "application/pdf",
+                  file_size: 17,
+                },
+              }),
+              message(13, {
+                document: { file_id: "notes", file_name: "notes.txt", mime_type: "text/plain" },
+                caption: "For the trip",
+              }),
+              message(14, {
+                document: {
+                  file_id: "film",
+                  file_name: "trip.mov",
+                  mime_type: "video/quicktime",
+                  file_size: 25 * 1024 ** 2,
+                },
+                caption: "Our trip",
+              }),
+              message(15, { document: { file_id: "gone", file_name: "old.zip" } }),
+              message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
+            ]) {
+              expect(yield* answer(bot.username, update)).toEqual(Option.none());
+            }
+
+            const [linked] = yield* sql<{ readonly threadId: number }>`
+              select thread_id as threadId from external_threads where external_id = '42'
+            `;
+            const inputs = yield* inputsOf(linked?.threadId ?? 0);
+            const file = (name: string, mediaType: string, text: string) => ({
+              type: "file",
+              hash: sha256(text),
+              mediaType,
+              size: bytes(text).length,
+              name,
+            });
+
+            expect(inputs).toEqual([
+              [
+                { type: "text", text: "Look at this" },
+                file("photo.jpg", "image/jpeg", "large picture"),
+              ],
+              [file("plan.pdf", "application/pdf", "%PDF-1.4 the plan")],
+              [
+                { type: "text", text: "For the trip" },
+                file("notes.txt", "text/plain", "Pack the tent.\nBuy gas."),
+              ],
+              [
+                {
+                  type: "text",
+                  text: "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip",
+                },
+              ],
+              [{ type: "text", text: "[sent old.zip, which Lumkin couldn't download]" }],
+              [{ type: "text", text: "[sent big.bin, which Lumkin couldn't download]" }],
+            ]);
+            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "slow"]);
+            expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
+
+            const parts = yield* soon(
+              calls(url).pipe(
+                Effect.map((made) => made.at(-1)),
+                Effect.flatMap(Schema.decodeUnknownEffect(Called)),
+                Effect.map(({ messages }) => messages.flatMap(({ parts }) => parts)),
+                Effect.filterOrFail((parts) =>
+                  parts.some(({ text }) => typeof text === "string" && text.includes("big.bin")),
+                ),
+              ),
+            );
+            expect(parts).toContainEqual(
+              expect.objectContaining({
+                type: "file",
+                mediaType: "image/jpeg",
+                sha256: sha256("large picture"),
+              }),
+            );
+            expect(parts).toContainEqual(
+              expect.objectContaining({
+                type: "file",
+                mediaType: "application/pdf",
+                name: "plan.pdf",
+                sha256: sha256("%PDF-1.4 the plan"),
+              }),
+            );
+            expect(parts).toContainEqual({
+              type: "text",
+              text: 'The file "notes.txt" (text/plain, 23 bytes):\nPack the tent.\nBuy gas.\n</message>',
+            });
+          }),
+        [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
+        api.url,
+      );
+    }).pipe(Effect.provideService(DownloadTime, Duration.millis(300)), Effect.scoped),
 );
 
 const long = `**Booked.** ${"Thursday works. ".repeat(200).trim()}\n\n${"Friday too. ".repeat(250).trim()}`;
