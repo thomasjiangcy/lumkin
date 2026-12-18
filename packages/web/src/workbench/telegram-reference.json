@@ -103,7 +103,15 @@
             "hash": "869468e47109d4a27902077802d35f66885b26a2339a3950cf2e92de31d82de3",
             "mediaType": "image/jpeg",
             "size": 19,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 2,
+                "file": "photo-1"
+              }
+            }
           }
         ]
       }
@@ -203,7 +211,15 @@
             "hash": "b5ceaa1585a1919d344d2d6100e80f91beebcd1bfc18ca50a8387454f60c4bd6",
             "mediaType": "image/jpeg",
             "size": 21,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 3,
+                "file": "photo-2"
+              }
+            }
           }
         ]
       }
@@ -284,7 +300,15 @@
             "hash": "a22263e417ce7bf7431a5287336effd81d73aee01e42028e9cec5c5d9606fb17",
             "mediaType": "application/pdf",
             "size": 28,
-            "name": "lease.pdf"
+            "name": "lease.pdf",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 4,
+                "file": "lease"
+              }
+            }
           }
         ]
       }
@@ -373,7 +397,15 @@
             "hash": "a688a5af7f75756186d2aa2c54a190c7571d8eaa1108c8b88f8967cb49672124",
             "mediaType": "text/plain",
             "size": 23,
-            "name": "notes.txt"
+            "name": "notes.txt",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 5,
+                "file": "notes"
+              }
+            }
           }
         ]
       }
@@ -437,7 +469,15 @@
             "hash": "a1a213b5e528870877f3d6aaa572b30f0e3a5f915ffc9b0da79a0dd92c77c36d",
             "mediaType": "text/csv",
             "size": 37380,
-            "name": "transactions.csv"
+            "name": "transactions.csv",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 6,
+                "file": "transactions"
+              }
+            }
           }
         ]
       }
@@ -493,7 +533,15 @@
             "hash": "550477b5392b18325bdcc0f75385d24cd53ba805614f131e887c31a1ff201cff",
             "mediaType": "image/png",
             "size": 8493056,
-            "name": "screenshot.png"
+            "name": "screenshot.png",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 7,
+                "file": "screenshot"
+              }
+            }
           }
         ]
       }
@@ -548,7 +596,15 @@
             "hash": "aebfe89b70d04de13f9f7c5e05283ab9c29be4eb5ec4bfa812b9b1983644d0ae",
             "mediaType": "application/octet-stream",
             "size": 16,
-            "name": "export.bin"
+            "name": "export.bin",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 8,
+                "file": "export"
+              }
+            }
           }
         ]
       }
@@ -614,7 +670,15 @@
             "hash": "25d2b0071c4f499da75b1cca514d47b49e1ae33165164124406e9eb3842cc37e",
             "mediaType": "video/mp4",
             "size": 14,
-            "name": "giphy.mp4"
+            "name": "giphy.mp4",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 9,
+                "file": "gif"
+              }
+            }
           }
         ]
       }
@@ -1218,7 +1282,21 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip"
+            "text": "Our trip"
+          },
+          {
+            "type": "file",
+            "mediaType": "video/quicktime",
+            "size": 327155712,
+            "name": "trip.mov",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 20,
+                "file": "trip"
+              }
+            }
           }
         ]
       }
@@ -1227,13 +1305,21 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"420\">\n[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip\n</message>"
+          "text": "<message id=\"420\">\nOur trip"
+        },
+        {
+          "type": "text",
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"420\">\n[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip\n</message>"
+          "text": "<message id=\"420\">\nOur trip"
+        },
+        {
+          "type": "text",
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ]
     }
@@ -1270,8 +1356,18 @@
         "event": 421,
         "content": [
           {
-            "type": "text",
-            "text": "[sent plan.pdf, which Lumkin couldn't download]"
+            "type": "file",
+            "mediaType": "application/pdf",
+            "size": 1048576,
+            "name": "plan.pdf",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 21,
+                "file": "gone"
+              }
+            }
           }
         ]
       }
@@ -1280,13 +1376,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"421\">\n[sent plan.pdf, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"421\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[421]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"421\">\n[sent plan.pdf, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"421\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[421]})\n</message>"
         }
       ]
     }
@@ -1323,8 +1419,18 @@
         "event": 422,
         "content": [
           {
-            "type": "text",
-            "text": "[sent site-photos.zip, which Lumkin couldn't download]"
+            "type": "file",
+            "mediaType": "application/zip",
+            "size": 19922944,
+            "name": "site-photos.zip",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 22,
+                "file": "photos"
+              }
+            }
           }
         ]
       }
@@ -1333,13 +1439,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"422\">\n[sent site-photos.zip, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"422\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[422]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"422\">\n[sent site-photos.zip, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"422\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[422]})\n</message>"
         }
       ]
     }
@@ -1375,8 +1481,17 @@
         "event": 423,
         "content": [
           {
-            "type": "text",
-            "text": "[sent dump.sql, which Lumkin couldn't download]"
+            "type": "file",
+            "mediaType": "application/sql",
+            "name": "dump.sql",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 23,
+                "file": "dump"
+              }
+            }
           }
         ]
       }
@@ -1385,13 +1500,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"423\">\n[sent dump.sql, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"423\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[423]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"423\">\n[sent dump.sql, which Lumkin couldn't download]\n</message>"
+          "text": "<message id=\"423\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[423]})\n</message>"
         }
       ]
     }
@@ -1534,7 +1649,15 @@
             "hash": "869468e47109d4a27902077802d35f66885b26a2339a3950cf2e92de31d82de3",
             "mediaType": "image/jpeg",
             "size": 19,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 24,
+                "file": "photo-1"
+              }
+            }
           }
         ]
       },
@@ -1546,7 +1669,15 @@
             "hash": "b5ceaa1585a1919d344d2d6100e80f91beebcd1bfc18ca50a8387454f60c4bd6",
             "mediaType": "image/jpeg",
             "size": 21,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 25,
+                "file": "photo-2"
+              }
+            }
           }
         ]
       },
@@ -1558,7 +1689,15 @@
             "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
             "mediaType": "image/jpeg",
             "size": 19,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 26,
+                "file": "photo-3"
+              }
+            }
           }
         ]
       }
@@ -1731,7 +1870,15 @@
             "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
             "mediaType": "image/jpeg",
             "size": 19,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 27,
+                "file": "photo-3"
+              }
+            }
           }
         ]
       },
@@ -1849,7 +1996,15 @@
             "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
             "mediaType": "image/jpeg",
             "size": 19,
-            "name": "photo.jpg"
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 29,
+                "file": "photo-3"
+              }
+            }
           }
         ]
       }

@@ -26,7 +26,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, ServerSearch } from "../new-database.ts";
+import { inNewDataDirectory, ServerSearch, withTelegramFiles } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 import { connectedResult, notSwitchedResult, switchedResult } from "@lumkin/api";
 import { changeSetting, readSettings } from "#settings.ts";
@@ -49,7 +49,7 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
                     AnthropicApi.layerNoDeps,
                     ClaudePlan.layer,
                     ServerSearch,
-                    Telegram.layer,
+                    withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
                     ClaudeCode.layer,
                   ),

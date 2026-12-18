@@ -1,9 +1,11 @@
-import { Context, Duration, Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content } from "@lumkin/api/content.ts";
-import { Telegram, TelegramUnavailable, type Update } from "#connections/telegram.ts";
+import type { Content, Origin } from "@lumkin/api/content.ts";
+import type { Update } from "#connections/telegram.ts";
+import { DownloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
+import { source, telegramFiles } from "./files.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -30,10 +32,6 @@ const Raw = Schema.Struct({
 
 const largestDownload = 20 * 1024 ** 2;
 
-export const DownloadTime = Context.Reference<Duration.Duration>("lumkin/TelegramDownloadTime", {
-  defaultValue: () => Duration.minutes(2),
-});
-
 const Sized = {
   file_id: Schema.String,
   file_size: Schema.optionalKey(Schema.Finite),
@@ -58,7 +56,6 @@ type Attachment = {
   readonly size: number | undefined;
   readonly mediaType: string;
   readonly name: string;
-  readonly label: string;
 };
 
 const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option<Attachment> =>
@@ -71,7 +68,6 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         size: largest.file_size,
         mediaType: "image/jpeg",
         name: "photo.jpg",
-        label: "a photo",
       };
     }),
     () =>
@@ -80,7 +76,6 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         size: document.file_size,
         mediaType: document.mime_type ?? "application/octet-stream",
         name: document.file_name ?? "file",
-        label: document.file_name ?? "a file",
       })),
   );
 
@@ -96,21 +91,9 @@ const said = (
   return `[sent ${kind}]${caption === "" ? "" : ` ${caption}`}`;
 };
 
-const download = Effect.fn("telegram.download")(function* (attachment: Attachment) {
-  const telegram = yield* Telegram;
-  const bot = yield* Effect.orDie(telegram.bot);
-
-  if (Option.isNone(bot)) {
-    return Option.none();
-  }
-  const contents = yield* telegram.file(bot.value.token, attachment.fileId);
-  const { hash, mediaType, size } = yield* upload(contents, attachment.mediaType);
-
-  return Option.some({ type: "file" as const, hash, mediaType, size, name: attachment.name });
-});
-
 const contentOf = Effect.fn("telegram.content")(function* (
   message: Readonly<Record<string, unknown>>,
+  at: { readonly chat: number; readonly message: number },
 ) {
   if (typeof message.text === "string") {
     return [{ type: "text" as const, text: message.text }];
@@ -120,36 +103,41 @@ const contentOf = Effect.fn("telegram.content")(function* (
   if (Option.isNone(attachment)) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { size, label } = attachment.value;
-
-  if (size !== undefined && size > largestDownload) {
-    const why = "too big to download, as Telegram gives bots files up to 20 MB";
-
-    return [{ type: "text" as const, text: said(message, `${label}, ${why}`) }];
-  }
-  const file = yield* download(attachment.value).pipe(
-    Effect.timeoutOrElse({
-      duration: yield* DownloadTime,
-      orElse: () => Effect.fail(new TelegramUnavailable({})),
-    }),
-    Effect.catch((error) =>
-      Effect.as(
-        Effect.logWarning("Couldn't download a file from Telegram", error._tag),
-        Option.none(),
-      ),
-    ),
-  );
-
-  if (Option.isNone(file)) {
-    return [
-      { type: "text" as const, text: said(message, `${label}, which Lumkin couldn't download`) },
-    ];
-  }
+  const { fileId, size, mediaType, name } = attachment.value;
+  const origin: Origin = { source, ref: { ...at, file: fileId } };
+  const missing = {
+    type: "file" as const,
+    mediaType,
+    ...(size === undefined ? {} : { size }),
+    name,
+    origin,
+  };
   const caption = captionOf(message);
+  const file =
+    size !== undefined && size > largestDownload
+      ? missing
+      : yield* Effect.gen(function* () {
+          const telegram = yield* telegramFiles;
+          const contents = yield* telegram.fetch(origin.ref);
+          const stored = yield* upload(contents, mediaType);
+
+          return { type: "file" as const, ...stored, name, origin };
+        }).pipe(
+          Effect.timeoutOrElse({
+            duration: yield* DownloadTime,
+            orElse: () => Effect.fail(new SourceUnavailable()),
+          }),
+          Effect.catch((error) =>
+            Effect.as(
+              Effect.logWarning("Couldn't download a file from Telegram", error._tag),
+              missing,
+            ),
+          ),
+        );
 
   return [
     ...(caption === "" ? [] : [{ type: "text" as const, text: caption }]),
-    file.value,
+    file,
   ] satisfies Content;
 });
 
@@ -162,7 +150,7 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
   if (chat === undefined || messageId === undefined) {
     return;
   }
-  const content = yield* contentOf(raw.message);
+  const content = yield* contentOf(raw.message, { chat: chat.id, message: messageId });
 
   yield* sql.withTransaction(
     Effect.gen(function* () {

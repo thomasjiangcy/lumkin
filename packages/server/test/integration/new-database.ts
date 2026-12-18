@@ -1,3 +1,5 @@
+import { FileSources } from "#files/sources.ts";
+import { telegramFiles } from "#telegram/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -55,6 +57,9 @@ export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: s
 
 export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 
+export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
+  FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
+
 export const serverDatabase = (telegramUrl?: string) =>
   Models.layer.pipe(
     Layer.provide(ClaudeConversations.layer()),
@@ -67,11 +72,13 @@ export const serverDatabase = (telegramUrl?: string) =>
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
         ClaudeCode.layer,
-        telegramUrl === undefined
-          ? Telegram.layer
-          : Telegram.layerAt(telegramUrl).pipe(
-              Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
-            ),
+        withTelegramFiles(
+          telegramUrl === undefined
+            ? Telegram.layer
+            : Telegram.layerAt(telegramUrl).pipe(
+                Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
+              ),
+        ),
       ),
     ),
     Layer.provideMerge(Database),

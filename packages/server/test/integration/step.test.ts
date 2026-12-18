@@ -60,7 +60,9 @@ const replies = Effect.map(readEvents(1), (events) =>
         return [`started ${event.data.name}`];
       case "tool-finished": {
         const { content, isError } = event.data;
-        const result = content.map((part) => (part.type === "text" ? part.text : part.hash));
+        const result = content.map((part) =>
+          part.type === "text" ? part.text : "hash" in part ? part.hash : "",
+        );
         return [{ result: result.join(""), isError }];
       }
       case "turn-finished":

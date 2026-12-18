@@ -21,7 +21,8 @@ import { connectedAccount, connectedResult, Connections, declinedResult } from "
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
-import { DownloadTime } from "#telegram/messages.ts";
+import { DownloadTime } from "#files/sources.ts";
+import { fetchFiles } from "#tools/fetch-files.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText } from "#telegram/cards.ts";
@@ -38,7 +39,7 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
-import { startTelegramApi } from "./telegram-api.ts";
+import { type Hosted, startTelegramApi } from "./telegram-api.ts";
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
@@ -443,7 +444,7 @@ const storedText = (hash: string) =>
   );
 
 it.live(
-  "downloads the owner's photos and documents into files the model reads, and says which it couldn't get in time",
+  "downloads the owner's photos and documents into files the model reads, and keeps the ones it couldn't get to fetch later",
   () =>
     Effect.gen(function* () {
       const api = yield* startTelegramApi(Redacted.value(bot.token), hosted);
@@ -494,32 +495,61 @@ it.live(
               select thread_id as threadId from external_threads where external_id = '42'
             `;
             const inputs = yield* inputsOf(linked?.threadId ?? 0);
-            const file = (name: string, mediaType: string, text: string) => ({
+            const origin = (message: number, file: string) => ({
+              source: "telegram",
+              ref: { chat: 42, message, file },
+            });
+            const file = (
+              name: string,
+              mediaType: string,
+              text: string,
+              from: ReturnType<typeof origin>,
+            ) => ({
               type: "file",
               hash: sha256(text),
               mediaType,
               size: bytes(text).length,
               name,
+              origin: from,
             });
 
             expect(inputs).toEqual([
               [
                 { type: "text", text: "Look at this" },
-                file("photo.jpg", "image/jpeg", "large picture"),
+                file("photo.jpg", "image/jpeg", "large picture", origin(11, "photo-large")),
               ],
-              [file("plan.pdf", "application/pdf", "%PDF-1.4 the plan")],
+              [file("plan.pdf", "application/pdf", "%PDF-1.4 the plan", origin(12, "plan"))],
               [
                 { type: "text", text: "For the trip" },
-                file("notes.txt", "text/plain", "Pack the tent.\nBuy gas."),
+                file("notes.txt", "text/plain", "Pack the tent.\nBuy gas.", origin(13, "notes")),
+              ],
+              [
+                { type: "text", text: "Our trip" },
+                {
+                  type: "file",
+                  mediaType: "video/quicktime",
+                  size: 25 * 1024 ** 2,
+                  name: "trip.mov",
+                  origin: origin(14, "film"),
+                },
               ],
               [
                 {
-                  type: "text",
-                  text: "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip",
+                  type: "file",
+                  mediaType: "application/octet-stream",
+                  name: "old.zip",
+                  origin: origin(15, "gone"),
                 },
               ],
-              [{ type: "text", text: "[sent old.zip, which Lumkin couldn't download]" }],
-              [{ type: "text", text: "[sent big.bin, which Lumkin couldn't download]" }],
+              [
+                {
+                  type: "file",
+                  mediaType: "application/octet-stream",
+                  size: 4096,
+                  name: "big.bin",
+                  origin: origin(16, "slow"),
+                },
+              ],
             ]);
             expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "slow"]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
@@ -552,6 +582,12 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: 'The file "notes.txt" (text/plain, 23 bytes):\nPack the tent.\nBuy gas.\n</message>',
+            });
+            expect(parts).toContainEqual({
+              type: "text",
+              text: expect.stringMatching(
+                /^<message id="(\d+)">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
+              ),
             });
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
@@ -846,4 +882,93 @@ it.live("searches with Parallel's free tier when the owner presses its button on
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
     ],
   ),
+);
+
+it.live(
+  "fetches the files Lumkin couldn't get earlier when the model asks, and says why for the rest",
+  () =>
+    Effect.gen(function* () {
+      const files: Record<string, Hosted> = {
+        ...hosted,
+        late: { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late"), stalls: true },
+      };
+      const api = yield* startTelegramApi(Redacted.value(bot.token), files);
+
+      yield* serving(
+        (url) =>
+          Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+            yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+            for (const update of [
+              message(21, {
+                document: { file_id: "late", file_name: "late.pdf", mime_type: "application/pdf" },
+              }),
+              message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
+              message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
+              message(24, { text: "Did those come through?" }),
+            ]) {
+              yield* answer(bot.username, update);
+            }
+            yield* soon(
+              Effect.filterOrFail(calls(url), (made) =>
+                JSON.stringify(made).includes("Did those come through?"),
+              ),
+            );
+
+            files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
+            const inputs = yield* sql<{ readonly id: number; readonly threadId: number }>`
+            select id, thread_id as threadId from events where type = 'input' order by id
+          `;
+            const [late, gone, slow, text] = inputs;
+            const threadId = late?.threadId ?? 0;
+            const fetch = (ids: ReadonlyArray<number>, at = threadId) =>
+              fetchFiles.run(
+                { from_messages: [ids[0] ?? 0, ...ids.slice(1)] },
+                { threadId: at, callId: "call" },
+              );
+
+            expect(
+              yield* fetch([late?.id ?? 0, gone?.id ?? 0, slow?.id ?? 0, text?.id ?? 0, 999]),
+            ).toEqual([
+              { type: "text", text: `Message ${late?.id}:` },
+              {
+                type: "file",
+                hash: sha256("%PDF-1.4 late"),
+                mediaType: "application/pdf",
+                size: bytes("%PDF-1.4 late").length,
+                name: "late.pdf",
+                origin: { source: "telegram", ref: { chat: 42, message: 21, file: "late" } },
+              },
+              { type: "text", text: `Message ${gone?.id}:` },
+              {
+                type: "text",
+                text: 'Telegram can\'t give Lumkin "old.zip". Ask the owner to send it another way.',
+              },
+              { type: "text", text: `Message ${slow?.id}:` },
+              {
+                type: "text",
+                text: "Couldn't get \"big.bin\": Telegram didn't answer. Try again later.",
+              },
+              {
+                type: "text",
+                text: `Message ${text?.id}: nothing to fetch. Its files are already here.`,
+              },
+              { type: "text", text: "Message 999: there's no such message in this thread." },
+            ]);
+            expect(yield* Effect.flip(fetch([late?.id ?? 0], threadId + 1))).toMatchObject({
+              _tag: "ToolFailed",
+              message: `Message ${late?.id}: there's no such message in this thread.`,
+            });
+            expect(yield* Effect.flip(fetch([gone?.id ?? 0]))).toMatchObject({
+              _tag: "ToolFailed",
+              message: `Message ${gone?.id}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,
+            });
+            expect(yield* storedText(sha256("%PDF-1.4 late"))).toBe("%PDF-1.4 late");
+          }),
+        [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
+        api.url,
+      );
+    }).pipe(Effect.provideService(DownloadTime, Duration.millis(300)), Effect.scoped),
 );

@@ -12,7 +12,7 @@ import {
   LumkinApi,
   maxUploadBytes,
 } from "@lumkin/api";
-import { File as FilePart } from "@lumkin/api/content.ts";
+import { StoredFile as FilePart } from "@lumkin/api/content.ts";
 
 import {
   dayOf,

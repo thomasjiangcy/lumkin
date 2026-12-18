@@ -16,7 +16,7 @@ import { Google } from "#connections/google.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Models } from "#model/models.ts";
 import { Database } from "#database/database.ts";
-import { ServerDatabase, ServerSearch } from "./new-database.ts";
+import { ServerDatabase, ServerSearch, withTelegramFiles } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -39,7 +39,7 @@ const DefaultModel = Models.layer.pipe(
       AnthropicApi.layer,
       ClaudePlan.layer,
       ServerSearch,
-      Telegram.layer,
+      withTelegramFiles(Telegram.layer),
       Google.layer,
       ClaudeCode.layer,
     ),

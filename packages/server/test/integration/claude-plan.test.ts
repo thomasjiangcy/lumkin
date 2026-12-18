@@ -41,7 +41,7 @@ import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
-import { inNewDataDirectory, ServerSearch } from "./new-database.ts";
+import { inNewDataDirectory, ServerSearch, withTelegramFiles } from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
 
 const ClaudeCodeAt = (
@@ -385,7 +385,7 @@ const LumkinOnClaude = (
                     AnthropicApi.layer,
                     ClaudePlan.layer,
                     ServerSearch,
-                    Telegram.layer,
+                    withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
                     Layer.fresh(ClaudeCode.layer),
                   ),

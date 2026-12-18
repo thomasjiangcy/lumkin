@@ -27,6 +27,8 @@ import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
+import { FileSources } from "#files/sources.ts";
+import { telegramFiles } from "#telegram/files.ts";
 import { Server } from "./server.ts";
 import { Telemetry } from "./telemetry.ts";
 import { toListeners } from "./updates.ts";
@@ -51,6 +53,7 @@ const Lumkin = Layer.mergeAll(
     McpServers.layer,
     LocalOutputs.layer,
     LocalFiles.layer,
+    FileSources.layerFrom(telegramFiles),
     EnvironmentsFromConfig,
     inProcess,
     toListeners,

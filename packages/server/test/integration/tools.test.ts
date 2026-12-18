@@ -1,22 +1,25 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalFiles from "#files/local.ts";
+import { FileSources } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import { startThread } from "#thread/threads.ts";
 import { inProcess, type Wakeup } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { editFile } from "#tools/edit-file.ts";
+import { fetchFiles } from "#tools/fetch-files.ts";
 import { grepOutput } from "#tools/grep-output.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
@@ -133,7 +136,10 @@ it.live(
         },
       ]);
       const kept = shownPicture[1];
-      const chunks = kept?.type === "file" ? yield* Stream.runCollect(store.get(kept.hash)) : [];
+      const chunks =
+        kept?.type === "file" && "hash" in kept
+          ? yield* Stream.runCollect(store.get(kept.hash))
+          : [];
       expect(chunks.flatMap((chunk) => [...chunk])).toEqual([...picture]);
       expect(yield* readFile.run({ path: "report" }, context)).toEqual([
         { type: "text", text: "report is a PDF:" },
@@ -343,19 +349,23 @@ it.live("offers the tools that act in an environment only when there is one", ()
     const services = yield* Effect.context<
       SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
     >();
-    expect(toolsFor(search, mcp, Option.none(), services).map(({ name }) => name)).toEqual([
-      "current_time",
-      "read_output",
-      "grep_output",
-      "web_fetch",
-      "web_search",
-      "codemode",
-      "connect",
-      "reply_in_thread",
-      "change_setting",
-    ]);
+    const sources = FileSources.of(new Map());
+    expect(toolsFor(search, mcp, Option.none(), sources, services).map(({ name }) => name)).toEqual(
+      [
+        "current_time",
+        "read_output",
+        "grep_output",
+        "web_fetch",
+        "web_search",
+        "codemode",
+        "connect",
+        "reply_in_thread",
+        "change_setting",
+        "fetch_files",
+      ],
+    );
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment), services);
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment), sources, services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -368,6 +378,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "connect",
       "reply_in_thread",
       "change_setting",
+      "fetch_files",
       "read_file",
       "write_file",
       "edit_file",
@@ -386,4 +397,35 @@ it.live("offers the tools that act in an environment only when there is one", ()
       ),
     ),
   ),
+);
+
+it.live("says when a file comes from a source Lumkin can't fetch from", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = yield* startThread();
+    const content = [
+      {
+        type: "file",
+        mediaType: "image/png",
+        name: "map.png",
+        origin: { source: "elsewhere", ref: "map-1" },
+      },
+    ];
+    const [{ id } = { id: 0 }] = yield* sql<{ readonly id: number }>`
+      insert into events (thread_id, type, data, created_at)
+      values (${threadId}, 'input', ${JSON.stringify({ queueId: 1, authorId: 1, receivedAt: 0, content })}, 0)
+      returning id
+    `;
+
+    expect(
+      yield* Effect.flip(
+        fetchFiles
+          .run({ from_messages: [id] }, { threadId, callId: "call" })
+          .pipe(Effect.provideService(FileSources, new Map())),
+      ),
+    ).toMatchObject({
+      _tag: "ToolFailed",
+      message: `Message ${id}:\nCouldn't get "map.png": Lumkin can't fetch files from elsewhere.`,
+    });
+  }).pipe(Effect.provide(Local)),
 );

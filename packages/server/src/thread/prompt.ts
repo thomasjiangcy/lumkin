@@ -1,6 +1,6 @@
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
-import type { Content, File } from "@lumkin/api/content.ts";
+import type { Content, File, MissingFile, StoredFile } from "@lumkin/api/content.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { formatPage } from "#tools/pages.ts";
 import { type Loaded, workspacePath } from "./attachments.ts";
@@ -10,12 +10,18 @@ type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };
 
 const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
-  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size} bytes)`;
+  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size === undefined ? "size unknown" : `${size} bytes`})`;
 
-const describeFile = (file: typeof File.Type) => `${nameOf(file)} can't be shown yet.`;
+export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
-const fileParts = (
-  file: typeof File.Type,
+const missing = (file: typeof MissingFile.Type, messageId?: number) =>
+  `${nameOf(file)} isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
+
+const describeFile = (file: typeof File.Type) =>
+  "hash" in file ? `${nameOf(file)} can't be shown yet.` : missing(file);
+
+const storedParts = (
+  file: typeof StoredFile.Type,
   files: Loaded,
   workspace: boolean,
 ): Array<Prompt.UserMessagePartEncoded> => {
@@ -50,6 +56,16 @@ const fileParts = (
     },
   ];
 };
+
+const fileParts = (
+  file: typeof File.Type,
+  files: Loaded,
+  workspace: boolean,
+  messageId?: number,
+): Array<Prompt.UserMessagePartEncoded> =>
+  "hash" in file
+    ? storedParts(file, files, workspace)
+    : [{ type: "text", text: missing(file, messageId) }];
 
 export const stoppedNote =
   "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
@@ -114,21 +130,24 @@ const toText = (content: typeof Content.Type) =>
 
 const modelOutput = (content: typeof Content.Type, files: Loaded) =>
   content.some((part) => part.type === "file")
-    ? content.map((part): Prompt.TextPartEncoded | Prompt.FilePartEncoded => {
+    ? content.flatMap((part): Array<Prompt.TextPartEncoded | Prompt.FilePartEncoded> => {
         if (part.type === "text") {
-          return part;
+          return [part];
         }
+        const loaded = "hash" in part ? files.get(part.hash) : undefined;
 
-        const loaded = files.get(part.hash);
-
-        return loaded instanceof Uint8Array
-          ? {
-              type: "file",
-              mediaType: part.mediaType,
-              data: loaded,
-              ...(part.name === undefined ? {} : { fileName: part.name }),
-            }
-          : { type: "text", text: describeFile(part) };
+        return loaded instanceof Uint8Array && "hash" in part
+          ? [
+              {
+                type: "file",
+                mediaType: part.mediaType,
+                data: loaded,
+                ...(part.name === undefined ? {} : { fileName: part.name }),
+              },
+            ]
+          : loaded === undefined
+            ? [{ type: "text", text: describeFile(part) }]
+            : fileParts(part, files, false);
       })
     : undefined;
 
@@ -238,7 +257,7 @@ export const buildPrompt = (
           tagged(
             event.id,
             event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
-              part.type === "text" ? [part] : fileParts(part, files, workspace),
+              part.type === "text" ? [part] : fileParts(part, files, workspace, event.id),
             ),
           ),
         );
