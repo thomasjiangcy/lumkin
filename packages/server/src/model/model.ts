@@ -30,7 +30,8 @@ export class Model extends Context.Service<
     readonly model: string;
     readonly contextWindow: number | undefined;
     readonly connection: string;
-    readonly failed: (reason: string | undefined) => Failures.Words;
+    readonly name: string;
+    readonly failures: Failures.Explanations;
   }
 >()("lumkin/Model") {}
 
@@ -47,7 +48,8 @@ export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
   readonly connection?: string;
-  readonly failed?: (reason: string | undefined) => Failures.Words;
+  readonly name?: string;
+  readonly failures?: Failures.Explanations;
   readonly model: string;
   readonly contextWindow?: number | undefined;
   readonly apiKey?: Redacted.Redacted | undefined;
@@ -62,7 +64,8 @@ export const openAi = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
       connection: options.connection ?? "openai_api",
-      failed: options.failed ?? Failures.words("OpenAI"),
+      name: options.name ?? "OpenAI",
+      failures: options.failures ?? {},
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/openai.ts")).pipe(
@@ -85,7 +88,8 @@ export const anthropic = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
       connection: "anthropic_api",
-      failed: Failures.words("Anthropic"),
+      name: "Anthropic",
+      failures: {},
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/anthropic.ts")).pipe(
@@ -104,7 +108,8 @@ export const chatGpt = (options: {
     openAi({
       ...options,
       connection: "chatgpt_plan",
-      failed: Failures.words("ChatGPT", Failures.plan("ChatGPT")),
+      name: "ChatGPT",
+      failures: Failures.plan("ChatGPT"),
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       reasoning: {
         summary: "auto",

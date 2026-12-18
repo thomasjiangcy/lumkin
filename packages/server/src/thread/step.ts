@@ -194,7 +194,8 @@ const handedOff = (events: ReadonlyArray<Event>) => {
 const history = (claim: Claim) => readHistory(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
-  const { api, provider, model, connection, failed } = yield* Model;
+  const chosen = yield* Model;
+  const { api, provider, model } = chosen;
   const tools = yield* ToolRegistry;
   const waiting = callsToRun(yield* history(claim), tools);
 
@@ -229,7 +230,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
                 : failure.message,
               retryable: failure.kind === "retry",
               ...(failure.reason === undefined ? {} : { reason: failure.reason }),
-              ...Failures.recorded(connection, failed(failure.reason)),
+              ...Failures.explain(chosen, failure.reason),
               ...(tooLong
                 ? { resetAt: Math.round(now + Duration.toMillis(wait)) }
                 : failure.resetAt === undefined

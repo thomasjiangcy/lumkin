@@ -1,4 +1,4 @@
-export interface Words {
+export interface Explanation {
   readonly said: string;
   readonly next: string | null;
   readonly reconnect?: string;
@@ -17,11 +17,11 @@ const kinds = [
 
 export type Kind = (typeof kinds)[number];
 
-export type Overrides = Partial<Record<Kind, Words>>;
+export type Explanations = Partial<Record<Kind, Explanation>>;
 
 const tryAgain = "Send a message to try again.";
 
-const defaults = (name: string): Record<Kind, Words> => ({
+const defaults = (name: string): Record<Kind, Explanation> => ({
   QuotaExhaustedError: {
     said: `Your ${name} account is out of credit or over its limit.`,
     next: `Check your plan or billing with ${name}, then send a message to try again.`,
@@ -44,7 +44,7 @@ const defaults = (name: string): Record<Kind, Words> => ({
   },
 });
 
-export const plan = (name: string): Overrides => ({
+export const plan = (name: string): Explanations => ({
   QuotaExhaustedError: {
     said: `You've reached your ${name} plan's usage limit.`,
     next: "Send a message once it resets to carry on.",
@@ -59,16 +59,22 @@ export const plan = (name: string): Overrides => ({
 const isKind = (reason: string | undefined): reason is Kind =>
   kinds.some((kind) => kind === reason);
 
-export const words =
-  (name: string, overrides: Overrides = {}) =>
-  (reason: string | undefined): Words =>
-    isKind(reason)
-      ? (overrides[reason] ?? defaults(name)[reason])
-      : { said: `${name} couldn't answer this.`, next: tryAgain, detail: true };
+export const explain = (
+  {
+    name,
+    connection,
+    failures,
+  }: { readonly name: string; readonly connection: string; readonly failures: Explanations },
+  reason: string | undefined,
+) => {
+  const { said, next, reconnect, detail }: Explanation = isKind(reason)
+    ? (failures[reason] ?? defaults(name)[reason])
+    : { said: `${name} couldn't answer this.`, next: tryAgain, detail: true };
 
-export const recorded = (connection: string, { said, next, reconnect, detail }: Words) => ({
-  said,
-  next,
-  ...(detail === true ? { detail } : {}),
-  ...(reconnect === undefined ? {} : { reconnect: { connection, label: reconnect } }),
-});
+  return {
+    said,
+    next,
+    ...(detail === true ? { detail } : {}),
+    ...(reconnect === undefined ? {} : { reconnect: { connection, label: reconnect } }),
+  };
+};

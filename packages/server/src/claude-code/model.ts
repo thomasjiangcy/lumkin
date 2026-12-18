@@ -946,14 +946,15 @@ export const claudePlan = (options: {
         model: options.model,
         contextWindow: contextWindow(options.model),
         connection: "claude_plan",
-        failed: Failures.words("Claude", {
+        name: "Claude",
+        failures: {
           ...Failures.plan("Claude"),
           AuthenticationError: {
             said: "Claude Code isn't signed in to your Claude plan any more.",
             next: null,
             reconnect: "Sign in again",
           },
-        }),
+        },
       })),
     ),
     Layer.effect(
