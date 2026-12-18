@@ -26,7 +26,7 @@ export const AskCard = <M>(
         key,
         props: { start: "providers", welcome: null, asking: { thread, toolCallIds } },
       });
-    case "switch":
+    case "switch-model":
       return SwitchAsk(h, { key, props: { id: key, thread, toolCallIds, to: ask.to } });
     case "google":
       return GoogleAsk(h, {

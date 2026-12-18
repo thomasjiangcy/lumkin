@@ -337,7 +337,7 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const use = (provider: Provider) =>
       Effect.gen(function* () {
         yield* changeSetting("model.provider", provider);
-        const waited = yield* Effect.forEach(["model", "switch"] as const, (kind) =>
+        const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
           connectedAsks(kind, providerWords[provider], modelConnected(provider)),
         );
         yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });

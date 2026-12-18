@@ -478,7 +478,7 @@ it.live("switches to another connected model once the owner says so, and not bef
 
       expect(first).toEqual({
         toolCallId: expect.any(String),
-        kind: "switch",
+        kind: "switch-model",
         to: { provider: "chatgpt_plan", name: null },
       });
       expect(yield* provider).toBe("openai_api");

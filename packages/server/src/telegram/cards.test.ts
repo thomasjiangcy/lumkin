@@ -19,7 +19,7 @@ const search = cardFor(
 const switching = cardFor(
   {
     id: 5,
-    ask: { toolCallId: "call", kind: "switch", to: { provider: "claude_plan", name: null } },
+    ask: { toolCallId: "call", kind: "switch-model", to: { provider: "claude_plan", name: null } },
     ranOut: false,
   },
   42,
@@ -107,7 +107,11 @@ it("escapes what the card says", () => {
     cardFor(
       {
         id: 6,
-        ask: { toolCallId: "call", kind: "switch", to: { provider: "openai_api", name: "a<b>&c" } },
+        ask: {
+          toolCallId: "call",
+          kind: "switch-model",
+          to: { provider: "openai_api", name: "a<b>&c" },
+        },
         ranOut: false,
       },
       42,

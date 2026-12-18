@@ -143,7 +143,7 @@ export const schema: Migration = {
       thread_id integer not null references threads (id),
       tool_call_id text not null,
       kind text not null,
-      switch_to text,
+      detail text,
       answer text check (answer in ('declined', 'stopped', 'connected')),
       account text,
       result text,

@@ -6,8 +6,8 @@ import { askedAlike, AskKind, ModelSwitch } from "@lumkin/api";
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
-  | { readonly kind: Exclude<Kind, "switch"> }
-  | { readonly kind: "switch"; readonly to: typeof ModelSwitch.Type };
+  | { readonly kind: Exclude<Kind, "switch-model"> }
+  | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type };
 
 const Opened = Schema.Union([
   Schema.Struct({
@@ -16,8 +16,8 @@ const Opened = Schema.Union([
   }),
   Schema.Struct({
     toolCallId: Schema.String,
-    kind: Schema.Literal("switch"),
-    to: Schema.fromJsonString(ModelSwitch),
+    kind: Schema.Literal("switch-model"),
+    to: ModelSwitch,
   }),
 ]);
 
@@ -45,11 +45,12 @@ export const openAsk = Effect.fn("asks.open")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
-  const to = asking.kind === "switch" ? JSON.stringify(asking.to) : null;
+  const { kind, ...rest } = asking;
+  const detail = Object.keys(rest).length === 0 ? null : JSON.stringify(rest);
 
   yield* sql`
-    insert into asks (thread_id, tool_call_id, kind, switch_to, created_at)
-    values (${threadId}, ${toolCallId}, ${asking.kind}, ${to}, ${createdAt})
+    insert into asks (thread_id, tool_call_id, kind, detail, created_at)
+    values (${threadId}, ${toolCallId}, ${kind}, ${detail}, ${createdAt})
     on conflict do nothing
   `;
 });
@@ -58,14 +59,15 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
-    Result: Opened,
+    Result: Schema.Struct({ ask: Schema.fromJsonString(Opened) }),
     execute: (id) => sql`
-      select tool_call_id as toolCallId, kind, switch_to as "to"
+      select json_patch(coalesce(detail, '{}'),
+        json_object('toolCallId', tool_call_id, 'kind', kind)) as ask
       from asks where thread_id = ${id} and answer is null order by id
     `,
   });
 
-  return yield* find(threadId);
+  return (yield* find(threadId)).map(({ ask }) => ask);
 });
 
 export const firstOpenAsk = Effect.fn("asks.firstOpen")(function* (threadId: number) {
@@ -127,15 +129,17 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Schema.String,
-    Result: Schema.Struct({ to: Schema.fromJsonString(ModelSwitch) }),
+    Result: Schema.Struct({
+      detail: Schema.fromJsonString(Schema.Struct({ to: ModelSwitch })),
+    }),
     execute: (id) => sql`
-      select switch_to as "to" from asks
+      select detail from asks
       where thread_id = ${threadId} and tool_call_id = ${id}
-        and kind = 'switch' and answer is null
+        and kind = 'switch-model' and answer is null
     `,
   });
 
-  return Option.map(yield* find(toolCallId), ({ to }) => to);
+  return Option.map(yield* find(toolCallId), ({ detail }) => detail.to);
 });
 
 export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (

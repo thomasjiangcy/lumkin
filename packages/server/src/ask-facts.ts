@@ -38,7 +38,7 @@ export const withFacts = Effect.fn("asks.withFacts")(function* (ask: Opened) {
     }
     case "model":
       return { toolCallId: ask.toolCallId, kind: "model" } satisfies Ask;
-    case "switch":
+    case "switch-model":
       return ask;
   }
 });

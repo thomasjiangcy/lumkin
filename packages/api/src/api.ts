@@ -104,7 +104,7 @@ export const ModelSwitch = Schema.Struct({
   name: Schema.NullOr(Schema.String),
 });
 
-export const AskKind = Schema.Literals(["google", "telegram", "model", "switch", "search"]);
+export const AskKind = Schema.Literals(["google", "telegram", "model", "switch-model", "search"]);
 
 export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
@@ -129,7 +129,7 @@ export const Ask = Schema.Union([
     paired: Schema.Boolean,
   }),
   Schema.Struct({ kind: Schema.Literal("model"), ...asked }),
-  Schema.Struct({ kind: Schema.Literal("switch"), ...asked, to: ModelSwitch }),
+  Schema.Struct({ kind: Schema.Literal("switch-model"), ...asked, to: ModelSwitch }),
   Schema.Struct({ kind: Schema.Literal("search"), ...asked, ranOut: Schema.Boolean }),
 ]);
 

@@ -31,7 +31,7 @@ export const cardFor = (
   const notNow = { text: "Not now", callback_data: `no:${id}` };
   const page = `${origin}/asks/${id}`;
 
-  if (ask.kind === "switch") {
+  if (ask.kind === "switch-model") {
     return {
       chat_id: chatId,
       text: escape(`${switchQuestion(ask.to)} It applies from your next message, in every thread.`),

@@ -40,7 +40,7 @@ export const changeSetting = makeTool({
 
         if (connected.includes(value) && value !== current) {
           return yield* new AskOwner({
-            asking: { kind: "switch", to: { provider: value, name: null } },
+            asking: { kind: "switch-model", to: { provider: value, name: null } },
           });
         }
       }
@@ -59,7 +59,9 @@ export const changeSetting = makeTool({
             models.check(value, undefined),
             (message) => new ToolFailed({ message }),
           );
-          return yield* new AskOwner({ asking: { kind: "switch", to: { provider, name: value } } });
+          return yield* new AskOwner({
+            asking: { kind: "switch-model", to: { provider, name: value } },
+          });
         }
       }
 

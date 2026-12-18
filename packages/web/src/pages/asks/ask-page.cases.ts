@@ -35,7 +35,7 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
     props,
     layer: showing({
       toolCallId: "call_1",
-      kind: "switch",
+      kind: "switch-model",
       to: { provider: "claude_plan", name: null },
     }),
   },
