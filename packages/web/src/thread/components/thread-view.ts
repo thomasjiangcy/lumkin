@@ -38,7 +38,7 @@ import { Check } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
-import { ModelCard } from "./model-card.ts";
+import { ModelCard, startFor } from "./model-card.ts";
 import { ModelDisconnected, TelegramDisconnected } from "./disconnected.ts";
 import { failureWords } from "@lumkin/api/failures.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
@@ -71,7 +71,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   ConnectedModel: {},
   WaitedToWelcome: {},
   Welcomed: {},
-  RequestedReconnect: { claude: Schema.Boolean },
+  RequestedReconnect: { connection: Schema.String },
   RequestedTelegramReconnect: {},
   CancelledTelegramReconnect: {},
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
@@ -821,15 +821,15 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   ];
 
   if (words.reconnect !== null) {
-    const claude = words.reconnect === "claude";
+    const { connection, label } = words.reconnect;
 
     return said(
       words.said,
       h.button
         .class("inline")
         .attr("type", "button")
-        .on("click", ThreadViewMessage.RequestedReconnect({ claude }))
-        .children(claude ? "Sign in again" : "Connect it again"),
+        .on("click", ThreadViewMessage.RequestedReconnect({ connection }))
+        .children(label),
       ", then send a message to carry on.",
     );
   }
@@ -885,7 +885,7 @@ export const ThreadView = Html.component({
     waited: Schema.NullOr(Schema.Struct({ key: Schema.String, seconds: Schema.Int })),
     stopping: Schema.Boolean,
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
-    reconnecting: Schema.NullOr(Schema.Literals(["providers", "claude"])),
+    reconnecting: Schema.NullOr(Schema.String),
     reconnectingTelegram: Schema.Boolean,
     connected: Schema.NullOr(
       Schema.Struct({
@@ -1090,8 +1090,7 @@ export const ThreadView = Html.component({
         ? $.evolve({ welcome: "fading" }).run(WaitToWelcome.make({ ms: 220 }))
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
-    RequestedReconnect: ($, { claude }) =>
-      $.evolve({ reconnecting: claude ? "claude" : "providers" }),
+    RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
     RequestedTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: true }),
     CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: false }),
     ConnectedSearch: ($, { key, toolCallId }) =>
@@ -1217,7 +1216,7 @@ export const ThreadView = Html.component({
         : null;
     const scroller = h.main.class("scroller");
     const at = h.props.thread;
-    const start = reconnecting ?? "providers";
+    const start = startFor(reconnecting);
     const modelCard =
       (closed || reconnecting !== null || welcome !== null) &&
       ModelCard(h, {
@@ -1374,9 +1373,7 @@ export const ThreadView = Html.component({
               model !== null &&
                 ModelDisconnected(h, {
                   provider: model,
-                  reconnect: ThreadViewMessage.RequestedReconnect({
-                    claude: model === "claude_plan",
-                  }),
+                  reconnect: ThreadViewMessage.RequestedReconnect({ connection: model }),
                 }),
               telegram !== null &&
                 TelegramDisconnected(h, {

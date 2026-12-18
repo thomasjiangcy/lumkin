@@ -21,6 +21,17 @@ export const Input = Schema.Struct({
   content: Content,
 });
 
+export const ModelFailure = Schema.Struct({
+  message: Schema.String,
+  retryable: Schema.Boolean,
+  reason: Schema.optionalKey(Schema.String),
+  resetAt: Schema.optionalKey(Schema.Int),
+  said: Schema.optionalKey(Schema.String),
+  next: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  detail: Schema.optionalKey(Schema.Boolean),
+  reconnect: Schema.optionalKey(Schema.Struct({ connection: Schema.String, label: Schema.String })),
+});
+
 export const ModelResponded = Schema.Struct({
   api: Schema.String,
   provider: Schema.String,
@@ -48,14 +59,7 @@ export const ModelResponded = Schema.Struct({
   ),
   usage: Usage,
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error", "aborted"]),
-  error: Schema.optionalKey(
-    Schema.Struct({
-      message: Schema.String,
-      retryable: Schema.Boolean,
-      reason: Schema.optionalKey(Schema.String),
-      resetAt: Schema.optionalKey(Schema.Int),
-    }),
-  ),
+  error: Schema.optionalKey(ModelFailure),
 });
 
 export const ToolStarted = Schema.Struct({

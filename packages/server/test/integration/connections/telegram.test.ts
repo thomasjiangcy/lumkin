@@ -810,7 +810,11 @@ it.live(
           expect(notice).toMatchObject({
             kind: "failed",
             chatId: 42,
-            why: { provider: "openai", reason: "AuthenticationError" },
+            why: {
+              reason: "AuthenticationError",
+              said: "OpenAI didn't accept Lumkin's connection.",
+              reconnect: { connection: "openai_api", label: "Connect it again" },
+            },
           });
           expect(yield* model).toBe("openai_api");
 

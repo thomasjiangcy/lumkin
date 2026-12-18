@@ -6,6 +6,7 @@ import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
 import { declinedResult } from "@lumkin/api";
+import type { ModelFailure } from "@lumkin/api/events.ts";
 
 import {
   ThreadView,
@@ -1214,9 +1215,11 @@ it.live("welcomes the owner once the card says the model is connected, then lets
   }),
 );
 
-type Failure = { message: string; retryable: boolean; reason?: string; resetAt?: number };
-
-const failedWith = (error: Failure, api = "claude-code", provider = "anthropic") => ({
+const failedWith = (
+  error: typeof ModelFailure.Type,
+  api = "claude-code",
+  provider = "anthropic",
+) => ({
   ...empty,
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
@@ -1242,7 +1245,13 @@ const hour = 3_600_000;
 it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
-    const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
+    const limit = {
+      message: "",
+      retryable: false,
+      reason: "QuotaExhaustedError",
+      said: "You've reached your Claude plan's usage limit.",
+      next: "Send a message once it resets to carry on.",
+    };
 
     scene
       .expectMount(PastedFiles())
@@ -1258,22 +1267,26 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   }),
 );
 
-it.live("says the ChatGPT plan reached its limit, rather than that an OpenAI account ran out", () =>
+it.live("words a failure the way its provider recorded it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
-    const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
+    const limit = {
+      message: "",
+      retryable: false,
+      reason: "QuotaExhaustedError",
+      said: "You've reached your ChatGPT plan's usage limit.",
+      next: "Send a message once it resets to carry on.",
+    };
 
     scene
       .expectMount(PastedFiles())
-      .loaded("thread", failedWith(limit, "openai-responses", "chatgpt"))
-      .expectMount(FollowLatest({ sent: null, unread: null }))
-      .expect(Locator.text("You've reached your ChatGPT plan's usage limit.", { exact: false }))
-      .toHaveCount(1)
-      .expect(Locator.text("Send a message once it resets to carry on.", { exact: false }))
-      .toHaveCount(1)
       .loaded("thread", failedWith(limit, "openai-responses", "openai"))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(
-        Locator.text("Your OpenAI account is out of credit or over its limit.", { exact: false }),
+        Locator.text(
+          "You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",
+          { exact: false },
+        ),
       )
       .toHaveCount(1);
   }),
@@ -1288,6 +1301,9 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
       message: "Claude Code here isn't signed in to the Claude plan any more.",
       retryable: false,
       reason: "AuthenticationError",
+      said: "Claude Code isn't signed in to your Claude plan any more.",
+      next: null,
+      reconnect: { connection: "claude_plan", label: "Sign in again" },
     };
 
     scene
@@ -1311,7 +1327,14 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
 it.live("offers to connect again when another provider turns Lumkin down", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
-    const refused = { message: "InvalidKey", retryable: false, reason: "AuthenticationError" };
+    const refused = {
+      message: "InvalidKey",
+      retryable: false,
+      reason: "AuthenticationError",
+      said: "OpenAI didn't accept Lumkin's connection.",
+      next: null,
+      reconnect: { connection: "openai_api", label: "Connect it again" },
+    };
 
     scene
       .expectMount(PastedFiles())
@@ -1339,7 +1362,14 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
       .loaded(
         "thread",
         failedWith(
-          { message, retryable: false, reason: "InvalidRequestError" },
+          {
+            message,
+            retryable: false,
+            reason: "InvalidRequestError",
+            said: "OpenAI couldn't answer this.",
+            next: "Send a message to try again.",
+            detail: true,
+          },
           "openai-responses",
           "openai",
         ),

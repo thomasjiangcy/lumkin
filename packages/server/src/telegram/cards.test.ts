@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { declinedResult, notSwitchedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 
+import { describe, plan, recorded } from "#model/failures.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
@@ -117,12 +118,17 @@ it("reads which button was pressed for which ask", () => {
   expect(pressed(undefined)).toBeNull();
 });
 
-const failed = (reason: string, resetAt: number | null = null) => ({
-  api: "openai-responses",
-  provider: "openai",
-  reason,
+const failed = (
+  reason: string,
+  resetAt: number | null = null,
+  connection = "openai_api",
+  words = describe("OpenAI"),
+) => ({
   message: "Incorrect API key provided.",
-  resetAt,
+  retryable: false,
+  reason,
+  ...(resetAt === null ? {} : { resetAt }),
+  ...recorded(connection, words(reason)),
 });
 const now = 1_800_000_000_000;
 
@@ -153,4 +159,19 @@ it("links Lumkin's page when the model needs connecting again", () => {
   expect(failureNotice(failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
     "⚠️ OpenAI didn't accept Lumkin's connection. Connect it again on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
   );
+});
+
+it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
+  const chatGpt = (reason: string) =>
+    failed(reason, null, "chatgpt_plan", describe("ChatGPT", plan("ChatGPT")));
+
+  expect(failureNotice(chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
+    "⚠️ Lumkin couldn't reply. You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",
+  );
+  expect(failureNotice(chatGpt("AuthenticationError"), 42, origin, now)).toEqual({
+    chat_id: 42,
+    text: "⚠️ Lumkin isn't signed in to your ChatGPT plan any more. Sign in again on Lumkin's page, then send a message to carry on.",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "Sign in again", url: origin }]] },
+  });
 });

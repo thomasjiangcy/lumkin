@@ -1,7 +1,7 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { turnFinished } from "@lumkin/api/events.ts";
+import { ModelFailure, turnFinished } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
 
 export type Audience = "private" | "shared";
@@ -203,15 +203,7 @@ const Texts = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) })),
 );
 
-const Failure = Schema.fromJsonString(
-  Schema.Struct({
-    api: Schema.String,
-    provider: Schema.String,
-    reason: Schema.NullOr(Schema.String),
-    message: Schema.String,
-    resetAt: Schema.NullOr(Schema.Number),
-  }),
-);
+const Failure = Schema.fromJsonString(ModelFailure);
 
 export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   externalThreadId: number,
@@ -238,13 +230,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           where external_thread_id = ${id}), 0)
       union all
       select events.id, 'failed', null,
-        (select case when json_extract(responded.data, '$.error') is null then null
-            else json_object(
-              'api', json_extract(responded.data, '$.api'),
-              'provider', json_extract(responded.data, '$.provider'),
-              'reason', json_extract(responded.data, '$.error.reason'),
-              'message', json_extract(responded.data, '$.error.message'),
-              'resetAt', json_extract(responded.data, '$.error.resetAt')) end
+        (select json_extract(responded.data, '$.error')
           from events responded
           where responded.thread_id = events.thread_id and responded.type = 'model-responded'
             and responded.id < events.id
