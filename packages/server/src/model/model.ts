@@ -1,5 +1,3 @@
-import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
-import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import {
   Cause,
   Context,
@@ -19,6 +17,7 @@ import * as Headers from "effect/http/Headers";
 
 import type { ReasoningEffort } from "@lumkin/api";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import type { Reasoning } from "#model/openai.ts";
 
 export type Effort = typeof ReasoningEffort.Type;
 
@@ -49,7 +48,7 @@ export const openAi = (options: {
   readonly apiKey?: Redacted.Redacted | undefined;
   readonly apiUrl?: string;
   readonly transformClient?: (client: HttpClient.HttpClient) => HttpClient.HttpClient;
-  readonly reasoning?: (typeof OpenAiLanguageModel.Config.Service)["reasoning"];
+  readonly reasoning?: Reasoning;
 }) =>
   Layer.merge(
     Layer.succeed(Model, {
@@ -58,20 +57,12 @@ export const openAi = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
-    OpenAiLanguageModel.layer({
-      model: options.model,
-      config: { store: false, reasoning: options.reasoning },
-    }),
-  ).pipe(
-    Layer.provide(
-      OpenAiClient.layer({
-        apiKey: options.apiKey,
-        apiUrl: options.apiUrl,
-        transformClient: options.transformClient,
-      }),
+    Layer.unwrap(
+      Effect.promise(() => import("#model/openai.ts")).pipe(
+        Effect.map(({ layer }) => layer(options)),
+      ),
     ),
-    Layer.provide(FetchHttpClient.layer),
-  );
+  ).pipe(Layer.provide(FetchHttpClient.layer));
 
 export const anthropic = (options: {
   readonly model: string;
@@ -87,17 +78,12 @@ export const anthropic = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
     }),
-    AnthropicLanguageModel.layer({
-      model: options.model,
-      config: {
-        cache_control: { type: "ephemeral" },
-        ...(options.effort === undefined ? {} : { output_config: { effort: options.effort } }),
-      },
-    }),
-  ).pipe(
-    Layer.provide(AnthropicClient.layer({ apiKey: options.apiKey, apiUrl: options.apiUrl })),
-    Layer.provide(FetchHttpClient.layer),
-  );
+    Layer.unwrap(
+      Effect.promise(() => import("#model/anthropic.ts")).pipe(
+        Effect.map(({ layer }) => layer(options)),
+      ),
+    ),
+  ).pipe(Layer.provide(FetchHttpClient.layer));
 
 export const chatGpt = (options: {
   readonly model: string;
