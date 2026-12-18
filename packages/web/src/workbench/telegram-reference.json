@@ -1,0 +1,1970 @@
+[
+  {
+    "id": "text",
+    "telegram": [
+      {
+        "update_id": 9001,
+        "message": {
+          "message_id": 1,
+          "date": 1797500001,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "text": "what's on tomorrow?"
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 401,
+        "content": [
+          {
+            "type": "text",
+            "text": "what's on tomorrow?"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"401\">\nwhat's on tomorrow?\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"401\">\nwhat's on tomorrow?\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "photo-caption",
+    "telegram": [
+      {
+        "update_id": 9002,
+        "message": {
+          "message_id": 2,
+          "date": 1797500002,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "caption": "Look at this",
+          "photo": [
+            {
+              "file_id": "photo-1-small",
+              "file_unique_id": "photo-1-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-1-medium",
+              "file_unique_id": "photo-1-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-1",
+              "file_unique_id": "photo-1-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 184233
+            }
+          ]
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 402,
+        "content": [
+          {
+            "type": "text",
+            "text": "Look at this"
+          },
+          {
+            "type": "file",
+            "hash": "869468e47109d4a27902077802d35f66885b26a2339a3950cf2e92de31d82de3",
+            "mediaType": "image/jpeg",
+            "size": 19,
+            "name": "photo.jpg"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"402\">\nLook at this"
+        },
+        {
+          "type": "text",
+          "text": "The file \"photo.jpg\" (image/jpeg, 19 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"402\">\nLook at this"
+        },
+        {
+          "type": "text",
+          "text": "The file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/869468e4/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "photo",
+    "telegram": [
+      {
+        "update_id": 9003,
+        "message": {
+          "message_id": 3,
+          "date": 1797500003,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "photo": [
+            {
+              "file_id": "photo-2-small",
+              "file_unique_id": "photo-2-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-2-medium",
+              "file_unique_id": "photo-2-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-2",
+              "file_unique_id": "photo-2-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 201544
+            }
+          ]
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 403,
+        "content": [
+          {
+            "type": "file",
+            "hash": "b5ceaa1585a1919d344d2d6100e80f91beebcd1bfc18ca50a8387454f60c4bd6",
+            "mediaType": "image/jpeg",
+            "size": 21,
+            "name": "photo.jpg"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"403\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"403\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes), at attachments/b5ceaa15/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "pdf",
+    "telegram": [
+      {
+        "update_id": 9004,
+        "message": {
+          "message_id": 4,
+          "date": 1797500004,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "caption": "Can you check clause 7?",
+          "document": {
+            "file_id": "lease",
+            "file_unique_id": "lease-u",
+            "file_name": "lease.pdf",
+            "mime_type": "application/pdf",
+            "file_size": 28
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 404,
+        "content": [
+          {
+            "type": "text",
+            "text": "Can you check clause 7?"
+          },
+          {
+            "type": "file",
+            "hash": "a22263e417ce7bf7431a5287336effd81d73aee01e42028e9cec5c5d9606fb17",
+            "mediaType": "application/pdf",
+            "size": 28,
+            "name": "lease.pdf"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"404\">\nCan you check clause 7?"
+        },
+        {
+          "type": "text",
+          "text": "The file \"lease.pdf\" (application/pdf, 28 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "application/pdf",
+          "name": "lease.pdf",
+          "bytes": 28
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"404\">\nCan you check clause 7?"
+        },
+        {
+          "type": "text",
+          "text": "The file \"lease.pdf\" (application/pdf, 28 bytes), at attachments/a22263e4/lease.pdf:"
+        },
+        {
+          "type": "file",
+          "mediaType": "application/pdf",
+          "name": "lease.pdf",
+          "bytes": 28
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "text-file",
+    "telegram": [
+      {
+        "update_id": 9005,
+        "message": {
+          "message_id": 5,
+          "date": 1797500005,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "caption": "Packing list",
+          "document": {
+            "file_id": "notes",
+            "file_unique_id": "notes-u",
+            "file_name": "notes.txt",
+            "mime_type": "text/plain",
+            "file_size": 23
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 405,
+        "content": [
+          {
+            "type": "text",
+            "text": "Packing list"
+          },
+          {
+            "type": "file",
+            "hash": "a688a5af7f75756186d2aa2c54a190c7571d8eaa1108c8b88f8967cb49672124",
+            "mediaType": "text/plain",
+            "size": 23,
+            "name": "notes.txt"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"405\">\nPacking list"
+        },
+        {
+          "type": "text",
+          "text": "The file \"notes.txt\" (text/plain, 23 bytes):\nPack the tent.\nBuy gas.\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"405\">\nPacking list"
+        },
+        {
+          "type": "text",
+          "text": "The file \"notes.txt\" (text/plain, 23 bytes), at attachments/a688a5af/notes.txt:\nPack the tent.\nBuy gas.\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "long-text-file",
+    "telegram": [
+      {
+        "update_id": 9006,
+        "message": {
+          "message_id": 6,
+          "date": 1797500006,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "transactions",
+            "file_unique_id": "transactions-u",
+            "file_name": "transactions.csv",
+            "mime_type": "text/csv",
+            "file_size": 37380
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 406,
+        "content": [
+          {
+            "type": "file",
+            "hash": "a1a213b5e528870877f3d6aaa572b30f0e3a5f915ffc9b0da79a0dd92c77c36d",
+            "mediaType": "text/csv",
+            "size": 37380,
+            "name": "transactions.csv"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"406\">\nThe file \"transactions.csv\" (text/csv, 37380 bytes):\ndate,amount,payee\n2026-11-01,-3.50,Grocer\n2026-11-02,-4.50,Grocer\n2026-11-03,-5.50,Grocer\n2026-11-04,-6.50,Grocer\n2026-11-05,-7.50,Grocer\n2026-11-06,-8.50,Grocer\n2026-11-07,-9.50,Grocer\n2026-11-08,-10.50,Grocer\n2026-11-09,-11.50,Grocer\n2026-11-10,-12.50,Grocer\n2026-11-11,-13.50,Grocer\n2026-11-12,-14.50,Grocer\n2026-11-13,-15.50,Grocer\n2026-11-14,-16.50,Grocer\n2026-11-15,-17.50,Grocer\n2026-11-16,-18.50,Grocer\n2026-11-17,-19.50,Grocer\n2026-11-18,-20.50,Grocer\n2026-11-19,-21.50,Grocer\n2026-11-20,-22.50,Grocer\n2026-11-21,-23.50,Grocer\n2026-11-22,-24.50,Grocer\n2026-11-23,-25.50,Grocer\n2026-11-24,-26.50,Grocer\n2026-11-25,-27.50,Grocer\n2026-11-26,-28.50,Grocer\n2026-11-27,-29.50,Grocer\n2026-11-28,-30.50,Grocer\n2026-11-01,-31.50,Grocer\n2026-11-02,-32.50,Grocer\n2026-11-03,-33.50,Grocer\n2026-11-04,-34.50,Grocer\n2026-11-05,-35.50,Grocer\n2026-11-06,-36.50,Grocer\n2026-11-07,-37.50,Grocer\n2026-11-08,-38.50,Grocer\n2026-11-09,-39.50,Grocer\n2026-11-10,-40.50,Grocer\n2026-11-11,-41.50,Grocer\n2026-11-12,-42.50,Grocer\n2026-11-13,-43.50,Grocer\n2026-11-14,-44.50,Grocer\n2026-11-15,-45.50,Grocer\n2026-11-16,-46.50,Grocer\n2026-11-17,-47.50,Grocer\n2026-11-18,-48.50,Grocer\n2026-11-19,-49.50,Grocer\n2026-11-20,-50.50,Grocer\n2026-11-21,-51.50,Grocer\n2026-11-22,-52.50,Grocer\n2026-11-23,-53.50,Grocer\n2026-11-24,-54.50,Grocer\n2026-11-25,-55.50,Grocer\n2026-11-26,-56.50,Grocer\n2026-11-27,-57.50,Grocer\n2026-11-28,-58.50,Grocer\n2026-11-01,-59.50,Grocer\n2026-11-02,-60.50,Grocer\n2026-11-03,-61.50,Grocer\n2026-11-04,-62.50,Grocer\n2026-11-05,-63.50,Grocer\n2026-11-06,-64.50,Grocer\n2026-11-07,-65.50,Grocer\n2026-11-08,-66.50,Grocer\n2026-11-09,-67.50,Grocer\n2026-11-10,-68.50,Grocer\n2026-11-11,-69.50,Grocer\n2026-11-12,-70.50,Grocer\n2026-11-13,-71.50,Grocer\n2026-11-14,-72.50,Grocer\n2026-11-15,-73.50,Grocer\n2026-11-16,-74.50,Grocer\n2026-11-17,-75.50,Grocer\n2026-11-18,-76.50,Grocer\n2026-11-19,-77.50,Grocer\n2026-11-20,-78.50,Grocer\n2026-11-21,-79.50,Grocer\n2026-11-22,-80.50,Grocer\n2026-11-23,-81.50,Grocer\n2026-11-24,-82.50,Grocer\n2026-11-25,-83.50,Grocer\n2026-11-26,-84.50,Grocer\n2026-11-27,-85.50,Grocer\n2026-11-28,-86.50,Grocer\n2026-11-01,-87.50,Grocer\n2026-11-02,-88.50,Grocer\n2026-11-03,-89.50,Grocer\n2026-11-04,-90.50,Grocer\n2026-11-05,-91.50,Grocer\n2026-11-06,-92.50,Grocer\n2026-11-07,-93.50,Grocer\n2026-11-08,-94.50,Grocer\n2026-11-09,-95.50,Grocer\n2026-11-10,-96.50,Grocer\n2026-11-11,-97.50,Grocer\n2026-11-12,-98.50,Grocer\n2026-11-13,-99.50,Grocer\n2026-11-14,-3.50,Grocer\n2026-11-15,-4.50,Grocer\n2026-11-16,-5.50,Grocer\n2026-11-17,-6.50,Grocer\n2026-11-18,-7.50,Grocer\n2026-11-19,-8.50,Grocer\n2026-11-20,-9.50,Grocer\n2026-11-21,-10.50,Grocer\n2026-11-22,-11.50,Grocer\n2026-11-23,-12.50,Grocer\n2026-11-24,-13.50,Grocer\n2026-11-25,-14.50,Grocer\n2026-11-26,-15.50,Grocer\n2026-11-27,-16.50,Grocer\n2026-11-28,-17.50,Grocer\n2026-11-01,-18.50,Grocer\n2026-11-02,-19.50,Grocer\n2026-11-03,-20.50,Grocer\n2026-11-04,-21.50,Grocer\n2026-11-05,-22.50,Grocer\n2026-11-06,-23.50,Grocer\n2026-11-07,-24.50,Grocer\n2026-11-08,-25.50,Grocer\n2026-11-09,-26.50,Grocer\n2026-11-10,-27.50,Grocer\n2026-11-11,-28.50,Grocer\n2026-11-12,-29.50,Grocer\n2026-11-13,-30.50,Grocer\n2026-11-14,-31.50,Grocer\n2026-11-15,-32.50,Grocer\n2026-11-16,-33.50,Grocer\n2026-11-17,-34.50,Grocer\n2026-11-18,-35.50,Grocer\n2026-11-19,-36.50,Grocer\n2026-11-20,-37.50,Grocer\n2026-11-21,-38.50,Grocer\n2026-11-22,-39.50,Grocer\n2026-11-23,-40.50,Grocer\n2026-11-24,-41.50,Grocer\n2026-11-25,-42.50,Grocer\n2026-11-26,-43.50,Grocer\n2026-11-27,-44.50,Grocer\n2026-11-28,-45.50,Grocer\n2026-11-01,-46.50,Grocer\n2026-11-02,-47.50,Grocer\n2026-11-03,-48.50,Grocer\n2026-11-04,-49.50,Grocer\n2026-11-05,-50.50,Grocer\n2026-11-06,-51.50,Grocer\n2026-11-07,-52.50,Grocer\n2026-11-08,-53.50,Grocer\n2026-11-09,-54.50,Grocer\n2026-11-10,-55.50,Grocer\n2026-11-11,-56.50,Grocer\n2026-11-12,-57.50,Grocer\n2026-11-13,-58.50,Grocer\n2026-11-14,-59.50,Grocer\n2026-11-15,-60.50,Grocer\n2026-11-16,-61.50,Grocer\n2026-11-17,-62.50,Grocer\n2026-11-18,-63.50,Grocer\n2026-11-19,-64.50,Grocer\n2026-11-20,-65.50,Grocer\n2026-11-21,-66.50,Grocer\n2026-11-22,-67.50,Grocer\n2026-11-23,-68.50,Grocer\n2026-11-24,-69.50,Grocer\n2026-11-25,-70.50,Grocer\n2026-11-26,-71.50,Grocer\n2026-11-27,-72.50,Grocer\n2026-11-28,-73.50,Grocer\n2026-11-01,-74.50,Grocer\n2026-11-02,-75.50,Grocer\n2026-11-03,-76.50,Grocer\n2026-11-04,-77.50,Grocer\n2026-11-05,-78.50,Grocer\n2026-11-06,-79.50,Grocer\n2026-11-07,-80.50,Grocer\n2026-11-08,-81.50,Grocer\n2026-11-09,-82.50,Grocer\n2026-11-10,-83.50,Grocer\n2026-11-11,-84.50,Grocer\n2026-11-12,-85.50,Grocer\n2026-11-13,-86.50,Grocer\n2026-11-14,-87.50,Grocer\n2026-11-15,-88.50,Grocer\n2026-11-16,-89.50,Grocer\n2026-11-17,-90.50,Grocer\n2026-11-18,-91.50,Grocer\n2026-11-19,-92.50,Grocer\n2026-11-20,-93.50,Grocer\n2026-11-21,-94.50,Grocer\n2026-11-22,-95.50,Grocer\n2026-11-23,-96.50,Grocer\n2026-11-24,-97.50,Grocer\n2026-11-25,-98.50,Grocer\n2026-11-26,-99.50,Grocer\n2026-11-27,-3.50,Grocer\n2026-11-28,-4.50,Grocer\n2026-11-01,-5.50,Grocer\n2026-11-02,-6.50,Grocer\n2026-11-03,-7.50,Grocer\n2026-11-04,-8.50,Grocer\n2026-11-05,-9.50,Grocer\n2026-11-06,-10.50,Grocer\n2026-11-07,-11.50,Grocer\n2026-11-08,-12.50,Grocer\n2026-11-09,-13.50,Grocer\n2026-11-10,-14.50,Grocer\n2026-11-11,-15.50,Grocer\n2026-11-12,-16.50,Grocer\n2026-11-13,-17.50,Grocer\n2026-11-14,-18.50,Grocer\n2026-11-15,-19.50,Grocer\n2026-11-16,-20.50,Grocer\n2026-11-17,-21.50,Grocer\n2026-11-18,-22.50,Grocer\n2026-11-19,-23.50,Grocer\n2026-11-20,-24.50,Grocer\n2026-11-21,-25.50,Grocer\n2026-11-22,-26.50,Grocer\n2026-11-23,-27.50,Grocer\n2026-11-24,-28.50,Grocer\n2026-11-25,-29.50,Grocer\n2026-11-26,-30.50,Grocer\n2026-11-27,-31.50,Grocer\n2026-11-28,-32.50,Grocer\n2026-11-01,-33.50,Grocer\n2026-11-02,-34.50,Grocer\n2026-11-03,-35.50,Grocer\n2026-11-04,-36.50,Grocer\n2026-11-05,-37.50,Grocer\n2026-11-06,-38.50,Grocer\n2026-11-07,-39.50,Grocer\n2026-11-08,-40.50,Grocer\n2026-11-09,-41.50,Grocer\n2026-11-10,-42.50,Grocer\n2026-11-11,-43.50,Grocer\n2026-11-12,-44.50,Grocer\n2026-11-13,-45.50,Grocer\n2026-11-14,-46.50,Grocer\n2026-11-15,-47.50,Grocer\n2026-11-16,-48.50,Grocer\n2026-11-17,-49.50,Grocer\n2026-11-18,-50.50,Grocer\n2026-11-19,-51.50,Grocer\n2026-11-20,-52.50,Grocer\n2026-11-21,-53.50,Grocer\n2026-11-22,-54.50,Grocer\n2026-11-23,-55.50,Grocer\n2026-11-24,-56.50,Grocer\n2026-11-25,-57.50,Grocer\n2026-11-26,-58.50,Grocer\n2026-11-27,-59.50,Grocer\n2026-11-28,-60.50,Grocer\n2026-11-01,-61.50,Grocer\n2026-11-02,-62.50,Grocer\n2026-11-03,-63.50,Grocer\n2026-11-04,-64.50,Grocer\n2026-11-05,-65.50,Grocer\n2026-11-06,-66.50,Grocer\n2026-11-07,-67.50,Grocer\n2026-11-08,-68.50,Grocer\n2026-11-09,-69.50,Grocer\n2026-11-10,-70.50,Grocer\n2026-11-11,-71.50,Grocer\n2026-11-12,-72.50,Grocer\n2026-11-13,-73.50,Grocer\n2026-11-14,-74.50,Grocer\n2026-11-15,-75.50,Grocer\n2026-11-16,-76.50,Grocer\n2026-11-17,-77.50,Grocer\n2026-11-18,-78.50,Grocer\n2026-11-19,-79.50,Grocer\n2026-11-20,-80.50,Grocer\n2026-11-21,-81.50,Grocer\n2026-11-22,-82.50,Grocer\n2026-11-23,-83.50,Grocer\n2026-11-24,-84.50,Grocer\n2026-11-25,-85.50,Grocer\n2026-11-26,-86.50,Grocer\n2026-11-27,-87.50,Grocer\n2026-11-28,-88.50,Grocer\n2026-11-01,-89.50,Grocer\n2026-11-02,-90.50,Grocer\n2026-11-03,-91.50,Grocer\n2026-11-04,-92.50,Grocer\n2026-11-05,-93.50,Grocer\n2026-11-06,-94.50,Grocer\n2026-11-07,-95.50,Grocer\n2026-11-08,-96.50,Grocer\n2026-11-09,-97.50,Grocer\n2026-11-10,-98.50,Grocer\n2026-11-11,-99.50,Grocer\n2026-11-12,-3.50,Grocer\n2026-11-13,-4.50,Grocer\n2026-11-14,-5.50,Grocer\n2026-11-15,-6.50,Grocer\n2026-11-16,-7.50,Grocer\n2026-11-17,-8.50,Grocer\n2026-11-18,-9.50,Grocer\n2026-11-19,-10.50,Grocer\n2026-11-20,-11.50,Grocer\n2026-11-21,-12.50,Grocer\n2026-11-22,-13.50,Grocer\n2026-11-23,-14.50,Grocer\n2026-11-24,-15.50,Grocer\n2026-11-25,-16.50,Grocer\n2026-11-26,-17.50,Grocer\n2026-11-27,-18.50,Grocer\n2026-11-28,-19.50,Grocer\n2026-11-01,-20.50,Grocer\n2026-11-02,-21.50,Grocer\n2026-11-03,-22.50,Grocer\n2026-11-04,-23.50,Grocer\n2026-11-05,-24.50,Grocer\n2026-11-06,-25.50,Grocer\n2026-11-07,-26.50,Grocer\n2026-11-08,-27.50,Grocer\n2026-11-09,-28.50,Grocer\n2026-11-10,-29.50,Grocer\n2026-11-11,-30.50,Grocer\n2026-11-12,-31.50,Grocer\n2026-11-13,-32.50,Grocer\n2026-11-14,-33.50,Grocer\n2026-11-15,-34.50,Grocer\n2026-11-16,-35.50,Grocer\n2026-11-17,-36.50,Grocer\n2026-11-18,-37.50,Grocer\n2026-11-19,-38.50,Grocer\n2026-11-20,-39.50,Grocer\n2026-11-21,-40.50,Grocer\n2026-11-22,-41.50,Grocer\n2026-11-23,-42.50,Grocer\n2026-11-24,-43.50,Grocer\n2026-11-25,-44.50,Grocer\n2026-11-26,-45.50,Grocer\n2026-11-27,-46.50,Grocer\n2026-11-28,-47.50,Grocer\n2026-11-01,-48.50,Grocer\n2026-11-02,-49.50,Grocer\n2026-11-03,-50.50,Grocer\n2026-11-04,-51.50,Grocer\n2026-11-05,-52.50,Grocer\n2026-11-06,-53.50,Grocer\n2026-11-07,-54.50,Grocer\n2026-11-08,-55.50,Grocer\n2026-11-09,-56.50,Grocer\n2026-11-10,-57.50,Grocer\n2026-11-11,-58.50,Grocer\n2026-11-12,-59.50,Grocer\n2026-11-13,-60.50,Grocer\n2026-11-14,-61.50,Grocer\n2026-11-15,-62.50,Grocer\n2026-11-16,-63.50,Grocer\n2026-11-17,-64.50,Grocer\n2026-11-18,-65.50,Grocer\n2026-11-19,-66.50,Grocer\n2026-11-20,-67.50,Grocer\n2026-11-21,-68.50,Grocer\n2026-11-22,-69.50,Grocer\n2026-11-23,-70.50,Grocer\n2026-11-24,-71.50,Grocer\n2026-11-25,-72.50,Grocer\n2026-11-26,-73.50,Grocer\n2026-11-27,-74.50,Grocer\n2026-11-28,-75.50,Grocer\n2026-11-01,-76.50,Grocer\n2026-11-02,-77.50,Grocer\n2026-11-03,-78.50,Grocer\n2026-11-04,-79.50,Grocer\n2026-11-05,-80.50,Grocer\n2026-11-06,-81.50,Grocer\n2026-11-07,-82.50,Grocer\n2026-11-08,-83.50,Grocer\n2026-11-09,-84.50,Grocer\n2026-11-10,-85.50,Grocer\n2026-11-11,-86.50,Grocer\n2026-11-12,-87.50,Grocer\n2026-11-13,-88.50,Grocer\n2026-11-14,-89.50,Grocer\n2026-11-15,-90.50,Grocer\n2026-11-16,-91.50,Grocer\n2026-11-17,-92.50,Grocer\n2026-11-18,-93.50,Grocer\n2026-11-19,-94.50,Grocer\n2026-11-20,-95.50,Grocer\n2026-11-21,-96.50,Grocer\n2026-11-22,-97.50,Grocer\n2026-11-23,-98.50,Grocer\n2026-11-24,-99.50,Grocer\n2026-11-25,-3.50,Grocer\n2026-11-26,-4.50,Grocer\n2026-11-27,-5.50,Grocer\n2026-11-28,-6.50,Grocer\n2026-11-01,-7.50,Grocer\n2026-11-02,-8.50,Grocer\n2026-11-03,-9.50,Grocer\n2026-11-04,-10.50,Grocer\n2026-11-05,-11.50,Grocer\n2026-11-06,-12.50,Grocer\n2026-11-07,-13.50,Grocer\n2026-11-08,-14.50,Grocer\n2026-11-09,-15.50,Grocer\n2026-11-10,-16.50,Grocer\n2026-11-11,-17.50,Grocer\n2026-11-12,-18.50,Grocer\n2026-11-13,-19.50,Grocer\n2026-11-14,-20.50,Grocer\n2026-11-15,-21.50,Grocer\n2026-11-16,-22.50,Grocer\n2026-11-17,-23.50,Grocer\n2026-11-18,-24.50,Grocer\n2026-11-19,-25.50,Grocer\n2026-11-20,-26.50,Grocer\n2026-11-21,-27.50,Grocer\n2026-11-22,-28.50,Grocer\n2026-11-23,-29.50,Grocer\n2026-11-24,-30.50,Grocer\n2026-11-25,-31.50,Grocer\n2026-11-26,-32.50,Grocer\n2026-11-27,-33.50,Grocer\n2026-11-28,-34.50,Grocer\n2026-11-01,-35.50,Grocer\n2026-11-02,-36.50,Grocer\n2026-11-03,-37.50,Grocer\n2026-11-04,-38.50,Grocer\n2026-11-05,-39.50,Grocer\n2026-11-06,-40.50,Grocer\n2026-11-07,-41.50,Grocer\n2026-11-08,-42.50,Grocer\n2026-11-09,-43.50,Grocer\n2026-11-10,-44.50,Grocer\n2026-11-11,-45.50,Grocer\n2026-11-12,-46.50,Grocer\n2026-11-13,-47.50,Grocer\n2026-11-14,-48.50,Grocer\n2026-11-15,-49.50,Grocer\n2026-11-16,-50.50,Grocer\n2026-11-17,-51.50,Grocer\n2026-11-18,-52.50,Grocer\n2026-11-19,-53.50,Grocer\n2026-11-20,-54.50,Grocer\n2026-11-21,-55.50,Grocer\n2026-11-22,-56.50,Grocer\n2026-11-23,-57.50,Grocer\n2026-11-24,-58.50,Grocer\n2026-11-25,-59.50,Grocer\n2026-11-26,-60.50,Grocer\n2026-11-27,-61.50,Grocer\n2026-11-28,-62.50,Grocer\n2026-11-01,-63.50,Grocer\n2026-11-02,-64.50,Grocer\n2026-11-03,-65.50,Grocer\n2026-11-04,-66.50,Grocer\n2026-11-05,-67.50,Grocer\n2026-11-06,-68.50,Grocer\n2026-11-07,-69.50,Grocer\n2026-11-08,-70.50,Grocer\n2026-11-09,-71.50,Grocer\n2026-11-10,-72.50,Grocer\n2026-11-11,-73.50,Grocer\n2026-11-12,-74.50,Grocer\n2026-11-13,-75.50,Grocer\n2026-11-14,-76.50,Grocer\n2026-11-15,-77.50,Grocer\n2026-11-16,-78.50,Grocer\n2026-11-17,-79.50,Grocer\n2026-11-18,-80.50,Grocer\n2026-11-19,-81.50,Grocer\n2026-11-20,-82.50,Grocer\n2026-11-21,-83.50,Grocer\n2026-11-22,-84.50,Grocer\n2026-11-23,-85.50,Grocer\n2026-11-24,-86.50,Grocer\n2026-11-25,-87.50,Grocer\n2026-11-26,-88.50,Grocer\n2026-11-27,-89.50,Grocer\n2026-11-28,-90.50,Grocer\n2026-11-01,-91.50,Grocer\n2026-11-02,-92.50,Grocer\n2026-11-03,-93.50,Grocer\n2026-11-04,-94.50,Grocer\n2026-11-05,-95.50,Grocer\n2026-11-06,-96.50,Grocer\n2026-11-07,-97.50,Grocer\n2026-11-08,-98.50,Grocer\n2026-11-09,-99.50,Grocer\n2026-11-10,-3.50,Grocer\n2026-11-11,-4.50,Grocer\n2026-11-12,-5.50,Grocer\n2026-11-13,-6.50,Grocer\n2026-11-14,-7.50,Grocer\n2026-11-15,-8.50,Grocer\n2026-11-16,-9.50,Grocer\n2026-11-17,-10.50,Grocer\n2026-11-18,-11.50,Grocer\n2026-11-19,-12.50,Grocer\n2026-11-20,-13.50,Grocer\n2026-11-21,-14.50,Grocer\n2026-11-22,-15.50,Grocer\n2026-11-23,-16.50,Grocer\n2026-11-24,-17.50,Grocer\n2026-11-25,-18.50,Grocer\n2026-11-26,-19.50,Grocer\n2026-11-27,-20.50,Grocer\n2026-11-28,-21.50,Grocer\n2026-11-01,-22.50,Grocer\n2026-11-02,-23.50,Grocer\n2026-11-03,-24.50,Grocer\n2026-11-04,-25.50,Grocer\n2026-11-05,-26.50,Grocer\n2026-11-06,-27.50,Grocer\n2026-11-07,-28.50,Grocer\n2026-11-08,-29.50,Grocer\n2026-11-09,-30.50,Grocer\n2026-11-10,-31.50,Grocer\n2026-11-11,-32.50,Grocer\n2026-11-12,-33.50,Grocer\n2026-11-13,-34.50,Grocer\n2026-11-14,-35.50,Grocer\n2026-11-15,-36.50,Grocer\n2026-11-16,-37.50,Grocer\n2026-11-17,-38.50,Grocer\n2026-11-18,-39.50,Grocer\n2026-11-19,-40.50,Grocer\n2026-11-20,-41.50,Grocer\n2026-11-21,-42.50,Grocer\n2026-11-22,-43.50,Grocer\n2026-11-23,-44.50,Grocer\n2026-11-24,-45.50,Grocer\n2026-11-25,-46.50,Grocer\n2026-11-26,-47.50,Grocer\n2026-11-27,-48.50,Grocer\n2026-11-28,-49.50,Grocer\n2026-11-01,-50.50,Grocer\n2026-11-02,-51.50,Grocer\n2026-11-03,-52.50,Grocer\n2026-11-04,-53.50,Grocer\n2026-11-05,-54.50,Grocer\n2026-11-06,-55.50,Grocer\n2026-11-07,-56.50,Grocer\n2026-11-08,-57.50,Grocer\n2026-11-09,-58.50,Grocer\n2026-11-10,-59.50,Grocer\n2026-11-11,-60.50,Grocer\n2026-11-12,-61.50,Grocer\n2026-11-13,-62.50,Grocer\n2026-11-14,-63.50,Grocer\n2026-11-15,-64.50,Grocer\n2026-11-16,-65.50,Grocer\n2026-11-17,-66.50,Grocer\n2026-11-18,-67.50,Grocer\n2026-11-19,-68.50,Grocer\n2026-11-20,-69.50,Grocer\n2026-11-21,-70.50,Grocer\n2026-11-22,-71.50,Grocer\n2026-11-23,-72.50,Grocer\n2026-11-24,-73.50,Grocer\n2026-11-25,-74.50,Grocer\n2026-11-26,-75.50,Grocer\n2026-11-27,-76.50,Grocer\n2026-11-28,-77.50,Grocer\n2026-11-01,-78.50,Grocer\n2026-11-02,-79.50,Grocer\n2026-11-03,-80.50,Grocer\n2026-11-04,-81.50,Grocer\n2026-11-05,-82.50,Grocer\n2026-11-06,-83.50,Grocer\n2026-11-07,-84.50,Grocer\n2026-11-08,-85.50,Grocer\n2026-11-09,-86.50,Grocer\n2026-11-10,-87.50,Grocer\n2026-11-11,-88.50,Grocer\n2026-11-12,-89.50,Grocer\n2026-11-13,-90.50,Grocer\n2026-11-14,-91.50,Grocer\n2026-11-15,-92.50,Grocer\n2026-11-16,-93.50,Grocer\n2026-11-17,-94.50,Grocer\n2026-11-18,-95.50,Grocer\n2026-11-19,-96.50,Grocer\n2026-11-20,-97.50,Grocer\n2026-11-21,-98.50,Grocer\n2026-11-22,-99.50,Grocer\n2026-11-23,-3.50,Grocer\n2026-11-24,-4.50,Grocer\n2026-11-25,-5.50,Grocer\n2026-11-26,-6.50,Grocer\n2026-11-27,-7.50,Grocer\n2026-11-28,-8.50,Grocer\n2026-11-01,-9.50,Grocer\n2026-11-02,-10.50,Grocer\n2026-11-03,-11.50,Grocer\n2026-11-04,-12.50,Grocer\n2026-11-05,-13.50,Grocer\n2026-11-06,-14.50,Grocer\n2026-11-07,-15.50,Grocer\n2026-11-08,-16.50,Grocer\n2026-11-09,-17.50,Grocer\n2026-11-10,-18.50,Grocer\n2026-11-11,-19.50,Grocer\n2026-11-12,-20.50,Grocer\n2026-11-13,-21.50,Grocer\n2026-11-14,-22.50,Grocer\n2026-11-15,-23.50,Grocer\n2026-11-16,-24.50,Grocer\n2026-11-17,-25.50,Grocer\n2026-11-18,-26.50,Grocer\n2026-11-19,-27.50,Grocer\n2026-11-20,-28.50,Grocer\n2026-11-21,-29.50,Grocer\n2026-11-22,-30.50,Grocer\n2026-11-23,-31.50,Grocer\n2026-11-24,-32.50,Grocer\n2026-11-25,-33.50,Grocer\n2026-11-26,-34.50,Grocer\n2026-11-27,-35.50,Grocer\n2026-11-28,-36.50,Grocer\n2026-11-01,-37.50,Grocer\n2026-11-02,-38.50,Grocer\n2026-11-03,-39.50,Grocer\n2026-11-04,-40.50,Grocer\n2026-11-05,-41.50,Grocer\n2026-11-06,-42.50,Grocer\n2026-11-07,-43.50,Grocer\n2026-11-08,-44.50,Grocer\n2026-11-09,-45.50,Grocer\n2026-11-10,-46.50,Grocer\n2026-11-11,-47.50,Grocer\n2026-11-12,-48.50,Grocer\n2026-11-13,-49.50,Grocer\n2026-11-14,-50.50,Grocer\n2026-11-15,-51.50,Grocer\n2026-11-16,-52.50,Grocer\n2026-11-17,-53.50,Grocer\n2026-11-18,-54.50,Grocer\n2026-11-19,-55.50,Grocer\n2026-11-20,-56.50,Grocer\n2026-11-21,-57.50,Grocer\n2026-11-22,-58.50,Grocer\n2026-11-23,-59.50,Grocer\n2026-11-24,-60.50,Grocer\n2026-11-25,-61.50,Grocer\n2026-11-26,-62.50,Grocer\n2026-11-27,-63.50,Grocer\n2026-11-28,-64.50,Grocer\n2026-11-01,-65.50,Grocer\n2026-11-02,-66.50,Grocer\n2026-11-03,-67.50,Grocer\n2026-11-04,-68.50,Grocer\n2026-11-05,-69.50,Grocer\n2026-11-06,-70.50,Grocer\n2026-11-07,-71.50,Grocer\n2026-11-08,-72.50,Grocer\n2026-11-09,-73.50,Grocer\n2026-11-10,-74.50,Grocer\n2026-11-11,-75.50,Grocer\n2026-11-12,-76.50,Grocer\n2026-11-13,-77.50,Grocer\n2026-11-14,-78.50,Grocer\n2026-11-15,-79.50,Grocer\n2026-11-16,-80.50,Grocer\n2026-11-17,-81.50,Grocer\n2026-11-18,-82.50,Grocer\n2026-11-19,-83.50,Grocer\n2026-11-20,-84.50,Grocer\n2026-11-21,-85.50,Grocer\n2026-11-22,-86.50,Grocer\n2026-11-23,-87.50,Grocer\n2026-11-24,-88.50,Grocer\n2026-11-25,-89.50,Grocer\n2026-11-26,-90.50,Grocer\n2026-11-27,-91.50,Grocer\n2026-11-28,-92.50,Grocer\n2026-11-01,-93.50,Grocer\n2026-11-02,-94.50,Grocer\n2026-11-03,-95.50,Grocer\n2026-11-04,-96.50,Grocer\n2026-11-05,-97.50,Grocer\n2026-11-06,-98.50,Grocer\n2026-11-07,-99.50,Grocer\n2026-11-08,-3.50,Grocer\n2026-11-09,-4.50,Grocer\n2026-11-10,-5.50,Grocer\n2026-11-11,-6.50,Grocer\n2026-11-12,-7.50,Grocer\n2026-11-13,-8.50,Grocer\n2026-11-14,-9.50,Grocer\n2026-11-15,-10.50,Grocer\n2026-11-16,-11.50,Grocer\n2026-11-17,-12.50,Grocer\n2026-11-18,-13.50,Grocer\n2026-11-19,-14.50,Grocer\n2026-11-20,-15.50,Grocer\n2026-11-21,-16.50,Grocer\n2026-11-22,-17.50,Grocer\n2026-11-23,-18.50,Grocer\n2026-11-24,-19.50,Grocer\n2026-11-25,-20.50,Grocer\n2026-11-26,-21.50,Grocer\n2026-11-27,-22.50,Grocer\n2026-11-28,-23.50,Grocer\n2026-11-01,-24.50,Grocer\n2026-11-02,-25.50,Grocer\n2026-11-03,-26.50,Grocer\n2026-11-04,-27.50,Grocer\n2026-11-05,-28.50,Grocer\n2026-11-06,-29.50,Grocer\n2026-11-07,-30.50,Grocer\n2026-11-08,-31.50,Grocer\n2026-11-09,-32.50,Grocer\n2026-11-10,-33.50,Grocer\n2026-11-11,-34.50,Grocer\n2026-11-12,-35.50,Grocer\n2026-11-13,-36.50,Grocer\n2026-11-14,-37.50,Grocer\n2026-11-15,-38.50,Grocer\n2026-11-16,-39.50,Grocer\n2026-11-17,-40.50,Grocer\n2026-11-18,-41.50,Grocer\n2026-11-19,-42.50,Grocer\n2026-11-20,-43.50,Grocer\n2026-11-21,-44.50,Grocer\n2026-11-22,-45.50,Grocer\n2026-11-23,-46.50,Grocer\n2026-11-24,-47.50,Grocer\n2026-11-25,-48.50,Grocer\n2026-11-26,-49.50,Grocer\n2026-11-27,-50.50,Grocer\n2026-11-28,-51.50,Grocer\n2026-11-01,-52.50,Grocer\n2026-11-02,-53.50,Grocer\n2026-11-03,-54.50,Grocer\n2026-11-04,-55.50,Grocer\n2026-11-05,-56.50,Grocer\n2026-11-06,-57.50,Grocer\n2026-11-07,-58.50,Grocer\n2026-11-08,-59.50,Grocer\n2026-11-09,-60.50,Grocer\n2026-11-10,-61.50,Grocer\n2026-11-11,-62.50,Grocer\n2026-11-12,-63.50,Grocer\n2026-11-13,-64.50,Grocer\n2026-11-14,-65.50,Grocer\n2026-11-15,-66.50,Grocer\n2026-11-16,-67.50,Grocer\n2026-11-17,-68.50,Grocer\n2026-11-18,-69.50,Grocer\n2026-11-19,-70.50,Grocer\n2026-11-20,-71.50,Grocer\n2026-11-21,-72.50,Grocer\n2026-11-22,-73.50,Grocer\n2026-11-23,-74.50,Grocer\n2026-11-24,-75.50,Grocer\n2026-11-25,-76.50,Grocer\n2026-11-26,-77.50,Grocer\n2026-11-27,-78.50,Grocer\n2026-11-28,-79.50,Grocer\n2026-11-01,-80.50,Grocer\n2026-11-02,-81.50,Grocer\n2026-11-03,-82.50,Grocer\n2026-11-04,-83.50,Grocer\n2026-11-05,-84.50,Grocer\n2026-11-06,-85.50,Grocer\n2026-11-07,-86.50,Grocer\n2026-11-08,-87.50,Grocer\n2026-11-09,-88.50,Grocer\n2026-11-10,-89.50,Grocer\n2026-11-11,-90.50,Grocer\n2026-11-12,-91.50,Grocer\n2026-11-13,-92.50,Grocer\n2026-11-14,-93.50,Grocer\n2026-11-15,-94.50,Grocer\n2026-11-16,-95.50,Grocer\n2026-11-17,-96.50,Grocer\n2026-11-18,-97.50,Grocer\n2026-11-19,-98.50,Grocer\n2026-11-20,-99.50,Grocer\n2026-11-21,-3.50,Grocer\n2026-11-22,-4.50,Grocer\n2026-11-23,-5.50,Grocer\n2026-11-24,-6.50,Grocer\n2026-11-25,-7.50,Grocer\n2026-11-26,-8.50,Grocer\n2026-11-27,-9.50,Grocer\n2026-11-28,-10.50,Grocer\n2026-11-01,-11.50,Grocer\n2026-11-02,-12.50,Grocer\n2026-11-03,-13.50,Grocer\n2026-11-04,-14.50,Grocer\n2026-11-05,-15.50,Grocer\n2026-11-06,-16.50,Grocer\n2026-11-07,-17.50,Grocer\n2026-11-08,-18.50,Grocer\n2026-11-09,-19.50,Grocer\n2026-11-10,-20.50,Grocer\n2026-11-11,-21.50,Grocer\n2026-11-12,-22.50,Grocer\n2026-11-13,-23.50,Grocer\n2026-11-14,-24.50,Grocer\n2026-11-15,-25.50,Grocer\n2026-11-16,-26.50,Grocer\n2026-11-17,-27.50,Grocer\n2026-11-18,-28.50,Grocer\n2026-11-19,-29.50,Grocer\n2026-11-20,-30.50,Grocer\n2026-11-21,-31.50,Grocer\n2026-11-22,-32.50,Grocer\n2026-11-23,-33.50,Grocer\n2026-11-24,-34.50,Grocer\n2026-11-25,-35.50,Grocer\n2026-11-26,-36.50,Grocer\n2026-11-27,-37.50,Grocer\n2026-11-28,-38.50,Grocer\n2026-11-01,-39.50,Grocer\n2026-11-02,-40.50,Grocer\n2026-11-03,-41.50,Grocer\n2026-11-04,-42.50,Grocer\n2026-11-05,-43.50,Grocer\n2026-11-06,-44.50,Grocer\n2026-11-07,-45.50,Grocer\n2026-11-08,-46.50,Grocer\n2026-11-09,-47.50,Grocer\n2026-11-10,-48.50,Grocer\n2026-11-11,-49.50,Grocer\n2026-11-12,-50.50,Grocer\n2026-11-13,-51.50,Grocer\n2026-11-14,-52.50,Grocer\n2026-11-15,-53.50,Grocer\n2026-11-16,-54.50,Grocer\n2026-11-17,-55.50,Grocer\n2026-11-18,-56.50,Grocer\n2026-11-19,-57.50,Grocer\n2026-11-20,-58.50,Grocer\n2026-11-21,-59.50,Grocer\n2026-11-22,-60.50,Grocer\n2026-11-23,-61.50,Grocer\n2026-11-24,-62.50,Grocer\n2026-11-25,-63.50,Grocer\n2026-11-26,-64.50,Grocer\n2026-11-27,-65.50,Grocer\n2026-11-28,-66.50,Grocer\n2026-11-01,-67.50,Grocer\n2026-11-02,-68.50,Grocer\n2026-11-03,-69.50,Grocer\n2026-11-04,-70.50,Grocer\n2026-11-05,-71.50,Grocer\n2026-11-06,-72.50,Grocer\n2026-11-07,-73.50,Grocer\n2026-11-08,-74.50,Grocer\n2026-11-09,-75.50,Grocer\n2026-11-10,-76.50,Grocer\n2026-11-11,-77.50,Grocer\n2026-11-12,-78.50,Grocer\n2026-11-13,-79.50,Grocer\n2026-11-14,-80.50,Grocer\n2026-11-15,-81.50,Grocer\n2026-11-16,-82.50,Grocer\n2026-11-17,-83.50,Grocer\n2026-11-18,-84.50,Grocer\n2026-11-19,-85.50,Grocer\n2026-11-20,-86.50,Grocer\n2026-11-21,-87.50,Grocer\n2026-11-22,-88.50,Grocer\n2026-11-23,-89.50,Grocer\n2026-11-24,-90.50,Grocer\n2026-11-25,-91.50,Grocer\n2026-11-26,-92.50,Grocer\n2026-11-27,-93.50,Grocer\n2026-11-28,-94.50,Grocer\n2026-11-01,-95.50,Grocer\n2026-11-02,-96.50,Grocer\n2026-11-03,-97.50,Grocer\n2026-11-04,-98.50,Grocer\n2026-11-05,-99.50,Grocer\n2026-11-06,-3.50,Grocer\n2026-11-07,-4.50,Grocer\n2026-11-08,-5.50,Grocer\n2026-11-09,-6.50,Grocer\n2026-11-10,-7.50,Grocer\n2026-11-11,-8.50,Grocer\n2026-11-12,-9.50,Grocer\n2026-11-13,-10.50,Grocer\n2026-11-14,-11.50,Grocer\n2026-11-15,-12.50,Grocer\n2026-11-16,-13.50,Grocer\n2026-11-17,-14.50,Grocer\n2026-11-18,-15.50,Grocer\n2026-11-19,-16.50,Grocer\n2026-11-20,-17.50,Grocer\n2026-11-21,-18.50,Grocer\n2026-11-22,-19.50,Grocer\n2026-11-23,-20.50,Grocer\n2026-11-24,-21.50,Grocer\n2026-11-25,-22.50,Grocer\n2026-11-26,-23.50,Grocer\n2026-11-27,-24.50,Grocer\n2026-11-28,-25.50,Grocer\n2026-11-01,-26.50,Grocer\n2026-11-02,-27.50,Grocer\n2026-11-03,-28.50,Grocer\n2026-11-04,-29.50,Grocer\n2026-11-05,-30.50,Grocer\n2026-11-06,-31.50,Grocer\n2026-11-07,-32.50,Grocer\n2026-11-08,-33.50,Grocer\n2026-11-09,-34.50,Grocer\n2026-11-10,-35.50,Grocer\n2026-11-11,-36.50,Grocer\n2026-11-12,-37.50,Grocer\n2026-11-13,-38.50,Grocer\n2026-11-14,-39.50,Grocer\n2026-11-15,-40.50,Grocer\n2026-11-16,-41.50,Grocer\n2026-11-17,-42.50,Grocer\n2026-11-18,-43.50,Grocer\n2026-11-19,-44.50,Grocer\n2026-11-20,-45.50,Grocer\n2026-11-21,-46.50,Grocer\n2026-11-22,-47.50,Grocer\n2026-11-23,-48.50,Grocer\n2026-11-24,-49.50,Grocer\n2026-11-25,-50.50,Grocer\n2026-11-26,-51.50,Grocer\n2026-11-27,-52.50,Grocer\n2026-11-28,-53.50,Grocer\n2026-11-01,-54.50,Grocer\n2026-11-02,-55.50,Grocer\n2026-11-03,-56.50,Grocer\n2026-11-04,-57.50,Grocer\n2026-11-05,-58.50,Grocer\n2026-11-06,-59.50,Grocer\n2026-11-07,-60.50,Grocer\n2026-11-08,-61.50,Grocer\n2026-11-09,-62.50,Grocer\n2026-11-10,-63.50,Grocer\n2026-11-11,-64.50,Grocer\n2026-11-12,-65.50,Grocer\n2026-11-13,-66.50,Grocer\n2026-11-14,-67.50,Grocer\n2026-11-15,-68.50,Grocer\n2026-11-16,-69.50,Grocer\n2026-11-17,-70.50,Grocer\n2026-11-18,-71.50,Grocer\n2026-11-19,-72.50,Grocer\n2026-11-20,-73.50,Grocer\n2026-11-21,-74.50,Grocer\n2026-11-22,-75.50,Grocer\n2026-11-23,-76.50,Grocer\n2026-11-24,-77.50,Grocer\n2026-11-25,-78.50,Grocer\n2026-11-26,-79.50,Grocer\n2026-11-27,-80.50,Grocer\n2026-11-28,-81.50,Grocer\n2026-11-01,-82.50,Grocer\n2026-11-02,-83.50,Grocer\n2026-11-03,-84.50,Grocer\n2026-11-04,-85.50,Grocer\n2026-11-05,-86.50,Grocer\n2026-11-06,-87.50,Grocer\n2026-11-07,-88.50,Grocer\n2026-11-08,-89.50,Grocer\n2026-11-09,-90.50,Grocer\n2026-11-10,-91.50,Grocer\n2026-11-11,-92.50,Grocer\n2026-11-12,-93.50,Grocer\n2026-11-13,-94.50,Grocer\n2026-11-14,-95.50,Grocer\n2026-11-15,-96.50,Grocer\n2026-11-16,-97.50,Grocer\n2026-11-17,-98.50,Grocer\n2026-11-18,-99.50,Grocer\n2026-11-19,-3.50,Grocer\n2026-11-20,-4.50,Grocer\n2026-11-21,-5.50,Grocer\n2026-11-22,-6.50,Grocer\n2026-11-23,-7.50,Grocer\n2026-11-24,-8.50,Grocer\n2026-11-25,-9.50,Grocer\n2026-11-26,-10.50,Grocer\n2026-11-27,-11.50,Grocer\n2026-11-28,-12.50,Grocer\n2026-11-01,-13.50,Grocer\n2026-11-02,-14.50,Grocer\n2026-11-03,-15.50,Grocer\n2026-11-04,-16.50,Grocer\n2026-11-05,-17.50,Grocer\n2026-11-06,-18.50,Grocer\n2026-11-07,-19.50,Grocer\n2026-11-08,-20.50,Grocer\n2026-11-09,-21.50,Grocer\n2026-11-10,-22.50,Grocer\n2026-11-11,-23.50,Grocer\n2026-11-12,-24.50,Grocer\n2026-11-13,-25.50,Grocer\n2026-11-14,-26.50,Grocer\n2026-11-15,-27.50,Grocer\n2026-11-16,-28.50,Grocer\n2026-11-17,-29.50,Grocer\n2026-11-18,-30.50,Grocer\n2026-11-19,-31.50,Grocer\n[Lines 1–1000 shown. The rest can't be shown yet.]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"406\">\nThe file \"transactions.csv\" (text/csv, 37380 bytes), at attachments/a1a213b5/transactions.csv:\ndate,amount,payee\n2026-11-01,-3.50,Grocer\n2026-11-02,-4.50,Grocer\n2026-11-03,-5.50,Grocer\n2026-11-04,-6.50,Grocer\n2026-11-05,-7.50,Grocer\n2026-11-06,-8.50,Grocer\n2026-11-07,-9.50,Grocer\n2026-11-08,-10.50,Grocer\n2026-11-09,-11.50,Grocer\n2026-11-10,-12.50,Grocer\n2026-11-11,-13.50,Grocer\n2026-11-12,-14.50,Grocer\n2026-11-13,-15.50,Grocer\n2026-11-14,-16.50,Grocer\n2026-11-15,-17.50,Grocer\n2026-11-16,-18.50,Grocer\n2026-11-17,-19.50,Grocer\n2026-11-18,-20.50,Grocer\n2026-11-19,-21.50,Grocer\n2026-11-20,-22.50,Grocer\n2026-11-21,-23.50,Grocer\n2026-11-22,-24.50,Grocer\n2026-11-23,-25.50,Grocer\n2026-11-24,-26.50,Grocer\n2026-11-25,-27.50,Grocer\n2026-11-26,-28.50,Grocer\n2026-11-27,-29.50,Grocer\n2026-11-28,-30.50,Grocer\n2026-11-01,-31.50,Grocer\n2026-11-02,-32.50,Grocer\n2026-11-03,-33.50,Grocer\n2026-11-04,-34.50,Grocer\n2026-11-05,-35.50,Grocer\n2026-11-06,-36.50,Grocer\n2026-11-07,-37.50,Grocer\n2026-11-08,-38.50,Grocer\n2026-11-09,-39.50,Grocer\n2026-11-10,-40.50,Grocer\n2026-11-11,-41.50,Grocer\n2026-11-12,-42.50,Grocer\n2026-11-13,-43.50,Grocer\n2026-11-14,-44.50,Grocer\n2026-11-15,-45.50,Grocer\n2026-11-16,-46.50,Grocer\n2026-11-17,-47.50,Grocer\n2026-11-18,-48.50,Grocer\n2026-11-19,-49.50,Grocer\n2026-11-20,-50.50,Grocer\n2026-11-21,-51.50,Grocer\n2026-11-22,-52.50,Grocer\n2026-11-23,-53.50,Grocer\n2026-11-24,-54.50,Grocer\n2026-11-25,-55.50,Grocer\n2026-11-26,-56.50,Grocer\n2026-11-27,-57.50,Grocer\n2026-11-28,-58.50,Grocer\n2026-11-01,-59.50,Grocer\n2026-11-02,-60.50,Grocer\n2026-11-03,-61.50,Grocer\n2026-11-04,-62.50,Grocer\n2026-11-05,-63.50,Grocer\n2026-11-06,-64.50,Grocer\n2026-11-07,-65.50,Grocer\n2026-11-08,-66.50,Grocer\n2026-11-09,-67.50,Grocer\n2026-11-10,-68.50,Grocer\n2026-11-11,-69.50,Grocer\n2026-11-12,-70.50,Grocer\n2026-11-13,-71.50,Grocer\n2026-11-14,-72.50,Grocer\n2026-11-15,-73.50,Grocer\n2026-11-16,-74.50,Grocer\n2026-11-17,-75.50,Grocer\n2026-11-18,-76.50,Grocer\n2026-11-19,-77.50,Grocer\n2026-11-20,-78.50,Grocer\n2026-11-21,-79.50,Grocer\n2026-11-22,-80.50,Grocer\n2026-11-23,-81.50,Grocer\n2026-11-24,-82.50,Grocer\n2026-11-25,-83.50,Grocer\n2026-11-26,-84.50,Grocer\n2026-11-27,-85.50,Grocer\n2026-11-28,-86.50,Grocer\n2026-11-01,-87.50,Grocer\n2026-11-02,-88.50,Grocer\n2026-11-03,-89.50,Grocer\n2026-11-04,-90.50,Grocer\n2026-11-05,-91.50,Grocer\n2026-11-06,-92.50,Grocer\n2026-11-07,-93.50,Grocer\n2026-11-08,-94.50,Grocer\n2026-11-09,-95.50,Grocer\n2026-11-10,-96.50,Grocer\n2026-11-11,-97.50,Grocer\n2026-11-12,-98.50,Grocer\n2026-11-13,-99.50,Grocer\n2026-11-14,-3.50,Grocer\n2026-11-15,-4.50,Grocer\n2026-11-16,-5.50,Grocer\n2026-11-17,-6.50,Grocer\n2026-11-18,-7.50,Grocer\n2026-11-19,-8.50,Grocer\n2026-11-20,-9.50,Grocer\n2026-11-21,-10.50,Grocer\n2026-11-22,-11.50,Grocer\n2026-11-23,-12.50,Grocer\n2026-11-24,-13.50,Grocer\n2026-11-25,-14.50,Grocer\n2026-11-26,-15.50,Grocer\n2026-11-27,-16.50,Grocer\n2026-11-28,-17.50,Grocer\n2026-11-01,-18.50,Grocer\n2026-11-02,-19.50,Grocer\n2026-11-03,-20.50,Grocer\n2026-11-04,-21.50,Grocer\n2026-11-05,-22.50,Grocer\n2026-11-06,-23.50,Grocer\n2026-11-07,-24.50,Grocer\n2026-11-08,-25.50,Grocer\n2026-11-09,-26.50,Grocer\n2026-11-10,-27.50,Grocer\n2026-11-11,-28.50,Grocer\n2026-11-12,-29.50,Grocer\n2026-11-13,-30.50,Grocer\n2026-11-14,-31.50,Grocer\n2026-11-15,-32.50,Grocer\n2026-11-16,-33.50,Grocer\n2026-11-17,-34.50,Grocer\n2026-11-18,-35.50,Grocer\n2026-11-19,-36.50,Grocer\n2026-11-20,-37.50,Grocer\n2026-11-21,-38.50,Grocer\n2026-11-22,-39.50,Grocer\n2026-11-23,-40.50,Grocer\n2026-11-24,-41.50,Grocer\n2026-11-25,-42.50,Grocer\n2026-11-26,-43.50,Grocer\n2026-11-27,-44.50,Grocer\n2026-11-28,-45.50,Grocer\n2026-11-01,-46.50,Grocer\n2026-11-02,-47.50,Grocer\n2026-11-03,-48.50,Grocer\n2026-11-04,-49.50,Grocer\n2026-11-05,-50.50,Grocer\n2026-11-06,-51.50,Grocer\n2026-11-07,-52.50,Grocer\n2026-11-08,-53.50,Grocer\n2026-11-09,-54.50,Grocer\n2026-11-10,-55.50,Grocer\n2026-11-11,-56.50,Grocer\n2026-11-12,-57.50,Grocer\n2026-11-13,-58.50,Grocer\n2026-11-14,-59.50,Grocer\n2026-11-15,-60.50,Grocer\n2026-11-16,-61.50,Grocer\n2026-11-17,-62.50,Grocer\n2026-11-18,-63.50,Grocer\n2026-11-19,-64.50,Grocer\n2026-11-20,-65.50,Grocer\n2026-11-21,-66.50,Grocer\n2026-11-22,-67.50,Grocer\n2026-11-23,-68.50,Grocer\n2026-11-24,-69.50,Grocer\n2026-11-25,-70.50,Grocer\n2026-11-26,-71.50,Grocer\n2026-11-27,-72.50,Grocer\n2026-11-28,-73.50,Grocer\n2026-11-01,-74.50,Grocer\n2026-11-02,-75.50,Grocer\n2026-11-03,-76.50,Grocer\n2026-11-04,-77.50,Grocer\n2026-11-05,-78.50,Grocer\n2026-11-06,-79.50,Grocer\n2026-11-07,-80.50,Grocer\n2026-11-08,-81.50,Grocer\n2026-11-09,-82.50,Grocer\n2026-11-10,-83.50,Grocer\n2026-11-11,-84.50,Grocer\n2026-11-12,-85.50,Grocer\n2026-11-13,-86.50,Grocer\n2026-11-14,-87.50,Grocer\n2026-11-15,-88.50,Grocer\n2026-11-16,-89.50,Grocer\n2026-11-17,-90.50,Grocer\n2026-11-18,-91.50,Grocer\n2026-11-19,-92.50,Grocer\n2026-11-20,-93.50,Grocer\n2026-11-21,-94.50,Grocer\n2026-11-22,-95.50,Grocer\n2026-11-23,-96.50,Grocer\n2026-11-24,-97.50,Grocer\n2026-11-25,-98.50,Grocer\n2026-11-26,-99.50,Grocer\n2026-11-27,-3.50,Grocer\n2026-11-28,-4.50,Grocer\n2026-11-01,-5.50,Grocer\n2026-11-02,-6.50,Grocer\n2026-11-03,-7.50,Grocer\n2026-11-04,-8.50,Grocer\n2026-11-05,-9.50,Grocer\n2026-11-06,-10.50,Grocer\n2026-11-07,-11.50,Grocer\n2026-11-08,-12.50,Grocer\n2026-11-09,-13.50,Grocer\n2026-11-10,-14.50,Grocer\n2026-11-11,-15.50,Grocer\n2026-11-12,-16.50,Grocer\n2026-11-13,-17.50,Grocer\n2026-11-14,-18.50,Grocer\n2026-11-15,-19.50,Grocer\n2026-11-16,-20.50,Grocer\n2026-11-17,-21.50,Grocer\n2026-11-18,-22.50,Grocer\n2026-11-19,-23.50,Grocer\n2026-11-20,-24.50,Grocer\n2026-11-21,-25.50,Grocer\n2026-11-22,-26.50,Grocer\n2026-11-23,-27.50,Grocer\n2026-11-24,-28.50,Grocer\n2026-11-25,-29.50,Grocer\n2026-11-26,-30.50,Grocer\n2026-11-27,-31.50,Grocer\n2026-11-28,-32.50,Grocer\n2026-11-01,-33.50,Grocer\n2026-11-02,-34.50,Grocer\n2026-11-03,-35.50,Grocer\n2026-11-04,-36.50,Grocer\n2026-11-05,-37.50,Grocer\n2026-11-06,-38.50,Grocer\n2026-11-07,-39.50,Grocer\n2026-11-08,-40.50,Grocer\n2026-11-09,-41.50,Grocer\n2026-11-10,-42.50,Grocer\n2026-11-11,-43.50,Grocer\n2026-11-12,-44.50,Grocer\n2026-11-13,-45.50,Grocer\n2026-11-14,-46.50,Grocer\n2026-11-15,-47.50,Grocer\n2026-11-16,-48.50,Grocer\n2026-11-17,-49.50,Grocer\n2026-11-18,-50.50,Grocer\n2026-11-19,-51.50,Grocer\n2026-11-20,-52.50,Grocer\n2026-11-21,-53.50,Grocer\n2026-11-22,-54.50,Grocer\n2026-11-23,-55.50,Grocer\n2026-11-24,-56.50,Grocer\n2026-11-25,-57.50,Grocer\n2026-11-26,-58.50,Grocer\n2026-11-27,-59.50,Grocer\n2026-11-28,-60.50,Grocer\n2026-11-01,-61.50,Grocer\n2026-11-02,-62.50,Grocer\n2026-11-03,-63.50,Grocer\n2026-11-04,-64.50,Grocer\n2026-11-05,-65.50,Grocer\n2026-11-06,-66.50,Grocer\n2026-11-07,-67.50,Grocer\n2026-11-08,-68.50,Grocer\n2026-11-09,-69.50,Grocer\n2026-11-10,-70.50,Grocer\n2026-11-11,-71.50,Grocer\n2026-11-12,-72.50,Grocer\n2026-11-13,-73.50,Grocer\n2026-11-14,-74.50,Grocer\n2026-11-15,-75.50,Grocer\n2026-11-16,-76.50,Grocer\n2026-11-17,-77.50,Grocer\n2026-11-18,-78.50,Grocer\n2026-11-19,-79.50,Grocer\n2026-11-20,-80.50,Grocer\n2026-11-21,-81.50,Grocer\n2026-11-22,-82.50,Grocer\n2026-11-23,-83.50,Grocer\n2026-11-24,-84.50,Grocer\n2026-11-25,-85.50,Grocer\n2026-11-26,-86.50,Grocer\n2026-11-27,-87.50,Grocer\n2026-11-28,-88.50,Grocer\n2026-11-01,-89.50,Grocer\n2026-11-02,-90.50,Grocer\n2026-11-03,-91.50,Grocer\n2026-11-04,-92.50,Grocer\n2026-11-05,-93.50,Grocer\n2026-11-06,-94.50,Grocer\n2026-11-07,-95.50,Grocer\n2026-11-08,-96.50,Grocer\n2026-11-09,-97.50,Grocer\n2026-11-10,-98.50,Grocer\n2026-11-11,-99.50,Grocer\n2026-11-12,-3.50,Grocer\n2026-11-13,-4.50,Grocer\n2026-11-14,-5.50,Grocer\n2026-11-15,-6.50,Grocer\n2026-11-16,-7.50,Grocer\n2026-11-17,-8.50,Grocer\n2026-11-18,-9.50,Grocer\n2026-11-19,-10.50,Grocer\n2026-11-20,-11.50,Grocer\n2026-11-21,-12.50,Grocer\n2026-11-22,-13.50,Grocer\n2026-11-23,-14.50,Grocer\n2026-11-24,-15.50,Grocer\n2026-11-25,-16.50,Grocer\n2026-11-26,-17.50,Grocer\n2026-11-27,-18.50,Grocer\n2026-11-28,-19.50,Grocer\n2026-11-01,-20.50,Grocer\n2026-11-02,-21.50,Grocer\n2026-11-03,-22.50,Grocer\n2026-11-04,-23.50,Grocer\n2026-11-05,-24.50,Grocer\n2026-11-06,-25.50,Grocer\n2026-11-07,-26.50,Grocer\n2026-11-08,-27.50,Grocer\n2026-11-09,-28.50,Grocer\n2026-11-10,-29.50,Grocer\n2026-11-11,-30.50,Grocer\n2026-11-12,-31.50,Grocer\n2026-11-13,-32.50,Grocer\n2026-11-14,-33.50,Grocer\n2026-11-15,-34.50,Grocer\n2026-11-16,-35.50,Grocer\n2026-11-17,-36.50,Grocer\n2026-11-18,-37.50,Grocer\n2026-11-19,-38.50,Grocer\n2026-11-20,-39.50,Grocer\n2026-11-21,-40.50,Grocer\n2026-11-22,-41.50,Grocer\n2026-11-23,-42.50,Grocer\n2026-11-24,-43.50,Grocer\n2026-11-25,-44.50,Grocer\n2026-11-26,-45.50,Grocer\n2026-11-27,-46.50,Grocer\n2026-11-28,-47.50,Grocer\n2026-11-01,-48.50,Grocer\n2026-11-02,-49.50,Grocer\n2026-11-03,-50.50,Grocer\n2026-11-04,-51.50,Grocer\n2026-11-05,-52.50,Grocer\n2026-11-06,-53.50,Grocer\n2026-11-07,-54.50,Grocer\n2026-11-08,-55.50,Grocer\n2026-11-09,-56.50,Grocer\n2026-11-10,-57.50,Grocer\n2026-11-11,-58.50,Grocer\n2026-11-12,-59.50,Grocer\n2026-11-13,-60.50,Grocer\n2026-11-14,-61.50,Grocer\n2026-11-15,-62.50,Grocer\n2026-11-16,-63.50,Grocer\n2026-11-17,-64.50,Grocer\n2026-11-18,-65.50,Grocer\n2026-11-19,-66.50,Grocer\n2026-11-20,-67.50,Grocer\n2026-11-21,-68.50,Grocer\n2026-11-22,-69.50,Grocer\n2026-11-23,-70.50,Grocer\n2026-11-24,-71.50,Grocer\n2026-11-25,-72.50,Grocer\n2026-11-26,-73.50,Grocer\n2026-11-27,-74.50,Grocer\n2026-11-28,-75.50,Grocer\n2026-11-01,-76.50,Grocer\n2026-11-02,-77.50,Grocer\n2026-11-03,-78.50,Grocer\n2026-11-04,-79.50,Grocer\n2026-11-05,-80.50,Grocer\n2026-11-06,-81.50,Grocer\n2026-11-07,-82.50,Grocer\n2026-11-08,-83.50,Grocer\n2026-11-09,-84.50,Grocer\n2026-11-10,-85.50,Grocer\n2026-11-11,-86.50,Grocer\n2026-11-12,-87.50,Grocer\n2026-11-13,-88.50,Grocer\n2026-11-14,-89.50,Grocer\n2026-11-15,-90.50,Grocer\n2026-11-16,-91.50,Grocer\n2026-11-17,-92.50,Grocer\n2026-11-18,-93.50,Grocer\n2026-11-19,-94.50,Grocer\n2026-11-20,-95.50,Grocer\n2026-11-21,-96.50,Grocer\n2026-11-22,-97.50,Grocer\n2026-11-23,-98.50,Grocer\n2026-11-24,-99.50,Grocer\n2026-11-25,-3.50,Grocer\n2026-11-26,-4.50,Grocer\n2026-11-27,-5.50,Grocer\n2026-11-28,-6.50,Grocer\n2026-11-01,-7.50,Grocer\n2026-11-02,-8.50,Grocer\n2026-11-03,-9.50,Grocer\n2026-11-04,-10.50,Grocer\n2026-11-05,-11.50,Grocer\n2026-11-06,-12.50,Grocer\n2026-11-07,-13.50,Grocer\n2026-11-08,-14.50,Grocer\n2026-11-09,-15.50,Grocer\n2026-11-10,-16.50,Grocer\n2026-11-11,-17.50,Grocer\n2026-11-12,-18.50,Grocer\n2026-11-13,-19.50,Grocer\n2026-11-14,-20.50,Grocer\n2026-11-15,-21.50,Grocer\n2026-11-16,-22.50,Grocer\n2026-11-17,-23.50,Grocer\n2026-11-18,-24.50,Grocer\n2026-11-19,-25.50,Grocer\n2026-11-20,-26.50,Grocer\n2026-11-21,-27.50,Grocer\n2026-11-22,-28.50,Grocer\n2026-11-23,-29.50,Grocer\n2026-11-24,-30.50,Grocer\n2026-11-25,-31.50,Grocer\n2026-11-26,-32.50,Grocer\n2026-11-27,-33.50,Grocer\n2026-11-28,-34.50,Grocer\n2026-11-01,-35.50,Grocer\n2026-11-02,-36.50,Grocer\n2026-11-03,-37.50,Grocer\n2026-11-04,-38.50,Grocer\n2026-11-05,-39.50,Grocer\n2026-11-06,-40.50,Grocer\n2026-11-07,-41.50,Grocer\n2026-11-08,-42.50,Grocer\n2026-11-09,-43.50,Grocer\n2026-11-10,-44.50,Grocer\n2026-11-11,-45.50,Grocer\n2026-11-12,-46.50,Grocer\n2026-11-13,-47.50,Grocer\n2026-11-14,-48.50,Grocer\n2026-11-15,-49.50,Grocer\n2026-11-16,-50.50,Grocer\n2026-11-17,-51.50,Grocer\n2026-11-18,-52.50,Grocer\n2026-11-19,-53.50,Grocer\n2026-11-20,-54.50,Grocer\n2026-11-21,-55.50,Grocer\n2026-11-22,-56.50,Grocer\n2026-11-23,-57.50,Grocer\n2026-11-24,-58.50,Grocer\n2026-11-25,-59.50,Grocer\n2026-11-26,-60.50,Grocer\n2026-11-27,-61.50,Grocer\n2026-11-28,-62.50,Grocer\n2026-11-01,-63.50,Grocer\n2026-11-02,-64.50,Grocer\n2026-11-03,-65.50,Grocer\n2026-11-04,-66.50,Grocer\n2026-11-05,-67.50,Grocer\n2026-11-06,-68.50,Grocer\n2026-11-07,-69.50,Grocer\n2026-11-08,-70.50,Grocer\n2026-11-09,-71.50,Grocer\n2026-11-10,-72.50,Grocer\n2026-11-11,-73.50,Grocer\n2026-11-12,-74.50,Grocer\n2026-11-13,-75.50,Grocer\n2026-11-14,-76.50,Grocer\n2026-11-15,-77.50,Grocer\n2026-11-16,-78.50,Grocer\n2026-11-17,-79.50,Grocer\n2026-11-18,-80.50,Grocer\n2026-11-19,-81.50,Grocer\n2026-11-20,-82.50,Grocer\n2026-11-21,-83.50,Grocer\n2026-11-22,-84.50,Grocer\n2026-11-23,-85.50,Grocer\n2026-11-24,-86.50,Grocer\n2026-11-25,-87.50,Grocer\n2026-11-26,-88.50,Grocer\n2026-11-27,-89.50,Grocer\n2026-11-28,-90.50,Grocer\n2026-11-01,-91.50,Grocer\n2026-11-02,-92.50,Grocer\n2026-11-03,-93.50,Grocer\n2026-11-04,-94.50,Grocer\n2026-11-05,-95.50,Grocer\n2026-11-06,-96.50,Grocer\n2026-11-07,-97.50,Grocer\n2026-11-08,-98.50,Grocer\n2026-11-09,-99.50,Grocer\n2026-11-10,-3.50,Grocer\n2026-11-11,-4.50,Grocer\n2026-11-12,-5.50,Grocer\n2026-11-13,-6.50,Grocer\n2026-11-14,-7.50,Grocer\n2026-11-15,-8.50,Grocer\n2026-11-16,-9.50,Grocer\n2026-11-17,-10.50,Grocer\n2026-11-18,-11.50,Grocer\n2026-11-19,-12.50,Grocer\n2026-11-20,-13.50,Grocer\n2026-11-21,-14.50,Grocer\n2026-11-22,-15.50,Grocer\n2026-11-23,-16.50,Grocer\n2026-11-24,-17.50,Grocer\n2026-11-25,-18.50,Grocer\n2026-11-26,-19.50,Grocer\n2026-11-27,-20.50,Grocer\n2026-11-28,-21.50,Grocer\n2026-11-01,-22.50,Grocer\n2026-11-02,-23.50,Grocer\n2026-11-03,-24.50,Grocer\n2026-11-04,-25.50,Grocer\n2026-11-05,-26.50,Grocer\n2026-11-06,-27.50,Grocer\n2026-11-07,-28.50,Grocer\n2026-11-08,-29.50,Grocer\n2026-11-09,-30.50,Grocer\n2026-11-10,-31.50,Grocer\n2026-11-11,-32.50,Grocer\n2026-11-12,-33.50,Grocer\n2026-11-13,-34.50,Grocer\n2026-11-14,-35.50,Grocer\n2026-11-15,-36.50,Grocer\n2026-11-16,-37.50,Grocer\n2026-11-17,-38.50,Grocer\n2026-11-18,-39.50,Grocer\n2026-11-19,-40.50,Grocer\n2026-11-20,-41.50,Grocer\n2026-11-21,-42.50,Grocer\n2026-11-22,-43.50,Grocer\n2026-11-23,-44.50,Grocer\n2026-11-24,-45.50,Grocer\n2026-11-25,-46.50,Grocer\n2026-11-26,-47.50,Grocer\n2026-11-27,-48.50,Grocer\n2026-11-28,-49.50,Grocer\n2026-11-01,-50.50,Grocer\n2026-11-02,-51.50,Grocer\n2026-11-03,-52.50,Grocer\n2026-11-04,-53.50,Grocer\n2026-11-05,-54.50,Grocer\n2026-11-06,-55.50,Grocer\n2026-11-07,-56.50,Grocer\n2026-11-08,-57.50,Grocer\n2026-11-09,-58.50,Grocer\n2026-11-10,-59.50,Grocer\n2026-11-11,-60.50,Grocer\n2026-11-12,-61.50,Grocer\n2026-11-13,-62.50,Grocer\n2026-11-14,-63.50,Grocer\n2026-11-15,-64.50,Grocer\n2026-11-16,-65.50,Grocer\n2026-11-17,-66.50,Grocer\n2026-11-18,-67.50,Grocer\n2026-11-19,-68.50,Grocer\n2026-11-20,-69.50,Grocer\n2026-11-21,-70.50,Grocer\n2026-11-22,-71.50,Grocer\n2026-11-23,-72.50,Grocer\n2026-11-24,-73.50,Grocer\n2026-11-25,-74.50,Grocer\n2026-11-26,-75.50,Grocer\n2026-11-27,-76.50,Grocer\n2026-11-28,-77.50,Grocer\n2026-11-01,-78.50,Grocer\n2026-11-02,-79.50,Grocer\n2026-11-03,-80.50,Grocer\n2026-11-04,-81.50,Grocer\n2026-11-05,-82.50,Grocer\n2026-11-06,-83.50,Grocer\n2026-11-07,-84.50,Grocer\n2026-11-08,-85.50,Grocer\n2026-11-09,-86.50,Grocer\n2026-11-10,-87.50,Grocer\n2026-11-11,-88.50,Grocer\n2026-11-12,-89.50,Grocer\n2026-11-13,-90.50,Grocer\n2026-11-14,-91.50,Grocer\n2026-11-15,-92.50,Grocer\n2026-11-16,-93.50,Grocer\n2026-11-17,-94.50,Grocer\n2026-11-18,-95.50,Grocer\n2026-11-19,-96.50,Grocer\n2026-11-20,-97.50,Grocer\n2026-11-21,-98.50,Grocer\n2026-11-22,-99.50,Grocer\n2026-11-23,-3.50,Grocer\n2026-11-24,-4.50,Grocer\n2026-11-25,-5.50,Grocer\n2026-11-26,-6.50,Grocer\n2026-11-27,-7.50,Grocer\n2026-11-28,-8.50,Grocer\n2026-11-01,-9.50,Grocer\n2026-11-02,-10.50,Grocer\n2026-11-03,-11.50,Grocer\n2026-11-04,-12.50,Grocer\n2026-11-05,-13.50,Grocer\n2026-11-06,-14.50,Grocer\n2026-11-07,-15.50,Grocer\n2026-11-08,-16.50,Grocer\n2026-11-09,-17.50,Grocer\n2026-11-10,-18.50,Grocer\n2026-11-11,-19.50,Grocer\n2026-11-12,-20.50,Grocer\n2026-11-13,-21.50,Grocer\n2026-11-14,-22.50,Grocer\n2026-11-15,-23.50,Grocer\n2026-11-16,-24.50,Grocer\n2026-11-17,-25.50,Grocer\n2026-11-18,-26.50,Grocer\n2026-11-19,-27.50,Grocer\n2026-11-20,-28.50,Grocer\n2026-11-21,-29.50,Grocer\n2026-11-22,-30.50,Grocer\n2026-11-23,-31.50,Grocer\n2026-11-24,-32.50,Grocer\n2026-11-25,-33.50,Grocer\n2026-11-26,-34.50,Grocer\n2026-11-27,-35.50,Grocer\n2026-11-28,-36.50,Grocer\n2026-11-01,-37.50,Grocer\n2026-11-02,-38.50,Grocer\n2026-11-03,-39.50,Grocer\n2026-11-04,-40.50,Grocer\n2026-11-05,-41.50,Grocer\n2026-11-06,-42.50,Grocer\n2026-11-07,-43.50,Grocer\n2026-11-08,-44.50,Grocer\n2026-11-09,-45.50,Grocer\n2026-11-10,-46.50,Grocer\n2026-11-11,-47.50,Grocer\n2026-11-12,-48.50,Grocer\n2026-11-13,-49.50,Grocer\n2026-11-14,-50.50,Grocer\n2026-11-15,-51.50,Grocer\n2026-11-16,-52.50,Grocer\n2026-11-17,-53.50,Grocer\n2026-11-18,-54.50,Grocer\n2026-11-19,-55.50,Grocer\n2026-11-20,-56.50,Grocer\n2026-11-21,-57.50,Grocer\n2026-11-22,-58.50,Grocer\n2026-11-23,-59.50,Grocer\n2026-11-24,-60.50,Grocer\n2026-11-25,-61.50,Grocer\n2026-11-26,-62.50,Grocer\n2026-11-27,-63.50,Grocer\n2026-11-28,-64.50,Grocer\n2026-11-01,-65.50,Grocer\n2026-11-02,-66.50,Grocer\n2026-11-03,-67.50,Grocer\n2026-11-04,-68.50,Grocer\n2026-11-05,-69.50,Grocer\n2026-11-06,-70.50,Grocer\n2026-11-07,-71.50,Grocer\n2026-11-08,-72.50,Grocer\n2026-11-09,-73.50,Grocer\n2026-11-10,-74.50,Grocer\n2026-11-11,-75.50,Grocer\n2026-11-12,-76.50,Grocer\n2026-11-13,-77.50,Grocer\n2026-11-14,-78.50,Grocer\n2026-11-15,-79.50,Grocer\n2026-11-16,-80.50,Grocer\n2026-11-17,-81.50,Grocer\n2026-11-18,-82.50,Grocer\n2026-11-19,-83.50,Grocer\n2026-11-20,-84.50,Grocer\n2026-11-21,-85.50,Grocer\n2026-11-22,-86.50,Grocer\n2026-11-23,-87.50,Grocer\n2026-11-24,-88.50,Grocer\n2026-11-25,-89.50,Grocer\n2026-11-26,-90.50,Grocer\n2026-11-27,-91.50,Grocer\n2026-11-28,-92.50,Grocer\n2026-11-01,-93.50,Grocer\n2026-11-02,-94.50,Grocer\n2026-11-03,-95.50,Grocer\n2026-11-04,-96.50,Grocer\n2026-11-05,-97.50,Grocer\n2026-11-06,-98.50,Grocer\n2026-11-07,-99.50,Grocer\n2026-11-08,-3.50,Grocer\n2026-11-09,-4.50,Grocer\n2026-11-10,-5.50,Grocer\n2026-11-11,-6.50,Grocer\n2026-11-12,-7.50,Grocer\n2026-11-13,-8.50,Grocer\n2026-11-14,-9.50,Grocer\n2026-11-15,-10.50,Grocer\n2026-11-16,-11.50,Grocer\n2026-11-17,-12.50,Grocer\n2026-11-18,-13.50,Grocer\n2026-11-19,-14.50,Grocer\n2026-11-20,-15.50,Grocer\n2026-11-21,-16.50,Grocer\n2026-11-22,-17.50,Grocer\n2026-11-23,-18.50,Grocer\n2026-11-24,-19.50,Grocer\n2026-11-25,-20.50,Grocer\n2026-11-26,-21.50,Grocer\n2026-11-27,-22.50,Grocer\n2026-11-28,-23.50,Grocer\n2026-11-01,-24.50,Grocer\n2026-11-02,-25.50,Grocer\n2026-11-03,-26.50,Grocer\n2026-11-04,-27.50,Grocer\n2026-11-05,-28.50,Grocer\n2026-11-06,-29.50,Grocer\n2026-11-07,-30.50,Grocer\n2026-11-08,-31.50,Grocer\n2026-11-09,-32.50,Grocer\n2026-11-10,-33.50,Grocer\n2026-11-11,-34.50,Grocer\n2026-11-12,-35.50,Grocer\n2026-11-13,-36.50,Grocer\n2026-11-14,-37.50,Grocer\n2026-11-15,-38.50,Grocer\n2026-11-16,-39.50,Grocer\n2026-11-17,-40.50,Grocer\n2026-11-18,-41.50,Grocer\n2026-11-19,-42.50,Grocer\n2026-11-20,-43.50,Grocer\n2026-11-21,-44.50,Grocer\n2026-11-22,-45.50,Grocer\n2026-11-23,-46.50,Grocer\n2026-11-24,-47.50,Grocer\n2026-11-25,-48.50,Grocer\n2026-11-26,-49.50,Grocer\n2026-11-27,-50.50,Grocer\n2026-11-28,-51.50,Grocer\n2026-11-01,-52.50,Grocer\n2026-11-02,-53.50,Grocer\n2026-11-03,-54.50,Grocer\n2026-11-04,-55.50,Grocer\n2026-11-05,-56.50,Grocer\n2026-11-06,-57.50,Grocer\n2026-11-07,-58.50,Grocer\n2026-11-08,-59.50,Grocer\n2026-11-09,-60.50,Grocer\n2026-11-10,-61.50,Grocer\n2026-11-11,-62.50,Grocer\n2026-11-12,-63.50,Grocer\n2026-11-13,-64.50,Grocer\n2026-11-14,-65.50,Grocer\n2026-11-15,-66.50,Grocer\n2026-11-16,-67.50,Grocer\n2026-11-17,-68.50,Grocer\n2026-11-18,-69.50,Grocer\n2026-11-19,-70.50,Grocer\n2026-11-20,-71.50,Grocer\n2026-11-21,-72.50,Grocer\n2026-11-22,-73.50,Grocer\n2026-11-23,-74.50,Grocer\n2026-11-24,-75.50,Grocer\n2026-11-25,-76.50,Grocer\n2026-11-26,-77.50,Grocer\n2026-11-27,-78.50,Grocer\n2026-11-28,-79.50,Grocer\n2026-11-01,-80.50,Grocer\n2026-11-02,-81.50,Grocer\n2026-11-03,-82.50,Grocer\n2026-11-04,-83.50,Grocer\n2026-11-05,-84.50,Grocer\n2026-11-06,-85.50,Grocer\n2026-11-07,-86.50,Grocer\n2026-11-08,-87.50,Grocer\n2026-11-09,-88.50,Grocer\n2026-11-10,-89.50,Grocer\n2026-11-11,-90.50,Grocer\n2026-11-12,-91.50,Grocer\n2026-11-13,-92.50,Grocer\n2026-11-14,-93.50,Grocer\n2026-11-15,-94.50,Grocer\n2026-11-16,-95.50,Grocer\n2026-11-17,-96.50,Grocer\n2026-11-18,-97.50,Grocer\n2026-11-19,-98.50,Grocer\n2026-11-20,-99.50,Grocer\n2026-11-21,-3.50,Grocer\n2026-11-22,-4.50,Grocer\n2026-11-23,-5.50,Grocer\n2026-11-24,-6.50,Grocer\n2026-11-25,-7.50,Grocer\n2026-11-26,-8.50,Grocer\n2026-11-27,-9.50,Grocer\n2026-11-28,-10.50,Grocer\n2026-11-01,-11.50,Grocer\n2026-11-02,-12.50,Grocer\n2026-11-03,-13.50,Grocer\n2026-11-04,-14.50,Grocer\n2026-11-05,-15.50,Grocer\n2026-11-06,-16.50,Grocer\n2026-11-07,-17.50,Grocer\n2026-11-08,-18.50,Grocer\n2026-11-09,-19.50,Grocer\n2026-11-10,-20.50,Grocer\n2026-11-11,-21.50,Grocer\n2026-11-12,-22.50,Grocer\n2026-11-13,-23.50,Grocer\n2026-11-14,-24.50,Grocer\n2026-11-15,-25.50,Grocer\n2026-11-16,-26.50,Grocer\n2026-11-17,-27.50,Grocer\n2026-11-18,-28.50,Grocer\n2026-11-19,-29.50,Grocer\n2026-11-20,-30.50,Grocer\n2026-11-21,-31.50,Grocer\n2026-11-22,-32.50,Grocer\n2026-11-23,-33.50,Grocer\n2026-11-24,-34.50,Grocer\n2026-11-25,-35.50,Grocer\n2026-11-26,-36.50,Grocer\n2026-11-27,-37.50,Grocer\n2026-11-28,-38.50,Grocer\n2026-11-01,-39.50,Grocer\n2026-11-02,-40.50,Grocer\n2026-11-03,-41.50,Grocer\n2026-11-04,-42.50,Grocer\n2026-11-05,-43.50,Grocer\n2026-11-06,-44.50,Grocer\n2026-11-07,-45.50,Grocer\n2026-11-08,-46.50,Grocer\n2026-11-09,-47.50,Grocer\n2026-11-10,-48.50,Grocer\n2026-11-11,-49.50,Grocer\n2026-11-12,-50.50,Grocer\n2026-11-13,-51.50,Grocer\n2026-11-14,-52.50,Grocer\n2026-11-15,-53.50,Grocer\n2026-11-16,-54.50,Grocer\n2026-11-17,-55.50,Grocer\n2026-11-18,-56.50,Grocer\n2026-11-19,-57.50,Grocer\n2026-11-20,-58.50,Grocer\n2026-11-21,-59.50,Grocer\n2026-11-22,-60.50,Grocer\n2026-11-23,-61.50,Grocer\n2026-11-24,-62.50,Grocer\n2026-11-25,-63.50,Grocer\n2026-11-26,-64.50,Grocer\n2026-11-27,-65.50,Grocer\n2026-11-28,-66.50,Grocer\n2026-11-01,-67.50,Grocer\n2026-11-02,-68.50,Grocer\n2026-11-03,-69.50,Grocer\n2026-11-04,-70.50,Grocer\n2026-11-05,-71.50,Grocer\n2026-11-06,-72.50,Grocer\n2026-11-07,-73.50,Grocer\n2026-11-08,-74.50,Grocer\n2026-11-09,-75.50,Grocer\n2026-11-10,-76.50,Grocer\n2026-11-11,-77.50,Grocer\n2026-11-12,-78.50,Grocer\n2026-11-13,-79.50,Grocer\n2026-11-14,-80.50,Grocer\n2026-11-15,-81.50,Grocer\n2026-11-16,-82.50,Grocer\n2026-11-17,-83.50,Grocer\n2026-11-18,-84.50,Grocer\n2026-11-19,-85.50,Grocer\n2026-11-20,-86.50,Grocer\n2026-11-21,-87.50,Grocer\n2026-11-22,-88.50,Grocer\n2026-11-23,-89.50,Grocer\n2026-11-24,-90.50,Grocer\n2026-11-25,-91.50,Grocer\n2026-11-26,-92.50,Grocer\n2026-11-27,-93.50,Grocer\n2026-11-28,-94.50,Grocer\n2026-11-01,-95.50,Grocer\n2026-11-02,-96.50,Grocer\n2026-11-03,-97.50,Grocer\n2026-11-04,-98.50,Grocer\n2026-11-05,-99.50,Grocer\n2026-11-06,-3.50,Grocer\n2026-11-07,-4.50,Grocer\n2026-11-08,-5.50,Grocer\n2026-11-09,-6.50,Grocer\n2026-11-10,-7.50,Grocer\n2026-11-11,-8.50,Grocer\n2026-11-12,-9.50,Grocer\n2026-11-13,-10.50,Grocer\n2026-11-14,-11.50,Grocer\n2026-11-15,-12.50,Grocer\n2026-11-16,-13.50,Grocer\n2026-11-17,-14.50,Grocer\n2026-11-18,-15.50,Grocer\n2026-11-19,-16.50,Grocer\n2026-11-20,-17.50,Grocer\n2026-11-21,-18.50,Grocer\n2026-11-22,-19.50,Grocer\n2026-11-23,-20.50,Grocer\n2026-11-24,-21.50,Grocer\n2026-11-25,-22.50,Grocer\n2026-11-26,-23.50,Grocer\n2026-11-27,-24.50,Grocer\n2026-11-28,-25.50,Grocer\n2026-11-01,-26.50,Grocer\n2026-11-02,-27.50,Grocer\n2026-11-03,-28.50,Grocer\n2026-11-04,-29.50,Grocer\n2026-11-05,-30.50,Grocer\n2026-11-06,-31.50,Grocer\n2026-11-07,-32.50,Grocer\n2026-11-08,-33.50,Grocer\n2026-11-09,-34.50,Grocer\n2026-11-10,-35.50,Grocer\n2026-11-11,-36.50,Grocer\n2026-11-12,-37.50,Grocer\n2026-11-13,-38.50,Grocer\n2026-11-14,-39.50,Grocer\n2026-11-15,-40.50,Grocer\n2026-11-16,-41.50,Grocer\n2026-11-17,-42.50,Grocer\n2026-11-18,-43.50,Grocer\n2026-11-19,-44.50,Grocer\n2026-11-20,-45.50,Grocer\n2026-11-21,-46.50,Grocer\n2026-11-22,-47.50,Grocer\n2026-11-23,-48.50,Grocer\n2026-11-24,-49.50,Grocer\n2026-11-25,-50.50,Grocer\n2026-11-26,-51.50,Grocer\n2026-11-27,-52.50,Grocer\n2026-11-28,-53.50,Grocer\n2026-11-01,-54.50,Grocer\n2026-11-02,-55.50,Grocer\n2026-11-03,-56.50,Grocer\n2026-11-04,-57.50,Grocer\n2026-11-05,-58.50,Grocer\n2026-11-06,-59.50,Grocer\n2026-11-07,-60.50,Grocer\n2026-11-08,-61.50,Grocer\n2026-11-09,-62.50,Grocer\n2026-11-10,-63.50,Grocer\n2026-11-11,-64.50,Grocer\n2026-11-12,-65.50,Grocer\n2026-11-13,-66.50,Grocer\n2026-11-14,-67.50,Grocer\n2026-11-15,-68.50,Grocer\n2026-11-16,-69.50,Grocer\n2026-11-17,-70.50,Grocer\n2026-11-18,-71.50,Grocer\n2026-11-19,-72.50,Grocer\n2026-11-20,-73.50,Grocer\n2026-11-21,-74.50,Grocer\n2026-11-22,-75.50,Grocer\n2026-11-23,-76.50,Grocer\n2026-11-24,-77.50,Grocer\n2026-11-25,-78.50,Grocer\n2026-11-26,-79.50,Grocer\n2026-11-27,-80.50,Grocer\n2026-11-28,-81.50,Grocer\n2026-11-01,-82.50,Grocer\n2026-11-02,-83.50,Grocer\n2026-11-03,-84.50,Grocer\n2026-11-04,-85.50,Grocer\n2026-11-05,-86.50,Grocer\n2026-11-06,-87.50,Grocer\n2026-11-07,-88.50,Grocer\n2026-11-08,-89.50,Grocer\n2026-11-09,-90.50,Grocer\n2026-11-10,-91.50,Grocer\n2026-11-11,-92.50,Grocer\n2026-11-12,-93.50,Grocer\n2026-11-13,-94.50,Grocer\n2026-11-14,-95.50,Grocer\n2026-11-15,-96.50,Grocer\n2026-11-16,-97.50,Grocer\n2026-11-17,-98.50,Grocer\n2026-11-18,-99.50,Grocer\n2026-11-19,-3.50,Grocer\n2026-11-20,-4.50,Grocer\n2026-11-21,-5.50,Grocer\n2026-11-22,-6.50,Grocer\n2026-11-23,-7.50,Grocer\n2026-11-24,-8.50,Grocer\n2026-11-25,-9.50,Grocer\n2026-11-26,-10.50,Grocer\n2026-11-27,-11.50,Grocer\n2026-11-28,-12.50,Grocer\n2026-11-01,-13.50,Grocer\n2026-11-02,-14.50,Grocer\n2026-11-03,-15.50,Grocer\n2026-11-04,-16.50,Grocer\n2026-11-05,-17.50,Grocer\n2026-11-06,-18.50,Grocer\n2026-11-07,-19.50,Grocer\n2026-11-08,-20.50,Grocer\n2026-11-09,-21.50,Grocer\n2026-11-10,-22.50,Grocer\n2026-11-11,-23.50,Grocer\n2026-11-12,-24.50,Grocer\n2026-11-13,-25.50,Grocer\n2026-11-14,-26.50,Grocer\n2026-11-15,-27.50,Grocer\n2026-11-16,-28.50,Grocer\n2026-11-17,-29.50,Grocer\n2026-11-18,-30.50,Grocer\n2026-11-19,-31.50,Grocer\n[Lines 1–1000 shown. More from offset 1001.]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "big-picture",
+    "telegram": [
+      {
+        "update_id": 9007,
+        "message": {
+          "message_id": 7,
+          "date": 1797500007,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "screenshot",
+            "file_unique_id": "screenshot-u",
+            "file_name": "screenshot.png",
+            "mime_type": "image/png",
+            "file_size": 8493056
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 407,
+        "content": [
+          {
+            "type": "file",
+            "hash": "550477b5392b18325bdcc0f75385d24cd53ba805614f131e887c31a1ff201cff",
+            "mediaType": "image/png",
+            "size": 8493056,
+            "name": "screenshot.png"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"407\">\nThe file \"screenshot.png\" (image/png, 8493056 bytes) can't be shown yet.\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"407\">\nThe file \"screenshot.png\" (image/png, 8493056 bytes) is at attachments/550477b5/screenshot.png.\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "binary",
+    "telegram": [
+      {
+        "update_id": 9008,
+        "message": {
+          "message_id": 8,
+          "date": 1797500008,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "export",
+            "file_unique_id": "export-u",
+            "file_name": "export.bin",
+            "file_size": 16
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 408,
+        "content": [
+          {
+            "type": "file",
+            "hash": "aebfe89b70d04de13f9f7c5e05283ab9c29be4eb5ec4bfa812b9b1983644d0ae",
+            "mediaType": "application/octet-stream",
+            "size": 16,
+            "name": "export.bin"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"408\">\nThe file \"export.bin\" (application/octet-stream, 16 bytes) can't be shown yet.\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"408\">\nThe file \"export.bin\" (application/octet-stream, 16 bytes) is at attachments/aebfe89b/export.bin.\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "gif",
+    "telegram": [
+      {
+        "update_id": 9009,
+        "message": {
+          "message_id": 9,
+          "date": 1797500009,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "animation": {
+            "file_id": "gif",
+            "file_unique_id": "gif-u",
+            "file_name": "giphy.mp4",
+            "mime_type": "video/mp4",
+            "duration": 3,
+            "width": 480,
+            "height": 270,
+            "file_size": 14
+          },
+          "document": {
+            "file_id": "gif",
+            "file_unique_id": "gif-u",
+            "file_name": "giphy.mp4",
+            "mime_type": "video/mp4",
+            "file_size": 14
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 409,
+        "content": [
+          {
+            "type": "file",
+            "hash": "25d2b0071c4f499da75b1cca514d47b49e1ae33165164124406e9eb3842cc37e",
+            "mediaType": "video/mp4",
+            "size": 14,
+            "name": "giphy.mp4"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes) can't be shown yet.\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes) is at attachments/25d2b007/giphy.mp4.\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "video",
+    "telegram": [
+      {
+        "update_id": 9010,
+        "message": {
+          "message_id": 10,
+          "date": 1797500010,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "caption": "First steps!",
+          "video": {
+            "file_id": "video",
+            "file_unique_id": "video-u",
+            "duration": 14,
+            "width": 1080,
+            "height": 1920,
+            "mime_type": "video/mp4",
+            "file_size": 8812345
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 410,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a video] First steps!"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"410\">\n[sent a video] First steps!\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"410\">\n[sent a video] First steps!\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "voice",
+    "telegram": [
+      {
+        "update_id": 9011,
+        "message": {
+          "message_id": 11,
+          "date": 1797500011,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "voice": {
+            "file_id": "voice",
+            "file_unique_id": "voice-u",
+            "duration": 7,
+            "mime_type": "audio/ogg",
+            "file_size": 28455
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 411,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a voice message]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "video-note",
+    "telegram": [
+      {
+        "update_id": 9012,
+        "message": {
+          "message_id": 12,
+          "date": 1797500012,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "video_note": {
+            "file_id": "note",
+            "file_unique_id": "note-u",
+            "length": 384,
+            "duration": 9,
+            "file_size": 1204331
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 412,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a video message]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"412\">\n[sent a video message]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"412\">\n[sent a video message]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "audio",
+    "telegram": [
+      {
+        "update_id": 9013,
+        "message": {
+          "message_id": 13,
+          "date": 1797500013,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "audio": {
+            "file_id": "audio",
+            "file_unique_id": "audio-u",
+            "duration": 1834,
+            "performer": "Ada",
+            "title": "Interview",
+            "file_name": "interview.mp3",
+            "mime_type": "audio/mpeg",
+            "file_size": 6291456
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 413,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent an audio file]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"413\">\n[sent an audio file]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"413\">\n[sent an audio file]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "sticker",
+    "telegram": [
+      {
+        "update_id": 9014,
+        "message": {
+          "message_id": 14,
+          "date": 1797500014,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "sticker": {
+            "file_id": "sticker",
+            "file_unique_id": "sticker-u",
+            "type": "regular",
+            "width": 512,
+            "height": 512,
+            "is_animated": false,
+            "is_video": false,
+            "emoji": "😀",
+            "set_name": "Cats",
+            "file_size": 23456
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 414,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a sticker]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"414\">\n[sent a sticker]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"414\">\n[sent a sticker]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "location",
+    "telegram": [
+      {
+        "update_id": 9015,
+        "message": {
+          "message_id": 15,
+          "date": 1797500015,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "location": {
+            "latitude": 35.2324,
+            "longitude": 139.1069
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 415,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a location]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"415\">\n[sent a location]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"415\">\n[sent a location]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "venue",
+    "telegram": [
+      {
+        "update_id": 9016,
+        "message": {
+          "message_id": 16,
+          "date": 1797500016,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "location": {
+            "latitude": 35.2324,
+            "longitude": 139.1069
+          },
+          "venue": {
+            "location": {
+              "latitude": 35.2324,
+              "longitude": 139.1069
+            },
+            "title": "Hakone Open-Air Museum",
+            "address": "1121 Ninotaira, Hakone"
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 416,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a location]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"416\">\n[sent a location]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"416\">\n[sent a location]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "contact",
+    "telegram": [
+      {
+        "update_id": 9017,
+        "message": {
+          "message_id": 17,
+          "date": 1797500017,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "contact": {
+            "phone_number": "+6591234567",
+            "first_name": "Ada",
+            "last_name": "Tan"
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 417,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a contact]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"417\">\n[sent a contact]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"417\">\n[sent a contact]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "poll",
+    "telegram": [
+      {
+        "update_id": 9018,
+        "message": {
+          "message_id": 18,
+          "date": 1797500018,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "poll": {
+            "id": "5012",
+            "question": "Dinner?",
+            "options": [
+              {
+                "text": "Ramen",
+                "voter_count": 0
+              },
+              {
+                "text": "Sushi",
+                "voter_count": 0
+              }
+            ],
+            "total_voter_count": 0,
+            "is_closed": false,
+            "is_anonymous": true,
+            "type": "regular",
+            "allows_multiple_answers": false
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 418,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a poll]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"418\">\n[sent a poll]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"418\">\n[sent a poll]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dice",
+    "telegram": [
+      {
+        "update_id": 9019,
+        "message": {
+          "message_id": 19,
+          "date": 1797500019,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "dice": {
+            "emoji": "🎲",
+            "value": 4
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 419,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent a dice roll]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"419\">\n[sent a dice roll]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"419\">\n[sent a dice roll]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "too-big",
+    "telegram": [
+      {
+        "update_id": 9020,
+        "message": {
+          "message_id": 20,
+          "date": 1797500020,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "caption": "Our trip",
+          "document": {
+            "file_id": "trip",
+            "file_unique_id": "trip-u",
+            "file_name": "trip.mov",
+            "mime_type": "video/quicktime",
+            "file_size": 327155712
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 420,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"420\">\n[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"420\">\n[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "failed",
+    "telegram": [
+      {
+        "update_id": 9021,
+        "message": {
+          "message_id": 21,
+          "date": 1797500021,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "gone",
+            "file_unique_id": "gone-u",
+            "file_name": "plan.pdf",
+            "mime_type": "application/pdf",
+            "file_size": 1048576
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 421,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent plan.pdf, which Lumkin couldn't download]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"421\">\n[sent plan.pdf, which Lumkin couldn't download]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"421\">\n[sent plan.pdf, which Lumkin couldn't download]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "stalled",
+    "telegram": [
+      {
+        "update_id": 9022,
+        "message": {
+          "message_id": 22,
+          "date": 1797500022,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "photos",
+            "file_unique_id": "photos-u",
+            "file_name": "site-photos.zip",
+            "mime_type": "application/zip",
+            "file_size": 19922944
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 422,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent site-photos.zip, which Lumkin couldn't download]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"422\">\n[sent site-photos.zip, which Lumkin couldn't download]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"422\">\n[sent site-photos.zip, which Lumkin couldn't download]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "unknown-size",
+    "telegram": [
+      {
+        "update_id": 9023,
+        "message": {
+          "message_id": 23,
+          "date": 1797500023,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "document": {
+            "file_id": "dump",
+            "file_unique_id": "dump-u",
+            "file_name": "dump.sql",
+            "mime_type": "application/sql"
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 423,
+        "content": [
+          {
+            "type": "text",
+            "text": "[sent dump.sql, which Lumkin couldn't download]"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"423\">\n[sent dump.sql, which Lumkin couldn't download]\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"423\">\n[sent dump.sql, which Lumkin couldn't download]\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "album",
+    "telegram": [
+      {
+        "update_id": 9024,
+        "message": {
+          "message_id": 24,
+          "date": 1797500024,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "media_group_id": "13477021",
+          "caption": "Trip photos",
+          "photo": [
+            {
+              "file_id": "photo-1-small",
+              "file_unique_id": "photo-1-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-1-medium",
+              "file_unique_id": "photo-1-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-1",
+              "file_unique_id": "photo-1-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 184233
+            }
+          ]
+        }
+      },
+      {
+        "update_id": 9025,
+        "message": {
+          "message_id": 25,
+          "date": 1797500025,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "media_group_id": "13477021",
+          "photo": [
+            {
+              "file_id": "photo-2-small",
+              "file_unique_id": "photo-2-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-2-medium",
+              "file_unique_id": "photo-2-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-2",
+              "file_unique_id": "photo-2-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 201544
+            }
+          ]
+        }
+      },
+      {
+        "update_id": 9026,
+        "message": {
+          "message_id": 26,
+          "date": 1797500026,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "media_group_id": "13477021",
+          "photo": [
+            {
+              "file_id": "photo-3-small",
+              "file_unique_id": "photo-3-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-3-medium",
+              "file_unique_id": "photo-3-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-3",
+              "file_unique_id": "photo-3-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 176004
+            }
+          ]
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 424,
+        "content": [
+          {
+            "type": "text",
+            "text": "Trip photos"
+          },
+          {
+            "type": "file",
+            "hash": "869468e47109d4a27902077802d35f66885b26a2339a3950cf2e92de31d82de3",
+            "mediaType": "image/jpeg",
+            "size": 19,
+            "name": "photo.jpg"
+          }
+        ]
+      },
+      {
+        "event": 425,
+        "content": [
+          {
+            "type": "file",
+            "hash": "b5ceaa1585a1919d344d2d6100e80f91beebcd1bfc18ca50a8387454f60c4bd6",
+            "mediaType": "image/jpeg",
+            "size": 21,
+            "name": "photo.jpg"
+          }
+        ]
+      },
+      {
+        "event": 426,
+        "content": [
+          {
+            "type": "file",
+            "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
+            "mediaType": "image/jpeg",
+            "size": 19,
+            "name": "photo.jpg"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"424\">\nTrip photos"
+        },
+        {
+          "type": "text",
+          "text": "The file \"photo.jpg\" (image/jpeg, 19 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"425\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"426\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"424\">\nTrip photos"
+        },
+        {
+          "type": "text",
+          "text": "The file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/869468e4/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"425\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes), at attachments/b5ceaa15/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"426\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/f405ede8/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "photo-then-question",
+    "telegram": [
+      {
+        "update_id": 9027,
+        "message": {
+          "message_id": 27,
+          "date": 1797500027,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "photo": [
+            {
+              "file_id": "photo-3-small",
+              "file_unique_id": "photo-3-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-3-medium",
+              "file_unique_id": "photo-3-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-3",
+              "file_unique_id": "photo-3-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 176004
+            }
+          ]
+        }
+      },
+      {
+        "update_id": 9028,
+        "message": {
+          "message_id": 28,
+          "date": 1797500028,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "text": "what plant is this?"
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 427,
+        "content": [
+          {
+            "type": "file",
+            "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
+            "mediaType": "image/jpeg",
+            "size": 19,
+            "name": "photo.jpg"
+          }
+        ]
+      },
+      {
+        "event": 428,
+        "content": [
+          {
+            "type": "text",
+            "text": "what plant is this?"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"427\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"428\">\nwhat plant is this?\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"427\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/f405ede8/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"428\">\nwhat plant is this?\n</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "forwarded",
+    "telegram": [
+      {
+        "update_id": 9029,
+        "message": {
+          "message_id": 29,
+          "date": 1797500029,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "forward_origin": {
+            "type": "user",
+            "sender_user": {
+              "id": 222,
+              "is_bot": false,
+              "first_name": "Chanel"
+            },
+            "date": 1797400000
+          },
+          "photo": [
+            {
+              "file_id": "photo-3-small",
+              "file_unique_id": "photo-3-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-3-medium",
+              "file_unique_id": "photo-3-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-3",
+              "file_unique_id": "photo-3-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 176004
+            }
+          ]
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 429,
+        "content": [
+          {
+            "type": "file",
+            "hash": "f405ede83058bc8a5459715697056d3eee172d545a0789d6a5149986d8842049",
+            "mediaType": "image/jpeg",
+            "size": 19,
+            "name": "photo.jpg"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"429\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"429\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/f405ede8/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 19
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        }
+      ]
+    }
+  },
+  {
+    "id": "reply",
+    "telegram": [
+      {
+        "update_id": 9030,
+        "message": {
+          "message_id": 30,
+          "date": 1797500030,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "text": "what about this one?",
+          "reply_to_message": {
+            "message_id": 3,
+            "date": 1797490000,
+            "chat": {
+              "id": 42,
+              "type": "private"
+            },
+            "photo": [
+              {
+                "file_id": "photo-2-small",
+                "file_unique_id": "photo-2-s",
+                "width": 90,
+                "height": 67,
+                "file_size": 1430
+              },
+              {
+                "file_id": "photo-2-medium",
+                "file_unique_id": "photo-2-m",
+                "width": 320,
+                "height": 240,
+                "file_size": 22050
+              },
+              {
+                "file_id": "photo-2",
+                "file_unique_id": "photo-2-l",
+                "width": 1280,
+                "height": 960,
+                "file_size": 201544
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "stored": [
+      {
+        "event": 430,
+        "content": [
+          {
+            "type": "text",
+            "text": "what about this one?"
+          }
+        ]
+      }
+    ],
+    "prompt": {
+      "plain": [
+        {
+          "type": "text",
+          "text": "<message id=\"430\">\nwhat about this one?\n</message>"
+        }
+      ],
+      "workspace": [
+        {
+          "type": "text",
+          "text": "<message id=\"430\">\nwhat about this one?\n</message>"
+        }
+      ]
+    }
+  }
+]
