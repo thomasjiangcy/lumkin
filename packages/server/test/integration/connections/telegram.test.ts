@@ -17,16 +17,16 @@ import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { connectedAccount, connectedResult, Connections, declinedResult } from "@lumkin/api";
+import { Connections } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { DownloadTime } from "#files/sources.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
+import { answer, connectedResult, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText } from "#telegram/cards.ts";
-import { firstOpenAsk } from "#thread/asks.ts";
+import { declinedResult, firstOpenAsk } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -189,8 +189,9 @@ it.live("asks the owner to connect Telegram, and goes on without it when they sa
 
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: declinedResult("telegram") }],
+        content: [{ type: "text", text: declinedResult }],
         isError: true,
+        answer: "no",
       });
       expect((yield* read).asks).toEqual([]);
     }),
@@ -208,13 +209,10 @@ it.live("turns down what isn't a bot's token, without asking Telegram or keeping
   ),
 );
 
-it("tells the model the bot's address, and the page which bot", () => {
-  const result = connectedResult("telegram", "lumkin_home_bot");
-
-  expect(result).toBe(
+it("tells the model the bot's address", () => {
+  expect(connectedResult("lumkin_home_bot")).toBe(
     "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.",
   );
-  expect(connectedAccount(result)).toBe("@lumkin_home_bot");
 });
 
 it.live("pairs the owner once they tap Start with the link, and answers the ask", () =>
@@ -248,8 +246,10 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       const events = yield* finishedTurn;
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: connectedResult("telegram", "lumkin_home_bot") }],
+        content: [{ type: "text", text: connectedResult("lumkin_home_bot") }],
         isError: false,
+        answer: "yes",
+        account: "@lumkin_home_bot",
       });
     }),
   ),
@@ -729,10 +729,10 @@ it.live(
         const [answered] = yield* soon(
           answeredCards(externalThreadId).pipe(Effect.filterOrFail((cards) => cards.length > 0)),
         );
-        expect(answered).toMatchObject({ externalId: "30", result: declinedResult("google") });
-        expect(closedText(answered?.payload ?? "", answered?.result ?? null)).toBe(
-          `${card.text}\n\nNot now.`,
-        );
+        expect(answered).toMatchObject({ externalId: "30", result: declinedResult, answer: "no" });
+        expect(
+          closedText(answered?.payload ?? "", answered?.result ?? null, answered?.answer ?? null),
+        ).toBe(`${card.text}\n\nNot now.`);
         expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-22" }),
         );

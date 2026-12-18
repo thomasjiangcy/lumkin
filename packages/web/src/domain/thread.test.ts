@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { stoppedResult } from "@lumkin/api/events.ts";
-import { connectedResult } from "@lumkin/api";
 import {
   dayOf,
   firstNew,
@@ -130,8 +129,10 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text(connectedResult("google", "you@gmail.com")),
+          content: text("The owner connected you@gmail.com."),
           isError: false,
+          answer: "yes",
+          account: "you@gmail.com",
         },
       }),
     ];
@@ -149,8 +150,10 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text(connectedResult("telegram", "lumkin_home_bot")),
+          content: text("The owner connected their Telegram bot."),
           isError: false,
+          answer: "yes",
+          account: "@lumkin_home_bot",
         },
       }),
     ];

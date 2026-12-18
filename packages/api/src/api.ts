@@ -113,42 +113,12 @@ export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> =
   telegram: "Telegram",
 };
 
-export const declinedResult = (capability: typeof Capability.Type) =>
-  `The owner chose not to connect ${capabilityWords[capability]}.`;
-
-export const connectedResult = (capability: typeof Capability.Type, account: string | null) =>
-  account === null
-    ? "The owner connected it."
-    : capability === "model"
-      ? `The owner connected their ${account}, which you think with from now on.`
-      : capability === "telegram"
-        ? `The owner connected their Telegram bot, @${account}, at https://t.me/${account}, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`
-        : `The owner connected ${account}. Its services are listed in your instructions from now on.`;
-
-export const switchedResult = (key: "model.provider" | "model.name", value: string) =>
-  key === "model.provider" && Schema.is(ModelProvider)(value)
-    ? `The owner switched you to their ${providerWords[value]}.`
-    : value === ""
-      ? "The owner switched you back to the model you were connected with."
-      : `The owner switched you to ${value}.`;
-
 export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
     ? `Switch to your ${providerWords[provider]}?`
     : name === ""
       ? `Switch back to your ${providerWords[provider]}'s own model?`
       : `Switch to ${name}?`;
-
-export const notSwitchedResult = "The owner chose not to switch.";
-
-export const connectedAccount = (result: string) =>
-  (
-    /^The owner connected (.+)\. Its services are listed in your instructions from now on\.$/.exec(
-      result,
-    ) ??
-    /^The owner connected their (.+), which you think with from now on\.$/.exec(result) ??
-    /^The owner connected their Telegram bot, (@\w+), at /.exec(result)
-  )?.[1] ?? null;
 
 export const Ask = Schema.Struct({
   toolCallId: Schema.String,

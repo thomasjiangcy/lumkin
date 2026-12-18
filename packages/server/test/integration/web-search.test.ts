@@ -10,7 +10,6 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-import { declinedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
@@ -18,6 +17,7 @@ import * as LocalFiles from "#files/local.ts";
 import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { Server } from "#server.ts";
+import { declinedResult } from "#thread/asks.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -429,7 +429,7 @@ it.live("keeps asking when the owner turns down signing in to Parallel", () =>
   ),
 );
 
-const declined = [{ type: "text", text: declinedResult("search") }];
+const declined = [{ type: "text", text: declinedResult }];
 
 it.live("goes on without searching when the owner says not now", () =>
   serving(() =>
@@ -440,7 +440,12 @@ it.live("goes on without searching when the owner says not now", () =>
       yield* post(`/threads/main/asks/${toolCallId}/decline`);
       const events = yield* finishedTurn;
 
-      expect(finished(events)).toEqual({ toolCallId, content: declined, isError: true });
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: declined,
+        isError: true,
+        answer: "no",
+      });
       expect(events.at(-1)?.data).toEqual({ reason: "done" });
       expect((yield* read).asks).toEqual([]);
     }),
@@ -456,7 +461,12 @@ it.live("takes a new message as not now", () =>
       yield* send("Never mind.");
       const events = yield* finishedTurn;
 
-      expect(finished(events)).toEqual({ toolCallId, content: declined, isError: true });
+      expect(finished(events)).toEqual({
+        toolCallId,
+        content: declined,
+        isError: true,
+        answer: "no",
+      });
       expect(events.filter(({ type }) => type === "input")).toHaveLength(2);
     }),
   ),

@@ -284,6 +284,9 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
   });
 });
 
+export const connectedResult = (account: string) =>
+  `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+
 export class Google extends Context.Service<
   Google,
   {

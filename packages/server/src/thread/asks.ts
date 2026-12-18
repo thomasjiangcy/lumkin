@@ -7,12 +7,20 @@ import { currentProvider } from "#model/models.ts";
 
 export type Capability = typeof Capability.Type;
 
-const Answered = Schema.Struct({
-  toolCallId: Schema.String,
-  capability: Capability,
-  answer: Schema.Literals(["declined", "stopped", "connected"]),
-  account: Schema.NullOr(Schema.String),
-});
+export const declinedResult = "The owner said no.";
+
+const Answered = Schema.Union([
+  Schema.Struct({
+    toolCallId: Schema.String,
+    answer: Schema.Literals(["declined", "stopped"]),
+  }),
+  Schema.Struct({
+    toolCallId: Schema.String,
+    answer: Schema.Literal("connected"),
+    account: Schema.NullOr(Schema.String),
+    result: Schema.String,
+  }),
+]);
 
 export const openAsk = Effect.fn("asks.open")(function* (
   threadId: number,
@@ -174,11 +182,12 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
 export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
   threadId: number,
   toolCallId: string,
+  result: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
-    update asks set answer = 'connected'
+    update asks set answer = 'connected', result = ${result}
     where thread_id = ${threadId} and tool_call_id = ${toolCallId} and answer is null
   `;
 });
@@ -216,13 +225,14 @@ export const closeAsks = Effect.fn("asks.close")(function* (capability: Capabili
 export const connectedAsks = Effect.fn("asks.connected")(function* (
   capability: Capability,
   account: string,
+  result: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const answer = SqlSchema.findAll({
     Request: Capability,
     Result: Schema.Struct({ threadId: Schema.Int }),
     execute: (capability) => sql`
-      update asks set answer = 'connected', account = ${account}
+      update asks set answer = 'connected', account = ${account}, result = ${result}
       where capability = ${capability} and answer is null
       returning thread_id as threadId
     `,
@@ -238,7 +248,7 @@ export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) 
     Result: Answered,
     execute: (id) => sql`
       delete from asks where thread_id = ${id} and answer is not null
-      returning tool_call_id as toolCallId, capability, answer, account
+      returning tool_call_id as toolCallId, answer, account, result
     `,
   });
 

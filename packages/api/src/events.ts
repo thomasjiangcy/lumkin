@@ -72,6 +72,8 @@ export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
   isError: Schema.Boolean,
+  answer: Schema.optionalKey(Schema.Literals(["yes", "no"])),
+  account: Schema.optionalKey(Schema.String),
 });
 
 export const stoppedResult = "Stopped before it finished.";

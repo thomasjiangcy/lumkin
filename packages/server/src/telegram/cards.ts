@@ -1,13 +1,6 @@
 import { Schema } from "effect";
 
-import {
-  Capability,
-  capabilityWords,
-  declinedResult,
-  type ModelSwitch,
-  notSwitchedResult,
-  switchQuestion,
-} from "@lumkin/api";
+import { type Capability, capabilityWords, type ModelSwitch, switchQuestion } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
@@ -100,9 +93,7 @@ const Sent = Schema.fromJsonString(
   }),
 );
 
-const declined = new Set([notSwitchedResult, ...Capability.literals.map(declinedResult)]);
-
-export const closedText = (payload: string, result: string | null) => {
+export const closedText = (payload: string, result: string | null, answer: "yes" | "no" | null) => {
   const sent = Schema.decodeUnknownSync(Sent)(payload);
   const pressedWith = (answer: string) =>
     sent.reply_markup.inline_keyboard
@@ -111,7 +102,7 @@ export const closedText = (payload: string, result: string | null) => {
   const said =
     result === stoppedResult
       ? "Stopped."
-      : result !== null && declined.has(result)
+      : answer === "no"
         ? "Not now."
         : pressedWith("switch")
           ? "Switched."

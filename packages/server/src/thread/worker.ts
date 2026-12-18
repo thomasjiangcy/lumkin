@@ -1,7 +1,6 @@
 import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { connectedResult, declinedResult, notSwitchedResult, switchedResult } from "@lumkin/api";
 import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import {
@@ -12,7 +11,7 @@ import {
   releaseClaim,
   renewClaim,
 } from "./claims.ts";
-import { askedChange, takeAnswered } from "./asks.ts";
+import { declinedResult, takeAnswered } from "./asks.ts";
 import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
@@ -85,30 +84,27 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
     Effect.gen(function* () {
       const answered = yield* takeAnswered(claim.threadId);
 
-      for (const { toolCallId, capability, answer, account } of answered) {
-        const change = yield* askedChange(claim.threadId, toolCallId);
-
-        if (answer === "declined") {
+      for (const ask of answered) {
+        if (ask.answer === "declined") {
           yield* appendInTransaction(claim, {
             type: "tool-finished",
             data: {
-              toolCallId,
-              content: text(Option.isNone(change) ? declinedResult(capability) : notSwitchedResult),
+              toolCallId: ask.toolCallId,
+              content: text(declinedResult),
               isError: true,
+              answer: "no",
             },
           });
         }
-        if (answer === "connected") {
+        if (ask.answer === "connected") {
           yield* appendInTransaction(claim, {
             type: "tool-finished",
             data: {
-              toolCallId,
-              content: text(
-                Option.isNone(change) || account !== null
-                  ? connectedResult(capability, account)
-                  : switchedResult(change.value.key, change.value.value),
-              ),
+              toolCallId: ask.toolCallId,
+              content: text(ask.result),
               isError: false,
+              answer: "yes",
+              ...(ask.account === null ? {} : { account: ask.account }),
             },
           });
         }

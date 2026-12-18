@@ -9,8 +9,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
-import { connectedResult } from "@lumkin/api";
-import { Google, GoogleSignInFailed } from "#connections/google.ts";
+import { connectedResult, Google, GoogleSignInFailed } from "#connections/google.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -324,8 +323,10 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       const events = yield* finishedTurn;
       expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: connectedResult("google", "ana@example.com") }],
+        content: [{ type: "text", text: connectedResult("ana@example.com") }],
         isError: false,
+        answer: "yes",
+        account: "ana@example.com",
       });
       expect((yield* read).asks).toEqual([]);
       expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(

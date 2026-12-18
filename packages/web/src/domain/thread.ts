@@ -2,10 +2,6 @@ import { DateTime, Predicate } from "effect";
 
 import {
   type Ask as AskSchema,
-  Capability,
-  connectedAccount,
-  declinedResult,
-  notSwitchedResult,
   type ThreadOn as ThreadOnSchema,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
@@ -306,14 +302,10 @@ export const project = (
           if (event.data.isError && output === stoppedResult) {
             return { ...tool, state: "stopped" };
           }
-          if (
-            event.data.isError &&
-            (output === notSwitchedResult ||
-              Capability.literals.some((capability) => output === declinedResult(capability)))
-          ) {
+          if (event.data.answer === "no") {
             return { ...tool, state: "skipped" };
           }
-          const account = connectedAccount(output);
+          const account = event.data.account ?? null;
 
           return {
             ...tool,
