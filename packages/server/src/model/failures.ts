@@ -59,7 +59,7 @@ export const plan = (name: string): Overrides => ({
 const isKind = (reason: string | undefined): reason is Kind =>
   kinds.some((kind) => kind === reason);
 
-export const describe =
+export const words =
   (name: string, overrides: Overrides = {}) =>
   (reason: string | undefined): Words =>
     isKind(reason)

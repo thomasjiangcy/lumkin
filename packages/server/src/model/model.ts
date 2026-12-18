@@ -17,7 +17,7 @@ import * as Headers from "effect/http/Headers";
 
 import type { ReasoningEffort } from "@lumkin/api";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { describe, plan, type Words } from "#model/failures.ts";
+import * as Failures from "#model/failures.ts";
 import type { Reasoning } from "#model/openai.ts";
 
 export type Effort = typeof ReasoningEffort.Type;
@@ -30,7 +30,7 @@ export class Model extends Context.Service<
     readonly model: string;
     readonly contextWindow: number | undefined;
     readonly connection: string;
-    readonly failed: (reason: string | undefined) => Words;
+    readonly failed: (reason: string | undefined) => Failures.Words;
   }
 >()("lumkin/Model") {}
 
@@ -47,7 +47,7 @@ export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
   readonly connection?: string;
-  readonly failed?: (reason: string | undefined) => Words;
+  readonly failed?: (reason: string | undefined) => Failures.Words;
   readonly model: string;
   readonly contextWindow?: number | undefined;
   readonly apiKey?: Redacted.Redacted | undefined;
@@ -62,7 +62,7 @@ export const openAi = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
       connection: options.connection ?? "openai_api",
-      failed: options.failed ?? describe("OpenAI"),
+      failed: options.failed ?? Failures.words("OpenAI"),
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/openai.ts")).pipe(
@@ -85,7 +85,7 @@ export const anthropic = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
       connection: "anthropic_api",
-      failed: describe("Anthropic"),
+      failed: Failures.words("Anthropic"),
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/anthropic.ts")).pipe(
@@ -104,7 +104,7 @@ export const chatGpt = (options: {
     openAi({
       ...options,
       connection: "chatgpt_plan",
-      failed: describe("ChatGPT", plan("ChatGPT")),
+      failed: Failures.words("ChatGPT", Failures.plan("ChatGPT")),
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       reasoning: {
         summary: "auto",

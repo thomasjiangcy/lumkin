@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { declinedResult, notSwitchedResult } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 
-import { describe, plan, recorded } from "#model/failures.ts";
+import * as Failures from "#model/failures.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
@@ -122,13 +122,13 @@ const failed = (
   reason: string,
   resetAt: number | null = null,
   connection = "openai_api",
-  words = describe("OpenAI"),
+  words = Failures.words("OpenAI"),
 ) => ({
   message: "Incorrect API key provided.",
   retryable: false,
   reason,
   ...(resetAt === null ? {} : { resetAt }),
-  ...recorded(connection, words(reason)),
+  ...Failures.recorded(connection, words(reason)),
 });
 const now = 1_800_000_000_000;
 
@@ -163,7 +163,7 @@ it("links Lumkin's page when the model needs connecting again", () => {
 
 it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
   const chatGpt = (reason: string) =>
-    failed(reason, null, "chatgpt_plan", describe("ChatGPT", plan("ChatGPT")));
+    failed(reason, null, "chatgpt_plan", Failures.words("ChatGPT", Failures.plan("ChatGPT")));
 
   expect(failureNotice(chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't reply. You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",

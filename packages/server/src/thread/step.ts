@@ -1,7 +1,7 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { recorded } from "#model/failures.ts";
+import * as Failures from "#model/failures.ts";
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
@@ -229,7 +229,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
                 : failure.message,
               retryable: failure.kind === "retry",
               ...(failure.reason === undefined ? {} : { reason: failure.reason }),
-              ...recorded(connection, failed(failure.reason)),
+              ...Failures.recorded(connection, failed(failure.reason)),
               ...(tooLong
                 ? { resetAt: Math.round(now + Duration.toMillis(wait)) }
                 : failure.resetAt === undefined
