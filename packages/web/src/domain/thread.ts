@@ -9,7 +9,7 @@ import {
   type ThreadOn as ThreadOnSchema,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
-import type { Content, File } from "@lumkin/api/content.ts";
+import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 
 type Waiting = typeof WaitingMessage.Type;
@@ -445,7 +445,7 @@ export const exchanges = (items: ReadonlyArray<Item>): ReadonlyArray<Exchange> =
 export interface Sent {
   readonly key: string;
   readonly text: string;
-  readonly files: ReadonlyArray<Attachment>;
+  readonly files: ReadonlyArray<typeof StoredFile.Type>;
   readonly queueId: number | null;
   readonly time: number | null;
 }

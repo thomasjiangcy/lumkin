@@ -1,3 +1,5 @@
+import { FileSources } from "#files/sources.ts";
+import { telegramFiles } from "#telegram/files.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } from "effect";
@@ -133,7 +135,10 @@ it.live(
         },
       ]);
       const kept = shownPicture[1];
-      const chunks = kept?.type === "file" ? yield* Stream.runCollect(store.get(kept.hash)) : [];
+      const chunks =
+        kept?.type === "file" && "hash" in kept
+          ? yield* Stream.runCollect(store.get(kept.hash))
+          : [];
       expect(chunks.flatMap((chunk) => [...chunk])).toEqual([...picture]);
       expect(yield* readFile.run({ path: "report" }, context)).toEqual([
         { type: "text", text: "report is a PDF:" },
@@ -343,19 +348,23 @@ it.live("offers the tools that act in an environment only when there is one", ()
     const services = yield* Effect.context<
       SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
     >();
-    expect(toolsFor(search, mcp, Option.none(), services).map(({ name }) => name)).toEqual([
-      "current_time",
-      "read_output",
-      "grep_output",
-      "web_fetch",
-      "web_search",
-      "codemode",
-      "connect",
-      "reply_in_thread",
-      "change_setting",
-    ]);
+    const sources = FileSources.of({ telegram: yield* telegramFiles });
+    expect(toolsFor(search, mcp, Option.none(), sources, services).map(({ name }) => name)).toEqual(
+      [
+        "current_time",
+        "read_output",
+        "grep_output",
+        "web_fetch",
+        "web_search",
+        "codemode",
+        "connect",
+        "reply_in_thread",
+        "change_setting",
+        "fetch_files",
+      ],
+    );
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment), services);
+    const tools = toolsFor(search, mcp, Option.some(yield* Environment), sources, services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
@@ -368,6 +377,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "connect",
       "reply_in_thread",
       "change_setting",
+      "fetch_files",
       "read_file",
       "write_file",
       "edit_file",

@@ -113,6 +113,7 @@ it.live("answers a message sent through the API", () =>
         "connect",
         "reply_in_thread",
         "change_setting",
+        "fetch_files",
       ],
     });
   }).pipe(Effect.scoped),
@@ -252,6 +253,7 @@ it.live("runs commands in the environment, when there is one", () =>
         "connect",
         "reply_in_thread",
         "change_setting",
+        "fetch_files",
         "read_file",
         "write_file",
         "edit_file",
@@ -386,7 +388,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2350)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2620)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -477,7 +479,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2400)));
+      }).pipe(Effect.provide(Lumkin(url, none, 2600)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 

@@ -1,12 +1,12 @@
 import { Effect, Option, Stream } from "effect";
 
-import type { File } from "@lumkin/api/content.ts";
+import type { StoredFile } from "@lumkin/api/content.ts";
 import { Environments } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
 
-type Attached = typeof File.Type;
+type Attached = typeof StoredFile.Type;
 
 export type Loaded = ReadonlyMap<string, Uint8Array | Page>;
 
@@ -52,7 +52,9 @@ const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"
   new Map(
     events.flatMap((event) =>
       (event.type === "input" || event.type === "tool-finished") && types.includes(event.type)
-        ? event.data.content.flatMap((part) => (part.type === "file" ? [[part.hash, part]] : []))
+        ? event.data.content.flatMap((part) =>
+            part.type === "file" && "hash" in part ? [[part.hash, part] as const] : [],
+          )
         : [],
     ),
   );

@@ -626,6 +626,36 @@ const sentFiles = [
   finished("done", today + (8 * 60 + 12) * minute + 4100),
 ];
 
+const notDownloaded = [
+  ...history,
+  {
+    type: "input",
+    data: {
+      queueId: 20,
+      authorId: 1,
+      receivedAt: today + (8 * 60 + 9) * minute,
+      content: [
+        ...text("Our trip, from the drone"),
+        {
+          type: "file" as const,
+          mediaType: "video/quicktime",
+          size: 312_000_000,
+          name: "trip.mov",
+          origin: { source: "telegram" as const, chat: 42, message: 14, file: "film" },
+        },
+      ],
+    },
+    createdAt: today + (8 * 60 + 9) * minute,
+  } satisfies Unnumbered,
+  responded(
+    text(
+      "Telegram only lets bots download files up to 20 MB, so I couldn't get trip.mov. Could you send it another way?",
+    ),
+    today + (8 * 60 + 9) * minute + 5000,
+  ),
+  finished("done", today + (8 * 60 + 9) * minute + 5100),
+];
+
 type Attached = Model["attached"][number];
 const attaching = (
   key: string,
@@ -990,6 +1020,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
   "sent-files": { props, layer: showing(sentFiles) },
+  "sent-file-not-downloaded": { props, layer: showing(notDownloaded) },
   attaching: {
     props,
     model: model({

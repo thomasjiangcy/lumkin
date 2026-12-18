@@ -68,8 +68,19 @@ const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false)
     );
 
 export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
-  const href = `/files/${file.hash}`;
   const name = file.name ?? "Untitled";
+  const kind = kindOf(file.mediaType, file.name);
+
+  if (!("hash" in file)) {
+    return h.span
+      .class("file", "paper")
+      .attr("title", name)
+      .children(
+        h.span.class("file-mark").children(Page(h)),
+        FileWords(h, name, `${kind} · not downloaded`),
+      );
+  }
+  const href = `/files/${file.hash}`;
 
   return pictures.has(file.mediaType)
     ? h.a
@@ -88,7 +99,7 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
         })
         .children(
           h.span.class("file-mark").children(Page(h)),
-          FileWords(h, name, `${kindOf(file.mediaType, file.name)} · ${sizeOf(file.size)}`),
+          FileWords(h, name, `${kind} · ${sizeOf(file.size)}`),
         );
 };
 

@@ -2,6 +2,7 @@ import { Context, Effect, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { Environment } from "#environment/environment.ts";
+import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
@@ -15,6 +16,7 @@ import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { editFile } from "./edit-file.ts";
+import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
@@ -60,6 +62,7 @@ export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
+  sources: Context.Service.Shape<typeof FileSources>,
   services: Context.Context<
     SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
   >,
@@ -70,6 +73,7 @@ export const toolsFor = (
   connect,
   withContext(replyInThread, services),
   withContext(changeSetting, services),
+  withContext(withService(fetchFiles, FileSources, sources), services),
   ...Option.match(environment, {
     onNone: () => [],
     onSome: (environment) => [
