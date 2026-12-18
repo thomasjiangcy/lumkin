@@ -21,6 +21,7 @@ import { connectedAccount, connectedResult, Connections, declinedResult } from "
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
+import { DownloadTime } from "#telegram/messages.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText } from "#telegram/cards.ts";
@@ -413,6 +414,7 @@ const hosted = {
   "photo-large": { path: "photos/file_2.jpg", bytes: bytes("large picture") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
+  slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
 };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -441,7 +443,7 @@ const storedText = (hash: string) =>
   );
 
 it.live(
-  "downloads the owner's photos and documents into files the model reads, and says which it couldn't",
+  "downloads the owner's photos and documents into files the model reads, and says which it couldn't get in time",
   () =>
     Effect.gen(function* () {
       const api = yield* startTelegramApi(Redacted.value(bot.token), hosted);
@@ -483,6 +485,7 @@ it.live(
                 caption: "Our trip",
               }),
               message(15, { document: { file_id: "gone", file_name: "old.zip" } }),
+              message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* answer(bot.username, update)).toEqual(Option.none());
             }
@@ -516,8 +519,9 @@ it.live(
                 },
               ],
               [{ type: "text", text: "[sent old.zip, which Lumkin couldn't download]" }],
+              [{ type: "text", text: "[sent big.bin, which Lumkin couldn't download]" }],
             ]);
-            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone"]);
+            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "slow"]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
 
             const parts = yield* soon(
@@ -526,7 +530,7 @@ it.live(
                 Effect.flatMap(Schema.decodeUnknownEffect(Called)),
                 Effect.map(({ messages }) => messages.flatMap(({ parts }) => parts)),
                 Effect.filterOrFail((parts) =>
-                  parts.some(({ text }) => typeof text === "string" && text.includes("old.zip")),
+                  parts.some(({ text }) => typeof text === "string" && text.includes("big.bin")),
                 ),
               ),
             );
@@ -553,7 +557,7 @@ it.live(
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
         api.url,
       );
-    }).pipe(Effect.scoped),
+    }).pipe(Effect.provideService(DownloadTime, Duration.millis(300)), Effect.scoped),
 );
 
 const long = `**Booked.** ${"Thursday works. ".repeat(200).trim()}\n\n${"Friday too. ".repeat(250).trim()}`;

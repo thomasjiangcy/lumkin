@@ -5,6 +5,7 @@ import { Effect } from "effect";
 export interface Hosted {
   readonly path: string;
   readonly bytes: Uint8Array;
+  readonly stalls?: boolean;
 }
 
 export const startTelegramApi = (token: string, files: Readonly<Record<string, Hosted>>) =>
@@ -53,6 +54,10 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
           if (request.method === "GET" && hosted !== undefined) {
             fetched.push(hosted.path);
             response.writeHead(200, { "content-type": "application/octet-stream" });
+            if (hosted.stalls === true) {
+              response.write(hosted.bytes);
+              return;
+            }
             response.end(hosted.bytes);
             return;
           }
@@ -69,7 +74,11 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
         url: `http://127.0.0.1:${port}`,
         looked,
         fetched,
-        close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+        close: () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
       };
     }),
     (api) => Effect.promise(api.close),

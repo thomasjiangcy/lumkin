@@ -1,8 +1,8 @@
-import { Effect, Option, Schema } from "effect";
+import { Context, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
-import { Telegram, type Update } from "#connections/telegram.ts";
+import { Telegram, TelegramUnavailable, type Update } from "#connections/telegram.ts";
 import { upload } from "#files/uploads.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
@@ -29,6 +29,10 @@ const Raw = Schema.Struct({
 });
 
 const largestDownload = 20 * 1024 ** 2;
+
+export const DownloadTime = Context.Reference<Duration.Duration>("lumkin/TelegramDownloadTime", {
+  defaultValue: () => Duration.minutes(2),
+});
 
 const Sized = {
   file_id: Schema.String,
@@ -124,6 +128,10 @@ const contentOf = Effect.fn("telegram.content")(function* (
     return [{ type: "text" as const, text: said(message, `${label}, ${why}`) }];
   }
   const file = yield* download(attachment.value).pipe(
+    Effect.timeoutOrElse({
+      duration: yield* DownloadTime,
+      orElse: () => Effect.fail(new TelegramUnavailable({})),
+    }),
     Effect.catch((error) =>
       Effect.as(
         Effect.logWarning("Couldn't download a file from Telegram", error._tag),
