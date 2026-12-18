@@ -31,11 +31,64 @@ export const Event = NewEvent.mapMembers(logged);
 export type NewEvent = typeof NewEvent.Type;
 export type Event = typeof Event.Type;
 
+const textOf = (parts: ReadonlyArray<{ readonly type: string; readonly text?: string }>) =>
+  parts
+    .flatMap((part) => (part.type === "text" && part.text !== undefined ? [part.text] : []))
+    .join("\n\n");
+
+const keep = Effect.fn("events.keep")(function* (event: Event) {
+  const sql = yield* SqlClient.SqlClient;
+
+  switch (event.type) {
+    case "input":
+      yield* sql`insert into message_text ${sql.insert({
+        event_id: event.id,
+        thread_id: event.threadId,
+        author_id: event.data.authorId,
+        sent_at: event.data.receivedAt,
+        text: textOf(event.data.content),
+      })}`;
+      break;
+    case "model-responded": {
+      const text = textOf(event.data.content);
+
+      if (text !== "") {
+        yield* sql`insert into message_text ${sql.insert({
+          event_id: event.id,
+          thread_id: event.threadId,
+          author_id: null,
+          sent_at: event.createdAt,
+          text,
+        })}`;
+      }
+      break;
+    }
+    case "tool-started":
+      yield* sql`insert into tool_call ${sql.insert({
+        id: event.data.toolCallId,
+        thread_id: event.threadId,
+        name: event.data.name,
+        input: JSON.stringify(event.data.arguments),
+        started_at: event.createdAt,
+      })} on conflict do nothing`;
+      break;
+    case "tool-finished":
+      yield* sql`
+        update tool_call set
+          result = ${textOf(event.data.content)},
+          failed = ${event.data.isError ? 1 : 0},
+          finished_at = ${event.createdAt}
+        where thread_id = ${event.threadId} and id = ${event.data.toolCallId}
+      `;
+      break;
+  }
+});
+
 export class ClaimLost extends Data.TaggedError("ClaimLost")<{
   readonly threadId: number;
 }> {}
 
-const insertEvent = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
+const insertAndKeep = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOneOption({
@@ -48,11 +101,18 @@ const insertEvent = Effect.fnUntraced(function* ({ id, threadId }: Claim, event:
     `,
   });
 
-  return yield* Option.match(yield* insert(event), {
+  const appended = yield* Option.match(yield* insert(event), {
     onNone: () => new ClaimLost({ threadId }),
     onSome: Effect.succeed,
   });
+
+  yield* keep(appended);
+
+  return appended;
 });
+
+const insertEvent = (claim: Claim, event: NewEvent) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(insertAndKeep(claim, event)));
 
 export const threadChanged = (threadId: number) =>
   Effect.flatMap(Updates, ({ send }) => send({ type: "thread-changed", threadId }));
