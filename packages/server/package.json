@@ -7,8 +7,8 @@
     "#*": "./src/*"
   },
   "scripts": {
-    "dev": "LUMKIN_URL=${LUMKIN_URL:-http://localhost:4000} node --watch src/main.ts serve",
-    "start": "node src/main.ts serve"
+    "dev": "LUMKIN_URL=${LUMKIN_URL:-http://localhost:4000} node --watch src/cli/main.ts serve",
+    "start": "node src/cli/main.ts serve"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.334",

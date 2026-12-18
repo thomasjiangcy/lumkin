@@ -1,8 +1,6 @@
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { Defuddle } from "defuddle/node";
-import { parseHTML } from "linkedom";
 import { globalHttpAgent, globalHttpsAgent } from "request-filtering-agent";
 
 import { makeTool, text, ToolFailed } from "./tool.ts";
@@ -17,7 +15,13 @@ const publicWeb = NodeHttpClient.layerNodeHttpNoAgent.pipe(
 
 const read = (html: string, url: string) =>
   Effect.tryPromise({
-    try: () => Defuddle(parseHTML(html).document, url, { markdown: true, useAsync: false }),
+    try: async () => {
+      const [{ Defuddle }, { parseHTML }] = await Promise.all([
+        import("defuddle/node"),
+        import("linkedom"),
+      ]);
+      return Defuddle(parseHTML(html).document, url, { markdown: true, useAsync: false });
+    },
     catch: (error) =>
       new ToolFailed({
         message: `Couldn't read ${url}: ${error instanceof Error ? error.message : String(error)}`,
