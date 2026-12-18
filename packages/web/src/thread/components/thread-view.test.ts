@@ -5,7 +5,6 @@ import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
-import { declinedResult } from "@lumkin/api";
 import type { ModelFailure } from "@lumkin/api/events.ts";
 
 import {
@@ -1445,8 +1444,9 @@ const skipped = {
       type: "tool-finished" as const,
       data: {
         toolCallId: "call-search",
-        content: [{ type: "text" as const, text: declinedResult("search") }],
+        content: [{ type: "text" as const, text: "The owner said no." }],
         isError: true,
+        accepted: false,
       },
       id: 4,
       threadId: 1,

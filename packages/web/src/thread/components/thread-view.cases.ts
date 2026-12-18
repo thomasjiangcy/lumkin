@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { type Ask, type Connections, connectedResult, declinedResult } from "@lumkin/api";
+import type { Ask, Connections } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
@@ -290,14 +290,17 @@ const thought = [
   finished("done", asked + 8100),
 ];
 
+const saidNo = "The owner said no.";
+
 const declinedSearch = [
   ...askingToSearch,
   {
     type: "tool-finished",
     data: {
       toolCallId: "call-search",
-      content: text(declinedResult("search")),
+      content: text(saidNo),
       isError: true,
+      accepted: false,
     },
     createdAt: asked + 20_000,
   } satisfies Unnumbered,
@@ -317,8 +320,9 @@ const messagedWhileAsking = [
     type: "tool-finished",
     data: {
       toolCallId: "call-search",
-      content: text(declinedResult("search")),
+      content: text(saidNo),
       isError: true,
+      accepted: false,
     },
     createdAt: asked + 15_100,
   } satisfies Unnumbered,
@@ -345,6 +349,24 @@ const toolDone = (id: string, output: string, at: number, isError = false): Unnu
   createdAt: at,
 });
 
+const declined = (id: string, at: number): Unnumbered => ({
+  type: "tool-finished",
+  data: { toolCallId: id, content: text(saidNo), isError: true, accepted: false },
+  createdAt: at,
+});
+
+const connectedTo = (id: string, account: string, at: number): Unnumbered => ({
+  type: "tool-finished",
+  data: {
+    toolCallId: id,
+    content: text(`The owner connected ${account}.`),
+    isError: false,
+    accepted: true,
+    account,
+  },
+  createdAt: at,
+});
+
 const connectGoogle = (output: string): Tool => ["connect", { service: "google" }, output];
 
 const accountant: Tool = [
@@ -367,7 +389,7 @@ const gmailAsks = [
 
 const lookedInGmail = [
   ...askingForGmail,
-  toolDone("call-connect", connectedResult("google", "you@gmail.com"), asked + 90_000),
+  connectedTo("call-connect", "you@gmail.com", asked + 90_000),
   responded([call("call-accountant", accountant)], asked + 92_000),
   started("call-accountant", accountant, asked + 92_100),
   toolDone("call-accountant", accountant[2], asked + 93_000),
@@ -382,7 +404,7 @@ const lookedInGmail = [
 
 const declinedGmail = [
   ...askingForGmail,
-  toolDone("call-connect", declinedResult("google"), asked + 20_000, true),
+  declined("call-connect", asked + 20_000),
   responded(
     text("I can't look without Gmail connected. Ask me again whenever you'd like to set it up."),
     asked + 22_000,
@@ -402,7 +424,7 @@ const addAsks = [
 
 const addedAccount = [
   ...addingAccount,
-  toolDone("call-add", connectedResult("google", "you@work.com"), asked + 150_000),
+  connectedTo("call-add", "you@work.com", asked + 150_000),
   responded(text("Done. I can look in both now: you@gmail.com and you@work.com."), asked + 152_000),
   finished("done", asked + 152_100),
 ];
@@ -419,7 +441,7 @@ const telegramAsks = [{ toolCallId: "call-telegram", capability: "telegram" as c
 
 const connectedTelegram = [
   ...askingForTelegram,
-  toolDone("call-telegram", connectedResult("telegram", "lumkin_home_bot"), asked + 60_000),
+  connectedTo("call-telegram", "@lumkin_home_bot", asked + 60_000),
   responded(
     text(
       "Your bot [@lumkin_home_bot](https://t.me/lumkin_home_bot) is connected. Messages to it don't reach me yet.",

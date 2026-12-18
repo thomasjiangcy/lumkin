@@ -18,8 +18,11 @@ export const pairedWords =
 
 export const expiredWords = "That link has expired. Open the new one from Lumkin's page.";
 
+export const connectedResult = (username: string) =>
+  `The owner connected their Telegram bot, @${username}, at https://t.me/${username}, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
+
 export const telegramConnected = Effect.fn("telegram.connected")(function* (username: string) {
-  const waited = yield* connectedAsks("telegram", username);
+  const waited = yield* connectedAsks("telegram", `@${username}`, connectedResult(username));
   const { send } = yield* Updates;
 
   yield* send({ type: "connections-changed" });

@@ -8,7 +8,7 @@ import { type Ask, LumkinApi, providerWords, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { Google } from "#connections/google.ts";
+import { connectedResult as googleConnected, Google } from "#connections/google.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -17,7 +17,7 @@ import { Telegram } from "#connections/telegram.ts";
 import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
 import { Models, signInRefused } from "#model/models.ts";
-import type { Provider } from "#model/providers.ts";
+import { connectedResult as modelConnected, type Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -379,7 +379,11 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const use = (provider: Provider) =>
       Effect.gen(function* () {
         yield* changeSetting("model.provider", provider);
-        const waited = yield* connectedAsks("model", providerWords[provider]);
+        const waited = yield* connectedAsks(
+          "model",
+          providerWords[provider],
+          modelConnected(provider),
+        );
         yield* Effect.forEach(waited, threadChanged, { discard: true });
       }).pipe(
         Effect.provideService(ChatGpt, chatGpt),
@@ -575,7 +579,7 @@ const finishGoogleSignIn = Effect.gen(function* () {
   return yield* google.finish(new URL(request.url, "http://lumkin").searchParams).pipe(
     Effect.flatMap((account) =>
       Effect.gen(function* () {
-        const waited = yield* connectedAsks("google", account);
+        const waited = yield* connectedAsks("google", account, googleConnected(account));
 
         yield* send({ type: "connections-changed" });
         if (waited.length > 0) {

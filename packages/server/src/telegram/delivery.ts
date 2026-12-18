@@ -152,7 +152,7 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
           bot.token,
           chatId,
           Number(card.externalId),
-          closedText(card.payload, card.result),
+          closedText(card.payload, card.result, card.accepted),
         )
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>

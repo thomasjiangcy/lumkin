@@ -17,7 +17,6 @@ import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { declinedResult } from "@lumkin/api";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
@@ -38,6 +37,7 @@ import { McpServers } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ClaudeConversations, claudePlan, CurrentThread } from "#claude-code/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
+import { declinedResult } from "#thread/asks.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
@@ -122,7 +122,7 @@ const answered = (
 });
 
 const declined = (reply: LanguageModel.GenerateTextResponse<any>) =>
-  answered(reply, declinedResult("search"), true);
+  answered(reply, declinedResult, true);
 
 const markOf = (reply: LanguageModel.GenerateTextResponse<any>) =>
   reply.content.find((part) => part.type === "text")?.metadata["claudeCode"];

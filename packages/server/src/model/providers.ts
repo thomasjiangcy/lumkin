@@ -1,12 +1,15 @@
 import { Effect, Option } from "effect";
 
-import type { ModelProvider } from "@lumkin/api";
+import { type ModelProvider, providerWords } from "@lumkin/api";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 
 export type Provider = typeof ModelProvider.Type;
+
+export const connectedResult = (provider: Provider) =>
+  `The owner connected their ${providerWords[provider]}, which you think with from now on.`;
 
 export type ModelConnections = ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan;
 

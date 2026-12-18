@@ -28,7 +28,9 @@ import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, ServerSearch, withTelegramFiles } from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
-import { connectedResult, notSwitchedResult, switchedResult } from "@lumkin/api";
+import { connectedResult } from "#model/providers.ts";
+import { switchedResult } from "#thread/answers.ts";
+import { declinedResult } from "#thread/asks.ts";
 import { changeSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
 
@@ -417,9 +419,7 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
 
       expect(yield* asks).toEqual([]);
       expect(yield* readSettings()).toMatchObject({ "model.provider": "chatgpt_plan" });
-      expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(
-        connectedResult("model", "ChatGPT plan"),
-      );
+      expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(connectedResult("chatgpt_plan"));
     }),
   ),
 );
@@ -490,7 +490,7 @@ it.live("switches to another connected model once the owner says so, and not bef
 
       expect(yield* provider).toBe("chatgpt_plan");
       expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(
-        switchedResult("model.provider", "chatgpt_plan"),
+        switchedResult("chatgpt_plan", null),
       );
 
       yield* changeSetting("model.provider", "openai_api");
@@ -501,7 +501,7 @@ it.live("switches to another connected model once the owner says so, and not bef
       yield* finishedTurns(2);
 
       expect(yield* provider).toBe("openai_api");
-      expect(JSON.stringify((yield* calls(openAi.url)).at(-1))).toContain(notSwitchedResult);
+      expect(JSON.stringify((yield* calls(openAi.url)).at(-1))).toContain(declinedResult);
       expect(yield* answer(second?.toolCallId ?? "", "switch")).toBe(404);
     }),
   ),
@@ -575,7 +575,7 @@ it.live(
           name: "gpt-5.4-mini",
           effort: "",
         });
-        expect(JSON.stringify(made.at(-1))).toContain(switchedResult("model.name", "gpt-5.4-mini"));
+        expect(JSON.stringify(made.at(-1))).toContain(switchedResult("openai_api", "gpt-5.4-mini"));
 
         yield* changeSetting("model.reasoning_effort", "high");
         expect((yield* settings).effort).toBe("high");
@@ -633,8 +633,8 @@ it.live("tells a call that asked to switch models when the owner connects anothe
         "model.provider": "chatgpt_plan",
         "model.name": "",
       });
-      expect(told).toContain(connectedResult("model", "ChatGPT plan"));
-      expect(told).not.toContain(switchedResult("model.name", "gpt-5.4-mini"));
+      expect(told).toContain(connectedResult("chatgpt_plan"));
+      expect(told).not.toContain(switchedResult("openai_api", "gpt-5.4-mini"));
     }),
   ),
 );

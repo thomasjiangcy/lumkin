@@ -1,6 +1,8 @@
 import { Effect, Option } from "effect";
 
+import { providerWords } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
+import type { Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { answerAsks, answerSwitch, closeAsks, switchAsked } from "./asks.ts";
@@ -27,6 +29,13 @@ export const decline = Effect.fn("answers.decline")(function* (
   return true;
 });
 
+export const switchedResult = (provider: Provider, name: string | null) =>
+  name === null
+    ? `The owner switched you to their ${providerWords[provider]}.`
+    : name === ""
+      ? "The owner switched you back to the model you were connected with."
+      : `The owner switched you to ${name}.`;
+
 export const switchModel = Effect.fn("answers.switchModel")(function* (
   threadId: number,
   toolCallId: string,
@@ -41,7 +50,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   yield* Effect.orDie(
     name === null ? changeSetting("model.provider", provider) : changeSetting("model.name", name),
   );
-  yield* answerSwitch(threadId, toolCallId);
+  yield* answerSwitch(threadId, toolCallId, switchedResult(provider, name));
   yield* carryOn(threadId);
   return true;
 });
