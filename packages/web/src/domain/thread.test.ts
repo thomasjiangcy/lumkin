@@ -239,16 +239,7 @@ describe("project", () => {
     ];
     const failed = project(events, [], zone).items.filter((item) => item.kind === "failed");
 
-    expect(failed.map((item) => item.why)).toEqual([
-      {
-        api: "claude-code",
-        provider: "anthropic",
-        reason: "QuotaExhaustedError",
-        message: "You've hit your 5-hour limit",
-        resetAt: morning + hour,
-      },
-      null,
-    ]);
+    expect(failed.map((item) => item.why)).toEqual([limit, null]);
   });
 
   it("says when a turn was stopped, and which tool it stopped", () => {

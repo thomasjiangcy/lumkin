@@ -267,17 +267,7 @@ export const project = (
         you(event.data.queueId, event.data.content, event.data.receivedAt);
         break;
       case "model-responded": {
-        const { api, provider, error } = event.data;
-        why =
-          error === undefined
-            ? null
-            : {
-                api,
-                provider,
-                reason: error.reason ?? null,
-                message: error.message,
-                resetAt: error.resetAt ?? null,
-              };
+        why = event.data.error ?? null;
         if (event.data.stopReason === "error") {
           break;
         }

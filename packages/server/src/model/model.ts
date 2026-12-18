@@ -17,6 +17,7 @@ import * as Headers from "effect/http/Headers";
 
 import type { ReasoningEffort } from "@lumkin/api";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import * as Failures from "#model/failures.ts";
 import type { Reasoning } from "#model/openai.ts";
 
 export type Effort = typeof ReasoningEffort.Type;
@@ -28,6 +29,9 @@ export class Model extends Context.Service<
     readonly provider: string;
     readonly model: string;
     readonly contextWindow: number | undefined;
+    readonly connection: string;
+    readonly name: string;
+    readonly failures: Failures.Explanations;
   }
 >()("lumkin/Model") {}
 
@@ -43,6 +47,9 @@ export const defaultModel = "gpt-6.2-sol";
 export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
+  readonly connection?: string;
+  readonly name?: string;
+  readonly failures?: Failures.Explanations;
   readonly model: string;
   readonly contextWindow?: number | undefined;
   readonly apiKey?: Redacted.Redacted | undefined;
@@ -56,6 +63,9 @@ export const openAi = (options: {
       provider: "openai",
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
+      connection: options.connection ?? "openai_api",
+      name: options.name ?? "OpenAI",
+      failures: options.failures ?? {},
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/openai.ts")).pipe(
@@ -77,6 +87,9 @@ export const anthropic = (options: {
       provider: "anthropic",
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
+      connection: "anthropic_api",
+      name: "Anthropic",
+      failures: {},
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/anthropic.ts")).pipe(
@@ -94,6 +107,9 @@ export const chatGpt = (options: {
   Effect.map(ChatGpt, ({ token }) =>
     openAi({
       ...options,
+      connection: "chatgpt_plan",
+      name: "ChatGPT",
+      failures: Failures.plan("ChatGPT"),
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       reasoning: {
         summary: "auto",

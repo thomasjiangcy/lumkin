@@ -542,6 +542,9 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
   ];
 };
 
+export const startFor = (connection: string | null) =>
+  connection === "claude_plan" ? ("claude" as const) : ("providers" as const);
+
 export const ModelCardNoDeps = Html.component({
   name: "ModelCard",
   props: Schema.Struct({

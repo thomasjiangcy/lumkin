@@ -9,6 +9,7 @@ import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
+import * as Failures from "#model/failures.ts";
 import { type Effort, Model } from "#model/model.ts";
 
 export class CurrentThread extends Context.Service<CurrentThread, number>()(
@@ -944,6 +945,16 @@ export const claudePlan = (options: {
         provider: "anthropic",
         model: options.model,
         contextWindow: contextWindow(options.model),
+        connection: "claude_plan",
+        name: "Claude",
+        failures: {
+          ...Failures.plan("Claude"),
+          AuthenticationError: {
+            said: "Claude Code isn't signed in to your Claude plan any more.",
+            next: null,
+            reconnect: "Sign in again",
+          },
+        },
       })),
     ),
     Layer.effect(
