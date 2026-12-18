@@ -1,7 +1,7 @@
 import type { Migration } from "#database/migrator.ts";
 
-export const keptTables: Migration = {
-  name: "0003_kept_tables",
+export const projections: Migration = {
+  name: "0003_projections",
   statements: [
     `create table message_text (
       event_id integer primary key references events (id),

@@ -36,7 +36,7 @@ const textOf = (parts: ReadonlyArray<{ readonly type: string; readonly text?: st
     .flatMap((part) => (part.type === "text" && part.text !== undefined ? [part.text] : []))
     .join("\n\n");
 
-const keep = Effect.fn("events.keep")(function* (event: Event) {
+const project = Effect.fn("events.project")(function* (event: Event) {
   const sql = yield* SqlClient.SqlClient;
 
   switch (event.type) {
@@ -88,7 +88,7 @@ export class ClaimLost extends Data.TaggedError("ClaimLost")<{
   readonly threadId: number;
 }> {}
 
-const insertAndKeep = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
+const insertAndProject = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOneOption({
@@ -106,13 +106,13 @@ const insertAndKeep = Effect.fnUntraced(function* ({ id, threadId }: Claim, even
     onSome: Effect.succeed,
   });
 
-  yield* keep(appended);
+  yield* project(appended);
 
   return appended;
 });
 
 const insertEvent = (claim: Claim, event: NewEvent) =>
-  Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(insertAndKeep(claim, event)));
+  Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(insertAndProject(claim, event)));
 
 export const threadChanged = (threadId: number) =>
   Effect.flatMap(Updates, ({ send }) => send({ type: "thread-changed", threadId }));
