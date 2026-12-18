@@ -2,6 +2,7 @@ import { DateTime, Predicate } from "effect";
 
 import {
   type Ask as AskSchema,
+  askedAlike,
   type ThreadOn as ThreadOnSchema,
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
@@ -56,21 +57,10 @@ export type Item =
   | {
       readonly kind: "ask";
       readonly key: string;
-      readonly capability: Ask["capability"];
+      readonly ask: Ask;
       readonly toolCallIds: ReadonlyArray<string>;
-      readonly clientSaved: boolean;
-      readonly adding: boolean;
-      readonly account: string | null;
-      readonly switching: NonNullable<Ask["switching"]> | null;
-      readonly bot: string | null;
-      readonly paired: boolean;
-      readonly ranOut: boolean;
     }
-  | {
-      readonly kind: "connected";
-      readonly key: string;
-      readonly capability: Ask["capability"];
-    }
+  | { readonly kind: "connected"; readonly key: string }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
   | { readonly kind: "stopped"; readonly key: string }
@@ -332,8 +322,7 @@ export const project = (
 
   const first = asks.find(({ toolCallId }) => tools.has(toolCallId));
   const asking = asks.filter(
-    ({ toolCallId, capability, switching }) =>
-      tools.has(toolCallId) && capability === first?.capability && switching === first.switching,
+    (ask) => tools.has(ask.toolCallId) && first !== undefined && askedAlike(ask, first),
   );
   for (const { toolCallId } of asking) {
     updateTool(toolCallId, (tool) => ({ ...tool, state: "waiting" }));
@@ -364,21 +353,13 @@ export type AskItem = Extract<Item, { kind: "ask" }>;
 export const askItem = (first: Ask, asking: ReadonlyArray<Ask>): AskItem => ({
   kind: "ask",
   key: `ask-${first.toolCallId}`,
-  capability: first.capability,
+  ask: first,
   toolCallIds: asking.map(({ toolCallId }) => toolCallId),
-  clientSaved: first.clientSaved ?? false,
-  adding: first.adding ?? false,
-  account: first.account ?? null,
-  switching: first.switching ?? null,
-  bot: first.bot ?? null,
-  paired: first.paired ?? false,
-  ranOut: first.ranOut ?? false,
 });
 
 export interface Connected {
   readonly key: string;
   readonly toolCallId: string;
-  readonly capability: Ask["capability"];
 }
 
 export const withConnected = (
@@ -388,13 +369,13 @@ export const withConnected = (
   if (connected === null) {
     return items;
   }
-  const { key, toolCallId, capability } = connected;
+  const { key, toolCallId } = connected;
   const without = items.filter((item) => item.key !== key);
   const at = without.findIndex((item) => item.key === `tool-${toolCallId}`);
 
   return at === -1
     ? without
-    : [...without.slice(0, at), { kind: "connected", key, capability }, ...without.slice(at)];
+    : [...without.slice(0, at), { kind: "connected", key }, ...without.slice(at)];
 };
 
 export interface Exchange {

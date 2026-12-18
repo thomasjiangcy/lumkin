@@ -4,14 +4,7 @@ import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effec
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import {
-  Ask,
-  capabilityWords,
-  Connections,
-  filesPerMessage,
-  LumkinApi,
-  maxUploadBytes,
-} from "@lumkin/api";
+import { Connections, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
 import { StoredFile as FilePart } from "@lumkin/api/content.ts";
 
 import {
@@ -742,7 +735,7 @@ const Line = (
         .key(item.key)
         .class("connected-line")
         .attr("role", "status")
-        .children(Check(h), `Connected ${capabilityWords[item.capability]}, with Parallel`);
+        .children(Check(h), "Connected web search, with Parallel");
     case "ask":
     case "pending":
     case "steps":
@@ -887,13 +880,7 @@ export const ThreadView = Html.component({
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     reconnecting: Schema.NullOr(Schema.String),
     reconnectingTelegram: Schema.Boolean,
-    connected: Schema.NullOr(
-      Schema.Struct({
-        key: Schema.String,
-        toolCallId: Schema.String,
-        capability: Ask.fields.capability,
-      }),
-    ),
+    connected: Schema.NullOr(Schema.Struct({ key: Schema.String, toolCallId: Schema.String })),
     visible: Schema.Boolean,
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
@@ -1093,8 +1080,7 @@ export const ThreadView = Html.component({
     RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
     RequestedTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: true }),
     CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: false }),
-    ConnectedSearch: ($, { key, toolCallId }) =>
-      $.evolve({ connected: { key, toolCallId, capability: "search" } }),
+    ConnectedSearch: ($, { key, toolCallId }) => $.evolve({ connected: { key, toolCallId } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
     Looked: ($, { visible }) => {
       const thread = $.queries.thread;

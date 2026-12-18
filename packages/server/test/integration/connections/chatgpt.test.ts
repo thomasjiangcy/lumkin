@@ -391,9 +391,7 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
         Effect.flatMap(
           HttpIncomingMessage.schemaBodyJson(
             Schema.Struct({
-              asks: Schema.Array(
-                Schema.Struct({ toolCallId: Schema.String, capability: Schema.String }),
-              ),
+              asks: Schema.Array(Schema.Struct({ toolCallId: Schema.String, kind: Schema.String })),
             }),
           ),
         ),
@@ -412,7 +410,7 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
         TestClock.withLive,
       );
 
-      expect(ask).toEqual({ toolCallId: expect.any(String), capability: "model" });
+      expect(ask).toEqual({ toolCallId: expect.any(String), kind: "model" });
 
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       yield* finishedTurns(1);
@@ -448,8 +446,8 @@ it.live("switches to another connected model once the owner says so, and not bef
               asks: Schema.Array(
                 Schema.Struct({
                   toolCallId: Schema.String,
-                  capability: Schema.String,
-                  switching: Schema.optionalKey(Schema.Unknown),
+                  kind: Schema.String,
+                  to: Schema.optionalKey(Schema.Unknown),
                 }),
               ),
             }),
@@ -480,8 +478,8 @@ it.live("switches to another connected model once the owner says so, and not bef
 
       expect(first).toEqual({
         toolCallId: expect.any(String),
-        capability: "model",
-        switching: { provider: "chatgpt_plan", name: null },
+        kind: "switch",
+        to: { provider: "chatgpt_plan", name: null },
       });
       expect(yield* provider).toBe("openai_api");
 
@@ -536,7 +534,7 @@ it.live(
             HttpIncomingMessage.schemaBodyJson(
               Schema.Struct({
                 asks: Schema.Array(
-                  Schema.Struct({ toolCallId: Schema.String, switching: Schema.Unknown }),
+                  Schema.Struct({ toolCallId: Schema.String, to: Schema.Unknown }),
                 ),
               }),
             ),
@@ -560,7 +558,7 @@ it.live(
         yield* send;
         const [ask] = yield* asked;
 
-        expect(ask?.switching).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
+        expect(ask?.to).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
         expect((yield* settings).name).toBe("");
 
         yield* HttpClientRequest.post(`/threads/main/asks/${ask?.toolCallId}/switch`).pipe(

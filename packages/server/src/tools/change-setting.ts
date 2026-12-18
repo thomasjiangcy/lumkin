@@ -10,7 +10,7 @@ import {
   readSettings,
   settingsAbout,
 } from "#settings.ts";
-import { makeTool, NotConnected, text, ToolFailed } from "./tool.ts";
+import { makeTool, AskOwner, text, ToolFailed } from "./tool.ts";
 
 const listed = Object.entries(namespaces)
   .map(([namespace, about]) =>
@@ -39,20 +39,27 @@ export const changeSetting = makeTool({
         const current = yield* Effect.orDie(currentProvider);
 
         if (connected.includes(value) && value !== current) {
-          return yield* new NotConnected({ capability: "model" });
+          return yield* new AskOwner({
+            asking: { kind: "switch", to: { provider: value, name: null } },
+          });
         }
       }
       if (key === "model.name" && typeof value === "string") {
         const models = yield* Models;
         const current = yield* models.current;
         const { "model.name": set } = yield* Effect.orDie(readSettings());
+        const provider = yield* Effect.orDie(currentProvider);
 
-        if (Option.isSome(current) && (value === "" ? set !== "" : value !== current.value.name)) {
+        if (
+          Option.isSome(current) &&
+          provider !== undefined &&
+          (value === "" ? set !== "" : value !== current.value.name)
+        ) {
           yield* Effect.mapError(
             models.check(value, undefined),
             (message) => new ToolFailed({ message }),
           );
-          return yield* new NotConnected({ capability: "model" });
+          return yield* new AskOwner({ asking: { kind: "switch", to: { provider, name: value } } });
         }
       }
 

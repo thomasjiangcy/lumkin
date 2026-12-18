@@ -207,10 +207,10 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
     return;
   }
   const free =
-    ask.value.capability === "search"
+    ask.value.ask.kind === "search"
       ? yield* Effect.flatMap(Parallel, ({ free }) => Effect.orDie(free))
       : Option.none();
-  const asked = { ...ask.value, ranOut: Option.isSome(free) && free.value.ranOut };
+  const asked = { ...ask.value, ranOut: Option.exists(free, ({ ranOut }) => ranOut) };
   const sent = yield* sendLinked(
     telegram,
     bot,

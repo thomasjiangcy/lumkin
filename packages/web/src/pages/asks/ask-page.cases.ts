@@ -20,26 +20,29 @@ const showing = (ask: typeof Ask.Type | null) =>
   );
 
 export const AskPageCases = Case.make(AskPageNoDeps, {
-  search: { props, layer: showing({ toolCallId: "call_1", capability: "search" }) },
+  search: { props, layer: showing({ toolCallId: "call_1", kind: "search", ranOut: false }) },
   google: {
     props,
     layer: showing({
       toolCallId: "call_1",
-      capability: "google",
+      kind: "google",
       clientSaved: true,
       adding: false,
     }),
   },
-  model: { props, layer: showing({ toolCallId: "call_1", capability: "model" }) },
+  model: { props, layer: showing({ toolCallId: "call_1", kind: "model" }) },
   switch: {
     props,
     layer: showing({
       toolCallId: "call_1",
-      capability: "model",
-      switching: { provider: "claude_plan", name: null },
+      kind: "switch",
+      to: { provider: "claude_plan", name: null },
     }),
   },
-  telegram: { props, layer: showing({ toolCallId: "call_1", capability: "telegram" }) },
+  telegram: {
+    props,
+    layer: showing({ toolCallId: "call_1", kind: "telegram", bot: null, paired: false }),
+  },
   done: { props, model: { seen: true }, layer: showing(null) },
   "already-answered": { props, layer: showing(null) },
 });

@@ -18,51 +18,45 @@ export const AskCard = <M>(
   },
 ) => {
   const { item, thread, origin } = options;
-  if (item.capability === "model") {
-    return item.switching === null
-      ? ModelCard(h, {
-          key: item.key,
-          props: {
-            start: "providers",
-            welcome: null,
-            asking: { thread, toolCallIds: item.toolCallIds },
-          },
-        })
-      : SwitchAsk(h, {
-          key: item.key,
-          props: { id: item.key, thread, toolCallIds: item.toolCallIds, to: item.switching },
-        });
-  }
-  switch (item.capability) {
+  const { key, ask, toolCallIds } = item;
+
+  switch (ask.kind) {
+    case "model":
+      return ModelCard(h, {
+        key,
+        props: { start: "providers", welcome: null, asking: { thread, toolCallIds } },
+      });
+    case "switch":
+      return SwitchAsk(h, { key, props: { id: key, thread, toolCallIds, to: ask.to } });
     case "google":
       return GoogleAsk(h, {
-        key: item.key,
+        key,
         props: {
-          id: item.key,
+          id: key,
           thread,
-          toolCallIds: item.toolCallIds,
-          clientSaved: item.clientSaved,
-          adding: item.adding,
-          account: item.account,
+          toolCallIds,
+          clientSaved: ask.clientSaved,
+          adding: ask.adding,
+          account: null,
           returnAddress: `${origin}/connections/google/finish`,
         },
       });
     case "telegram":
       return TelegramAsk(h, {
-        key: item.key,
+        key,
         props: {
-          id: item.key,
+          id: key,
           thread,
-          toolCallIds: item.toolCallIds,
-          bot: item.bot,
-          paired: item.paired,
+          toolCallIds,
+          bot: ask.bot,
+          paired: ask.paired,
           reconnecting: false,
         },
       });
     case "search":
       return SearchAsk(h, {
-        key: item.key,
-        props: { id: item.key, thread, toolCallIds: item.toolCallIds, ranOut: item.ranOut },
+        key,
+        props: { id: key, thread, toolCallIds, ranOut: ask.ranOut },
         ...(options.connectedSearch === undefined
           ? {}
           : { onEmit: { Connected: () => options.connectedSearch } }),

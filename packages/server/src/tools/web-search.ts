@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { type Found, Search } from "#search/search.ts";
-import { makeTool, NotConnected, text, ToolFailed } from "./tool.ts";
+import { makeTool, AskOwner, text, ToolFailed } from "./tool.ts";
 
 const shown = ({ url, title, published, excerpts }: Found, index: number) =>
   [
@@ -36,7 +36,7 @@ export const webSearch = makeTool({
       const found = yield* search(request).pipe(
         Effect.catchTags({
           SearchFailed: ({ message }) => new ToolFailed({ message }),
-          NoKey: () => new NotConnected({ capability: "search" }),
+          NoKey: () => new AskOwner({ asking: { kind: "search" } }),
         }),
       );
 
