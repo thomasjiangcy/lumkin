@@ -1,11 +1,11 @@
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content, TelegramOrigin } from "@lumkin/api/content.ts";
+import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
 import { DownloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
-import { telegramFiles } from "./files.ts";
+import { source, telegramFiles } from "./files.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -104,7 +104,7 @@ const contentOf = Effect.fn("telegram.content")(function* (
     return [{ type: "text" as const, text: said(message) }];
   }
   const { fileId, size, mediaType, name } = attachment.value;
-  const origin: typeof TelegramOrigin.Type = { source: "telegram", ...at, file: fileId };
+  const origin: Origin = { source, ref: { ...at, file: fileId } };
   const missing = {
     type: "file" as const,
     mediaType,
@@ -117,8 +117,8 @@ const contentOf = Effect.fn("telegram.content")(function* (
     size !== undefined && size > largestDownload
       ? missing
       : yield* Effect.gen(function* () {
-          const source = yield* telegramFiles;
-          const contents = yield* source.fetch(origin);
+          const telegram = yield* telegramFiles;
+          const contents = yield* telegram.fetch(origin.ref);
           const stored = yield* upload(contents, mediaType);
 
           return { type: "file" as const, ...stored, name, origin };

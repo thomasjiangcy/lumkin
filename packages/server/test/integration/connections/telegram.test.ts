@@ -21,8 +21,7 @@ import { connectedAccount, connectedResult, Connections, declinedResult } from "
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
-import { DownloadTime, FileSources } from "#files/sources.ts";
-import { telegramFiles } from "#telegram/files.ts";
+import { DownloadTime } from "#files/sources.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { answer, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
@@ -498,9 +497,7 @@ it.live(
             const inputs = yield* inputsOf(linked?.threadId ?? 0);
             const origin = (message: number, file: string) => ({
               source: "telegram",
-              chat: 42,
-              message,
-              file,
+              ref: { chat: 42, message, file },
             });
             const file = (
               name: string,
@@ -942,7 +939,7 @@ it.live(
                 mediaType: "application/pdf",
                 size: bytes("%PDF-1.4 late").length,
                 name: "late.pdf",
-                origin: { source: "telegram", chat: 42, message: 21, file: "late" },
+                origin: { source: "telegram", ref: { chat: 42, message: 21, file: "late" } },
               },
               { type: "text", text: `Message ${gone?.id}:` },
               {
@@ -969,12 +966,7 @@ it.live(
               message: `Message ${gone?.id}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,
             });
             expect(yield* storedText(sha256("%PDF-1.4 late"))).toBe("%PDF-1.4 late");
-          }).pipe(
-            Effect.provideServiceEffect(
-              FileSources,
-              Effect.map(telegramFiles, (telegram) => FileSources.of({ telegram })),
-            ),
-          ),
+          }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
         api.url,
       );

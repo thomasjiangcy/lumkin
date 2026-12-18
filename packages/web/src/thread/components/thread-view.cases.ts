@@ -641,7 +641,7 @@ const notDownloaded = [
           mediaType: "video/quicktime",
           size: 312_000_000,
           name: "trip.mov",
-          origin: { source: "telegram" as const, chat: 42, message: 14, file: "film" },
+          origin: { source: "telegram", ref: { chat: 42, message: 14, file: "film" } },
         },
       ],
     },

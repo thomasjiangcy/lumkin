@@ -35,10 +35,19 @@ export const fetchFiles = makeTool({
       const contents = new Map(rows.map(({ id, content }) => [id, content]));
 
       const fetched = (file: typeof MissingFile.Type) => {
-        const source = sources[file.origin.source];
+        const source = sources.get(file.origin.source);
         const name = file.name === undefined ? "the file" : `"${file.name}"`;
 
-        return source.fetch(file.origin).pipe(
+        if (source === undefined) {
+          return Effect.succeed({
+            ok: false,
+            part: said(
+              `Couldn't get ${name}: Lumkin can't fetch files from ${file.origin.source}.`,
+            ),
+          });
+        }
+
+        return source.fetch(file.origin.ref).pipe(
           Effect.flatMap((bytes) => upload(bytes, file.mediaType)),
           Effect.timeoutOrElse({
             duration: time,

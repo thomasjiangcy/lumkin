@@ -1,4 +1,4 @@
-import { Context, Data, Duration, type Effect, type Stream } from "effect";
+import { Context, Data, Duration, Effect, Layer, type Stream } from "effect";
 
 import type { Origin } from "@lumkin/api/content.ts";
 
@@ -6,17 +6,23 @@ export class SourceUnavailable extends Data.TaggedError("SourceUnavailable") {}
 
 export class SourceGone extends Data.TaggedError("SourceGone") {}
 
-export interface FileSource<O extends Origin> {
+export interface FileSource {
+  readonly source: string;
   readonly name: string;
   readonly fetch: (
-    origin: O,
+    ref: Origin["ref"],
   ) => Effect.Effect<Stream.Stream<Uint8Array, SourceUnavailable>, SourceUnavailable | SourceGone>;
 }
 
-export class FileSources extends Context.Service<
-  FileSources,
-  { readonly [S in Origin["source"]]: FileSource<Extract<Origin, { readonly source: S }>> }
->()("lumkin/FileSources") {}
+export class FileSources extends Context.Service<FileSources, ReadonlyMap<string, FileSource>>()(
+  "lumkin/FileSources",
+) {
+  static readonly layerFrom = <R>(...sources: ReadonlyArray<Effect.Effect<FileSource, never, R>>) =>
+    Layer.effect(
+      FileSources,
+      Effect.map(Effect.all(sources), (all) => new Map(all.map((each) => [each.source, each]))),
+    );
+}
 
 export const DownloadTime = Context.Reference<Duration.Duration>("lumkin/DownloadTime", {
   defaultValue: () => Duration.minutes(2),

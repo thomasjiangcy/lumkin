@@ -106,9 +106,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 2,
-              "file": "photo-1"
+              "ref": {
+                "chat": 42,
+                "message": 2,
+                "file": "photo-1"
+              }
             }
           }
         ]
@@ -212,9 +214,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 3,
-              "file": "photo-2"
+              "ref": {
+                "chat": 42,
+                "message": 3,
+                "file": "photo-2"
+              }
             }
           }
         ]
@@ -299,9 +303,11 @@
             "name": "lease.pdf",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 4,
-              "file": "lease"
+              "ref": {
+                "chat": 42,
+                "message": 4,
+                "file": "lease"
+              }
             }
           }
         ]
@@ -394,9 +400,11 @@
             "name": "notes.txt",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 5,
-              "file": "notes"
+              "ref": {
+                "chat": 42,
+                "message": 5,
+                "file": "notes"
+              }
             }
           }
         ]
@@ -464,9 +472,11 @@
             "name": "transactions.csv",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 6,
-              "file": "transactions"
+              "ref": {
+                "chat": 42,
+                "message": 6,
+                "file": "transactions"
+              }
             }
           }
         ]
@@ -526,9 +536,11 @@
             "name": "screenshot.png",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 7,
-              "file": "screenshot"
+              "ref": {
+                "chat": 42,
+                "message": 7,
+                "file": "screenshot"
+              }
             }
           }
         ]
@@ -587,9 +599,11 @@
             "name": "export.bin",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 8,
-              "file": "export"
+              "ref": {
+                "chat": 42,
+                "message": 8,
+                "file": "export"
+              }
             }
           }
         ]
@@ -659,9 +673,11 @@
             "name": "giphy.mp4",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 9,
-              "file": "gif"
+              "ref": {
+                "chat": 42,
+                "message": 9,
+                "file": "gif"
+              }
             }
           }
         ]
@@ -1275,9 +1291,11 @@
             "name": "trip.mov",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 20,
-              "file": "trip"
+              "ref": {
+                "chat": 42,
+                "message": 20,
+                "file": "trip"
+              }
             }
           }
         ]
@@ -1344,9 +1362,11 @@
             "name": "plan.pdf",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 21,
-              "file": "gone"
+              "ref": {
+                "chat": 42,
+                "message": 21,
+                "file": "gone"
+              }
             }
           }
         ]
@@ -1405,9 +1425,11 @@
             "name": "site-photos.zip",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 22,
-              "file": "photos"
+              "ref": {
+                "chat": 42,
+                "message": 22,
+                "file": "photos"
+              }
             }
           }
         ]
@@ -1464,9 +1486,11 @@
             "name": "dump.sql",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 23,
-              "file": "dump"
+              "ref": {
+                "chat": 42,
+                "message": 23,
+                "file": "dump"
+              }
             }
           }
         ]
@@ -1628,9 +1652,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 24,
-              "file": "photo-1"
+              "ref": {
+                "chat": 42,
+                "message": 24,
+                "file": "photo-1"
+              }
             }
           }
         ]
@@ -1646,9 +1672,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 25,
-              "file": "photo-2"
+              "ref": {
+                "chat": 42,
+                "message": 25,
+                "file": "photo-2"
+              }
             }
           }
         ]
@@ -1664,9 +1692,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 26,
-              "file": "photo-3"
+              "ref": {
+                "chat": 42,
+                "message": 26,
+                "file": "photo-3"
+              }
             }
           }
         ]
@@ -1843,9 +1873,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 27,
-              "file": "photo-3"
+              "ref": {
+                "chat": 42,
+                "message": 27,
+                "file": "photo-3"
+              }
             }
           }
         ]
@@ -1967,9 +1999,11 @@
             "name": "photo.jpg",
             "origin": {
               "source": "telegram",
-              "chat": 42,
-              "message": 29,
-              "file": "photo-3"
+              "ref": {
+                "chat": 42,
+                "message": 29,
+                "file": "photo-3"
+              }
             }
           }
         ]

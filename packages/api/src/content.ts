@@ -5,14 +5,10 @@ export const Text = Schema.Struct({
   text: Schema.String,
 });
 
-export const TelegramOrigin = Schema.Struct({
-  source: Schema.Literal("telegram"),
-  chat: Schema.Int,
-  message: Schema.Int,
-  file: Schema.String,
+export const Origin = Schema.Struct({
+  source: Schema.String,
+  ref: Schema.Json,
 });
-
-export const Origin = Schema.Union([TelegramOrigin]);
 export type Origin = typeof Origin.Type;
 
 export const StoredFile = Schema.Struct({

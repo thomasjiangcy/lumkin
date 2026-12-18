@@ -17,7 +17,6 @@ import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { FileSources } from "#files/sources.ts";
-import { telegramFiles } from "#telegram/files.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 
@@ -36,7 +35,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
 
   const index = yield* servicesIndex;
   const bot = yield* Effect.flatMap(Telegram, (telegram) => Effect.orDie(telegram.bot));
-  const sources = FileSources.of({ telegram: yield* telegramFiles });
+  const sources = yield* FileSources;
   const services = yield* Effect.context<
     SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
   >();
