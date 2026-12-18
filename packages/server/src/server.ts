@@ -1,5 +1,5 @@
 import { Duration, Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
@@ -656,7 +656,13 @@ const EndUpdates = Layer.effectDiscard(
   Effect.flatMap(Updates, ({ end }) => Effect.addFinalizer(() => end)),
 );
 
+const RedactedQuery = Layer.succeed(UrlParams.CurrentRedactedNames, [
+  ...UrlParams.CurrentRedactedNames.defaultValue(),
+  "code",
+  "state",
+]);
+
 export const Server = EndUpdates.pipe(
-  Layer.provideMerge(HttpRouter.serve(Routes)),
+  Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide(RedactedQuery))),
   Layer.provide(Challenges.layerMemory),
 );

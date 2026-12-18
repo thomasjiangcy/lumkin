@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/sea/build.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "dev": "SENTRY_CLI_NO_TELEMETRY=1 sentry local run --session lumkin -- pnpm --parallel --filter @lumkin/server --filter @lumkin/web dev",
+    "dev": "node scripts/dev/otel.ts && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm --parallel --filter @lumkin/server --filter @lumkin/web dev",
     "dev:login": "node packages/server/dev/login.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -28,7 +28,6 @@
     "lefthook": "2.2.2",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
-    "sentry": "0.51.0",
     "tsrs": "7.1.0-beta.tsrs4",
     "typescript": "7.0.2",
     "vitest": "5.1.1"

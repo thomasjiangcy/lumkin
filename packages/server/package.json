@@ -21,7 +21,6 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
     "@lumkin/api": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@sentry/effect": "11.17.0",
     "@simplewebauthn/server": "14.1.0",
     "defuddle": "0.19.13",
     "effect": "4.1.7",

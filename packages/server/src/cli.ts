@@ -30,7 +30,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import { Server } from "./server.ts";
-import { Telemetry } from "./telemetry.ts";
+import * as Telemetry from "./telemetry.ts";
 import { toListeners } from "./updates.ts";
 import { version } from "./version.ts";
 import { Workers } from "./workers.ts";
@@ -71,7 +71,7 @@ const Lumkin = Layer.mergeAll(
     ClaudeCode.layerHere,
   ]),
   Layer.provide(Database),
-  Layer.provide(Telemetry),
+  Layer.provide(Telemetry.layer),
 );
 
 const serve = Command.make("serve", {}, () => Layer.launch(Lumkin)).pipe(
