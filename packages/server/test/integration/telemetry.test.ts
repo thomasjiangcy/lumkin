@@ -5,7 +5,9 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, FileSystem, Layer, Ref, Schema } from "effect";
+import { OtlpSerialization } from "effect/observability";
 import {
+  FetchHttpClient,
   HttpClient,
   HttpClientRequest,
   HttpServer,
@@ -23,65 +25,105 @@ import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { newSession } from "#login/sessions.ts";
 import { Server } from "#server.ts";
-import { Telemetry } from "#telemetry.ts";
+import * as Telemetry from "#telemetry.ts";
 
-const ItemHeader = Schema.fromJsonString(
-  Schema.Struct({ type: Schema.optionalKey(Schema.String) }),
-);
+const Value = Schema.Struct({
+  stringValue: Schema.optionalKey(Schema.String),
+  intValue: Schema.optionalKey(Schema.Unknown),
+});
 
-const Attributes = Schema.Record(Schema.String, Schema.Struct({ value: Schema.Unknown }));
+const Attributes = Schema.Array(Schema.Struct({ key: Schema.String, value: Value }));
 
-const Items = Schema.fromJsonString(
+const Traces = Schema.fromJsonString(
   Schema.Struct({
-    items: Schema.Array(
+    resourceSpans: Schema.Array(
       Schema.Struct({
-        trace_id: Schema.String,
-        name: Schema.optionalKey(Schema.String),
-        body: Schema.optionalKey(Schema.String),
-        attributes: Schema.optionalKey(Attributes),
+        scopeSpans: Schema.Array(
+          Schema.Struct({
+            spans: Schema.Array(
+              Schema.Struct({
+                traceId: Schema.String,
+                name: Schema.String,
+                attributes: Attributes,
+              }),
+            ),
+          }),
+        ),
       }),
     ),
   }),
 );
 
-const itemsOfType = (type: string, envelopes: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    const found = [];
+const Logs = Schema.fromJsonString(
+  Schema.Struct({
+    resourceLogs: Schema.Array(
+      Schema.Struct({
+        scopeLogs: Schema.Array(
+          Schema.Struct({
+            logRecords: Schema.Array(
+              Schema.Struct({
+                traceId: Schema.optionalKey(Schema.String),
+                body: Schema.optionalKey(Value),
+                attributes: Attributes,
+              }),
+            ),
+          }),
+        ),
+      }),
+    ),
+  }),
+);
 
-    for (const envelope of envelopes) {
-      const lines = envelope.split("\n").slice(1);
+type Received = { readonly path: string; readonly body: Uint8Array };
 
-      for (let index = 0; index + 1 < lines.length; index += 2) {
-        const header = yield* Schema.decodeUnknownEffect(ItemHeader)(lines[index]);
+const text = (body: Uint8Array) => new TextDecoder().decode(body);
 
-        if (header.type === type) {
-          const payload = yield* Schema.decodeUnknownEffect(Items)(lines[index + 1]);
-          found.push(...payload.items);
-        }
-      }
-    }
+const spansIn = (received: ReadonlyArray<Received>) =>
+  Effect.forEach(
+    received.filter(({ path }) => path === "/v1/traces"),
+    ({ body }) => Schema.decodeUnknownEffect(Traces)(text(body)),
+  ).pipe(
+    Effect.map((batches) =>
+      batches.flatMap(({ resourceSpans }) =>
+        resourceSpans.flatMap(({ scopeSpans }) => scopeSpans.flatMap(({ spans }) => spans)),
+      ),
+    ),
+  );
 
-    return found;
-  });
+const logsIn = (received: ReadonlyArray<Received>) =>
+  Effect.forEach(
+    received.filter(({ path }) => path === "/v1/logs"),
+    ({ body }) => Schema.decodeUnknownEffect(Logs)(text(body)),
+  ).pipe(
+    Effect.map((batches) =>
+      batches.flatMap(({ resourceLogs }) =>
+        resourceLogs.flatMap(({ scopeLogs }) => scopeLogs.flatMap(({ logRecords }) => logRecords)),
+      ),
+    ),
+  );
+
+const valueOf = (attributes: typeof Attributes.Type, key: string) =>
+  attributes.find((attribute) => attribute.key === key)?.value.stringValue;
 
 const collect = Effect.gen(function* () {
-  const envelopes = yield* Ref.make<ReadonlyArray<string>>([]);
+  const received = yield* Ref.make<ReadonlyArray<Received>>([]);
 
   yield* HttpServer.serveEffect(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       const bytes = new Uint8Array(yield* request.arrayBuffer);
-      const body = new TextDecoder().decode(
-        request.headers["content-encoding"] === "gzip" ? gunzipSync(bytes) : bytes,
-      );
+      const body = request.headers["content-encoding"] === "gzip" ? gunzipSync(bytes) : bytes;
 
-      yield* Ref.update(envelopes, (previous) => [...previous, body]);
+      yield* Ref.update(received, (previous) => [
+        ...previous,
+        { path: new URL(request.url, "http://collector").pathname, body },
+      ]);
 
       return HttpServerResponse.empty({ status: 200 });
     }),
   );
 
-  return envelopes;
+  return received;
 });
 
 const configured = (settings: Record<string, string>) =>
@@ -98,7 +140,11 @@ const configured = (settings: Record<string, string>) =>
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
-const sendingTo = (endpoint: string) => configured({ SENTRY_SPOTLIGHT: `${endpoint}/stream` });
+const sendingTo = (endpoint: string) => configured({ OTEL_EXPORTER_OTLP_ENDPOINT: endpoint });
+
+const AsJson = Telemetry.layerNoDeps.pipe(
+  Layer.provide([OtlpSerialization.layerJson, FetchHttpClient.layer]),
+);
 
 const Collector = NodeHttpServer.layerServer(createServer, { port: 0, host: "127.0.0.1" });
 
@@ -113,27 +159,27 @@ describe("telemetry", { concurrent: false }, () => {
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
-              Layer.provide(Telemetry),
+              Layer.provide(AsJson),
               Layer.provide(sendingTo(endpoint)),
             ),
           ),
         ),
       );
 
-      const spans = yield* itemsOfType("span", yield* Ref.get(envelopes));
+      const spans = yield* spansIn(yield* Ref.get(envelopes));
       const health = spans.filter(({ name }) => name === "system.health");
 
       expect(health).toHaveLength(1);
 
-      const related = spans.filter(({ trace_id }) => trace_id === health[0]?.trace_id);
-      const attributes = related.flatMap((span) => Object.keys(span.attributes ?? {}));
+      const related = spans.filter(({ traceId }) => traceId === health[0]?.traceId);
+      const attributes = related.flatMap((span) => span.attributes.map(({ key }) => key));
 
       expect(attributes).toContain("http.response.status_code");
       expect(attributes).toContain("db.query.text");
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 
-  it.live("never sends a setup link's token, a session's or a sign-in code", () =>
+  it.live("never sends a setup link's token, a session's, or a sign-in code or state", () =>
     Effect.gen(function* () {
       const envelopes = yield* collect;
       const post = (url: string, body: unknown, cookie = "") =>
@@ -144,6 +190,8 @@ describe("telemetry", { concurrent: false }, () => {
         );
 
       const code = "ac_never-sent";
+      const googleCode = "4/google-code-never-sent";
+      const googleState = "google-state-never-sent";
       const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
@@ -172,6 +220,9 @@ describe("telemetry", { concurrent: false }, () => {
             { address: `http://127.0.0.1:1455/auth/callback?code=${code}&state=a` },
             cookie,
           );
+          yield* HttpClientRequest.get(
+            `/connections/google/finish?code=${encodeURIComponent(googleCode)}&state=${googleState}`,
+          ).pipe(HttpClientRequest.setHeaders({ cookie }), HttpClient.execute);
           yield* post("/sign-out", {}, cookie);
           yield* post(
             "/threads/main/messages",
@@ -179,14 +230,15 @@ describe("telemetry", { concurrent: false }, () => {
             cookie,
           );
 
-          return [token, session, code];
+          return [token, session, code, googleCode, encodeURIComponent(googleCode), googleState];
         }).pipe(
+          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           Effect.provide(
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge(ServerDatabase),
               Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
-              Layer.provide(Telemetry),
+              Layer.provide(Telemetry.layer),
               Layer.provide(sendingTo(endpoint)),
             ),
           ),
@@ -194,15 +246,26 @@ describe("telemetry", { concurrent: false }, () => {
       );
 
       const received = yield* Ref.get(envelopes);
-      const spans = (yield* itemsOfType("span", received)).map(({ name }) => name);
+      const spans = received
+        .filter(({ path }) => path === "/v1/traces")
+        .map(({ body }) => new TextDecoder("latin1").decode(body))
+        .join("\n");
 
-      expect(spans).toEqual(
-        expect.arrayContaining(["login.registrationOptions", "login.register", "login.isSession"]),
-      );
-      expect(spans).toContain("login.endSession");
+      for (const name of [
+        "login.registrationOptions",
+        "login.register",
+        "login.isSession",
+        "login.endSession",
+      ]) {
+        expect(spans).toContain(name);
+      }
+
+      const everything = received
+        .map(({ body }) => new TextDecoder("latin1").decode(body))
+        .join("\n");
 
       for (const token of tokens) {
-        expect(received.join("\n")).not.toContain(token);
+        expect(everything).not.toContain(token);
       }
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
@@ -222,19 +285,19 @@ describe("telemetry", { concurrent: false }, () => {
           );
         }).pipe(
           Effect.provide(
-            Database.pipe(Layer.provideMerge(Telemetry), Layer.provide(sendingTo(endpoint))),
+            Database.pipe(Layer.provideMerge(AsJson), Layer.provide(sendingTo(endpoint))),
           ),
         ),
       );
 
       const received = yield* Ref.get(envelopes);
-      const logs = yield* itemsOfType("log", received);
-      const spans = yield* itemsOfType("span", received);
-      const failure = logs.find(({ body }) => body === "Query failed");
+      const logs = yield* logsIn(received);
+      const spans = yield* spansIn(received);
+      const failure = logs.find(({ body }) => body?.stringValue === "Query failed");
 
-      expect(failure?.attributes?.["attempt"]?.value).toBe("first");
-      expect(failure?.attributes?.["cause"]?.value).toContain("no such table: missing");
-      expect(failure?.trace_id).toBe(spans.find(({ name }) => name === "work")?.trace_id);
+      expect(valueOf(failure?.attributes ?? [], "attempt")).toBe("first");
+      expect(JSON.stringify(failure?.attributes)).toContain("no such table: missing");
+      expect(failure?.traceId).toBe(spans.find(({ name }) => name === "work")?.traceId);
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 });

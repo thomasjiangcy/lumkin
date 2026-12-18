@@ -39,14 +39,14 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 
 ### Settings
 
-| Setting           | Default                         | What it is                                                                                                                                  |
-| ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LUMKIN_DATA_DIR` | `.lumkin` in the working folder | Where everything Lumkin keeps is stored                                                                                                     |
-| `LUMKIN_HOST`     | `127.0.0.1`                     | The address to listen on                                                                                                                    |
-| `LUMKIN_PORT`     | `4000`                          | The port to listen on                                                                                                                       |
-| `LUMKIN_WORKERS`  | `4`                             | How many threads are worked on at once                                                                                                      |
-| `LUMKIN_URL`      | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made |
-| `SENTRY_DSN`      | none                            | Where to send traces, logs and metrics                                                                                                      |
+| Setting                       | Default                         | What it is                                                                                                                                                                                                                 |
+| ----------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LUMKIN_DATA_DIR`             | `.lumkin` in the working folder | Where everything Lumkin keeps is stored                                                                                                                                                                                    |
+| `LUMKIN_HOST`                 | `127.0.0.1`                     | The address to listen on                                                                                                                                                                                                   |
+| `LUMKIN_PORT`                 | `4000`                          | The port to listen on                                                                                                                                                                                                      |
+| `LUMKIN_WORKERS`              | `4`                             | How many threads are worked on at once                                                                                                                                                                                     |
+| `LUMKIN_URL`                  | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made                                                                                |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | none                            | Where to send traces, logs and metrics, over OTLP/HTTP. The other standard `OTEL_*` settings work too, such as `OTEL_EXPORTER_OTLP_HEADERS` for a key, or `OTEL_METRICS_EXPORTER=none` for a backend that takes no metrics |
 
 Until it can be set up while Lumkin runs, this stands in for that:
 
@@ -122,7 +122,7 @@ The release workflow checks that the tag is signed by a key on the repository ow
 
 ## Working on it
 
-`pnpm dev` runs the server from source and restarts it on changes, with telemetry kept on this machine. It also rebuilds the pages on changes, so reload to see them. `pnpm check` formats, lints, type checks and tests.
+`pnpm dev` runs the server from source and restarts it on changes. It starts [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm) in Docker if it isn't running, and sends logs, traces and metrics there; open http://localhost:3000 to see them. It also rebuilds the pages on changes, so reload to see them. `pnpm check` formats, lints, type checks and tests.
 
 If your browser can't use the local owner's passkey, leave `pnpm dev` running and run `pnpm dev:login` in another terminal. Open the private link in the browser you want to sign in. It works once within two minutes and starts a normal session without changing the passkey. This helper is only for the checkout's default `packages/server/.lumkin` on `http://localhost:4000`. It isn't part of the release executable.
 
