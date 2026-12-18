@@ -13,7 +13,7 @@ const serverPackage = fileURLToPath(new URL("../..", import.meta.url));
 
 const start = (args: ReadonlyArray<string>, env: Record<string, string>) => {
   const [file, ...first] =
-    executable === undefined ? [process.execPath, "src/main.ts"] : [resolve(executable)];
+    executable === undefined ? [process.execPath, "src/cli/main.ts"] : [resolve(executable)];
 
   return spawn(file ?? "", [...first, ...args], {
     cwd: serverPackage,

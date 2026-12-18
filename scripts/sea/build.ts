@@ -56,7 +56,7 @@ const claudeCode = {
 };
 
 await build({
-  entryPoints: [join(root, "packages/server/src/main.ts")],
+  entryPoints: [join(root, "packages/server/src/cli/main.ts")],
   bundle: true,
   platform: "node",
   target: `node${process.versions.node}`,
