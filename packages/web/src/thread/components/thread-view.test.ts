@@ -1258,6 +1258,27 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   }),
 );
 
+it.live("says the ChatGPT plan reached its limit, rather than that an OpenAI account ran out", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const limit = { message: "", retryable: false, reason: "QuotaExhaustedError" };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", failedWith(limit, "openai-responses", "chatgpt"))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(Locator.text("You've reached your ChatGPT plan's usage limit.", { exact: false }))
+      .toHaveCount(1)
+      .expect(Locator.text("Send a message once it resets to carry on.", { exact: false }))
+      .toHaveCount(1)
+      .loaded("thread", failedWith(limit, "openai-responses", "openai"))
+      .expect(
+        Locator.text("Your OpenAI account is out of credit or over its limit.", { exact: false }),
+      )
+      .toHaveCount(1);
+  }),
+);
+
 const signInAgain = HtmlLocator.role("button", { name: "Sign in again" });
 
 it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed", () =>

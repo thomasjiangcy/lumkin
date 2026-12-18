@@ -18,7 +18,11 @@ export interface FailureTimes {
   readonly waits: (time: number) => string;
 }
 
-const names: Readonly<Record<string, string>> = { openai: "OpenAI", anthropic: "Anthropic" };
+const names: Readonly<Record<string, string>> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  chatgpt: "ChatGPT",
+};
 
 export const modelName = ({ api, provider }: Pick<Why, "api" | "provider">) =>
   api === "claude-code" ? "Claude" : (names[provider] ?? provider);
@@ -37,7 +41,8 @@ export const failureWords = (why: Why | null, times: FailureTimes): FailureWords
     return words("Lumkin couldn't finish this.", tryAgain);
   }
   const name = modelName(why);
-  const plan = why.api === "claude-code";
+  const claudePlan = why.api === "claude-code";
+  const plan = claudePlan || why.provider === "chatgpt";
   const after = (otherwise: string) =>
     why.resetAt === null
       ? otherwise
@@ -47,7 +52,7 @@ export const failureWords = (why: Why | null, times: FailureTimes): FailureWords
     case "QuotaExhaustedError":
       return plan
         ? words(
-            "You've reached your Claude plan's usage limit.",
+            `You've reached your ${name} plan's usage limit.`,
             after("Send a message once it resets to carry on."),
           )
         : words(
@@ -56,11 +61,11 @@ export const failureWords = (why: Why | null, times: FailureTimes): FailureWords
           );
     case "AuthenticationError":
       return {
-        said: plan
+        said: claudePlan
           ? "Claude Code isn't signed in to your Claude plan any more."
           : `${name} didn't accept Lumkin's connection.`,
         next: null,
-        reconnect: plan ? "claude" : "providers",
+        reconnect: claudePlan ? "claude" : "providers",
         detail: null,
       };
     case "RateLimitError":

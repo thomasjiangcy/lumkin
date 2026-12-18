@@ -43,6 +43,7 @@ export const defaultModel = "gpt-6.2-sol";
 export const defaultAnthropicModel = "claude-opus-5-5";
 
 export const openAi = (options: {
+  readonly provider?: string;
   readonly model: string;
   readonly contextWindow?: number | undefined;
   readonly apiKey?: Redacted.Redacted | undefined;
@@ -53,7 +54,7 @@ export const openAi = (options: {
   Layer.merge(
     Layer.succeed(Model, {
       api: "openai-responses",
-      provider: "openai",
+      provider: options.provider ?? "openai",
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
     }),
@@ -94,6 +95,7 @@ export const chatGpt = (options: {
   Effect.map(ChatGpt, ({ token }) =>
     openAi({
       ...options,
+      provider: "chatgpt",
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
       reasoning: {
         summary: "auto",
