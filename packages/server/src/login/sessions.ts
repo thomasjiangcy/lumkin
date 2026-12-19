@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 
 import { Clock, Duration, Effect } from "effect";
+import { HttpServerRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
+import { SessionCookie } from "@lumkin/api/login.ts";
 import { hashOf } from "./links.ts";
 
 export const sessionLasts = Duration.days(30);
@@ -37,6 +39,12 @@ export const isSession = Effect.fn("login.isSession")(function* (token: string) 
   `;
 
   return found.length > 0;
+});
+
+export const signedIn = Effect.gen(function* () {
+  const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
+
+  return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
 });
 
 export const endSession = Effect.fn("login.endSession")(function* (token: string) {

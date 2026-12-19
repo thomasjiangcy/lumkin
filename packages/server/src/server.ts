@@ -1,30 +1,24 @@
-import { Duration, Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http";
+import { Effect, Layer, Option, Redacted, Stream } from "effect";
+import { HttpRouter, HttpServerResponse, UrlParams } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
-import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import { LumkinApi, providerWords, TooLarge } from "@lumkin/api";
+import { LumkinApi, TooLarge } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
-import { AnthropicApi } from "#connections/anthropic-api.ts";
-import { ChatGpt } from "#connections/chatgpt.ts";
-import { connectedResult as googleConnected, Google } from "#connections/google.ts";
-import { ClaudeCode } from "#claude-code/program.ts";
-import { ClaudePlan } from "#connections/claude-plan.ts";
-import { OpenAiApi } from "#connections/openai-api.ts";
-import { Parallel } from "#connections/parallel.ts";
+import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
+import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
+import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
+import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
+import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
+import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
+import { TelegramHandlers } from "#connections/telegram-handlers.ts";
 import { Telegram } from "#connections/telegram.ts";
-import { newPairingLink } from "#telegram/pairing.ts";
-import { telegramConnected } from "#telegram/polling.ts";
 import { Models, signInRefused } from "#model/models.ts";
-import { connectedResult as modelConnected, type Provider } from "#model/providers.ts";
-import { changeSetting } from "#settings.ts";
 import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { decline, searchConnected, switchModel, useFreeSearch } from "#thread/answers.ts";
-import { answerAsks, askGroup, connectedAsks } from "#thread/asks.ts";
-import { threadChanged } from "#thread/events.ts";
+import { decline, switchModel } from "#thread/answers.ts";
+import { answerAsks, askGroup } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
 import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
@@ -32,7 +26,7 @@ import { FileStore } from "#files/store.ts";
 import { Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { endSession, isSession, sessionCookieOptions } from "#login/sessions.ts";
+import { endSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
 import { readSettings } from "./settings.ts";
@@ -258,17 +252,6 @@ const FileHandlers = HttpApiBuilder.group(LumkinApi, "files", (handlers) =>
     ),
 );
 
-const signInLasts = Duration.minutes(10);
-const textDecoder = new TextDecoder();
-const decodeFromPage = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Union([
-      Schema.Struct({ input: Schema.String }),
-      Schema.Struct({ columns: Schema.Int, rows: Schema.Int }),
-    ]),
-  ),
-);
-
 const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) =>
   handlers.handle("read", () => Effect.orDie(readSettings())),
 );
@@ -277,331 +260,32 @@ const ConnectionHandlers = HttpApiBuilder.group(
   LumkinApi,
   "connections",
   Effect.fn(function* (handlers) {
-    const chatGpt = yield* ChatGpt;
-    const openAiApi = yield* OpenAiApi;
-    const anthropicApi = yield* AnthropicApi;
-    const claudePlan = yield* ClaudePlan;
-    const claudeCode = yield* ClaudeCode;
-    const parallel = yield* Parallel;
     const telegram = yield* Telegram;
-    const google = yield* Google;
     const search = yield* Search;
-    const { origin } = yield* publicUrl;
-
-    const signInOver = (socket: Socket.Socket, size: { columns: number; rows: number }) =>
-      Effect.gen(function* () {
-        const reader = yield* socket.reader;
-        const { write } = yield* socket.writer;
-        const started = yield* Effect.exit(claudeCode.signIn(size));
-        if (started._tag === "Failure") {
-          yield* Effect.logWarning("Couldn't start signing in to Claude Code", started.cause);
-          return yield* write(new Socket.CloseEvent(4000));
-        }
-        const terminal = started.value;
-        const fromPage = reader.pull.pipe(
-          Effect.flatMap((chunks) =>
-            Effect.forEach(chunks, (chunk) => {
-              const message = decodeFromPage(
-                typeof chunk === "string" ? chunk : textDecoder.decode(chunk),
-              );
-              return Option.match(message, {
-                onNone: () => Effect.void,
-                onSome: (message) =>
-                  "input" in message
-                    ? terminal.write(message.input)
-                    : terminal.resize(message.columns, message.rows),
-              });
-            }),
-          ),
-          Effect.forever,
-        );
-        const toPage = Stream.runForEach(terminal.output, write);
-
-        yield* Effect.raceFirst(toPage, fromPage).pipe(
-          Effect.timeoutOption(signInLasts),
-          Effect.ignore,
-        );
-        yield* write(new Socket.CloseEvent(1000));
-      }).pipe(Effect.ignore, Effect.withSpan("claudeCode.signInSocket"));
     const models = yield* Models;
-    const { wake } = yield* Wakeup;
-    const { send } = yield* Updates;
-    const changed = Effect.all([send({ type: "connections-changed" }), wake], { discard: true });
-    const context = yield* Effect.context<SqlClient.SqlClient | Updates>();
-    const use = (provider: Provider) =>
-      Effect.gen(function* () {
-        yield* changeSetting("model.provider", provider);
-        const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
-          connectedAsks(kind, providerWords[provider], modelConnected(provider)),
-        );
-        yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
-      }).pipe(
-        Effect.provideService(ChatGpt, chatGpt),
-        Effect.provideService(OpenAiApi, openAiApi),
-        Effect.provideService(AnthropicApi, anthropicApi),
-        Effect.provideService(ClaudePlan, claudePlan),
-        Effect.provide(context),
-      );
 
-    return handlers
-      .handle("list", () =>
-        Effect.all({
-          model: Effect.gen(function* () {
-            const current = yield* models.current;
-            const refused = yield* Effect.orDie(signInRefused());
+    return handlers.handle("list", () =>
+      Effect.all({
+        model: Effect.gen(function* () {
+          const current = yield* models.current;
+          const refused = yield* Effect.orDie(signInRefused());
 
-            return {
-              connected: Option.isSome(current),
-              refused: refused && Option.isSome(current) ? current.value.provider : null,
-            };
-          }),
-          search: Effect.map(search.connected, (connected) => ({ connected })),
-          telegram: Effect.map(
-            Effect.orDie(telegram.bot),
-            Option.match({
-              onNone: () => ({ bot: null, started: false, refused: false }),
-              onSome: ({ username, started, refused }) => ({ bot: username, started, refused }),
-            }),
-          ),
+          return {
+            connected: Option.isSome(current),
+            refused: refused && Option.isSome(current) ? current.value.provider : null,
+          };
         }),
-      )
-      .handle("signInToChatGpt", () => Effect.orDie(chatGpt.signIn))
-      .handle("finishChatGpt", ({ payload }) =>
-        chatGpt.finish(payload.address).pipe(
-          Effect.andThen(use("chatgpt_plan")),
-          Effect.andThen(changed),
-          Effect.catchTag("SignInFailed", ({ reason }) =>
-            Effect.andThen(
-              Effect.logWarning(`Signing in to ChatGPT didn't work: ${reason}`),
-              Effect.fail(new HttpApiError.BadRequest()),
-            ),
-          ),
-          Effect.orDie,
-        ),
-      )
-      .handle("retryClaudeDownload", () =>
-        claudeCode.retryDownload.pipe(
-          Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>
-            Effect.andThen(
-              Effect.logWarning(`Couldn't check Claude Code: ${message}`),
-              Effect.fail(new HttpApiError.ServiceUnavailable()),
-            ),
-          ),
-        ),
-      )
-      .handle("claudeStatus", () =>
-        claudeCode.status.pipe(
-          Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>
-            Effect.andThen(
-              Effect.logWarning(`Couldn't check Claude Code: ${message}`),
-              Effect.fail(new HttpApiError.ServiceUnavailable()),
-            ),
-          ),
-        ),
-      )
-      .handleRaw("claudeSignIn", ({ query }) =>
-        Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          if (request.headers["origin"] !== origin) {
-            return HttpServerResponse.empty({ status: 403 });
-          }
-          const socket = yield* request.upgrade;
-
-          yield* signInOver(socket, query).pipe(Effect.scoped);
-
-          return HttpServerResponse.empty();
-        }).pipe(Effect.orDie),
-      )
-      .handle("connectOpenAi", ({ payload }) =>
-        openAiApi
-          .connect(payload)
-          .pipe(Effect.andThen(use("openai_api")), Effect.andThen(changed), Effect.orDie),
-      )
-      .handle("connectClaude", ({ payload }) =>
-        claudePlan
-          .connect(payload)
-          .pipe(Effect.andThen(use("claude_plan")), Effect.andThen(changed), Effect.orDie),
-      )
-      .handle("connectAnthropic", ({ payload }) =>
-        anthropicApi
-          .connect(payload)
-          .pipe(Effect.andThen(use("anthropic_api")), Effect.andThen(changed), Effect.orDie),
-      )
-      .handle("parallelStatus", () =>
-        Effect.map(Effect.orDie(parallel.free), (free) => ({
-          ranOut: Option.exists(free, ({ ranOut }) => ranOut),
-        })),
-      )
-      .handle("connectParallel", ({ payload }) =>
-        Effect.gen(function* () {
-          yield* search.checkParallel(payload.key).pipe(
-            Effect.catchTags({
-              NoKey: () => Effect.fail(new HttpApiError.BadRequest()),
-              SearchFailed: ({ message }) =>
-                Effect.andThen(
-                  Effect.logWarning(`Couldn't check the Parallel key: ${message}`),
-                  Effect.fail(new HttpApiError.ServiceUnavailable()),
-                ),
-            }),
-          );
-          yield* Effect.orDie(parallel.connect(payload.key));
-
-          yield* Effect.orDie(searchConnected());
-        }),
-      )
-      .handle("useFreeSearch", () => Effect.orDie(useFreeSearch()))
-      .handle("telegramStatus", () =>
-        Effect.map(
+        search: Effect.map(search.connected, (connected) => ({ connected })),
+        telegram: Effect.map(
           Effect.orDie(telegram.bot),
           Option.match({
-            onNone: () => ({ bot: null, paired: false }),
-            onSome: ({ username, started }) => ({ bot: username, paired: started }),
+            onNone: () => ({ bot: null, started: false, refused: false }),
+            onSome: ({ username, started, refused }) => ({ bot: username, started, refused }),
           }),
         ),
-      )
-      .handle("connectTelegram", ({ payload }) =>
-        Effect.gen(function* () {
-          const username = yield* telegram.botUsername(payload.token).pipe(
-            Effect.catchTags({
-              TokenRefused: () => Effect.fail(new HttpApiError.BadRequest()),
-              TelegramUnavailable: () =>
-                Effect.andThen(
-                  Effect.logWarning("Couldn't ask Telegram about the bot's token"),
-                  Effect.fail(new HttpApiError.ServiceUnavailable()),
-                ),
-            }),
-          );
-          const paired = yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
-
-          if (paired) {
-            yield* Effect.orDie(telegramConnected(username));
-          } else {
-            yield* send({ type: "connections-changed" });
-          }
-
-          return { paired };
-        }),
-      )
-      .handle("pairTelegram", () =>
-        Effect.flatMap(Effect.orDie(telegram.bot), (bot) =>
-          Option.isNone(bot)
-            ? Effect.fail(new HttpApiError.NotFound())
-            : Effect.orDie(newPairingLink(bot.value.username)),
-        ),
-      )
-      .handle("googleStatus", () =>
-        Effect.orDie(Effect.all({ clientSaved: google.clientSaved, accounts: google.accounts })),
-      )
-      .handle("saveGoogleClient", ({ payload }) =>
-        payload.clientId.endsWith(".apps.googleusercontent.com")
-          ? google
-              .saveClient(payload)
-              .pipe(Effect.andThen(send({ type: "connections-changed" })), Effect.orDie)
-          : Effect.fail(new HttpApiError.BadRequest()),
-      );
-  }),
-);
-
-const signedIn = Effect.gen(function* () {
-  const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
-
-  return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
-});
-
-const googleReturnAddress = Effect.map(
-  publicUrl,
-  ({ origin }) => `${origin}/connections/google/finish`,
-);
-
-const startGoogleSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
-  const google = yield* Google;
-
-  return yield* google.signIn(yield* googleReturnAddress).pipe(
-    Effect.map(({ url }) => HttpServerResponse.redirect(url)),
-    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
-      Effect.succeed(
-        HttpServerResponse.text(`Lumkin can't sign in to Google yet: ${reason}.`, {
-          status: 400,
-        }),
-      ),
-    ),
-    Effect.orDie,
-  );
-});
-
-const finishGoogleSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
-  const request = yield* HttpServerRequest.HttpServerRequest;
-  const google = yield* Google;
-  const { send } = yield* Updates;
-  const { wake } = yield* Wakeup;
-
-  return yield* google.finish(new URL(request.url, "http://lumkin").searchParams).pipe(
-    Effect.flatMap((account) =>
-      Effect.gen(function* () {
-        const waited = yield* connectedAsks("google", account, googleConnected(account));
-
-        yield* send({ type: "connections-changed" });
-        if (waited.length > 0) {
-          yield* wake;
-          yield* Effect.forEach(waited, threadChanged, { discard: true });
-        }
-
-        return HttpServerResponse.text(
-          `Connected ${account}. You can close this tab and go back to Lumkin.`,
-        );
       }),
-    ),
-    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
-      Effect.as(
-        Effect.logWarning(`Google sign-in didn't finish: ${reason}`),
-        HttpServerResponse.text(
-          `Google didn't finish signing in: ${reason}. Go back to Lumkin and sign in again.`,
-          { status: 400 },
-        ),
-      ),
-    ),
-    Effect.orDie,
-  );
-});
-
-const startParallelSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
-  const parallel = yield* Parallel;
-  const { origin } = yield* publicUrl;
-  const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();
-
-  return yield* parallel
-    .signIn(origin, searchConnected().pipe(Effect.provide(context), Effect.orDie))
-    .pipe(
-      Effect.map(({ url }) => HttpServerResponse.redirect(url)),
-      Effect.catchTag("ParallelSignInFailed", ({ reason }) =>
-        Effect.as(
-          Effect.logWarning(`Couldn't start signing in to Parallel: ${reason}`),
-          HttpServerResponse.text(
-            `Parallel didn't start signing in: ${reason}. Go back to Lumkin and try again in a moment.`,
-            { status: 502 },
-          ),
-        ),
-      ),
-      Effect.orDie,
     );
-});
-
-const SignInRoutes = Layer.mergeAll(
-  HttpRouter.add("GET", "/connections/google/start", startGoogleSignIn),
-  HttpRouter.add("GET", "/connections/google/finish", finishGoogleSignIn),
-  HttpRouter.add("GET", "/connections/parallel/start", startParallelSignIn),
+  }),
 );
 
 const Routes = Layer.mergeAll(
@@ -614,12 +298,20 @@ const Routes = Layer.mergeAll(
       UpdateHandlers,
       FileHandlers,
       ConnectionHandlers,
+      ClaudePlanHandlers,
+      ChatGptHandlers,
+      AnthropicApiHandlers,
+      OpenAiApiHandlers,
+      ParallelHandlers,
+      TelegramHandlers,
+      GoogleHandlers,
       SettingsHandlers,
     ]),
     Layer.provide(SignedInWithSession),
   ),
   Pages,
-  SignInRoutes,
+  GoogleRoutes,
+  ParallelRoutes,
   SameOrigin,
 );
 

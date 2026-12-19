@@ -3,7 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Clock, Duration, Effect, Redacted, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi, TelegramStatus } from "@lumkin/api";
+import { LumkinApi } from "@lumkin/api";
+import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 import { External } from "#components/icons.ts";
 import { AskFlag, Connected, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -40,7 +41,7 @@ export class ReadTelegramStatus extends Command.Service<ReadTelegramStatus>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.telegramStatus().pipe(
+        lumkin.telegram.status().pipe(
           Effect.match({
             onSuccess: (status) => TelegramAskMessage.SucceededReadTelegramStatus(status),
             onFailure: () => TelegramAskMessage.FailedReadTelegramStatus(),
@@ -59,22 +60,20 @@ export class ConnectTelegram extends Command.Service<ConnectTelegram>()("thread/
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ token }) =>
-        lumkin.connections
-          .connectTelegram({ payload: { token: Redacted.make(token.trim()) } })
-          .pipe(
-            Effect.match({
-              onSuccess: ({ paired }) => TelegramAskMessage.SucceededConnectTelegram({ paired }),
-              onFailure: (error) =>
-                TelegramAskMessage.FailedConnectTelegram({
-                  failure:
-                    error._tag === "BadRequest"
-                      ? "refused"
-                      : error._tag === "ServiceUnavailable"
-                        ? "unavailable"
-                        : "failed",
-                }),
-            }),
-          );
+        lumkin.telegram.connect({ payload: { token: Redacted.make(token.trim()) } }).pipe(
+          Effect.match({
+            onSuccess: ({ paired }) => TelegramAskMessage.SucceededConnectTelegram({ paired }),
+            onFailure: (error) =>
+              TelegramAskMessage.FailedConnectTelegram({
+                failure:
+                  error._tag === "BadRequest"
+                    ? "refused"
+                    : error._tag === "ServiceUnavailable"
+                      ? "unavailable"
+                      : "failed",
+              }),
+          }),
+        );
     }),
   );
 }
@@ -88,7 +87,7 @@ export class PairTelegram extends Command.Service<PairTelegram>()("thread/PairTe
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.pairTelegram().pipe(
+        lumkin.telegram.pair().pipe(
           Effect.match({
             onSuccess: (pairing) => TelegramAskMessage.SucceededPairTelegram(pairing),
             onFailure: () => TelegramAskMessage.FailedPairTelegram(),

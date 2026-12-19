@@ -2,10 +2,10 @@ import { Effect, Option } from "effect";
 
 import { providerWords } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
-import type { Provider } from "#model/providers.ts";
+import { connectedResult, type Provider } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
-import { answerAsks, answerSwitch, closeAsks, switchAsked } from "./asks.ts";
+import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -53,6 +53,17 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   yield* answerSwitch(threadId, toolCallId, switchedResult(provider, name));
   yield* carryOn(threadId);
   return true;
+});
+
+export const modelConnected = Effect.fn("answers.modelConnected")(function* (provider: Provider) {
+  yield* changeSetting("model.provider", provider);
+  const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
+    connectedAsks(kind, providerWords[provider], connectedResult(provider)),
+  );
+
+  yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
+  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
+  yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
 });
 
 export const searchConnected = Effect.fn("answers.searchConnected")(function* () {

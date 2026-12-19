@@ -4,10 +4,16 @@ import {
   HttpApiEndpoint,
   HttpApiError,
   HttpApiGroup,
-  HttpApiMiddleware,
   HttpApiSchema,
 } from "effect/http-api";
 
+import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
+import { ChatGptGroup } from "./connections/chatgpt.ts";
+import { ClaudePlanGroup } from "./connections/claude-plan.ts";
+import { GoogleGroup } from "./connections/google.ts";
+import { OpenAiApiGroup } from "./connections/openai-api.ts";
+import { ParallelGroup } from "./connections/parallel.ts";
+import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Text } from "./content.ts";
 import { PlainEvent } from "./events.ts";
 import {
@@ -15,13 +21,8 @@ import {
   CreationOptions,
   RegistrationResponse,
   RequestOptions,
-  SessionCookie,
+  SignedIn,
 } from "./login.ts";
-
-export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
-  security: { session: SessionCookie },
-  error: HttpApiError.UnauthorizedNoContent,
-}) {}
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -268,139 +269,8 @@ export const Connections = Schema.Struct({
   }),
 });
 
-export const OpenAiConnection = Schema.Struct({
-  url: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/))),
-  key: Schema.optionalKey(Schema.Redacted(Schema.NonEmptyString)),
-  model: Schema.optionalKey(Schema.NonEmptyString),
-  contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
-});
-
-export const AnthropicConnection = Schema.Struct({
-  url: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/))),
-  key: Schema.Redacted(Schema.NonEmptyString),
-  model: Schema.optionalKey(Schema.NonEmptyString),
-  contextWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
-});
-
-export const ParallelConnection = Schema.Struct({
-  key: Schema.Redacted(Schema.NonEmptyString),
-});
-
-export const TelegramConnection = Schema.Struct({
-  token: Schema.Redacted(Schema.NonEmptyString),
-});
-
-export const GoogleClient = Schema.Struct({
-  clientId: Schema.NonEmptyString,
-  secret: Schema.Redacted(Schema.NonEmptyString),
-});
-
-export const ClaudeStatus = Schema.TaggedUnion({
-  Ready: {
-    signedIn: Schema.Boolean,
-    plan: Schema.NullOr(Schema.String),
-  },
-  Downloading: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
-  DownloadFailed: {},
-});
-
-export const GoogleStatus = Schema.Struct({
-  clientSaved: Schema.Boolean,
-  accounts: Schema.Array(Schema.String),
-});
-
-export const TelegramStatus = Schema.Struct({
-  bot: Schema.NullOr(Schema.String),
-  paired: Schema.Boolean,
-});
-
-export const ParallelStatus = Schema.Struct({ ranOut: Schema.Boolean });
-
-export const ClaudePlanConnection = Schema.Struct({
-  model: Schema.optionalKey(Schema.NonEmptyString),
-});
-
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Connections }))
-  .add(
-    HttpApiEndpoint.post("signInToChatGpt", "/connections/chatgpt/sign-in", {
-      success: Schema.Struct({ url: Schema.String }),
-    }),
-  )
-  .add(
-    HttpApiEndpoint.post("finishChatGpt", "/connections/chatgpt/finish", {
-      payload: Schema.Struct({ address: Schema.Redacted(Schema.String) }),
-      error: HttpApiError.BadRequestNoContent,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("claudeStatus", "/connections/claude", {
-      success: ClaudeStatus,
-      error: HttpApiError.ServiceUnavailableNoContent,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.post("retryClaudeDownload", "/connections/claude/download", {
-      success: ClaudeStatus,
-      error: HttpApiError.ServiceUnavailableNoContent,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("claudeSignIn", "/connections/claude/sign-in", {
-      query: {
-        columns: Schema.NumberFromString.check(
-          Schema.isInt(),
-          Schema.isBetween({ minimum: 20, maximum: 400 }),
-        ),
-        rows: Schema.NumberFromString.check(
-          Schema.isInt(),
-          Schema.isBetween({ minimum: 4, maximum: 200 }),
-        ),
-      },
-    }),
-  )
-  .add(
-    HttpApiEndpoint.post("connectClaude", "/connections/claude", { payload: ClaudePlanConnection }),
-  )
-  .add(HttpApiEndpoint.post("connectOpenAi", "/connections/openai", { payload: OpenAiConnection }))
-  .add(
-    HttpApiEndpoint.post("connectAnthropic", "/connections/anthropic", {
-      payload: AnthropicConnection,
-    }),
-  )
-  .add(HttpApiEndpoint.get("parallelStatus", "/connections/parallel", { success: ParallelStatus }))
-  .add(
-    HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
-      payload: ParallelConnection,
-      error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
-    }),
-  )
-  .add(HttpApiEndpoint.post("useFreeSearch", "/connections/parallel/free"))
-  .add(HttpApiEndpoint.get("telegramStatus", "/connections/telegram", { success: TelegramStatus }))
-  .add(
-    HttpApiEndpoint.post("connectTelegram", "/connections/telegram", {
-      payload: TelegramConnection,
-      success: Schema.Struct({ paired: Schema.Boolean }),
-      error: [HttpApiError.BadRequestNoContent, HttpApiError.ServiceUnavailableNoContent],
-    }),
-  )
-  .add(
-    HttpApiEndpoint.post("pairTelegram", "/connections/telegram/pairing", {
-      success: Schema.Struct({
-        username: Schema.String,
-        link: Schema.String,
-        expiresAt: Schema.Int,
-      }),
-      error: HttpApiError.NotFoundNoContent,
-    }),
-  )
-  .add(HttpApiEndpoint.get("googleStatus", "/connections/google", { success: GoogleStatus }))
-  .add(
-    HttpApiEndpoint.post("saveGoogleClient", "/connections/google/client", {
-      payload: GoogleClient,
-      error: HttpApiError.BadRequestNoContent,
-    }),
-  )
   .middleware(SignedIn);
 
 export const Settings = Schema.Struct({
@@ -422,4 +292,11 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(UpdatesGroup)
   .add(FilesGroup)
   .add(ConnectionsGroup)
+  .add(ClaudePlanGroup)
+  .add(ChatGptGroup)
+  .add(AnthropicApiGroup)
+  .add(OpenAiApiGroup)
+  .add(ParallelGroup)
+  .add(TelegramGroup)
+  .add(GoogleGroup)
   .add(SettingsGroup);

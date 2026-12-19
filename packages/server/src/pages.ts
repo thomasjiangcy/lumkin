@@ -3,10 +3,9 @@ import { join } from "node:path";
 import * as sea from "node:sea";
 
 import { Effect, Layer, Option } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 
-import { SessionCookie } from "@lumkin/api/login.ts";
-import { isSession } from "#login/sessions.ts";
+import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
@@ -81,12 +80,6 @@ const asset = Effect.gen(function* () {
 const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
-
-const signedIn = Effect.gen(function* () {
-  const token = (yield* HttpServerRequest.HttpServerRequest).cookies[SessionCookie.key];
-
-  return token !== undefined && (yield* isSession(token).pipe(Effect.orDie));
-});
 
 const mainThread = Effect.flatMap(signedIn, (yes) =>
   yes ? page : Effect.succeed(HttpServerResponse.redirect("/sign-in")),

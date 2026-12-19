@@ -1,7 +1,9 @@
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import type { GoogleStatus, ParallelStatus, TelegramStatus } from "@lumkin/api";
+import type { GoogleStatus } from "@lumkin/api/connections/google.ts";
+import type { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
+import type { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 
 export const statuses = (
   shown: {

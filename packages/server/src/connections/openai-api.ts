@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 
-import type { OpenAiConnection } from "@lumkin/api";
+import type { OpenAiConnection } from "@lumkin/api/connections/openai-api.ts";
 import { defaultModel } from "#model/model.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";

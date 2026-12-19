@@ -3,7 +3,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
-import { SignedIn } from "@lumkin/api";
+import { SignedIn } from "@lumkin/api/login.ts";
 import { publicUrl } from "./public-url.ts";
 import { isSession } from "./sessions.ts";
 

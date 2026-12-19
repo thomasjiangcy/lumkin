@@ -3,7 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi, ParallelStatus } from "@lumkin/api";
+import { LumkinApi } from "@lumkin/api";
+import { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
 import { External } from "#components/icons.ts";
 import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -40,7 +41,7 @@ export class ReadParallelStatus extends Command.Service<ReadParallelStatus>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.parallelStatus().pipe(
+        lumkin.parallel.status().pipe(
           Effect.match({
             onSuccess: (status) => SearchAskMessage.SucceededReadParallelStatus(status),
             onFailure: () => SearchAskMessage.FailedReadParallelStatus(),
@@ -59,7 +60,7 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/Conn
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ key }) =>
-        lumkin.connections.connectParallel({ payload: { key: Redacted.make(key.trim()) } }).pipe(
+        lumkin.parallel.connect({ payload: { key: Redacted.make(key.trim()) } }).pipe(
           Effect.match({
             onSuccess: () => SearchAskMessage.SucceededConnectSearch(),
             onFailure: (error) =>
@@ -86,7 +87,7 @@ export class UseFreeSearch extends Command.Service<UseFreeSearch>()("thread/UseF
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.useFreeSearch().pipe(
+        lumkin.parallel.useFree().pipe(
           Effect.match({
             onSuccess: () => SearchAskMessage.SucceededUseFreeSearch(),
             onFailure: () => SearchAskMessage.FailedUseFreeSearch(),

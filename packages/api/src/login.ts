@@ -1,7 +1,12 @@
 import { Schema } from "effect";
-import { HttpApiSecurity } from "effect/http-api";
+import { HttpApiError, HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 
 export const SessionCookie = HttpApiSecurity.apiKey({ key: "__Host-lumkin_session", in: "cookie" });
+
+export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
+  security: { session: SessionCookie },
+  error: HttpApiError.UnauthorizedNoContent,
+}) {}
 
 const Descriptor = Schema.Struct({
   id: Schema.String,
