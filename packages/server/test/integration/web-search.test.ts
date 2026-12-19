@@ -12,6 +12,8 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 
 import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
+import { readEvents } from "#thread/events.ts";
+import { mainThread } from "#thread/threads.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ranOutMessage } from "#search/connected.ts";
@@ -179,7 +181,6 @@ const connections = HttpClient.get("/connections").pipe(
 );
 
 const Read = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
@@ -199,11 +200,10 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.timeout(Duration.seconds(10)),
   );
 
+const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
+
 const finishedTurn = soon(
-  read.pipe(
-    Effect.map(({ events }) => events),
-    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-  ),
+  log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
 
 const asked = soon(
@@ -273,7 +273,7 @@ it.live("asks the owner to connect search, and searches once they do", () =>
       const { toolCallId, kind } = yield* asked;
 
       expect(kind).toBe("search");
-      expect((yield* read).events.at(-1)?.type).toBe("tool-started");
+      expect((yield* log).at(-1)?.type).toBe("tool-started");
 
       yield* post("/connections/parallel", { key: "test" });
       const events = yield* finishedTurn;

@@ -10,6 +10,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { connectedResult, Google, GoogleSignInFailed } from "#connections/google.ts";
+import { readEvents } from "#thread/events.ts";
+import { mainThread } from "#thread/threads.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -240,7 +242,6 @@ it.live("refreshes a token about to expire", () =>
 );
 
 const Read = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
@@ -264,11 +265,10 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.timeout(Duration.seconds(10)),
   );
 
+const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
+
 const finishedTurn = soon(
-  read.pipe(
-    Effect.map(({ events }) => events),
-    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-  ),
+  log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
 
 const asked = soon(

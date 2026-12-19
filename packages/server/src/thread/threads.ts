@@ -44,6 +44,19 @@ export const readMessage = Effect.fn("threads.readMessage")(function* (
   return Option.filter(event, (found) => found.threadId === threadId && isMessage(found));
 });
 
+export const readOutput = Effect.fn("threads.readOutput")(function* (
+  threadId: number,
+  eventId: number,
+) {
+  const event = yield* readEvent(eventId);
+
+  return Option.flatMap(event, (found) =>
+    found.threadId === threadId && found.type === "tool-finished"
+      ? Option.some({ content: found.data.content })
+      : Option.none(),
+  );
+});
+
 export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: number) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;

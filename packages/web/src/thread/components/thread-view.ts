@@ -32,6 +32,7 @@ import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
+import { ToolOutput } from "./tool-output.ts";
 import { TelegramDisconnected } from "./disconnected.ts";
 import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
@@ -685,6 +686,7 @@ const Thinking = (h: H, key: string, waited: Waited) =>
     );
 
 type Steps = Extract<Item, { kind: "steps" }>;
+type At = typeof ThreadId.Type | null;
 
 const StepsLine = (
   h: H,
@@ -692,6 +694,7 @@ const StepsLine = (
   clock: Clock,
   open: ReadonlyArray<string>,
   waited: Waited,
+  at: At,
 ) => {
   const isOpen = open.includes(item.key);
   const step = item.running ? runningStep(item.steps) : null;
@@ -722,7 +725,7 @@ const StepsLine = (
         h.div
           .class("steps-list")
           .attrs({ role: "group", "aria-label": "Steps" })
-          .children(item.steps.map((step) => Line(h, step, clock, open))),
+          .children(item.steps.map((step) => Line(h, step, clock, open, at))),
     );
 };
 
@@ -731,6 +734,7 @@ const Line = (
   item: Item,
   clock: Clock,
   open: ReadonlyArray<string>,
+  at: At,
   thread: ThreadLineNode = false,
 ) => {
   switch (item.kind) {
@@ -801,7 +805,10 @@ const Line = (
                 ),
               Chevron(h),
             ),
-          isOpen && done && h.pre.class("tool-output").children(item.output),
+          isOpen &&
+            at !== null &&
+            item.outputIn !== null &&
+            ToolOutput(h, { key: "output", props: { thread: at, eventId: item.outputIn } }),
         );
     }
     case "connected":
@@ -1350,11 +1357,11 @@ export const ThreadView = Html.component({
         case "steps":
           return next?.kind === "said"
             ? null
-            : StepsBubble(h, item, !isBubble(next), StepsLine(h, item, clock, open, waited));
+            : StepsBubble(h, item, !isBubble(next), StepsLine(h, item, clock, open, waited, at));
         case "said": {
           const steps = before?.kind === "steps" ? before : null;
 
-          return Bubble(h, item, steps !== null && StepsLine(h, steps, clock, open, waited), {
+          return Bubble(h, item, steps !== null && StepsLine(h, steps, clock, open, waited, at), {
             last: !isBubble(next),
             working: steps?.running ?? false,
             thread: threadLine(item.key),
@@ -1364,9 +1371,9 @@ export const ThreadView = Html.component({
         case "connected":
         case "failed":
         case "stopped":
-          return aside(item.key).children(Line(h, item, clock, open));
+          return aside(item.key).children(Line(h, item, clock, open, at));
         default:
-          return Line(h, item, clock, open, threadLine(item.key));
+          return Line(h, item, clock, open, at, threadLine(item.key));
       }
     };
     const replies = AsyncResult.isSuccess(main)

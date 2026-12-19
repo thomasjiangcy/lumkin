@@ -3,13 +3,13 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { PlainEvent } from "@lumkin/api/events.ts";
+import { ThreadEvent } from "@lumkin/api/events.ts";
 
 const Missing = Schema.TaggedStruct("Missing", {});
 
 export class ReadMessage extends Query.Service<ReadMessage>()("thread/ReadMessage", {
   args: { eventId: Schema.Int },
-  success: PlainEvent,
+  success: ThreadEvent,
   error: Missing,
   staleTime: "Infinity",
 }) {

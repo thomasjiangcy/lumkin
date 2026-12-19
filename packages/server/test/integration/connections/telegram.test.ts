@@ -19,6 +19,8 @@ import { SqlClient } from "effect/sql";
 
 import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
+import { readEvents } from "#thread/events.ts";
+import { mainThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
@@ -41,7 +43,6 @@ import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
 import { givingUpOnStalls, type Hosted, startTelegramApi } from "./telegram-api.ts";
 
 const Read = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
@@ -121,11 +122,10 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.timeout(Duration.seconds(10)),
   );
 
+const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
+
 const finishedTurn = soon(
-  read.pipe(
-    Effect.map(({ events }) => events),
-    Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-  ),
+  log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
 
 const asked = soon(

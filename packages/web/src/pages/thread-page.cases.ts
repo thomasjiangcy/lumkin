@@ -3,28 +3,28 @@ import { Case } from "@effect/ui/testing";
 import { Effect, Layer, Option, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { MarkRead } from "#thread/components/thread-view.ts";
 import { PageRoute, ThreadPage } from "./thread-page.ts";
 
-type PlainEvent = typeof PlainEventSchema.Type;
+type ThreadEvent = typeof ThreadEventSchema.Type;
 
 const minute = 60_000;
 const now = Date.UTC(2026, 10, 30, 23, 15);
 const at = (minutes: number) => now - minutes * minute;
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
-const input = (id: number, threadId: number, text: string, time: number): PlainEvent => ({
+const input = (id: number, threadId: number, text: string, time: number): ThreadEvent => ({
   id,
   threadId,
   type: "input",
   data: { queueId: id, authorId: 1, receivedAt: time, content: [{ type: "text", text }] },
   createdAt: time,
 });
-const replied = (id: number, threadId: number, text: string, time: number): PlainEvent => ({
+const replied = (id: number, threadId: number, text: string, time: number): ThreadEvent => ({
   id,
   threadId,
   type: "model-responded",
@@ -38,7 +38,7 @@ const replied = (id: number, threadId: number, text: string, time: number): Plai
   },
   createdAt: time,
 });
-const finished = (id: number, threadId: number, time: number): PlainEvent => ({
+const finished = (id: number, threadId: number, time: number): ThreadEvent => ({
   id,
   threadId,
   type: "turn-finished",

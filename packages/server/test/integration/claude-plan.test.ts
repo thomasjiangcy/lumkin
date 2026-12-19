@@ -18,6 +18,8 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { readEvents } from "#thread/events.ts";
+import { mainThread } from "#thread/threads.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
@@ -407,9 +409,7 @@ const LumkinOnClaude = (
     ),
   );
 
-const Events = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
-});
+const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 
 it.live("answers the owner's messages on their Claude plan, once connected", () =>
   Effect.gen(function* () {
@@ -421,10 +421,7 @@ it.live("answers the owner's messages on their Claude plan, once connected", () 
       HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hello." }] }),
       HttpClient.execute,
     );
-    const events = yield* HttpClient.get("/threads/main/events").pipe(
-      Effect.flatMap((response) => response.json),
-      Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-      Effect.map(({ events }) => events),
+    const events = yield* log.pipe(
       Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
       Effect.retry(Schedule.spaced(Duration.millis(100))),
       Effect.timeout(Duration.seconds(30)),
@@ -563,10 +560,7 @@ it.live("runs Lumkin's tools when Claude calls them, on the owner's plan", () =>
       HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "What time is it?" }] }),
       HttpClient.execute,
     );
-    const events = yield* HttpClient.get("/threads/main/events").pipe(
-      Effect.flatMap((response) => response.json),
-      Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-      Effect.map(({ events }) => events),
+    const events = yield* log.pipe(
       Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
       Effect.retry(Schedule.spaced(Duration.millis(100))),
       Effect.timeout(Duration.seconds(30)),
@@ -669,10 +663,7 @@ const say = (text: string) =>
   );
 
 const afterTurns = (turns: number) =>
-  HttpClient.get("/threads/main/events").pipe(
-    Effect.flatMap((response) => response.json),
-    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-    Effect.map(({ events }) => events),
+  log.pipe(
     Effect.filterOrFail(
       (events) => events.filter(({ type }) => type === "turn-finished").length === turns,
     ),
@@ -933,10 +924,7 @@ it.live(
           HttpClient.execute,
         );
       const turns = (count: number) =>
-        HttpClient.get("/threads/main/events").pipe(
-          Effect.flatMap((response) => response.json),
-          Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-          Effect.map(({ events }) => events),
+        log.pipe(
           Effect.filterOrFail(
             (events) =>
               events.at(-1)?.type === "turn-finished" &&

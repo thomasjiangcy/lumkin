@@ -443,3 +443,47 @@ it.live("opens a thread far enough back to show all that's unread", () =>
     expect(yield* page("/threads/2/events")).toMatchObject({ from: 11, turns: 50 });
   }).pipe(Effect.provide(TestServer)),
 );
+
+it.live("sends steps without what they gave back or what's private to the model", () =>
+  Effect.gen(function* () {
+    yield* post("/threads/main/messages", message("What's in my notes?"));
+    const claim = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(claim);
+    const toolCall = { type: "toolCall" as const, id: "call-1", name: "shell", arguments: {} };
+    const secret = { providerData: { openai: { encrypted: "private" } } };
+    yield* appendEvent(claim, responded([{ ...toolCall, ...secret }], "toolUse"));
+    yield* appendEvent(claim, {
+      type: "tool-started",
+      data: { toolCallId: "call-1", name: "shell", arguments: {} },
+    });
+    const content = [{ type: "text" as const, text: "trip.md" }];
+    const finished = yield* appendEvent(claim, {
+      type: "tool-finished",
+      data: { toolCallId: "call-1", content, isError: false },
+    });
+
+    const sent = yield* Effect.flatMap(
+      HttpClient.get("/threads/main/events"),
+      (response) => response.json,
+    );
+    expect(sent).toMatchObject({
+      events: [
+        { type: "input" },
+        { type: "model-responded" },
+        { type: "tool-started" },
+        { type: "tool-finished" },
+      ],
+    });
+    expect(JSON.stringify(sent)).not.toMatch(/private|trip\.md/);
+
+    const output = yield* HttpClient.get(`/threads/main/outputs/${finished.id}`);
+    expect(yield* output.json).toEqual({ content });
+    for (const path of [
+      `/threads/main/outputs/${finished.id - 1}`,
+      `/threads/2/outputs/${finished.id}`,
+      "/threads/main/outputs/99",
+    ]) {
+      expect((yield* HttpClient.get(path)).status).toBe(404);
+    }
+  }).pipe(Effect.provide(TestServer)),
+);

@@ -7,14 +7,14 @@ import {
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
-import { type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { Why } from "./failures.ts";
 import { connectionNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type Ask = typeof AskSchema.Type;
-type PlainEvent = typeof PlainEventSchema.Type;
+type ThreadEvent = typeof ThreadEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
 
@@ -54,7 +54,7 @@ export type Item =
       readonly key: string;
       readonly words: ToolWords;
       readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
-      readonly output: string;
+      readonly outputIn: number | null;
       readonly failed: boolean;
     }
   | {
@@ -82,7 +82,7 @@ export interface Thread {
   readonly working: boolean;
 }
 
-const textOf = (content: Content) =>
+export const textOf = (content: Content) =>
   content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
@@ -222,7 +222,7 @@ export const dayOf = (time: number, timeZone: string) =>
 type Tool = Extract<Item, { kind: "tool" }>;
 
 export const project = (
-  events: ReadonlyArray<PlainEvent>,
+  events: ReadonlyArray<ThreadEvent>,
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
   asks: ReadonlyArray<Ask> = [],
@@ -286,7 +286,7 @@ export const project = (
               key: `tool-${part.id}`,
               words: toolWords(part.name, part.arguments),
               state: "asked",
-              output: "",
+              outputIn: null,
               failed: false,
             });
           }
@@ -312,7 +312,7 @@ export const project = (
               ? {}
               : { words: { ...tool.words, did: `Connected ${nameOf(connected)}` } }),
             state: "done",
-            output: textOf(event.data.content),
+            outputIn: event.id,
             failed: event.data.isError,
           };
         });
@@ -559,7 +559,7 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
   return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
 };
 
-const lastWordsOf = (event: PlainEvent) => {
+const lastWordsOf = (event: ThreadEvent) => {
   if (event.type !== "model-responded") {
     return undefined;
   }
@@ -569,7 +569,7 @@ const lastWordsOf = (event: PlainEvent) => {
   return last === -1 ? undefined : `said-${event.id}-${last}`;
 };
 
-export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string, number> =>
+export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<string, number> =>
   new Map(
     events.flatMap((event): Array<[string, number]> => {
       const key = lastWordsOf(event);
@@ -577,12 +577,12 @@ export const replyKeys = (events: ReadonlyArray<PlainEvent>): ReadonlyMap<string
     }),
   );
 
-export const isAnswer = (event: PlainEvent) =>
+export const isAnswer = (event: ThreadEvent) =>
   event.type === "model-responded" && event.data.stopReason === "stop";
 
 export const firstNew = (
   items: ReadonlyArray<Item>,
-  events: ReadonlyArray<PlainEvent>,
+  events: ReadonlyArray<ThreadEvent>,
   after: number,
 ): string | null => {
   const calls = new Map(
@@ -612,7 +612,7 @@ export const firstNew = (
 };
 
 export const threadLines = (
-  events: ReadonlyArray<PlainEvent>,
+  events: ReadonlyArray<ThreadEvent>,
   threads: ReadonlyArray<ThreadOn>,
   sent: ReadonlyArray<Sent>,
 ): ReadonlyMap<string, ThreadOn> => {
@@ -631,7 +631,7 @@ export const threadLines = (
   );
 };
 
-export const parentOf = (parent: PlainEvent, timeZone: string): ReadonlyArray<Item> =>
+export const parentOf = (parent: ThreadEvent, timeZone: string): ReadonlyArray<Item> =>
   project([parent], [], timeZone).items.filter(
     (item) => item.kind === "you" || item.kind === "said",
   );

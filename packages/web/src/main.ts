@@ -6,11 +6,13 @@ import { FetchHttpClient } from "effect/http";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
+import { ReadAgain } from "#thread/components/tool-output.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
+import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 
 const root = document.getElementById("root");
@@ -44,6 +46,8 @@ const page = (root: HTMLElement) => {
         ReadThread.layer,
         ReadEarlier.layer,
         ReadMessage.layer,
+        ReadOutput.layer,
+        ReadAgain.layer,
         SendMessage.layer,
         UploadFile.layer,
         StopTurn.layer,
