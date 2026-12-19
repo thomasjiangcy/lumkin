@@ -52,11 +52,7 @@ const thread = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: {
-    model: { connected: true, refused: null },
-    search: { connected: false },
-    telegram: { bot: null, started: false, refused: false },
-  },
+  connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -118,11 +114,13 @@ it.live("greets the owner before anything has been said", () =>
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: {
-          model: { connected: true, refused: null },
-          search: { connected: false },
-          telegram: { bot: null, started: false, refused: false },
-        },
+        connections: [
+          {
+            kind: "model" as const,
+            provider: "chatgpt_plan" as const,
+            refused: false,
+          },
+        ],
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -373,11 +371,7 @@ const empty = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: {
-    model: { connected: true, refused: null },
-    search: { connected: false },
-    telegram: { bot: null, started: false, refused: false },
-  },
+  connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -1007,11 +1001,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       parentEventId: null,
       readUpTo: null,
       threads: [],
-      connections: {
-        model: { connected: true, refused: null },
-        search: { connected: false },
-        telegram: { bot: null, started: false, refused: false },
-      },
+      connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
       settings: {
         "ui.show_steps": true,
         "model.provider": "" as const,
@@ -1139,11 +1129,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: {
-          model: { connected: false, refused: null },
-          search: { connected: false },
-          telegram: { bot: null, started: false, refused: false },
-        },
+        connections: [],
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -1183,11 +1169,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         parentEventId: null,
         readUpTo: null,
         threads: [],
-        connections: {
-          model: { connected: false, refused: null },
-          search: { connected: false },
-          telegram: { bot: null, started: false, refused: false },
-        },
+        connections: [],
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,
@@ -1522,13 +1504,17 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
     const scene = yield* HtmlScene.make(ThreadView, props);
     const refused = {
       ...thread,
-      connections: {
+      connections: [
         ...thread.connections,
-        telegram: { bot: "lumkin_home_bot", started: true, refused: true },
-      },
+        {
+          kind: "telegram" as const,
+          account: "lumkin_home_bot",
+          refused: true,
+        },
+      ],
     };
-    const disconnected = Locator.text("Your Telegram bot is disconnected");
-    const again = HtmlLocator.role("button", { name: "Connect it again" });
+    const disconnected = Locator.text("@lumkin_home_bot is disconnected");
+    const again = HtmlLocator.role("button", { name: "Reconnect" });
 
     scene
       .expectMount(PastedFiles())
@@ -1546,7 +1532,15 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
       .childEmit(TelegramAsk, "telegram-reconnect", TelegramAskEvents.Cancelled())
       .expect(disconnected)
       .toHaveCount(1)
+      .click(again)
       .loaded("thread", thread)
+      .childEmit(TelegramAsk, "telegram-reconnect", TelegramAskEvents.Cancelled())
+      .expect(disconnected)
+      .toBeAbsent()
+      .loaded("thread", {
+        ...thread,
+        connections: refused.connections.map((each) => ({ ...each, refused: false })),
+      })
       .expect(disconnected)
       .toBeAbsent();
   }),
@@ -1557,22 +1551,19 @@ it.live(
   () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ThreadView, props);
-      const disconnected = Locator.text("Your ChatGPT plan is disconnected");
+      const disconnected = Locator.text("ChatGPT plan is disconnected");
 
       scene
         .expectMount(PastedFiles())
         .loaded("thread", {
           ...thread,
-          connections: {
-            ...thread.connections,
-            model: { connected: true, refused: "chatgpt_plan" },
-          },
+          connections: thread.connections.map((each) => ({ ...each, refused: true })),
         })
         .expectMount(FollowLatest({ sent: null, unread: null }))
         .expectMount(Counting())
         .expect(disconnected)
         .toHaveCount(1)
-        .click(HtmlLocator.role("button", { name: "Connect it again" }))
+        .click(HtmlLocator.role("button", { name: "Reconnect" }))
         .expect(disconnected)
         .toBeAbsent()
         .childEmit(ModelCard, "providers", ModelCardEvents.Left())

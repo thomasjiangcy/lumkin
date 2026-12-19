@@ -9,12 +9,10 @@ import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
+import { connections } from "#connections/list.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
-import { Telegram } from "#connections/telegram.ts";
-import { Models, signInRefused } from "#model/models.ts";
-import { Search } from "#search/search.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { decline, switchModel } from "#thread/answers.ts";
@@ -256,36 +254,8 @@ const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) 
   handlers.handle("read", () => Effect.orDie(readSettings())),
 );
 
-const ConnectionHandlers = HttpApiBuilder.group(
-  LumkinApi,
-  "connections",
-  Effect.fn(function* (handlers) {
-    const telegram = yield* Telegram;
-    const search = yield* Search;
-    const models = yield* Models;
-
-    return handlers.handle("list", () =>
-      Effect.all({
-        model: Effect.gen(function* () {
-          const current = yield* models.current;
-          const refused = yield* Effect.orDie(signInRefused());
-
-          return {
-            connected: Option.isSome(current),
-            refused: refused && Option.isSome(current) ? current.value.provider : null,
-          };
-        }),
-        search: Effect.map(search.connected, (connected) => ({ connected })),
-        telegram: Effect.map(
-          Effect.orDie(telegram.bot),
-          Option.match({
-            onNone: () => ({ bot: null, started: false, refused: false }),
-            onSome: ({ username, started, refused }) => ({ bot: username, started, refused }),
-          }),
-        ),
-      }),
-    );
-  }),
+const ConnectionHandlers = HttpApiBuilder.group(LumkinApi, "connections", (handlers) =>
+  handlers.handle("list", () => Effect.orDie(connections())),
 );
 
 const Routes = Layer.mergeAll(

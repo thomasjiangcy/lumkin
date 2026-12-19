@@ -5,6 +5,8 @@ import { defaultAnthropicModel } from "#model/model.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
+export const providerName = "Claude plan";
+
 const secretName = "claude-plan";
 
 const Kept = Schema.fromJsonString(Schema.Struct({ model: Schema.String }));

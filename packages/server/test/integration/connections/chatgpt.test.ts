@@ -247,21 +247,15 @@ const finishedTurns = (count: number) =>
 it.live("has no model until signed in, and answers what was sent meanwhile", () =>
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      expect(yield* connections).toEqual({
-        model: { connected: false, refused: null },
-        search: { connected: false },
-        telegram: { bot: null, started: false, refused: false },
-      });
+      expect(yield* connections).toEqual([]);
 
       yield* send;
 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* connections).toEqual({
-        model: { connected: true, refused: null },
-        search: { connected: false },
-        telegram: { bot: null, started: false, refused: false },
-      });
+      expect(yield* connections).toEqual([
+        { kind: "model", provider: "chatgpt_plan", refused: false },
+      ]);
 
       yield* finishedTurns(1);
       yield* TestClock.adjust("1 hour");
@@ -370,7 +364,7 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
 
       expect(yield* asked).toEqual([1, 2, 1]);
       expect(JSON.stringify((yield* calls(openAi.url))[1])).toContain(
-        "You think with gpt-6.2-sol, through the owner's OpenAI API key.",
+        "You think with gpt-6.2-sol, through the owner's OpenAI API.",
       );
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),

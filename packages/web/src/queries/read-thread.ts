@@ -2,7 +2,7 @@ import { Query } from "@effect/ui";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { Ask, Connections, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
+import { Ask, Connection, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
 export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
@@ -14,7 +14,7 @@ const Thread = Schema.Struct({
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
   threads: Schema.Array(ThreadOn),
-  connections: Connections,
+  connections: Schema.Array(Connection),
   settings: Settings,
   connected: Schema.Boolean,
 });
@@ -36,11 +36,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             waiting: [],
             asks: [],
             threads: [],
-            connections: {
-              model: { connected: true, refused: null },
-              search: { connected: false },
-              telegram: { bot: null, started: false, refused: false },
-            },
+            connections: [],
             settings: {
               "ui.show_steps": false,
               "model.provider": "",

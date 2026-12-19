@@ -3,8 +3,9 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi, type ModelProvider, ModelSwitch, switchQuestion } from "@lumkin/api";
+import { LumkinApi, ModelSwitch } from "@lumkin/api";
 import { Check } from "#components/icons.ts";
+import { connectionNames, onPlan } from "#domain/providers.ts";
 import { AskFlag, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
@@ -62,8 +63,12 @@ export class DeclineSwitch extends Command.Service<DeclineSwitch>()("thread/Decl
   );
 }
 
-const onPlan = (provider: typeof ModelProvider.Type) =>
-  provider === "claude_plan" || provider === "chatgpt_plan";
+const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
+  name === null
+    ? `Switch to your ${connectionNames[provider]}?`
+    : name === ""
+      ? `Switch back to your ${connectionNames[provider]}'s own model?`
+      : `Switch to ${name}?`;
 
 export const SwitchAskNoDeps = Html.component({
   name: "SwitchAsk",
@@ -114,7 +119,7 @@ export const SwitchAskNoDeps = Html.component({
         h.p
           .class("ask-facts")
           .children(
-            `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan(provider) ? "uses more of your plan" : "costs more"}.`,
+            `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`,
           ),
         AskFlag(h, failed ? "That didn't go through. Check your connection, and try again." : null),
         switched

@@ -1,10 +1,11 @@
 import { Schema } from "effect";
 
-import { type Ask, switchQuestion } from "@lumkin/api";
+import type { Ask, ModelSwitch } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
 import type { Card } from "#connections/telegram.ts";
+import { providerNames } from "#model/providers.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
@@ -20,6 +21,13 @@ export const freeSearchWords =
 
 export const ranOutWords =
   "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page";
+
+const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
+  name === null
+    ? `Switch to your ${providerNames[provider]}?`
+    : name === ""
+      ? `Switch back to your ${providerNames[provider]}'s own model?`
+      : `Switch to ${name}?`;
 
 export const cardFor = (
   { id, ask, ranOut }: Asked,

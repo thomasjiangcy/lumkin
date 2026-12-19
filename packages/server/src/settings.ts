@@ -1,9 +1,9 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { ModelProvider, providerWords, ReasoningEffort, Settings } from "@lumkin/api";
+import { ModelProvider, ReasoningEffort, Settings } from "@lumkin/api";
 import { Models } from "#model/models.ts";
-import { connectedProviders, type ModelConnections } from "#model/providers.ts";
+import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
 import { Updates } from "#updates.ts";
 
 export const namespaces = {
@@ -51,7 +51,7 @@ export const settingsAbout: {
 
         if (Schema.is(ModelProvider)(provider) && !connected.includes(provider)) {
           return yield* new CantChange({
-            why: `The owner hasn't connected their ${providerWords[provider]}, so ask them to with the connect tool. Connected: ${connected.join(", ") || "none"}.`,
+            why: `The owner hasn't connected their ${providerNames[provider]}, so ask them to with the connect tool. Connected: ${connected.join(", ") || "none"}.`,
           });
         }
       }),

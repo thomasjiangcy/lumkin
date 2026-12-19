@@ -1,12 +1,12 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Ask, askedAlike, AskKind, ModelSwitch } from "@lumkin/api";
+import { Ask, askedAlike, AskKind, type ConnectionKind, ModelSwitch } from "@lumkin/api";
 
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
-  | { readonly kind: Exclude<Kind, "switch-model"> }
+  | { readonly kind: typeof ConnectionKind.Type }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type };
 
 export const declinedResult = "The owner said no.";

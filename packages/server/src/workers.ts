@@ -11,8 +11,7 @@ import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#claude-code/model.ts";
 import { connected, Models } from "#model/models.ts";
-import { providerWords } from "@lumkin/api";
-import type { ModelConnections } from "#model/providers.ts";
+import { type ModelConnections, providerNames } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -46,7 +45,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
       Instructions,
       [
         instructions,
-        `You think with ${model.value.name}, through the owner's ${providerWords[model.value.provider]}.`,
+        `You think with ${model.value.name}, through the owner's ${providerNames[model.value.provider]}.`,
         index,
         Option.match(bot, {
           onNone: () => "",
