@@ -11,23 +11,30 @@ import { Arrow, Check } from "#components/icons.ts";
 
 export const AskHead = <M>(
   h: Html.H<M>,
-  id: string,
-  title: string,
-  back: M | false,
-  disabled = false,
+  head: {
+    readonly id: string;
+    readonly mark: View.Children<M, never>[number];
+    readonly badge?: View.Content<M, never>;
+    readonly title: View.Children<M, never>[number];
+    readonly back?: M | false;
+    readonly disabled?: boolean;
+  },
+  ...words: View.Children<M, never>
 ) =>
-  h.div
-    .class("ask-head")
-    .children(
-      back !== false &&
-        h.button
-          .class("ask-back")
-          .attrs({ type: "button", "aria-label": "Back" })
-          .disabled(disabled)
-          .on("click", back)
-          .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
-      h.p.class("ask-title").attr("id", id).children(title),
-    );
+  h.div.class("ask-head").children(
+    head.back !== undefined &&
+      head.back !== false &&
+      h.button
+        .class("ask-back")
+        .attrs({ type: "button", "aria-label": "Back" })
+        .disabled(head.disabled ?? false)
+        .on("click", head.back)
+        .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
+    h.span.class("ask-mark").children(head.mark, head.badge),
+    h.div
+      .class("ask-words")
+      .children(h.p.class("ask-title").attr("id", head.id).children(head.title), ...words),
+  );
 
 export const AskFlag = <M>(h: Html.H<M>, flag: string | null) =>
   flag !== null && h.p.class("ask-flag").attr("role", "alert").children(flag);
@@ -38,6 +45,7 @@ export const Unread = <M>(
   h: Html.H<M>,
   options: {
     readonly id: string;
+    readonly mark: View.Children<M, never>[number];
     readonly title: string;
     readonly retrying: boolean;
     readonly retry: M;
@@ -48,8 +56,11 @@ export const Unread = <M>(
     .class("ask", "paper")
     .attrs({ "aria-labelledby": options.id })
     .children(
-      AskHead(h, options.id, options.title, false),
-      AskFlag(h, "Lumkin didn't answer. Check your connection, and try again."),
+      AskHead(
+        h,
+        options,
+        AskFlag(h, "Lumkin didn't answer. Check your connection, and try again."),
+      ),
       h.div.class("ask-actions").children(
         options.notNow,
         h.button

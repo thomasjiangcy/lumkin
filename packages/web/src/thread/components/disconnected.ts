@@ -1,8 +1,9 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
-import { AskFlag } from "./ask.ts";
-import { TelegramAsk, TelegramMark } from "./telegram-ask.ts";
+import { TelegramMark } from "#components/logos.ts";
+import { AskFlag, AskHead } from "./ask.ts";
+import { TelegramAsk } from "./telegram-ask.ts";
 
 export const Disconnected = <M>(
   h: Html.H<M>,
@@ -22,26 +23,17 @@ export const Disconnected = <M>(
     .class("ask", "paper", "disconnected")
     .attrs({ role: "alert", "aria-labelledby": `${card.key}-title` })
     .children(
-      h.div
-        .class("disconnected-head")
-        .children(
-          h.span
-            .class("disconnected-mark")
-            .children(
-              card.mark,
-              h.span.class("disconnected-badge").attr("aria-hidden", "true").children("!"),
-            ),
-          h.div
-            .class("disconnected-words")
-            .children(
-              h.p
-                .class("ask-title")
-                .attr("id", `${card.key}-title`)
-                .children(`${card.name} is disconnected`),
-              h.p.class("ask-facts").children(card.meaning),
-              AskFlag(h, card.flag ?? null),
-            ),
-        ),
+      AskHead(
+        h,
+        {
+          id: `${card.key}-title`,
+          mark: card.mark,
+          badge: h.span.class("ask-badge").attr("aria-hidden", "true").children("!"),
+          title: `${card.name} is disconnected`,
+        },
+        h.p.class("ask-facts").children(card.meaning),
+        AskFlag(h, card.flag ?? null),
+      ),
       h.div.class("ask-actions").children(
         ...(card.others ?? []),
         h.button

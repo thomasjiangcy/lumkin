@@ -5,8 +5,9 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi, ModelSwitch } from "@lumkin/api";
 import { Check } from "#components/icons.ts";
-import { connectionNames, onPlan } from "#domain/providers.ts";
-import { AskFlag, declineAll } from "./ask.ts";
+import { Logo } from "#components/logos.ts";
+import { connectionNames, onPlan, providerOf } from "#domain/providers.ts";
+import { AskFlag, AskHead, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 export const SwitchAskMessage = UiSchema.TaggedEnum({
@@ -115,13 +116,19 @@ export const SwitchAskNoDeps = Html.component({
       .attrs({ "aria-labelledby": title })
       .on("submit", SwitchAskMessage.RequestedSwitch())
       .children(
-        h.p.class("ask-title").attr("id", title).children(switchQuestion(h.props.to)),
-        h.p
-          .class("ask-facts")
-          .children(
-            `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`,
+        AskHead(
+          h,
+          { id: title, mark: Logo(h, providerOf[provider]), title: switchQuestion(h.props.to) },
+          h.p
+            .class("ask-facts")
+            .children(
+              `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`,
+            ),
+          AskFlag(
+            h,
+            failed ? "That didn't go through. Check your connection, and try again." : null,
           ),
-        AskFlag(h, failed ? "That didn't go through. Check your connection, and try again." : null),
+        ),
         switched
           ? h.div
               .class("ask-actions")

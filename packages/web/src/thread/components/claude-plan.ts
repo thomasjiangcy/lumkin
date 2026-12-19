@@ -111,7 +111,6 @@ export const ClaudeAsk = <M>(
     claude.state === "download-failed";
   const download = claude.state === "downloading" ? claude.download : undefined;
   const plan = h.div.class("plan").children(
-    Logo(h, "anthropic"),
     h.span.class("plan-text").children(
       h.span.class("plan-name").children(claude.plan ?? "Claude"),
       h.span
@@ -169,12 +168,15 @@ export const ClaudeAsk = <M>(
         .children(
           AskHead(
             h,
-            title,
-            "Sign in with a plan you already have",
-            !signingIn && !done && on.back,
-            claude.state === "connecting",
+            {
+              id: title,
+              mark: Logo(h, "anthropic"),
+              title: "Sign in with a plan you already have",
+              back: !signingIn && !done && on.back,
+              disabled: claude.state === "connecting",
+            },
+            AskFlag(h, flag),
           ),
-          AskFlag(h, flag),
           h.div.class("ask-row").children(plan, action),
           claude.state === "downloading" &&
             h.p

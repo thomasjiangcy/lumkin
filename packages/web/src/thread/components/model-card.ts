@@ -376,10 +376,6 @@ const ModelAsk = (
     return ClaudeAsk(h, title, claude, flag, done, onClaude);
   }
 
-  const plan = h.div
-    .class("plan")
-    .children(Logo(h, "openai"), h.span.class("plan-name").children("ChatGPT"));
-
   return h.form
     .key("model-ask")
     .class("ask", "paper", "model-card", steps?.failed && "rejected")
@@ -397,19 +393,22 @@ const ModelAsk = (
         .children(
           AskHead(
             h,
-            title,
-            "Sign in with a plan you already have",
-            steps === null && ModelCardMessage.RequestedProviders(),
+            {
+              id: title,
+              mark: Logo(h, "openai"),
+              title: "Sign in with a plan you already have",
+              back: steps === null && ModelCardMessage.RequestedProviders(),
+            },
+            AskFlag(h, flag),
           ),
-          AskFlag(h, flag),
           steps === null
             ? h.div
                 .class("ask-row")
                 .children(
-                  plan,
+                  h.div.class("plan").children(h.span.class("plan-name").children("ChatGPT")),
                   h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
                 )
-            : [h.div.class("ask-row").children(plan), ...SignInSteps(h, steps, done)],
+            : SignInSteps(h, steps, done),
           steps === null &&
             h.button
               .class("ask-other")
@@ -453,16 +452,20 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
         .children(
           AskHead(
             h,
-            title,
-            `Give Lumkin an ${name} API key`,
-            !done && ModelCardMessage.RequestedCancelKey(),
-            keying.connecting,
+            {
+              id: title,
+              mark: Logo(h, provider),
+              title: `Give Lumkin an ${name} API key`,
+              back: !done && ModelCardMessage.RequestedCancelKey(),
+              disabled: keying.connecting,
+            },
+            AskFlag(
+              h,
+              keying.failed
+                ? "That didn't go through. Check your connection, and try again."
+                : null,
+            ),
           ),
-          keying.failed &&
-            h.p
-              .class("ask-flag")
-              .attr("role", "alert")
-              .children("That didn't go through. Check your connection, and try again."),
           h.input
             .class("ask-key")
             .attrs({

@@ -6,6 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Check, External } from "#components/icons.ts";
+import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
@@ -143,26 +144,6 @@ const Open = <M>(h: Html.H<M>, href: string, words: string) =>
     .attrs({ href, target: "_blank", rel: "noreferrer" })
     .children(words, External(h));
 
-const GoogleG = <M>(h: Html.H<M>) =>
-  h.svg.attrs({ viewBox: "0 0 48 48", "aria-hidden": "true" }).children(
-    h.path.attrs({
-      fill: "#EA4335",
-      d: "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z",
-    }),
-    h.path.attrs({
-      fill: "#4285F4",
-      d: "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z",
-    }),
-    h.path.attrs({
-      fill: "#FBBC05",
-      d: "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z",
-    }),
-    h.path.attrs({
-      fill: "#34A853",
-      d: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z",
-    }),
-  );
-
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
   props: Schema.Struct({
@@ -254,6 +235,7 @@ export const GoogleAskNoDeps = Html.component({
     if (model.step === "unread" || model.step === "retrying") {
       return Unread(h, {
         id: title,
+        mark: GoogleMark(h),
         title: named,
         retrying: model.step === "retrying",
         retry: GoogleAskMessage.RequestedRead(),
@@ -266,12 +248,15 @@ export const GoogleAskNoDeps = Html.component({
         .attrs({ "aria-labelledby": title })
         .on("submit", GoogleAskMessage.RequestedSave())
         .children(
-          AskHead(h, title, named, false),
-          h.p
-            .class("ask-facts")
-            .children(
-              "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then any of your Google accounts can sign in.",
-            ),
+          AskHead(
+            h,
+            { id: title, mark: GoogleMark(h), title: named },
+            h.p
+              .class("ask-facts")
+              .children(
+                "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then any of your Google accounts can sign in.",
+              ),
+          ),
           h.ol.class("steps").children(
             h.li.children(
               Open(h, enableApis, "Turn on Gmail and Calendar"),
@@ -354,26 +339,35 @@ export const GoogleAskNoDeps = Html.component({
       .class("ask", "google-ask", "paper")
       .attrs({ "aria-labelledby": title })
       .children(
-        AskHead(h, title, heading, clientSaved ? false : GoogleAskMessage.RequestedSetup(), busy),
-        h.p
-          .class("ask-facts")
-          .children(
-            account !== null
-              ? `Google stopped letting Lumkin into ${account}, as happens when access is removed or the password changes.`
-              : "Lumkin can read, search, draft and label your mail, and see and change your calendar. It can't send email or delete events yet.",
-          ),
-        model.signingIn
-          ? h.p
-              .class("ask-note")
-              .children(
-                "Finish signing in on Google's page, in the other tab. If Google shows an error there, check the return address on your client.",
-              )
-          : h.p
-              .class("ask-note")
-              .children(
-                "Google will say it hasn't verified the app. It's your own client, so choose Advanced, then go on to Lumkin.",
-              ),
-        AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
+        AskHead(
+          h,
+          {
+            id: title,
+            mark: GoogleMark(h),
+            title: heading,
+            back: clientSaved ? false : GoogleAskMessage.RequestedSetup(),
+            disabled: busy,
+          },
+          h.p
+            .class("ask-facts")
+            .children(
+              account !== null
+                ? `Google stopped letting Lumkin into ${account}, as happens when access is removed or the password changes.`
+                : "Lumkin can read, search, draft and label your mail, and see and change your calendar. It can't send email or delete events yet.",
+            ),
+          model.signingIn
+            ? h.p
+                .class("ask-note")
+                .children(
+                  "Finish signing in on Google's page, in the other tab. If Google shows an error there, check the return address on your client.",
+                )
+            : h.p
+                .class("ask-note")
+                .children(
+                  "Google will say it hasn't verified the app. It's your own client, so choose Advanced, then go on to Lumkin.",
+                ),
+          AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
+        ),
         h.div
           .class("ask-actions")
           .children(
@@ -384,7 +378,7 @@ export const GoogleAskNoDeps = Html.component({
                   .class("button", "google-sign-in")
                   .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
                   .on("click", GoogleAskMessage.RequestedSignIn())
-                  .children(GoogleG(h), "Sign in with Google"),
+                  .children(GoogleMark(h), "Sign in with Google"),
           ),
       );
   },
