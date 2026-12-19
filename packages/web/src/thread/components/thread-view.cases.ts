@@ -1,9 +1,9 @@
 import { Case } from "@effect/ui/testing";
 import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
 
 import type { Ask, Connections } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { statuses } from "#workbench/statuses.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
 
@@ -238,7 +238,7 @@ const askingToSearch = [
   responded([call("call-search", searching)], asked + 1500),
   started("call-search", searching, asked + 1600),
 ];
-const searchAsks = [{ toolCallId: "call-search", kind: "search" as const, ranOut: false }];
+const searchAsks = [{ toolCallId: "call-search", kind: "search" as const }];
 
 const searched = [
   ...askingToSearch,
@@ -383,9 +383,7 @@ const askingForGmail = [
   responded([call("call-connect", connectGoogle(""))], asked + 1500),
   started("call-connect", connectGoogle(""), asked + 1600),
 ];
-const gmailAsks = [
-  { toolCallId: "call-connect", kind: "google" as const, clientSaved: false, adding: false },
-];
+const gmailAsks = [{ toolCallId: "call-connect", kind: "google" as const }];
 
 const lookedInGmail = [
   ...askingForGmail,
@@ -418,9 +416,7 @@ const addingAccount = [
   responded([call("call-add", connectGoogle(""))], asked + 121_500),
   started("call-add", connectGoogle(""), asked + 121_600),
 ];
-const addAsks = [
-  { toolCallId: "call-add", kind: "google" as const, clientSaved: true, adding: true },
-];
+const addAsks = [{ toolCallId: "call-add", kind: "google" as const }];
 
 const addedAccount = [
   ...addingAccount,
@@ -437,9 +433,7 @@ const askingForTelegram = [
   responded([call("call-telegram", connectTelegram(""))], asked + 1500),
   started("call-telegram", connectTelegram(""), asked + 1600),
 ];
-const telegramAsks = [
-  { toolCallId: "call-telegram", kind: "telegram" as const, bot: null, paired: false },
-];
+const telegramAsks = [{ toolCallId: "call-telegram", kind: "telegram" as const }];
 
 const connectedTelegram = [
   ...askingForTelegram,
@@ -547,7 +541,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
         Stream.forever,
       ),
     ),
-    FetchHttpClient.layer,
+    statuses(),
   );
 
 const busy: Array<Unnumbered> = [
@@ -732,7 +726,7 @@ const showing = (
         connected,
       }),
     ),
-    FetchHttpClient.layer,
+    statuses(),
   );
 
 type Model = typeof ThreadView.model.Type;
@@ -1094,11 +1088,20 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
   "google-ask-signing-in": {
     props,
-    layer: showing(askingForGmail, true, true, [{ ...gmailAsks[0]!, clientSaved: true }]),
+    layer: Layer.merge(
+      showing(askingForGmail, true, true, gmailAsks),
+      statuses({ google: { clientSaved: true, accounts: [] } }),
+    ),
   },
   "google-connected": { props, layer: showing(lookedInGmail) },
   "google-declined": { props, layer: showing(declinedGmail) },
-  "google-another-account": { props, layer: showing(addingAccount, true, true, addAsks) },
+  "google-another-account": {
+    props,
+    layer: Layer.merge(
+      showing(addingAccount, true, true, addAsks),
+      statuses({ google: { clientSaved: true, accounts: ["you@gmail.com"] } }),
+    ),
+  },
   "google-another-account-connected": { props, layer: showing(addedAccount) },
   "telegram-ask": { props, layer: showing(askingForTelegram, true, true, telegramAsks) },
   "telegram-connected": { props, layer: showing(connectedTelegram) },

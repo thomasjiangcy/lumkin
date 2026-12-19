@@ -1,16 +1,15 @@
 import { Schema } from "effect";
 
-import { switchQuestion } from "@lumkin/api";
+import { type Ask, switchQuestion } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
 import type { Card } from "#connections/telegram.ts";
-import type { Opened } from "#thread/asks.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
   readonly id: number;
-  readonly ask: Opened;
+  readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
 }
 

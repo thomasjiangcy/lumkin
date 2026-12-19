@@ -6,13 +6,13 @@ const props = {
   thread: "main" as const,
   id: "ask-call-gmail",
   toolCallIds: ["call-gmail"],
-  clientSaved: false,
-  adding: false,
   account: null,
   returnAddress: "https://lumkin.exe.xyz/connections/google/finish",
 };
 const fresh = {
   step: "setup" as const,
+  clientSaved: false,
+  adding: false,
   clientId: "",
   secret: "",
   saving: false,
@@ -27,10 +27,12 @@ const pasted = {
   secret: "GOCSPX-4fT9xQ2vL8mN1pR7sK3",
 };
 const signIn = { ...pasted, step: "signIn" as const };
-const saved = { ...props, clientSaved: true };
+const saved = { ...fresh, step: "signIn" as const, clientSaved: true };
 
 export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
-  "1-setup": { props },
+  "0-unread": { props, model: { ...fresh, step: "unread" } },
+  "0-retrying": { props, model: { ...fresh, step: "retrying" } },
+  "1-setup": { props, model: fresh },
   "2-pasted": { props, model: pasted },
   "2-not-a-client-id": { props, model: { ...pasted, clientId: "lumkin", flag: "notClientId" } },
   "2-saving": { props, model: { ...pasted, saving: true } },
@@ -39,12 +41,12 @@ export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "4-signing-in": { props, model: { ...signIn, signingIn: true } },
   copied: { props, model: { ...fresh, copied: true } },
   "another-account": {
-    props: { ...saved, id: "ask-call-add", toolCallIds: ["call-add"], adding: true },
-    model: { ...fresh, step: "signIn" },
+    props: { ...props, id: "ask-call-add", toolCallIds: ["call-add"] },
+    model: { ...saved, adding: true },
   },
   "sign-in-again": {
-    props: { ...saved, account: "you@gmail.com" },
-    model: { ...fresh, step: "signIn" },
+    props: { ...props, account: "you@gmail.com" },
+    model: saved,
   },
   "not-now": { props, model: { ...pasted, declining: true } },
 });

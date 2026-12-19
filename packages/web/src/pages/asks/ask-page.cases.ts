@@ -1,8 +1,8 @@
 import { Case } from "@effect/ui/testing";
 import { Layer, Stream } from "effect";
-import { FetchHttpClient } from "effect/http";
 
 import type { Ask } from "@lumkin/api";
+import { statuses } from "#workbench/statuses.ts";
 import { ReadAsk } from "#queries/read-ask.ts";
 import { AskPageNoDeps } from "./ask-page.ts";
 
@@ -16,18 +16,16 @@ const showing = (ask: typeof Ask.Type | null) =>
         Stream.never,
       ),
     ),
-    FetchHttpClient.layer,
+    statuses(),
   );
 
 export const AskPageCases = Case.make(AskPageNoDeps, {
-  search: { props, layer: showing({ toolCallId: "call_1", kind: "search", ranOut: false }) },
+  search: { props, layer: showing({ toolCallId: "call_1", kind: "search" }) },
   google: {
     props,
     layer: showing({
       toolCallId: "call_1",
       kind: "google",
-      clientSaved: true,
-      adding: false,
     }),
   },
   model: { props, layer: showing({ toolCallId: "call_1", kind: "model" }) },
@@ -41,7 +39,7 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
   },
   telegram: {
     props,
-    layer: showing({ toolCallId: "call_1", kind: "telegram", bot: null, paired: false }),
+    layer: showing({ toolCallId: "call_1", kind: "telegram" }),
   },
   done: { props, model: { seen: true }, layer: showing(null) },
   "already-answered": { props, layer: showing(null) },

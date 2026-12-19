@@ -113,24 +113,16 @@ export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
       ? `Switch back to your ${providerWords[provider]}'s own model?`
       : `Switch to ${name}?`;
 
-const asked = { toolCallId: Schema.String };
-
 export const Ask = Schema.Union([
   Schema.Struct({
-    kind: Schema.Literal("google"),
-    ...asked,
-    clientSaved: Schema.Boolean,
-    adding: Schema.Boolean,
+    toolCallId: Schema.String,
+    kind: Schema.Literals(["google", "telegram", "model", "search"]),
   }),
   Schema.Struct({
-    kind: Schema.Literal("telegram"),
-    ...asked,
-    bot: Schema.NullOr(Schema.String),
-    paired: Schema.Boolean,
+    toolCallId: Schema.String,
+    kind: Schema.Literal("switch-model"),
+    to: ModelSwitch,
   }),
-  Schema.Struct({ kind: Schema.Literal("model"), ...asked }),
-  Schema.Struct({ kind: Schema.Literal("switch-model"), ...asked, to: ModelSwitch }),
-  Schema.Struct({ kind: Schema.Literal("search"), ...asked, ranOut: Schema.Boolean }),
 ]);
 
 export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, other: A) =>
@@ -312,6 +304,18 @@ export const ClaudeStatus = Schema.TaggedUnion({
   DownloadFailed: {},
 });
 
+export const GoogleStatus = Schema.Struct({
+  clientSaved: Schema.Boolean,
+  accounts: Schema.Array(Schema.String),
+});
+
+export const TelegramStatus = Schema.Struct({
+  bot: Schema.NullOr(Schema.String),
+  paired: Schema.Boolean,
+});
+
+export const ParallelStatus = Schema.Struct({ ranOut: Schema.Boolean });
+
 export const ClaudePlanConnection = Schema.Struct({
   model: Schema.optionalKey(Schema.NonEmptyString),
 });
@@ -364,6 +368,7 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
       payload: AnthropicConnection,
     }),
   )
+  .add(HttpApiEndpoint.get("parallelStatus", "/connections/parallel", { success: ParallelStatus }))
   .add(
     HttpApiEndpoint.post("connectParallel", "/connections/parallel", {
       payload: ParallelConnection,
@@ -371,6 +376,7 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     }),
   )
   .add(HttpApiEndpoint.post("useFreeSearch", "/connections/parallel/free"))
+  .add(HttpApiEndpoint.get("telegramStatus", "/connections/telegram", { success: TelegramStatus }))
   .add(
     HttpApiEndpoint.post("connectTelegram", "/connections/telegram", {
       payload: TelegramConnection,
@@ -388,6 +394,7 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
       error: HttpApiError.NotFoundNoContent,
     }),
   )
+  .add(HttpApiEndpoint.get("googleStatus", "/connections/google", { success: GoogleStatus }))
   .add(
     HttpApiEndpoint.post("saveGoogleClient", "/connections/google/client", {
       payload: GoogleClient,

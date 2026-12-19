@@ -35,8 +35,6 @@ export const AskCard = <M>(
           id: key,
           thread,
           toolCallIds,
-          clientSaved: ask.clientSaved,
-          adding: ask.adding,
           account: null,
           returnAddress: `${origin}/connections/google/finish`,
         },
@@ -48,15 +46,13 @@ export const AskCard = <M>(
           id: key,
           thread,
           toolCallIds,
-          bot: ask.bot,
-          paired: ask.paired,
-          reconnecting: false,
+          reconnecting: null,
         },
       });
     case "search":
       return SearchAsk(h, {
         key,
-        props: { id: key, thread, toolCallIds, ranOut: ask.ranOut },
+        props: { id: key, thread, toolCallIds },
         ...(options.connectedSearch === undefined
           ? {}
           : { onEmit: { Connected: () => options.connectedSearch } }),

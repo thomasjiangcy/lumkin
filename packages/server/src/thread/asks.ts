@@ -1,27 +1,13 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { askedAlike, AskKind, ModelSwitch } from "@lumkin/api";
+import { Ask, askedAlike, AskKind, ModelSwitch } from "@lumkin/api";
 
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
   | { readonly kind: Exclude<Kind, "switch-model"> }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type };
-
-const Opened = Schema.Union([
-  Schema.Struct({
-    toolCallId: Schema.String,
-    kind: Schema.Literals(["google", "telegram", "model", "search"]),
-  }),
-  Schema.Struct({
-    toolCallId: Schema.String,
-    kind: Schema.Literal("switch-model"),
-    to: ModelSwitch,
-  }),
-]);
-
-export type Opened = typeof Opened.Type;
 
 export const declinedResult = "The owner said no.";
 
@@ -59,7 +45,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
-    Result: Schema.Struct({ ask: Schema.fromJsonString(Opened) }),
+    Result: Schema.Struct({ ask: Schema.fromJsonString(Ask) }),
     execute: (id) => sql`
       select json_patch(coalesce(detail, '{}'),
         json_object('toolCallId', tool_call_id, 'kind', kind)) as ask

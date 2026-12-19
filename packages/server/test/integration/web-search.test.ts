@@ -186,7 +186,6 @@ const Read = Schema.Struct({
     Schema.Struct({
       toolCallId: Schema.String,
       kind: Schema.String,
-      ranOut: Schema.optionalKey(Schema.Boolean),
     }),
   ),
 });
@@ -297,9 +296,12 @@ it.live("searches with Parallel's free tier once the owner says yes", () =>
   serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
-      const { toolCallId, ranOut } = yield* asked;
+      const { toolCallId } = yield* asked;
+      const status = yield* HttpClient.get("/connections/parallel").pipe(
+        Effect.flatMap((response) => response.json),
+      );
 
-      expect(ranOut).toBe(false);
+      expect(status).toEqual({ ranOut: false });
 
       yield* post("/connections/parallel/free");
       const events = yield* finishedTurn;

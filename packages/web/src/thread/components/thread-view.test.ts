@@ -1390,7 +1390,7 @@ const searching = {
 
 const waitingToSearch = {
   ...empty,
-  asks: [{ toolCallId: "call-search", kind: "search" as const, ranOut: false }],
+  asks: [{ toolCallId: "call-search", kind: "search" as const }],
   events: [
     { ...asked, id: 1, threadId: 1, createdAt: props.now },
     {

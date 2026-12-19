@@ -1,3 +1,4 @@
+import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Effect } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -30,6 +31,35 @@ export const AskHead = <M>(
 
 export const AskFlag = <M>(h: Html.H<M>, flag: string | null) =>
   flag !== null && h.p.class("ask-flag").attr("role", "alert").children(flag);
+
+export const Loading = <M>(h: Html.H<M>) => h.div.attr("hidden", "");
+
+export const Unread = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly id: string;
+    readonly title: string;
+    readonly retrying: boolean;
+    readonly retry: M;
+    readonly notNow: View.Content<M, never>;
+  },
+) =>
+  h.div
+    .class("ask", "paper")
+    .attrs({ "aria-labelledby": options.id })
+    .children(
+      AskHead(h, options.id, options.title, false),
+      AskFlag(h, "Lumkin didn't answer. Check your connection, and try again."),
+      h.div.class("ask-actions").children(
+        options.notNow,
+        h.button
+          .class("button", "primary")
+          .attr("type", "button")
+          .disabled(options.retrying)
+          .on("click", options.retry)
+          .children(options.retrying ? "Trying…" : "Try again"),
+      ),
+    );
 
 export const Connected = <M>(h: Html.H<M>) =>
   h.div

@@ -3,14 +3,17 @@ import { Html } from "@effect/ui/html";
 import { Clock, Duration, Effect, Redacted, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { LumkinApi, TelegramStatus } from "@lumkin/api";
 import { External } from "#components/icons.ts";
-import { AskFlag, Connected, declineAll } from "./ask.ts";
+import { AskFlag, Connected, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
 export const TelegramAskMessage = UiSchema.TaggedEnum({
+  SucceededReadTelegramStatus: TelegramStatus.fields,
+  FailedReadTelegramStatus: {},
+  RequestedRead: {},
   UpdatedToken: { text: Schema.String },
   RequestedConnect: {},
   SucceededConnectTelegram: { paired: Schema.Boolean },
@@ -27,6 +30,25 @@ export const TelegramAskMessage = UiSchema.TaggedEnum({
 });
 
 export const TelegramAskEvents = UiSchema.TaggedEnum({ Cancelled: {} });
+
+export class ReadTelegramStatus extends Command.Service<ReadTelegramStatus>()(
+  "thread/ReadTelegramStatus",
+  { args: {}, success: TelegramAskMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.telegramStatus().pipe(
+          Effect.match({
+            onSuccess: (status) => TelegramAskMessage.SucceededReadTelegramStatus(status),
+            onFailure: () => TelegramAskMessage.FailedReadTelegramStatus(),
+          }),
+        );
+    }),
+  );
+}
 
 export class ConnectTelegram extends Command.Service<ConnectTelegram>()("thread/ConnectTelegram", {
   args: { token: Schema.String },
@@ -131,12 +153,10 @@ export const TelegramAskNoDeps = Html.component({
     id: Schema.String,
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
-    bot: Schema.NullOr(Schema.String),
-    paired: Schema.Boolean,
-    reconnecting: Schema.Boolean,
+    reconnecting: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
-    step: Schema.Literals(["token", "pair"]),
+    step: Schema.Literals(["loading", "unread", "retrying", "token", "pair"]),
     token: Schema.String,
     connecting: Schema.Boolean,
     connected: Schema.Boolean,
@@ -153,25 +173,31 @@ export const TelegramAskNoDeps = Html.component({
   events: TelegramAskEvents,
 }).make({
   init: ($) => {
-    const replacing = $.props.paired || $.props.reconnecting ? $.props.bot : null;
-    const model = {
-      step: $.props.bot === null || replacing !== null ? ("token" as const) : ("pair" as const),
+    const { reconnecting } = $.props;
+    const opened = $.set({
+      step: reconnecting === null ? "loading" : "token",
       token: "",
       connecting: false,
       connected: false,
       declining: false,
       failure: null,
-      username: replacing === null ? $.props.bot : null,
+      username: null,
       link: null,
       expiresAt: 0,
       opened: false,
       expired: false,
-      replacing,
-    };
+      replacing: reconnecting,
+    });
 
-    return model.step === "token" ? $.set(model) : $.set(model).run(PairTelegram.make({}));
+    return reconnecting === null ? opened.run(ReadTelegramStatus.make({})) : opened;
   },
   update: {
+    SucceededReadTelegramStatus: ($, { bot, paired }) =>
+      bot === null || paired
+        ? $.evolve({ step: "token", replacing: bot })
+        : $.evolve({ step: "pair", username: bot }).run(PairTelegram.make({})),
+    FailedReadTelegramStatus: ($) => $.evolve({ step: "unread" }),
+    RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadTelegramStatus.make({})),
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
     RequestedConnect: ($) =>
       $.model.connecting || $.model.connected || $.model.token.trim() === ""
@@ -205,21 +231,35 @@ export const TelegramAskNoDeps = Html.component({
     const title = `${h.props.id}-title`;
     const busy = model.connecting || model.connected || model.declining;
 
-    const notNow = h.props.reconnecting
-      ? h.button
-          .class("button", "quiet")
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", TelegramAskMessage.RequestedCancel())
-          .children("Cancel")
-      : h.button
-          .class("button", "quiet")
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", TelegramAskMessage.RequestedDecline())
-          .children(model.declining ? "Skipping…" : "Not now");
-    const again = h.props.reconnecting ? h.props.bot : null;
+    const again = h.props.reconnecting;
 
+    const notNow =
+      again !== null
+        ? h.button
+            .class("button", "quiet")
+            .attr("type", "button")
+            .disabled(busy)
+            .on("click", TelegramAskMessage.RequestedCancel())
+            .children("Cancel")
+        : h.button
+            .class("button", "quiet")
+            .attr("type", "button")
+            .disabled(busy)
+            .on("click", TelegramAskMessage.RequestedDecline())
+            .children(model.declining ? "Skipping…" : "Not now");
+
+    if (model.step === "loading") {
+      return Loading(h);
+    }
+    if (model.step === "unread" || model.step === "retrying") {
+      return Unread(h, {
+        id: title,
+        title: "Connect Telegram",
+        retrying: model.step === "retrying",
+        retry: TelegramAskMessage.RequestedRead(),
+        notNow,
+      });
+    }
     if (model.step === "pair") {
       const handle = `@${model.username ?? ""}`;
       const Handle =
@@ -380,5 +420,10 @@ export const TelegramAskNoDeps = Html.component({
 });
 
 export const TelegramAsk = TelegramAskNoDeps.pipe(
-  Component.provide([ConnectTelegram.layer, PairTelegram.layer, DeclineTelegramAsks.layer]),
+  Component.provide([
+    ReadTelegramStatus.layer,
+    ConnectTelegram.layer,
+    PairTelegram.layer,
+    DeclineTelegramAsks.layer,
+  ]),
 );
