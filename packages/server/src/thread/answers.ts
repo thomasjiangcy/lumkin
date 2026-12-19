@@ -1,8 +1,7 @@
 import { Effect, Option } from "effect";
 
-import { providerWords } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
-import { connectedResult, type Provider } from "#model/providers.ts";
+import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
@@ -31,7 +30,7 @@ export const decline = Effect.fn("answers.decline")(function* (
 
 export const switchedResult = (provider: Provider, name: string | null) =>
   name === null
-    ? `The owner switched you to their ${providerWords[provider]}.`
+    ? `The owner switched you to their ${providerNames[provider]}.`
     : name === ""
       ? "The owner switched you back to the model you were connected with."
       : `The owner switched you to ${name}.`;
@@ -58,7 +57,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
 export const modelConnected = Effect.fn("answers.modelConnected")(function* (provider: Provider) {
   yield* changeSetting("model.provider", provider);
   const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
-    connectedAsks(kind, providerWords[provider], connectedResult(provider)),
+    connectedAsks(kind, providerNames[provider], connectedResult(provider)),
   );
 
   yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });

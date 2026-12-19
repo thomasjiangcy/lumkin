@@ -34,7 +34,8 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
     layer: showing({
       toolCallId: "call_1",
       kind: "switch-model",
-      to: { provider: "claude_plan", name: null },
+      question: "Switch to your Claude plan?",
+      cost: "Each thread's next reply reads it without the cache, which uses more of your plan.",
     }),
   },
   telegram: {

@@ -5,6 +5,8 @@ import { defaultAnthropicModel } from "#model/model.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
+export const providerName = "Anthropic API";
+
 const secretName = "anthropic";
 
 const anthropicUrl = "https://api.anthropic.com";

@@ -131,11 +131,14 @@ const layer = (url: string) =>
         waiting: [],
         asks: [],
         threads: thread === "main" ? threads : [],
-        connections: {
-          model: { connected: true, refused: null },
-          search: { connected: false },
-          telegram: { bot: null, started: false, refused: false },
-        },
+        connections: [
+          {
+            kind: "model" as const,
+            provider: "chatgpt_plan",
+            name: "ChatGPT plan",
+            refused: false,
+          },
+        ],
         settings: {
           "ui.show_steps": true,
           "model.provider": "" as const,

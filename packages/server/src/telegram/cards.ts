@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { type Ask, switchQuestion } from "@lumkin/api";
+import type { Ask } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
@@ -33,7 +33,7 @@ export const cardFor = (
   if (ask.kind === "switch-model") {
     return {
       chat_id: chatId,
-      text: escape(`${switchQuestion(ask.to)} It applies from your next message, in every thread.`),
+      text: escape(`${ask.question} It applies from your next message, in every thread.`),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${id}` }]],

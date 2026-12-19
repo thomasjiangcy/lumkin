@@ -346,7 +346,7 @@ export const TelegramAskNoDeps = Html.component({
           .attr("id", title)
           .children(
             again !== null
-              ? ["Connect ", h.span.class("handle").children(`@${again}`), " again"]
+              ? ["Connect ", h.span.class("handle").children(again), " again"]
               : model.replacing === null
                 ? "Connect Telegram"
                 : "Replace your Telegram bot",
@@ -374,7 +374,7 @@ export const TelegramAskNoDeps = Html.component({
               .class("ask-note")
               .children(
                 again !== null
-                  ? `Send /mybots, pick @${again}, then API Token and Revoke current token. Or send /newbot for a new bot.`
+                  ? `Send /mybots, pick ${again}, then API Token and Revoke current token. Or send /newbot for a new bot.`
                   : "Send /newbot. Call it anything you like. Its username has to end in bot.",
               ),
           ),

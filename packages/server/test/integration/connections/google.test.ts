@@ -332,6 +332,16 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         account: "ana@example.com",
       });
       expect(yield* status).toEqual({ clientSaved: true, accounts: ["ana@example.com"] });
+      const connections = yield* Effect.flatMap(
+        HttpClient.get("/connections"),
+        (response) => response.json,
+      );
+      expect(connections).toContainEqual({
+        kind: "google",
+        provider: "google",
+        name: "ana@example.com",
+        refused: false,
+      });
       expect((yield* read).asks).toEqual([]);
       expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
         "As ana@example.com. Each function takes the account.",

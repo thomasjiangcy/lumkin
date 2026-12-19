@@ -4,7 +4,7 @@ import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effec
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { Connections, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
+import { type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
 import { StoredFile as FilePart } from "@lumkin/api/content.ts";
 
 import {
@@ -65,7 +65,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { connection: Schema.String },
-  RequestedTelegramReconnect: {},
+  RequestedTelegramReconnect: { name: Schema.String },
   CancelledTelegramReconnect: {},
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
@@ -835,8 +835,12 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
 };
 
 const needsModel = (
-  thread: AsyncResult.AsyncResult<{ readonly connections: typeof Connections.Type }, unknown>,
-) => AsyncResult.isSuccess(thread) && !thread.value.connections.model.connected;
+  thread: AsyncResult.AsyncResult<
+    { readonly connections: ReadonlyArray<typeof Connection.Type> },
+    unknown
+  >,
+) =>
+  AsyncResult.isSuccess(thread) && !thread.value.connections.some(({ kind }) => kind === "model");
 
 const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
@@ -881,7 +885,7 @@ export const ThreadView = Html.component({
     stopping: Schema.Boolean,
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     reconnecting: Schema.NullOr(Schema.String),
-    reconnectingTelegram: Schema.Boolean,
+    reconnectingTelegram: Schema.NullOr(Schema.String),
     connected: Schema.NullOr(Schema.Struct({ key: Schema.String, toolCallId: Schema.String })),
     visible: Schema.Boolean,
     ruleFor: Schema.NullOr(Schema.Int),
@@ -916,7 +920,7 @@ export const ThreadView = Html.component({
     stopping: false,
     welcome: null,
     reconnecting: null,
-    reconnectingTelegram: false,
+    reconnectingTelegram: null,
     connected: null,
     visible: true,
     ruleFor: null,
@@ -1080,8 +1084,8 @@ export const ThreadView = Html.component({
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
     RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
-    RequestedTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: true }),
-    CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: false }),
+    RequestedTelegramReconnect: ($, { name }) => $.evolve({ reconnectingTelegram: name }),
+    CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: null }),
     ConnectedSearch: ($, { key, toolCallId }) => $.evolve({ connected: { key, toolCallId } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
     Looked: ($, { visible }) => {
@@ -1190,18 +1194,20 @@ export const ThreadView = Html.component({
           )
         : null;
     const last = groups.at(-1);
-    const bot = loaded ? thread.value.connections.telegram : null;
+    const connections = h.props.thread === "main" && loaded ? thread.value.connections : null;
+    const bot = connections?.find(({ kind }) => kind === "telegram");
     const telegram =
-      h.props.thread === "main" &&
-      bot !== null &&
-      bot.bot !== null &&
-      (bot.refused || (reconnectingTelegram && !bot.started))
-        ? bot.bot
-        : null;
+      connections === null
+        ? null
+        : bot === undefined
+          ? reconnectingTelegram
+          : bot.refused
+            ? bot.name
+            : null;
     const model =
-      h.props.thread === "main" && loaded && reconnecting === null && !closed
-        ? thread.value.connections.model.refused
-        : null;
+      reconnecting === null
+        ? connections?.find(({ kind, refused }) => kind === "model" && refused)
+        : undefined;
     const scroller = h.main.class("scroller");
     const at = h.props.thread;
     const start = startFor(reconnecting);
@@ -1355,19 +1361,20 @@ export const ThreadView = Html.component({
         closed,
         h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
-        model === null && telegram === null
+        model === undefined && telegram === null
           ? undefined
           : h.div.class("disconnections").children(
-              model !== null &&
+              model !== undefined &&
                 ModelDisconnected(h, {
-                  provider: model,
-                  reconnect: ThreadViewMessage.RequestedReconnect({ connection: model }),
+                  provider: model.provider,
+                  name: model.name,
+                  reconnect: ThreadViewMessage.RequestedReconnect({ connection: model.provider }),
                 }),
               telegram !== null &&
                 TelegramDisconnected(h, {
-                  bot: telegram,
-                  reconnecting: reconnectingTelegram,
-                  reconnect: ThreadViewMessage.RequestedTelegramReconnect(),
+                  name: telegram,
+                  reconnecting: reconnectingTelegram !== null,
+                  reconnect: ThreadViewMessage.RequestedTelegramReconnect({ name: telegram }),
                   cancel: ThreadViewMessage.CancelledTelegramReconnect(),
                 }),
             ),

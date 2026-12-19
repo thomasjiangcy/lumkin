@@ -10,6 +10,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
+import { Connection } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
@@ -170,10 +171,7 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-const Connections = Schema.Struct({
-  model: Schema.Struct({ connected: Schema.Boolean }),
-  search: Schema.Struct({ connected: Schema.Boolean }),
-});
+const Connections = Schema.Array(Connection);
 
 const connections = HttpClient.get("/connections").pipe(
   Effect.flatMap((response) => response.json),
@@ -269,7 +267,7 @@ const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) 
 it.live("asks the owner to connect search, and searches once they do", () =>
   serving(() =>
     Effect.gen(function* () {
-      expect((yield* connections).search.connected).toBe(false);
+      expect((yield* connections).some(({ kind }) => kind === "search")).toBe(false);
 
       yield* send("What's new?");
       const { toolCallId, kind } = yield* asked;
@@ -280,7 +278,7 @@ it.live("asks the owner to connect search, and searches once they do", () =>
       yield* post("/connections/parallel", { key: "test" });
       const events = yield* finishedTurn;
 
-      expect((yield* connections).search.connected).toBe(true);
+      expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
       expect((yield* read).asks).toEqual([]);
       expect(finished(events)).toEqual({
         toolCallId,
@@ -306,7 +304,7 @@ it.live("searches with Parallel's free tier once the owner says yes", () =>
       yield* post("/connections/parallel/free");
       const events = yield* finishedTurn;
 
-      expect((yield* connections).search.connected).toBe(true);
+      expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
       expect(finished(events)).toEqual({
         toolCallId,
         content: [{ type: "text", text: found }],
@@ -335,7 +333,7 @@ it.live(
         yield* platform.decide("device-2", "approved");
         const events = yield* finishedTurn;
 
-        expect((yield* connections).search.connected).toBe(true);
+        expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
         expect(finished(events)).toEqual({
           toolCallId,
           content: [{ type: "text", text: found }],
@@ -424,7 +422,7 @@ it.live("keeps asking when the owner turns down signing in to Parallel", () =>
       );
       yield* Effect.sleep(Duration.millis(200));
 
-      expect((yield* connections).search.connected).toBe(false);
+      expect((yield* connections).some(({ kind }) => kind === "search")).toBe(false);
       expect((yield* read).asks.map((ask) => ask.toolCallId)).toEqual([toolCallId]);
       expect(platform.seen.filter(({ path }) => path.startsWith("/account"))).toEqual([]);
     }),

@@ -17,7 +17,7 @@ import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { Connections } from "@lumkin/api";
+import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
@@ -761,8 +761,8 @@ it.live(
 
 const connections = HttpClient.get("/connections").pipe(
   Effect.flatMap((response) => response.json),
-  Effect.flatMap(Schema.decodeUnknownEffect(Connections)),
-  Effect.map(({ telegram }) => telegram),
+  Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Connection))),
+  Effect.map((all) => all.filter(({ kind }) => kind === "telegram")),
 );
 
 it.live("marks a bot Telegram turned down, and clears it when the owner connects it again", () =>
@@ -770,20 +770,24 @@ it.live("marks a bot Telegram turned down, and clears it when the owner connects
     Effect.gen(function* () {
       const telegram = yield* Telegram;
 
-      expect(yield* connections).toEqual({ bot: null, started: false, refused: false });
+      const home = { kind: "telegram", provider: "telegram", name: "@lumkin_home_bot" };
+
+      expect(yield* connections).toEqual([]);
 
       yield* telegram.connect(bot);
+      expect(yield* connections).toEqual([]);
+
       yield* telegram.started();
       yield* telegram.refused(Redacted.make("123:an-older-token"));
-      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: false });
+      expect(yield* connections).toEqual([{ ...home, refused: false }]);
 
       yield* telegram.refused(bot.token);
-      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: true });
+      expect(yield* connections).toEqual([{ ...home, refused: true }]);
 
       expect(yield* telegram.connect({ ...bot, token: Redacted.make("123:revoked-and-new") })).toBe(
         true,
       );
-      expect(yield* connections).toEqual({ bot: bot.username, started: true, refused: false });
+      expect(yield* connections).toEqual([{ ...home, refused: false }]);
     }),
   ),
 );
@@ -797,8 +801,8 @@ it.live(
           const sql = yield* SqlClient.SqlClient;
           const model = HttpClient.get("/connections").pipe(
             Effect.flatMap((response) => response.json),
-            Effect.flatMap(Schema.decodeUnknownEffect(Connections)),
-            Effect.map(({ model }) => model.refused),
+            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Connection))),
+            Effect.map((all) => all.find(({ refused }) => refused)?.provider ?? null),
           );
           yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
           yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));

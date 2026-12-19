@@ -214,6 +214,8 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
   });
 });
 
+export const providerName = "Parallel";
+
 export class Parallel extends Context.Service<
   Parallel,
   {

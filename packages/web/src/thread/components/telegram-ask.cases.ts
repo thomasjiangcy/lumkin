@@ -8,7 +8,7 @@ const props = {
   toolCallIds: ["call-telegram"],
   reconnecting: null,
 };
-const reconnectProps = { ...props, reconnecting: "lumkin_home_bot" };
+const reconnectProps = { ...props, reconnecting: "@lumkin_home_bot" };
 const typed = {
   step: "token" as const,
   token: "8412093317:AAHq2vXf9kLm3pR7sT1uW5yZ0bC4dE6gJ8",

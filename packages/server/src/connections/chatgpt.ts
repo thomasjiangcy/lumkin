@@ -24,6 +24,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
+export const providerName = "ChatGPT plan";
+
 export const issuer = "https://auth.openai.com";
 const redirectUri = "http://127.0.0.1:1455/auth/callback";
 const resource = "https://api.openai.com/v1";

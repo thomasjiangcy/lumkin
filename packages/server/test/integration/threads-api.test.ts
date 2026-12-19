@@ -5,7 +5,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { answerAsks, openAsk } from "#thread/asks.ts";
+import { answerAsks, openAsk, openAsks } from "#thread/asks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
 import { handOff } from "#thread/threads.ts";
@@ -264,6 +264,41 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     expect(yield* ask(1)).toEqual({ status: 404, body: undefined });
     expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_3")] } });
     expect(yield* ask(9)).toEqual({ status: 404, body: undefined });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("words a switch by what it goes to, and by how the owner pays for it", () =>
+  Effect.gen(function* () {
+    const main = yield* aTurnInMain;
+    const to = (provider: "claude_plan" | "openai_api", name: string | null) => ({
+      kind: "switch-model" as const,
+      to: { provider, name },
+    });
+    yield* openAsk(main.threadId, "call_1", to("openai_api", null));
+    yield* openAsk(main.threadId, "call_2", to("claude_plan", "claude-sonnet-5-5"));
+    yield* openAsk(main.threadId, "call_3", to("claude_plan", ""));
+    const cost = "Each thread's next reply reads it without the cache, which";
+
+    expect(yield* openAsks(main.threadId)).toEqual([
+      {
+        toolCallId: "call_1",
+        kind: "switch-model",
+        question: "Switch to your OpenAI API?",
+        cost: `${cost} costs more.`,
+      },
+      {
+        toolCallId: "call_2",
+        kind: "switch-model",
+        question: "Switch to claude-sonnet-5-5?",
+        cost: `${cost} uses more of your plan.`,
+      },
+      {
+        toolCallId: "call_3",
+        kind: "switch-model",
+        question: "Switch back to your Claude plan's own model?",
+        cost: `${cost} uses more of your plan.`,
+      },
+    ]);
   }).pipe(Effect.provide(TestServer)),
 );
 

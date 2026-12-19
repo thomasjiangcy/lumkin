@@ -1,15 +1,47 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Ask, askedAlike, AskKind, ModelSwitch } from "@lumkin/api";
+import { type Ask, askedAlike, AskKind, ConnectionKind, ModelProvider } from "@lumkin/api";
+import { onPlan, providerNames } from "#model/providers.ts";
+
+const ModelSwitch = Schema.Struct({
+  provider: ModelProvider,
+  name: Schema.NullOr(Schema.String),
+});
 
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
-  | { readonly kind: Exclude<Kind, "switch-model"> }
+  | { readonly kind: typeof ConnectionKind.Type }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type };
 
 export const declinedResult = "The owner said no.";
+
+const Opened = Schema.Union([
+  Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
+  Schema.Struct({
+    toolCallId: Schema.String,
+    kind: Schema.Literal("switch-model"),
+    to: ModelSwitch,
+  }),
+]);
+
+const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
+  name === null
+    ? `Switch to your ${providerNames[provider]}?`
+    : name === ""
+      ? `Switch back to your ${providerNames[provider]}'s own model?`
+      : `Switch to ${name}?`;
+
+const shown = (ask: typeof Opened.Type): typeof Ask.Type =>
+  ask.kind === "switch-model"
+    ? {
+        toolCallId: ask.toolCallId,
+        kind: ask.kind,
+        question: switchQuestion(ask.to),
+        cost: `Each thread's next reply reads it without the cache, which ${onPlan.has(ask.to.provider) ? "uses more of your plan" : "costs more"}.`,
+      }
+    : ask;
 
 const Answered = Schema.Union([
   Schema.Struct({
@@ -45,7 +77,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
-    Result: Schema.Struct({ ask: Schema.fromJsonString(Ask) }),
+    Result: Schema.Struct({ ask: Schema.fromJsonString(Opened) }),
     execute: (id) => sql`
       select json_patch(coalesce(detail, '{}'),
         json_object('toolCallId', tool_call_id, 'kind', kind)) as ask
@@ -53,7 +85,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
     `,
   });
 
-  return (yield* find(threadId)).map(({ ask }) => ask);
+  return (yield* find(threadId)).map(({ ask }) => shown(ask));
 });
 
 export const firstOpenAsk = Effect.fn("asks.firstOpen")(function* (threadId: number) {

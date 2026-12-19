@@ -93,36 +93,17 @@ export const ModelProvider = Schema.Literals([
 
 export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 
-export const providerWords: Readonly<Record<typeof ModelProvider.Type, string>> = {
-  claude_plan: "Claude plan",
-  chatgpt_plan: "ChatGPT plan",
-  anthropic_api: "Anthropic API key",
-  openai_api: "OpenAI API key",
-};
+export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search"]);
 
-export const ModelSwitch = Schema.Struct({
-  provider: ModelProvider,
-  name: Schema.NullOr(Schema.String),
-});
-
-export const AskKind = Schema.Literals(["google", "telegram", "model", "switch-model", "search"]);
-
-export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
-  name === null
-    ? `Switch to your ${providerWords[provider]}?`
-    : name === ""
-      ? `Switch back to your ${providerWords[provider]}'s own model?`
-      : `Switch to ${name}?`;
+export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model"]);
 
 export const Ask = Schema.Union([
-  Schema.Struct({
-    toolCallId: Schema.String,
-    kind: Schema.Literals(["google", "telegram", "model", "search"]),
-  }),
+  Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
   Schema.Struct({
     toolCallId: Schema.String,
     kind: Schema.Literal("switch-model"),
-    to: ModelSwitch,
+    question: Schema.String,
+    cost: Schema.String,
   }),
 ]);
 
@@ -259,18 +240,15 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
-export const Connections = Schema.Struct({
-  model: Schema.Struct({ connected: Schema.Boolean, refused: Schema.NullOr(ModelProvider) }),
-  search: Schema.Struct({ connected: Schema.Boolean }),
-  telegram: Schema.Struct({
-    bot: Schema.NullOr(Schema.String),
-    started: Schema.Boolean,
-    refused: Schema.Boolean,
-  }),
+export const Connection = Schema.Struct({
+  kind: ConnectionKind,
+  provider: Schema.String,
+  name: Schema.String,
+  refused: Schema.Boolean,
 });
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
-  .add(HttpApiEndpoint.get("list", "/connections", { success: Connections }))
+  .add(HttpApiEndpoint.get("list", "/connections", { success: Schema.Array(Connection) }))
   .middleware(SignedIn);
 
 export const Settings = Schema.Struct({

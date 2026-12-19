@@ -1,7 +1,6 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
-import { type ModelProvider, providerWords } from "@lumkin/api";
 import { Logo } from "#components/logos.ts";
 import { TelegramAsk, TelegramMark } from "./telegram-ask.ts";
 
@@ -10,9 +9,8 @@ const Disconnected = <M>(
   card: {
     readonly key: string;
     readonly mark: View.Content<M, never>;
-    readonly title: string;
-    readonly facts: View.Children<M, never>;
-    readonly button: string;
+    readonly name: string;
+    readonly meaning: string;
     readonly pressed: M;
   },
 ) =>
@@ -33,8 +31,11 @@ const Disconnected = <M>(
           h.div
             .class("disconnected-words")
             .children(
-              h.p.class("ask-title").attr("id", `${card.key}-title`).children(card.title),
-              h.p.class("ask-facts").children(...card.facts),
+              h.p
+                .class("ask-title")
+                .attr("id", `${card.key}-title`)
+                .children(`${card.name} is disconnected`),
+              h.p.class("ask-facts").children(card.meaning),
             ),
         ),
       h.div
@@ -44,24 +45,15 @@ const Disconnected = <M>(
             .class("button", "primary")
             .attr("type", "button")
             .on("click", card.pressed)
-            .children(card.button),
+            .children("Reconnect"),
         ),
     );
 
-const modelFacts: Readonly<Record<typeof ModelProvider.Type, string>> = {
-  chatgpt_plan: "It stopped accepting Lumkin's sign-in.",
-  claude_plan: "Claude Code isn't signed in to it any more.",
-  openai_api: "OpenAI stopped accepting the key.",
-  anthropic_api: "Anthropic stopped accepting the key.",
-};
-
 export const ModelDisconnected = <M>(
   h: Html.H<M>,
-  options: { readonly provider: typeof ModelProvider.Type; readonly reconnect: M },
-) => {
-  const plan = options.provider === "claude_plan";
-
-  return Disconnected(h, {
+  options: { readonly provider: string; readonly name: string; readonly reconnect: M },
+) =>
+  Disconnected(h, {
     key: "model-disconnected",
     mark: Logo(
       h,
@@ -69,21 +61,15 @@ export const ModelDisconnected = <M>(
         ? "anthropic"
         : "openai",
     ),
-    title: plan
-      ? "Your Claude plan is signed out"
-      : `Your ${providerWords[options.provider]} is disconnected`,
-    facts: [
-      `${modelFacts[options.provider]} Lumkin can't reply anywhere until you ${plan ? "sign in" : "connect it"} again.`,
-    ],
-    button: plan ? "Sign in again" : "Connect it again",
+    name: options.name,
+    meaning: "Lumkin can't reply anywhere until you reconnect.",
     pressed: options.reconnect,
   });
-};
 
 export const TelegramDisconnected = <M>(
   h: Html.H<M>,
   options: {
-    readonly bot: string;
+    readonly name: string;
     readonly reconnecting: boolean;
     readonly reconnect: M;
     readonly cancel: M;
@@ -96,19 +82,15 @@ export const TelegramDisconnected = <M>(
           id: "telegram-reconnect",
           thread: "main",
           toolCallIds: [],
-          reconnecting: options.bot,
+          reconnecting: options.name,
         },
         onEmit: { Cancelled: () => options.cancel },
       })
     : Disconnected(h, {
         key: "telegram-disconnected",
         mark: TelegramMark(h),
-        title: "Your Telegram bot is disconnected",
-        facts: [
-          "Telegram stopped accepting ",
-          h.span.class("handle").children(`@${options.bot}`),
-          "'s token. Until you connect it again, your messages there don't reach Lumkin, and its replies can't go out.",
-        ],
-        button: "Connect it again",
+        name: options.name,
+        meaning:
+          "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
         pressed: options.reconnect,
       });

@@ -247,21 +247,15 @@ const finishedTurns = (count: number) =>
 it.live("has no model until signed in, and answers what was sent meanwhile", () =>
   withIssuer((issuer, modelUrl) =>
     Effect.gen(function* () {
-      expect(yield* connections).toEqual({
-        model: { connected: false, refused: null },
-        search: { connected: false },
-        telegram: { bot: null, started: false, refused: false },
-      });
+      expect(yield* connections).toEqual([]);
 
       yield* send;
 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      expect(yield* connections).toEqual({
-        model: { connected: true, refused: null },
-        search: { connected: false },
-        telegram: { bot: null, started: false, refused: false },
-      });
+      expect(yield* connections).toEqual([
+        { kind: "model", provider: "chatgpt_plan", name: "ChatGPT plan", refused: false },
+      ]);
 
       yield* finishedTurns(1);
       yield* TestClock.adjust("1 hour");
@@ -370,7 +364,7 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
 
       expect(yield* asked).toEqual([1, 2, 1]);
       expect(JSON.stringify((yield* calls(openAi.url))[1])).toContain(
-        "You think with gpt-6.2-sol, through the owner's OpenAI API key.",
+        "You think with gpt-6.2-sol, through the owner's OpenAI API.",
       );
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),
@@ -447,7 +441,8 @@ it.live("switches to another connected model once the owner says so, and not bef
                 Schema.Struct({
                   toolCallId: Schema.String,
                   kind: Schema.String,
-                  to: Schema.optionalKey(Schema.Unknown),
+                  question: Schema.optionalKey(Schema.String),
+                  cost: Schema.optionalKey(Schema.String),
                 }),
               ),
             }),
@@ -479,7 +474,8 @@ it.live("switches to another connected model once the owner says so, and not bef
       expect(first).toEqual({
         toolCallId: expect.any(String),
         kind: "switch-model",
-        to: { provider: "chatgpt_plan", name: null },
+        question: "Switch to your ChatGPT plan?",
+        cost: "Each thread's next reply reads it without the cache, which uses more of your plan.",
       });
       expect(yield* provider).toBe("openai_api");
 
@@ -534,7 +530,7 @@ it.live(
             HttpIncomingMessage.schemaBodyJson(
               Schema.Struct({
                 asks: Schema.Array(
-                  Schema.Struct({ toolCallId: Schema.String, to: Schema.Unknown }),
+                  Schema.Struct({ toolCallId: Schema.String, question: Schema.String }),
                 ),
               }),
             ),
@@ -558,7 +554,7 @@ it.live(
         yield* send;
         const [ask] = yield* asked;
 
-        expect(ask?.to).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
+        expect(ask?.question).toBe("Switch to gpt-5.4-mini?");
         expect((yield* settings).name).toBe("");
 
         yield* HttpClientRequest.post(`/threads/main/asks/${ask?.toolCallId}/switch`).pipe(
