@@ -1,4 +1,4 @@
-import { Schema, Tuple } from "effect";
+import { Schema, Struct, Tuple } from "effect";
 
 import { Content } from "./content.ts";
 import { Connected, ModelProvider } from "./providers.ts";
@@ -30,30 +30,23 @@ export const ModelFailure = Schema.Struct({
   provider: Schema.optionalKey(ModelProvider),
 });
 
+const ModelPart = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("thinking"), thinking: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("toolCall"),
+    id: Schema.String,
+    name: Schema.String,
+    arguments: Schema.Json,
+  }),
+]);
+
 export const ModelResponded = Schema.Struct({
   api: Schema.String,
   provider: Schema.String,
   model: Schema.String,
   content: Schema.Array(
-    Schema.Union([
-      Schema.Struct({
-        type: Schema.Literal("text"),
-        text: Schema.String,
-        providerData: ProviderData,
-      }),
-      Schema.Struct({
-        type: Schema.Literal("thinking"),
-        thinking: Schema.String,
-        providerData: ProviderData,
-      }),
-      Schema.Struct({
-        type: Schema.Literal("toolCall"),
-        id: Schema.String,
-        name: Schema.String,
-        arguments: Schema.Json,
-        providerData: ProviderData,
-      }),
-    ]),
+    ModelPart.mapMembers(Tuple.map(Schema.fieldsAssign({ providerData: ProviderData }))),
   ),
   usage: Usage,
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error", "aborted"]),
@@ -94,11 +87,14 @@ export const logged = Tuple.map(
   Schema.fieldsAssign({ id: Schema.Int, threadId: Schema.Int, createdAt: Schema.Int }),
 );
 
-export const PlainEvent = Schema.Union([
+export const ThreadEvent = Schema.Union([
   plainKind("input", Input),
-  plainKind("model-responded", ModelResponded),
-  plainKind("tool-started", ToolStarted),
-  plainKind("tool-finished", ToolFinished),
+  plainKind(
+    "model-responded",
+    ModelResponded.mapFields(Struct.assign({ content: Schema.Array(ModelPart) })),
+  ),
+  plainKind("tool-started", ToolStarted.mapFields(Struct.pick(["toolCallId"]))),
+  plainKind("tool-finished", ToolFinished.mapFields(Struct.omit(["content"]))),
   plainKind(turnFinished, TurnFinished),
-  plainKind("compacted", Compacted),
+  plainKind("compacted", Compacted.mapFields(Struct.omit(["summary"]))),
 ]).mapMembers(logged);

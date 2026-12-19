@@ -1,6 +1,6 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
-import { it } from "@effect/vitest";
+import { Locator, Scene } from "@effect/ui/testing";
+import { expect, it } from "@effect/vitest";
 import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
@@ -21,6 +21,7 @@ import {
   ThreadViewEvents,
   WaitToWelcome,
 } from "./thread-view.ts";
+import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
 import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
@@ -96,7 +97,6 @@ const thread = {
 };
 
 const tool = HtmlLocator.role("button", { name: "Ran ls" });
-const output = Locator.text("trip.md");
 const step = (name: string) =>
   Locator.inside(
     HtmlLocator.role("group", { name: "Steps" }),
@@ -143,6 +143,8 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
 
+    const outputs = () => Scene.children(scene.view, ToolOutput).map(({ props }) => props);
+
     scene
       .expectMount(PastedFiles())
       .loaded("thread", thread)
@@ -153,16 +155,13 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
       .click(thinkingLine)
       .expect(thinkingLine)
       .toHaveAttributes({ "aria-expanded": "true" })
-      .expect(output)
-      .toBeAbsent()
+      .check(() => expect(outputs()).toEqual([]))
       .click(tool)
       .expect(tool)
       .toHaveAttributes({ "aria-expanded": "true" })
-      .expect(output)
-      .toHaveCount(1)
+      .check(() => expect(outputs()).toEqual([{ thread: "main", eventId: 3 }]))
       .click(tool)
-      .expect(output)
-      .toBeAbsent();
+      .check(() => expect(outputs()).toEqual([]));
   }),
 );
 

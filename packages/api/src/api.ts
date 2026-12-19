@@ -15,7 +15,7 @@ import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Text } from "./content.ts";
-import { PlainEvent } from "./events.ts";
+import { ThreadEvent } from "./events.ts";
 import {
   AuthenticationResponse,
   CreationOptions,
@@ -109,7 +109,7 @@ export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, ot
   JSON.stringify({ ...one, toolCallId: "" }) === JSON.stringify({ ...other, toolCallId: "" });
 
 export const EarlierEvents = Schema.Struct({
-  events: Schema.Array(PlainEvent),
+  events: Schema.Array(ThreadEvent),
   more: Schema.Boolean,
 });
 
@@ -135,10 +135,10 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       params: thread,
       query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
       success: Schema.Struct({
-        parent: Schema.NullOr(PlainEvent),
+        parent: Schema.NullOr(ThreadEvent),
         firstEventId: Schema.NullOr(Schema.Int),
         readUpTo: Schema.NullOr(Schema.Int),
-        events: Schema.Array(PlainEvent),
+        events: Schema.Array(ThreadEvent),
         waiting: Schema.Array(Waiting),
         asks: Schema.Array(Ask),
         threads: Schema.Array(ThreadOn),
@@ -157,7 +157,14 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.get("message", "/threads/:id/messages/:eventId", {
       params: { ...thread, eventId: Schema.NumberFromString.check(Schema.isInt()) },
-      success: PlainEvent,
+      success: ThreadEvent,
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("output", "/threads/:id/outputs/:eventId", {
+      params: { ...thread, eventId: Schema.NumberFromString.check(Schema.isInt()) },
+      success: Schema.Struct({ content: Content }),
       error: HttpApiError.NotFoundNoContent,
     }),
   )

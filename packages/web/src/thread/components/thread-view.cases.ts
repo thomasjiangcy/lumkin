@@ -1,20 +1,26 @@
 import { Case } from "@effect/ui/testing";
-import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
+import { Duration, Effect, Layer, Schedule, Stream, type Schema } from "effect";
 
 import type { Ask, Connection } from "@lumkin/api";
 import type { Connected, ModelProvider } from "@lumkin/api/providers.ts";
-import { type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
+import type { Content } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
+import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
 
-type PlainEvent = typeof PlainEventSchema.Type;
-type Unnumbered = PlainEvent extends infer E
-  ? E extends PlainEvent
-    ? Omit<E, "id" | "threadId">
-    : never
+type ThreadEvent = typeof ThreadEventSchema.Type;
+type Unnumbered = ThreadEvent extends infer E
+  ? E extends Extract<ThreadEvent, { type: "tool-finished" }>
+    ? Omit<E, "id" | "threadId" | "data"> & {
+        readonly data: E["data"] & { readonly content: Content };
+      }
+    : E extends ThreadEvent
+      ? Omit<E, "id" | "threadId">
+      : never
   : never;
-type Part = Extract<PlainEvent, { type: "model-responded" }>["data"]["content"][number];
+type Part = Extract<ThreadEvent, { type: "model-responded" }>["data"]["content"][number];
 type Tool = readonly [name: string, args: Schema.Json, output: string];
 
 const timeZone = "Asia/Tokyo";
@@ -34,8 +40,17 @@ const props = {
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
 
-const log = (events: ReadonlyArray<Unnumbered>): Array<PlainEvent> =>
+const log = (events: ReadonlyArray<Unnumbered>): Array<ThreadEvent> =>
   events.map((event, index) => ({ ...event, id: index + 1, threadId: 1 }));
+
+const outputs = (events: ReadonlyArray<Unnumbered>) =>
+  ReadOutput.toLayer(({ eventId }) => {
+    const event = events[eventId - 1];
+
+    return event?.type === "tool-finished"
+      ? Effect.succeed({ content: event.data.content })
+      : Effect.fail({ _tag: "Unavailable" });
+  });
 
 const input = (queueId: number, said: string, at: number): Unnumbered => ({
   type: "input",
@@ -63,9 +78,9 @@ const call = (id: string, [name, args]: Tool): Part => ({
   arguments: args,
 });
 
-const started = (id: string, [name, args]: Tool, at: number): Unnumbered => ({
+const started = (id: string, at: number): Unnumbered => ({
   type: "tool-started",
-  data: { toolCallId: id, name, arguments: args },
+  data: { toolCallId: id },
   createdAt: at,
 });
 
@@ -97,7 +112,7 @@ const exchange = (
           ),
         ]),
     ...tools.flatMap((tool, index): Array<Unnumbered> => [
-      started(callId(index), tool, at + 2100),
+      started(callId(index), at + 2100),
       {
         type: "tool-finished",
         data: { toolCallId: callId(index), content: text(tool[2]), isError: false },
@@ -147,7 +162,7 @@ const working = [
   ...history,
   input(99, "What's still missing from the notes?", asked),
   responded([call("call-working", reading)], asked + 1500),
-  started("call-working", reading, asked + 1600),
+  started("call-working", asked + 1600),
 ];
 
 const searchingLong: Tool = [
@@ -171,14 +186,14 @@ const longLines = [
   ...history,
   input(99, "What's the weather in SF today, and how much space do my photos take?", asked),
   responded([call("call-long-search", searchingLong)], asked + 1500),
-  started("call-long-search", searchingLong, asked + 1600),
+  started("call-long-search", asked + 1600),
   {
     type: "tool-finished",
     data: { toolCallId: "call-long-search", content: text(searchingLong[2]), isError: false },
     createdAt: asked + 4000,
   } satisfies Unnumbered,
   responded([call("call-long-sizing", sizing)], asked + 6000),
-  started("call-long-sizing", sizing, asked + 6100),
+  started("call-long-sizing", asked + 6100),
 ];
 
 const failed = [
@@ -222,7 +237,7 @@ const stopped = [
   ...history,
   input(99, "How much space do my photos take?", asked),
   responded([call("call-stopped", running)], asked + 1500),
-  started("call-stopped", running, asked + 1600),
+  started("call-stopped", asked + 1600),
   {
     type: "tool-finished",
     data: { toolCallId: "call-stopped", content: text("Stopped."), isError: true, stopped: true },
@@ -245,7 +260,7 @@ const askingToSearch = [
   ...history,
   input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
   responded([call("call-search", searching)], asked + 1500),
-  started("call-search", searching, asked + 1600),
+  started("call-search", asked + 1600),
 ];
 const searchAsks = [{ toolCallId: "call-search", kind: "search" as const }];
 
@@ -278,7 +293,7 @@ const thought = [
     ],
     asked + 1500,
   ),
-  started("call-search", searching, asked + 1600),
+  started("call-search", asked + 1600),
   {
     type: "tool-finished",
     data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
@@ -390,7 +405,7 @@ const askingForGmail = [
   ...history,
   input(99, "Anything from my accountant this week?", asked),
   responded([call("call-connect", connectGoogle(""))], asked + 1500),
-  started("call-connect", connectGoogle(""), asked + 1600),
+  started("call-connect", asked + 1600),
 ];
 const gmailAsks = [{ toolCallId: "call-connect", kind: "google" as const }];
 
@@ -398,7 +413,7 @@ const lookedInGmail = [
   ...askingForGmail,
   connectedTo("call-connect", { kind: "google", account: "you@gmail.com" }, asked + 90_000),
   responded([call("call-accountant", accountant)], asked + 92_000),
-  started("call-accountant", accountant, asked + 92_100),
+  started("call-accountant", asked + 92_100),
   toolDone("call-accountant", accountant[2], asked + 93_000),
   responded(
     text(
@@ -423,7 +438,7 @@ const addingAccount = [
   ...lookedInGmail,
   input(100, "Add my work Google account too", asked + 120_000),
   responded([call("call-add", connectGoogle(""))], asked + 121_500),
-  started("call-add", connectGoogle(""), asked + 121_600),
+  started("call-add", asked + 121_600),
 ];
 const addAsks = [{ toolCallId: "call-add", kind: "google" as const }];
 
@@ -440,7 +455,7 @@ const askingForTelegram = [
   ...history,
   input(99, "Can I message you on Telegram?", asked),
   responded([call("call-telegram", connectTelegram(""))], asked + 1500),
-  started("call-telegram", connectTelegram(""), asked + 1600),
+  started("call-telegram", asked + 1600),
 ];
 const telegramAsks = [{ toolCallId: "call-telegram", kind: "telegram" as const }];
 
@@ -489,14 +504,14 @@ const planning: Array<Unnumbered> = [
     ],
     planned + 1500,
   ),
-  started("call-inns", inns, planned + 1600),
+  started("call-inns", planned + 1600),
   toolDone("call-inns", inns[2], planned + 4000),
   responded(
     pages.map((tool, index) => call(`call-page-${index}`, tool)),
     planned + 6000,
   ),
   ...pages.flatMap((tool, index) => [
-    started(`call-page-${index}`, tool, planned + 6100 + index * 1500),
+    started(`call-page-${index}`, planned + 6100 + index * 1500),
     toolDone(`call-page-${index}`, tool[2], planned + 7500 + index * 1500, index === 2),
   ]),
   responded(
@@ -508,7 +523,7 @@ const planning: Array<Unnumbered> = [
     ],
     planned + 12_000,
   ),
-  started("call-week", week, planned + 12_100),
+  started("call-week", planned + 12_100),
   toolDone("call-week", week[2], planned + 13_000),
   responded(
     text(
@@ -523,7 +538,7 @@ const planningRunning = [...history, ...planning.slice(0, 7)];
 const planningDone = [...history, ...planning];
 
 const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = true) =>
-  Layer.merge(
+  Layer.mergeAll(
     ReadThread.toLayer(() =>
       Stream.range(from, events.length).pipe(
         Stream.map((end) => ({
@@ -553,6 +568,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
         Stream.forever,
       ),
     ),
+    outputs(events),
     statuses(),
   );
 
@@ -723,7 +739,7 @@ const showing = (
   showSteps = true,
   connections: ReadonlyArray<typeof Connection.Type> = model ? [using("chatgpt_plan")] : [],
 ) =>
-  Layer.merge(
+  Layer.mergeAll(
     ReadThread.toLayer(() =>
       Stream.make({
         events: log(events),
@@ -743,6 +759,7 @@ const showing = (
         connected,
       }),
     ),
+    outputs(events),
     statuses(),
   );
 

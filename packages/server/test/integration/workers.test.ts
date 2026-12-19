@@ -5,6 +5,8 @@ import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { toListeners } from "#updates.ts";
+import { readEvents } from "#thread/events.ts";
+import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -39,9 +41,7 @@ const Lumkin = (
     ),
   );
 
-const Events = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
-});
+const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 
 const send = (text: string) =>
   HttpClientRequest.post("/threads/main/messages").pipe(
@@ -49,7 +49,7 @@ const send = (text: string) =>
     HttpClient.execute,
   );
 
-type Events = (typeof Events.Type)["events"];
+type Events = Effect.Success<typeof log>;
 
 const stop = HttpClient.execute(HttpClientRequest.post("/threads/main/stop"));
 
@@ -60,13 +60,7 @@ const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   );
 
 const eventsOnce = (ready: (events: Events) => boolean) =>
-  HttpClient.get("/threads/main/events").pipe(
-    Effect.flatMap((response) => response.json),
-    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-    Effect.map(({ events }) => events),
-    Effect.filterOrFail(ready),
-    eventually,
-  );
+  log.pipe(Effect.filterOrFail(ready), eventually);
 
 const finishedTurn = eventsOnce((events) => events.at(-1)?.type === "turn-finished");
 
@@ -506,10 +500,7 @@ const sendTo = (threadId: number, text: string) =>
   );
 
 const finishedIn = (threadId: number) =>
-  HttpClient.get(`/threads/${threadId}/events`).pipe(
-    Effect.flatMap((response) => response.json),
-    Effect.flatMap(Schema.decodeUnknownEffect(Events)),
-    Effect.map(({ events }) => events),
+  readEvents(threadId).pipe(
     Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
     eventually,
   );

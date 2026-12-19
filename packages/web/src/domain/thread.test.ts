@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import {
   dayOf,
   firstNew,
@@ -16,9 +16,9 @@ import {
   type Step,
 } from "./thread.ts";
 
-type PlainEvent = typeof PlainEventSchema.Type;
-type Unlogged = PlainEvent extends infer E
-  ? E extends PlainEvent
+type ThreadEvent = typeof ThreadEventSchema.Type;
+type Unlogged = ThreadEvent extends infer E
+  ? E extends ThreadEvent
     ? Omit<E, "id" | "threadId" | "createdAt">
     : never
   : never;
@@ -31,7 +31,7 @@ const midnight = Date.UTC(2026, 10, 30, 15);
 const morning = midnight + 8 * hour;
 
 let id = 0;
-const logged = (event: Unlogged): PlainEvent => ({
+const logged = (event: Unlogged): ThreadEvent => ({
   ...event,
   id: ++id,
   threadId: 1,
@@ -42,7 +42,7 @@ const input = (queueId: number, said: string, receivedAt = morning) =>
   logged({ type: "input", data: { queueId, authorId: 1, receivedAt, content: text(said) } });
 
 const responded = (
-  content: Extract<PlainEvent, { type: "model-responded" }>["data"]["content"],
+  content: Extract<ThreadEvent, { type: "model-responded" }>["data"]["content"],
   stopReason: "stop" | "toolUse" | "error" = "stop",
 ) =>
   logged({
@@ -67,11 +67,11 @@ describe("project", () => {
       responded([{ type: "thinking", thinking: "Let me look." }, shell], "toolUse"),
       logged({
         type: "tool-started",
-        data: { toolCallId: "call-1", name: "shell", arguments: {} },
+        data: { toolCallId: "call-1" },
       }),
       logged({
         type: "tool-finished",
-        data: { toolCallId: "call-1", content: text("trip.md"), isError: false },
+        data: { toolCallId: "call-1", isError: false },
       }),
       responded(text("Just `trip.md`.")),
       finished("done"),
@@ -87,7 +87,7 @@ describe("project", () => {
           key: "tool-call-1",
           words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
           state: "done",
-          output: "trip.md",
+          outputIn: expect.any(Number),
           failed: false,
         },
         { kind: "said", key: expect.stringMatching(/^said-/), text: "Just `trip.md`." },
@@ -128,7 +128,6 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text("The owner connected you@gmail.com."),
           isError: false,
           accepted: true,
           connected: { kind: "google", account: "you@gmail.com" },
@@ -149,7 +148,6 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text("The owner connected their Telegram bot."),
           isError: false,
           accepted: true,
           connected: { kind: "telegram", account: "lumkin_home_bot" },
@@ -169,7 +167,6 @@ describe("project", () => {
         type: "tool-finished",
         data: {
           toolCallId: "call-1",
-          content: text("The owner connected their OpenAI API."),
           isError: false,
           accepted: true,
           connected: { kind: "model", provider: "openai_api" },
@@ -270,11 +267,11 @@ describe("project", () => {
       responded([shell], "toolUse"),
       logged({
         type: "tool-started",
-        data: { toolCallId: "call-1", name: "shell", arguments: {} },
+        data: { toolCallId: "call-1" },
       }),
       logged({
         type: "tool-finished",
-        data: { toolCallId: "call-1", content: text("Stopped."), isError: true, stopped: true },
+        data: { toolCallId: "call-1", isError: true, stopped: true },
       }),
       finished("stopped"),
     ];
@@ -286,7 +283,7 @@ describe("project", () => {
         key: "tool-call-1",
         words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
         state: "stopped",
-        output: "",
+        outputIn: null,
         failed: false,
       },
       { kind: "stopped", key: expect.stringMatching(/^stopped-/) },
@@ -320,7 +317,7 @@ const call = (id: string, name: string) => ({
 });
 
 const done = (toolCallId: string, isError = false) =>
-  logged({ type: "tool-finished", data: { toolCallId, content: text("ok"), isError } });
+  logged({ type: "tool-finished", data: { toolCallId, isError } });
 
 describe("folded", () => {
   it("folds a turn's thoughts, calls and what it said between them into one line, leaving the answer", () => {
@@ -355,7 +352,7 @@ describe("folded", () => {
       responded([call("call-1", "web_search")], "toolUse"),
     ];
     const later = [...first, done("call-1")];
-    const lineOf = (events: ReadonlyArray<PlainEvent>) => {
+    const lineOf = (events: ReadonlyArray<ThreadEvent>) => {
       const { items, working } = project(events, [], zone);
       return folded(items, working);
     };
@@ -402,7 +399,7 @@ const tool = (name: string, args: object = {}, changes: object = {}): Step => ({
   key: `tool-${name}`,
   words: toolWords(name, args),
   state: "done",
-  output: "",
+  outputIn: null,
   failed: false,
   ...changes,
 });
@@ -520,7 +517,7 @@ describe("firstNew", () => {
     const called = responded([shell], "toolUse");
     const ran = logged({
       type: "tool-finished",
-      data: { toolCallId: shell.id, content: text("ok"), isError: false },
+      data: { toolCallId: shell.id, isError: false },
     });
     const said = responded([{ type: "text", text: "Booked." }]);
     const events = [asked, called, ran, said];

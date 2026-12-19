@@ -1,0 +1,51 @@
+import { Command, UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Effect, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+
+import { textOf } from "#domain/thread.ts";
+import { ReadOutput } from "#queries/read-output.ts";
+import { ThreadId } from "#queries/read-thread.ts";
+
+const output = { thread: ThreadId, eventId: Schema.Int };
+
+export const ToolOutputMessage = UiSchema.TaggedEnum({ RequestedAgain: {} });
+
+export class ReadAgain extends Command.Service<ReadAgain>()("thread/ReadAgain", {
+  args: output,
+  invalidates: (args) => [ReadOutput.entry(args)],
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
+export const ToolOutput = Html.component({
+  name: "ToolOutput",
+  props: Schema.Struct(output),
+  model: Schema.Struct({}),
+  message: ToolOutputMessage,
+  queries: {
+    output: { query: ReadOutput, args: ({ props }) => props, restore: false },
+  },
+}).make({
+  init: () => ({}),
+  update: {
+    RequestedAgain: ($) => $.run(ReadAgain.make($.props)),
+  },
+  view: (h) =>
+    AsyncResult.match(h.queries.output, {
+      onInitial: () => h.p.class("tool-waits").children("Loading"),
+      onSuccess: ({ value }) => h.pre.class("tool-output").children(textOf(value.content)),
+      onFailure: () =>
+        h.p
+          .class("failed")
+          .attr("role", "status")
+          .children(
+            "The output didn't load. ",
+            h.button
+              .class("inline")
+              .attr("type", "button")
+              .on("click", ToolOutputMessage.RequestedAgain())
+              .children("Try again"),
+          ),
+    }),
+});

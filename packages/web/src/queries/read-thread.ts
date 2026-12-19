@@ -3,17 +3,17 @@ import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { Ask, Connection, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
-import { PlainEvent } from "@lumkin/api/events.ts";
+import { ThreadEvent } from "@lumkin/api/events.ts";
 
 import { keepConnected } from "./keep-connected.ts";
 
 export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 
 const Thread = Schema.Struct({
-  parent: Schema.NullOr(PlainEvent),
+  parent: Schema.NullOr(ThreadEvent),
   firstEventId: Schema.NullOr(Schema.Int),
   readUpTo: Schema.NullOr(Schema.Int),
-  events: Schema.Array(PlainEvent),
+  events: Schema.Array(ThreadEvent),
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
   threads: Schema.Array(ThreadOn),

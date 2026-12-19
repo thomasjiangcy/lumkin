@@ -23,6 +23,7 @@ import {
   markRead,
   readEarlier,
   readMessage,
+  readOutput,
   readThread,
   sendMessage,
   startThreadOn,
@@ -122,6 +123,15 @@ const SignInHandlers = HttpApiBuilder.group(
   }),
 );
 
+const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
+  Effect.flatMap(
+    found,
+    Option.match({
+      onNone: () => Effect.fail(new HttpApiError.NotFound()),
+      onSome: Effect.succeed,
+    }),
+  );
+
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ payload }) =>
@@ -167,12 +177,13 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     .handle("message", ({ params }) =>
       Effect.flatMap(threadNumber(params.id), (id) => readMessage(id, params.eventId)).pipe(
         Effect.orDie,
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.fail(new HttpApiError.NotFound()),
-            onSome: Effect.succeed,
-          }),
-        ),
+        orNotFound,
+      ),
+    )
+    .handle("output", ({ params }) =>
+      Effect.flatMap(threadNumber(params.id), (id) => readOutput(id, params.eventId)).pipe(
+        Effect.orDie,
+        orNotFound,
       ),
     )
     .handle("markRead", ({ params, payload }) =>
