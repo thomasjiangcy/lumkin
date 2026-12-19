@@ -4,6 +4,8 @@ import { HttpApiClient } from "effect/http-api";
 
 import { Ask, LumkinApi } from "@lumkin/api";
 
+import { keepConnected } from "./keep-connected.ts";
+
 export const OpenAsk = Schema.NullOr(
   Schema.Struct({ thread: Schema.Int, asks: Schema.NonEmptyArray(Ask) }),
 );
@@ -31,8 +33,7 @@ export class ReadAsk extends Query.StreamService<ReadAsk>()("asks/ReadAsk", {
             ).pipe(Stream.drain, Stream.concat(Stream.never)),
           ),
           Stream.catchCause(() => Stream.empty),
-          Stream.concat(Stream.drain(Stream.fromEffect(Effect.sleep("2 seconds")))),
-          Stream.forever,
+          keepConnected,
         );
     }),
   );
