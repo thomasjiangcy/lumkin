@@ -255,7 +255,7 @@ it.live("connects a refused bot again, and cancels without declining anything", 
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TelegramAskNoDeps, {
       ...props,
-      reconnecting: "@lumkin_home_bot",
+      reconnecting: "lumkin_home_bot",
     });
 
     scene

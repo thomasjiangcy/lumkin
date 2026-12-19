@@ -134,8 +134,7 @@ const layer = (url: string) =>
         connections: [
           {
             kind: "model" as const,
-            provider: "chatgpt_plan",
-            name: "ChatGPT plan",
+            provider: "chatgpt_plan" as const,
             refused: false,
           },
         ],

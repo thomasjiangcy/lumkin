@@ -97,13 +97,17 @@ export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "s
 
 export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model"]);
 
+export const ModelSwitch = Schema.Struct({
+  provider: ModelProvider,
+  name: Schema.NullOr(Schema.String),
+});
+
 export const Ask = Schema.Union([
   Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
   Schema.Struct({
     toolCallId: Schema.String,
     kind: Schema.Literal("switch-model"),
-    question: Schema.String,
-    cost: Schema.String,
+    to: ModelSwitch,
   }),
 ]);
 
@@ -240,12 +244,14 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
-export const Connection = Schema.Struct({
-  kind: ConnectionKind,
-  provider: Schema.String,
-  name: Schema.String,
-  refused: Schema.Boolean,
-});
+const refused = { refused: Schema.Boolean };
+
+export const Connection = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider, ...refused }),
+  Schema.Struct({ kind: Schema.Literal("search"), ...refused }),
+  Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String, ...refused }),
+  Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String, ...refused }),
+]);
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Schema.Array(Connection) }))

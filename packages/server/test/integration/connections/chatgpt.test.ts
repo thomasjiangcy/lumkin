@@ -254,7 +254,7 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       expect((yield* thread).waiting).toHaveLength(1);
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       expect(yield* connections).toEqual([
-        { kind: "model", provider: "chatgpt_plan", name: "ChatGPT plan", refused: false },
+        { kind: "model", provider: "chatgpt_plan", refused: false },
       ]);
 
       yield* finishedTurns(1);
@@ -441,8 +441,7 @@ it.live("switches to another connected model once the owner says so, and not bef
                 Schema.Struct({
                   toolCallId: Schema.String,
                   kind: Schema.String,
-                  question: Schema.optionalKey(Schema.String),
-                  cost: Schema.optionalKey(Schema.String),
+                  to: Schema.optionalKey(Schema.Unknown),
                 }),
               ),
             }),
@@ -474,8 +473,7 @@ it.live("switches to another connected model once the owner says so, and not bef
       expect(first).toEqual({
         toolCallId: expect.any(String),
         kind: "switch-model",
-        question: "Switch to your ChatGPT plan?",
-        cost: "Each thread's next reply reads it without the cache, which uses more of your plan.",
+        to: { provider: "chatgpt_plan", name: null },
       });
       expect(yield* provider).toBe("openai_api");
 
@@ -530,7 +528,7 @@ it.live(
             HttpIncomingMessage.schemaBodyJson(
               Schema.Struct({
                 asks: Schema.Array(
-                  Schema.Struct({ toolCallId: Schema.String, question: Schema.String }),
+                  Schema.Struct({ toolCallId: Schema.String, to: Schema.Unknown }),
                 ),
               }),
             ),
@@ -554,7 +552,7 @@ it.live(
         yield* send;
         const [ask] = yield* asked;
 
-        expect(ask?.question).toBe("Switch to gpt-5.4-mini?");
+        expect(ask?.to).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
         expect((yield* settings).name).toBe("");
 
         yield* HttpClientRequest.post(`/threads/main/asks/${ask?.toolCallId}/switch`).pipe(

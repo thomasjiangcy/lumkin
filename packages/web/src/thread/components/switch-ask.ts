@@ -3,8 +3,9 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { LumkinApi, ModelSwitch } from "@lumkin/api";
 import { Check } from "#components/icons.ts";
+import { connectionNames, onPlan } from "#domain/providers.ts";
 import { AskFlag, declineAll } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
@@ -62,14 +63,20 @@ export class DeclineSwitch extends Command.Service<DeclineSwitch>()("thread/Decl
   );
 }
 
+const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
+  name === null
+    ? `Switch to your ${connectionNames[provider]}?`
+    : name === ""
+      ? `Switch back to your ${connectionNames[provider]}'s own model?`
+      : `Switch to ${name}?`;
+
 export const SwitchAskNoDeps = Html.component({
   name: "SwitchAsk",
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
-    question: Schema.String,
-    cost: Schema.String,
+    to: ModelSwitch,
   }),
   model: Schema.Struct({
     switching: Schema.Boolean,
@@ -100,6 +107,7 @@ export const SwitchAskNoDeps = Html.component({
   },
   view: (h, { switching, switched, declining, failed }) => {
     const title = `${h.props.id}-title`;
+    const { provider } = h.props.to;
     const busy = switching || declining || switched;
 
     return h.form
@@ -107,8 +115,12 @@ export const SwitchAskNoDeps = Html.component({
       .attrs({ "aria-labelledby": title })
       .on("submit", SwitchAskMessage.RequestedSwitch())
       .children(
-        h.p.class("ask-title").attr("id", title).children(h.props.question),
-        h.p.class("ask-facts").children(`Lumkin thinks with it in every thread. ${h.props.cost}`),
+        h.p.class("ask-title").attr("id", title).children(switchQuestion(h.props.to)),
+        h.p
+          .class("ask-facts")
+          .children(
+            `Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`,
+          ),
         AskFlag(h, failed ? "That didn't go through. Check your connection, and try again." : null),
         switched
           ? h.div

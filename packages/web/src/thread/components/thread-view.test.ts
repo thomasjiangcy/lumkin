@@ -52,9 +52,7 @@ const thread = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: [
-    { kind: "model" as const, provider: "chatgpt_plan", name: "ChatGPT plan", refused: false },
-  ],
+  connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -119,8 +117,7 @@ it.live("greets the owner before anything has been said", () =>
         connections: [
           {
             kind: "model" as const,
-            provider: "chatgpt_plan",
-            name: "ChatGPT plan",
+            provider: "chatgpt_plan" as const,
             refused: false,
           },
         ],
@@ -374,9 +371,7 @@ const empty = {
   parentEventId: null,
   readUpTo: null,
   threads: [],
-  connections: [
-    { kind: "model" as const, provider: "chatgpt_plan", name: "ChatGPT plan", refused: false },
-  ],
+  connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   settings: {
     "ui.show_steps": true,
     "model.provider": "" as const,
@@ -1006,9 +1001,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       parentEventId: null,
       readUpTo: null,
       threads: [],
-      connections: [
-        { kind: "model" as const, provider: "chatgpt_plan", name: "ChatGPT plan", refused: false },
-      ],
+      connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
       settings: {
         "ui.show_steps": true,
         "model.provider": "" as const,
@@ -1515,8 +1508,7 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
         ...thread.connections,
         {
           kind: "telegram" as const,
-          provider: "telegram",
-          name: "@lumkin_home_bot",
+          account: "lumkin_home_bot",
           refused: true,
         },
       ],

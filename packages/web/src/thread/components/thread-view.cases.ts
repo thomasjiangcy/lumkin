@@ -1,7 +1,7 @@
 import { Case } from "@effect/ui/testing";
 import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
 
-import type { Ask, Connection } from "@lumkin/api";
+import type { Ask, Connection, ModelProvider } from "@lumkin/api";
 import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadThread } from "#queries/read-thread.ts";
@@ -527,8 +527,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           connections: [
             {
               kind: "model" as const,
-              provider: "chatgpt_plan",
-              name: "ChatGPT plan",
+              provider: "chatgpt_plan" as const,
               refused: false,
             },
           ],
@@ -695,16 +694,14 @@ const attaching = (
 });
 const video = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
 
-const using = (provider: string, name: string, refused = false) => ({
+const using = (provider: typeof ModelProvider.Type, refused = false) => ({
   kind: "model" as const,
   provider,
-  name,
   refused,
 });
 const refusedBot = {
   kind: "telegram" as const,
-  provider: "telegram",
-  name: "@lumkin_home_bot",
+  account: "lumkin_home_bot",
   refused: true,
 };
 
@@ -714,9 +711,7 @@ const showing = (
   model = true,
   asks: ReadonlyArray<typeof Ask.Type> = [],
   showSteps = true,
-  connections: ReadonlyArray<typeof Connection.Type> = model
-    ? [using("chatgpt_plan", "ChatGPT plan")]
-    : [],
+  connections: ReadonlyArray<typeof Connection.Type> = model ? [using("chatgpt_plan")] : [],
 ) =>
   Layer.merge(
     ReadThread.toLayer(() =>
@@ -805,33 +800,24 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
   "model-disconnected": {
     props,
-    layer: showing(history, true, true, [], true, [using("chatgpt_plan", "ChatGPT plan", true)]),
+    layer: showing(history, true, true, [], true, [using("chatgpt_plan", true)]),
   },
   "claude-signed-out": {
     props,
-    layer: showing(history, true, true, [], true, [using("claude_plan", "Claude plan", true)]),
+    layer: showing(history, true, true, [], true, [using("claude_plan", true)]),
   },
   "model-and-telegram-disconnected": {
     props,
-    layer: showing(history, true, true, [], true, [
-      using("openai_api", "OpenAI API", true),
-      refusedBot,
-    ]),
+    layer: showing(history, true, true, [], true, [using("openai_api", true), refusedBot]),
   },
   "telegram-disconnected": {
     props,
-    layer: showing(history, true, true, [], true, [
-      using("chatgpt_plan", "ChatGPT plan"),
-      refusedBot,
-    ]),
+    layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
   },
   "telegram-reconnecting": {
     props,
-    model: model({ reconnectingTelegram: "@lumkin_home_bot" }),
-    layer: showing(history, true, true, [], true, [
-      using("chatgpt_plan", "ChatGPT plan"),
-      refusedBot,
-    ]),
+    model: model({ reconnectingTelegram: "lumkin_home_bot" }),
+    layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
   },
   "search-connected": {
     props,

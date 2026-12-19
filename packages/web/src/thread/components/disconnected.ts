@@ -1,7 +1,9 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
+import type { ModelProvider } from "@lumkin/api";
 import { Logo } from "#components/logos.ts";
+import { connectionNames } from "#domain/providers.ts";
 import { TelegramAsk, TelegramMark } from "./telegram-ask.ts";
 
 const Disconnected = <M>(
@@ -51,7 +53,7 @@ const Disconnected = <M>(
 
 export const ModelDisconnected = <M>(
   h: Html.H<M>,
-  options: { readonly provider: string; readonly name: string; readonly reconnect: M },
+  options: { readonly provider: typeof ModelProvider.Type; readonly reconnect: M },
 ) =>
   Disconnected(h, {
     key: "model-disconnected",
@@ -61,7 +63,7 @@ export const ModelDisconnected = <M>(
         ? "anthropic"
         : "openai",
     ),
-    name: options.name,
+    name: connectionNames[options.provider],
     meaning: "Lumkin can't reply anywhere until you reconnect.",
     pressed: options.reconnect,
   });
@@ -69,7 +71,7 @@ export const ModelDisconnected = <M>(
 export const TelegramDisconnected = <M>(
   h: Html.H<M>,
   options: {
-    readonly name: string;
+    readonly username: string;
     readonly reconnecting: boolean;
     readonly reconnect: M;
     readonly cancel: M;
@@ -82,14 +84,14 @@ export const TelegramDisconnected = <M>(
           id: "telegram-reconnect",
           thread: "main",
           toolCallIds: [],
-          reconnecting: options.name,
+          reconnecting: options.username,
         },
         onEmit: { Cancelled: () => options.cancel },
       })
     : Disconnected(h, {
         key: "telegram-disconnected",
         mark: TelegramMark(h),
-        name: options.name,
+        name: `@${options.username}`,
         meaning:
           "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
         pressed: options.reconnect,

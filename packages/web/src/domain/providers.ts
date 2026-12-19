@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { ModelProvider } from "@lumkin/api";
+
 export const Provider = Schema.Literals(["openai", "anthropic"]);
 export type Provider = typeof Provider.Type;
 
@@ -7,3 +9,14 @@ export const providerNames: Readonly<Record<Provider, string>> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
 };
+
+type Connection = typeof ModelProvider.Type;
+
+export const connectionNames: Readonly<Record<Connection, string>> = {
+  claude_plan: "Claude plan",
+  chatgpt_plan: "ChatGPT plan",
+  anthropic_api: "Anthropic API",
+  openai_api: "OpenAI API",
+};
+
+export const onPlan: ReadonlySet<Connection> = new Set(["claude_plan", "chatgpt_plan"]);

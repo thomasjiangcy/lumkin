@@ -338,8 +338,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       );
       expect(connections).toContainEqual({
         kind: "google",
-        provider: "google",
-        name: "ana@example.com",
+        account: "ana@example.com",
         refused: false,
       });
       expect((yield* read).asks).toEqual([]);

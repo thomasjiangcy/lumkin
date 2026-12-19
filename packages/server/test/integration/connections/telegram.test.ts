@@ -770,7 +770,7 @@ it.live("marks a bot Telegram turned down, and clears it when the owner connects
     Effect.gen(function* () {
       const telegram = yield* Telegram;
 
-      const home = { kind: "telegram", provider: "telegram", name: "@lumkin_home_bot" };
+      const home = { kind: "telegram", account: bot.username };
 
       expect(yield* connections).toEqual([]);
 
@@ -802,7 +802,11 @@ it.live(
           const model = HttpClient.get("/connections").pipe(
             Effect.flatMap((response) => response.json),
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Connection))),
-            Effect.map((all) => all.find(({ refused }) => refused)?.provider ?? null),
+            Effect.map(
+              (all) =>
+                all.filter((each) => each.kind === "model").find(({ refused }) => refused)
+                  ?.provider ?? null,
+            ),
           );
           yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
           yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));

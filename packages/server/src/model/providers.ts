@@ -15,8 +15,6 @@ export const providerNames: Readonly<Record<Provider, string>> = {
   openai_api: openAiApiName,
 };
 
-export const onPlan: ReadonlySet<Provider> = new Set(["claude_plan", "chatgpt_plan"]);
-
 export const connectedResult = (provider: Provider) =>
   `The owner connected their ${providerNames[provider]}, which you think with from now on.`;
 

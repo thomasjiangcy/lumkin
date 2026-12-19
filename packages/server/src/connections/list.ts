@@ -2,10 +2,9 @@ import { Effect, Option } from "effect";
 
 import type { Connection } from "@lumkin/api";
 import { currentProvider, signInRefused } from "#model/models.ts";
-import { connectedProviders, providerNames } from "#model/providers.ts";
+import { connectedProviders } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
 import { Google } from "./google.ts";
-import { providerName as parallelName } from "./parallel.ts";
 import { Telegram } from "./telegram.ts";
 
 const models = Effect.gen(function* () {
@@ -16,17 +15,13 @@ const models = Effect.gen(function* () {
   return connected.map((provider) => ({
     kind: "model" as const,
     provider,
-    name: providerNames[provider],
     refused: refused && provider === current,
   }));
 });
 
 const search = Effect.map(
   Effect.flatMap(Search, ({ connected }) => connected),
-  (connected) =>
-    connected
-      ? [{ kind: "search" as const, provider: "parallel", name: parallelName, refused: false }]
-      : [],
+  (connected) => (connected ? [{ kind: "search" as const, refused: false }] : []),
 );
 
 const telegram = Effect.map(
@@ -34,19 +29,16 @@ const telegram = Effect.map(
   Option.match({
     onNone: () => [],
     onSome: ({ username, started, refused }) =>
-      started
-        ? [{ kind: "telegram" as const, provider: "telegram", name: `@${username}`, refused }]
-        : [],
+      started ? [{ kind: "telegram" as const, account: username, refused }] : [],
   }),
 );
 
 const google = Effect.map(
   Effect.flatMap(Google, ({ accounts }) => accounts),
   (accounts) =>
-    accounts.map((name) => ({
+    accounts.map((account) => ({
       kind: "google" as const,
-      provider: "google",
-      name,
+      account,
       refused: false,
     })),
 );

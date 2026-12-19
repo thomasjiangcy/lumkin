@@ -65,7 +65,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { connection: Schema.String },
-  RequestedTelegramReconnect: { name: Schema.String },
+  RequestedTelegramReconnect: { username: Schema.String },
   CancelledTelegramReconnect: {},
   ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
   ClickedThread: { id: Schema.Int },
@@ -1084,7 +1084,7 @@ export const ThreadView = Html.component({
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
     RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
-    RequestedTelegramReconnect: ($, { name }) => $.evolve({ reconnectingTelegram: name }),
+    RequestedTelegramReconnect: ($, { username }) => $.evolve({ reconnectingTelegram: username }),
     CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: null }),
     ConnectedSearch: ($, { key, toolCallId }) => $.evolve({ connected: { key, toolCallId } }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
@@ -1195,18 +1195,18 @@ export const ThreadView = Html.component({
         : null;
     const last = groups.at(-1);
     const connections = h.props.thread === "main" && loaded ? thread.value.connections : null;
-    const bot = connections?.find(({ kind }) => kind === "telegram");
+    const bot = connections?.find((each) => each.kind === "telegram");
     const telegram =
       connections === null
         ? null
         : bot === undefined
           ? reconnectingTelegram
           : bot.refused
-            ? bot.name
+            ? bot.account
             : null;
     const model =
       reconnecting === null
-        ? connections?.find(({ kind, refused }) => kind === "model" && refused)
+        ? connections?.filter((each) => each.kind === "model").find(({ refused }) => refused)
         : undefined;
     const scroller = h.main.class("scroller");
     const at = h.props.thread;
@@ -1367,14 +1367,13 @@ export const ThreadView = Html.component({
               model !== undefined &&
                 ModelDisconnected(h, {
                   provider: model.provider,
-                  name: model.name,
                   reconnect: ThreadViewMessage.RequestedReconnect({ connection: model.provider }),
                 }),
               telegram !== null &&
                 TelegramDisconnected(h, {
-                  name: telegram,
+                  username: telegram,
                   reconnecting: reconnectingTelegram !== null,
-                  reconnect: ThreadViewMessage.RequestedTelegramReconnect({ name: telegram }),
+                  reconnect: ThreadViewMessage.RequestedTelegramReconnect({ username: telegram }),
                   cancel: ThreadViewMessage.CancelledTelegramReconnect(),
                 }),
             ),
