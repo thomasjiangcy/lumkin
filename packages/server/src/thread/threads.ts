@@ -350,6 +350,10 @@ export const markRead = Effect.fn("threads.markRead")(function* (threadId: numbe
 
 const turnsPerPage = 50;
 
+const earlierThan = Effect.fnUntraced(function* (threadId: number, [first]: ReadonlyArray<Event>) {
+  return first === undefined || first.id === (yield* firstEvent(threadId)) ? null : first.id;
+});
+
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -357,18 +361,19 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number,
     Effect.gen(function* () {
       yield* ensureExists(threadId);
       const { parentEventId, readUpTo } = yield* threadRow(threadId);
+      const events =
+        after === undefined
+          ? yield* readTurns(threadId, {
+              turns: turnsPerPage,
+              ...(readUpTo === null ? {} : { reaching: readUpTo }),
+            })
+          : yield* readEvents(threadId, after);
 
       return {
         parent: parentEventId === null ? null : Option.getOrNull(yield* readEvent(parentEventId)),
-        firstEventId: yield* firstEvent(threadId),
+        earlier: yield* earlierThan(threadId, events),
         readUpTo,
-        events:
-          after === undefined
-            ? yield* readTurns(threadId, {
-                turns: turnsPerPage,
-                ...(readUpTo === null ? {} : { reaching: readUpTo }),
-              })
-            : yield* readEvents(threadId, after),
+        events,
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
         threads: yield* threadsOn(threadId),
@@ -383,10 +388,6 @@ export const readEarlier = Effect.fn("threads.readEarlier")(function* (
 ) {
   yield* ensureExists(threadId);
   const events = yield* readTurns(threadId, { turns: turnsPerPage, before });
-  const [first] = events;
 
-  return {
-    events,
-    more: first !== undefined && first.id !== (yield* firstEvent(threadId)),
-  };
+  return { events, earlier: yield* earlierThan(threadId, events) };
 });

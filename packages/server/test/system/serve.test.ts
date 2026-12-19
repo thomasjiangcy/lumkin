@@ -160,9 +160,6 @@ it.live(
       expect(answered.events.map(({ type }) => type)).toEqual([
         "input",
         "model-responded",
-        "tool-started",
-        "tool-finished",
-        "model-responded",
         "turn-finished",
       ]);
       expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");

@@ -21,7 +21,9 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { Google } from "#connections/google.ts";
 import { McpServers } from "#mcp/servers.ts";
+import { readEvents } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
+import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
@@ -299,13 +301,7 @@ it.live("keeps the summaries of the plan's model's thinking", () =>
       yield* finish(issuer.signIn(yield* startSignIn));
       yield* send;
       yield* finishedTurns(1);
-      const { events } = yield* HttpClient.get("/threads/main/events").pipe(
-        Effect.flatMap(
-          HttpIncomingMessage.schemaBodyJson(
-            Schema.Struct({ events: Schema.Array(Schema.Unknown) }),
-          ),
-        ),
-      );
+      const events = yield* Effect.flatMap(mainThread(), (id) => readEvents(id));
 
       expect(events).toContainEqual(
         expect.objectContaining({

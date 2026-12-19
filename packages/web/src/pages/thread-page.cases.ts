@@ -87,10 +87,10 @@ const plan = [
 const message = (id: number) => main.find((event) => event.id === id) ?? null;
 
 const reads = {
-  main: { parent: null, firstEventId: 1, readUpTo: null, events: main },
-  2: { parent: message(4), firstEventId: 8, readUpTo: 12, events: flights },
-  3: { parent: message(5), firstEventId: 13, readUpTo: 13, events: ryokans },
-  4: { parent: message(2), firstEventId: 14, readUpTo: 14, events: plan },
+  main: { parent: null, earlier: null, readUpTo: null, events: main },
+  2: { parent: message(4), earlier: null, readUpTo: 12, events: flights },
+  3: { parent: message(5), earlier: null, readUpTo: 13, events: ryokans },
+  4: { parent: message(2), earlier: null, readUpTo: 14, events: plan },
 };
 const threads = [
   {
@@ -142,16 +142,11 @@ const layer = (url: string) =>
             refused: false,
           },
         ],
-        settings: {
-          "ui.show_steps": true,
-          "model.provider": "" as const,
-          "model.name": "",
-          "model.reasoning_effort": "" as const,
-        },
+        showSteps: true,
         connected: true,
       }),
     ),
-    ReadEarlier.toLayer(() => Effect.succeed({ events: [], more: false })),
+    ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null })),
     ReadMessage.toLayer(({ eventId }) =>
       Effect.fromNullishOr(message(eventId)).pipe(
         Effect.mapError(() => ({ _tag: "Missing" as const })),

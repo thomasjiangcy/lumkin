@@ -4,6 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { LumkinApi, TooLarge } from "@lumkin/api";
+import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
@@ -155,9 +156,14 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("read", ({ params, query }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => readThread(id, query.after)).pipe(
-        Effect.map(({ waiting, ...thread }) => ({
+      Effect.all([
+        Effect.flatMap(threadNumber(params.id), (id) => readThread(id, query.after)),
+        readSettings(),
+      ]).pipe(
+        Effect.map(([{ waiting, events, ...thread }, { "ui.show_steps": showSteps }]) => ({
           ...thread,
+          showSteps,
+          events: showSteps || query.after !== undefined ? events : withoutFinishedSteps(events),
           waiting: waiting.map(({ id, data, createdAt }) => ({
             id,
             content: data.content,
@@ -170,6 +176,10 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     )
     .handle("earlier", ({ params, query }) =>
       Effect.flatMap(threadNumber(params.id), (id) => readEarlier(id, query.before)).pipe(
+        Effect.map(({ events, earlier }) => ({
+          events: query.showSteps ? events : withoutFinishedSteps(events),
+          earlier,
+        })),
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),

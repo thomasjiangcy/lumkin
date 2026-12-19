@@ -9,6 +9,7 @@ import {
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
+import { isStepPart } from "@lumkin/api/steps.ts";
 import type { Why } from "./failures.ts";
 import { connectionNames } from "./providers.ts";
 
@@ -220,6 +221,10 @@ export const dayOf = (time: number, timeZone: string) =>
   DateTime.toEpochMillis(DateTime.startOf(DateTime.makeZonedUnsafe(time, { timeZone }), "day"));
 
 type Tool = Extract<Item, { kind: "tool" }>;
+type Responded = Extract<ThreadEvent, { type: "model-responded" }>;
+
+const saidKey = ({ id, data }: Responded, index: number) =>
+  `said-${id}-${data.content.length - index}`;
 
 export const project = (
   events: ReadonlyArray<ThreadEvent>,
@@ -269,7 +274,7 @@ export const project = (
           break;
         }
         event.data.content.forEach((part, index) => {
-          if (part.type === "thinking" && part.thinking.trim() !== "") {
+          if (part.type === "thinking" && isStepPart(part)) {
             items.push({
               kind: "thought",
               key: `thought-${event.id}-${index}`,
@@ -277,9 +282,9 @@ export const project = (
             });
           }
           if (part.type === "text" && part.text.trim() !== "") {
-            items.push({ kind: "said", key: `said-${event.id}-${index}`, text: part.text });
+            items.push({ kind: "said", key: saidKey(event, index), text: part.text });
           }
-          if (part.type === "toolCall" && part.name !== "reply_in_thread") {
+          if (part.type === "toolCall" && isStepPart(part)) {
             tools.set(part.id, items.length);
             items.push({
               kind: "tool",
@@ -566,7 +571,7 @@ const lastWordsOf = (event: ThreadEvent) => {
   const last = event.data.content.findLastIndex(
     (part) => part.type === "text" && part.text.trim() !== "",
   );
-  return last === -1 ? undefined : `said-${event.id}-${last}`;
+  return last === -1 ? undefined : saidKey(event, last);
 };
 
 export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<string, number> =>

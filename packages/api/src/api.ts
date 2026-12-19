@@ -110,7 +110,7 @@ export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, ot
 
 export const EarlierEvents = Schema.Struct({
   events: Schema.Array(ThreadEvent),
-  more: Schema.Boolean,
+  earlier: Schema.NullOr(Schema.Int),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -136,7 +136,8 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
       success: Schema.Struct({
         parent: Schema.NullOr(ThreadEvent),
-        firstEventId: Schema.NullOr(Schema.Int),
+        showSteps: Schema.Boolean,
+        earlier: Schema.NullOr(Schema.Int),
         readUpTo: Schema.NullOr(Schema.Int),
         events: Schema.Array(ThreadEvent),
         waiting: Schema.Array(Waiting),
@@ -149,7 +150,10 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.get("earlier", "/threads/:id/events/earlier", {
       params: thread,
-      query: { before: Schema.NumberFromString.check(Schema.isInt()) },
+      query: {
+        before: Schema.NumberFromString.check(Schema.isInt()),
+        showSteps: Schema.Boolean,
+      },
       success: EarlierEvents,
       error: HttpApiError.NotFoundNoContent,
     }),

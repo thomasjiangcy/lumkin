@@ -919,18 +919,6 @@ const needsModel = (
 ) =>
   AsyncResult.isSuccess(thread) && !thread.value.connections.some(({ kind }) => kind === "model");
 
-const earlierThan = (
-  thread: AsyncResult.AsyncResult<typeof ReadThread.success.Type, unknown>,
-): number | null => {
-  const first = AsyncResult.isSuccess(thread) ? thread.value.events[0] : undefined;
-
-  return first === undefined ||
-    !AsyncResult.isSuccess(thread) ||
-    first.id === thread.value.firstEventId
-    ? null
-    : first.id;
-};
-
 const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
   picked: (files) => ThreadViewMessage.PickedFiles({ files }),
@@ -1001,11 +989,18 @@ export const ThreadView = Html.component({
     earlier: {
       query: ReadEarlier,
       args: ({ props, model, queries }) => {
-        const before = model.back ? earlierThan(queries.thread) : null;
+        const { thread } = queries;
 
-        return props.thread === null || before === null
+        return props.thread === null ||
+          !model.back ||
+          !AsyncResult.isSuccess(thread) ||
+          thread.value.earlier === null
           ? undefined
-          : { thread: props.thread, before };
+          : {
+              thread: props.thread,
+              before: thread.value.earlier,
+              showSteps: thread.value.showSteps,
+            };
       },
       dropPrevious: true,
       restore: false,
@@ -1260,7 +1255,7 @@ export const ThreadView = Html.component({
         ? AsyncResult.success({
             ...main.value,
             parent: AsyncResult.isSuccess(message) ? message.value : null,
-            firstEventId: null,
+            earlier: null,
             events: [],
             waiting: [],
             asks: [],
@@ -1287,7 +1282,7 @@ export const ThreadView = Html.component({
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
-    const showSteps = !loaded || thread.value.settings["ui.show_steps"];
+    const showSteps = !loaded || thread.value.showSteps;
     const steps = folded(items, working);
     const groups = exchanges(
       steps.filter(
@@ -1392,7 +1387,7 @@ export const ThreadView = Html.component({
         );
     const more = AsyncResult.isSuccess(earlier) ? earlier.value.more._tag : null;
     const didntLoad = more === "Failed" || AsyncResult.isFailure(earlier);
-    const canLoad = more === "Available" || (!back && earlierThan(h.queries.thread) !== null);
+    const canLoad = more === "Available" || (!back && loaded && thread.value.earlier !== null);
     const greets = loaded && items.length === 0 && h.props.thread === "main";
     const introduces = welcome === null ? closed : welcome !== "going";
 
