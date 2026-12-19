@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
+import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import {
   dayOf,
   firstNew,
@@ -524,7 +525,7 @@ describe("firstNew", () => {
     const items = folded(project(events, [], zone).items, false);
 
     expect(firstNew(items, events, asked.id)).toBe(items.find(({ kind }) => kind === "steps")?.key);
-    expect(firstNew(items, events, ran.id)).toBe(`said-${said.id}-0`);
+    expect(firstNew(items, events, ran.id)).toBe(`said-${said.id}-1`);
     expect(firstNew(items, events, said.id)).toBeNull();
   });
 });
@@ -575,5 +576,68 @@ describe("a thread's days", () => {
 
     expect(days(withSent([], sent, morning, zone))).toBe(1);
     expect(days(withSent([], sent, morning, zone, today))).toBe(0);
+  });
+});
+
+describe("withoutFinishedSteps", () => {
+  const thinking = { type: "thinking" as const, thinking: "Where to look?" };
+  const said = (text: string) => ({ type: "text" as const, text });
+  const hidden = (events: Parameters<typeof withoutFinishedSteps>[0]) =>
+    folded(project(events, [], zone).items, false).filter(({ kind }) => kind !== "steps");
+
+  it("leaves a finished turn looking as it did with its steps hidden, and the same when done twice", () => {
+    const events = [
+      input(1, "Book a ryokan."),
+      responded([thinking, said("Looking."), call("call-1", "shell")], "toolUse"),
+      done("call-1"),
+      input(2, "With a bath."),
+      responded([call("call-2", "shell")], "toolUse"),
+      done("call-2"),
+      responded([thinking, said("Booked."), said("Anything else?")]),
+      finished("done"),
+      input(3, "No."),
+      responded([said("I'll answer there."), call("call-3", "reply_in_thread")], "toolUse"),
+      done("call-3"),
+      responded([]),
+      finished("done"),
+    ];
+    const trimmed = withoutFinishedSteps(events);
+
+    expect(project(trimmed, [], zone).items).toEqual(hidden(events));
+    expect(withoutFinishedSteps(trimmed)).toEqual(trimmed);
+    expect(JSON.stringify(trimmed)).not.toMatch(/shell|Looking|Where to look/);
+  });
+
+  it("keeps why a turn failed, and only that", () => {
+    const failing = (message: string) =>
+      logged({
+        type: "model-responded",
+        data: {
+          api: "a",
+          provider: "p",
+          model: "m",
+          content: [said("Half an ans")],
+          usage,
+          stopReason: "error",
+          error: { message, retryable: true },
+        },
+      });
+    const events = [
+      input(1, "Hi."),
+      failing("Busy."),
+      responded([call("call-1", "shell")], "toolUse"),
+      failing("Down."),
+      finished("failed"),
+    ];
+    const trimmed = withoutFinishedSteps(events);
+
+    expect(project(trimmed, [], zone).items).toEqual(hidden(events));
+    expect(trimmed).toHaveLength(3);
+  });
+
+  it("leaves the turn in progress alone", () => {
+    const running = [input(1, "Hi."), responded([call("call-1", "shell")], "toolUse")];
+
+    expect(withoutFinishedSteps(running)).toEqual(running);
   });
 });

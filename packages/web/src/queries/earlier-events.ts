@@ -9,24 +9,24 @@ import { ThreadId } from "./read-thread.ts";
 const Unavailable = Schema.TaggedStruct("Unavailable", {});
 
 export class ReadEarlier extends Query.InfiniteService<ReadEarlier>()("thread/ReadEarlier", {
-  args: { thread: ThreadId, before: Schema.Int },
+  args: { thread: ThreadId, before: Schema.Int, showSteps: Schema.Boolean },
   page: EarlierEvents,
   items: (page) => page.events,
   key: (event) => String(event.id),
   error: Unavailable,
   cursor: Schema.Int,
-  next: ({ events, more }) => (more ? Option.fromNullishOr(events[0]?.id) : Option.none()),
+  next: ({ earlier }) => Option.fromNullOr(earlier),
   staleTime: "Infinity",
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ thread, before }, cursor) =>
+      return ({ thread, before, showSteps }, cursor) =>
         lumkin.threads
           .earlier({
             params: { id: thread },
-            query: { before: Option.getOrElse(cursor, () => before) },
+            query: { before: Option.getOrElse(cursor, () => before), showSteps },
           })
           .pipe(Effect.mapError(() => Unavailable.make({})));
     }),

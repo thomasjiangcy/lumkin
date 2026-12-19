@@ -15,6 +15,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
+import { changeSetting } from "#settings.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
@@ -380,8 +381,7 @@ const takeTurns = Effect.fnUntraced(function* (thread: number | "main", count: n
 
 const Page = Schema.Struct({
   events: Schema.Array(Schema.Struct({ id: Schema.Int, type: Schema.String })),
-  firstEventId: Schema.optionalKey(Schema.NullOr(Schema.Int)),
-  more: Schema.optionalKey(Schema.Boolean),
+  earlier: Schema.NullOr(Schema.Int),
 });
 
 const page = (path: string) =>
@@ -402,23 +402,23 @@ it.live("opens on the latest turns, and gives the earlier ones in whole turns", 
     const main = yield* takeTurns("main", 53);
     const latest = yield* page("/threads/main/events");
 
-    expect(latest).toEqual({ firstEventId: 1, from: 11, starts: "input", to: 160, turns: 50 });
-    expect(yield* page("/threads/main/events/earlier?before=158")).toEqual({
-      more: true,
+    expect(latest).toEqual({ earlier: 11, from: 11, starts: "input", to: 160, turns: 50 });
+    expect(yield* page("/threads/main/events/earlier?before=158&showSteps=true")).toEqual({
+      earlier: 8,
       from: 8,
       starts: "input",
       to: 157,
       turns: 50,
     });
-    expect(yield* page("/threads/main/events/earlier?before=11")).toEqual({
-      more: false,
+    expect(yield* page("/threads/main/events/earlier?before=11&showSteps=true")).toEqual({
+      earlier: null,
       from: 1,
       starts: "input",
       to: 10,
       turns: 3,
     });
-    expect(yield* page("/threads/main/events/earlier?before=1")).toMatchObject({
-      more: false,
+    expect(yield* page("/threads/main/events/earlier?before=1&showSteps=true")).toMatchObject({
+      earlier: null,
       turns: 0,
     });
 
@@ -427,7 +427,9 @@ it.live("opens on the latest turns, and gives the earlier ones in whole turns", 
     expect(yield* page("/threads/main/events")).toMatchObject({ from: 11, to: 161, turns: 50 });
     expect(yield* page("/threads/main/events?after=160")).toMatchObject({ from: 161, to: 161 });
 
-    expect((yield* HttpClient.get("/threads/99/events/earlier?before=5")).status).toBe(404);
+    expect(
+      (yield* HttpClient.get("/threads/99/events/earlier?before=5&showSteps=true")).status,
+    ).toBe(404);
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -485,5 +487,47 @@ it.live("sends steps without what they gave back or what's private to the model"
     ]) {
       expect((yield* HttpClient.get(path)).status).toBe(404);
     }
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("leaves finished turns' steps out unless they're shown, and keeps the running turn's", () =>
+  Effect.gen(function* () {
+    yield* post("/threads/main/messages", message("What's in my notes?"));
+    const claim = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(claim);
+    const call = { type: "toolCall" as const, id: "call-1", name: "shell", arguments: {} };
+    const look = responded([{ type: "text", text: "Let me look." }, call], "toolUse");
+    yield* appendEvent(claim, look);
+    yield* appendEvent(claim, {
+      type: "tool-finished",
+      data: { toolCallId: "call-1", content: [], isError: false },
+    });
+    yield* appendEvent(claim, responded([{ type: "text", text: "A trip." }]));
+    yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
+    yield* post("/threads/main/messages", message("And now?"));
+    yield* takeInputs(claim);
+    yield* appendEvent(claim, look);
+
+    const all = ["input", "model-responded", "tool-finished", "model-responded", turnFinished];
+    const running = ["input", "model-responded"];
+    const sent = (path: string) =>
+      HttpClient.get(path).pipe(
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(Schema.decodeUnknownEffect(Page)),
+        Effect.map(({ events }) => events.map(({ type }) => type)),
+      );
+    const thread = "/threads/main/events";
+
+    expect(yield* sent(thread)).toEqual(["input", "model-responded", turnFinished, ...running]);
+    expect(yield* sent(`${thread}?after=1`)).toEqual([...all.slice(1), ...running]);
+    expect(yield* sent(`${thread}/earlier?before=6&showSteps=false`)).toEqual([
+      "input",
+      "model-responded",
+      turnFinished,
+    ]);
+    expect(yield* sent(`${thread}/earlier?before=6&showSteps=true`)).toEqual(all);
+
+    yield* changeSetting("ui.show_steps", true);
+    expect(yield* sent(thread)).toEqual([...all, ...running]);
   }).pipe(Effect.provide(TestServer)),
 );

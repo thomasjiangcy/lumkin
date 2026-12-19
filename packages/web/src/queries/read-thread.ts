@@ -2,8 +2,9 @@ import { Query } from "@effect/ui";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { Ask, Connection, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
+import { Ask, Connection, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
 import { ThreadEvent } from "@lumkin/api/events.ts";
+import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { keepConnected } from "./keep-connected.ts";
 
@@ -11,14 +12,14 @@ export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 
 const Thread = Schema.Struct({
   parent: Schema.NullOr(ThreadEvent),
-  firstEventId: Schema.NullOr(Schema.Int),
+  showSteps: Schema.Boolean,
+  earlier: Schema.NullOr(Schema.Int),
   readUpTo: Schema.NullOr(Schema.Int),
   events: Schema.Array(ThreadEvent),
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
   threads: Schema.Array(ThreadOn),
   connections: Schema.Array(Connection),
-  settings: Settings,
   connected: Schema.Boolean,
 });
 
@@ -34,43 +35,46 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
         Stream.suspend(() => {
           let thread: typeof Thread.Type = {
             parent: null,
-            firstEventId: null,
+            showSteps: false,
+            earlier: null,
             readUpTo: null,
             events: [],
             waiting: [],
             asks: [],
             threads: [],
             connections: [],
-            settings: {
-              "ui.show_steps": false,
-              "model.provider": "",
-              "model.name": "",
-              "model.reasoning_effort": "",
-            },
             connected: false,
           };
 
           let answered = false;
 
-          const readNew = Effect.suspend(() => {
+          const readAll = lumkin.threads.read({ params: { id }, query: {} });
+
+          const readLatest = Effect.suspend(() => {
             const last = thread.events.at(-1);
 
-            return Effect.all([
-              lumkin.threads.read({
-                params: { id },
-                query: last === undefined ? {} : { after: last.id },
-              }),
-              lumkin.connections.list(),
-              lumkin.settings.read(),
-            ]);
-          }).pipe(
-            Effect.map(([latest, connections, settings]) => {
+            return last === undefined
+              ? readAll
+              : Effect.flatMap(
+                  lumkin.threads.read({ params: { id }, query: { after: last.id } }),
+                  (latest) =>
+                    latest.showSteps && !thread.showSteps
+                      ? readAll
+                      : Effect.succeed({
+                          ...latest,
+                          earlier: thread.earlier,
+                          events: [...thread.events, ...latest.events],
+                        }),
+                );
+          });
+
+          const readNew = Effect.all([readLatest, lumkin.connections.list()]).pipe(
+            Effect.map(([latest, connections]) => {
               answered = true;
               thread = {
                 ...latest,
-                events: [...thread.events, ...latest.events],
+                events: latest.showSteps ? latest.events : withoutFinishedSteps(latest.events),
                 connections,
-                settings,
                 connected: true,
               };
               return thread;
