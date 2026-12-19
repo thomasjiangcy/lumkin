@@ -19,7 +19,15 @@ import { Stops } from "#thread/stops.ts";
 import { decline } from "#thread/answers.ts";
 import { answerAsks, askGroup } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
-import { markRead, readThread, sendMessage, startThreadOn, threadNumber } from "#thread/threads.ts";
+import {
+  markRead,
+  readEarlier,
+  readMessage,
+  readThread,
+  sendMessage,
+  startThreadOn,
+  threadNumber,
+} from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { Challenges } from "#login/challenges.ts";
@@ -138,12 +146,8 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     )
     .handle("read", ({ params, query }) =>
       Effect.flatMap(threadNumber(params.id), (id) => readThread(id, query.after)).pipe(
-        Effect.map(({ parentEventId, readUpTo, events, waiting, asks, threads }) => ({
-          parentEventId,
-          readUpTo,
-          events,
-          asks,
-          threads,
+        Effect.map(({ waiting, ...thread }) => ({
+          ...thread,
           waiting: waiting.map(({ id, data, createdAt }) => ({
             id,
             content: data.content,
@@ -152,6 +156,23 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         })),
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
+      ),
+    )
+    .handle("earlier", ({ params, query }) =>
+      Effect.flatMap(threadNumber(params.id), (id) => readEarlier(id, query.before)).pipe(
+        Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
+        Effect.orDie,
+      ),
+    )
+    .handle("message", ({ params }) =>
+      Effect.flatMap(threadNumber(params.id), (id) => readMessage(id, params.eventId)).pipe(
+        Effect.orDie,
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(new HttpApiError.NotFound()),
+            onSome: Effect.succeed,
+          }),
+        ),
       ),
     )
     .handle("markRead", ({ params, payload }) =>

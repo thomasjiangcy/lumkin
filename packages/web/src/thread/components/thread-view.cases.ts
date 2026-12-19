@@ -530,7 +530,8 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           events: log(events.slice(0, end)),
           waiting: [],
           asks: [],
-          parentEventId: null,
+          parent: null,
+          firstEventId: events.length === 0 ? null : 1,
           readUpTo: null,
           threads: [],
           connections: [
@@ -728,7 +729,8 @@ const showing = (
         events: log(events),
         waiting: [],
         asks,
-        parentEventId: null,
+        parent: null,
+        firstEventId: events.length === 0 ? null : 1,
         readUpTo: null,
         threads: [],
         connections,
@@ -765,6 +767,7 @@ const model = (changes: Partial<Model>): Model => ({
   ruleFor: null,
   newAfter: null,
   marked: 0,
+  back: false,
   ...changes,
 });
 

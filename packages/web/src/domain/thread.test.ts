@@ -553,8 +553,8 @@ describe("parentOf", () => {
       { type: "text", text: "Two fit." },
     ]);
 
-    expect(parentOf([asked, said], asked.id, zone).map(({ kind }) => kind)).toEqual(["you"]);
-    expect(parentOf([asked, said], said.id, zone)).toEqual([
+    expect(parentOf(asked, zone).map(({ kind }) => kind)).toEqual(["you"]);
+    expect(parentOf(said, zone)).toEqual([
       { kind: "said", key: `said-${said.id}-1`, text: "Two fit." },
     ]);
   });

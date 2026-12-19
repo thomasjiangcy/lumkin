@@ -108,6 +108,11 @@ export const Ask = Schema.Union([
 export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, other: A) =>
   JSON.stringify({ ...one, toolCallId: "" }) === JSON.stringify({ ...other, toolCallId: "" });
 
+export const EarlierEvents = Schema.Struct({
+  events: Schema.Array(PlainEvent),
+  more: Schema.Boolean,
+});
+
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.post("start", "/threads", {
@@ -130,13 +135,29 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       params: thread,
       query: { after: Schema.optionalKey(Schema.NumberFromString.check(Schema.isInt())) },
       success: Schema.Struct({
-        parentEventId: Schema.NullOr(Schema.Int),
+        parent: Schema.NullOr(PlainEvent),
+        firstEventId: Schema.NullOr(Schema.Int),
         readUpTo: Schema.NullOr(Schema.Int),
         events: Schema.Array(PlainEvent),
         waiting: Schema.Array(Waiting),
         asks: Schema.Array(Ask),
         threads: Schema.Array(ThreadOn),
       }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("earlier", "/threads/:id/events/earlier", {
+      params: thread,
+      query: { before: Schema.NumberFromString.check(Schema.isInt()) },
+      success: EarlierEvents,
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("message", "/threads/:id/messages/:eventId", {
+      params: { ...thread, eventId: Schema.NumberFromString.check(Schema.isInt()) },
+      success: PlainEvent,
       error: HttpApiError.NotFoundNoContent,
     }),
   )

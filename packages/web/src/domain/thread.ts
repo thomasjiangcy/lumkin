@@ -631,13 +631,7 @@ export const threadLines = (
   );
 };
 
-export const parentOf = (
-  events: ReadonlyArray<PlainEvent>,
-  parentEventId: number,
-  timeZone: string,
-): ReadonlyArray<Item> =>
-  project(
-    events.filter(({ id }) => id === parentEventId),
-    [],
-    timeZone,
-  ).items.filter((item) => item.kind === "you" || item.kind === "said");
+export const parentOf = (parent: PlainEvent, timeZone: string): ReadonlyArray<Item> =>
+  project([parent], [], timeZone).items.filter(
+    (item) => item.kind === "you" || item.kind === "said",
+  );

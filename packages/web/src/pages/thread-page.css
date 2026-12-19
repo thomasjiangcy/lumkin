@@ -467,6 +467,12 @@
     }
   }
 
+  .earlier-failed {
+    align-self: center;
+    margin-top: 1.25rem;
+    font-size: 0.8125rem;
+  }
+
   .sent-files {
     display: flex;
     flex-wrap: wrap;

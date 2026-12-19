@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { Content } from "@lumkin/api/content.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { answerAsks, openAsks } from "./asks.ts";
-import { Event, readEvents, threadChanged } from "./events.ts";
+import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
@@ -35,6 +35,15 @@ const isMessage = (event: Event) =>
   event.type === "input" ||
   (event.type === "model-responded" && event.data.content.some((part) => part.type === "text"));
 
+export const readMessage = Effect.fn("threads.readMessage")(function* (
+  threadId: number,
+  eventId: number,
+) {
+  const event = yield* readEvent(eventId);
+
+  return Option.filter(event, (found) => found.threadId === threadId && isMessage(found));
+});
+
 export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: number) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
@@ -42,14 +51,6 @@ export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEvent
     Request: Schema.Int,
     Result: Schema.Struct({ id: Schema.Int }),
     execute: (id) => sql`select id from threads where parent_event_id = ${id}`,
-  });
-  const parent = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Event,
-    execute: (id) => sql`
-      select id, thread_id as threadId, type, data, created_at as createdAt from events
-      where id = ${id} and thread_id = (select id from threads where main = 1)
-    `,
   });
   const insert = SqlSchema.findOne({
     Request: Schema.Int,
@@ -65,8 +66,7 @@ export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEvent
       if (Option.isSome(found)) {
         return found.value.id;
       }
-      const event = yield* parent(parentEventId);
-      if (Option.isNone(event) || !isMessage(event.value)) {
+      if (Option.isNone(yield* readMessage(yield* mainThread(), parentEventId))) {
         return yield* new NotAMessage({ eventId: parentEventId });
       }
 
@@ -335,20 +335,45 @@ export const markRead = Effect.fn("threads.markRead")(function* (threadId: numbe
   }
 });
 
+const turnsPerPage = 50;
+
 export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
       yield* ensureExists(threadId);
+      const { parentEventId, readUpTo } = yield* threadRow(threadId);
 
       return {
-        ...(yield* threadRow(threadId)),
-        events: yield* readEvents(threadId, after),
+        parent: parentEventId === null ? null : Option.getOrNull(yield* readEvent(parentEventId)),
+        firstEventId: yield* firstEvent(threadId),
+        readUpTo,
+        events:
+          after === undefined
+            ? yield* readTurns(threadId, {
+                turns: turnsPerPage,
+                ...(readUpTo === null ? {} : { reaching: readUpTo }),
+              })
+            : yield* readEvents(threadId, after),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
         threads: yield* threadsOn(threadId),
       };
     }),
   );
+});
+
+export const readEarlier = Effect.fn("threads.readEarlier")(function* (
+  threadId: number,
+  before: number,
+) {
+  yield* ensureExists(threadId);
+  const events = yield* readTurns(threadId, { turns: turnsPerPage, before });
+  const [first] = events;
+
+  return {
+    events,
+    more: first !== undefined && first.id !== (yield* firstEvent(threadId)),
+  };
 });
