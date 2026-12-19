@@ -150,15 +150,14 @@ export const failureNotice = (
   const words = failureWords(why, now);
 
   if (words.reconnect !== null) {
-    const { label } = words.reconnect;
-    const asked = `⚠️ ${escape(words.said)} ${escape(label)} on Lumkin's page, then send a message to carry on`;
+    const asked = `⚠️ ${escape(words.said)} Reconnect on Lumkin's page, then send a message to carry on`;
 
     return pageLinked === "button"
       ? {
           chat_id: chatId,
           text: `${asked}.`,
           parse_mode: "HTML",
-          reply_markup: { inline_keyboard: [[{ text: label, url: origin }]] },
+          reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
         }
       : {
           chat_id: chatId,

@@ -1272,7 +1272,7 @@ it.live("words a failure by how the owner pays for the model", () =>
   }),
 );
 
-const signInAgain = HtmlLocator.role("button", { name: "Sign in again" });
+const reconnect = HtmlLocator.role("button", { name: "Reconnect" });
 
 it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed", () =>
   Effect.gen(function* () {
@@ -1292,7 +1292,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
         Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
       )
       .toHaveCount(1)
-      .click(signInAgain)
+      .click(reconnect)
       .childEmit(ModelCard, "claude", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
       .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
@@ -1318,7 +1318,7 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("OpenAI didn't accept Lumkin's connection.", { exact: false }))
       .toHaveCount(1)
-      .click(HtmlLocator.role("button", { name: "Connect it again" }))
+      .click(reconnect)
       .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
       .expectExact(WaitToWelcome.make({ ms: 900 }))
       .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())

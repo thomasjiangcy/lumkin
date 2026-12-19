@@ -8,7 +8,7 @@ export type Why = typeof ModelFailure.Type;
 interface FailureWords {
   readonly said: string;
   readonly next: string | null;
-  readonly reconnect: { readonly provider: Provider; readonly label: string } | null;
+  readonly reconnect: Provider | null;
   readonly detail: string | null;
 }
 
@@ -78,7 +78,7 @@ export const failureWords = (why: Why | null, now: number): FailureWords => {
               : `${name} didn't accept Lumkin's connection.`,
           null,
         ),
-        reconnect: { provider, label: plan ? "Sign in again" : "Connect it again" },
+        reconnect: provider,
       };
     case "RateLimitError":
       return just(

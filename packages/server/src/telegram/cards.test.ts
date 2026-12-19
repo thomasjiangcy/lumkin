@@ -181,12 +181,12 @@ it("tells the owner on Telegram why Lumkin couldn't reply", () => {
 it("links Lumkin's page when the model needs connecting again", () => {
   expect(failureNotice(failed("AuthenticationError"), 42, origin, now)).toEqual({
     chat_id: 42,
-    text: "⚠️ OpenAI didn't accept Lumkin's connection. Connect it again on Lumkin's page, then send a message to carry on.",
+    text: "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: "Connect it again", url: origin }]] },
+    reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
   expect(failureNotice(failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
-    "⚠️ OpenAI didn't accept Lumkin's connection. Connect it again on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
+    "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
   );
 });
 
@@ -198,8 +198,8 @@ it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
   );
   expect(failureNotice(chatGpt("AuthenticationError"), 42, origin, now)).toEqual({
     chat_id: 42,
-    text: "⚠️ Lumkin isn't signed in to your ChatGPT plan any more. Sign in again on Lumkin's page, then send a message to carry on.",
+    text: "⚠️ Lumkin isn't signed in to your ChatGPT plan any more. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: "Sign in again", url: origin }]] },
+    reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
 });

@@ -816,15 +816,13 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   ];
 
   if (words.reconnect !== null) {
-    const { provider, label } = words.reconnect;
-
     return said(
       words.said,
       h.button
         .class("inline")
         .attr("type", "button")
-        .on("click", ThreadViewMessage.RequestedReconnect({ connection: provider }))
-        .children(label),
+        .on("click", ThreadViewMessage.RequestedReconnect({ connection: words.reconnect }))
+        .children("Reconnect"),
       ", then send a message to carry on.",
     );
   }
