@@ -9,12 +9,12 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
-import { CurrentThread } from "#claude-code/model.ts";
+import { CurrentThread } from "#model/model.ts";
 import { connected, Models } from "#model/models.ts";
 import { type ModelConnections, providerNames } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { telegramInstructions } from "#telegram/instructions.ts";
 import { FileSources } from "#files/sources.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
@@ -33,7 +33,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const index = yield* servicesIndex;
-  const bot = yield* Effect.flatMap(Telegram, (telegram) => Effect.orDie(telegram.bot));
+  const aboutTelegram = yield* telegramInstructions;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
@@ -47,11 +47,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
         instructions,
         `You think with ${model.value.name}, through the owner's ${providerNames[model.value.provider]}.`,
         index,
-        Option.match(bot, {
-          onNone: () => "",
-          onSome: ({ username }) =>
-            `The owner connected their Telegram bot, @${username}. Connecting "telegram" again replaces it, so only do that when they want a different bot.`,
-        }),
+        aboutTelegram,
       ]
         .filter((part) => part !== "")
         .join("\n\n"),

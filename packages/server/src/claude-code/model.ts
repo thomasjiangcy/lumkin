@@ -9,11 +9,7 @@ import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { dataDirectory } from "#database/database.ts";
-import { type Effort, Model } from "#model/model.ts";
-
-export class CurrentThread extends Context.Service<CurrentThread, number>()(
-  "lumkin/CurrentThread",
-) {}
+import { CurrentThread, type Effort, Model } from "#model/model.ts";
 
 interface Mark {
   readonly session: string;

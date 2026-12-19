@@ -6,9 +6,17 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { ClaudeConversations, claudePlan, CurrentThread } from "#claude-code/model.ts";
+import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
 import { readSettings } from "#settings.ts";
-import { anthropic, chatGpt, defaultModel, type Effort, type Model, openAi } from "./model.ts";
+import {
+  anthropic,
+  chatGpt,
+  CurrentThread,
+  defaultModel,
+  type Effort,
+  type Model,
+  openAi,
+} from "./model.ts";
 import { connectedProviders, type Provider } from "./providers.ts";
 
 const make = (chatGptUrl: string) =>

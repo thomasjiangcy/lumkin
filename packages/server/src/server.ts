@@ -10,15 +10,16 @@ import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
+import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
-import { decline, switchModel } from "#thread/answers.ts";
+import { decline } from "#thread/answers.ts";
 import { answerAsks, askGroup } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
-import { mainThread, markRead, readThread, sendMessage, startThreadOn } from "#thread/threads.ts";
+import { markRead, readThread, sendMessage, startThreadOn, threadNumber } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { Challenges } from "#login/challenges.ts";
@@ -27,7 +28,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { endSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
-import { changeSetting, readSettings } from "./settings.ts";
+import { readSettings } from "./settings.ts";
 import { Pages } from "./pages.ts";
 import { Updates } from "./updates.ts";
 
@@ -113,8 +114,6 @@ const SignInHandlers = HttpApiBuilder.group(
   }),
 );
 
-const threadId = (id: number | "main") => (id === "main" ? mainThread() : Effect.succeed(id));
-
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ payload }) =>
@@ -125,7 +124,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("send", ({ params, headers, payload }) =>
-      Effect.all([threadId(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
+      Effect.all([threadNumber(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
         Effect.flatMap(([id, author, content]) =>
           sendMessage(id, author, content, headers["idempotency-key"]),
         ),
@@ -138,7 +137,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("read", ({ params, query }) =>
-      Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)).pipe(
+      Effect.flatMap(threadNumber(params.id), (id) => readThread(id, query.after)).pipe(
         Effect.map(({ parentEventId, readUpTo, events, waiting, asks, threads }) => ({
           parentEventId,
           readUpTo,
@@ -156,14 +155,14 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("markRead", ({ params, payload }) =>
-      Effect.flatMap(threadId(params.id), (id) => markRead(id, payload.upTo)).pipe(
+      Effect.flatMap(threadNumber(params.id), (id) => markRead(id, payload.upTo)).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),
     )
     .handle("stop", ({ params }) =>
       Effect.gen(function* () {
-        const id = yield* threadId(params.id);
+        const id = yield* threadNumber(params.id);
         const { stop } = yield* Stops;
         const { wake } = yield* Wakeup;
 
@@ -172,11 +171,6 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
         }
         yield* stop(id);
       }).pipe(Effect.orDie),
-    )
-    .handle("switchModel", ({ params }) =>
-      Effect.flatMap(Effect.orDie(threadId(params.id)), (id) =>
-        Effect.orDie(switchModel(id, params.toolCallId)),
-      ).pipe(Effect.flatMap((switched) => (switched ? Effect.void : new HttpApiError.NotFound()))),
     )
     .handle("ask", ({ params }) =>
       Effect.gen(function* () {
@@ -191,7 +185,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       }),
     )
     .handle("decline", ({ params }) =>
-      Effect.flatMap(Effect.orDie(threadId(params.id)), (id) =>
+      Effect.flatMap(Effect.orDie(threadNumber(params.id)), (id) =>
         Effect.orDie(decline(id, [params.toolCallId])),
       ).pipe(Effect.flatMap((declined) => (declined ? Effect.void : new HttpApiError.NotFound()))),
     ),
@@ -255,15 +249,7 @@ const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) 
 );
 
 const ConnectionHandlers = HttpApiBuilder.group(LumkinApi, "connections", (handlers) =>
-  handlers
-    .handle("list", () => Effect.orDie(connections()))
-    .handle("useModel", ({ payload }) =>
-      changeSetting("model.provider", payload.provider).pipe(
-        Effect.asVoid,
-        Effect.catchTag("CantChange", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
-        Effect.orDie,
-      ),
-    ),
+  handlers.handle("list", () => Effect.orDie(connections())),
 );
 
 const Routes = Layer.mergeAll(
@@ -276,6 +262,7 @@ const Routes = Layer.mergeAll(
       UpdateHandlers,
       FileHandlers,
       ConnectionHandlers,
+      ModelHandlers,
       ClaudePlanHandlers,
       ChatGptHandlers,
       AnthropicApiHandlers,

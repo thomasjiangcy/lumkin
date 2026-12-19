@@ -30,8 +30,8 @@ export class SwitchModel extends Command.Service<SwitchModel>()("thread/SwitchMo
         Effect.forEach(
           toolCallIds,
           (toolCallId) =>
-            lumkin.threads
-              .switchModel({ params: { id: thread, toolCallId } })
+            lumkin.model
+              .acceptSwitch({ params: { id: thread, toolCallId } })
               .pipe(Effect.catchTag("NotFound", () => Effect.void)),
           { discard: true },
         ).pipe(

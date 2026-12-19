@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
@@ -20,11 +20,7 @@ export const ParallelHandlers = HttpApiBuilder.group(
     const search = yield* Search;
 
     return handlers
-      .handle("status", () =>
-        Effect.map(Effect.orDie(parallel.free), (free) => ({
-          ranOut: Option.exists(free, ({ ranOut }) => ranOut),
-        })),
-      )
+      .handle("status", () => Effect.map(search.ranOut, (ranOut) => ({ ranOut })))
       .handle("connect", ({ payload }) =>
         Effect.gen(function* () {
           yield* search.checkParallel(payload.key).pipe(

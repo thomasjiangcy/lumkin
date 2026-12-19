@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
-import { Parallel } from "#connections/parallel.ts";
 import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
+import { Search } from "#search/search.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
@@ -76,6 +76,6 @@ export const searchConnected = Effect.fn("answers.searchConnected")(function* ()
 });
 
 export const useFreeSearch = Effect.fn("answers.useFreeSearch")(function* () {
-  yield* Effect.orDie(Effect.flatMap(Parallel, ({ saveFree }) => saveFree({ ranOut: false })));
+  yield* Effect.flatMap(Search, ({ allowFree }) => allowFree);
   yield* searchConnected();
 });

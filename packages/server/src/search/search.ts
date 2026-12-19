@@ -23,6 +23,8 @@ export class Search extends Context.Service<
     readonly search: (
       request: Request,
     ) => Effect.Effect<ReadonlyArray<Found>, SearchFailed | NoKey>;
+    readonly ranOut: Effect.Effect<boolean>;
+    readonly allowFree: Effect.Effect<void>;
     readonly checkParallel: (
       key: Redacted.Redacted<string>,
     ) => Effect.Effect<void, SearchFailed | NoKey>;

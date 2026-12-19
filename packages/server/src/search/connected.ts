@@ -58,6 +58,11 @@ export const layerAt = (
               onSome: (key) => parallel(parallelUrl, key)(request),
             }),
           ).pipe(Effect.provideService(HttpClient.HttpClient, client)),
+        ranOut: Effect.map(
+          Effect.orDie(connection.free),
+          Option.exists(({ ranOut }) => ranOut),
+        ),
+        allowFree: Effect.orDie(connection.saveFree({ ranOut: false })),
         checkParallel: (key) =>
           parallel(
             parallelUrl,
