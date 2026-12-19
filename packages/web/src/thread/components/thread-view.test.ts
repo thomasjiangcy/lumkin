@@ -12,6 +12,7 @@ import {
   ThreadViewMessage,
   Counting,
   FollowLatest,
+  NearEarlier,
   latest,
   SendMessage,
   UploadFile,
@@ -50,7 +51,8 @@ const asked = {
 const thread = {
   waiting: [],
   asks: [],
-  parentEventId: null,
+  parent: null,
+  firstEventId: 1,
   readUpTo: null,
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
@@ -112,7 +114,8 @@ it.live("greets the owner before anything has been said", () =>
         events: [],
         waiting: [],
         asks: [],
-        parentEventId: null,
+        parent: null,
+        firstEventId: 1,
         readUpTo: null,
         threads: [],
         connections: [
@@ -369,7 +372,8 @@ const empty = {
   events: [],
   waiting: [],
   asks: [],
-  parentEventId: null,
+  parent: null,
+  firstEventId: 1,
   readUpTo: null,
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
@@ -553,7 +557,7 @@ it.live("starts a thread with the message it's on and how many replies follow", 
 
     scene
       .expectMount(PastedFiles())
-      .loaded("thread", { ...empty, parentEventId: 2 })
+      .loaded("thread", { ...empty, parent: kyoto.events[1] ?? null })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .loaded("main", kyoto)
       .expect(Locator.text("Where would you like to start?"))
@@ -619,7 +623,8 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
 
 const gardens = {
   ...empty,
-  parentEventId: 2,
+  parent: kyoto.events[1] ?? null,
+  firstEventId: 10,
   readUpTo: 10,
   events: [
     {
@@ -696,6 +701,20 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
   }),
 );
 
+const itamiReply = {
+  type: "model-responded" as const,
+  data: {
+    api: "a",
+    provider: "p",
+    model: "m",
+    content: [{ type: "text" as const, text: "Fly into [Itami](https://example.com/itami)." }],
+    usage,
+    stopReason: "stop" as const,
+  },
+  id: 5,
+  threadId: 1,
+  createdAt: props.now,
+};
 const itami = {
   ...kyoto,
   events: [
@@ -712,20 +731,7 @@ const itami = {
       threadId: 1,
       createdAt: props.now,
     },
-    {
-      type: "model-responded" as const,
-      data: {
-        api: "a",
-        provider: "p",
-        model: "m",
-        content: [{ type: "text" as const, text: "Fly into [Itami](https://example.com/itami)." }],
-        usage,
-        stopReason: "stop" as const,
-      },
-      id: 5,
-      threadId: 1,
-      createdAt: props.now,
-    },
+    itamiReply,
     {
       type: "turn-finished" as const,
       data: { reason: "done" as const },
@@ -777,6 +783,7 @@ it.live("starts a thread on the reply it's opened on with the first message, and
     scene
       .expectMount(PastedFiles())
       .loaded("main", itami)
+      .loaded("message", itamiReply)
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("Itami"))
       .toHaveCount(1)
@@ -999,7 +1006,8 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       events: [],
       waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
       asks: [],
-      parentEventId: null,
+      parent: null,
+      firstEventId: 1,
       readUpTo: null,
       threads: [],
       connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
@@ -1127,7 +1135,8 @@ it.live("keeps the message box closed until a model is connected", () =>
       .expectMount(PastedFiles())
       .loaded("thread", {
         ...waits,
-        parentEventId: null,
+        parent: null,
+        firstEventId: 1,
         readUpTo: null,
         threads: [],
         connections: [],
@@ -1167,7 +1176,8 @@ it.live("welcomes the owner once the card says the model is connected, then lets
       .expectMount(PastedFiles())
       .loaded("thread", {
         ...empty,
-        parentEventId: null,
+        parent: null,
+        firstEventId: 1,
         readUpTo: null,
         threads: [],
         connections: [],
@@ -1558,4 +1568,67 @@ it.live(
         .childEmit(ModelCard, "providers", ModelCardEvents.Left())
         .childEmit(ModelDisconnected, key, ModelDisconnectedEvents.Reconnecting());
     }),
+);
+
+const turn = (id: number, text: string) => [
+  {
+    ...asked,
+    data: { ...asked.data, queueId: id, content: [{ type: "text" as const, text }] },
+    id,
+    threadId: 1,
+    createdAt: props.now,
+  },
+  {
+    type: "turn-finished" as const,
+    data: { reason: "done" as const },
+    id: id + 1,
+    threadId: 1,
+    createdAt: props.now,
+  },
+];
+const long = { ...empty, firstEventId: 1, events: turn(5, "Book the 9:00.") };
+
+it.live("loads earlier turns as their start comes near, until it has the first", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", long)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .mounted(NearEarlier, undefined)
+      .loaded("earlier", [{ events: turn(3, "Find me flights."), more: true }])
+      .expect(Locator.text("Find me flights."))
+      .toHaveCount(1)
+      .expect(Locator.text("Today"))
+      .toHaveCount(1)
+      .mounted(NearEarlier, undefined)
+      .loadedMore("earlier", { events: turn(1, "Plan a trip."), more: false })
+      .expect(Locator.text("Plan a trip."))
+      .toHaveCount(1)
+      .expect(Locator.text("Book the 9:00."))
+      .toHaveCount(1);
+  }),
+);
+
+it.live("says when earlier turns didn't load, and tries again when asked", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const again = HtmlLocator.role("button", { name: "Try again" });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", long)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .mounted(NearEarlier, undefined)
+      .loaded("earlier", [{ events: turn(3, "Find me flights."), more: true }])
+      .mounted(NearEarlier, undefined)
+      .loadMoreFailed("earlier", { _tag: "Unavailable" })
+      .click(again)
+      .loadedMore("earlier", { events: turn(1, "Plan a trip."), more: false })
+      .expect(again)
+      .toBeAbsent()
+      .expect(Locator.text("Plan a trip."))
+      .toHaveCount(1);
+  }),
 );

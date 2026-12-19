@@ -8,7 +8,8 @@ import { PlainEvent } from "@lumkin/api/events.ts";
 export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 
 const Thread = Schema.Struct({
-  parentEventId: Schema.NullOr(Schema.Int),
+  parent: Schema.NullOr(PlainEvent),
+  firstEventId: Schema.NullOr(Schema.Int),
   readUpTo: Schema.NullOr(Schema.Int),
   events: Schema.Array(PlainEvent),
   waiting: Schema.Array(Waiting),
@@ -30,7 +31,8 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
       return ({ thread: id }) =>
         Stream.suspend(() => {
           let thread: typeof Thread.Type = {
-            parentEventId: null,
+            parent: null,
+            firstEventId: null,
             readUpTo: null,
             events: [],
             waiting: [],
@@ -47,37 +49,29 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
           };
           let read = false;
 
-          const readNew = Effect.suspend(() =>
-            Effect.all([
+          const readNew = Effect.suspend(() => {
+            const last = thread.events.at(-1);
+
+            return Effect.all([
               lumkin.threads.read({
                 params: { id },
-                query: { after: thread.events.at(-1)?.id ?? 0 },
+                query: last === undefined ? {} : { after: last.id },
               }),
               lumkin.connections.list(),
               lumkin.settings.read(),
-            ]),
-          ).pipe(
-            Effect.map(
-              ([
-                { parentEventId, readUpTo, events, waiting, asks, threads },
+            ]);
+          }).pipe(
+            Effect.map(([latest, connections, settings]) => {
+              read = true;
+              thread = {
+                ...latest,
+                events: [...thread.events, ...latest.events],
                 connections,
                 settings,
-              ]) => {
-                read = true;
-                thread = {
-                  parentEventId,
-                  readUpTo,
-                  events: [...thread.events, ...events],
-                  waiting,
-                  asks,
-                  threads,
-                  connections,
-                  settings,
-                  connected: true,
-                };
-                return thread;
-              },
-            ),
+                connected: true,
+              };
+              return thread;
+            }),
           );
 
           const listening = Stream.unwrap(lumkin.updates.listen()).pipe(

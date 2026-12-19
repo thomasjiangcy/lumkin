@@ -9,6 +9,8 @@ import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
+import { ReadEarlier } from "#queries/earlier-events.ts";
+import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 
 const root = document.getElementById("root");
@@ -40,6 +42,8 @@ const page = (root: HTMLElement) => {
       Layer.unwrap,
       Layer.provide([
         ReadThread.layer,
+        ReadEarlier.layer,
+        ReadMessage.layer,
         SendMessage.layer,
         UploadFile.layer,
         StopTurn.layer,

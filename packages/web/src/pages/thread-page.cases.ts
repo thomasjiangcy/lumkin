@@ -4,6 +4,8 @@ import { Effect, Layer, Option, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { ReadEarlier } from "#queries/earlier-events.ts";
+import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { MarkRead } from "#thread/components/thread-view.ts";
 import { PageRoute, ThreadPage } from "./thread-page.ts";
@@ -82,11 +84,13 @@ const plan = [
   finished(16, 4, at(11)),
 ];
 
+const message = (id: number) => main.find((event) => event.id === id) ?? null;
+
 const reads = {
-  main: { parentEventId: null, readUpTo: null, events: main },
-  2: { parentEventId: 4, readUpTo: 12, events: flights },
-  3: { parentEventId: 5, readUpTo: 13, events: ryokans },
-  4: { parentEventId: 2, readUpTo: 14, events: plan },
+  main: { parent: null, firstEventId: 1, readUpTo: null, events: main },
+  2: { parent: message(4), firstEventId: 8, readUpTo: 12, events: flights },
+  3: { parent: message(5), firstEventId: 13, readUpTo: 13, events: ryokans },
+  4: { parent: message(2), firstEventId: 14, readUpTo: 14, events: plan },
 };
 const threads = [
   {
@@ -146,6 +150,12 @@ const layer = (url: string) =>
         },
         connected: true,
       }),
+    ),
+    ReadEarlier.toLayer(() => Effect.succeed({ events: [], more: false })),
+    ReadMessage.toLayer(({ eventId }) =>
+      Effect.fromNullishOr(message(eventId)).pipe(
+        Effect.mapError(() => ({ _tag: "Missing" as const })),
+      ),
     ),
     Router.memory({ routes: PageRoute, url }),
     FetchHttpClient.layer,

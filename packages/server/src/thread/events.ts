@@ -141,6 +141,62 @@ export const readEvents = Effect.fn("events.read")(function* (threadId: number, 
   return yield* find(threadId);
 });
 
+export const readTurns = Effect.fn("events.readTurns")(function* (
+  threadId: number,
+  {
+    turns,
+    before = Number.MAX_SAFE_INTEGER,
+    reaching = Number.MAX_SAFE_INTEGER,
+  }: { readonly turns: number; readonly before?: number; readonly reaching?: number },
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Event,
+    execute: (id) => sql`
+      with finished as (
+        select id from events where thread_id = ${id} and type = ${turnFinished} and id < ${before}
+      ),
+      cut as (
+        select min(
+          coalesce((select id from finished order by id desc limit 1 offset ${turns}), 0),
+          coalesce((select max(id) from finished where id <= ${reaching}), 0)
+        ) as id
+      )
+      select id, thread_id as threadId, type, data, created_at as createdAt
+      from events
+      where thread_id = ${id} and id < ${before} and id > (select id from cut) order by id
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
+export const firstEvent = Effect.fn("events.first")(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOne({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.NullOr(Schema.Int) }),
+    execute: (id) => sql`select min(id) as id from events where thread_id = ${id}`,
+  });
+
+  return (yield* find(threadId)).id;
+});
+
+export const readEvent = Effect.fn("events.readOne")(function* (eventId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Event,
+    execute: (id) => sql`
+      select id, thread_id as threadId, type, data, created_at as createdAt
+      from events where id = ${id}
+    `,
+  });
+
+  return yield* find(eventId);
+});
+
 export const readHistory = Effect.fn("events.readHistory")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({

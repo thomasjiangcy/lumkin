@@ -112,6 +112,20 @@ it.live("refuses what isn't a message in main", () =>
   }).pipe(Effect.provide(TestServer)),
 );
 
+it.live("gives one message of a thread, and nothing that isn't one", () =>
+  Effect.gen(function* () {
+    yield* aTurnInMain;
+
+    const found = yield* HttpClient.get("/threads/main/messages/3");
+    expect(yield* found.json).toMatchObject({ id: 3, type: "model-responded" });
+
+    for (const path of ["/threads/main/messages/2", "/threads/main/messages/4"]) {
+      expect((yield* HttpClient.get(path)).status).toBe(404);
+    }
+    expect((yield* HttpClient.get("/threads/main/messages/99")).status).toBe(404);
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("takes messages in the thread it starts", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
@@ -275,7 +289,7 @@ it.live("hands the owner's message to a thread only from main, while its turn an
 
     const handed = yield* handOff(main.threadId, 1);
     expect(yield* handOff(main.threadId, 1)).toBe(handed);
-    expect(yield* read(handed)).toMatchObject({ parentEventId: 1, events: [] });
+    expect(yield* read(handed)).toMatchObject({ parent: { id: 1 }, events: [] });
     expect(yield* read("main")).toMatchObject({
       threads: [{ id: handed, parentEventId: 1, replies: 0, working: true }],
     });
@@ -309,8 +323,8 @@ it.live("says which message a thread is on, and nothing for main", () =>
     yield* aTurnInMain;
     yield* start(3);
 
-    expect(yield* read(3)).toMatchObject({ parentEventId: 3 });
-    expect(yield* read("main")).toMatchObject({ parentEventId: null });
+    expect(yield* read(3)).toMatchObject({ parent: { id: 3 } });
+    expect(yield* read("main")).toMatchObject({ parent: null });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -349,3 +363,83 @@ it.live("previews a long reply cut short, and a message of files by their names"
 const Listed = Schema.Struct({
   threads: Schema.Array(Schema.Struct({ latest: Schema.NullOr(Schema.String) })),
 });
+
+const takeTurns = Effect.fnUntraced(function* (thread: number | "main", count: number) {
+  yield* post(`/threads/${thread}/messages`, message("Hi."));
+  const claim = Option.getOrThrow(yield* claimThread());
+
+  for (let turn = 1; turn <= count; turn++) {
+    yield* post(`/threads/${thread}/messages`, message(`Question ${turn}`));
+    yield* takeInputs(claim);
+    yield* appendEvent(claim, responded([{ type: "text", text: `Answer ${turn}` }]));
+    yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
+  }
+
+  return claim;
+});
+
+const Page = Schema.Struct({
+  events: Schema.Array(Schema.Struct({ id: Schema.Int, type: Schema.String })),
+  firstEventId: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  more: Schema.optionalKey(Schema.Boolean),
+});
+
+const page = (path: string) =>
+  HttpClient.get(path).pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.flatMap(Schema.decodeUnknownEffect(Page)),
+    Effect.map(({ events, ...rest }) => ({
+      ...rest,
+      from: events[0]?.id,
+      starts: events[0]?.type,
+      to: events.at(-1)?.id,
+      turns: events.filter(({ type }) => type === turnFinished).length,
+    })),
+  );
+
+it.live("opens on the latest turns, and gives the earlier ones in whole turns", () =>
+  Effect.gen(function* () {
+    const main = yield* takeTurns("main", 53);
+    const latest = yield* page("/threads/main/events");
+
+    expect(latest).toEqual({ firstEventId: 1, from: 11, starts: "input", to: 160, turns: 50 });
+    expect(yield* page("/threads/main/events/earlier?before=158")).toEqual({
+      more: true,
+      from: 8,
+      starts: "input",
+      to: 157,
+      turns: 50,
+    });
+    expect(yield* page("/threads/main/events/earlier?before=11")).toEqual({
+      more: false,
+      from: 1,
+      starts: "input",
+      to: 10,
+      turns: 3,
+    });
+    expect(yield* page("/threads/main/events/earlier?before=1")).toMatchObject({
+      more: false,
+      turns: 0,
+    });
+
+    yield* post("/threads/main/messages", message("And now?"));
+    yield* takeInputs(main);
+    expect(yield* page("/threads/main/events")).toMatchObject({ from: 11, to: 161, turns: 50 });
+    expect(yield* page("/threads/main/events?after=160")).toMatchObject({ from: 161, to: 161 });
+
+    expect((yield* HttpClient.get("/threads/99/events/earlier?before=5")).status).toBe(404);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("opens a thread far enough back to show all that's unread", () =>
+  Effect.gen(function* () {
+    yield* takeTurns(2, 53);
+    expect(yield* page("/threads/2/events")).toMatchObject({ from: 11, turns: 50 });
+
+    yield* post("/threads/2/read", { upTo: 6 });
+    expect(yield* page("/threads/2/events")).toMatchObject({ from: 5, turns: 52 });
+
+    yield* post("/threads/2/read", { upTo: 160 });
+    expect(yield* page("/threads/2/events")).toMatchObject({ from: 11, turns: 50 });
+  }).pipe(Effect.provide(TestServer)),
+);

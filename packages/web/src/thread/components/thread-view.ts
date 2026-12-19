@@ -34,6 +34,8 @@ import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { TelegramDisconnected } from "./disconnected.ts";
 import { ModelDisconnected } from "./model-disconnected.ts";
+import { ReadEarlier } from "#queries/earlier-events.ts";
+import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
@@ -71,6 +73,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
   Looked: { visible: Schema.NullOr(Schema.Boolean) },
+  NearedEarlier: {},
 });
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
@@ -233,6 +236,26 @@ export const Counting = Mount.makeStream("Counting", {}, () =>
   Stream.fromSchedule(Schedule.spaced("1 second")).pipe(Stream.map((count) => count + 1)),
 );
 
+export const NearEarlier = Mount.makeStream("NearEarlier", {}, (element: HTMLElement) =>
+  Stream.callback<void>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some(({ isIntersecting }) => isIntersecting)) {
+              Queue.offerUnsafe(queue, undefined);
+            }
+          },
+          { root: element.closest(".scroller"), rootMargin: "150% 0px 0px" },
+        );
+        observer.observe(element);
+        return observer;
+      }),
+      (observer) => Effect.sync(() => observer.disconnect()),
+    ),
+  ),
+);
+
 export const FollowLatest = Mount.makeStream(
   "FollowLatest",
   { args: { sent: Schema.NullOr(Schema.String), unread: Schema.NullOr(Schema.String) } },
@@ -268,7 +291,33 @@ export const FollowLatest = Mount.makeStream(
         let sent: string | null = null;
         let unread: string | null = null;
         let placing = false;
+        const firstMessage = () =>
+          column.querySelector<HTMLElement>(":scope > .exchange > :not(.day, .new-rule)");
+        const placeOf = (element: HTMLElement | null) =>
+          element === null
+            ? { inView: 0, inThread: 0 }
+            : { inView: element.getBoundingClientRect().top, inThread: topOf(element) };
+        let first = firstMessage();
+        let was = placeOf(first);
 
+        const remember = () => {
+          first = firstMessage();
+          was = placeOf(first);
+        };
+        const isEarlier = (node: Node) =>
+          first !== null &&
+          first.isConnected &&
+          (node.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        const keepPlace = () => {
+          if (first !== null && first.isConnected && first !== firstMessage()) {
+            const { inView, inThread } = placeOf(first);
+            const added = inThread - was.inThread;
+            followedTo += added;
+            held = held === null ? null : held + added;
+            scroller.scrollTop += inView - was.inView;
+          }
+          remember();
+        };
         const report = () => {
           const now = distance() < near;
           if (now !== atLatest) {
@@ -277,6 +326,7 @@ export const FollowLatest = Mount.makeStream(
           }
         };
         const settle = () => {
+          remember();
           stuck = distance() < near || (held !== null && Math.abs(scroller.scrollTop - held) < 1);
           report();
         };
@@ -296,6 +346,10 @@ export const FollowLatest = Mount.makeStream(
           report();
         };
         const follow = () => {
+          catchUp();
+          remember();
+        };
+        const catchUp = () => {
           followedTo = end();
           if (placing) {
             place();
@@ -320,6 +374,7 @@ export const FollowLatest = Mount.makeStream(
               const parent = node.parentElement;
               if (
                 node instanceof HTMLElement &&
+                !isEarlier(node) &&
                 (parent === column || parent?.parentElement === column)
               ) {
                 node.animate(
@@ -338,7 +393,10 @@ export const FollowLatest = Mount.makeStream(
         const resized = new ResizeObserver(follow);
         resized.observe(column);
         resized.observe(scroller);
-        const arrived = new MutationObserver(rise);
+        const arrived = new MutationObserver((records) => {
+          rise(records);
+          keepPlace();
+        });
         arrived.observe(column, { childList: true, subtree: true });
         scroller.addEventListener("scroll", settle, { passive: true });
 
@@ -488,6 +546,20 @@ const Chevron = (h: H) =>
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
       }),
+    );
+
+const EarlierFailed = (h: H) =>
+  h.p
+    .key("earlier-failed")
+    .class("failed", "earlier-failed")
+    .attr("role", "status")
+    .children(
+      "Earlier messages didn't load. ",
+      h.button
+        .class("inline")
+        .attr("type", "button")
+        .on("click", ThreadViewMessage.NearedEarlier())
+        .children("Try again"),
     );
 
 const ReplyIcon = (h: H) =>
@@ -840,6 +912,18 @@ const needsModel = (
 ) =>
   AsyncResult.isSuccess(thread) && !thread.value.connections.some(({ kind }) => kind === "model");
 
+const earlierThan = (
+  thread: AsyncResult.AsyncResult<typeof ReadThread.success.Type, unknown>,
+): number | null => {
+  const first = AsyncResult.isSuccess(thread) ? thread.value.events[0] : undefined;
+
+  return first === undefined ||
+    !AsyncResult.isSuccess(thread) ||
+    first.id === thread.value.firstEventId
+    ? null
+    : first.id;
+};
+
 const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
   picked: (files) => ThreadViewMessage.PickedFiles({ files }),
@@ -889,6 +973,7 @@ export const ThreadView = Html.component({
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
     marked: Schema.Int,
+    back: Schema.Boolean,
   }),
   message: ThreadViewMessage,
   events: ThreadViewEvents,
@@ -901,6 +986,22 @@ export const ThreadView = Html.component({
     main: {
       query: ReadThread,
       args: ({ props }) => (props.thread === "main" ? undefined : { thread: "main" as const }),
+    },
+    message: {
+      query: ReadMessage,
+      args: ({ props }) => (props.on === null ? undefined : { eventId: props.on }),
+    },
+    earlier: {
+      query: ReadEarlier,
+      args: ({ props, model, queries }) => {
+        const before = model.back ? earlierThan(queries.thread) : null;
+
+        return props.thread === null || before === null
+          ? undefined
+          : { thread: props.thread, before };
+      },
+      dropPrevious: true,
+      restore: false,
     },
   },
 }).make({
@@ -924,6 +1025,7 @@ export const ThreadView = Html.component({
     ruleFor: null,
     newAfter: null,
     marked: 0,
+    back: false,
   }),
   subscriptions: ({ props }) => [
     props.showing !== null &&
@@ -1114,6 +1216,7 @@ export const ThreadView = Html.component({
         ? looked.run(MarkRead.make({ thread: id, upTo: last }).pipe(Command.asNoop))
         : looked;
     },
+    NearedEarlier: ($) => ($.model.back ? $.loadMore("earlier") : $.evolve({ back: true })),
     ClickedReply: ($, { eventId }) => $.emit(ThreadViewEvents.OpenedReply({ eventId })),
     StartedThread: ($, { key, queueId, time, id }) =>
       $.evolve({
@@ -1137,14 +1240,20 @@ export const ThreadView = Html.component({
       connected,
       ruleFor,
       newAfter,
+      back,
     },
   ) => {
     const main = h.queries.main;
+    const message = h.queries.message;
     const thread =
-      !AsyncResult.isSuccess(h.queries.thread) && h.props.on !== null && AsyncResult.isSuccess(main)
+      !AsyncResult.isSuccess(h.queries.thread) &&
+      h.props.on !== null &&
+      AsyncResult.isSuccess(main) &&
+      !AsyncResult.isInitial(message)
         ? AsyncResult.success({
             ...main.value,
-            parentEventId: h.props.on,
+            parent: AsyncResult.isSuccess(message) ? message.value : null,
+            firstEventId: null,
             events: [],
             waiting: [],
             asks: [],
@@ -1152,19 +1261,15 @@ export const ThreadView = Html.component({
           })
         : h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
-    const parentEventId = loaded ? thread.value.parentEventId : null;
-    const parent = AsyncResult.isSuccess(main)
-      ? main.value.events.find(({ id }) => id === parentEventId)
-      : undefined;
-    const from = parent === undefined ? undefined : dayOf(parent.createdAt, h.props.timeZone);
+    const parent = loaded ? thread.value.parent : null;
+    const earlier = h.queries.earlier;
+    const pages = AsyncResult.isSuccess(earlier) ? earlier.value.pages : [];
+    const events = loaded
+      ? [...pages.toReversed().flatMap((page) => page.events), ...thread.value.events]
+      : [];
+    const from = parent === null ? undefined : dayOf(parent.createdAt, h.props.timeZone);
     const projected = loaded
-      ? project(
-          thread.value.events,
-          thread.value.waiting,
-          h.props.timeZone,
-          thread.value.asks,
-          from,
-        )
+      ? project(events, thread.value.waiting, h.props.timeZone, thread.value.asks, from)
       : { items: [], working: false };
     const closed = needsModel(thread);
     const shown = withConnected(
@@ -1187,7 +1292,7 @@ export const ThreadView = Html.component({
       loaded && newAfter !== null && ruleFor === h.props.showing
         ? firstNew(
             groups.flatMap((group) => group.items),
-            thread.value.events,
+            events,
             newAfter,
           )
         : null;
@@ -1220,16 +1325,14 @@ export const ThreadView = Html.component({
         },
       });
     const lines = loaded
-      ? threadLines(thread.value.events, thread.value.threads, sent)
+      ? threadLines(events, thread.value.threads, sent)
       : new Map<string, ThreadOn>();
     const threadLine = (key: string) => {
       const on = lines.get(key);
       return on !== undefined && ThreadLine(h, on, on.id === h.props.open);
     };
     const replyAt =
-      loaded && h.props.thread === "main"
-        ? replyKeys(thread.value.events)
-        : new Map<string, number>();
+      loaded && h.props.thread === "main" ? replyKeys(events) : new Map<string, number>();
     const reply = (key: string): Reply => {
       const on = lines.get(key);
       const eventId = replyAt.get(key);
@@ -1270,17 +1373,19 @@ export const ThreadView = Html.component({
       ? (main.value.threads.find(({ id }) => id === h.props.thread)?.replies ?? 0)
       : 0;
     const on =
-      parentEventId !== null &&
-      AsyncResult.isSuccess(main) &&
+      parent !== null &&
       h.div
         .key("on")
         .class("on")
         .children(
-          parentOf(main.value.events, parentEventId, h.props.timeZone).map((item, index, all) =>
+          parentOf(parent, h.props.timeZone).map((item, index, all) =>
             drawn(item, all[index - 1], all[index + 1]),
           ),
           replies > 0 && h.div.class("replies-rule").children(countWords(replies)),
         );
+    const more = AsyncResult.isSuccess(earlier) ? earlier.value.more._tag : null;
+    const didntLoad = more === "Failed" || AsyncResult.isFailure(earlier);
+    const canLoad = more === "Available" || (!back && earlierThan(h.queries.thread) !== null);
     const greets = loaded && items.length === 0 && h.props.thread === "main";
     const introduces = welcome === null ? closed : welcome !== "going";
 
@@ -1303,6 +1408,10 @@ export const ThreadView = Html.component({
           )
         : scroller
       ).children(
+        canLoad &&
+          h.div
+            .key("earlier")
+            .onMount(NearEarlier().pipe(Mount.map(() => ThreadViewMessage.NearedEarlier()))),
         h.div
           .class("column")
           .ref(latest)
@@ -1320,6 +1429,7 @@ export const ThreadView = Html.component({
                   ),
                 ),
             on,
+            didntLoad && EarlierFailed(h),
             groups.length === 0 && modelCard,
             groups.map((group) =>
               h.div
