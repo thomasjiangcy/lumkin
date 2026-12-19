@@ -24,6 +24,4 @@ export class FileSources extends Context.Service<FileSources, ReadonlyMap<string
     );
 }
 
-export const DownloadTime = Context.Reference<Duration.Duration>("lumkin/DownloadTime", {
-  defaultValue: () => Duration.minutes(2),
-});
+export const downloadTime = Duration.minutes(2);

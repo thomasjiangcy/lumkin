@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Content, type MissingFile } from "@lumkin/api/content.ts";
-import { DownloadTime, FileSources, SourceUnavailable } from "#files/sources.ts";
+import { downloadTime, FileSources, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { makeTool, ToolFailed } from "./tool.ts";
 
@@ -27,7 +27,6 @@ export const fetchFiles = makeTool({
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const sources = yield* FileSources;
-      const time = yield* DownloadTime;
       const rows = yield* sql`
         select id, json_extract(data, '$.content') as content from events
         where thread_id = ${threadId} and type = 'input' and id in ${sql.in(from_messages)}
@@ -50,7 +49,7 @@ export const fetchFiles = makeTool({
         return source.fetch(file.origin.ref).pipe(
           Effect.flatMap((bytes) => upload(bytes, file.mediaType)),
           Effect.timeoutOrElse({
-            duration: time,
+            duration: downloadTime,
             orElse: () => Effect.fail(new SourceUnavailable()),
           }),
           Effect.map((stored) => ({

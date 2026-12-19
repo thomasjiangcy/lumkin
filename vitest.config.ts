@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     globalSetup: ["./scripts/vitest/build-pages.ts"],
     isolate: false,
+    maxWorkers: "50%",
     sequence: { concurrent: true },
   },
 });
