@@ -1,14 +1,22 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Ask, askedAlike, AskKind, type ConnectionKind, ModelSwitch } from "@lumkin/api";
+import {
+  Ask,
+  askedAlike,
+  AskKind,
+  type ConnectionKind,
+  Disconnecting,
+  ModelSwitch,
+} from "@lumkin/api";
 import { Connected } from "@lumkin/api/providers.ts";
 
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
   | { readonly kind: typeof ConnectionKind.Type }
-  | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type };
+  | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
+  | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type };
 
 export const declinedResult = "The owner said no.";
 
@@ -129,7 +137,27 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
   return Option.map(yield* find(toolCallId), ({ detail }) => detail.to);
 });
 
-export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
+export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
+  threadId: number,
+  toolCallId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({
+      detail: Schema.fromJsonString(Schema.Struct({ from: Disconnecting })),
+    }),
+    execute: (id) => sql`
+      select detail from asks
+      where thread_id = ${threadId} and tool_call_id = ${id}
+        and kind = 'disconnect' and answer is null
+    `,
+  });
+
+  return Option.map(yield* find(toolCallId), ({ detail }) => detail.from);
+});
+
+export const acceptAsk = Effect.fn("asks.accept")(function* (
   threadId: number,
   toolCallId: string,
   result: string,

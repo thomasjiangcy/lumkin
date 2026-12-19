@@ -211,6 +211,11 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
     ),
     saveFree: (free) => saveFree(free).pipe(Effect.withSpan("parallel.saveFree")),
     signIn,
+    forget: FiberHandle.clear(waiting).pipe(
+      Effect.andThen(secrets.remove(secretName)),
+      Effect.andThen(secrets.remove(freeName)),
+      Effect.withSpan("parallel.forget"),
+    ),
   });
 });
 
@@ -225,6 +230,7 @@ export class Parallel extends Context.Service<
       origin: string,
       connected: Effect.Effect<void>,
     ) => Effect.Effect<{ readonly url: string }, ParallelSignInFailed | SecretError>;
+    readonly forget: Effect.Effect<void, SecretError>;
   }
 >()("lumkin/connections/Parallel") {
   static readonly layerAt = (urls: { readonly platform: string; readonly account: string }) =>

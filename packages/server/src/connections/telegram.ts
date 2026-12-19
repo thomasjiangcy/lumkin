@@ -275,8 +275,11 @@ export const make = Effect.fn(function* (url: string) {
         parse_mode: "HTML",
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
     }),
-    answerButton: Effect.fn("telegram.answerCallbackQuery")(function* (token, id) {
-      yield* call(token, "answerCallbackQuery", { callback_query_id: id });
+    answerButton: Effect.fn("telegram.answerCallbackQuery")(function* (token, id, text) {
+      yield* call(token, "answerCallbackQuery", {
+        callback_query_id: id,
+        ...(text === undefined ? {} : { text }),
+      });
     }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
@@ -339,6 +342,7 @@ export class Telegram extends Context.Service<
     readonly answerButton: (
       token: Redacted.Redacted<string>,
       id: string,
+      text?: string,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly typing: (
       token: Redacted.Redacted<string>,

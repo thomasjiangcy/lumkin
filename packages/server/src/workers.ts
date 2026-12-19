@@ -7,6 +7,8 @@ import { Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
+import type { Google } from "#connections/google.ts";
+import type { Parallel } from "#connections/parallel.ts";
 import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#model/model.ts";
@@ -36,7 +38,14 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const aboutTelegram = yield* telegramInstructions;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
-    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
+    | SqlClient.SqlClient
+    | Wakeup
+    | Updates
+    | FileStore
+    | ModelConnections
+    | Models
+    | Google
+    | Parallel
   >();
 
   return yield* step(claim).pipe(

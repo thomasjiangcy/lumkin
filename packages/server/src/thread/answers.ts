@@ -4,11 +4,11 @@ import { connectedResult, type Provider, providerNames } from "#model/providers.
 import { Search } from "#search/search.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
-import { answerAsks, answerSwitch, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
+import { acceptAsk, answerAsks, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
 import { Wakeup } from "./wakeup.ts";
 
-const carryOn = Effect.fn("answers.carryOn")(function* (threadId: number) {
+export const carryOn = Effect.fn("answers.carryOn")(function* (threadId: number) {
   yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
   yield* threadChanged(threadId);
 });
@@ -49,7 +49,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   yield* Effect.orDie(
     name === null ? changeSetting("model.provider", provider) : changeSetting("model.name", name),
   );
-  yield* answerSwitch(threadId, toolCallId, switchedResult(provider, name));
+  yield* acceptAsk(threadId, toolCallId, switchedResult(provider, name));
   yield* carryOn(threadId);
   return true;
 });

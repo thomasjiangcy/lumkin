@@ -1,6 +1,7 @@
 import { Duration, Effect, Layer, Option, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { disconnect } from "#connections/disconnect.ts";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
@@ -39,30 +40,41 @@ export const telegramConnected = Effect.fn("telegram.connected")(function* (user
 export type Action =
   | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
   | { readonly kind: "leave"; readonly chatId: number }
-  | { readonly kind: "acknowledge"; readonly id: string };
+  | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
+
+export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
 
 const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
   const button = pressed(data);
 
   if (button === null) {
-    return;
+    return {};
   }
   const group = yield* askGroup(button.askId);
 
   if (Option.isNone(group)) {
-    return;
+    return {};
   }
   const { thread, first, rest } = group.value;
 
-  if (button.answer === "decline") {
-    yield* decline(
-      thread,
-      [first, ...rest].map(({ toolCallId }) => toolCallId),
-    );
-  } else if (button.answer === "search") {
-    yield* useFreeSearch();
-  } else {
-    yield* switchModel(thread, first.toolCallId);
+  switch (button.answer) {
+    case "decline":
+      yield* decline(
+        thread,
+        [first, ...rest].map(({ toolCallId }) => toolCallId),
+      );
+      return {};
+    case "search":
+      yield* useFreeSearch();
+      return {};
+    case "switch":
+      yield* switchModel(thread, first.toolCallId);
+      return {};
+    case "disconnect":
+      return yield* disconnect(thread, first.toolCallId).pipe(
+        Effect.as({}),
+        Effect.catchTag("GoogleUnreachable", () => Effect.succeed({ text: stillConnectedWords })),
+      );
   }
 });
 
@@ -72,10 +84,11 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
   const query = update.callback_query;
 
   if (query !== undefined) {
-    if (yield* isOwner("telegram", String(query.from.id))) {
-      yield* press(query.data);
-    }
-    return Option.some<Action>({ kind: "acknowledge", id: query.id });
+    const said = (yield* isOwner("telegram", String(query.from.id)))
+      ? yield* press(query.data)
+      : {};
+
+    return Option.some<Action>({ kind: "acknowledge", id: query.id, ...said });
   }
   const membership = update.my_chat_member;
 
@@ -138,7 +151,7 @@ const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) => {
         .pipe(Effect.catch(() => Effect.logWarning("Couldn't leave a Telegram group")));
     case "acknowledge":
       return telegram
-        .answerButton(bot.token, action.id)
+        .answerButton(bot.token, action.id, action.text)
         .pipe(Effect.catch(() => Effect.logWarning("Couldn't answer a Telegram button")));
   }
 };

@@ -5,6 +5,8 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Database } from "#database/database.ts";
+import type { Google } from "#connections/google.ts";
+import type { Parallel } from "#connections/parallel.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileSources } from "#files/sources.ts";
@@ -347,7 +349,14 @@ it.live("offers the tools that act in an environment only when there is one", ()
     const search = yield* Search;
     const mcp = yield* McpServers;
     const services = yield* Effect.context<
-      SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
+      | SqlClient.SqlClient
+      | Wakeup
+      | Updates
+      | FileStore
+      | ModelConnections
+      | Models
+      | Google
+      | Parallel
     >();
     const sources = FileSources.of(new Map());
     expect(toolsFor(search, mcp, Option.none(), sources, services).map(({ name }) => name)).toEqual(
@@ -359,6 +368,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
         "web_search",
         "codemode",
         "connect",
+        "disconnect",
         "reply_in_thread",
         "change_setting",
         "fetch_files",
@@ -376,6 +386,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "web_search",
       "codemode",
       "connect",
+      "disconnect",
       "reply_in_thread",
       "change_setting",
       "fetch_files",

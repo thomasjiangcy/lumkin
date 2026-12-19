@@ -1,0 +1,73 @@
+import { Effect, Option, Schema } from "effect";
+
+import type { Disconnecting } from "@lumkin/api";
+import { ModelProvider } from "@lumkin/api/providers.ts";
+import { withoutProvider } from "#connections/disconnect.ts";
+import { Google } from "#connections/google.ts";
+import { Parallel } from "#connections/parallel.ts";
+import { connectedProviders, type Provider, providerNames } from "#model/providers.ts";
+import { makeTool, AskOwner, ToolFailed } from "./tool.ts";
+
+const ask = (from: typeof Disconnecting.Type) =>
+  new AskOwner({ asking: { kind: "disconnect", from } });
+
+const notConnected = (what: string, connected: ReadonlyArray<string>) =>
+  new ToolFailed({
+    message: `${what} isn't connected. Connected: ${connected.join(", ") || "none"}.`,
+  });
+
+const google = Effect.fnUntraced(function* (asked: string | undefined) {
+  const accounts = yield* Effect.orDie(Effect.flatMap(Google, ({ accounts }) => accounts));
+  const account = asked ?? (accounts.length === 1 ? accounts[0] : undefined);
+
+  if (account === undefined && accounts.length > 1) {
+    return yield* new ToolFailed({ message: `Say which account: ${accounts.join(" or ")}.` });
+  }
+  return yield* account !== undefined && accounts.includes(account)
+    ? ask({ kind: "google", account })
+    : notConnected(account ?? "Google", accounts);
+});
+
+const model = Effect.fnUntraced(function* (provider: Provider) {
+  const connected = yield* Effect.orDie(connectedProviders);
+
+  return yield* connected.includes(provider)
+    ? ask({ kind: "model", provider, ...(yield* Effect.orDie(withoutProvider(provider))) })
+    : notConnected(`The owner's ${providerNames[provider]}`, connected);
+});
+
+const search = Effect.gen(function* () {
+  const parallel = yield* Parallel;
+  const key = yield* Effect.orDie(parallel.key);
+  const free = yield* Effect.orDie(parallel.free);
+
+  return yield* Option.isSome(key) || Option.isSome(free)
+    ? ask({ kind: "search", withKey: Option.isSome(key) })
+    : new ToolFailed({ message: "Web search isn't connected." });
+});
+
+export const disconnect = makeTool({
+  name: "disconnect",
+  description:
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. The others are what you think with.',
+  parameters: Schema.Struct({
+    service: Schema.Literals(["google", "search", ...ModelProvider.literals]),
+    account: Schema.optionalKey(
+      Schema.String.annotate({
+        description: "Which Google account, by its email address, when several are connected.",
+      }),
+    ),
+  }),
+  replay: "safe",
+  run: ({ service, account }) =>
+    Effect.gen(function* () {
+      switch (service) {
+        case "google":
+          return yield* google(account);
+        case "search":
+          return yield* search;
+        default:
+          return yield* model(service);
+      }
+    }),
+});
