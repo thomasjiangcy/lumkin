@@ -19,4 +19,11 @@ export const connectionNames: Readonly<Record<Connection, string>> = {
   openai_api: "OpenAI API",
 };
 
+export const providerOf: Readonly<Record<Connection, Provider>> = {
+  claude_plan: "anthropic",
+  chatgpt_plan: "openai",
+  anthropic_api: "anthropic",
+  openai_api: "openai",
+};
+
 export const onPlan: ReadonlySet<Connection> = new Set(["claude_plan", "chatgpt_plan"]);

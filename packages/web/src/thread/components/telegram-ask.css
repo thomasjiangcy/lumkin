@@ -1,19 +1,4 @@
 @scope (.telegram-ask) {
-  .telegram-open {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding-inline: 0.875rem 1rem;
-    color: var(--ink);
-    text-decoration: none;
-
-    svg {
-      flex: none;
-      width: 1.125rem;
-      height: 1.125rem;
-    }
-  }
-
   .handle {
     color: var(--ink);
     font-weight: 500;

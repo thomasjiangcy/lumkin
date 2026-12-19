@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { ModelProvider } from "@lumkin/api/providers.ts";
 import { Logo } from "#components/logos.ts";
-import { connectionNames } from "#domain/providers.ts";
+import { connectionNames, providerOf } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
 
 const eitherOf = new Intl.ListFormat("en", { type: "disjunction" });
@@ -67,10 +67,7 @@ export const ModelDisconnectedNoDeps = Html.component({
 
     return Disconnected(h, {
       key: "model-disconnected",
-      mark: Logo(
-        h,
-        provider === "claude_plan" || provider === "anthropic_api" ? "anthropic" : "openai",
-      ),
+      mark: Logo(h, providerOf[provider]),
       name: connectionNames[provider],
       meaning:
         others.length === 0

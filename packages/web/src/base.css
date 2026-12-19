@@ -74,6 +74,12 @@ button {
   }
 }
 
+a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .button.quiet {
   background: none;
   box-shadow: none;

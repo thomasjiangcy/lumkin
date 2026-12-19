@@ -6,7 +6,8 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 import { External } from "#components/icons.ts";
-import { AskFlag, Connected, declineAll, Loading, Unread } from "./ask.ts";
+import { TelegramMark } from "#components/logos.ts";
+import { AskFlag, AskHead, Connected, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -138,14 +139,6 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
 
 const expiredWords = "That link expired before Telegram heard from you. Open the new one.";
 
-export const TelegramMark = <M>(h: Html.H<M>) =>
-  h.svg.attrs({ viewBox: "0 0 24 24", "aria-hidden": "true" }).children(
-    h.path.attrs({
-      fill: "#26A5E4",
-      d: "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z",
-    }),
-  );
-
 export const TelegramAskNoDeps = Html.component({
   name: "TelegramAsk",
   props: Schema.Struct({
@@ -253,6 +246,7 @@ export const TelegramAskNoDeps = Html.component({
     if (model.step === "unread" || model.step === "retrying") {
       return Unread(h, {
         id: title,
+        mark: TelegramMark(h),
         title: "Connect Telegram",
         retrying: model.step === "retrying",
         retry: TelegramAskMessage.RequestedRead(),
@@ -274,36 +268,38 @@ export const TelegramAskNoDeps = Html.component({
         .class("ask", "telegram-ask", "paper")
         .attrs({ "aria-labelledby": title })
         .children(
-          h.p
-            .class("ask-title")
-            .attr("id", title)
-            .children(
-              model.replacing === null ? "Pair your Telegram account" : "Start your new bot",
-            ),
-          h.p
-            .class("ask-facts")
-            .children(
-              model.opened
-                ? ["Tap Start in ", Handle, ". This card closes once Lumkin hears from you."]
-                : model.replacing === null
-                  ? [
-                      "Open ",
-                      Handle,
-                      " and tap Start, so Lumkin knows which Telegram account is yours.",
-                    ]
-                  : [
-                      "Open ",
-                      Handle,
-                      " and tap Start. Telegram only lets a bot message you once you have.",
-                    ],
-            ),
-          AskFlag(
+          AskHead(
             h,
-            model.expired
-              ? expiredWords
-              : model.failure === null
-                ? null
-                : failureWords[model.failure],
+            {
+              id: title,
+              mark: TelegramMark(h),
+              title: model.replacing === null ? "Pair your Telegram account" : "Start your new bot",
+            },
+            h.p
+              .class("ask-facts")
+              .children(
+                model.opened
+                  ? ["Tap Start in ", Handle, ". This card closes once Lumkin hears from you."]
+                  : model.replacing === null
+                    ? [
+                        "Open ",
+                        Handle,
+                        " and tap Start, so Lumkin knows which Telegram account is yours.",
+                      ]
+                    : [
+                        "Open ",
+                        Handle,
+                        " and tap Start. Telegram only lets a bot message you once you have.",
+                      ],
+              ),
+            AskFlag(
+              h,
+              model.expired
+                ? expiredWords
+                : model.failure === null
+                  ? null
+                  : failureWords[model.failure],
+            ),
           ),
           (model.link === null
             ? h.div.key("no-link").class("ask-actions")
@@ -319,19 +315,16 @@ export const TelegramAskNoDeps = Html.component({
             notNow,
             model.link === null
               ? h.button
-                  .class("button", "telegram-open")
+                  .class("button", "primary")
                   .attr("type", "button")
                   .disabled(model.failure === null)
                   .on("click", TelegramAskMessage.RequestedLink())
-                  .children(TelegramMark(h), model.failure === null ? "Open Telegram" : "Try again")
+                  .children(model.failure === null ? "Open Telegram" : "Try again")
               : h.a
-                  .class("button", "telegram-open")
+                  .class("button", "primary")
                   .attrs({ href: model.link, target: "_blank", rel: "noreferrer" })
                   .on("click", TelegramAskMessage.OpenedTelegram())
-                  .children(
-                    TelegramMark(h),
-                    model.opened ? "Open Telegram again" : "Open Telegram",
-                  ),
+                  .children(model.opened ? "Open Telegram again" : "Open Telegram"),
           ),
         );
     }
@@ -341,29 +334,36 @@ export const TelegramAskNoDeps = Html.component({
       .attrs({ "aria-labelledby": title })
       .on("submit", TelegramAskMessage.RequestedConnect())
       .children(
-        h.p
-          .class("ask-title")
-          .attr("id", title)
-          .children(
-            again !== null
-              ? ["Connect ", h.span.class("handle").children(`@${again}`), " again"]
-              : model.replacing === null
-                ? "Connect Telegram"
-                : "Replace your Telegram bot",
-          ),
-        h.p
-          .class("ask-facts")
-          .children(
-            again !== null
-              ? "Telegram stopped accepting its token. BotFather gives you a new one, or you can make a new bot."
-              : model.replacing === null
-                ? "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free."
-                : [
-                    "You talk to Lumkin through ",
-                    h.span.class("handle").children(`@${model.replacing}`),
-                    " now. A new bot takes its place, and the old one goes quiet.",
-                  ],
-          ),
+        AskHead(
+          h,
+          {
+            id: title,
+            mark: TelegramMark(h),
+            title:
+              again !== null
+                ? h.span.children(
+                    "Connect ",
+                    h.span.class("handle").children(`@${again}`),
+                    " again",
+                  )
+                : model.replacing === null
+                  ? "Connect Telegram"
+                  : "Replace your Telegram bot",
+          },
+          h.p
+            .class("ask-facts")
+            .children(
+              again !== null
+                ? "Telegram stopped accepting its token. BotFather gives you a new one, or you can make a new bot."
+                : model.replacing === null
+                  ? "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free."
+                  : [
+                      "You talk to Lumkin through ",
+                      h.span.class("handle").children(`@${model.replacing}`),
+                      " now. A new bot takes its place, and the old one goes quiet.",
+                    ],
+            ),
+        ),
         h.ol.class("steps").children(
           h.li.children(
             h.a
