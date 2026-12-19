@@ -129,6 +129,15 @@ export const make = Effect.gen(function* () {
 
   return McpServers.of({
     list,
+    signOut: (account) =>
+      Effect.sync(() => {
+        tokens.delete(account);
+        for (const [key, client] of clients) {
+          if (key.endsWith(` ${account}`)) {
+            forget(key, client);
+          }
+        }
+      }),
     add: Effect.fn("mcp.add")(function* ({ name, url }) {
       const createdAt = yield* Clock.currentTimeMillis;
 
@@ -182,6 +191,7 @@ export class McpServers extends Context.Service<
   McpServers,
   {
     readonly list: Effect.Effect<ReadonlyArray<Server>>;
+    readonly signOut: (account: string) => Effect.Effect<void>;
     readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
     readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
     readonly call: (

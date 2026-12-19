@@ -1,4 +1,4 @@
-import { DateTime, Predicate } from "effect";
+import { DateTime, Predicate, Schema } from "effect";
 
 import {
   type Ask as AskSchema,
@@ -8,10 +8,10 @@ import {
 } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
-import type { Connected } from "@lumkin/api/providers.ts";
+import { type Connected, ModelProvider } from "@lumkin/api/providers.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
 import type { Why } from "./failures.ts";
-import { connectionNames } from "./providers.ts";
+import { connectionNames, credentialNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type Ask = typeof AskSchema.Type;
@@ -121,6 +121,16 @@ const scriptWords = (code: string): ToolWords => {
     : { doing: `Using ${used}`, did: `Used ${used}` };
 };
 
+const disconnectWords = (service: string, account: string): ToolWords => {
+  const what = Schema.is(ModelProvider)(service)
+    ? `your ${credentialNames[service]}`
+    : service === "search"
+      ? "web search"
+      : account || "Google";
+
+  return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
+};
+
 export const toolWords = (name: string, args: unknown): ToolWords => {
   const arg = (key: string) => (Predicate.hasProperty(args, key) ? asString(args[key]) : "");
 
@@ -173,6 +183,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         : arg("service") === "telegram"
           ? { doing: "Connecting Telegram", did: "Connected Telegram" }
           : { doing: "Connecting Google", did: "Connected Google" };
+    case "disconnect":
+      return disconnectWords(arg("service"), arg("account"));
     case "codemode":
       return scriptWords(arg("code"));
     case "current_time":

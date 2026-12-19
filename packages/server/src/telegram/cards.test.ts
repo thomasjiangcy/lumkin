@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
+import type { Disconnecting } from "@lumkin/api";
 import type { Provider } from "#model/providers.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
@@ -140,10 +141,44 @@ it("says how a card was answered, from the recorded answer", () => {
   );
 });
 
+const disconnecting = (from: typeof Disconnecting.Type) =>
+  cardFor(
+    { id: 9, ask: { toolCallId: "call", kind: "disconnect", from }, ranOut: false },
+    42,
+    origin,
+  );
+
+it("says what disconnecting changes, with a Disconnect button", () => {
+  const google = disconnecting({ kind: "google", account: "ana@example.com" });
+  const model = { kind: "model", provider: "openai_api" } as const;
+
+  expect(google.text).toMatch(/^Disconnect ana@example.com\? I won't be able to use its Gmail/);
+  expect(google.reply_markup?.inline_keyboard).toEqual([
+    [
+      { text: "Not now", callback_data: "no:9" },
+      { text: "Disconnect", callback_data: "disconnect:9" },
+    ],
+  ]);
+  expect(closedText({ payload: JSON.stringify(google), accepted: true, stopped: null })).toMatch(
+    /\n\nDisconnected\.$/,
+  );
+  expect(disconnecting({ ...model, inUse: true, next: "claude_plan" }).text).toBe(
+    "Disconnect your OpenAI API key? I'll think with your Claude plan instead.",
+  );
+  expect(disconnecting({ ...model, inUse: false, next: "claude_plan" }).text).toBe(
+    "Disconnect your OpenAI API key? I'm not using it now, so my replies don't change.",
+  );
+  expect(disconnecting({ ...model, inUse: true, next: null }).text).toBe(
+    "Disconnect your OpenAI API key? It's the only one connected, so I can't reply anywhere until you connect another on Lumkin's page.",
+  );
+});
+
 it("reads which button was pressed for which ask", () => {
   expect(pressed("no:4")).toEqual({ answer: "decline", askId: 4 });
   expect(pressed("switch:5")).toEqual({ answer: "switch", askId: 5 });
   expect(pressed("search:7")).toEqual({ answer: "search", askId: 7 });
+  expect(pressed("disconnect:9")).toEqual({ answer: "disconnect", askId: 9 });
+  expect(pressed("constructor:9")).toBeNull();
   expect(pressed("switch:")).toBeNull();
   expect(pressed(undefined)).toBeNull();
 });

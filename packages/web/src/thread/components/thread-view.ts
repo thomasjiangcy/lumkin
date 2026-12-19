@@ -1454,7 +1454,7 @@ export const ThreadView = Html.component({
                         )
                       : drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),
-                  group === last && modelCard,
+                  group === last && modelCard !== false && aside("model").children(modelCard),
                 ),
             ),
           ),

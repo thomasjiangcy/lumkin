@@ -1,0 +1,58 @@
+import { Case } from "@effect/ui/testing";
+
+import { ConfirmAskNoDeps } from "./confirm-ask.ts";
+
+const ask = { id: "ask-call-confirm", thread: "main" as const, toolCallIds: ["call-confirm"] };
+const props = {
+  ...ask,
+  asked: { kind: "switch-model" as const, to: { provider: "openai_api" as const, name: null } },
+};
+const google = { kind: "google" as const, account: "ana@example.com" };
+
+const model = { accepting: false, accepted: false, declining: false, failed: false };
+
+const modelOf = (
+  provider: "claude_plan" | "chatgpt_plan" | "openai_api",
+  inUse: boolean,
+  next: "claude_plan" | null,
+) => ({
+  props: {
+    ...ask,
+    asked: {
+      kind: "disconnect" as const,
+      from: { kind: "model" as const, provider, inUse, next },
+    },
+  },
+  model,
+});
+
+const from = (account: typeof google | { kind: "search"; withKey: boolean }) => ({
+  ...ask,
+  asked: { kind: "disconnect" as const, from: account },
+});
+
+export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
+  provider: { props, model },
+  name: {
+    props: {
+      ...ask,
+      asked: {
+        kind: "switch-model",
+        to: { provider: "claude_plan", name: "claude-sonnet-5-5" },
+      },
+    },
+    model,
+  },
+  switching: { props, model: { ...model, accepting: true } },
+  failed: { props, model: { ...model, failed: true } },
+  switched: { props, model: { ...model, accepted: true } },
+  "disconnect-google": { props: from(google), model },
+  disconnecting: { props: from(google), model: { ...model, accepting: true } },
+  "disconnect-failed": { props: from(google), model: { ...model, failed: true } },
+  disconnected: { props: from(google), model: { ...model, accepted: true } },
+  "disconnect-model-in-use": modelOf("chatgpt_plan", true, "claude_plan"),
+  "disconnect-only-model": modelOf("claude_plan", true, null),
+  "disconnect-unused-key": modelOf("openai_api", false, "claude_plan"),
+  "disconnect-search": { props: from({ kind: "search", withKey: true }), model },
+  "disconnect-free-search": { props: from({ kind: "search", withKey: false }), model },
+});

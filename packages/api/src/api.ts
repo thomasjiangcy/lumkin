@@ -89,12 +89,23 @@ export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh"
 
 export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search"]);
 
-export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model"]);
+export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model", "disconnect"]);
 
 export const ModelSwitch = Schema.Struct({
   provider: ModelProvider,
   name: Schema.NullOr(Schema.String),
 });
+
+export const Disconnecting = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("model"),
+    provider: ModelProvider,
+    inUse: Schema.Boolean,
+    next: Schema.NullOr(ModelProvider),
+  }),
+  Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
+]);
 
 export const Ask = Schema.Union([
   Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
@@ -102,6 +113,11 @@ export const Ask = Schema.Union([
     toolCallId: Schema.String,
     kind: Schema.Literal("switch-model"),
     to: ModelSwitch,
+  }),
+  Schema.Struct({
+    toolCallId: Schema.String,
+    kind: Schema.Literal("disconnect"),
+    from: Disconnecting,
   }),
 ]);
 
@@ -275,6 +291,12 @@ export const Connection = Schema.Union([
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Schema.Array(Connection) }))
+  .add(
+    HttpApiEndpoint.post("acceptDisconnect", "/threads/:id/asks/:toolCallId/disconnect", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: [HttpApiError.NotFoundNoContent, HttpApiError.ServiceUnavailableNoContent],
+    }),
+  )
   .middleware(SignedIn);
 
 const ModelGroup = HttpApiGroup.make("model")

@@ -2,10 +2,10 @@ import type { Html } from "@effect/ui/html";
 
 import type { AskItem } from "#domain/thread.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
+import { ConfirmAsk } from "./confirm-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
 import { ModelCard } from "./model-card.ts";
 import { SearchAsk } from "./search-ask.ts";
-import { SwitchAsk } from "./switch-ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 
 export const AskCard = <M>(
@@ -27,7 +27,8 @@ export const AskCard = <M>(
         props: { start: "providers", welcome: null, asking: { thread, toolCallIds } },
       });
     case "switch-model":
-      return SwitchAsk(h, { key, props: { id: key, thread, toolCallIds, to: ask.to } });
+    case "disconnect":
+      return ConfirmAsk(h, { key, props: { id: key, thread, toolCallIds, asked: ask } });
     case "google":
       return GoogleAsk(h, {
         key,

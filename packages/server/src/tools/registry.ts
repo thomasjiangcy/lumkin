@@ -1,6 +1,8 @@
 import { Context, Effect, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { Google } from "#connections/google.ts";
+import type { Parallel } from "#connections/parallel.ts";
 import { Environment } from "#environment/environment.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
@@ -15,6 +17,7 @@ import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
+import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
@@ -64,13 +67,21 @@ export const toolsFor = (
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
   sources: Context.Service.Shape<typeof FileSources>,
   services: Context.Context<
-    SqlClient.SqlClient | Wakeup | Updates | FileStore | ModelConnections | Models
+    | SqlClient.SqlClient
+    | Wakeup
+    | Updates
+    | FileStore
+    | ModelConnections
+    | Models
+    | Google
+    | Parallel
   >,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
   withService(webSearch, Search, search),
   withService(codemode, McpServers, mcp),
   connect,
+  withContext(disconnect, services),
   withContext(replyInThread, services),
   withContext(changeSetting, services),
   withContext(withService(fetchFiles, FileSources, sources), services),

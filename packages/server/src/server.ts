@@ -9,6 +9,7 @@ import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
+import { disconnect } from "#connections/disconnect.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
@@ -291,7 +292,20 @@ const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) 
 );
 
 const ConnectionHandlers = HttpApiBuilder.group(LumkinApi, "connections", (handlers) =>
-  handlers.handle("list", () => Effect.orDie(connections())),
+  handlers
+    .handle("list", () => Effect.orDie(connections()))
+    .handle("acceptDisconnect", ({ params }) =>
+      Effect.flatMap(threadNumber(params.id), (id) => disconnect(id, params.toolCallId)).pipe(
+        Effect.catchTag("GoogleUnreachable", () =>
+          Effect.fail(new HttpApiError.ServiceUnavailable()),
+        ),
+        Effect.catchIf(
+          (error) => error._tag !== "ServiceUnavailable",
+          (error) => Effect.die(error),
+        ),
+        Effect.flatMap((gone) => (gone ? Effect.void : new HttpApiError.NotFound())),
+      ),
+    ),
 );
 
 const Routes = Layer.mergeAll(

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { Ask, ModelSwitch } from "@lumkin/api";
+import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
 
 import type { Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
@@ -28,6 +28,25 @@ const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
       ? `Switch back to your ${providerNames[provider]}'s own model?`
       : `Switch to ${name}?`;
 
+const disconnectQuestion = (from: typeof Disconnecting.Type) => {
+  switch (from.kind) {
+    case "google":
+      return `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
+    case "model": {
+      const name = providerNames[from.provider];
+      const asked = `Disconnect your ${from.provider.endsWith("_api") ? `${name} key` : name}?`;
+
+      return from.next === null
+        ? `${asked} It's the only one connected, so I can't reply anywhere until you connect another on Lumkin's page.`
+        : from.inUse
+          ? `${asked} I'll think with your ${providerNames[from.next]} instead.`
+          : `${asked} I'm not using it now, so my replies don't change.`;
+    }
+    case "search":
+      return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
+  }
+};
+
 export const cardFor = (
   { id, ask, ranOut }: Asked,
   chatId: number,
@@ -44,6 +63,16 @@ export const cardFor = (
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${id}` }]],
+      },
+    };
+  }
+  if (ask.kind === "disconnect") {
+    return {
+      chat_id: chatId,
+      text: escape(disconnectQuestion(ask.from)),
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [[notNow, { text: "Disconnect", callback_data: `disconnect:${id}` }]],
       },
     };
   }
@@ -119,23 +148,29 @@ export const closedText = (card: {
           ? "Switched."
           : pressedWith("search")
             ? "Searching with Parallel."
-            : "Connected.";
+            : pressedWith("disconnect")
+              ? "Disconnected."
+              : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
 
-export const pressed = (data: string | undefined) => {
-  const [, answer, id] = /^(no|switch|search):(\d+)$/.exec(data ?? "") ?? [];
+const answers = {
+  no: "decline",
+  switch: "switch",
+  search: "search",
+  disconnect: "disconnect",
+} as const;
 
-  return answer === undefined || id === undefined
+const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);
+
+export const pressed = (data: string | undefined) => {
+  const [, answer, id] = /^(\w+):(\d+)$/.exec(data ?? "") ?? [];
+
+  return answer === undefined || !isAnswer(answer)
     ? null
     : {
-        answer:
-          answer === "no"
-            ? ("decline" as const)
-            : answer === "search"
-              ? ("search" as const)
-              : ("switch" as const),
+        answer: answers[answer],
         askId: Number(id),
       };
 };

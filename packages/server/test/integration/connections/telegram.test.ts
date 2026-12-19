@@ -852,6 +852,98 @@ it.live(
     ),
 );
 
+it.live("closes the card of the last model disconnected, though nothing can reply", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, message(10, { text: "Disconnect OpenAI." }));
+
+      const [linked] = yield* sql<{ readonly id: number; readonly threadId: number }>`
+        select id, thread_id as threadId from external_threads where external_id = '42'
+      `;
+      const { id: externalThreadId, threadId } = linked ?? { id: 0, threadId: 0 };
+      const ask = yield* soon(
+        firstOpenAsk(threadId).pipe(
+          Effect.filterOrFail(Option.isSome),
+          Effect.map(({ value }) => value),
+        ),
+      );
+      expect(ask.ask).toMatchObject({ from: { provider: "openai_api", inUse: true, next: null } });
+      yield* recordSent({
+        externalThreadId,
+        externalId: "30",
+        eventId: ask.eventId,
+        part: 0,
+        payload: JSON.stringify(cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example")),
+      });
+      expect(yield* answeredCards(externalThreadId)).toEqual([]);
+
+      yield* answer(bot.username, pressing(31, 7, `disconnect:${ask.id}`));
+
+      const [answered] = yield* answeredCards(externalThreadId);
+      expect(answered).toMatchObject({ externalId: "30", accepted: true, stopped: null });
+      expect(answered === undefined ? null : closedText(answered)).toMatch(/\n\nDisconnected\.$/);
+    }),
+    [
+      {
+        id: "disconnect",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "openai_api" } }],
+      },
+    ],
+  ),
+);
+
+it.live("disconnects web search when the owner presses its button on Telegram", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const parallel = yield* Parallel;
+      yield* parallel.saveFree({ ranOut: false });
+      yield* parallel.connect(Redacted.make("pk-test"));
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, message(10, { text: "Disconnect web search." }));
+
+      const [linked] = yield* sql<{ readonly threadId: number }>`
+        select thread_id as threadId from external_threads where external_id = '42'
+      `;
+      const threadId = linked?.threadId ?? 0;
+      const { id, ask } = yield* soon(
+        firstOpenAsk(threadId).pipe(
+          Effect.filterOrFail(Option.isSome),
+          Effect.map(({ value }) => value),
+        ),
+      );
+      expect(ask).toEqual({
+        toolCallId: ask.toolCallId,
+        kind: "disconnect",
+        from: { kind: "search", withKey: true },
+      });
+
+      yield* answer(bot.username, pressing(30, 8, `disconnect:${id}`));
+      expect(Option.isSome(yield* parallel.key)).toBe(true);
+
+      expect(yield* answer(bot.username, pressing(31, 7, `disconnect:${id}`))).toEqual(
+        Option.some({ kind: "acknowledge", id: "press-31" }),
+      );
+      expect(yield* parallel.key).toEqual(Option.none());
+      expect(yield* parallel.free).toEqual(Option.none());
+      expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
+    }),
+    [
+      {
+        id: "disconnect",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "search" } }],
+      },
+      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
+    ],
+  ),
+);
+
 it.live("searches with Parallel's free tier when the owner presses its button on Telegram", () =>
   serving(
     Effect.gen(function* () {

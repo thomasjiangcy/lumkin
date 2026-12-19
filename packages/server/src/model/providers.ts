@@ -20,6 +20,19 @@ export const connectedResult = (provider: Provider) =>
 
 export type ModelConnections = ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan;
 
+export const forgetProvider = Effect.fn("providers.forget")(function* (provider: Provider) {
+  switch (provider) {
+    case "claude_plan":
+      return yield* Effect.flatMap(ClaudePlan, ({ forget }) => forget);
+    case "chatgpt_plan":
+      return yield* Effect.flatMap(ChatGpt, ({ forget }) => forget);
+    case "anthropic_api":
+      return yield* Effect.flatMap(AnthropicApi, ({ forget }) => forget);
+    case "openai_api":
+      return yield* Effect.flatMap(OpenAiApi, ({ forget }) => forget);
+  }
+});
+
 export const connectedProviders = Effect.gen(function* () {
   const openAi = yield* Effect.flatMap(OpenAiApi, ({ connection }) => connection);
   const anthropic = yield* Effect.flatMap(AnthropicApi, ({ connection }) => connection);
@@ -27,9 +40,9 @@ export const connectedProviders = Effect.gen(function* () {
   const chatGpt = yield* Effect.flatMap(ChatGpt, ({ signedIn }) => signedIn);
 
   return [
-    ...(Option.isSome(openAi) ? (["openai_api"] as const) : []),
-    ...(Option.isSome(anthropic) ? (["anthropic_api"] as const) : []),
     ...(Option.isSome(claude) ? (["claude_plan"] as const) : []),
     ...(chatGpt ? (["chatgpt_plan"] as const) : []),
+    ...(Option.isSome(anthropic) ? (["anthropic_api"] as const) : []),
+    ...(Option.isSome(openAi) ? (["openai_api"] as const) : []),
   ];
 });

@@ -111,15 +111,20 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
     }),
     execute: (id) => sql`
       select sent.id, sent.external_id as externalId, sent.payload,
-        json_extract(finished.data, '$.accepted') as accepted,
-        json_extract(finished.data, '$.stopped') as stopped
+        coalesce(json_extract(finished.data, '$.accepted'),
+          case asks.answer when 'connected' then 1 when 'declined' then 0 end) as accepted,
+        coalesce(json_extract(finished.data, '$.stopped'),
+          case asks.answer when 'stopped' then 1 end) as stopped
       from external_messages sent
       join events started on started.id = sent.event_id and started.type = 'tool-started'
-      join events finished on finished.thread_id = started.thread_id
+      left join asks on asks.thread_id = started.thread_id
+        and asks.tool_call_id = json_extract(started.data, '$.toolCallId')
+      left join events finished on finished.thread_id = started.thread_id
         and finished.type = 'tool-finished'
         and json_extract(finished.data, '$.toolCallId') = json_extract(started.data, '$.toolCallId')
       where sent.external_thread_id = ${id} and sent.direction = 'out'
         and sent.payload is not null and sent.edited_at is null
+        and (finished.id is not null or asks.answer is not null)
       order by sent.id
     `,
   });

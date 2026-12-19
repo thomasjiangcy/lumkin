@@ -13,12 +13,7 @@ import {
   Schema,
   Semaphore,
 } from "effect";
-import {
-  HttpClient,
-  type HttpClientError,
-  HttpClientRequest,
-  HttpIncomingMessage,
-} from "effect/http";
+import { HttpClient, HttpClientError, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as LocalSecrets from "#secrets/local.ts";
@@ -27,6 +22,7 @@ import { type SecretError, SecretStore } from "#secrets/store.ts";
 export type GoogleUrls = {
   readonly authorize: string;
   readonly token: string;
+  readonly revoke: string;
   readonly userinfo: string;
   readonly gmail: string;
   readonly calendar: string;
@@ -35,6 +31,7 @@ export type GoogleUrls = {
 export const googleUrls: GoogleUrls = {
   authorize: "https://accounts.google.com/o/oauth2/v2/auth",
   token: "https://oauth2.googleapis.com/token",
+  revoke: "https://oauth2.googleapis.com/revoke",
   userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
   gmail: "https://gmailmcp.googleapis.com/mcp/v1self",
   calendar: "https://calendarmcp.googleapis.com/mcp/v1self",
@@ -53,6 +50,7 @@ const scope = [
 ].join(" ");
 
 const signInLasts = Duration.minutes(10);
+const revokeLasts = Duration.seconds(10);
 const mostKept = 10;
 const refreshAhead = Duration.minutes(1);
 
@@ -80,11 +78,19 @@ export class GoogleSignInFailed extends Data.TaggedError("GoogleSignInFailed")<{
   readonly reason: string;
 }> {}
 
+export class GoogleUnreachable extends Data.TaggedError("GoogleUnreachable") {}
+
 interface Pending {
   readonly verifier: string;
   readonly returnAddress: string;
   readonly expiresAt: number;
 }
+
+const turnedDown = (error: { readonly _tag: string }) =>
+  HttpClientError.isHttpClientError(error) &&
+  error.reason._tag === "StatusCodeError" &&
+  error.reason.response.status >= 400 &&
+  error.reason.response.status < 500;
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
@@ -237,14 +243,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
         refresh_token: kept.value.refresh,
       }).pipe(
         Effect.asSome,
-        Effect.catchIf(
-          (error) =>
-            error._tag === "HttpClientError" &&
-            error.reason._tag === "StatusCodeError" &&
-            error.reason.response.status >= 400 &&
-            error.reason.response.status < 500,
-          () => Effect.succeedNone,
-        ),
+        Effect.catchIf(turnedDown, () => Effect.succeedNone),
         Effect.catchTag("SchemaError", Effect.die),
       );
 
@@ -265,6 +264,31 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
     (effect) => refreshing.withPermit(effect),
   );
 
+  const disconnect = Effect.fn("google.disconnect")(
+    function* (account: string) {
+      const kept = yield* readTokens(account);
+
+      if (Option.isSome(kept)) {
+        yield* client
+          .execute(
+            HttpClientRequest.post(urls.revoke).pipe(
+              HttpClientRequest.bodyUrlParams({ token: kept.value.refresh }),
+            ),
+          )
+          .pipe(
+            Effect.catchIf(turnedDown, () => Effect.void),
+            Effect.timeout(revokeLasts),
+            Effect.tapError((error) =>
+              Effect.logWarning(`Couldn't end Lumkin's access at Google: ${error._tag}`),
+            ),
+            Effect.mapError(() => new GoogleUnreachable()),
+          );
+      }
+      yield* secrets.remove(`${accountPrefix}${account}`);
+    },
+    (effect) => refreshing.withPermit(effect),
+  );
+
   return Google.of({
     urls,
     saveClient: ({ clientId, secret }) =>
@@ -281,6 +305,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
     signIn,
     finish,
     token,
+    disconnect,
   });
 });
 
@@ -309,6 +334,7 @@ export class Google extends Context.Service<
       Option.Option<Redacted.Redacted<string>>,
       HttpClientError.HttpClientError | SecretError
     >;
+    readonly disconnect: (account: string) => Effect.Effect<void, GoogleUnreachable | SecretError>;
   }
 >()("lumkin/connections/Google") {
   static readonly layerAt = (urls: GoogleUrls) => Layer.effect(Google, make(urls));
