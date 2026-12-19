@@ -97,6 +97,19 @@ const token = Effect.flatMap(ChatGpt, (chatGpt) => chatGpt.token).pipe(
   Effect.map(Option.map(Redacted.value)),
 );
 
+const lapse = (issuerUrl: string) =>
+  Effect.promise(() =>
+    fetch(`${issuerUrl}/api/accounts/oauth/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: "oaiapp-1",
+        refresh_token: "refresh-1",
+        resource: "https://api.openai.com/v1",
+      }),
+    }),
+  ).pipe(Effect.andThen(TestClock.adjust("1 hour")));
+
 it.live("signs in with the address pasted back, and keeps who it is for next time", () =>
   withIssuer((issuer) =>
     Effect.gen(function* () {
@@ -192,22 +205,11 @@ it.live("refreshes a token about to expire, once for any number of requests", ()
   ),
 );
 
-it.live("forgets a sign-in OpenAI no longer accepts", () =>
+it.live("stops using a sign-in OpenAI no longer accepts", () =>
   withIssuer((issuer) =>
     Effect.gen(function* () {
       yield* finish(issuer.signIn(yield* startSignIn));
-      yield* Effect.promise(() =>
-        fetch(`${issuer.url}/api/accounts/oauth/token`, {
-          method: "POST",
-          body: new URLSearchParams({
-            grant_type: "refresh_token",
-            client_id: "oaiapp-1",
-            refresh_token: "refresh-1",
-            resource: "https://api.openai.com/v1",
-          }),
-        }),
-      );
-      yield* TestClock.adjust("1 hour");
+      yield* lapse(issuer.url);
 
       expect(yield* token).toEqual(Option.none());
       expect(yield* token).toEqual(Option.none());
@@ -367,6 +369,45 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
         "You think with gpt-6.2-sol, through the owner's OpenAI API.",
       );
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
+    }),
+  ),
+);
+
+it.live("stays on a plan whose sign-in lapsed until the owner switches to another model", () =>
+  withIssuer((issuer, planUrl) =>
+    Effect.gen(function* () {
+      const openAi = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+      const post = (path: string, body: object) =>
+        HttpClientRequest.post(path).pipe(
+          HttpClientRequest.bodyJsonUnsafe(body),
+          HttpClient.execute,
+          Effect.map((response) => response.status),
+        );
+      const api = { kind: "model", provider: "openai_api", refused: false };
+      const plan = { kind: "model", provider: "chatgpt_plan" };
+
+      yield* post("/connections/openai", { url: `${openAi.url}/v1`, key: "sk-test" });
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* lapse(issuer.url);
+      yield* setRules(planUrl, [{ id: "signed-out", error: { status: 401, message: "Who?" } }]);
+
+      yield* send;
+      yield* finishedTurns(1);
+      expect(yield* connections).toEqual([api, { ...plan, refused: true }]);
+
+      yield* send;
+      yield* finishedTurns(2);
+      expect(yield* calls(openAi.url)).toEqual([]);
+
+      expect(yield* post("/connections/model", { provider: "anthropic_api" })).toBe(422);
+      expect(yield* post("/connections/model", { provider: "openai_api" })).toBe(204);
+      expect(yield* connections).toEqual([api, { ...plan, refused: false }]);
+
+      yield* send;
+      yield* finishedTurns(3);
+      expect(yield* calls(openAi.url)).toHaveLength(1);
     }),
   ),
 );

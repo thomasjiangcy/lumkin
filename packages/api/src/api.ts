@@ -249,6 +249,12 @@ export const Connection = Schema.Union([
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Schema.Array(Connection) }))
+  .add(
+    HttpApiEndpoint.post("useModel", "/connections/model", {
+      payload: Schema.Struct({ provider: ModelProvider }),
+      error: HttpApiError.UnprocessableEntityNoContent,
+    }),
+  )
   .middleware(SignedIn);
 
 export const Settings = Schema.Struct({

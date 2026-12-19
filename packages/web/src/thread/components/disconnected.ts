@@ -1,19 +1,20 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
-import type { ModelProvider } from "@lumkin/api/providers.ts";
-import { Logo } from "#components/logos.ts";
-import { connectionNames } from "#domain/providers.ts";
+import { AskFlag } from "./ask.ts";
 import { TelegramAsk, TelegramMark } from "./telegram-ask.ts";
 
-const Disconnected = <M>(
+export const Disconnected = <M>(
   h: Html.H<M>,
   card: {
     readonly key: string;
     readonly mark: View.Content<M, never>;
     readonly name: string;
     readonly meaning: string;
-    readonly pressed: M;
+    readonly reconnect: M;
+    readonly flag?: string | null;
+    readonly disabled?: boolean;
+    readonly others?: ReadonlyArray<View.Content<M, never>>;
   },
 ) =>
   h.div
@@ -38,35 +39,19 @@ const Disconnected = <M>(
                 .attr("id", `${card.key}-title`)
                 .children(`${card.name} is disconnected`),
               h.p.class("ask-facts").children(card.meaning),
+              AskFlag(h, card.flag ?? null),
             ),
         ),
-      h.div
-        .class("ask-actions")
-        .children(
-          h.button
-            .class("button", "primary")
-            .attr("type", "button")
-            .on("click", card.pressed)
-            .children("Reconnect"),
-        ),
+      h.div.class("ask-actions").children(
+        ...(card.others ?? []),
+        h.button
+          .class("button", "primary")
+          .attr("type", "button")
+          .disabled(card.disabled ?? false)
+          .on("click", card.reconnect)
+          .children("Reconnect"),
+      ),
     );
-
-export const ModelDisconnected = <M>(
-  h: Html.H<M>,
-  options: { readonly provider: typeof ModelProvider.Type; readonly reconnect: M },
-) =>
-  Disconnected(h, {
-    key: "model-disconnected",
-    mark: Logo(
-      h,
-      options.provider === "claude_plan" || options.provider === "anthropic_api"
-        ? "anthropic"
-        : "openai",
-    ),
-    name: connectionNames[options.provider],
-    meaning: "Lumkin can't reply anywhere until you reconnect.",
-    pressed: options.reconnect,
-  });
 
 export const TelegramDisconnected = <M>(
   h: Html.H<M>,
@@ -94,5 +79,5 @@ export const TelegramDisconnected = <M>(
         name: `@${options.username}`,
         meaning:
           "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
-        pressed: options.reconnect,
+        reconnect: options.reconnect,
       });

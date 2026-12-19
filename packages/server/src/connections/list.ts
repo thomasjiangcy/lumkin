@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { Connection } from "@lumkin/api";
-import { currentProvider, signInRefused } from "#model/models.ts";
+import { currentProvider, refusedProvider } from "#model/models.ts";
 import { connectedProviders } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
 import { Google } from "./google.ts";
@@ -10,12 +10,12 @@ import { Telegram } from "./telegram.ts";
 const models = Effect.gen(function* () {
   const connected = yield* connectedProviders;
   const current = yield* currentProvider;
-  const refused = yield* signInRefused();
+  const refused = yield* refusedProvider();
 
   return connected.map((provider) => ({
     kind: "model" as const,
     provider,
-    refused: refused && provider === current,
+    refused: provider === refused && provider === current,
   }));
 });
 
