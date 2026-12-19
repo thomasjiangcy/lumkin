@@ -3,7 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { GoogleStatus, LumkinApi } from "@lumkin/api";
+import { LumkinApi } from "@lumkin/api";
+import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Check, External } from "#components/icons.ts";
 import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -37,7 +38,7 @@ export class ReadGoogleStatus extends Command.Service<ReadGoogleStatus>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.googleStatus().pipe(
+        lumkin.google.status().pipe(
           Effect.match({
             onSuccess: (status) => GoogleAskMessage.SucceededReadGoogleStatus(status),
             onFailure: () => GoogleAskMessage.FailedReadGoogleStatus(),
@@ -56,8 +57,8 @@ export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ clientId, secret }) =>
-        lumkin.connections
-          .saveGoogleClient({
+        lumkin.google
+          .saveClient({
             payload: { clientId: clientId.trim(), secret: Redacted.make(secret.trim()) },
           })
           .pipe(

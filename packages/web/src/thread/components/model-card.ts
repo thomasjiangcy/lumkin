@@ -3,7 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { ClaudeStatus, LumkinApi } from "@lumkin/api";
+import { LumkinApi } from "@lumkin/api";
+import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
 import { Arrow, External } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
@@ -105,7 +106,7 @@ export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSig
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.signInToChatGpt().pipe(
+        lumkin.chatGpt.signIn().pipe(
           Effect.match({
             onSuccess: ({ url }) => ModelCardMessage.GotSignInLink({ url }),
             onFailure: () => ModelCardMessage.FailedSignInLink(),
@@ -124,7 +125,7 @@ export class FinishSignIn extends Command.Service<FinishSignIn>()("thread/Finish
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ address }) =>
-        lumkin.connections.finishChatGpt({ payload: { address: Redacted.make(address) } }).pipe(
+        lumkin.chatGpt.finish({ payload: { address: Redacted.make(address) } }).pipe(
           Effect.match({
             onSuccess: () => ModelCardMessage.SignedIn(),
             onFailure: () => ModelCardMessage.FailedSignIn(),
@@ -147,8 +148,8 @@ export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey
 
         return (
           provider === "openai"
-            ? lumkin.connections.connectOpenAi({ payload })
-            : lumkin.connections.connectAnthropic({ payload })
+            ? lumkin.openAiApi.connect({ payload })
+            : lumkin.anthropicApi.connect({ payload })
         ).pipe(
           Effect.match({
             onSuccess: () => ModelCardMessage.ConnectedKey(),
@@ -185,7 +186,7 @@ export class CheckClaude extends Command.Service<CheckClaude>()("thread/CheckCla
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.claudeStatus().pipe(
+        lumkin.claudePlan.status().pipe(
           Effect.match({
             onSuccess: heardOf,
             onFailure: () => ModelCardMessage.FailedCheckClaude(),
@@ -204,7 +205,7 @@ export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.retryClaudeDownload().pipe(
+        lumkin.claudePlan.retryDownload().pipe(
           Effect.match({
             onSuccess: heardOf,
             onFailure: () => ModelCardMessage.FailedClaudeDownload(),
@@ -226,7 +227,7 @@ export class UseClaude extends Command.Service<UseClaude>()("thread/UseClaude", 
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.connections.connectClaude({ payload: {} }).pipe(
+        lumkin.claudePlan.connect({ payload: {} }).pipe(
           Effect.match({
             onSuccess: () => ModelCardMessage.UsedClaude(),
             onFailure: () => ModelCardMessage.FailedUseClaude(),
