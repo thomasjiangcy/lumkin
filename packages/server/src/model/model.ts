@@ -33,6 +33,10 @@ export class Model extends Context.Service<
   }
 >()("lumkin/Model") {}
 
+export class CurrentThread extends Context.Service<CurrentThread, number>()(
+  "lumkin/CurrentThread",
+) {}
+
 const contextWindows: Readonly<Record<string, number>> = {
   "anthropic/claude-opus-5-5": 1_000_000,
   "openai/gpt-5.4-nano": 272_000,

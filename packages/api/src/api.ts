@@ -161,12 +161,6 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       error: HttpApiError.NotFoundNoContent,
     }),
   )
-  .add(
-    HttpApiEndpoint.post("switchModel", "/threads/:id/asks/:toolCallId/switch", {
-      params: { ...thread, toolCallId: Schema.String },
-      error: HttpApiError.NotFoundNoContent,
-    }),
-  )
   .middleware(SignedIn);
 
 export class TooLarge extends Schema.TaggedError<TooLarge>()(
@@ -249,10 +243,19 @@ export const Connection = Schema.Union([
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
   .add(HttpApiEndpoint.get("list", "/connections", { success: Schema.Array(Connection) }))
+  .middleware(SignedIn);
+
+const ModelGroup = HttpApiGroup.make("model")
   .add(
-    HttpApiEndpoint.post("useModel", "/connections/model", {
+    HttpApiEndpoint.post("use", "/connections/model", {
       payload: Schema.Struct({ provider: ModelProvider }),
       error: HttpApiError.UnprocessableEntityNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("acceptSwitch", "/threads/:id/asks/:toolCallId/switch", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: HttpApiError.NotFoundNoContent,
     }),
   )
   .middleware(SignedIn);
@@ -276,6 +279,7 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(UpdatesGroup)
   .add(FilesGroup)
   .add(ConnectionsGroup)
+  .add(ModelGroup)
   .add(ClaudePlanGroup)
   .add(ChatGptGroup)
   .add(AnthropicApiGroup)

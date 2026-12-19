@@ -20,7 +20,7 @@ import {
   unsentReplies,
 } from "#external/threads.ts";
 import type { Why } from "./failures.ts";
-import { Parallel } from "#connections/parallel.ts";
+import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
@@ -201,11 +201,9 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   if (Option.isNone(ask) || (yield* sentFor(ask.value.eventId))) {
     return;
   }
-  const free =
-    ask.value.ask.kind === "search"
-      ? yield* Effect.flatMap(Parallel, ({ free }) => Effect.orDie(free))
-      : Option.none();
-  const asked = { ...ask.value, ranOut: Option.exists(free, ({ ranOut }) => ranOut) };
+  const ranOut =
+    ask.value.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
+  const asked = { ...ask.value, ranOut };
   const sent = yield* sendLinked(
     telegram,
     bot,

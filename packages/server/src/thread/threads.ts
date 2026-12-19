@@ -145,6 +145,9 @@ export const handOff = Effect.fn("threads.handOff")(function* (
   return id;
 });
 
+export const threadNumber = (id: number | "main") =>
+  id === "main" ? mainThread() : Effect.succeed(id);
+
 export const mainThread = Effect.fn("threads.main")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({

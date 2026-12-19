@@ -29,7 +29,7 @@ export class UseModel extends Command.Service<UseModel>()("thread/UseModel", {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return ({ provider }) =>
-        lumkin.connections.useModel({ payload: { provider } }).pipe(
+        lumkin.model.use({ payload: { provider } }).pipe(
           Effect.match({
             onSuccess: () => ModelDisconnectedMessage.SucceededUse(),
             onFailure: () => ModelDisconnectedMessage.FailedUse(),
