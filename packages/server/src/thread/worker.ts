@@ -1,7 +1,7 @@
 import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { stoppedResult, turnFinished } from "@lumkin/api/events.ts";
+import { turnFinished } from "@lumkin/api/events.ts";
 import { text } from "#tools/tool.ts";
 import {
   type Claim,
@@ -18,6 +18,8 @@ import { copyAttachments } from "./attachments.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { Stops } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
+
+export const stoppedResult = "Stopped before it finished.";
 
 export type Step<E, R> = (
   claim: Claim,
@@ -62,7 +64,7 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
       for (const toolCallId of unfinishedCalls(events)) {
         yield* appendInTransaction(claim, {
           type: "tool-finished",
-          data: { toolCallId, content: text(stoppedResult), isError: true },
+          data: { toolCallId, content: text(stoppedResult), isError: true, stopped: true },
         });
       }
 
@@ -104,7 +106,7 @@ const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Clai
               content: text(ask.result),
               isError: false,
               accepted: true,
-              ...(ask.account === null ? {} : { account: ask.account }),
+              ...(ask.connected === null ? {} : { connected: ask.connected }),
             },
           });
         }

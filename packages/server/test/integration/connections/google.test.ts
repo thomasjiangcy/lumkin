@@ -329,7 +329,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         content: [{ type: "text", text: connectedResult("ana@example.com") }],
         isError: false,
         accepted: true,
-        account: "ana@example.com",
+        connected: { kind: "google", account: "ana@example.com" },
       });
       expect(yield* status).toEqual({ clientSaved: true, accounts: ["ana@example.com"] });
       const connections = yield* Effect.flatMap(

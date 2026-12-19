@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
 
-import type { ModelProvider } from "@lumkin/api";
+import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { AnthropicApi, providerName as anthropicApiName } from "#connections/anthropic-api.ts";
 import { ChatGpt, providerName as chatGptName } from "#connections/chatgpt.ts";
 import { ClaudePlan, providerName as claudePlanName } from "#connections/claude-plan.ts";

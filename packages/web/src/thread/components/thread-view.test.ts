@@ -1230,8 +1230,7 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
       message: "",
       retryable: false,
       reason: "QuotaExhaustedError",
-      said: "You've reached your Claude plan's usage limit.",
-      next: "Send a message once it resets to carry on.",
+      provider: "claude_plan" as const,
     };
 
     scene
@@ -1248,15 +1247,14 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   }),
 );
 
-it.live("words a failure the way its provider recorded it", () =>
+it.live("words a failure by how the owner pays for the model", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
     const limit = {
       message: "",
       retryable: false,
       reason: "QuotaExhaustedError",
-      said: "You've reached your ChatGPT plan's usage limit.",
-      next: "Send a message once it resets to carry on.",
+      provider: "chatgpt_plan" as const,
     };
 
     scene
@@ -1282,9 +1280,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
       message: "Claude Code here isn't signed in to the Claude plan any more.",
       retryable: false,
       reason: "AuthenticationError",
-      said: "Claude Code isn't signed in to your Claude plan any more.",
-      next: null,
-      reconnect: { connection: "claude_plan", label: "Sign in again" },
+      provider: "claude_plan" as const,
     };
 
     scene
@@ -1312,9 +1308,7 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
       message: "InvalidKey",
       retryable: false,
       reason: "AuthenticationError",
-      said: "OpenAI didn't accept Lumkin's connection.",
-      next: null,
-      reconnect: { connection: "openai_api", label: "Connect it again" },
+      provider: "openai_api" as const,
     };
 
     scene
@@ -1347,9 +1341,7 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
             message,
             retryable: false,
             reason: "InvalidRequestError",
-            said: "OpenAI couldn't answer this.",
-            next: "Send a message to try again.",
-            detail: true,
+            provider: "openai_api",
           },
           "openai-responses",
           "openai",

@@ -1,0 +1,14 @@
+import { Schema } from "effect";
+
+export const ModelProvider = Schema.Literals([
+  "claude_plan",
+  "chatgpt_plan",
+  "anthropic_api",
+  "openai_api",
+]);
+
+export const Connected = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider }),
+  Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
+]);

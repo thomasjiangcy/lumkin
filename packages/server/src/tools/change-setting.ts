@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
-import { ModelProvider } from "@lumkin/api";
+import { ModelProvider } from "@lumkin/api/providers.ts";
 import { currentProvider, Models } from "#model/models.ts";
 import { connectedProviders } from "#model/providers.ts";
 import {

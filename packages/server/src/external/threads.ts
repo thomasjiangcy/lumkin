@@ -106,13 +106,13 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
       id: Schema.Int,
       externalId: Schema.String,
       payload: Schema.String,
-      result: Schema.NullOr(Schema.String),
       accepted: Schema.NullOr(Schema.BooleanFromBit),
+      stopped: Schema.NullOr(Schema.BooleanFromBit),
     }),
     execute: (id) => sql`
       select sent.id, sent.external_id as externalId, sent.payload,
-        json_extract(finished.data, '$.content[0].text') as result,
-        json_extract(finished.data, '$.accepted') as accepted
+        json_extract(finished.data, '$.accepted') as accepted,
+        json_extract(finished.data, '$.stopped') as stopped
       from external_messages sent
       join events started on started.id = sent.event_id and started.type = 'tool-started'
       join events finished on finished.thread_id = started.thread_id

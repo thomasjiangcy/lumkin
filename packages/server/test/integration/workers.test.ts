@@ -334,6 +334,7 @@ it.live("stops a turn while a command runs, and the command with it", () =>
         toolCallId: expect.any(String),
         content: [{ type: "text", text: "Stopped before it finished." }],
         isError: true,
+        stopped: true,
       });
       expect(events[4]?.data).toEqual({ reason: "stopped" });
       yield* Effect.filterOrFail(running(child), (alive) => !alive).pipe(eventually);

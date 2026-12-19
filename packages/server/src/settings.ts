@@ -1,7 +1,8 @@
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { ModelProvider, ReasoningEffort, Settings } from "@lumkin/api";
+import { ReasoningEffort, Settings } from "@lumkin/api";
+import { ModelProvider } from "@lumkin/api/providers.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
 import { Updates } from "#updates.ts";

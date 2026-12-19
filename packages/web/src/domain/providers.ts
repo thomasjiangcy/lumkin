@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { ModelProvider } from "@lumkin/api";
+import type { ModelProvider } from "@lumkin/api/providers.ts";
 
 export const Provider = Schema.Literals(["openai", "anthropic"]);
 export type Provider = typeof Provider.Type;

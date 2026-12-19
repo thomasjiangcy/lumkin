@@ -23,6 +23,7 @@ import {
   RequestOptions,
   SignedIn,
 } from "./login.ts";
+import { ModelProvider } from "./providers.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -83,13 +84,6 @@ export const ThreadOn = Schema.Struct({
   unread: Schema.Boolean,
   asking: Schema.Boolean,
 });
-
-export const ModelProvider = Schema.Literals([
-  "claude_plan",
-  "chatgpt_plan",
-  "anthropic_api",
-  "openai_api",
-]);
 
 export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 

@@ -57,7 +57,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
 export const modelConnected = Effect.fn("answers.modelConnected")(function* (provider: Provider) {
   yield* changeSetting("model.provider", provider);
   const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
-    connectedAsks(kind, providerNames[provider], connectedResult(provider)),
+    connectedAsks(kind, { kind: "model", provider }, connectedResult(provider)),
   );
 
   yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });

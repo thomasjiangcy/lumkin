@@ -1,8 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { stoppedResult } from "@lumkin/api/events.ts";
-
-import * as Failures from "#model/failures.ts";
+import type { Provider } from "#model/providers.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
@@ -124,18 +122,20 @@ it("says how a card was answered, from the recorded answer", () => {
   const sent = JSON.stringify(google);
   const asked = "I need Google for this. You set it up on Lumkin's page.";
 
-  expect(closedText(sent, "The owner said no.", false)).toBe(`${asked}\n\nNot now.`);
-  expect(closedText(sent, stoppedResult, null)).toBe(`${asked}\n\nStopped.`);
-  expect(closedText(sent, "The owner connected you@gmail.com.", true)).toBe(
+  expect(closedText({ payload: sent, accepted: false, stopped: null })).toBe(
+    `${asked}\n\nNot now.`,
+  );
+  expect(closedText({ payload: sent, accepted: null, stopped: true })).toBe(`${asked}\n\nStopped.`);
+  expect(closedText({ payload: sent, accepted: true, stopped: null })).toBe(
     `${asked}\n\nConnected.`,
   );
-  expect(closedText(JSON.stringify(search), "Singapore: 25–32°C.", null)).toMatch(
+  expect(closedText({ payload: JSON.stringify(search), accepted: null, stopped: null })).toMatch(
     /\n\nSearching with Parallel\.$/,
   );
-  expect(closedText(JSON.stringify(switching), "The owner said no.", false)).toMatch(
-    /\n\nNot now\.$/,
-  );
-  expect(closedText(JSON.stringify(switching), "The owner switched you.", true)).toMatch(
+  expect(
+    closedText({ payload: JSON.stringify(switching), accepted: false, stopped: null }),
+  ).toMatch(/\n\nNot now\.$/);
+  expect(closedText({ payload: JSON.stringify(switching), accepted: true, stopped: null })).toMatch(
     /\n\nSwitched\.$/,
   );
 });
@@ -151,17 +151,13 @@ it("reads which button was pressed for which ask", () => {
 const failed = (
   reason: string,
   resetAt: number | null = null,
-  explained: { name: string; connection: string; failures: Failures.Explanations } = {
-    name: "OpenAI",
-    connection: "openai_api",
-    failures: {},
-  },
+  provider: Provider = "openai_api",
 ) => ({
   message: "Incorrect API key provided.",
   retryable: false,
   reason,
+  provider,
   ...(resetAt === null ? {} : { resetAt }),
-  ...Failures.explain(explained, reason),
 });
 const now = 1_800_000_000_000;
 
@@ -195,12 +191,7 @@ it("links Lumkin's page when the model needs connecting again", () => {
 });
 
 it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
-  const chatGpt = (reason: string) =>
-    failed(reason, null, {
-      name: "ChatGPT",
-      connection: "chatgpt_plan",
-      failures: Failures.plan("ChatGPT"),
-    });
+  const chatGpt = (reason: string) => failed(reason, null, "chatgpt_plan");
 
   expect(failureNotice(chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't reply. You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",

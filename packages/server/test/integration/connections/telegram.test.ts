@@ -252,7 +252,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         content: [{ type: "text", text: connectedResult("lumkin_home_bot") }],
         isError: false,
         accepted: true,
-        account: "@lumkin_home_bot",
+        connected: { kind: "telegram", account: "lumkin_home_bot" },
       });
     }),
   ),
@@ -735,12 +735,12 @@ it.live(
         );
         expect(answered).toMatchObject({
           externalId: "30",
-          result: declinedResult,
           accepted: false,
+          stopped: null,
         });
-        expect(
-          closedText(answered?.payload ?? "", answered?.result ?? null, answered?.accepted ?? null),
-        ).toBe(`${card.text}\n\nNot now.`);
+        expect(answered === undefined ? null : closedText(answered)).toBe(
+          `${card.text}\n\nNot now.`,
+        );
         expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-22" }),
         );
@@ -826,11 +826,7 @@ it.live(
           expect(notice).toMatchObject({
             kind: "failed",
             chatId: 42,
-            why: {
-              reason: "AuthenticationError",
-              said: "OpenAI didn't accept Lumkin's connection.",
-              reconnect: { connection: "openai_api", label: "Connect it again" },
-            },
+            why: { reason: "AuthenticationError", provider: "openai_api" },
           });
           expect(yield* model).toBe("openai_api");
 

@@ -1,8 +1,9 @@
 import { Case } from "@effect/ui/testing";
 import { Duration, Layer, Schedule, Stream, type Schema } from "effect";
 
-import type { Ask, Connection, ModelProvider } from "@lumkin/api";
-import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import type { Ask, Connection } from "@lumkin/api";
+import type { Connected, ModelProvider } from "@lumkin/api/providers.ts";
+import { type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { ThreadView } from "./thread-view.ts";
@@ -188,12 +189,20 @@ const failed = [
 
 type Error = NonNullable<Extract<Unnumbered, { type: "model-responded" }>["data"]["error"]>;
 
-const failedWith = (error: Error, api = "claude-code", provider = "anthropic") => [
+const failedWith = (error: Error, provider: typeof ModelProvider.Type = "claude_plan") => [
   ...history,
   input(99, "Read me the trip notes", asked),
   {
     type: "model-responded",
-    data: { api, provider, model: "m", content: [], usage, stopReason: "error", error },
+    data: {
+      api: "api",
+      provider: "provider",
+      model: "m",
+      content: [],
+      usage,
+      stopReason: "error",
+      error: { ...error, provider },
+    },
     createdAt: asked + 9000,
   } satisfies Unnumbered,
   finished("failed", asked + 9000),
@@ -216,7 +225,7 @@ const stopped = [
   started("call-stopped", running, asked + 1600),
   {
     type: "tool-finished",
-    data: { toolCallId: "call-stopped", content: text(stoppedResult), isError: true },
+    data: { toolCallId: "call-stopped", content: text("Stopped."), isError: true, stopped: true },
     createdAt: asked + 9000,
   },
   finished("stopped", asked + 9000),
@@ -337,7 +346,7 @@ const stoppedWhileAsking = [
   ...askingToSearch,
   {
     type: "tool-finished",
-    data: { toolCallId: "call-search", content: text(stoppedResult), isError: true },
+    data: { toolCallId: "call-search", content: text("Stopped."), isError: true, stopped: true },
     createdAt: asked + 20_000,
   } satisfies Unnumbered,
   finished("stopped", asked + 20_000),
@@ -355,14 +364,14 @@ const declined = (id: string, at: number): Unnumbered => ({
   createdAt: at,
 });
 
-const connectedTo = (id: string, account: string, at: number): Unnumbered => ({
+const connectedTo = (id: string, connected: typeof Connected.Type, at: number): Unnumbered => ({
   type: "tool-finished",
   data: {
     toolCallId: id,
-    content: text(`The owner connected ${account}.`),
+    content: text("The owner connected it."),
     isError: false,
     accepted: true,
-    account,
+    connected,
   },
   createdAt: at,
 });
@@ -387,7 +396,7 @@ const gmailAsks = [{ toolCallId: "call-connect", kind: "google" as const }];
 
 const lookedInGmail = [
   ...askingForGmail,
-  connectedTo("call-connect", "you@gmail.com", asked + 90_000),
+  connectedTo("call-connect", { kind: "google", account: "you@gmail.com" }, asked + 90_000),
   responded([call("call-accountant", accountant)], asked + 92_000),
   started("call-accountant", accountant, asked + 92_100),
   toolDone("call-accountant", accountant[2], asked + 93_000),
@@ -420,7 +429,7 @@ const addAsks = [{ toolCallId: "call-add", kind: "google" as const }];
 
 const addedAccount = [
   ...addingAccount,
-  connectedTo("call-add", "you@work.com", asked + 150_000),
+  connectedTo("call-add", { kind: "google", account: "you@work.com" }, asked + 150_000),
   responded(text("Done. I can look in both now: you@gmail.com and you@work.com."), asked + 152_000),
   finished("done", asked + 152_100),
 ];
@@ -437,7 +446,7 @@ const telegramAsks = [{ toolCallId: "call-telegram", kind: "telegram" as const }
 
 const connectedTelegram = [
   ...askingForTelegram,
-  connectedTo("call-telegram", "@lumkin_home_bot", asked + 60_000),
+  connectedTo("call-telegram", { kind: "telegram", account: "lumkin_home_bot" }, asked + 60_000),
   responded(
     text(
       "Your bot [@lumkin_home_bot](https://t.me/lumkin_home_bot) is connected. Messages to it don't reach me yet.",
@@ -871,8 +880,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: false,
           reason: "AuthenticationError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -886,8 +894,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: false,
           reason: "AuthenticationError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -896,8 +903,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       failedWith(
         { message: "Quota exhausted.", retryable: false, reason: "QuotaExhaustedError" },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -911,7 +917,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           reason: "RateLimitError",
           resetAt: props.now + 20 * minute,
         },
-        "anthropic-messages",
+        "anthropic_api",
       ),
     ),
   },
@@ -924,8 +930,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: true,
           reason: "InternalProviderError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -938,8 +943,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: true,
           reason: "NetworkError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -962,8 +966,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: false,
           reason: "ContentPolicyError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },
@@ -977,8 +980,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           retryable: false,
           reason: "InvalidRequestError",
         },
-        "openai-responses",
-        "openai",
+        "openai_api",
       ),
     ),
   },

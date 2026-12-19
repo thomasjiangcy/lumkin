@@ -67,7 +67,11 @@ const finishSignIn = Effect.gen(function* () {
   return yield* google.finish(new URL(request.url, "http://lumkin").searchParams).pipe(
     Effect.flatMap((account) =>
       Effect.gen(function* () {
-        const waited = yield* connectedAsks("google", account, connectedResult(account));
+        const waited = yield* connectedAsks(
+          "google",
+          { kind: "google", account },
+          connectedResult(account),
+        );
 
         yield* send({ type: "connections-changed" });
         if (waited.length > 0) {

@@ -1,7 +1,7 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
-import type { ModelProvider } from "@lumkin/api";
+import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { Logo } from "#components/logos.ts";
 import { connectionNames } from "#domain/providers.ts";
 import { TelegramAsk, TelegramMark } from "./telegram-ask.ts";
