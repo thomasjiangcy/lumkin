@@ -1,6 +1,7 @@
 import { Schema, Tuple } from "effect";
 
 import { Content } from "./content.ts";
+import { Connected, ModelProvider } from "./providers.ts";
 
 export const turnFinished = "turn-finished";
 
@@ -26,10 +27,7 @@ export const ModelFailure = Schema.Struct({
   retryable: Schema.Boolean,
   reason: Schema.optionalKey(Schema.String),
   resetAt: Schema.optionalKey(Schema.Int),
-  said: Schema.optionalKey(Schema.String),
-  next: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  detail: Schema.optionalKey(Schema.Boolean),
-  reconnect: Schema.optionalKey(Schema.Struct({ connection: Schema.String, label: Schema.String })),
+  provider: Schema.optionalKey(ModelProvider),
 });
 
 export const ModelResponded = Schema.Struct({
@@ -73,10 +71,9 @@ export const ToolFinished = Schema.Struct({
   content: Content,
   isError: Schema.Boolean,
   accepted: Schema.optionalKey(Schema.Boolean),
-  account: Schema.optionalKey(Schema.String),
+  stopped: Schema.optionalKey(Schema.Boolean),
+  connected: Schema.optionalKey(Connected),
 });
-
-export const stoppedResult = "Stopped before it finished.";
 
 export const TurnFinished = Schema.Struct({
   reason: Schema.Literals(["done", "failed", "stopped"]),

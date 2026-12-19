@@ -1,7 +1,6 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import * as Failures from "#model/failures.ts";
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
@@ -194,8 +193,7 @@ const handedOff = (events: ReadonlyArray<Event>) => {
 const history = (claim: Claim) => readHistory(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
-  const chosen = yield* Model;
-  const { api, provider, model } = chosen;
+  const { api, provider, model, connection } = yield* Model;
   const tools = yield* ToolRegistry;
   const waiting = callsToRun(yield* history(claim), tools);
 
@@ -225,12 +223,10 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         ? {}
         : {
             error: {
-              message: tooLong
-                ? `${failure.message} The provider asked to wait ${Duration.format(wait)}, which is too long.`
-                : failure.message,
+              message: failure.message,
               retryable: failure.kind === "retry",
               ...(failure.reason === undefined ? {} : { reason: failure.reason }),
-              ...Failures.explain(chosen, failure.reason),
+              provider: connection,
               ...(tooLong
                 ? { resetAt: Math.round(now + Duration.toMillis(wait)) }
                 : failure.resetAt === undefined

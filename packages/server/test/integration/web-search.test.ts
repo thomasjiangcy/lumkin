@@ -11,7 +11,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 import { Connection } from "@lumkin/api";
-import { stoppedResult } from "@lumkin/api/events.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -19,6 +18,7 @@ import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { Server } from "#server.ts";
 import { declinedResult } from "#thread/asks.ts";
+import { stoppedResult } from "#thread/worker.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -485,6 +485,7 @@ it.live("ends the turn when stopped while asking", () =>
         toolCallId,
         content: [{ type: "text", text: stoppedResult }],
         isError: true,
+        stopped: true,
       });
       expect(events.at(-1)?.data).toEqual({ reason: "stopped" });
     }),

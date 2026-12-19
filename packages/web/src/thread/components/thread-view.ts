@@ -24,8 +24,8 @@ import {
   type Item,
   type ThreadOn,
   type ToolWords,
-  type Why,
 } from "#domain/thread.ts";
+import { failureWords, type Why } from "#domain/failures.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
@@ -33,7 +33,6 @@ import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { ModelDisconnected, TelegramDisconnected } from "./disconnected.ts";
-import { failureWords } from "@lumkin/api/failures.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
@@ -808,7 +807,7 @@ const isBubble = (item: Item | undefined) =>
 const Failure = (h: H, why: Why | null, clock: Clock) => {
   const words = failureWords(why, {
     resets: (time) => resetsAt(time, clock),
-    waits: (time) => `until ${timeOf(time, clock)}`,
+    until: (time) => timeOf(time, clock),
   });
   const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
     `${first} `,
@@ -816,14 +815,14 @@ const Failure = (h: H, why: Why | null, clock: Clock) => {
   ];
 
   if (words.reconnect !== null) {
-    const { connection, label } = words.reconnect;
+    const { provider, label } = words.reconnect;
 
     return said(
       words.said,
       h.button
         .class("inline")
         .attr("type", "button")
-        .on("click", ThreadViewMessage.RequestedReconnect({ connection }))
+        .on("click", ThreadViewMessage.RequestedReconnect({ connection: provider }))
         .children(label),
       ", then send a message to carry on.",
     );

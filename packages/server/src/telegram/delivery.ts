@@ -19,7 +19,7 @@ import {
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
-import type { Why } from "@lumkin/api/failures.ts";
+import type { Why } from "./failures.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
@@ -148,12 +148,7 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
       bot,
       chatId,
       telegram
-        .closeCard(
-          bot.token,
-          chatId,
-          Number(card.externalId),
-          closedText(card.payload, card.result, card.accepted),
-        )
+        .closeCard(bot.token, chatId, Number(card.externalId), closedText(card))
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone ? Effect.fail(refused) : Effect.void,

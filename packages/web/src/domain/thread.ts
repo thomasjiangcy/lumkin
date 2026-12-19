@@ -7,7 +7,10 @@ import {
   type Waiting as WaitingMessage,
 } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
-import { stoppedResult, type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import { type PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
+import type { Connected } from "@lumkin/api/providers.ts";
+import type { Why } from "./failures.ts";
+import { connectionNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type Ask = typeof AskSchema.Type;
@@ -74,9 +77,6 @@ export type Item =
 
 export type Step = Extract<Item, { kind: "thought" | "tool" | "said" }>;
 
-export type { Why } from "@lumkin/api/failures.ts";
-import type { Why } from "@lumkin/api/failures.ts";
-
 export interface Thread {
   readonly items: ReadonlyArray<Item>;
   readonly working: boolean;
@@ -86,6 +86,17 @@ const textOf = (content: Content) =>
   content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
+
+const nameOf = (connected: typeof Connected.Type) => {
+  switch (connected.kind) {
+    case "model":
+      return connectionNames[connected.provider];
+    case "google":
+      return connected.account;
+    case "telegram":
+      return `@${connected.account}`;
+  }
+};
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -287,21 +298,21 @@ export const project = (
         break;
       case "tool-finished":
         updateTool(event.data.toolCallId, (tool) => {
-          const output = textOf(event.data.content);
-
-          if (event.data.isError && output === stoppedResult) {
+          if (event.data.stopped === true) {
             return { ...tool, state: "stopped" };
           }
           if (event.data.accepted === false) {
             return { ...tool, state: "skipped" };
           }
-          const account = event.data.account ?? null;
+          const { connected } = event.data;
 
           return {
             ...tool,
-            ...(account === null ? {} : { words: { ...tool.words, did: `Connected ${account}` } }),
+            ...(connected === undefined
+              ? {}
+              : { words: { ...tool.words, did: `Connected ${nameOf(connected)}` } }),
             state: "done",
-            output,
+            output: textOf(event.data.content),
             failed: event.data.isError,
           };
         });

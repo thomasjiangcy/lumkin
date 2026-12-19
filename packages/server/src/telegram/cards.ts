@@ -1,11 +1,10 @@
 import { Schema } from "effect";
 
 import type { Ask, ModelSwitch } from "@lumkin/api";
-import { stoppedResult } from "@lumkin/api/events.ts";
-import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
 import type { Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
+import { failureWords, type Why } from "./failures.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
@@ -101,16 +100,20 @@ const Sent = Schema.fromJsonString(
   }),
 );
 
-export const closedText = (payload: string, result: string | null, accepted: boolean | null) => {
-  const sent = Schema.decodeUnknownSync(Sent)(payload);
+export const closedText = (card: {
+  readonly payload: string;
+  readonly accepted: boolean | null;
+  readonly stopped: boolean | null;
+}) => {
+  const sent = Schema.decodeUnknownSync(Sent)(card.payload);
   const pressedWith = (answer: string) =>
     sent.reply_markup.inline_keyboard
       .flat()
       .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
   const said =
-    result === stoppedResult
+    card.stopped === true
       ? "Stopped."
-      : accepted === false
+      : card.accepted === false
         ? "Not now."
         : pressedWith("switch")
           ? "Switched."
@@ -137,18 +140,6 @@ export const pressed = (data: string | undefined) => {
       };
 };
 
-const about = (now: number, time: number) => {
-  const minutes = Math.max(1, Math.round((time - now) / 60_000));
-  const hours = Math.round(minutes / 60);
-  const days = Math.round(hours / 24);
-
-  return minutes < 90
-    ? `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
-    : hours < 36
-      ? `about ${hours} hours`
-      : `about ${days} days`;
-};
-
 export const failureNotice = (
   why: Why | null,
   chatId: number,
@@ -156,10 +147,7 @@ export const failureNotice = (
   now: number,
   pageLinked: "button" | "text" = "button",
 ): Card => {
-  const words = failureWords(why, {
-    resets: (time) => `in ${about(now, time)}`,
-    waits: (time) => about(now, time),
-  });
+  const words = failureWords(why, now);
 
   if (words.reconnect !== null) {
     const { label } = words.reconnect;

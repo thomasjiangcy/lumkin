@@ -176,7 +176,6 @@ CREATE TABLE asks (
       kind text not null,
       detail text,
       answer text check (answer in ('declined', 'stopped', 'connected')),
-      account text,
       result text,
       created_at integer not null,
       unique (thread_id, tool_call_id)

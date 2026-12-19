@@ -211,7 +211,6 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
       {
         stopReason: "error",
         error: {
-          message: expect.stringContaining("asked to wait 2m, which is too long"),
           retryable: true,
           reason: "RateLimitError",
           resetAt: expect.toSatisfy(

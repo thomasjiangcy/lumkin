@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { PlainEvent as PlainEventSchema } from "@lumkin/api/events.ts";
-import { stoppedResult } from "@lumkin/api/events.ts";
 import {
   dayOf,
   firstNew,
@@ -132,7 +131,7 @@ describe("project", () => {
           content: text("The owner connected you@gmail.com."),
           isError: false,
           accepted: true,
-          account: "you@gmail.com",
+          connected: { kind: "google", account: "you@gmail.com" },
         },
       }),
     ];
@@ -153,7 +152,7 @@ describe("project", () => {
           content: text("The owner connected their Telegram bot."),
           isError: false,
           accepted: true,
-          account: "@lumkin_home_bot",
+          connected: { kind: "telegram", account: "lumkin_home_bot" },
         },
       }),
     ];
@@ -161,6 +160,26 @@ describe("project", () => {
     expect(project(connectedBot, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject(
       { words: { doing: "Connecting Telegram", did: "Connected @lumkin_home_bot" }, state: "done" },
     );
+
+    const model = { ...connect, arguments: { service: "model" } };
+    const connectedModel = [
+      input(1, "Use my OpenAI key."),
+      responded([model], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: {
+          toolCallId: "call-1",
+          content: text("The owner connected their OpenAI API."),
+          isError: false,
+          accepted: true,
+          connected: { kind: "model", provider: "openai_api" },
+        },
+      }),
+    ];
+
+    expect(
+      project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
+    ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
   });
 
   it("takes a thought's heading from its first line, and leaves out thoughts with no words", () => {
@@ -255,7 +274,7 @@ describe("project", () => {
       }),
       logged({
         type: "tool-finished",
-        data: { toolCallId: "call-1", content: text(stoppedResult), isError: true },
+        data: { toolCallId: "call-1", content: text("Stopped."), isError: true, stopped: true },
       }),
       finished("stopped"),
     ];

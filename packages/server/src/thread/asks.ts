@@ -2,6 +2,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Ask, askedAlike, AskKind, type ConnectionKind, ModelSwitch } from "@lumkin/api";
+import { Connected } from "@lumkin/api/providers.ts";
 
 export type Kind = typeof AskKind.Type;
 
@@ -19,7 +20,7 @@ const Answered = Schema.Union([
   Schema.Struct({
     toolCallId: Schema.String,
     answer: Schema.Literal("connected"),
-    account: Schema.NullOr(Schema.String),
+    connected: Schema.NullOr(Schema.fromJsonString(Connected)),
     result: Schema.String,
   }),
 ]);
@@ -136,7 +137,7 @@ export const answerSwitch = Effect.fn("asks.answerSwitch")(function* (
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
-    update asks set answer = 'connected', result = ${result}
+    update asks set answer = 'connected', detail = null, result = ${result}
     where thread_id = ${threadId} and tool_call_id = ${toolCallId} and answer is null
   `;
 });
@@ -173,7 +174,7 @@ export const closeAsks = Effect.fn("asks.close")(function* (kind: Kind) {
 
 export const connectedAsks = Effect.fn("asks.connected")(function* (
   kind: Kind,
-  account: string,
+  connected: typeof Connected.Type,
   result: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -181,7 +182,7 @@ export const connectedAsks = Effect.fn("asks.connected")(function* (
     Request: AskKind,
     Result: Schema.Struct({ threadId: Schema.Int }),
     execute: (kind) => sql`
-      update asks set answer = 'connected', account = ${account}, result = ${result}
+      update asks set answer = 'connected', detail = ${JSON.stringify(connected)}, result = ${result}
       where kind = ${kind} and answer is null
       returning thread_id as threadId
     `,
@@ -197,7 +198,7 @@ export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) 
     Result: Answered,
     execute: (id) => sql`
       delete from asks where thread_id = ${id} and answer is not null
-      returning tool_call_id as toolCallId, answer, account, result
+      returning tool_call_id as toolCallId, answer, detail as connected, result
     `,
   });
 
