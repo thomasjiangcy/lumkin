@@ -23,6 +23,10 @@
     color: var(--danger);
   }
 
+  .ask-flag {
+    margin: 0;
+  }
+
   .disconnected-mark {
     position: relative;
     flex: none;

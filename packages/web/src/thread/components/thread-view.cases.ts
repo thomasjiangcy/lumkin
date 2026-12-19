@@ -811,6 +811,21 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     layer: showing(history, true, true, [], true, [using("chatgpt_plan", true)]),
   },
+  "model-disconnected-with-another": {
+    props,
+    layer: showing(history, true, true, [], true, [
+      using("openai_api"),
+      using("chatgpt_plan", true),
+    ]),
+  },
+  "model-disconnected-with-others": {
+    props,
+    layer: showing(history, true, true, [], true, [
+      using("openai_api"),
+      using("claude_plan"),
+      using("chatgpt_plan", true),
+    ]),
+  },
   "claude-signed-out": {
     props,
     layer: showing(history, true, true, [], true, [using("claude_plan", true)]),

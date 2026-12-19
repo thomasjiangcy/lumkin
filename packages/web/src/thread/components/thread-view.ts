@@ -32,7 +32,8 @@ import { AskCard } from "./ask-card.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
-import { ModelDisconnected, TelegramDisconnected } from "./disconnected.ts";
+import { TelegramDisconnected } from "./disconnected.ts";
+import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
@@ -1365,8 +1366,19 @@ export const ThreadView = Html.component({
           : h.div.class("disconnections").children(
               model !== undefined &&
                 ModelDisconnected(h, {
-                  provider: model.provider,
-                  reconnect: ThreadViewMessage.RequestedReconnect({ connection: model.provider }),
+                  key: `model-disconnected-${model.provider}`,
+                  props: {
+                    provider: model.provider,
+                    others: (connections ?? []).flatMap((each) =>
+                      each.kind === "model" && each.provider !== model.provider
+                        ? [each.provider]
+                        : [],
+                    ),
+                  },
+                  onEmit: {
+                    Reconnecting: () =>
+                      ThreadViewMessage.RequestedReconnect({ connection: model.provider }),
+                  },
                 }),
               telegram !== null &&
                 TelegramDisconnected(h, {

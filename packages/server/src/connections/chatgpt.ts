@@ -49,7 +49,7 @@ const Kept = Schema.fromJsonString(
   Schema.Struct({
     hostId: Schema.String,
     clientId: Schema.NullOr(Schema.String),
-    tokens: Schema.NullOr(Tokens),
+    tokens: Schema.NullOr(Schema.Union([Tokens, Schema.Literal("refused")])),
   }),
 );
 type Kept = typeof Kept.Type;
@@ -204,7 +204,12 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
   const token = Effect.gen(function* () {
     const kept = yield* read;
 
-    if (Option.isNone(kept) || kept.value.tokens === null || kept.value.clientId === null) {
+    if (
+      Option.isNone(kept) ||
+      kept.value.tokens === null ||
+      kept.value.tokens === "refused" ||
+      kept.value.clientId === null
+    ) {
       return Option.none();
     }
 
@@ -233,7 +238,7 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
     );
 
     if (Option.isNone(response)) {
-      yield* keep({ ...kept.value, tokens: null });
+      yield* keep({ ...kept.value, tokens: "refused" });
       yield* Effect.logWarning("OpenAI no longer accepts the ChatGPT sign-in");
 
       return Option.none();

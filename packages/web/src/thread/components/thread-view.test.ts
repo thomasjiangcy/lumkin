@@ -22,6 +22,7 @@ import {
 } from "./thread-view.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
+import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
 import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
 
@@ -1543,7 +1544,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ThreadView, props);
-      const disconnected = Locator.text("ChatGPT plan is disconnected");
+      const key = "model-disconnected-chatgpt_plan";
 
       scene
         .expectMount(PastedFiles())
@@ -1553,13 +1554,8 @@ it.live(
         })
         .expectMount(FollowLatest({ sent: null, unread: null }))
         .expectMount(Counting())
-        .expect(disconnected)
-        .toHaveCount(1)
-        .click(HtmlLocator.role("button", { name: "Reconnect" }))
-        .expect(disconnected)
-        .toBeAbsent()
+        .childEmit(ModelDisconnected, key, ModelDisconnectedEvents.Reconnecting())
         .childEmit(ModelCard, "providers", ModelCardEvents.Left())
-        .expect(disconnected)
-        .toHaveCount(1);
+        .childEmit(ModelDisconnected, key, ModelDisconnectedEvents.Reconnecting());
     }),
 );

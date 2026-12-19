@@ -162,15 +162,22 @@ export const connected = Effect.flatMap(Models, ({ current }) =>
   Effect.map(current, Option.isSome),
 );
 
-export const signInRefused = Effect.fn("models.signInRefused")(function* () {
+export const refusedProvider = Effect.fn("models.refusedProvider")(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const [latest] = yield* sql<{ readonly reason: string | null; readonly createdAt: number }>`
-    select json_extract(data, '$.error.reason') as reason, created_at as createdAt
+  const [latest] = yield* sql<{
+    readonly reason: string | null;
+    readonly provider: string | null;
+    readonly createdAt: number;
+  }>`
+    select json_extract(data, '$.error.reason') as reason,
+      json_extract(data, '$.error.provider') as provider, created_at as createdAt
     from events where type = 'model-responded' order by id desc limit 1
   `;
   const [chosen] = yield* sql<{ readonly changedAt: number }>`
     select changed_at as changedAt from settings where key = 'model.provider'
   `;
 
-  return latest?.reason === "AuthenticationError" && latest.createdAt > (chosen?.changedAt ?? 0);
+  return latest?.reason === "AuthenticationError" && latest.createdAt > (chosen?.changedAt ?? 0)
+    ? latest.provider
+    : null;
 });

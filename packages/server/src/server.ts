@@ -27,7 +27,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { endSession, sessionCookieOptions } from "#login/sessions.ts";
 import { register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
-import { readSettings } from "./settings.ts";
+import { changeSetting, readSettings } from "./settings.ts";
 import { Pages } from "./pages.ts";
 import { Updates } from "./updates.ts";
 
@@ -255,7 +255,15 @@ const SettingsHandlers = HttpApiBuilder.group(LumkinApi, "settings", (handlers) 
 );
 
 const ConnectionHandlers = HttpApiBuilder.group(LumkinApi, "connections", (handlers) =>
-  handlers.handle("list", () => Effect.orDie(connections())),
+  handlers
+    .handle("list", () => Effect.orDie(connections()))
+    .handle("useModel", ({ payload }) =>
+      changeSetting("model.provider", payload.provider).pipe(
+        Effect.asVoid,
+        Effect.catchTag("CantChange", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
+        Effect.orDie,
+      ),
+    ),
 );
 
 const Routes = Layer.mergeAll(
