@@ -1,4 +1,5 @@
 import {
+  Clock,
   Context,
   Data,
   Duration,
@@ -44,6 +45,7 @@ export interface Bot {
   readonly username: string;
   readonly started: boolean;
   readonly refused: boolean;
+  readonly connectedAt: number;
 }
 
 const Saved = Schema.fromJsonString(
@@ -52,6 +54,7 @@ const Saved = Schema.fromJsonString(
     username: Schema.String,
     started: Schema.Boolean,
     refused: Schema.optionalKey(Schema.Boolean),
+    connectedAt: Schema.optionalKey(Schema.Int),
   }),
 );
 
@@ -163,6 +166,7 @@ export const make = Effect.fn(function* (url: string) {
               ...saved,
               token: Redacted.make(saved.token),
               refused: saved.refused === true,
+              connectedAt: saved.connectedAt ?? 0,
             }),
           ),
       }),
@@ -188,12 +192,16 @@ export const make = Effect.fn(function* (url: string) {
       );
     }),
     connect: Effect.fn("telegram.connect")(function* ({ token, username }) {
+      const current = yield* bot;
       const started = Option.exists(
-        yield* bot,
+        current,
         (current) => current.username === username && current.started,
       );
+      const connectedAt = Option.isSome(current)
+        ? current.value.connectedAt
+        : yield* Clock.currentTimeMillis;
 
-      yield* save({ token, username, started, refused: false });
+      yield* save({ token, username, started, refused: false, connectedAt });
       yield* SubscriptionRef.update(version, (n) => n + 1);
 
       return started;
@@ -217,8 +225,19 @@ export const make = Effect.fn(function* (url: string) {
         yield* SubscriptionRef.update(version, (n) => n + 1);
       }
     }),
+    forget: secrets
+      .remove(secretName)
+      .pipe(
+        Effect.andThen(SubscriptionRef.update(version, (n) => n + 1)),
+        Effect.withSpan("telegram.forget"),
+      ),
     bot,
     changes: Stream.map(SubscriptionRef.changes(version), () => undefined),
+    skipWaiting: Effect.fn("telegram.deleteWebhook")(function* (token) {
+      yield* call(token, "deleteWebhook", { drop_pending_updates: true }).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+      );
+    }),
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
@@ -279,7 +298,7 @@ export const make = Effect.fn(function* (url: string) {
       yield* call(token, "answerCallbackQuery", {
         callback_query_id: id,
         ...(text === undefined ? {} : { text }),
-      });
+      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
     }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
@@ -313,12 +332,16 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<string, TokenRefused | TelegramUnavailable>;
     readonly connect: (
-      bot: Omit<Bot, "started" | "refused">,
+      bot: Omit<Bot, "started" | "refused" | "connectedAt">,
     ) => Effect.Effect<boolean, SecretError>;
     readonly started: () => Effect.Effect<void, SecretError>;
     readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
+    readonly forget: Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;
     readonly changes: Stream.Stream<void>;
+    readonly skipWaiting: (
+      token: Redacted.Redacted<string>,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly updates: (
       token: Redacted.Redacted<string>,
       offset: number | undefined,

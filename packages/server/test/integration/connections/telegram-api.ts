@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-import { Effect, Queue } from "effect";
+import { Effect, Queue, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
 import { downloadTime } from "#files/sources.ts";
@@ -97,4 +97,88 @@ export const givingUpOnStalls = <A, E, R>(
   Effect.raceFirst(
     effect,
     Queue.take(stalls).pipe(Effect.andThen(TestClock.adjust(downloadTime)), Effect.forever),
+  );
+
+interface Asked {
+  readonly method: string;
+  readonly body: Record<string, unknown>;
+}
+
+const Body = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
+
+export const startTelegramBot = (token: string, username: string) =>
+  Effect.acquireRelease(
+    Effect.promise(async () => {
+      const asked: Array<Asked> = [];
+      let waiting: Array<{ readonly update_id: number }> = [];
+      let polling: (() => void) | null = null;
+      let sent = 100;
+
+      const server = createServer((request, response) => {
+        const method = new URL(request.url ?? "/", "http://telegram").pathname.replace(
+          `/bot${token}/`,
+          "",
+        );
+        let text = "";
+        const answer = (result: unknown) => {
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify({ ok: true, result }));
+        };
+
+        request.setEncoding("utf8");
+        request.on("data", (chunk: string) => {
+          text += chunk;
+        });
+        request.on("end", () => {
+          const body = Schema.decodeSync(Body)(text);
+
+          if (method === "getUpdates") {
+            const { offset } = body;
+            const look = () => {
+              if (typeof offset === "number") {
+                waiting = waiting.filter(({ update_id }) => update_id >= offset);
+              }
+              if (waiting.length > 0) {
+                polling = null;
+                answer(waiting);
+              }
+            };
+            polling = look;
+            response.on("close", () => {
+              if (polling === look) {
+                polling = null;
+              }
+            });
+            look();
+            return;
+          }
+          asked.push({ method, body });
+          if (method === "deleteWebhook" && body["drop_pending_updates"] === true) {
+            waiting = [];
+          }
+          sent += 1;
+          answer(method === "getMe" ? { username } : { message_id: sent });
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+
+      return {
+        url: `http://127.0.0.1:${port}`,
+        asked,
+        isPolled: () => polling !== null,
+        receive: (update: { readonly update_id: number }) => {
+          waiting.push(update);
+          polling?.();
+        },
+        close: () =>
+          new Promise<void>((resolve) => {
+            server.closeAllConnections();
+            server.close(() => resolve());
+          }),
+      };
+    }),
+    (api) => Effect.promise(api.close),
   );

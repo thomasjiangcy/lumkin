@@ -126,7 +126,9 @@ const disconnectWords = (service: string, account: string): ToolWords => {
     ? `your ${credentialNames[service]}`
     : service === "search"
       ? "web search"
-      : account || "Google";
+      : service === "telegram"
+        ? "Telegram"
+        : account || "Google";
 
   return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
 };

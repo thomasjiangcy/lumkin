@@ -5,6 +5,7 @@ import { ModelProvider } from "@lumkin/api/providers.ts";
 import { withoutProvider } from "#connections/disconnect.ts";
 import { Google } from "#connections/google.ts";
 import { Parallel } from "#connections/parallel.ts";
+import { Telegram } from "#connections/telegram.ts";
 import { connectedProviders, type Provider, providerNames } from "#model/providers.ts";
 import { makeTool, AskOwner, ToolFailed } from "./tool.ts";
 
@@ -46,12 +47,20 @@ const search = Effect.gen(function* () {
     : new ToolFailed({ message: "Web search isn't connected." });
 });
 
+const telegram = Effect.gen(function* () {
+  const bot = yield* Effect.orDie(Effect.flatMap(Telegram, ({ bot }) => bot));
+
+  return yield* Option.isSome(bot)
+    ? ask({ kind: "telegram", account: bot.value.username })
+    : new ToolFailed({ message: "Telegram isn't connected." });
+});
+
 export const disconnect = makeTool({
   name: "disconnect",
   description:
-    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. The others are what you think with.',
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is their Telegram bot. The others are what you think with.',
   parameters: Schema.Struct({
-    service: Schema.Literals(["google", "search", ...ModelProvider.literals]),
+    service: Schema.Literals(["google", "search", "telegram", ...ModelProvider.literals]),
     account: Schema.optionalKey(
       Schema.String.annotate({
         description: "Which Google account, by its email address, when several are connected.",
@@ -66,6 +75,8 @@ export const disconnect = makeTool({
           return yield* google(account);
         case "search":
           return yield* search;
+        case "telegram":
+          return yield* telegram;
         default:
           return yield* model(service);
       }

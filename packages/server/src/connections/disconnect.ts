@@ -12,9 +12,11 @@ import {
 import { changeSetting } from "#settings.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
+import { closeAnswered } from "#telegram/closing.ts";
 import { Updates } from "#updates.ts";
 import { Google } from "./google.ts";
 import { Parallel } from "./parallel.ts";
+import { Telegram } from "./telegram.ts";
 
 export const withoutProvider = Effect.fn("disconnect.withoutProvider")(function* (
   provider: Provider,
@@ -41,6 +43,8 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
     }
     case "search":
       return yield* Effect.flatMap(Parallel, ({ forget }) => forget);
+    case "telegram":
+      return yield* Effect.flatMap(Telegram, ({ forget }) => forget);
   }
 });
 
@@ -52,6 +56,8 @@ export const disconnectedResult = (from: typeof Disconnecting.Type) => {
       return `The owner disconnected their ${providerNames[from.provider]}.`;
     case "search":
       return "The owner disconnected web search. Searching asks them to connect it again.";
+    case "telegram":
+      return `The owner disconnected their Telegram bot, @${from.account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
   }
 };
 
@@ -64,9 +70,14 @@ export const disconnect = Effect.fn("disconnect.accept")(function* (
   if (Option.isNone(from)) {
     return false;
   }
+  const bot = yield* Effect.flatMap(Telegram, ({ bot }) => bot);
+
   yield* forget(from.value);
   yield* acceptAsk(threadId, toolCallId, disconnectedResult(from.value));
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   yield* carryOn(threadId);
+  if (from.value.kind === "telegram" && Option.isSome(bot)) {
+    yield* closeAnswered(bot.value);
+  }
   return true;
 });

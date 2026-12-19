@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 import { Database } from "#database/database.ts";
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
+import type { Telegram } from "#connections/telegram.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileSources } from "#files/sources.ts";
@@ -357,6 +358,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       | Models
       | Google
       | Parallel
+      | Telegram
     >();
     const sources = FileSources.of(new Map());
     expect(toolsFor(search, mcp, Option.none(), sources, services).map(({ name }) => name)).toEqual(

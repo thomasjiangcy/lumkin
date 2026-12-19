@@ -36,6 +36,16 @@ export const TelegramHandlers = HttpApiBuilder.group(
                 ),
             }),
           );
+
+          if (Option.isNone(yield* Effect.orDie(telegram.bot))) {
+            yield* telegram
+              .skipWaiting(payload.token)
+              .pipe(
+                Effect.catch(() =>
+                  Effect.logWarning("Couldn't skip what was sent to the bot before it connected"),
+                ),
+              );
+          }
           const paired = yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
 
           if (paired) {

@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
+import type { Telegram } from "#connections/telegram.ts";
 import { Environment } from "#environment/environment.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
@@ -75,6 +76,7 @@ export const toolsFor = (
     | Models
     | Google
     | Parallel
+    | Telegram
   >,
 ): ReadonlyArray<RegisteredTool> => [
   ...noEnvironment,
