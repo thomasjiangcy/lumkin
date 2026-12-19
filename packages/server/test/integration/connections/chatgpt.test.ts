@@ -34,10 +34,12 @@ import { declinedResult } from "#thread/asks.ts";
 import { changeSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
 
-const TestLumkin = (issuerUrl: string, modelUrl: string) =>
+const Working = Layer.merge(Server, Workers);
+
+const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
-      Layer.merge(Server, Workers).pipe(
+      running.pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(
           Layer.mergeAll(
@@ -71,15 +73,23 @@ const TestLumkin = (issuerUrl: string, modelUrl: string) =>
     Layer.provideMerge(TestClock.layer()),
   );
 
-const withIssuer = <A, E, R>(
-  test: (issuer: Effect.Success<typeof startIssuer>, modelUrl: string) => Effect.Effect<A, E, R>,
-) =>
-  Effect.gen(function* () {
-    const issuer = yield* startIssuer;
-    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+const issuerWith =
+  (running: typeof Working) =>
+  <A, E, R>(
+    test: (issuer: Effect.Success<typeof startIssuer>, modelUrl: string) => Effect.Effect<A, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      const issuer = yield* startIssuer;
+      const { url } = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
 
-    return yield* test(issuer, url).pipe(Effect.provide(TestLumkin(issuer.url, url)));
-  }).pipe(Effect.scoped);
+      return yield* test(issuer, url).pipe(Effect.provide(TestLumkin(running, issuer.url, url)));
+    }).pipe(Effect.scoped);
+
+const withIssuer = issuerWith(Working);
+
+const withIssuerOnly = issuerWith(Server);
 
 const startSignIn = HttpClient.post("/connections/chatgpt/sign-in").pipe(
   Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Schema.Struct({ url: Schema.String }))),
@@ -179,7 +189,7 @@ it.live("turns down a sign-in that doesn't allow using the plan, or that OpenAI 
 );
 
 it.live("refreshes a token about to expire, once for any number of requests", () =>
-  withIssuer((issuer) =>
+  withIssuerOnly((issuer) =>
     Effect.gen(function* () {
       yield* finish(issuer.signIn(yield* startSignIn));
       yield* TestClock.adjust("58 minutes");
@@ -206,7 +216,7 @@ it.live("refreshes a token about to expire, once for any number of requests", ()
 );
 
 it.live("stops using a sign-in OpenAI no longer accepts", () =>
-  withIssuer((issuer) =>
+  withIssuerOnly((issuer) =>
     Effect.gen(function* () {
       yield* finish(issuer.signIn(yield* startSignIn));
       yield* lapse(issuer.url);

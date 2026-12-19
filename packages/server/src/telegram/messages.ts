@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
-import { DownloadTime, SourceUnavailable } from "#files/sources.ts";
+import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
@@ -124,7 +124,7 @@ const contentOf = Effect.fn("telegram.content")(function* (
           return { type: "file" as const, ...stored, name, origin };
         }).pipe(
           Effect.timeoutOrElse({
-            duration: yield* DownloadTime,
+            duration: downloadTime,
             orElse: () => Effect.fail(new SourceUnavailable()),
           }),
           Effect.catch((error) =>

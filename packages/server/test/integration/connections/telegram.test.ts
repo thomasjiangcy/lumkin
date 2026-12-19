@@ -21,7 +21,6 @@ import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { nextPart, typingIn } from "#telegram/delivery.ts";
-import { DownloadTime } from "#files/sources.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { answer, connectedResult, expiredWords, pairedWords } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
@@ -39,7 +38,7 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
-import { type Hosted, startTelegramApi } from "./telegram-api.ts";
+import { givingUpOnStalls, type Hosted, startTelegramApi } from "./telegram-api.ts";
 
 const Read = Schema.Struct({
   events: Schema.Array(Schema.Struct({ type: Schema.String, data: Schema.Unknown })),
@@ -492,7 +491,9 @@ it.live(
               message(15, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
-              expect(yield* answer(bot.username, update)).toEqual(Option.none());
+              expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
+                Option.none(),
+              );
             }
 
             const [linked] = yield* sql<{ readonly threadId: number }>`
@@ -567,7 +568,7 @@ it.live(
                   parts.some(({ text }) => typeof text === "string" && text.includes("big.bin")),
                 ),
               ),
-            );
+            ).pipe(TestClock.withLive);
             expect(parts).toContainEqual(
               expect.objectContaining({
                 type: "file",
@@ -597,7 +598,7 @@ it.live(
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
         api.url,
       );
-    }).pipe(Effect.provideService(DownloadTime, Duration.millis(300)), Effect.scoped),
+    }).pipe(Effect.provide(TestClock.layer()), Effect.scoped),
 );
 
 const long = `**Booked.** ${"Thursday works. ".repeat(200).trim()}\n\n${"Friday too. ".repeat(250).trim()}`;
@@ -926,13 +927,13 @@ it.live(
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
               message(24, { text: "Did those come through?" }),
             ]) {
-              yield* answer(bot.username, update);
+              yield* givingUpOnStalls(api, answer(bot.username, update));
             }
             yield* soon(
               Effect.filterOrFail(calls(url), (made) =>
                 JSON.stringify(made).includes("Did those come through?"),
               ),
-            );
+            ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
             const inputs = yield* sql<{ readonly id: number; readonly threadId: number }>`
@@ -946,9 +947,7 @@ it.live(
                 { threadId: at, callId: "call" },
               );
 
-            expect(
-              yield* fetch([late?.id ?? 0, gone?.id ?? 0, slow?.id ?? 0, text?.id ?? 0, 999]),
-            ).toEqual([
+            expect(yield* fetch([late?.id ?? 0, gone?.id ?? 0, text?.id ?? 0, 999])).toEqual([
               { type: "text", text: `Message ${late?.id}:` },
               {
                 type: "file",
@@ -962,11 +961,6 @@ it.live(
               {
                 type: "text",
                 text: 'Telegram can\'t give Lumkin "old.zip". Ask the owner to send it another way.',
-              },
-              { type: "text", text: `Message ${slow?.id}:` },
-              {
-                type: "text",
-                text: "Couldn't get \"big.bin\": Telegram didn't answer. Try again later.",
               },
               {
                 type: "text",
@@ -982,10 +976,16 @@ it.live(
               _tag: "ToolFailed",
               message: `Message ${gone?.id}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,
             });
+            expect(yield* Effect.flip(givingUpOnStalls(api, fetch([slow?.id ?? 0])))).toMatchObject(
+              {
+                _tag: "ToolFailed",
+                message: `Message ${slow?.id}:\nCouldn't get "big.bin": Telegram didn't answer. Try again later.`,
+              },
+            );
             expect(yield* storedText(sha256("%PDF-1.4 late"))).toBe("%PDF-1.4 late");
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
         api.url,
       );
-    }).pipe(Effect.provideService(DownloadTime, Duration.millis(300)), Effect.scoped),
+    }).pipe(Effect.provide(TestClock.layer()), Effect.scoped),
 );

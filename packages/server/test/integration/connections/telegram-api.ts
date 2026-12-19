@@ -1,6 +1,9 @@
 import { createServer } from "node:http";
 
-import { Effect } from "effect";
+import { Effect, Queue } from "effect";
+import { TestClock } from "effect/testing";
+
+import { downloadTime } from "#files/sources.ts";
 
 export interface Hosted {
   readonly path: string;
@@ -11,6 +14,7 @@ export interface Hosted {
 export const startTelegramApi = (token: string, files: Readonly<Record<string, Hosted>>) =>
   Effect.acquireRelease(
     Effect.promise(async () => {
+      const stalls = Effect.runSync(Queue.unbounded<string>());
       const looked: Array<string> = [];
       const fetched: Array<string> = [];
 
@@ -56,6 +60,7 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
             response.writeHead(200, { "content-type": "application/octet-stream" });
             if (hosted.stalls === true) {
               response.write(hosted.bytes);
+              Queue.offerUnsafe(stalls, hosted.path);
               return;
             }
             response.end(hosted.bytes);
@@ -74,6 +79,7 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
         url: `http://127.0.0.1:${port}`,
         looked,
         fetched,
+        stalls,
         close: () =>
           new Promise<void>((resolve) => {
             server.closeAllConnections();
@@ -82,4 +88,13 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
       };
     }),
     (api) => Effect.promise(api.close),
+  );
+
+export const givingUpOnStalls = <A, E, R>(
+  { stalls }: { readonly stalls: Queue.Dequeue<string> },
+  effect: Effect.Effect<A, E, R>,
+) =>
+  Effect.raceFirst(
+    effect,
+    Queue.take(stalls).pipe(Effect.andThen(TestClock.adjust(downloadTime)), Effect.forever),
   );

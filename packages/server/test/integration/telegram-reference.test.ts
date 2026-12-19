@@ -1,12 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { SqlClient } from "effect/sql";
 import type { Prompt } from "effect/ai";
 
 import { Content } from "@lumkin/api/content.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import * as LocalFiles from "#files/local.ts";
-import { DownloadTime } from "#files/sources.ts";
 import { received } from "#telegram/messages.ts";
 import { loadFiles } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
@@ -14,7 +14,7 @@ import { buildPrompt } from "#thread/prompt.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, serverDatabase } from "./new-database.ts";
-import { type Hosted, startTelegramApi } from "./connections/telegram-api.ts";
+import { givingUpOnStalls, type Hosted, startTelegramApi } from "./connections/telegram-api.ts";
 
 const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };
 
@@ -349,7 +349,7 @@ it.live(
           Effect.forEach(scenario.messages, (fields) => {
             const update = asUpdate(next++, fields);
 
-            return Effect.as(received(update), update.raw);
+            return Effect.as(givingUpOnStalls(api, received(update)), update.raw);
           }),
         );
         const queued = yield* sql<{ readonly id: number; readonly data: string }>`
@@ -391,7 +391,6 @@ it.live(
           }),
         );
       }).pipe(
-        Effect.provideService(DownloadTime, Duration.millis(300)),
         Effect.provide(
           Layer.mergeAll(inProcess, toListeners).pipe(
             Layer.provideMerge(
@@ -406,5 +405,5 @@ it.live(
           "../../../web/src/workbench/telegram-reference.json",
         ),
       );
-    }).pipe(Effect.scoped),
+    }).pipe(Effect.provide(TestClock.layer()), Effect.scoped),
 );
