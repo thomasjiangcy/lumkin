@@ -1,18 +1,20 @@
 import { Schema } from "effect";
 
-import { type Capability, capabilityWords, type ModelSwitch, switchQuestion } from "@lumkin/api";
+import { switchQuestion } from "@lumkin/api";
 import { stoppedResult } from "@lumkin/api/events.ts";
 import { failureWords, type Why } from "@lumkin/api/failures.ts";
 
 import type { Card } from "#connections/telegram.ts";
+import type { Opened } from "#thread/asks.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
   readonly id: number;
-  readonly capability: typeof Capability.Type;
-  readonly switching: typeof ModelSwitch.Type | null;
-  readonly ranOut?: boolean;
+  readonly ask: Opened;
+  readonly ranOut: boolean;
 }
+
+const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
 
 export const freeSearchWords =
   "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.";
@@ -21,38 +23,37 @@ export const ranOutWords =
   "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page";
 
 export const cardFor = (
-  ask: Asked,
+  { id, ask, ranOut }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
 ): Card => {
-  const notNow = { text: "Not now", callback_data: `no:${ask.id}` };
-  const page = `${origin}/asks/${ask.id}`;
-  const needs =
-    ask.capability === "search"
-      ? escape(ranOutWords)
-      : `I need ${escape(capabilityWords[ask.capability])} for this. You set it up on Lumkin's page`;
+  const notNow = { text: "Not now", callback_data: `no:${id}` };
+  const page = `${origin}/asks/${id}`;
 
-  if (ask.switching !== null) {
+  if (ask.kind === "switch-model") {
     return {
       chat_id: chatId,
-      text: escape(
-        `${switchQuestion(ask.switching)} It applies from your next message, in every thread.`,
-      ),
+      text: escape(`${switchQuestion(ask.to)} It applies from your next message, in every thread.`),
       parse_mode: "HTML",
       reply_markup: {
-        inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${ask.id}` }]],
+        inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${id}` }]],
       },
     };
   }
-  if (ask.capability === "search" && ask.ranOut !== true) {
+  const needs =
+    ask.kind === "search"
+      ? escape(ranOutWords)
+      : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+
+  if (ask.kind === "search" && !ranOut) {
     return {
       chat_id: chatId,
       text: escape(freeSearchWords),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
-          [notNow, { text: "Search with Parallel", callback_data: `search:${ask.id}` }],
+          [notNow, { text: "Search with Parallel", callback_data: `search:${id}` }],
         ],
       },
     };
@@ -67,7 +68,7 @@ export const cardFor = (
             [
               notNow,
               {
-                text: ask.capability === "search" ? "Sign in to Parallel" : "Set it up",
+                text: ask.kind === "search" ? "Sign in to Parallel" : "Set it up",
                 url: page,
               },
             ],

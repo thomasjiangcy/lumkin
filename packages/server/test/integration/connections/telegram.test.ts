@@ -46,8 +46,8 @@ const Read = Schema.Struct({
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
-      capability: Schema.String,
-      bot: Schema.optionalKey(Schema.String),
+      kind: Schema.String,
+      bot: Schema.optionalKey(Schema.NullOr(Schema.String)),
       paired: Schema.optionalKey(Schema.Boolean),
     }),
   ),
@@ -180,9 +180,9 @@ it.live("asks the owner to connect Telegram, and goes on without it when they sa
       yield* post("/threads/main/messages", {
         content: [{ type: "text", text: "Can I message you on Telegram?" }],
       });
-      const { toolCallId, capability } = yield* asked;
+      const { toolCallId, kind } = yield* asked;
 
-      expect(capability).toBe("telegram");
+      expect(kind).toBe("telegram");
 
       yield* post(`/threads/main/asks/${toolCallId}/decline`);
       const events = yield* finishedTurn;
@@ -699,10 +699,10 @@ it.live(
             Effect.map(({ value }) => value),
           ),
         );
-        expect(ask).toMatchObject({ capability: "google", switching: null });
+        expect(ask.ask).toMatchObject({ kind: "google" });
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
-        const card = cardFor(ask, 42, "https://lumkin.example");
+        const card = cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example");
         expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.id}`,
@@ -861,9 +861,10 @@ it.live("searches with Parallel's free tier when the owner presses its button on
           Effect.map(({ value }) => value),
         ),
       );
-      expect(ask.capability).toBe("search");
+      expect(ask.ask.kind).toBe("search");
       expect(
-        cardFor(ask, 42, "https://lumkin.example").reply_markup?.inline_keyboard[0]?.[1],
+        cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example").reply_markup
+          ?.inline_keyboard[0]?.[1],
       ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.id}` });
 
       yield* answer(bot.username, pressing(30, 8, `search:${ask.id}`));

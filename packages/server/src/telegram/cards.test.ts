@@ -6,10 +6,22 @@ import * as Failures from "#model/failures.ts";
 import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
-const google = cardFor({ id: 4, capability: "google", switching: null }, 42, origin);
-const search = cardFor({ id: 7, capability: "search", switching: null }, 42, origin);
+const google = cardFor(
+  { id: 4, ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+  42,
+  origin,
+);
+const search = cardFor(
+  { id: 7, ask: { toolCallId: "call", kind: "search" }, ranOut: false },
+  42,
+  origin,
+);
 const switching = cardFor(
-  { id: 5, capability: "model", switching: { provider: "claude_plan", name: null } },
+  {
+    id: 5,
+    ask: { toolCallId: "call", kind: "switch-model", to: { provider: "claude_plan", name: null } },
+    ranOut: false,
+  },
   42,
   origin,
 );
@@ -44,7 +56,14 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
 });
 
 it("shows the page's address when Telegram won't take it as a button", () => {
-  expect(cardFor({ id: 4, capability: "google", switching: null }, 42, origin, "text")).toEqual({
+  expect(
+    cardFor(
+      { id: 4, ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+      42,
+      origin,
+      "text",
+    ),
+  ).toEqual({
     chat_id: 42,
     text: "I need Google for this. You set it up on Lumkin's page:\n\n<code>https://lumkin.example/asks/4</code>",
     parse_mode: "HTML",
@@ -67,7 +86,7 @@ it("asks before searching with Parallel's free tier, and offers a key once it ru
     },
   });
   expect(
-    cardFor({ id: 7, capability: "search", switching: null, ranOut: true }, 42, origin),
+    cardFor({ id: 7, ask: { toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
   ).toEqual({
     chat_id: 42,
     text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
@@ -86,7 +105,15 @@ it("asks before searching with Parallel's free tier, and offers a key once it ru
 it("escapes what the card says", () => {
   expect(
     cardFor(
-      { id: 6, capability: "model", switching: { provider: "openai_api", name: "a<b>&c" } },
+      {
+        id: 6,
+        ask: {
+          toolCallId: "call",
+          kind: "switch-model",
+          to: { provider: "openai_api", name: "a<b>&c" },
+        },
+        ranOut: false,
+      },
       42,
       origin,
     ).text,

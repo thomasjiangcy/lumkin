@@ -6,7 +6,10 @@ import { AskPageNoDeps } from "./ask-page.ts";
 
 const status = HtmlLocator.role("status");
 const props = { id: 7, origin: "https://lumkin.example" };
-const open = { thread: 3, asks: [{ toolCallId: "call_1", capability: "search" }] } as const;
+const open = {
+  thread: 3,
+  asks: [{ toolCallId: "call_1", kind: "search", ranOut: false }],
+} as const;
 
 it.live("says it's done once the ask it showed is answered", () =>
   Effect.gen(function* () {

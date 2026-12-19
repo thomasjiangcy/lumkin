@@ -21,7 +21,7 @@ import { declinedResult } from "#thread/asks.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
-import { NotConnected, ToolFailed } from "#tools/tool.ts";
+import { AskOwner, ToolFailed } from "#tools/tool.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
@@ -91,7 +91,7 @@ it.live("searches with Parallel once it's connected", () =>
       const search = webSearch.run(request, context);
 
       expect(yield* connected).toBe(false);
-      expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
+      expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
 
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
@@ -149,7 +149,7 @@ it.live(
         const search = webSearch.run(request, context);
 
         expect(yield* connected).toBe(false);
-        expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
+        expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
 
         yield* parallel.saveFree({ ranOut: false });
 
@@ -158,7 +158,7 @@ it.live(
 
         yield* free.limit(429);
 
-        expect(yield* Effect.flip(search)).toEqual(new NotConnected({ capability: "search" }));
+        expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
         expect(yield* parallel.free).toEqual(Option.some({ ranOut: true }));
         expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: ranOutMessage }));
 
@@ -185,7 +185,7 @@ const Read = Schema.Struct({
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
-      capability: Schema.String,
+      kind: Schema.String,
       ranOut: Schema.optionalKey(Schema.Boolean),
     }),
   ),
@@ -273,9 +273,9 @@ it.live("asks the owner to connect search, and searches once they do", () =>
       expect((yield* connections).search.connected).toBe(false);
 
       yield* send("What's new?");
-      const { toolCallId, capability } = yield* asked;
+      const { toolCallId, kind } = yield* asked;
 
-      expect(capability).toBe("search");
+      expect(kind).toBe("search");
       expect((yield* read).events.at(-1)?.type).toBe("tool-started");
 
       yield* post("/connections/parallel", { key: "test" });

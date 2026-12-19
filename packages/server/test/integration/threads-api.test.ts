@@ -221,7 +221,7 @@ it.live("says which threads wait for the owner to answer a card", () =>
 
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
 
-    yield* openAsk(thread.threadId, "call_1", "google");
+    yield* openAsk(thread.threadId, "call_1", { kind: "google" });
     expect(yield* read("main")).toMatchObject({
       threads: [{ id: 3, working: true, asking: true }],
     });
@@ -239,9 +239,9 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     yield* post("/threads/3/messages", message("Check my calendar and the news."));
     const thread = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(thread);
-    yield* openAsk(thread.threadId, "call_1", "google");
-    yield* openAsk(thread.threadId, "call_2", "search");
-    yield* openAsk(thread.threadId, "call_3", "google");
+    yield* openAsk(thread.threadId, "call_1", { kind: "google" });
+    yield* openAsk(thread.threadId, "call_2", { kind: "search" });
+    yield* openAsk(thread.threadId, "call_3", { kind: "google" });
     const ask = (id: number) =>
       Effect.flatMap(HttpClient.get(`/open-asks/${id}`), (response) =>
         Effect.map(response.status === 200 ? response.json : Effect.succeed(undefined), (body) => ({
@@ -251,7 +251,7 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
       );
     const google = (toolCallId: string) => ({
       toolCallId,
-      capability: "google",
+      kind: "google",
       clientSaved: false,
       adding: false,
     });
@@ -262,7 +262,7 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     });
     expect(yield* ask(2)).toEqual({
       status: 200,
-      body: { thread: 3, asks: [{ toolCallId: "call_2", capability: "search", ranOut: false }] },
+      body: { thread: 3, asks: [{ toolCallId: "call_2", kind: "search", ranOut: false }] },
     });
 
     yield* answerAsks(thread.threadId, "declined", "call_1");

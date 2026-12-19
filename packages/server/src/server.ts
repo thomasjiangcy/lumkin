@@ -4,7 +4,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
-import { type Ask, LumkinApi, providerWords, TooLarge } from "@lumkin/api";
+import { LumkinApi, providerWords, TooLarge } from "@lumkin/api";
+import { withFacts } from "#ask-facts.ts";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
@@ -123,42 +124,6 @@ const SignInHandlers = HttpApiBuilder.group(
 
 const threadId = (id: number | "main") => (id === "main" ? mainThread() : Effect.succeed(id));
 
-const withGoogleFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
-  if (!asks.some(({ capability }) => capability === "google")) {
-    return asks;
-  }
-  const google = yield* Google;
-  const clientSaved = yield* google.clientSaved;
-  const adding = (yield* google.accounts).length > 0;
-
-  return asks.map((ask) => (ask.capability === "google" ? { ...ask, clientSaved, adding } : ask));
-});
-
-const withTelegramBot = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
-  if (!asks.some(({ capability }) => capability === "telegram")) {
-    return asks;
-  }
-  const bot = yield* Effect.flatMap(Telegram, ({ bot }) => bot);
-
-  return Option.match(bot, {
-    onNone: () => asks,
-    onSome: ({ username, started }) =>
-      asks.map((ask) =>
-        ask.capability === "telegram" ? { ...ask, bot: username, paired: started } : ask,
-      ),
-  });
-});
-
-const withSearchFacts = Effect.fn(function* (asks: ReadonlyArray<typeof Ask.Type>) {
-  if (!asks.some(({ capability }) => capability === "search")) {
-    return asks;
-  }
-  const free = yield* Effect.flatMap(Parallel, ({ free }) => free);
-  const ranOut = Option.isSome(free) && free.value.ranOut;
-
-  return asks.map((ask) => (ask.capability === "search" ? { ...ask, ranOut } : ask));
-});
-
 const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
   handlers
     .handle("start", ({ payload }) =>
@@ -185,21 +150,18 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       Effect.flatMap(
         Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
         ({ parentEventId, readUpTo, events, waiting, asks, threads }) =>
-          Effect.map(
-            Effect.flatMap(Effect.flatMap(withGoogleFacts(asks), withTelegramBot), withSearchFacts),
-            (asks) => ({
-              parentEventId,
-              readUpTo,
-              events,
-              asks,
-              threads,
-              waiting: waiting.map(({ id, data, createdAt }) => ({
-                id,
-                content: data.content,
-                createdAt,
-              })),
-            }),
-          ),
+          Effect.map(Effect.forEach(asks, withFacts), (asks) => ({
+            parentEventId,
+            readUpTo,
+            events,
+            asks,
+            threads,
+            waiting: waiting.map(({ id, data, createdAt }) => ({
+              id,
+              content: data.content,
+              createdAt,
+            })),
+          })),
       ).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
@@ -236,12 +198,8 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
           return yield* new HttpApiError.NotFound();
         }
         const { thread, first, rest } = group.value;
-        const [ask = first, ...others] = yield* Effect.orDie(
-          Effect.flatMap(
-            Effect.flatMap(withGoogleFacts([first, ...rest]), withTelegramBot),
-            withSearchFacts,
-          ),
-        );
+        const ask = yield* Effect.orDie(withFacts(first));
+        const others = yield* Effect.orDie(Effect.forEach(rest, withFacts));
 
         return { thread, asks: [ask, ...others] as const };
       }),
@@ -379,12 +337,10 @@ const ConnectionHandlers = HttpApiBuilder.group(
     const use = (provider: Provider) =>
       Effect.gen(function* () {
         yield* changeSetting("model.provider", provider);
-        const waited = yield* connectedAsks(
-          "model",
-          providerWords[provider],
-          modelConnected(provider),
+        const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
+          connectedAsks(kind, providerWords[provider], modelConnected(provider)),
         );
-        yield* Effect.forEach(waited, threadChanged, { discard: true });
+        yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
       }).pipe(
         Effect.provideService(ChatGpt, chatGpt),
         Effect.provideService(OpenAiApi, openAiApi),

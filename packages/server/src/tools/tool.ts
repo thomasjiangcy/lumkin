@@ -2,7 +2,7 @@ import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
 import type { Content } from "@lumkin/api/content.ts";
-import type { Capability } from "#thread/asks.ts";
+import type { Asking } from "#thread/asks.ts";
 
 export type ToolContext = {
   readonly threadId: number;
@@ -11,9 +11,7 @@ export type ToolContext = {
 
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{ readonly message: string }> {}
 
-export class NotConnected extends Data.TaggedError("NotConnected")<{
-  readonly capability: Capability;
-}> {}
+export class AskOwner extends Data.TaggedError("AskOwner")<{ readonly asking: Asking }> {}
 
 export type Arguments = Schema.Top & {
   readonly DecodingServices: never;
@@ -30,7 +28,7 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
   run(
     args: Parameters["Type"],
     context: ToolContext,
-  ): Effect.Effect<typeof Content.Type, ToolFailed | NotConnected, R>;
+  ): Effect.Effect<typeof Content.Type, ToolFailed | AskOwner, R>;
 };
 
 export const text = (text: string): typeof Content.Type => [{ type: "text", text }];

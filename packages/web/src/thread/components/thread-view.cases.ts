@@ -238,7 +238,7 @@ const askingToSearch = [
   responded([call("call-search", searching)], asked + 1500),
   started("call-search", searching, asked + 1600),
 ];
-const searchAsks = [{ toolCallId: "call-search", capability: "search" as const }];
+const searchAsks = [{ toolCallId: "call-search", kind: "search" as const, ranOut: false }];
 
 const searched = [
   ...askingToSearch,
@@ -384,7 +384,7 @@ const askingForGmail = [
   started("call-connect", connectGoogle(""), asked + 1600),
 ];
 const gmailAsks = [
-  { toolCallId: "call-connect", capability: "google" as const, clientSaved: false, adding: false },
+  { toolCallId: "call-connect", kind: "google" as const, clientSaved: false, adding: false },
 ];
 
 const lookedInGmail = [
@@ -419,7 +419,7 @@ const addingAccount = [
   started("call-add", connectGoogle(""), asked + 121_600),
 ];
 const addAsks = [
-  { toolCallId: "call-add", capability: "google" as const, clientSaved: true, adding: true },
+  { toolCallId: "call-add", kind: "google" as const, clientSaved: true, adding: true },
 ];
 
 const addedAccount = [
@@ -437,7 +437,9 @@ const askingForTelegram = [
   responded([call("call-telegram", connectTelegram(""))], asked + 1500),
   started("call-telegram", connectTelegram(""), asked + 1600),
 ];
-const telegramAsks = [{ toolCallId: "call-telegram", capability: "telegram" as const }];
+const telegramAsks = [
+  { toolCallId: "call-telegram", kind: "telegram" as const, bot: null, paired: false },
+];
 
 const connectedTelegram = [
   ...askingForTelegram,
@@ -820,7 +822,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "search-connected": {
     props,
     model: model({
-      connected: { key: "ask-call-search", toolCallId: "call-search", capability: "search" },
+      connected: { key: "ask-call-search", toolCallId: "call-search" },
     }),
     layer: showing(searched),
   },

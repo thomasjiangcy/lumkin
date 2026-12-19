@@ -244,7 +244,7 @@ const Read = Schema.Struct({
   asks: Schema.Array(
     Schema.Struct({
       toolCallId: Schema.String,
-      capability: Schema.String,
+      kind: Schema.String,
       clientSaved: Schema.optionalKey(Schema.Boolean),
       adding: Schema.optionalKey(Schema.Boolean),
     }),
@@ -307,7 +307,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       yield* post("/threads/main/messages", { content: [{ type: "text", text: "My mail?" }] });
       const ask = yield* asked;
       const { toolCallId } = ask;
-      expect(ask).toEqual({ toolCallId, capability: "google", clientSaved: true, adding: false });
+      expect(ask).toEqual({ toolCallId, kind: "google", clientSaved: true, adding: false });
 
       const started = yield* redirected("/connections/google/start");
       expect(started.status).toBe(302);

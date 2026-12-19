@@ -64,7 +64,7 @@ it.live("leaves a thread waiting on the owner unclaimed, until they answer", () 
     });
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
-    yield* openAsk(1, "call_0", "search");
+    yield* openAsk(1, "call_0", { kind: "search" });
     yield* releaseClaim(claim);
 
     expect(yield* claimed).toBeUndefined();

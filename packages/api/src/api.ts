@@ -104,14 +104,7 @@ export const ModelSwitch = Schema.Struct({
   name: Schema.NullOr(Schema.String),
 });
 
-export const Capability = Schema.Literals(["search", "google", "model", "telegram"]);
-
-export const capabilityWords: Readonly<Record<typeof Capability.Type, string>> = {
-  search: "web search",
-  google: "Google",
-  model: "a model",
-  telegram: "Telegram",
-};
+export const AskKind = Schema.Literals(["google", "telegram", "model", "switch-model", "search"]);
 
 export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
@@ -120,17 +113,28 @@ export const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
       ? `Switch back to your ${providerWords[provider]}'s own model?`
       : `Switch to ${name}?`;
 
-export const Ask = Schema.Struct({
-  toolCallId: Schema.String,
-  capability: Capability,
-  clientSaved: Schema.optionalKey(Schema.Boolean),
-  adding: Schema.optionalKey(Schema.Boolean),
-  account: Schema.optionalKey(Schema.String),
-  switching: Schema.optionalKey(ModelSwitch),
-  bot: Schema.optionalKey(Schema.String),
-  paired: Schema.optionalKey(Schema.Boolean),
-  ranOut: Schema.optionalKey(Schema.Boolean),
-});
+const asked = { toolCallId: Schema.String };
+
+export const Ask = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("google"),
+    ...asked,
+    clientSaved: Schema.Boolean,
+    adding: Schema.Boolean,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("telegram"),
+    ...asked,
+    bot: Schema.NullOr(Schema.String),
+    paired: Schema.Boolean,
+  }),
+  Schema.Struct({ kind: Schema.Literal("model"), ...asked }),
+  Schema.Struct({ kind: Schema.Literal("switch-model"), ...asked, to: ModelSwitch }),
+  Schema.Struct({ kind: Schema.Literal("search"), ...asked, ranOut: Schema.Boolean }),
+]);
+
+export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, other: A) =>
+  JSON.stringify({ ...one, toolCallId: "" }) === JSON.stringify({ ...other, toolCallId: "" });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
