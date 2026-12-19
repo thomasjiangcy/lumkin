@@ -249,7 +249,8 @@ export const FollowLatest = Mount.makeStream(
           element.getBoundingClientRect().top -
           scroller.getBoundingClientRect().top;
         const end = () => scroller.scrollHeight - scroller.clientHeight;
-        const distance = () => end() - scroller.scrollTop;
+        let followedTo = end();
+        const distance = () => Math.min(followedTo, end()) - scroller.scrollTop;
         const replyStart = () => {
           const exchanges = column.querySelectorAll<HTMLElement>(":scope > .exchange");
           const last = exchanges[exchanges.length - 1];
@@ -295,6 +296,7 @@ export const FollowLatest = Mount.makeStream(
           report();
         };
         const follow = () => {
+          followedTo = end();
           if (placing) {
             place();
             return;

@@ -6,12 +6,9 @@ const props = {
   id: "ask-call-telegram",
   thread: "main" as const,
   toolCallIds: ["call-telegram"],
-  bot: null,
-  paired: false,
-  reconnecting: false,
+  reconnecting: null,
 };
-const replaceProps = { ...props, bot: "lumkin_home_bot", paired: true };
-const reconnectProps = { ...props, bot: "lumkin_home_bot", paired: true, reconnecting: true };
+const reconnectProps = { ...props, reconnecting: "lumkin_home_bot" };
 const typed = {
   step: "token" as const,
   token: "8412093317:AAHq2vXf9kLm3pR7sT1uW5yZ0bC4dE6gJ8",
@@ -37,7 +34,8 @@ const pairing = {
 };
 
 export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
-  ready: { props },
+  unread: { props, model: { ...typed, token: "", step: "unread" } },
+  ready: { props, model: { ...typed, token: "" } },
   typed: { props, model: typed },
   connecting: { props, model: { ...typed, connecting: true } },
   refused: { props, model: { ...typed, failure: "refused" } },
@@ -49,15 +47,15 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
   "pair-opened": { props, model: { ...pairing, opened: true } },
   "pair-expired": { props, model: { ...pairing, expired: true } },
   "pair-failed": { props, model: { ...pairing, link: null, failure: "failed" } },
-  replace: { props: replaceProps },
+  replace: { props, model: replacing },
   reconnect: { props: reconnectProps },
-  "replace-typed": { props: replaceProps, model: { ...replacing, token: typed.token } },
+  "replace-typed": { props, model: { ...replacing, token: typed.token } },
   "replace-connecting": {
-    props: replaceProps,
+    props,
     model: { ...replacing, token: typed.token, connecting: true },
   },
   "replace-start": {
-    props: replaceProps,
+    props,
     model: {
       ...pairing,
       replacing: "lumkin_home_bot",
@@ -66,7 +64,7 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
     },
   },
   "replace-start-opened": {
-    props: replaceProps,
+    props,
     model: {
       ...pairing,
       replacing: "lumkin_home_bot",

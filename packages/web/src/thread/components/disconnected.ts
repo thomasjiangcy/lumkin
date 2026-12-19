@@ -96,9 +96,7 @@ export const TelegramDisconnected = <M>(
           id: "telegram-reconnect",
           thread: "main",
           toolCallIds: [],
-          bot: options.bot,
-          paired: true,
-          reconnecting: true,
+          reconnecting: options.bot,
         },
         onEmit: { Cancelled: () => options.cancel },
       })

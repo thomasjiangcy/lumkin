@@ -3,14 +3,17 @@ import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { LumkinApi, ParallelStatus } from "@lumkin/api";
 import { External } from "#components/icons.ts";
-import { AskFlag, AskHead, declineAll } from "./ask.ts";
+import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
 export const SearchAskMessage = UiSchema.TaggedEnum({
+  SucceededReadParallelStatus: ParallelStatus.fields,
+  FailedReadParallelStatus: {},
+  RequestedRead: {},
   RequestedFree: {},
   SucceededUseFreeSearch: {},
   FailedUseFreeSearch: {},
@@ -27,6 +30,25 @@ export const SearchAskMessage = UiSchema.TaggedEnum({
 });
 
 export const SearchAskEvents = UiSchema.TaggedEnum({ Connected: {} });
+
+export class ReadParallelStatus extends Command.Service<ReadParallelStatus>()(
+  "thread/ReadParallelStatus",
+  { args: {}, success: SearchAskMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.parallelStatus().pipe(
+          Effect.match({
+            onSuccess: (status) => SearchAskMessage.SucceededReadParallelStatus(status),
+            onFailure: () => SearchAskMessage.FailedReadParallelStatus(),
+          }),
+        );
+    }),
+  );
+}
 
 export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/ConnectSearch", {
   args: { key: Schema.String },
@@ -135,10 +157,10 @@ export const SearchAskNoDeps = Html.component({
     id: Schema.String,
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
-    ranOut: Schema.Boolean,
   }),
   model: Schema.Struct({
-    keying: Schema.Boolean,
+    step: Schema.Literals(["loading", "unread", "retrying", "offer", "key"]),
+    ranOut: Schema.Boolean,
     signingIn: Schema.Boolean,
     key: Schema.String,
     allowing: Schema.Boolean,
@@ -149,16 +171,21 @@ export const SearchAskNoDeps = Html.component({
   message: SearchAskMessage,
   events: SearchAskEvents,
 }).make({
-  init: () => ({
-    keying: false,
-    signingIn: false,
-    key: "",
-    allowing: false,
-    connecting: false,
-    declining: false,
-    failure: null,
-  }),
+  init: ($) =>
+    $.set({
+      step: "loading",
+      ranOut: false,
+      signingIn: false,
+      key: "",
+      allowing: false,
+      connecting: false,
+      declining: false,
+      failure: null,
+    }).run(ReadParallelStatus.make({})),
   update: {
+    SucceededReadParallelStatus: ($, { ranOut }) => $.evolve({ step: "offer", ranOut }),
+    FailedReadParallelStatus: ($) => $.evolve({ step: "unread" }),
+    RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadParallelStatus.make({})),
     RequestedFree: ($) =>
       $.model.allowing
         ? $.model
@@ -166,8 +193,8 @@ export const SearchAskNoDeps = Html.component({
     SucceededUseFreeSearch: ($) => $.evolve({ allowing: false }).emit(SearchAskEvents.Connected()),
     FailedUseFreeSearch: ($) => $.evolve({ allowing: false, failure: "failed" }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, failure: null }),
-    RequestedKey: ($) => $.evolve({ keying: true, failure: null }),
-    RequestedBack: ($) => $.evolve({ keying: false, failure: null }),
+    RequestedKey: ($) => $.evolve({ step: "key", failure: null }),
+    RequestedBack: ($) => $.evolve({ step: "offer", failure: null }),
     UpdatedKey: ($, { text }) => $.evolve({ key: text, failure: null }),
     RequestedConnect: ($) =>
       $.model.connecting || $.model.key.trim() === ""
@@ -187,7 +214,7 @@ export const SearchAskNoDeps = Html.component({
     SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
     FailedDeclineAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
-  view: (h, { keying, signingIn, key, allowing, connecting, declining, failure }) => {
+  view: (h, { step, ranOut, signingIn, key, allowing, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
     const busy = allowing || connecting || declining;
     const flag = AskFlag(h, failure === null ? null : failureWords[failure]);
@@ -208,7 +235,19 @@ export const SearchAskNoDeps = Html.component({
         .on("click", SearchAskMessage.RequestedSignIn())
         .children(...words);
 
-    if (!keying) {
+    if (step === "loading") {
+      return Loading(h);
+    }
+    if (step === "unread" || step === "retrying") {
+      return Unread(h, {
+        id: title,
+        title: "Search the web",
+        retrying: step === "retrying",
+        retry: SearchAskMessage.RequestedRead(),
+        notNow: notNow(h, busy, declining),
+      });
+    }
+    if (step === "offer") {
       return h.div
         .class("ask", "paper", "search-ask")
         .attrs({ "aria-labelledby": title })
@@ -217,14 +256,12 @@ export const SearchAskNoDeps = Html.component({
             .class("ask-title")
             .attr("id", title)
             .children(
-              h.props.ranOut
-                ? "Parallel's free searches ran out for now"
-                : "Search the web with Parallel?",
+              ranOut ? "Parallel's free searches ran out for now" : "Search the web with Parallel?",
             ),
           h.p
             .class("ask-facts")
             .children(
-              h.props.ranOut
+              ranOut
                 ? "Lumkin can search again later, or now if you sign in to Parallel. Searches then go on your Parallel account."
                 : "Lumkin looks things up with Parallel, a search service. It's free up to a limit, with nothing to sign up for. What Lumkin searches for goes to Parallel.",
             ),
@@ -237,7 +274,7 @@ export const SearchAskNoDeps = Html.component({
             notNow(h, busy, declining),
             signingIn
               ? signIn(["button", "ask-open"], "Open Parallel again", External(h))
-              : h.props.ranOut
+              : ranOut
                 ? signIn(["button", "parallel-sign-in"], ParallelMark(h), "Sign in to Parallel")
                 : h.button
                     .class("button", "primary")
@@ -250,7 +287,7 @@ export const SearchAskNoDeps = Html.component({
             h.p
               .class("ask-note", "search-more")
               .children(
-                ...(h.props.ranOut
+                ...(ranOut
                   ? ["Or ", toKey("use an API key"), " instead."]
                   : [
                       "Have a Parallel account? ",
@@ -307,5 +344,10 @@ export const SearchAskNoDeps = Html.component({
 });
 
 export const SearchAsk = SearchAskNoDeps.pipe(
-  Component.provide([ConnectSearch.layer, UseFreeSearch.layer, DeclineAsks.layer]),
+  Component.provide([
+    ReadParallelStatus.layer,
+    ConnectSearch.layer,
+    UseFreeSearch.layer,
+    DeclineAsks.layer,
+  ]),
 );

@@ -245,8 +245,6 @@ const Read = Schema.Struct({
     Schema.Struct({
       toolCallId: Schema.String,
       kind: Schema.String,
-      clientSaved: Schema.optionalKey(Schema.Boolean),
-      adding: Schema.optionalKey(Schema.Boolean),
     }),
   ),
 });
@@ -254,6 +252,10 @@ const Read = Schema.Struct({
 const read = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap((response) => response.json),
   Effect.flatMap(Schema.decodeUnknownEffect(Read)),
+);
+
+const status = HttpClient.get("/connections/google").pipe(
+  Effect.flatMap((response) => response.json),
 );
 
 const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -307,7 +309,8 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       yield* post("/threads/main/messages", { content: [{ type: "text", text: "My mail?" }] });
       const ask = yield* asked;
       const { toolCallId } = ask;
-      expect(ask).toEqual({ toolCallId, kind: "google", clientSaved: true, adding: false });
+      expect(ask).toEqual({ toolCallId, kind: "google" });
+      expect(yield* status).toEqual({ clientSaved: true, accounts: [] });
 
       const started = yield* redirected("/connections/google/start");
       expect(started.status).toBe(302);
@@ -328,6 +331,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         accepted: true,
         account: "ana@example.com",
       });
+      expect(yield* status).toEqual({ clientSaved: true, accounts: ["ana@example.com"] });
       expect((yield* read).asks).toEqual([]);
       expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
         "As ana@example.com. Each function takes the account.",

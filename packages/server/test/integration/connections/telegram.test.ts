@@ -47,11 +47,13 @@ const Read = Schema.Struct({
     Schema.Struct({
       toolCallId: Schema.String,
       kind: Schema.String,
-      bot: Schema.optionalKey(Schema.NullOr(Schema.String)),
-      paired: Schema.optionalKey(Schema.Boolean),
     }),
   ),
 });
+
+const status = HttpClient.get("/connections/telegram").pipe(
+  Effect.flatMap((response) => response.json),
+);
 
 const Pairing = Schema.Struct({
   username: Schema.String,
@@ -226,8 +228,9 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       const { toolCallId } = yield* asked;
 
       expect((yield* post("/connections/telegram/pairing")).status).toBe(404);
+      expect(yield* status).toEqual({ bot: null, paired: false });
       yield* telegram.connect(bot);
-      expect((yield* asked).bot).toBe("lumkin_home_bot");
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false });
 
       const { username, link } = yield* pairing;
       expect(username).toBe("lumkin_home_bot");
@@ -324,10 +327,11 @@ it.live(
         yield* post("/threads/main/messages", {
           content: [{ type: "text", text: "Use my family bot instead" }],
         });
-        expect(yield* asked).toMatchObject({ bot: "lumkin_home_bot", paired: true });
+        yield* asked;
+        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
 
         expect(yield* telegram.connect(family)).toBe(false);
-        expect(yield* asked).toMatchObject({ bot: "lumkin_family_bot", paired: false });
+        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: false });
         expect(yield* answer(family.username, added(7))).toEqual(Option.none());
 
         const { username, link } = yield* pairing;

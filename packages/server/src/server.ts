@@ -5,7 +5,6 @@ import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 
 import { LumkinApi, providerWords, TooLarge } from "@lumkin/api";
-import { withFacts } from "#ask-facts.ts";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
@@ -147,22 +146,19 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("read", ({ params, query }) =>
-      Effect.flatMap(
-        Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)),
-        ({ parentEventId, readUpTo, events, waiting, asks, threads }) =>
-          Effect.map(Effect.forEach(asks, withFacts), (asks) => ({
-            parentEventId,
-            readUpTo,
-            events,
-            asks,
-            threads,
-            waiting: waiting.map(({ id, data, createdAt }) => ({
-              id,
-              content: data.content,
-              createdAt,
-            })),
+      Effect.flatMap(threadId(params.id), (id) => readThread(id, query.after)).pipe(
+        Effect.map(({ parentEventId, readUpTo, events, waiting, asks, threads }) => ({
+          parentEventId,
+          readUpTo,
+          events,
+          asks,
+          threads,
+          waiting: waiting.map(({ id, data, createdAt }) => ({
+            id,
+            content: data.content,
+            createdAt,
           })),
-      ).pipe(
+        })),
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),
@@ -198,10 +194,8 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
           return yield* new HttpApiError.NotFound();
         }
         const { thread, first, rest } = group.value;
-        const ask = yield* Effect.orDie(withFacts(first));
-        const others = yield* Effect.orDie(Effect.forEach(rest, withFacts));
 
-        return { thread, asks: [ask, ...others] as const };
+        return { thread, asks: [first, ...rest] as const };
       }),
     )
     .handle("decline", ({ params }) =>
@@ -433,6 +427,11 @@ const ConnectionHandlers = HttpApiBuilder.group(
           .connect(payload)
           .pipe(Effect.andThen(use("anthropic_api")), Effect.andThen(changed), Effect.orDie),
       )
+      .handle("parallelStatus", () =>
+        Effect.map(Effect.orDie(parallel.free), (free) => ({
+          ranOut: Option.exists(free, ({ ranOut }) => ranOut),
+        })),
+      )
       .handle("connectParallel", ({ payload }) =>
         Effect.gen(function* () {
           yield* search.checkParallel(payload.key).pipe(
@@ -451,6 +450,15 @@ const ConnectionHandlers = HttpApiBuilder.group(
         }),
       )
       .handle("useFreeSearch", () => Effect.orDie(useFreeSearch()))
+      .handle("telegramStatus", () =>
+        Effect.map(
+          Effect.orDie(telegram.bot),
+          Option.match({
+            onNone: () => ({ bot: null, paired: false }),
+            onSome: ({ username, started }) => ({ bot: username, paired: started }),
+          }),
+        ),
+      )
       .handle("connectTelegram", ({ payload }) =>
         Effect.gen(function* () {
           const username = yield* telegram.botUsername(payload.token).pipe(
@@ -480,6 +488,9 @@ const ConnectionHandlers = HttpApiBuilder.group(
             ? Effect.fail(new HttpApiError.NotFound())
             : Effect.orDie(newPairingLink(bot.value.username)),
         ),
+      )
+      .handle("googleStatus", () =>
+        Effect.orDie(Effect.all({ clientSaved: google.clientSaved, accounts: google.accounts })),
       )
       .handle("saveGoogleClient", ({ payload }) =>
         payload.clientId.endsWith(".apps.googleusercontent.com")

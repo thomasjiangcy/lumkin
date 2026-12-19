@@ -3,14 +3,17 @@ import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { GoogleStatus, LumkinApi } from "@lumkin/api";
 import { Check, External } from "#components/icons.ts";
-import { AskFlag, AskHead, declineAll } from "./ask.ts";
+import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
 
 export const GoogleAskMessage = UiSchema.TaggedEnum({
+  SucceededReadGoogleStatus: GoogleStatus.fields,
+  FailedReadGoogleStatus: {},
+  RequestedRead: {},
   UpdatedClientId: { text: Schema.String },
   UpdatedSecret: { text: Schema.String },
   RequestedSave: {},
@@ -24,6 +27,25 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   SucceededDeclineGoogleAsks: {},
   FailedDeclineGoogleAsks: {},
 });
+
+export class ReadGoogleStatus extends Command.Service<ReadGoogleStatus>()(
+  "thread/ReadGoogleStatus",
+  { args: {}, success: GoogleAskMessage },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.connections.googleStatus().pipe(
+          Effect.match({
+            onSuccess: (status) => GoogleAskMessage.SucceededReadGoogleStatus(status),
+            onFailure: () => GoogleAskMessage.FailedReadGoogleStatus(),
+          }),
+        );
+    }),
+  );
+}
 
 export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
   "thread/SaveGoogleClient",
@@ -146,13 +168,13 @@ export const GoogleAskNoDeps = Html.component({
     id: Schema.String,
     thread: ThreadId,
     toolCallIds: Schema.Array(Schema.String),
-    clientSaved: Schema.Boolean,
-    adding: Schema.Boolean,
     account: Schema.NullOr(Schema.String),
     returnAddress: Schema.String,
   }),
   model: Schema.Struct({
-    step: Schema.Literals(["setup", "signIn"]),
+    step: Schema.Literals(["loading", "unread", "retrying", "setup", "signIn"]),
+    clientSaved: Schema.Boolean,
+    adding: Schema.Boolean,
     clientId: Schema.String,
     secret: Schema.String,
     saving: Schema.Boolean,
@@ -165,7 +187,9 @@ export const GoogleAskNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set({
-      step: $.props.clientSaved ? "signIn" : "setup",
+      step: "loading",
+      clientSaved: false,
+      adding: false,
       clientId: "",
       secret: "",
       saving: false,
@@ -173,8 +197,16 @@ export const GoogleAskNoDeps = Html.component({
       signingIn: false,
       declining: false,
       flag: null,
-    }),
+    }).run(ReadGoogleStatus.make({})),
   update: {
+    SucceededReadGoogleStatus: ($, { clientSaved, accounts }) =>
+      $.evolve({
+        step: clientSaved ? "signIn" : "setup",
+        clientSaved,
+        adding: accounts.length > 0,
+      }),
+    FailedReadGoogleStatus: ($) => $.evolve({ step: "unread" }),
+    RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadGoogleStatus.make({})),
     UpdatedClientId: ($, { text }) => $.evolve({ clientId: text, flag: null }),
     UpdatedSecret: ($, { text }) => $.evolve({ secret: text, flag: null }),
     RequestedSave: ($) =>
@@ -202,7 +234,8 @@ export const GoogleAskNoDeps = Html.component({
     FailedDeclineGoogleAsks: ($) => $.evolve({ declining: false, flag: "failed" }),
   },
   view: (h, model) => {
-    const { adding, account, returnAddress, clientSaved } = h.props;
+    const { account, returnAddress } = h.props;
+    const { adding, clientSaved } = model;
     const title = `${h.props.id}-title`;
     const named = adding ? "Add another Google account" : "Connect Google";
     const busy = model.saving || model.declining;
@@ -214,6 +247,18 @@ export const GoogleAskNoDeps = Html.component({
       .on("click", GoogleAskMessage.RequestedDecline())
       .children(model.declining ? "Skipping…" : "Not now");
 
+    if (model.step === "loading") {
+      return Loading(h);
+    }
+    if (model.step === "unread" || model.step === "retrying") {
+      return Unread(h, {
+        id: title,
+        title: named,
+        retrying: model.step === "retrying",
+        retry: GoogleAskMessage.RequestedRead(),
+        notNow,
+      });
+    }
     if (model.step === "setup") {
       return h.form
         .class("ask", "google-ask", "paper", model.flag === "notClientId" && "rejected")
@@ -345,5 +390,10 @@ export const GoogleAskNoDeps = Html.component({
 });
 
 export const GoogleAsk = GoogleAskNoDeps.pipe(
-  Component.provide([SaveGoogleClient.layer, CopyAddress.layer, DeclineGoogleAsks.layer]),
+  Component.provide([
+    ReadGoogleStatus.layer,
+    SaveGoogleClient.layer,
+    CopyAddress.layer,
+    DeclineGoogleAsks.layer,
+  ]),
 );

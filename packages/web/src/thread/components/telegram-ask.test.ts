@@ -8,6 +8,7 @@ import {
   DeclineTelegramAsks,
   LinkLapses,
   PairTelegram,
+  ReadTelegramStatus,
   TelegramAskMessage,
   TelegramAskEvents,
   TelegramAskNoDeps,
@@ -17,10 +18,15 @@ const props = {
   id: "ask-call-telegram",
   thread: 3,
   toolCallIds: ["call-telegram"],
-  bot: null,
-  paired: false,
-  reconnecting: false,
+  reconnecting: null,
 };
+
+const opened = (bot: string | null = null, paired = false) =>
+  Effect.map(HtmlScene.make(TelegramAskNoDeps, props), (scene) =>
+    scene
+      .expectExact(ReadTelegramStatus.make({}))
+      .resolve(ReadTelegramStatus, TelegramAskMessage.SucceededReadTelegramStatus({ bot, paired })),
+  );
 const link = "https://t.me/lumkin_home_bot?start=Zx8mQ2";
 const expiresAt = 1_800_000_000_000;
 
@@ -32,7 +38,7 @@ it.live(
   "asks for a bot's token, and says it's connected once Telegram takes it, if the owner is paired",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(TelegramAskNoDeps, props);
+      const scene = yield* opened();
 
       scene
         .expect(Locator.text("Connect Telegram"))
@@ -68,7 +74,7 @@ it.live(
 
 it.live("says when Telegram didn't answer, or the token didn't reach Lumkin", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, props);
+    const scene = yield* opened();
 
     scene
       .type(tokenBox, "123:right")
@@ -90,7 +96,7 @@ it.live("says when Telegram didn't answer, or the token didn't reach Lumkin", ()
 
 it.live("goes on without Telegram when the owner says not now", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, props);
+    const scene = yield* opened();
 
     scene
       .click(notNow)
@@ -105,7 +111,7 @@ const openTelegram = HtmlLocator.role("link", { name: "Open Telegram" });
 
 it.live("goes on to pairing once the bot is connected", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, props);
+    const scene = yield* opened();
 
     scene
       .type(tokenBox, "123:right")
@@ -136,7 +142,7 @@ it.live("goes on to pairing once the bot is connected", () =>
 
 it.live("pairs straight away when the bot was connected before", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, { ...props, bot: "lumkin_home_bot" });
+    const scene = yield* opened("lumkin_home_bot");
 
     scene
       .expectExact(PairTelegram.make({}))
@@ -156,7 +162,7 @@ it.live("pairs straight away when the bot was connected before", () =>
 
 it.live("gets a new link when one expires, and says so if it was opened", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, { ...props, bot: "lumkin_home_bot" });
+    const scene = yield* opened("lumkin_home_bot");
 
     scene
       .expectExact(PairTelegram.make({}))
@@ -193,7 +199,7 @@ it.live("gets a new link when one expires, and says so if it was opened", () =>
 
 it.live("offers to try again when no link came back", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, { ...props, bot: "lumkin_home_bot" });
+    const scene = yield* opened("lumkin_home_bot");
 
     scene
       .expectExact(PairTelegram.make({}))
@@ -214,11 +220,7 @@ it.live("offers to try again when no link came back", () =>
 
 it.live("replaces a paired bot, and asks the owner to start the new one", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TelegramAskNoDeps, {
-      ...props,
-      bot: "lumkin_home_bot",
-      paired: true,
-    });
+    const scene = yield* opened("lumkin_home_bot", true);
     const replace = HtmlLocator.role("button", { name: "Replace" });
 
     scene
@@ -253,9 +255,7 @@ it.live("connects a refused bot again, and cancels without declining anything", 
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TelegramAskNoDeps, {
       ...props,
-      bot: "lumkin_home_bot",
-      paired: true,
-      reconnecting: true,
+      reconnecting: "lumkin_home_bot",
     });
 
     scene

@@ -249,12 +249,7 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
           body,
         })),
       );
-    const google = (toolCallId: string) => ({
-      toolCallId,
-      kind: "google",
-      clientSaved: false,
-      adding: false,
-    });
+    const google = (toolCallId: string) => ({ toolCallId, kind: "google" });
 
     expect(yield* ask(1)).toEqual({
       status: 200,
@@ -262,7 +257,7 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     });
     expect(yield* ask(2)).toEqual({
       status: 200,
-      body: { thread: 3, asks: [{ toolCallId: "call_2", kind: "search", ranOut: false }] },
+      body: { thread: 3, asks: [{ toolCallId: "call_2", kind: "search" }] },
     });
 
     yield* answerAsks(thread.threadId, "declined", "call_1");
