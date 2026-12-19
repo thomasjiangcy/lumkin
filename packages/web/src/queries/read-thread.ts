@@ -5,6 +5,8 @@ import { HttpApiClient } from "effect/http-api";
 import { Ask, Connection, LumkinApi, Settings, ThreadOn, Waiting } from "@lumkin/api";
 import { PlainEvent } from "@lumkin/api/events.ts";
 
+import { keepConnected } from "./keep-connected.ts";
+
 export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
 
 const Thread = Schema.Struct({
@@ -47,7 +49,8 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             },
             connected: false,
           };
-          let read = false;
+
+          let answered = false;
 
           const readNew = Effect.suspend(() => {
             const last = thread.events.at(-1);
@@ -62,7 +65,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             ]);
           }).pipe(
             Effect.map(([latest, connections, settings]) => {
-              read = true;
+              answered = true;
               thread = {
                 ...latest,
                 events: [...thread.events, ...latest.events],
@@ -82,10 +85,15 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             Stream.mapEffect(() => readNew),
           );
 
-          const lost = Effect.sync(() => (thread = { ...thread, connected: false })).pipe(
-            Stream.fromEffect,
-            Stream.filter(() => read),
-          );
+          const lost = Stream.suspend(() => {
+            const dropped = answered;
+            answered = false;
+            if (dropped || !thread.connected) {
+              return Stream.empty;
+            }
+            thread = { ...thread, connected: false };
+            return Stream.make(thread);
+          });
 
           return listening.pipe(
             Stream.catchTag("Unauthorized", () =>
@@ -96,8 +104,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             ),
             Stream.catchCause(() => Stream.empty),
             Stream.concat(lost),
-            Stream.concat(Stream.drain(Stream.fromEffect(Effect.sleep("2 seconds")))),
-            Stream.forever,
+            keepConnected,
           );
         });
     }),
