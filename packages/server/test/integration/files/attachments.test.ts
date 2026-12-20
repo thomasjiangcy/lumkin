@@ -7,7 +7,6 @@ import * as LocalFiles from "#files/local.ts";
 import { localIn, none } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
-import { NewDatabase } from "../new-database.ts";
 
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -95,5 +94,5 @@ it.live("copies the files a message has into the thread's workspace, under their
       ),
     ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
     yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(none));
-  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
+  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer])),
 );

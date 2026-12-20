@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Context, Effect, Layer, Option, Path } from "effect";
 
 import { dataDirectory } from "#database/database.ts";
-import { kindOf } from "#thread/kind.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
 
@@ -14,12 +13,6 @@ export class Environments extends Context.Service<
     ) => Effect.Effect<Option.Option<Context.Service.Shape<typeof Environment>>>;
   }
 >()("lumkin/Environments") {}
-
-export const workspaceFor = Effect.fn("environments.workspaceFor")(function* (threadId: number) {
-  const { forThread } = yield* Environments;
-
-  return (yield* kindOf(threadId)) === "shared" ? Option.none() : yield* forThread(threadId);
-});
 
 export const none = Layer.succeed(Environments, {
   forThread: () => Effect.succeedNone,

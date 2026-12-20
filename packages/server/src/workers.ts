@@ -12,7 +12,7 @@ import type { Updates } from "#updates.ts";
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
-import { workspaceFor } from "#environment/environments.ts";
+import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#model/model.ts";
 import { connected, Models } from "#model/models.ts";
@@ -28,7 +28,8 @@ const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const kind = yield* kindOf(claim.threadId);
-  const environment = yield* workspaceFor(claim.threadId);
+  const environments = yield* Environments;
+  const environment = yield* environments.forThread(claim.threadId);
   const search = yield* Search;
   const mcp = yield* McpServers;
   const model = yield* Effect.flatMap(Models, ({ current }) => current);

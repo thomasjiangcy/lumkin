@@ -71,7 +71,7 @@ export const stoppedNote =
   "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
 
 export const notRun = {
-  wroteAgain: "Not run, because a new message came first. Call it again if it still fits.",
+  wroteAgain: "Not run, because the owner wrote again first. Call it again if it still fits.",
   stopped: "Not run, because the owner stopped you.",
   failed: "Not run, because the turn failed.",
   unknown: "This tool was not run.",

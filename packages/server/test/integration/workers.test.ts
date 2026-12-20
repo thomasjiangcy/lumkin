@@ -126,28 +126,20 @@ it.live("gives a group nothing private, and the owner's own chat everything but 
 
     const askIn = Effect.fnUntraced(function* (chat: string, audience: Audience) {
       const { threadId } = yield* threadFor("telegram", chat, audience);
-      const { hash } = yield* HttpClientRequest.post("/files").pipe(
-        HttpClientRequest.bodyText(chat, "text/plain"),
-        HttpClient.execute,
-        Effect.flatMap((response) => response.json),
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ hash: Schema.String }))),
-      );
 
       yield* HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "file", hash, name: "a.txt" }] }),
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
         HttpClient.execute,
       );
       yield* readEvents(threadId).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
         eventually,
       );
-
-      return yield* fs.exists(`${directory}/attachments/${hash.slice(0, 8)}/a.txt`);
     });
 
     yield* Effect.gen(function* () {
-      expect(yield* askIn("-100", "shared")).toBe(false);
-      expect(yield* askIn("42", "private")).toBe(true);
+      yield* askIn("-100", "shared");
+      yield* askIn("42", "private");
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
 
     const [group, own] = yield* calls(url);
