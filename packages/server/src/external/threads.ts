@@ -214,6 +214,7 @@ const Failure = Schema.fromJsonString(ModelFailure);
 
 export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   externalThreadId: number,
+  since: number,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -232,7 +233,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.type = 'model-responded'
-        and json_extract(events.data, '$.stopReason') = 'stop'
+        and json_extract(events.data, '$.stopReason') = 'stop' and events.created_at >= ${since}
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
       union all
@@ -249,7 +250,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.type = 'turn-finished'
-        and json_extract(events.data, '$.reason') = 'failed'
+        and json_extract(events.data, '$.reason') = 'failed' and events.created_at >= ${since}
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
       order by eventId

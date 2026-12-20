@@ -165,6 +165,25 @@ export const refused = Effect.fn("telegram.refused")(function* (
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
 });
 
+const handle = Effect.fn("telegram.handle")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  update: Update,
+) {
+  const action = yield* answer(bot.username, update).pipe(
+    Effect.catchCause((cause) =>
+      Effect.as(
+        Effect.logWarning("Couldn't handle a Telegram update", cause),
+        Option.none<Action>(),
+      ),
+    ),
+  );
+
+  if (Option.isSome(action)) {
+    yield* act(telegram, bot, action.value);
+  }
+});
+
 const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Service, bot: Bot) {
   let offset: number | undefined;
 
@@ -178,18 +197,9 @@ const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Ser
     );
 
     for (const update of updates) {
-      const action = yield* answer(bot.username, update).pipe(
-        Effect.catchCause((cause) =>
-          Effect.as(
-            Effect.logWarning("Couldn't handle a Telegram update", cause),
-            Option.none<Action>(),
-          ),
-        ),
-      );
+      const handled = handle(telegram, bot, update);
 
-      if (Option.isSome(action)) {
-        yield* act(telegram, bot, action.value);
-      }
+      yield* update.callback_query === undefined ? handled : Effect.uninterruptible(handled);
       offset = update.update_id + 1;
     }
   }

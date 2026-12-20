@@ -9,6 +9,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
+import type { Telegram } from "#connections/telegram.ts";
 import { Environments } from "#environment/environments.ts";
 import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#model/model.ts";
@@ -46,6 +47,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Models
     | Google
     | Parallel
+    | Telegram
   >();
 
   return yield* step(claim).pipe(

@@ -26,7 +26,12 @@ const modelOf = (
   model,
 });
 
-const from = (account: typeof google | { kind: "search"; withKey: boolean }) => ({
+const from = (
+  account:
+    | typeof google
+    | { kind: "search"; withKey: boolean }
+    | { kind: "telegram"; account: string },
+) => ({
   ...ask,
   asked: { kind: "disconnect" as const, from: account },
 });
@@ -54,5 +59,9 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   "disconnect-only-model": modelOf("claude_plan", true, null),
   "disconnect-unused-key": modelOf("openai_api", false, "claude_plan"),
   "disconnect-search": { props: from({ kind: "search", withKey: true }), model },
+  "disconnect-telegram": {
+    props: from({ kind: "telegram", account: "lumkin_home_bot" }),
+    model,
+  },
   "disconnect-free-search": { props: from({ kind: "search", withKey: false }), model },
 });

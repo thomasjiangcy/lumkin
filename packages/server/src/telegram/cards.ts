@@ -44,6 +44,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
     }
     case "search":
       return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
+    case "telegram":
+      return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.`;
   }
 };
 

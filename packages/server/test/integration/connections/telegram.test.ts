@@ -22,11 +22,12 @@ import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
-import { nextPart, typingIn } from "#telegram/delivery.ts";
+import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { answer, connectedResult, expiredWords, pairedWords } from "#telegram/polling.ts";
+import { answer, connectedResult, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText } from "#telegram/cards.ts";
+import { disconnectedResult } from "#connections/disconnect.ts";
 import { declinedResult, firstOpenAsk } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
@@ -40,7 +41,12 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
-import { givingUpOnStalls, type Hosted, startTelegramApi } from "./telegram-api.ts";
+import {
+  givingUpOnStalls,
+  type Hosted,
+  startTelegramApi,
+  startTelegramBot,
+} from "./telegram-api.ts";
 
 const Read = Schema.Struct({
   asks: Schema.Array(
@@ -147,10 +153,14 @@ const connecting = [
   { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
 ];
 
+const Served = Layer.merge(Server, Workers);
+const ServedWithTelegram = Layer.mergeAll(Served, Polling, Delivery);
+
 const serving = <A, E, R>(
   test: Effect.Effect<A, E, R> | ((url: string) => Effect.Effect<A, E, R>),
   rules: ReadonlyArray<unknown> = connecting,
   telegramUrl?: string,
+  running: typeof Served = Served,
 ) =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(rules);
@@ -159,7 +169,7 @@ const serving = <A, E, R>(
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
-            Layer.merge(Server, Workers).pipe(
+            running.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([ConnectedToEmulator(url), none, toWorkers]),
               Layer.provideMerge([inProcess, toListeners]),
@@ -1080,4 +1090,102 @@ it.live(
         api.url,
       );
     }).pipe(Effect.provide(TestClock.layer()), Effect.scoped),
+);
+
+const Keyboard = Schema.Struct({
+  text: Schema.String,
+  reply_markup: Schema.Struct({
+    inline_keyboard: Schema.Array(
+      Schema.Array(Schema.Struct({ text: Schema.String, callback_data: Schema.String })),
+    ),
+  }),
+});
+
+it.live("disconnects from its own button, then comes back without what it missed", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
+    const told = (method: string) => api.asked.filter((each) => each.method === method);
+    const texts = () => told("sendMessage").map(({ body }) => body["text"]);
+    const until = (done: () => boolean) =>
+      soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
+    const pairUp = (id: number) =>
+      Effect.gen(function* () {
+        const paired = yield* post("/connections/telegram", { token: "123:fake" });
+        expect(yield* paired.json).toEqual({ paired: false });
+
+        const before = texts().filter((text) => text === pairedWords).length;
+        api.receive(message(id, { text: `/start ${codeOf((yield* pairing).link)}` }));
+        yield* until(() => texts().filter((text) => text === pairedWords).length > before);
+      });
+
+    yield* serving(
+      Effect.gen(function* () {
+        const telegram = yield* Telegram;
+        const sql = yield* SqlClient.SqlClient;
+        const eventsOf = Effect.gen(function* () {
+          const [linked] = yield* sql<{ readonly threadId: number }>`
+            select thread_id as threadId from external_threads where external_id = '42'
+          `;
+          return yield* readEvents(linked?.threadId ?? 0);
+        });
+
+        yield* pairUp(1);
+        expect(told("deleteWebhook")).toEqual([
+          { method: "deleteWebhook", body: { drop_pending_updates: true } },
+        ]);
+
+        api.receive(message(2, { text: "Disconnect Telegram" }));
+        yield* until(() => texts().length === 2);
+        const card = yield* Schema.decodeUnknownEffect(Keyboard)(told("sendMessage")[1]?.body);
+        const button = card.reply_markup.inline_keyboard[0]?.[1];
+
+        expect(card.text).toMatch(/^Disconnect @lumkin_home_bot\?\n\nThis chat goes quiet/);
+        expect(button?.text).toBe("Disconnect");
+
+        api.receive(pressing(1003, 7, button?.callback_data ?? ""));
+        const finished = yield* soon(
+          eventsOf.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
+        );
+        yield* until(() => !api.isPolled() && told("answerCallbackQuery").length === 1);
+
+        expect(yield* telegram.bot).toEqual(Option.none());
+        expect(told("editMessageText")).toEqual([
+          {
+            method: "editMessageText",
+            body: expect.objectContaining({ text: `${card.text}\n\nDisconnected.` }),
+          },
+        ]);
+        expect(finished.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
+          accepted: true,
+          content: [{ text: disconnectedResult({ kind: "telegram", account: "lumkin_home_bot" }) }],
+        });
+
+        api.receive(message(4, { text: "Are you there?" }));
+        yield* Effect.sleep(Duration.millis(200));
+        expect(texts()).toHaveLength(2);
+
+        yield* pairUp(5);
+        api.receive(message(6, { text: "Hello again" }));
+        yield* until(() => texts().length === 4);
+
+        expect(texts().slice(2)).toEqual([pairedWords, "Hello."]);
+        expect(JSON.stringify(yield* eventsOf)).not.toContain("Are you there?");
+      }),
+      [
+        {
+          id: "again",
+          match: { textContains: "Hello again" },
+          reply: [{ type: "text", text: "Hello." }],
+        },
+        {
+          id: "disconnect",
+          match: { hasToolResult: false },
+          reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "telegram" } }],
+        },
+        { id: "gone", reply: [{ type: "text", text: "Telegram is off now." }] },
+      ],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
 );

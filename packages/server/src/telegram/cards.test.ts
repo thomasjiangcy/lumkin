@@ -162,6 +162,9 @@ it("says what disconnecting changes, with a Disconnect button", () => {
   expect(closedText({ payload: JSON.stringify(google), accepted: true, stopped: null })).toMatch(
     /\n\nDisconnected\.$/,
   );
+  expect(disconnecting({ kind: "telegram", account: "lumkin_home_bot" }).text).toBe(
+    "Disconnect @lumkin_home_bot?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.",
+  );
   expect(disconnecting({ ...model, inUse: true, next: "claude_plan" }).text).toBe(
     "Disconnect your OpenAI API key? I'll think with your Claude plan instead.",
   );

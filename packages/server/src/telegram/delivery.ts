@@ -49,7 +49,7 @@ type Next = {
     }
 );
 
-export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: number) {
+export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: number, since = 0) {
   const linked = yield* linkedState(provider, threadId);
 
   if (Option.isNone(linked)) {
@@ -58,7 +58,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: numb
   const { id, externalId } = linked.value;
   const at = { externalThreadId: id, chatId: Number(externalId) };
 
-  for (const unsent of yield* unsentReplies(id)) {
+  for (const unsent of yield* unsentReplies(id, since)) {
     if (unsent.kind === "failed") {
       if (unsent.sent === 0) {
         return Option.some<Next>({
@@ -241,7 +241,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     return;
   }
   while (true) {
-    const next = yield* nextPart(threadId);
+    const next = yield* nextPart(threadId, bot.connectedAt);
 
     if (Option.isNone(next)) {
       break;

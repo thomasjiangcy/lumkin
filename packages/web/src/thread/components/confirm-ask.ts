@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { Disconnecting, LumkinApi, ModelSwitch } from "@lumkin/api";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { Check } from "#components/icons.ts";
-import { GoogleMark, Logo, ParallelMark } from "#components/logos.ts";
+import { GoogleMark, Logo, ParallelMark, TelegramMark } from "#components/logos.ts";
 import {
   connectionNames,
   credentialNames,
@@ -131,6 +131,12 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: "Lumkin will ask to connect it again the next time it needs to search.",
         note: from.withKey ? forgottenKey("Parallel") : null,
       };
+    case "telegram":
+      return {
+        title: `Disconnect @${from.account}?`,
+        facts: "Your Telegram messages won't reach Lumkin, and Lumkin can't reply there.",
+        note: "The bot itself stays yours, in BotFather.",
+      };
   }
 };
 
@@ -162,6 +168,8 @@ const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Logo(h, providerOf[asked.from.provider]);
     case "search":
       return ParallelMark(h);
+    case "telegram":
+      return TelegramMark(h);
   }
 };
 
