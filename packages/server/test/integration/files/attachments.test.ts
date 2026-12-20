@@ -7,6 +7,8 @@ import * as LocalFiles from "#files/local.ts";
 import { localIn, none } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
+import { threadFor } from "#external/threads.ts";
+import { NewDatabase } from "../new-database.ts";
 
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -94,5 +96,22 @@ it.live("copies the files a message has into the thread's workspace, under their
       ),
     ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
     yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(none));
-  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer])),
+  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
+);
+
+it.live("keeps files sent in a group out of the owner's workspace", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const workspace = yield* fs.makeTempDirectoryScoped();
+    const group = yield* threadFor("telegram", "-100", "shared");
+    const own = yield* threadFor("telegram", "42", "private");
+    const files = [{ ...(yield* put(encode("Hi."))), mediaType: "text/plain", name: "a.txt" }];
+    const copied = fs.exists(`${workspace}/attachments`);
+
+    yield* copyAttachments(group.threadId, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
+    expect(yield* copied).toBe(false);
+
+    yield* copyAttachments(own.threadId, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
+    expect(yield* copied).toBe(true);
+  }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
 );

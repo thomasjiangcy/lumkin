@@ -5,6 +5,7 @@ import { Environments } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
+import { kindOf } from "./kind.ts";
 
 type Attached = typeof StoredFile.Type;
 
@@ -63,6 +64,10 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   threadId: number,
   events: ReadonlyArray<Event>,
 ) {
+  if ((yield* kindOf(threadId)) === "shared") {
+    return;
+  }
+
   const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
   const files = filesIn(events, ["input"]);
 
