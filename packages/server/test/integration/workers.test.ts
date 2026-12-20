@@ -416,7 +416,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
-      const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+      const second = `Hotel: ${"Gion, two nights. ".repeat(4500)}`;
       const { url } = yield* startEmulator([
         {
           id: "summary",
@@ -445,7 +445,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2850)));
+      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -516,7 +516,7 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
+        yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(4000)}`);
         yield* finishedTurn;
         yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
         yield* Effect.sleep(Duration.millis(300));
@@ -536,7 +536,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2950)));
+      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -718,7 +718,7 @@ it.live("hands a message to a thread even when the owner writes again while it's
 it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>
   Effect.gen(function* () {
     const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
-    const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+    const second = `Hotel: ${"Gion, two nights. ".repeat(4500)}`;
     const { url } = yield* startEmulator([
       {
         id: "summary",
@@ -739,6 +739,6 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ upTo: 3 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, none, 1500)));
+    }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
   }).pipe(Effect.scoped),
 );
