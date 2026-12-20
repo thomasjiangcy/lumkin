@@ -7,7 +7,7 @@ import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
-import { ownerId } from "#people.ts";
+import { personFor } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
 
 const kinds: ReadonlyArray<readonly [string, string]> = [
@@ -146,8 +146,9 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
   const raw = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(Effect.orDie);
   const chat = update.message?.chat;
   const messageId = update.message?.message_id;
+  const from = update.message?.from;
 
-  if (chat === undefined || messageId === undefined) {
+  if (chat === undefined || messageId === undefined || from === undefined) {
     return;
   }
   const content = yield* contentOf(raw.message, { chat: chat.id, message: messageId });
@@ -157,7 +158,7 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
       const external = yield* threadFor("telegram", String(chat.id), "private");
       const { id } = yield* sendMessage(
         external.threadId,
-        yield* ownerId(),
+        yield* personFor("telegram", String(from.id), from.first_name),
         content,
         `telegram:${update.update_id}`,
       );

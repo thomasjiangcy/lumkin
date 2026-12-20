@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 export const ownerId = Effect.fn("people.owner")(function* () {
@@ -26,4 +26,65 @@ export const isOwner = Effect.fn("people.isOwner")(function* (
   `;
 
   return found.length > 0;
+});
+
+export const personFor = Effect.fn("people.personFor")(function* (
+  provider: string,
+  externalId: string,
+  name: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const Person = Schema.Struct({ id: Schema.Int });
+  const rename = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Person,
+    execute: () => sql`
+      update identities set name = ${name}
+      where provider = ${provider} and external_id = ${externalId}
+      returning person_id as id
+    `,
+  });
+  const add = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Person,
+    execute: () => sql`insert into people (created_at) values (${now}) returning id`,
+  });
+
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const known = yield* rename(undefined);
+
+      if (Option.isSome(known)) {
+        return known.value.id;
+      }
+      const { id } = yield* add(undefined);
+
+      yield* sql`insert into identities ${sql.insert({
+        person_id: id,
+        provider,
+        external_id: externalId,
+        name,
+        created_at: now,
+      })}`;
+
+      return id;
+    }),
+  );
+});
+
+export const guestName = Effect.fn("people.guestName")(function* (personId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ name: Schema.String }),
+    execute: (id) => sql`
+      select coalesce(
+        (select name from identities where person_id = people.id order by id desc limit 1), ''
+      ) as name
+      from people where id = ${id} and owner is null
+    `,
+  });
+
+  return Option.map(yield* find(personId), ({ name }) => name);
 });

@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
+import { guestName } from "#people.ts";
 import { answerAsks, openAsks } from "./asks.ts";
 import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
@@ -200,7 +201,15 @@ const receive = Effect.fnUntraced(function* (
   content: typeof Content.Type,
   idempotencyKey: string | undefined,
 ) {
-  const { id, createdAt } = yield* addInput({ threadId, data: { authorId, content } });
+  const guest = yield* guestName(authorId);
+  const { id, createdAt } = yield* addInput({
+    threadId,
+    data: {
+      authorId,
+      ...(Option.isNone(guest) ? {} : { authorName: guest.value }),
+      content,
+    },
+  });
 
   if (idempotencyKey !== undefined) {
     yield* recordSent(idempotencyKey, { threadId, id, createdAt });
