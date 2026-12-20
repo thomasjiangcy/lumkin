@@ -84,13 +84,25 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
     ),
   );
 
+const untagged = (text: string) => text.replaceAll("<", "&lt;");
+
+const inAttribute = (text: string) =>
+  untagged(text).replaceAll('"', "&quot;").replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim();
+
+const fromGuest = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
+  parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
+
 const tagged = (
   id: number,
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
+  guest?: { readonly id: number; readonly name: string },
 ): Array<Prompt.UserMessagePartEncoded> => {
-  const open = `<message id="${id}">`;
+  const open =
+    guest === undefined
+      ? `<message id="${id}">`
+      : `<message id="${id}" from="${inAttribute(guest.name)}" person="${guest.id}">`;
   const close = "</message>";
-  const wrapped = [...parts];
+  const wrapped = guest === undefined ? [...parts] : fromGuest(parts);
   const first = wrapped[0];
 
   if (first?.type === "text") {
@@ -259,6 +271,9 @@ export const buildPrompt = (
             event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
               part.type === "text" ? [part] : fileParts(part, files, workspace, event.id),
             ),
+            event.data.authorName === undefined
+              ? undefined
+              : { id: event.data.authorId, name: event.data.authorName },
           ),
         );
         break;

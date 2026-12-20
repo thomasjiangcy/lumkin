@@ -23,7 +23,7 @@ it.live("moves waiting inputs into the thread's events in order", () =>
     });
     const second = yield* addInput({
       threadId: 1,
-      data: { authorId: 1, content: [{ type: "text", text: "second" }] },
+      data: { authorId: 1, authorName: "Mei", content: [{ type: "text", text: "second" }] },
     });
 
     expect(yield* waitingInputs(1)).toEqual([first, second]);
@@ -35,7 +35,7 @@ it.live("moves waiting inputs into the thread's events in order", () =>
     expect(taken.map(({ type, data }) => ({ type, data }))).toEqual(
       [first, second].map(({ id, data, createdAt }) => ({
         type: "input",
-        data: { queueId: id, authorId: 1, receivedAt: createdAt, content: data.content },
+        data: { ...data, queueId: id, receivedAt: createdAt },
       })),
     );
     expect(yield* readEvents(1)).toEqual(taken);

@@ -18,6 +18,7 @@ const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.Null
 export const Input = Schema.Struct({
   queueId: Schema.Int,
   authorId: Schema.Int,
+  authorName: Schema.optionalKey(Schema.String),
   receivedAt: Schema.Int,
   content: Content,
 });
