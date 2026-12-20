@@ -1,7 +1,7 @@
 import { Effect, Option, Stream } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
-import { Environments } from "#environment/environments.ts";
+import { workspaceFor } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
@@ -63,7 +63,7 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   threadId: number,
   events: ReadonlyArray<Event>,
 ) {
-  const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
+  const environment = yield* workspaceFor(threadId);
   const files = filesIn(events, ["input"]);
 
   if (Option.isNone(environment) || files.size === 0) {

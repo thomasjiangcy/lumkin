@@ -10,28 +10,13 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
+import { instructionsFor } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { forkOf } from "./threads.ts";
 
-export const instructions = `# About you
-
-You are Lumkin, a personal assistant for one person. Keep replies short and plain.
-
-# Messages
-
-Each of the owner's messages comes between <message id="…"> tags, which Lumkin adds so that you can name a message. Never write them yourself.
-
-# Threads
-
-You talk with the owner in main, unless a note says you're in a thread. A thread forks from one of the owner's messages and keeps its own history, so its topic doesn't crowd main and the owner can come back to it.
-
-In main, use reply_in_thread to answer a message that starts a topic of its own. Answer in main when the message carries on the conversation there or is quick to answer. When unsure, answer in main.
-
-When you hand a message to a thread, write nothing about it in main.`;
-
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
-  defaultValue: () => instructions,
+  defaultValue: () => instructionsFor.main,
 });
 
 const callsInARow = 3;

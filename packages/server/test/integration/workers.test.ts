@@ -5,6 +5,8 @@ import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { toListeners } from "#updates.ts";
+import { type Audience, threadFor } from "#external/threads.ts";
+import { instructionsFor } from "#thread/instructions.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -112,6 +114,72 @@ it.live("answers a message sent through the API", () =>
       ],
     });
   }).pipe(Effect.scoped),
+);
+
+it.live("gives a group nothing private, and the owner's own chat everything but threads", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+    ]);
+
+    const askIn = Effect.fnUntraced(function* (chat: string, audience: Audience) {
+      const { threadId } = yield* threadFor("telegram", chat, audience);
+      const { hash } = yield* HttpClientRequest.post("/files").pipe(
+        HttpClientRequest.bodyText(chat, "text/plain"),
+        HttpClient.execute,
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ hash: Schema.String }))),
+      );
+
+      yield* HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "file", hash, name: "a.txt" }] }),
+        HttpClient.execute,
+      );
+      yield* readEvents(threadId).pipe(
+        Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+        eventually,
+      );
+
+      return yield* fs.exists(`${directory}/attachments/${hash.slice(0, 8)}/a.txt`);
+    });
+
+    yield* Effect.gen(function* () {
+      expect(yield* askIn("-100", "shared")).toBe(false);
+      expect(yield* askIn("42", "private")).toBe(true);
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    const [group, own] = yield* calls(url);
+
+    expect(group.tools).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "fetch_files",
+    ]);
+    expect(JSON.stringify(group.messages[0])).toContain(
+      JSON.stringify(`${instructionsFor.shared}\n\nYou think with gpt-x.`),
+    );
+    expect(own.tools).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "codemode",
+      "connect",
+      "disconnect",
+      "change_setting",
+      "fetch_files",
+      "read_file",
+      "write_file",
+      "edit_file",
+      "shell",
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("copies a message's files into the workspace, where the model reads on in them", () =>
