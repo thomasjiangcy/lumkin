@@ -5,6 +5,8 @@ import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { toListeners } from "#updates.ts";
+import { type Audience, threadFor } from "#external/threads.ts";
+import { instructionsFor } from "#thread/instructions.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -112,6 +114,64 @@ it.live("answers a message sent through the API", () =>
       ],
     });
   }).pipe(Effect.scoped),
+);
+
+it.live("gives a group nothing private, and the owner's own chat everything but threads", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+    ]);
+
+    const askIn = Effect.fnUntraced(function* (chat: string, audience: Audience) {
+      const { threadId } = yield* threadFor("telegram", chat, audience);
+
+      yield* HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
+        HttpClient.execute,
+      );
+      yield* readEvents(threadId).pipe(
+        Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+        eventually,
+      );
+    });
+
+    yield* Effect.gen(function* () {
+      yield* askIn("-100", "shared");
+      yield* askIn("42", "private");
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    const [group, own] = yield* calls(url);
+
+    expect(group.tools).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "fetch_files",
+    ]);
+    expect(JSON.stringify(group.messages[0])).toContain(
+      JSON.stringify(`${instructionsFor.shared}\n\nYou think with gpt-x.`),
+    );
+    expect(own.tools).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "codemode",
+      "connect",
+      "disconnect",
+      "change_setting",
+      "fetch_files",
+      "read_file",
+      "write_file",
+      "edit_file",
+      "shell",
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("copies a message's files into the workspace, where the model reads on in them", () =>
@@ -356,7 +416,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
-      const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+      const second = `Hotel: ${"Gion, two nights. ".repeat(4500)}`;
       const { url } = yield* startEmulator([
         {
           id: "summary",
@@ -385,7 +445,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2850)));
+      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -456,7 +516,7 @@ it.live(
       ]);
 
       yield* Effect.gen(function* () {
-        yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(200)}`);
+        yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(4000)}`);
         yield* finishedTurn;
         yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
         yield* Effect.sleep(Duration.millis(300));
@@ -476,7 +536,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 2950)));
+      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -658,7 +718,7 @@ it.live("hands a message to a thread even when the owner writes again while it's
 it.live("summarises a thread's part of main in the thread, leaving main as it was", () =>
   Effect.gen(function* () {
     const first = `Trip plans: ${"Kyoto in spring. ".repeat(10)}`;
-    const second = `Hotel: ${"Gion, two nights. ".repeat(120)}`;
+    const second = `Hotel: ${"Gion, two nights. ".repeat(4500)}`;
     const { url } = yield* startEmulator([
       {
         id: "summary",
@@ -679,6 +739,6 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ upTo: 3 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, none, 1500)));
+    }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
   }).pipe(Effect.scoped),
 );

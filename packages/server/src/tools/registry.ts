@@ -11,6 +11,7 @@ import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import type { Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
@@ -63,6 +64,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 });
 
 export const toolsFor = (
+  kind: Kind,
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Option.Option<Context.Service.Shape<typeof Environment>>,
@@ -78,22 +80,31 @@ export const toolsFor = (
     | Parallel
     | Telegram
   >,
-): ReadonlyArray<RegisteredTool> => [
-  ...noEnvironment,
-  withService(webSearch, Search, search),
-  withService(codemode, McpServers, mcp),
-  connect,
-  withContext(disconnect, services),
-  withContext(replyInThread, services),
-  withContext(changeSetting, services),
-  withContext(withService(fetchFiles, FileSources, sources), services),
-  ...Option.match(environment, {
-    onNone: () => [],
-    onSome: (environment) => [
-      withContext(withService(readFile, Environment, environment), services),
-      withService(writeFile, Environment, environment),
-      withService(editFile, Environment, environment),
-      withService(shell, Environment, environment),
-    ],
-  }),
-];
+): ReadonlyArray<RegisteredTool> => {
+  const searchWeb = withService(webSearch, Search, search);
+  const fetchAgain = withContext(withService(fetchFiles, FileSources, sources), services);
+
+  if (kind === "shared") {
+    return [...noEnvironment, searchWeb, fetchAgain];
+  }
+
+  return [
+    ...noEnvironment,
+    searchWeb,
+    withService(codemode, McpServers, mcp),
+    connect,
+    withContext(disconnect, services),
+    ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    withContext(changeSetting, services),
+    fetchAgain,
+    ...Option.match(environment, {
+      onNone: () => [],
+      onSome: (environment) => [
+        withContext(withService(readFile, Environment, environment), services),
+        withService(writeFile, Environment, environment),
+        withService(editFile, Environment, environment),
+        withService(shell, Environment, environment),
+      ],
+    }),
+  ];
+};

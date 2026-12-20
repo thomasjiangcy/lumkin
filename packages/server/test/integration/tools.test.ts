@@ -361,23 +361,23 @@ it.live("offers the tools that act in an environment only when there is one", ()
       | Telegram
     >();
     const sources = FileSources.of(new Map());
-    expect(toolsFor(search, mcp, Option.none(), sources, services).map(({ name }) => name)).toEqual(
-      [
-        "current_time",
-        "read_output",
-        "grep_output",
-        "web_fetch",
-        "web_search",
-        "codemode",
-        "connect",
-        "disconnect",
-        "reply_in_thread",
-        "change_setting",
-        "fetch_files",
-      ],
-    );
+    expect(
+      toolsFor("main", search, mcp, Option.none(), sources, services).map(({ name }) => name),
+    ).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "codemode",
+      "connect",
+      "disconnect",
+      "reply_in_thread",
+      "change_setting",
+      "fetch_files",
+    ]);
 
-    const tools = toolsFor(search, mcp, Option.some(yield* Environment), sources, services);
+    const tools = toolsFor("main", search, mcp, Option.some(yield* Environment), sources, services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([
