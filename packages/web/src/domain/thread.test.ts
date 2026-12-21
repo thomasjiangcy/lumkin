@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
+import type { Connected as ConnectedSchema } from "@lumkin/api/providers.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import {
   dayOf,
@@ -18,6 +19,7 @@ import {
 } from "./thread.ts";
 
 type ThreadEvent = typeof ThreadEventSchema.Type;
+type Connected = typeof ConnectedSchema.Type;
 type Unlogged = ThreadEvent extends infer E
   ? E extends ThreadEvent
     ? Omit<E, "id" | "threadId" | "createdAt">
@@ -122,18 +124,20 @@ describe("project", () => {
     expect(toolWords("codemode", { code: 'return await docs("gmail")' }).did).toBe("Ran a script");
 
     const connect = { type: "toolCall" as const, id: "call-1", name: "connect", arguments: {} };
+    const asked = logged({
+      type: "tool-finished",
+      data: { toolCallId: "call-1", isError: false, asked: true },
+    });
+    const answered = (connected: Connected) =>
+      logged({
+        type: "answered",
+        data: { toolCallId: "call-1", answer: "connected", connected },
+      });
     const events = [
       input(1, "Connect my Google."),
       responded([connect], "toolUse"),
-      logged({
-        type: "tool-finished",
-        data: {
-          toolCallId: "call-1",
-          isError: false,
-          accepted: true,
-          connected: { kind: "google", account: "you@gmail.com" },
-        },
-      }),
+      asked,
+      answered({ kind: "google", account: "you@gmail.com" }),
     ];
 
     expect(project(events, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject({
@@ -145,15 +149,8 @@ describe("project", () => {
     const connectedBot = [
       input(1, "Can I message you on Telegram?"),
       responded([bot], "toolUse"),
-      logged({
-        type: "tool-finished",
-        data: {
-          toolCallId: "call-1",
-          isError: false,
-          accepted: true,
-          connected: { kind: "telegram", account: "lumkin_home_bot" },
-        },
-      }),
+      asked,
+      answered({ kind: "telegram", account: "lumkin_home_bot" }),
     ];
 
     expect(project(connectedBot, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject(
@@ -164,20 +161,53 @@ describe("project", () => {
     const connectedModel = [
       input(1, "Use my OpenAI key."),
       responded([model], "toolUse"),
-      logged({
-        type: "tool-finished",
-        data: {
-          toolCallId: "call-1",
-          isError: false,
-          accepted: true,
-          connected: { kind: "model", provider: "openai_api" },
-        },
-      }),
+      asked,
+      answered({ kind: "model", provider: "openai_api" }),
     ];
 
     expect(
       project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
     ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
+  });
+
+  it("waits on a card it asked with, then says how the owner answered", () => {
+    const search = { type: "toolCall" as const, id: "call-1", name: "web_search", arguments: {} };
+    const asked = [
+      input(1, "What's the news?"),
+      responded([search], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: { toolCallId: "call-1", isError: false, asked: true },
+      }),
+      responded([{ type: "text", text: "I need web search for that." }]),
+      finished("done"),
+    ];
+    const toolOf = (events: ReadonlyArray<ThreadEvent>) =>
+      project(events, [], zone).items.find(({ kind }) => kind === "tool");
+
+    expect(toolOf(asked)).toMatchObject({ state: "waiting" });
+
+    const connected = [
+      ...asked,
+      logged({
+        type: "answered",
+        data: { toolCallId: "call-1", answer: "connected", connected: { kind: "search" } },
+      }),
+    ];
+
+    expect(toolOf(connected)).toMatchObject({ state: "done" });
+    expect(project(connected, [], zone).items.at(-1)).toMatchObject({
+      kind: "connected",
+      words: "Connected web search",
+    });
+
+    const declined = [
+      ...asked,
+      logged({ type: "answered", data: { toolCallId: "call-1", answer: "declined" } }),
+    ];
+
+    expect(toolOf(declined)).toMatchObject({ state: "skipped" });
+    expect(project(declined, [], zone).items.some(({ kind }) => kind === "connected")).toBe(false);
   });
 
   it("takes a thought's heading from its first line, and leaves out thoughts with no words", () => {
@@ -393,6 +423,38 @@ describe("folded", () => {
       "said",
     ]);
   });
+
+  it("keeps the reply to a card, and starts a new line of steps once it's answered", () => {
+    const events = [
+      input(1, "What's new?"),
+      responded([call("call-1", "web_search")], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: { toolCallId: "call-1", isError: false, asked: true },
+      }),
+      responded(text("I need web search for that.")),
+      finished("done"),
+      logged({
+        type: "answered",
+        data: { toolCallId: "call-1", answer: "connected", connected: { kind: "search" } },
+      }),
+      responded([call("call-2", "web_search")], "toolUse"),
+      done("call-2"),
+      responded(text("Here's the news.")),
+      finished("done"),
+    ];
+    const { items, working } = project(events, [], zone);
+
+    expect(folded(items, working).map(({ kind }) => kind)).toEqual([
+      "day",
+      "you",
+      "steps",
+      "said",
+      "connected",
+      "steps",
+      "said",
+    ]);
+  });
 });
 
 const tool = (name: string, args: object = {}, changes: object = {}): Step => ({
@@ -443,15 +505,14 @@ describe("summaryOf", () => {
 });
 
 describe("runningStep", () => {
-  it("shows a running call over one waiting on the owner, over one not started", () => {
+  it("shows a running call over one not started, and never one waiting on the owner", () => {
     const asked = tool("web_fetch", {}, { state: "asked" });
     const running = tool("shell", {}, { state: "running" });
     const waiting = tool("connect", {}, { state: "waiting" });
 
     expect(runningStep([tool("web_search"), asked, waiting, running])).toBe(running);
-    expect(runningStep([asked, waiting])).toBe(waiting);
-    expect(runningStep([tool("web_search"), asked])).toBe(asked);
-    expect(runningStep([tool("web_search")])).toBe(null);
+    expect(runningStep([waiting, asked])).toBe(asked);
+    expect(runningStep([tool("web_search"), waiting])).toBe(null);
   });
 });
 
@@ -565,10 +626,10 @@ describe("a thread's days", () => {
 
   it("says only a day later than the one it carries on from", () => {
     expect(days(project([input(1, "Book it.")], [], zone).items)).toBe(1);
-    expect(days(project([input(1, "Book it.")], [], zone, [], today).items)).toBe(0);
-    expect(
-      days(project([input(1, "Book it.", morning + 24 * hour)], [], zone, [], today).items),
-    ).toBe(1);
+    expect(days(project([input(1, "Book it.")], [], zone, today).items)).toBe(0);
+    expect(days(project([input(1, "Book it.", morning + 24 * hour)], [], zone, today).items)).toBe(
+      1,
+    );
   });
 
   it("puts no day over a message sent from this page that day", () => {

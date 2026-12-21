@@ -1,11 +1,6 @@
 import { DateTime, Predicate, Schema } from "effect";
 
-import {
-  type Ask as AskSchema,
-  askedAlike,
-  type ThreadOn as ThreadOnSchema,
-  type Waiting as WaitingMessage,
-} from "@lumkin/api";
+import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import { type Connected, ModelProvider } from "@lumkin/api/providers.ts";
@@ -14,7 +9,6 @@ import type { Why } from "./failures.ts";
 import { connectionNames, credentialNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;
-type Ask = typeof AskSchema.Type;
 type ThreadEvent = typeof ThreadEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
@@ -58,13 +52,7 @@ export type Item =
       readonly outputIn: number | null;
       readonly failed: boolean;
     }
-  | {
-      readonly kind: "ask";
-      readonly key: string;
-      readonly ask: Ask;
-      readonly toolCallIds: ReadonlyArray<string>;
-    }
-  | { readonly kind: "connected"; readonly key: string }
+  | { readonly kind: "connected"; readonly key: string; readonly words: string }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
   | { readonly kind: "stopped"; readonly key: string }
@@ -96,6 +84,8 @@ const nameOf = (connected: typeof Connected.Type) => {
       return connected.account;
     case "telegram":
       return `@${connected.account}`;
+    case "search":
+      return "web search";
   }
 };
 
@@ -244,7 +234,6 @@ export const project = (
   events: ReadonlyArray<ThreadEvent>,
   waiting: ReadonlyArray<Waiting>,
   timeZone: string,
-  asks: ReadonlyArray<Ask> = [],
   from?: number,
 ): Thread => {
   const items: Array<Item> = [];
@@ -316,26 +305,45 @@ export const project = (
         updateTool(event.data.toolCallId, (tool) => ({ ...tool, state: "running" }));
         break;
       case "tool-finished":
-        updateTool(event.data.toolCallId, (tool) => {
-          if (event.data.stopped === true) {
-            return { ...tool, state: "stopped" };
-          }
-          if (event.data.accepted === false) {
-            return { ...tool, state: "skipped" };
-          }
-          const { connected } = event.data;
-
-          return {
-            ...tool,
-            ...(connected === undefined
-              ? {}
-              : { words: { ...tool.words, did: `Connected ${nameOf(connected)}` } }),
-            state: "done",
-            outputIn: event.id,
-            failed: event.data.isError,
-          };
-        });
+        updateTool(event.data.toolCallId, (tool) =>
+          event.data.stopped === true
+            ? { ...tool, state: "stopped" }
+            : {
+                ...tool,
+                state: event.data.asked === true ? "waiting" : "done",
+                outputIn: event.id,
+                failed: event.data.isError,
+              },
+        );
         break;
+      case "answered": {
+        const { toolCallId, answer, connected } = event.data;
+        const at = tools.get(toolCallId);
+        const asked = at === undefined ? undefined : items[at];
+        const did =
+          connected === undefined
+            ? asked?.kind === "tool"
+              ? asked.words.did
+              : null
+            : `Connected ${nameOf(connected)}`;
+
+        updateTool(toolCallId, (tool) =>
+          answer === "declined"
+            ? { ...tool, state: "skipped" }
+            : {
+                ...tool,
+                state: "done",
+                words:
+                  connected === undefined || did === null
+                    ? tool.words
+                    : { doing: tool.words.doing, did },
+              },
+        );
+        if (answer === "connected" && did !== null) {
+          items.push({ kind: "connected", key: `answered-${event.id}`, words: did });
+        }
+        break;
+      }
       case "turn-finished":
         working = false;
         if (event.data.reason === "failed") {
@@ -350,62 +358,16 @@ export const project = (
     }
   }
 
-  const first = asks.find(({ toolCallId }) => tools.has(toolCallId));
-  const asking = asks.filter(
-    (ask) => tools.has(ask.toolCallId) && first !== undefined && askedAlike(ask, first),
-  );
-  for (const { toolCallId } of asking) {
-    updateTool(toolCallId, (tool) => ({ ...tool, state: "waiting" }));
-  }
-  if (first !== undefined) {
-    const after = Math.max(...asking.map(({ toolCallId }) => tools.get(toolCallId) ?? 0));
-    items.splice(after + 1, 0, askItem(first, asking));
-  }
-
   for (const message of waiting) {
     you(message.id, message.content, message.createdAt);
   }
 
   const last = items.at(-1);
-  if (
-    working &&
-    last?.kind !== "ask" &&
-    !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
-  ) {
+  if (working && !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))) {
     items.push({ kind: "pending", key: `pending-${items.length}` });
   }
 
   return { items, working };
-};
-
-export type AskItem = Extract<Item, { kind: "ask" }>;
-
-export const askItem = (first: Ask, asking: ReadonlyArray<Ask>): AskItem => ({
-  kind: "ask",
-  key: `ask-${first.toolCallId}`,
-  ask: first,
-  toolCallIds: asking.map(({ toolCallId }) => toolCallId),
-});
-
-export interface Connected {
-  readonly key: string;
-  readonly toolCallId: string;
-}
-
-export const withConnected = (
-  items: ReadonlyArray<Item>,
-  connected: Connected | null,
-): ReadonlyArray<Item> => {
-  if (connected === null) {
-    return items;
-  }
-  const { key, toolCallId } = connected;
-  const without = items.filter((item) => item.key !== key);
-  const at = without.findIndex((item) => item.key === `tool-${toolCallId}`);
-
-  return at === -1
-    ? without
-    : [...without.slice(0, at), { kind: "connected", key }, ...without.slice(at)];
 };
 
 export interface Exchange {
@@ -520,7 +482,7 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
   let stretch: Array<Item> = [];
 
   for (const item of items) {
-    if (item.kind === "you" || item.kind === "day") {
+    if (item.kind === "you" || item.kind === "day" || item.kind === "connected") {
       all.push(...fold(stretch, false), item);
       stretch = [];
     } else {
@@ -536,7 +498,6 @@ export const runningStep = (steps: ReadonlyArray<Step>) => {
 
   return (
     calls.find(({ state }) => state === "running") ??
-    calls.find(({ state }) => state === "waiting") ??
     calls.find(({ state }) => state === "asked") ??
     null
   );
@@ -558,9 +519,10 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
 
   for (const step of steps) {
     if (step.kind === "tool") {
-      if (step.state === "skipped") {
-        const skipped = `skipped ${lowerFirst(step.words.doing.replace(/ for$/, ""))}`;
-        count(counted(skipped, () => skipped));
+      if (step.state === "skipped" || step.state === "waiting") {
+        const how = step.state === "skipped" ? "skipped" : "asked about";
+        const said = `${how} ${lowerFirst(step.words.doing.replace(/ for$/, ""))}`;
+        count(counted(said, () => said));
         continue;
       }
       const did = lowerFirst(step.words.did);

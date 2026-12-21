@@ -84,6 +84,8 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
     ),
   );
 
+export const declinedNote = "The owner said not now.";
+
 const untagged = (text: string) => text.replaceAll("<", "&lt;");
 
 const inAttribute = (text: string) =>
@@ -322,6 +324,16 @@ export const buildPrompt = (
       }
       case "tool-finished": {
         results.set(event.data.toolCallId, event.data);
+        break;
+      }
+      case "answered": {
+        answerCalls();
+        addUser([
+          {
+            type: "text",
+            text: `<answer card="${inAttribute(event.data.toolCallId)}">\n${event.data.result ?? declinedNote}\n</answer>`,
+          },
+        ]);
         break;
       }
       case "turn-finished": {

@@ -5,7 +5,7 @@ import { GoogleAskNoDeps } from "./google-ask.ts";
 const props = {
   thread: "main" as const,
   id: "ask-call-gmail",
-  toolCallIds: ["call-gmail"],
+  toolCallId: "call-gmail",
   account: null,
   returnAddress: "https://lumkin.exe.xyz/connections/google/finish",
 };
@@ -41,7 +41,7 @@ export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "4-signing-in": { props, model: { ...signIn, signingIn: true } },
   copied: { props, model: { ...fresh, copied: true } },
   "another-account": {
-    props: { ...props, id: "ask-call-add", toolCallIds: ["call-add"] },
+    props: { ...props, id: "ask-call-add", toolCallId: "call-add" },
     model: { ...saved, adding: true },
   },
   "sign-in-again": {

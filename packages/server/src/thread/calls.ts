@@ -5,8 +5,14 @@ import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { text } from "#tools/tool.ts";
 import { type Asking, openAsk } from "./asks.ts";
+
+export const askedResult =
+  "Showed the owner a card asking for this. It stays open until they answer, and their answer comes later as a message, so carry on with anything that doesn't need it. Don't say where the card is.";
+
+export const alreadyAskedResult =
+  "A card asking the owner for this is already open. Their answer comes later as a message.";
 import type { Claim } from "./claims.ts";
-import { appendEvent, type Event, threadChanged } from "./events.ts";
+import { appendEvent, type Event } from "./events.ts";
 
 const toolLasts = Duration.minutes(5);
 
@@ -148,15 +154,13 @@ const runCall = Effect.fnUntraced(function* (
   const tool = toolNamed(tools, call.name);
 
   if (tool === undefined) {
-    yield* finish(text(`There is no tool named ${call.name}.`), true);
-    return false;
+    return yield* finish(text(`There is no tool named ${call.name}.`), true);
   }
 
   const args = yield* Effect.result(decodeArguments(tool, call.arguments));
 
   if (Result.isFailure(args)) {
-    yield* finish(text(`The arguments don't fit: ${args.failure.message}`), true);
-    return false;
+    return yield* finish(text(`The arguments don't fit: ${args.failure.message}`), true);
   }
 
   yield* appendEvent(claim, {
@@ -167,13 +171,20 @@ const runCall = Effect.fnUntraced(function* (
   const result = yield* runTool(tool, args.success, claim.threadId, call.id);
 
   if ("asked" in result) {
-    yield* openAsk(claim.threadId, call.id, result.asked);
-    yield* threadChanged(claim.threadId);
-    return true;
+    const opened = yield* openAsk(claim.threadId, call.id, result.asked);
+
+    return yield* appendEvent(claim, {
+      type: "tool-finished",
+      data: {
+        toolCallId: call.id,
+        content: text(opened ? askedResult : alreadyAskedResult),
+        isError: false,
+        ...(opened ? { asked: true } : {}),
+      },
+    });
   }
 
-  yield* finish(result.content, result.isError);
-  return false;
+  return yield* finish(result.content, result.isError);
 });
 
 export const runCalls = Effect.fn("thread.runCalls")(function* (
@@ -181,19 +192,8 @@ export const runCalls = Effect.fn("thread.runCalls")(function* (
   calls: ReadonlyArray<Call>,
   tools: ReadonlyArray<RegisteredTool>,
 ) {
-  if (inParallel(calls, tools)) {
-    const asked = yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
-      concurrency: "unbounded",
-    });
-
-    return asked.some(Boolean);
-  }
-
-  for (const call of calls) {
-    if (yield* runCall(claim, call, tools)) {
-      return true;
-    }
-  }
-
-  return false;
+  yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
+    concurrency: inParallel(calls, tools) ? "unbounded" : 1,
+    discard: true,
+  });
 });

@@ -4,7 +4,7 @@ import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { startThread, startThreadOn } from "#thread/threads.ts";
-import { answerAsks, openAsk } from "#thread/asks.ts";
+import { declineAsk, openAsk } from "#thread/asks.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
@@ -56,7 +56,7 @@ it.live("claims a thread with something to do", () =>
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
-it.live("leaves a thread waiting on the owner unclaimed, until they answer", () =>
+it.live("claims a thread with a card open, and again once the card is answered", () =>
   Effect.gen(function* () {
     yield* addInput({
       threadId: 1,
@@ -67,9 +67,14 @@ it.live("leaves a thread waiting on the owner unclaimed, until they answer", () 
     yield* openAsk(1, "call_0", { kind: "search" });
     yield* releaseClaim(claim);
 
+    const carrying = Option.getOrThrow(yield* claimThread());
+    expect(carrying.threadId).toBe(1);
+    yield* appendEvent(carrying, { type: turnFinished, data: { reason: "done" } });
+    yield* releaseClaim(carrying);
+
     expect(yield* claimed).toBeUndefined();
 
-    yield* answerAsks(1, "declined");
+    yield* declineAsk(1, "call_0");
     expect(yield* claimed).toBe(1);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

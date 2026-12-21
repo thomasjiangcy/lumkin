@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { Content } from "@lumkin/api/content.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { guestName } from "#people.ts";
-import { answerAsks, openAsks } from "./asks.ts";
+import { openAsks } from "./asks.ts";
 import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
@@ -234,7 +234,6 @@ export const sendMessage = Effect.fn("threads.send")(function* (
         const before = yield* sentBefore(idempotencyKey);
 
         if (Option.isNone(before)) {
-          yield* answerAsks(threadId, "declined");
           return yield* receive(threadId, authorId, content, idempotencyKey);
         }
         if (before.value.threadId !== threadId) {

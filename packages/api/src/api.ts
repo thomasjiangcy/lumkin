@@ -122,9 +122,6 @@ export const Ask = Schema.Union([
   }),
 ]);
 
-export const askedAlike = <A extends { readonly toolCallId: string }>(one: A, other: A) =>
-  JSON.stringify({ ...one, toolCallId: "" }) === JSON.stringify({ ...other, toolCallId: "" });
-
 export const EarlierEvents = Schema.Struct({
   events: Schema.Array(ThreadEvent),
   earlier: Schema.NullOr(Schema.Int),
@@ -200,7 +197,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.get("ask", "/open-asks/:id", {
       params: { id: Schema.NumberFromString.check(Schema.isInt()) },
-      success: Schema.Struct({ thread: Schema.Int, asks: Schema.NonEmptyArray(Ask) }),
+      success: Schema.Struct({ thread: Schema.Int, ask: Ask }),
       error: HttpApiError.NotFoundNoContent,
     }),
   )

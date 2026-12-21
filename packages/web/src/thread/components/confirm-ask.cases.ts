@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 
 import { ConfirmAskNoDeps } from "./confirm-ask.ts";
 
-const ask = { id: "ask-call-confirm", thread: "main" as const, toolCallIds: ["call-confirm"] };
+const ask = { id: "ask-call-confirm", thread: "main" as const, toolCallId: "call-confirm" };
 const props = {
   ...ask,
   asked: { kind: "switch-model" as const, to: { provider: "openai_api" as const, name: null } },

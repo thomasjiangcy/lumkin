@@ -16,10 +16,9 @@ import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
-import { Wakeup } from "#thread/wakeup.ts";
 import { Stops } from "#thread/stops.ts";
 import { decline } from "#thread/answers.ts";
-import { answerAsks, askGroup } from "#thread/asks.ts";
+import { askById } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
 import {
   markRead,
@@ -207,29 +206,23 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       Effect.gen(function* () {
         const id = yield* threadNumber(params.id);
         const { stop } = yield* Stops;
-        const { wake } = yield* Wakeup;
 
-        if (yield* answerAsks(id, "stopped")) {
-          yield* wake;
-        }
         yield* stop(id);
       }).pipe(Effect.orDie),
     )
     .handle("ask", ({ params }) =>
       Effect.gen(function* () {
-        const group = yield* Effect.orDie(askGroup(params.id));
+        const found = yield* Effect.orDie(askById(params.id));
 
-        if (Option.isNone(group)) {
+        if (Option.isNone(found)) {
           return yield* new HttpApiError.NotFound();
         }
-        const { thread, first, rest } = group.value;
-
-        return { thread, asks: [first, ...rest] as const };
+        return found.value;
       }),
     )
     .handle("decline", ({ params }) =>
       Effect.flatMap(Effect.orDie(threadNumber(params.id)), (id) =>
-        Effect.orDie(decline(id, [params.toolCallId])),
+        Effect.orDie(decline(id, params.toolCallId)),
       ).pipe(Effect.flatMap((declined) => (declined ? Effect.void : new HttpApiError.NotFound()))),
     ),
 );

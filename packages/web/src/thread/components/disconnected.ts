@@ -60,7 +60,7 @@ export const TelegramDisconnected = <M>(
         props: {
           id: "telegram-reconnect",
           thread: "main",
-          toolCallIds: [],
+          toolCallId: null,
           reconnecting: options.username,
         },
         onEmit: { Cancelled: () => options.cancel },

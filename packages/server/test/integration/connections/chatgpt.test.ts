@@ -33,7 +33,6 @@ import { startIssuer } from "./issuer.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { connectedProviders, connectedResult } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
-import { declinedResult } from "#thread/asks.ts";
 import { changeSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
 
@@ -517,6 +516,7 @@ it.live("switches to another connected model once the owner says so, and not bef
       );
       yield* send;
       const [first] = yield* asked;
+      yield* finishedTurns(1);
 
       expect(first).toEqual({
         toolCallId: expect.any(String),
@@ -526,7 +526,7 @@ it.live("switches to another connected model once the owner says so, and not bef
       expect(yield* provider).toBe("openai_api");
 
       expect(yield* answer(first?.toolCallId ?? "", "switch")).toBe(204);
-      yield* finishedTurns(1);
+      yield* finishedTurns(2);
 
       expect(yield* provider).toBe("chatgpt_plan");
       expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(
@@ -536,12 +536,14 @@ it.live("switches to another connected model once the owner says so, and not bef
       yield* changeSetting("model.provider", "openai_api");
       yield* send;
       const [second] = yield* asked;
+      yield* finishedTurns(3);
+      const called = (yield* calls(openAi.url)).length;
 
       expect(yield* answer(second?.toolCallId ?? "", "decline")).toBe(204);
-      yield* finishedTurns(2);
+      yield* finishedTurns(4);
 
       expect(yield* provider).toBe("openai_api");
-      expect(JSON.stringify((yield* calls(openAi.url)).at(-1))).toContain(declinedResult);
+      expect(yield* calls(openAi.url)).toHaveLength(called);
       expect(yield* answer(second?.toolCallId ?? "", "switch")).toBe(404);
     }),
   ),
@@ -559,6 +561,11 @@ it.live(
             reply: [{ type: "text", text: "Ok." }],
           },
           {
+            id: "answered",
+            match: { textContains: "<answer" },
+            reply: [{ type: "text", text: "Done." }],
+          },
+          {
             id: "rename",
             match: { hasToolResult: false },
             reply: [
@@ -569,7 +576,7 @@ it.live(
               },
             ],
           },
-          { id: "done", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+          { id: "asked", match: { hasToolResult: true }, reply: [{ type: "text", text: "Ok." }] },
         ]);
         const asked = HttpClient.get("/threads/main/events").pipe(
           Effect.flatMap(
@@ -599,6 +606,7 @@ it.live(
         );
         yield* send;
         const [ask] = yield* asked;
+        yield* finishedTurns(1);
 
         expect(ask?.to).toEqual({ provider: "openai_api", name: "gpt-5.4-mini" });
         expect((yield* settings).name).toBe("");
@@ -606,7 +614,7 @@ it.live(
         yield* HttpClientRequest.post(`/threads/main/asks/${ask?.toolCallId}/switch`).pipe(
           HttpClient.execute,
         );
-        yield* finishedTurns(1);
+        yield* finishedTurns(2);
 
         const made = yield* calls(openAi.url);
         expect(made.at(-1)).toMatchObject({ model: "gpt-5.4-mini" });
@@ -688,11 +696,12 @@ it.live("thinks with the next model once one is disconnected, and waits when non
           match: { hasToolResult: false },
           reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "openai_api" } }],
         },
+        { id: "asked", reply: [{ type: "text", text: "Ok." }] },
       ]);
       yield* setRules(planUrl, [
         {
           id: "leave",
-          match: { textContains: "And the plan" },
+          match: { textContains: "And the plan", hasToolResult: false },
           reply: [
             { type: "tool_call", name: "disconnect", arguments: { service: "chatgpt_plan" } },
           ],
@@ -736,8 +745,9 @@ it.live("thinks with the next model once one is disconnected, and waits when non
         inUse: true,
         next: "chatgpt_plan",
       });
-      expect(yield* accept(first.toolCallId)).toBe(204);
       yield* finishedTurns(1);
+      expect(yield* accept(first.toolCallId)).toBe(204);
+      yield* finishedTurns(2);
 
       expect((yield* readSettings())["model.provider"]).toBe("chatgpt_plan");
       expect(yield* connectedProviders).toEqual(["chatgpt_plan"]);
@@ -755,6 +765,7 @@ it.live("thinks with the next model once one is disconnected, and waits when non
         HttpClient.execute,
       );
       const second = yield* asked;
+      yield* finishedTurns(3);
 
       expect(second.from).toEqual({
         kind: "model",
@@ -767,7 +778,7 @@ it.live("thinks with the next model once one is disconnected, and waits when non
 
       yield* setRules(openAi.url, [{ id: "back", reply: [{ type: "text", text: "I'm back." }] }]);
       yield* useOpenAi;
-      yield* finishedTurns(2);
+      yield* finishedTurns(4);
 
       expect(JSON.stringify((yield* calls(openAi.url)).at(-1))).toContain(
         "The owner disconnected their ChatGPT plan.",

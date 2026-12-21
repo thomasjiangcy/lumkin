@@ -7,7 +7,7 @@ import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Check, External } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
@@ -26,8 +26,8 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   SucceededCopyAddress: {},
   RequestedSignIn: {},
   RequestedDecline: {},
-  SucceededDeclineGoogleAsks: {},
-  FailedDeclineGoogleAsks: {},
+  SucceededDeclineGoogleAsk: {},
+  FailedDeclineGoogleAsk: {},
 });
 
 export class ReadGoogleStatus extends Command.Service<ReadGoogleStatus>()(
@@ -88,22 +88,22 @@ export class CopyAddress extends Command.Service<CopyAddress>()("thread/CopyAddr
   );
 }
 
-export class DeclineGoogleAsks extends Command.Service<DeclineGoogleAsks>()(
-  "thread/DeclineGoogleAsks",
+export class DeclineGoogleAsk extends Command.Service<DeclineGoogleAsk>()(
+  "thread/DeclineGoogleAsk",
   {
-    args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+    args: { thread: ThreadId, toolCallId: Schema.String },
     success: GoogleAskMessage,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      declineAll,
+      declineAsk,
       (decline) =>
-        ({ thread, toolCallIds }) =>
-          decline(thread, toolCallIds).pipe(
+        ({ thread, toolCallId }) =>
+          decline(thread, toolCallId).pipe(
             Effect.match({
-              onSuccess: () => GoogleAskMessage.SucceededDeclineGoogleAsks(),
-              onFailure: () => GoogleAskMessage.FailedDeclineGoogleAsks(),
+              onSuccess: () => GoogleAskMessage.SucceededDeclineGoogleAsk(),
+              onFailure: () => GoogleAskMessage.FailedDeclineGoogleAsk(),
             }),
           ),
     ),
@@ -149,7 +149,7 @@ export const GoogleAskNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
-    toolCallIds: Schema.Array(Schema.String),
+    toolCallId: Schema.String,
     account: Schema.NullOr(Schema.String),
     returnAddress: Schema.String,
   }),
@@ -210,10 +210,10 @@ export const GoogleAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, flag: null }).run(
-            DeclineGoogleAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
+            DeclineGoogleAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
-    SucceededDeclineGoogleAsks: ($) => $.evolve({ declining: false }),
-    FailedDeclineGoogleAsks: ($) => $.evolve({ declining: false, flag: "failed" }),
+    SucceededDeclineGoogleAsk: ($) => $.evolve({ declining: false }),
+    FailedDeclineGoogleAsk: ($) => $.evolve({ declining: false, flag: "failed" }),
   },
   view: (h, model) => {
     const { account, returnAddress } = h.props;
@@ -389,6 +389,6 @@ export const GoogleAsk = GoogleAskNoDeps.pipe(
     ReadGoogleStatus.layer,
     SaveGoogleClient.layer,
     CopyAddress.layer,
-    DeclineGoogleAsks.layer,
+    DeclineGoogleAsk.layer,
   ]),
 );

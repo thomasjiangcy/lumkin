@@ -40,7 +40,6 @@ import { SignedInAsOwner } from "./browser-headers.ts";
 import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
 import { CurrentThread } from "#model/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
-import { declinedResult } from "#thread/asks.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
@@ -125,7 +124,7 @@ const answered = (
 });
 
 const declined = (reply: LanguageModel.GenerateTextResponse<any>) =>
-  answered(reply, declinedResult, true);
+  answered(reply, "The owner said no.", true);
 
 const markOf = (reply: LanguageModel.GenerateTextResponse<any>) =>
   reply.content.find((part) => part.type === "text")?.metadata["claudeCode"];

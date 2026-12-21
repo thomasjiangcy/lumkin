@@ -11,10 +11,7 @@ const props = { id: 7, origin: "https://lumkin.example" };
 const showing = (ask: typeof Ask.Type | null) =>
   Layer.merge(
     ReadAsk.toLayer(() =>
-      Stream.concat(
-        Stream.make(ask === null ? null : { thread: 3, asks: [ask] as const }),
-        Stream.never,
-      ),
+      Stream.concat(Stream.make(ask === null ? null : { thread: 3, ask }), Stream.never),
     ),
     statuses(),
   );

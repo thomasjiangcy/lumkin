@@ -19,7 +19,6 @@ import {
   threadLines,
   runningStep,
   summaryOf,
-  withConnected,
   withSent,
   type Item,
   type ThreadOn,
@@ -28,7 +27,7 @@ import {
 import { failureWords, type Why } from "#domain/failures.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
-import { AskCard } from "./ask-card.ts";
+import { PinnedAsks } from "./pinned-asks.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
@@ -70,7 +69,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   RequestedReconnect: { connection: Schema.String },
   RequestedTelegramReconnect: { username: Schema.String },
   CancelledTelegramReconnect: {},
-  ConnectedSearch: { key: Schema.String, toolCallId: Schema.String },
+  ToggledAsk: { key: Schema.String },
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
   Looked: { visible: Schema.NullOr(Schema.Boolean) },
@@ -782,6 +781,7 @@ const Line = (
       const done = item.state === "done";
       const stopped = item.state === "stopped";
       const skipped = item.state === "skipped";
+      const waiting = item.state === "waiting";
       const opens = done || (item.words.code ?? "") !== "";
       const isOpen = opens && open.includes(item.key);
 
@@ -802,6 +802,7 @@ const Line = (
                   item.failed && h.span.class("flag").children(" · failed"),
                   stopped && h.span.class("aside").children(" · stopped"),
                   skipped && h.span.class("aside").children(" · skipped"),
+                  waiting && h.span.class("aside").children(" · waiting for you"),
                 ),
               Chevron(h),
             ),
@@ -816,8 +817,7 @@ const Line = (
         .key(item.key)
         .class("connected-line")
         .attr("role", "status")
-        .children(Check(h), "Connected web search, with Parallel");
-    case "ask":
+        .children(Check(h), item.words);
     case "pending":
     case "steps":
       return null;
@@ -963,7 +963,7 @@ export const ThreadView = Html.component({
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     reconnecting: Schema.NullOr(Schema.String),
     reconnectingTelegram: Schema.NullOr(Schema.String),
-    connected: Schema.NullOr(Schema.Struct({ key: Schema.String, toolCallId: Schema.String })),
+    expandedAsk: Schema.NullOr(Schema.String),
     visible: Schema.Boolean,
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
@@ -1022,7 +1022,7 @@ export const ThreadView = Html.component({
     welcome: null,
     reconnecting: null,
     reconnectingTelegram: null,
-    connected: null,
+    expandedAsk: null,
     visible: true,
     ruleFor: null,
     newAfter: null,
@@ -1188,7 +1188,8 @@ export const ThreadView = Html.component({
     RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
     RequestedTelegramReconnect: ($, { username }) => $.evolve({ reconnectingTelegram: username }),
     CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: null }),
-    ConnectedSearch: ($, { key, toolCallId }) => $.evolve({ connected: { key, toolCallId } }),
+    ToggledAsk: ($, { key }) =>
+      $.evolve({ expandedAsk: (expanded) => (expanded === key ? null : key) }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
     Looked: ($, { visible }) => {
       const thread = $.queries.thread;
@@ -1239,7 +1240,7 @@ export const ThreadView = Html.component({
       welcome,
       reconnecting,
       reconnectingTelegram,
-      connected,
+      expandedAsk,
       ruleFor,
       newAfter,
       back,
@@ -1271,13 +1272,13 @@ export const ThreadView = Html.component({
       : [];
     const from = parent === null ? undefined : dayOf(parent.createdAt, h.props.timeZone);
     const projected = loaded
-      ? project(events, thread.value.waiting, h.props.timeZone, thread.value.asks, from)
+      ? project(events, thread.value.waiting, h.props.timeZone, from)
       : { items: [], working: false };
     const closed = needsModel(thread);
-    const shown = withConnected(
-      closed ? projected.items.filter((item) => item.kind !== "pending") : projected.items,
-      connected,
-    );
+    const shown = closed
+      ? projected.items.filter((item) => item.kind !== "pending")
+      : projected.items;
+    const asks = loaded && !closed ? thread.value.asks : [];
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -1440,19 +1441,7 @@ export const ThreadView = Html.component({
                 .children(
                   group.items.flatMap((item, index) => [
                     item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
-                    item.kind === "ask" && at !== null
-                      ? aside(item.key).children(
-                          AskCard(h, {
-                            item,
-                            thread: at,
-                            origin: h.props.origin,
-                            connectedSearch: ThreadViewMessage.ConnectedSearch({
-                              key: item.key,
-                              toolCallId: item.toolCallIds[0] ?? "",
-                            }),
-                          }),
-                        )
-                      : drawn(item, group.items[index - 1], group.items[index + 1]),
+                    drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),
                   group === last && modelCard !== false && aside("model").children(modelCard),
                 ),
@@ -1471,9 +1460,17 @@ export const ThreadView = Html.component({
         closed,
         h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
-        model === undefined && telegram === null
+        model === undefined && telegram === null && asks.length === 0
           ? undefined
           : h.div.class("disconnections").children(
+              at !== null &&
+                PinnedAsks(h, {
+                  asks,
+                  expanded: expandedAsk,
+                  toggle: (key) => ThreadViewMessage.ToggledAsk({ key }),
+                  thread: at,
+                  origin: h.props.origin,
+                }),
               model !== undefined &&
                 ModelDisconnected(h, {
                   key: `model-disconnected-${model.provider}`,

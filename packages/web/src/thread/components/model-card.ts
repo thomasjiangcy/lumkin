@@ -8,7 +8,7 @@ import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
 import { Arrow, External } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
-import { AskFlag, AskHead, Connected, declineAll } from "./ask.ts";
+import { AskFlag, AskHead, Connected, declineAsk } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import {
   checking,
@@ -49,8 +49,8 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   UsedClaude: {},
   FailedUseClaude: {},
   RequestedDecline: {},
-  SucceededDeclineAsks: {},
-  FailedDeclineAsks: {},
+  SucceededDeclineAsk: {},
+  FailedDeclineAsk: {},
   Left: {},
 });
 
@@ -76,22 +76,19 @@ const Keying = Schema.Struct({
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
 
-export class DeclineModelAsks extends Command.Service<DeclineModelAsks>()(
-  "thread/DeclineModelAsks",
-  {
-    args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
-    success: ModelCardMessage,
-  },
-) {
+export class DeclineModelAsk extends Command.Service<DeclineModelAsk>()("thread/DeclineModelAsk", {
+  args: { thread: ThreadId, toolCallId: Schema.String },
+  success: ModelCardMessage,
+}) {
   static readonly layer = this.toLayer(
     Effect.map(
-      declineAll,
+      declineAsk,
       (decline) =>
-        ({ thread, toolCallIds }) =>
-          decline(thread, toolCallIds).pipe(
+        ({ thread, toolCallId }) =>
+          decline(thread, toolCallId).pipe(
             Effect.match({
-              onSuccess: () => ModelCardMessage.SucceededDeclineAsks(),
-              onFailure: () => ModelCardMessage.FailedDeclineAsks(),
+              onSuccess: () => ModelCardMessage.SucceededDeclineAsk(),
+              onFailure: () => ModelCardMessage.FailedDeclineAsk(),
             }),
           ),
     ),
@@ -554,9 +551,7 @@ export const ModelCardNoDeps = Html.component({
   props: Schema.Struct({
     start: Schema.Literals(["providers", "claude"]),
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
-    asking: Schema.optionalKey(
-      Schema.Struct({ thread: ThreadId, toolCallIds: Schema.Array(Schema.String) }),
-    ),
+    asking: Schema.optionalKey(Schema.Struct({ thread: ThreadId, toolCallId: Schema.String })),
   }),
   model: Schema.Struct({
     provider: Schema.NullOr(Provider),
@@ -695,10 +690,10 @@ export const ModelCardNoDeps = Html.component({
 
       return asking === undefined || $.model.declining
         ? $.model
-        : $.evolve({ declining: true, flag: null }).run(DeclineModelAsks.make(asking));
+        : $.evolve({ declining: true, flag: null }).run(DeclineModelAsk.make(asking));
     },
-    SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
-    FailedDeclineAsks: ($) =>
+    SucceededDeclineAsk: ($) => $.evolve({ declining: false }),
+    FailedDeclineAsk: ($) =>
       $.evolve({
         declining: false,
         flag: "That didn't go through. Check your connection, and try again.",
@@ -734,6 +729,6 @@ export const ModelCard = ModelCardNoDeps.pipe(
     CheckClaude.layer,
     RetryClaudeDownload.layer,
     UseClaude.layer,
-    DeclineModelAsks.layer,
+    DeclineModelAsk.layer,
   ]),
 );

@@ -5,7 +5,7 @@ import { TelegramAskNoDeps } from "./telegram-ask.ts";
 const props = {
   id: "ask-call-telegram",
   thread: "main" as const,
-  toolCallIds: ["call-telegram"],
+  toolCallId: "call-telegram",
   reconnecting: null,
 };
 const reconnectProps = { ...props, reconnecting: "lumkin_home_bot" };

@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
-import { buildPrompt, notRun, stoppedNote, summarised } from "./prompt.ts";
+import { buildPrompt, declinedNote, notRun, stoppedNote, summarised } from "./prompt.ts";
 import type { Loaded } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
@@ -301,6 +301,52 @@ it("says why a call wasn't run: the owner wrote again, stopped, or the turn fail
   );
 
   expect(results).toEqual([notRun.wroteAgain, notRun.stopped, notRun.failed]);
+});
+
+it("gives the owner's answer to a card as a message, next to what they wrote", () => {
+  const asking = (id: string) =>
+    responded({
+      content: [{ type: "toolCall", id, name: "web_search", arguments: {} }],
+      stopReason: "toolUse",
+    });
+  const asked = (id: string): NewEvent => ({
+    type: "tool-finished",
+    data: { toolCallId: id, content: [text("Showed a card.")], isError: false, asked: true },
+  });
+  const done: NewEvent = { type: "turn-finished", data: { reason: "done" } };
+  const events = log([
+    input(1, "What's new?"),
+    asking("search"),
+    asked("search"),
+    responded({ content: [text("I need web search.")], stopReason: "stop" }),
+    done,
+    { type: "answered", data: { toolCallId: "search", answer: "declined" } },
+    done,
+    input(2, "Fine, turn it on."),
+    asking("again"),
+    asked("again"),
+    {
+      type: "answered",
+      data: {
+        toolCallId: "again",
+        answer: "connected",
+        connected: { kind: "search" },
+        result: "The owner turned on web search.",
+      },
+    },
+  ]);
+
+  expect(
+    buildPrompt(events, "Be brief.").content.flatMap((message) =>
+      message.role === "user"
+        ? [message.content.map((part) => (part.type === "text" ? part.text : part.type))]
+        : [],
+    ),
+  ).toEqual([
+    [said(1, "What's new?").text],
+    [`<answer card="search">\n${declinedNote}\n</answer>`, said(8, "Fine, turn it on.").text],
+    ['<answer card="again">\nThe owner turned on web search.\n</answer>'],
+  ]);
 });
 
 it("keeps messages next to each other as one, with a stop between them", () => {

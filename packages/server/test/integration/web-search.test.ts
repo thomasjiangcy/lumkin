@@ -19,8 +19,8 @@ import * as LocalFiles from "#files/local.ts";
 import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { Server } from "#server.ts";
-import { declinedResult } from "#thread/asks.ts";
-import { stoppedResult } from "#thread/worker.ts";
+import { askedResult } from "#thread/calls.ts";
+import { searchConnectedResult } from "#thread/answers.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -202,9 +202,16 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 
-const finishedTurn = soon(
-  log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
-);
+const finishedTurns = (count: number) =>
+  soon(
+    log.pipe(
+      Effect.filterOrFail(
+        (events) =>
+          events.at(-1)?.type === "turn-finished" &&
+          events.filter(({ type }) => type === "turn-finished").length === count,
+      ),
+    ),
+  );
 
 const asked = soon(
   read.pipe(
@@ -220,7 +227,20 @@ const send = (text: string) =>
   post("/threads/main/messages", { content: [{ type: "text", text }] });
 
 const finished = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
-  events.find(({ type }) => type === "tool-finished")?.data;
+  events.findLast(({ type }) => type === "tool-finished")?.data;
+
+const askedFor = (toolCallId: string) => ({
+  toolCallId,
+  content: [{ type: "text", text: askedResult }],
+  isError: false,
+  asked: true,
+});
+
+const searchedFor = (toolCallId: string) => ({
+  toolCallId: expect.not.stringMatching(`^${toolCallId}$`),
+  content: [{ type: "text", text: found }],
+  isError: false,
+});
 
 type Platform = Effect.Success<typeof startPlatform>;
 
@@ -230,6 +250,12 @@ const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) 
     const free = yield* startFreeParallel;
     const platform = yield* startPlatform;
     const { url } = yield* startEmulator([
+      {
+        id: "search-again",
+        match: { textContains: searchConnectedResult },
+        times: 1,
+        reply: [{ type: "tool_call", name: "web_search", arguments: request }],
+      },
       {
         id: "search",
         match: { hasToolResult: false },
@@ -273,18 +299,21 @@ it.live("asks the owner to connect search, and searches once they do", () =>
       const { toolCallId, kind } = yield* asked;
 
       expect(kind).toBe("search");
-      expect((yield* log).at(-1)?.type).toBe("tool-started");
+      expect(finished(yield* finishedTurns(1))).toEqual(askedFor(toolCallId));
+      expect((yield* read).asks.map((ask) => ask.toolCallId)).toEqual([toolCallId]);
 
       yield* post("/connections/parallel", { key: "test" });
-      const events = yield* finishedTurn;
+      const events = yield* finishedTurns(2);
 
       expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
       expect((yield* read).asks).toEqual([]);
-      expect(finished(events)).toEqual({
+      expect(events.find(({ type }) => type === "answered")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: found }],
-        isError: false,
+        answer: "connected",
+        connected: { kind: "search" },
+        result: searchConnectedResult,
       });
+      expect(finished(events)).toEqual(searchedFor(toolCallId));
       expect(events.at(-1)?.data).toEqual({ reason: "done" });
     }),
   ),
@@ -302,14 +331,10 @@ it.live("searches with Parallel's free tier once the owner says yes", () =>
       expect(status).toEqual({ ranOut: false });
 
       yield* post("/connections/parallel/free");
-      const events = yield* finishedTurn;
+      const events = yield* finishedTurns(2);
 
       expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
-      expect(finished(events)).toEqual({
-        toolCallId,
-        content: [{ type: "text", text: found }],
-        isError: false,
-      });
+      expect(finished(events)).toEqual(searchedFor(toolCallId));
     }),
   ),
 );
@@ -331,14 +356,10 @@ it.live(
         expect(yield* signInStarted).toEqual({ approve: true });
         yield* platform.decide("device-1", "approved");
         yield* platform.decide("device-2", "approved");
-        const events = yield* finishedTurn;
+        const events = yield* finishedTurns(2);
 
         expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
-        expect(finished(events)).toEqual({
-          toolCallId,
-          content: [{ type: "text", text: found }],
-          isError: false,
-        });
+        expect(finished(events)).toEqual(searchedFor(toolCallId));
         expect(platform.seen.filter(({ path }) => path !== "/getServiceKeys/token")).toEqual([
           {
             method: "POST",
@@ -429,65 +450,38 @@ it.live("keeps asking when the owner turns down signing in to Parallel", () =>
   ),
 );
 
-const declined = [{ type: "text", text: declinedResult }];
-
-it.live("goes on without searching when the owner says not now", () =>
+it.live("ends quietly when the owner says not now, without asking the model again", () =>
   serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId } = yield* asked;
+      const before = yield* finishedTurns(1);
 
       yield* post(`/threads/main/asks/${toolCallId}/decline`);
-      const events = yield* finishedTurn;
+      const events = yield* finishedTurns(2);
 
-      expect(finished(events)).toEqual({
-        toolCallId,
-        content: declined,
-        isError: true,
-        accepted: false,
-      });
-      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+      expect(events.slice(before.length).map(({ type, data }) => ({ type, data }))).toEqual([
+        { type: "answered", data: { toolCallId, answer: "declined" } },
+        { type: "turn-finished", data: { reason: "done" } },
+      ]);
       expect((yield* read).asks).toEqual([]);
     }),
   ),
 );
 
-it.live("takes a new message as not now", () =>
+it.live("keeps the card open while the owner writes about something else", () =>
   serving(() =>
     Effect.gen(function* () {
       yield* send("What's new?");
       const { toolCallId } = yield* asked;
+      yield* finishedTurns(1);
 
       yield* send("Never mind.");
-      const events = yield* finishedTurn;
+      const events = yield* finishedTurns(2);
 
-      expect(finished(events)).toEqual({
-        toolCallId,
-        content: declined,
-        isError: true,
-        accepted: false,
-      });
       expect(events.filter(({ type }) => type === "input")).toHaveLength(2);
-    }),
-  ),
-);
-
-it.live("ends the turn when stopped while asking", () =>
-  serving(() =>
-    Effect.gen(function* () {
-      yield* send("What's new?");
-      const { toolCallId } = yield* asked;
-
-      yield* post("/threads/main/stop");
-      const events = yield* finishedTurn;
-
-      expect(finished(events)).toEqual({
-        toolCallId,
-        content: [{ type: "text", text: stoppedResult }],
-        isError: true,
-        stopped: true,
-      });
-      expect(events.at(-1)?.data).toEqual({ reason: "stopped" });
+      expect(events.some(({ type }) => type === "answered")).toBe(false);
+      expect((yield* read).asks.map((ask) => ask.toolCallId)).toEqual([toolCallId]);
     }),
   ),
 );

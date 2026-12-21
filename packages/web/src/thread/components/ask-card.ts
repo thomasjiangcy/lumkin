@@ -1,6 +1,6 @@
 import type { Html } from "@effect/ui/html";
 
-import type { AskItem } from "#domain/thread.ts";
+import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
@@ -11,31 +11,31 @@ import { TelegramAsk } from "./telegram-ask.ts";
 export const AskCard = <M>(
   h: Html.H<M>,
   options: {
-    readonly item: AskItem;
+    readonly ask: typeof Ask.Type;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
-    readonly connectedSearch?: M;
   },
 ) => {
-  const { item, thread, origin } = options;
-  const { key, ask, toolCallIds } = item;
+  const { ask, thread, origin } = options;
+  const { toolCallId } = ask;
+  const key = `ask-${toolCallId}`;
 
   switch (ask.kind) {
     case "model":
       return ModelCard(h, {
         key,
-        props: { start: "providers", welcome: null, asking: { thread, toolCallIds } },
+        props: { start: "providers", welcome: null, asking: { thread, toolCallId } },
       });
     case "switch-model":
     case "disconnect":
-      return ConfirmAsk(h, { key, props: { id: key, thread, toolCallIds, asked: ask } });
+      return ConfirmAsk(h, { key, props: { id: key, thread, toolCallId, asked: ask } });
     case "google":
       return GoogleAsk(h, {
         key,
         props: {
           id: key,
           thread,
-          toolCallIds,
+          toolCallId,
           account: null,
           returnAddress: `${origin}/connections/google/finish`,
         },
@@ -46,17 +46,11 @@ export const AskCard = <M>(
         props: {
           id: key,
           thread,
-          toolCallIds,
+          toolCallId,
           reconnecting: null,
         },
       });
     case "search":
-      return SearchAsk(h, {
-        key,
-        props: { id: key, thread, toolCallIds },
-        ...(options.connectedSearch === undefined
-          ? {}
-          : { onEmit: { Connected: () => options.connectedSearch } }),
-      });
+      return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
   }
 };

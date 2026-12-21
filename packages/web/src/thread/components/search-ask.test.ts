@@ -5,9 +5,8 @@ import { Effect } from "effect";
 
 import {
   ConnectSearch,
-  DeclineAsks,
+  DeclineAsk,
   ReadParallelStatus,
-  SearchAskEvents,
   SearchAskMessage,
   SearchAskNoDeps,
   UseFreeSearch,
@@ -16,7 +15,7 @@ import {
 const props = {
   id: "ask-call-search",
   thread: 3,
-  toolCallIds: ["call-search", "call-search-2"],
+  toolCallId: "call-search",
 };
 
 const opened = (ranOut: boolean) =>
@@ -56,7 +55,8 @@ it.live(
         .click(free)
         .expectExact(UseFreeSearch.make({}))
         .resolve(UseFreeSearch, SearchAskMessage.SucceededUseFreeSearch())
-        .emitted(SearchAskEvents.Connected());
+        .expect(HtmlLocator.role("button", { name: "Starting…" }))
+        .toBeAbsent();
     }),
 );
 
@@ -148,7 +148,8 @@ it.live("asks for a Parallel key, and says it's connected once Parallel takes it
       .click(connect)
       .expectExact(ConnectSearch.make({ key: "pk-right" }))
       .resolve(ConnectSearch, SearchAskMessage.SucceededConnectSearch())
-      .emitted(SearchAskEvents.Connected());
+      .expect(keyBox)
+      .toHaveValue("");
   }),
 );
 
@@ -172,23 +173,23 @@ it.live("says when Parallel didn't answer, or the key didn't reach Lumkin", () =
   }),
 );
 
-it.live("goes on without searching when the owner says not now, for every search waiting", () =>
+it.live("goes on without searching when the owner says not now", () =>
   Effect.gen(function* () {
     const scene = yield* opened(false);
 
     scene
       .click(notNow)
-      .expectExact(DeclineAsks.make({ thread: 3, toolCallIds: ["call-search", "call-search-2"] }))
+      .expectExact(DeclineAsk.make({ thread: 3, toolCallId: "call-search" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineAsks, SearchAskMessage.FailedDeclineAsks())
+      .resolve(DeclineAsk, SearchAskMessage.FailedDeclineAsk())
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineAsks.make({ thread: 3, toolCallIds: ["call-search", "call-search-2"] }))
+      .expectExact(DeclineAsk.make({ thread: 3, toolCallId: "call-search" }))
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
-      .resolve(DeclineAsks, SearchAskMessage.SucceededDeclineAsks());
+      .resolve(DeclineAsk, SearchAskMessage.SucceededDeclineAsk());
   }),
 );
 

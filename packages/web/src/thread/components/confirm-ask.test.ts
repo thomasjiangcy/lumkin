@@ -10,10 +10,10 @@ import { DeclineConfirm, ConfirmAskMessage, ConfirmAskNoDeps, AcceptAsk } from "
 const props = {
   id: "ask-call-switch",
   thread: 3,
-  toolCallIds: ["call-switch"],
+  toolCallId: "call-switch",
   asked: { kind: "switch-model" as const, to: { provider: "chatgpt_plan" as const, name: null } },
 };
-const calls = { thread: 3, toolCallIds: ["call-switch"] };
+const calls = { thread: 3, toolCallId: "call-switch" };
 
 const switchTo = HtmlLocator.role("button", { name: "Switch" });
 const disconnect = HtmlLocator.role("button", { name: "Disconnect" });

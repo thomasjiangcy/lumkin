@@ -6,7 +6,7 @@ import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
 import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
-import { askGroup, connectedAsks } from "#thread/asks.ts";
+import { askById, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
@@ -50,28 +50,25 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
   if (button === null) {
     return {};
   }
-  const group = yield* askGroup(button.askId);
+  const found = yield* askById(button.askId);
 
-  if (Option.isNone(group)) {
+  if (Option.isNone(found)) {
     return {};
   }
-  const { thread, first, rest } = group.value;
+  const { thread, ask } = found.value;
 
   switch (button.answer) {
     case "decline":
-      yield* decline(
-        thread,
-        [first, ...rest].map(({ toolCallId }) => toolCallId),
-      );
+      yield* decline(thread, ask.toolCallId);
       return {};
     case "search":
       yield* useFreeSearch();
       return {};
     case "switch":
-      yield* switchModel(thread, first.toolCallId);
+      yield* switchModel(thread, ask.toolCallId);
       return {};
     case "disconnect":
-      return yield* disconnect(thread, first.toolCallId).pipe(
+      return yield* disconnect(thread, ask.toolCallId).pipe(
         Effect.as({}),
         Effect.catchTag("GoogleUnreachable", () => Effect.succeed({ text: stillConnectedWords })),
       );

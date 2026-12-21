@@ -26,7 +26,6 @@ import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
 import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
-import { SearchAsk, SearchAskEvents } from "./search-ask.ts";
 
 const props = {
   thread: "main" as const,
@@ -1337,12 +1336,22 @@ const searching = {
   arguments: { objective: "Kyoto concerts this weekend", queries: ["Kyoto Concert Hall"] },
 };
 
+const logged = <E extends object>(id: number, event: E) => ({
+  ...event,
+  id,
+  threadId: 1,
+  createdAt: props.now,
+});
+
+const finished = (id: number) =>
+  logged(id, { type: "turn-finished" as const, data: { reason: "done" as const } });
+
 const waitingToSearch = {
   ...empty,
   asks: [{ toolCallId: "call-search", kind: "search" as const }],
   events: [
-    { ...asked, id: 1, threadId: 1, createdAt: props.now },
-    {
+    logged(1, asked),
+    logged(2, {
       type: "model-responded" as const,
       data: {
         api: "a",
@@ -1352,75 +1361,61 @@ const waitingToSearch = {
         usage,
         stopReason: "toolUse" as const,
       },
-      id: 2,
-      threadId: 1,
-      createdAt: props.now,
-    },
-    {
+    }),
+    logged(3, {
       type: "tool-started" as const,
       data: { toolCallId: "call-search", name: "web_search", arguments: searching.arguments },
-      id: 3,
-      threadId: 1,
-      createdAt: props.now,
-    },
+    }),
+    logged(4, {
+      type: "tool-finished" as const,
+      data: {
+        toolCallId: "call-search",
+        content: [{ type: "text" as const, text: "Showed the owner a card." }],
+        isError: false,
+        asked: true,
+      },
+    }),
+    finished(5),
   ],
 };
 
-const searched = {
+const searchConnected = {
   ...waitingToSearch,
   asks: [],
   events: [
     ...waitingToSearch.events,
-    {
-      type: "tool-finished" as const,
+    logged(6, {
+      type: "answered" as const,
       data: {
         toolCallId: "call-search",
-        content: [{ type: "text" as const, text: "[1] Kyoto Concert Hall" }],
-        isError: false,
+        answer: "connected" as const,
+        connected: { kind: "search" as const },
       },
-      id: 4,
-      threadId: 1,
-      createdAt: props.now,
-    },
+    }),
+    finished(7),
   ],
 };
 
-const skipped = {
-  ...searched,
+const searchDeclined = {
+  ...waitingToSearch,
+  asks: [],
   events: [
     ...waitingToSearch.events,
-    {
-      type: "tool-finished" as const,
-      data: {
-        toolCallId: "call-search",
-        content: [{ type: "text" as const, text: "The owner said no." }],
-        isError: true,
-        accepted: false,
-      },
-      id: 4,
-      threadId: 1,
-      createdAt: props.now,
-    },
+    logged(6, {
+      type: "answered" as const,
+      data: { toolCallId: "call-search", answer: "declined" as const },
+    }),
+    finished(7),
   ],
 };
 
-const answered = {
-  ...searched,
-  events: [
-    ...searched.events,
-    {
-      type: "turn-finished" as const,
-      data: { reason: "done" as const },
-      id: 5,
-      threadId: 1,
-      createdAt: props.now,
-    },
-  ],
-};
+const pinnedSearch = HtmlLocator.role("button", { name: "Turn on web search" });
+const connectedWords = Locator.inside(
+  HtmlLocator.role("main"),
+  Locator.text("Connected web search"),
+);
 
-const searchConnected = Locator.text("Connected web search, with Parallel");
-
-it.live("puts a line in the ask's place once search is connected from it, and goes on", () =>
+it.live("pins a card above the message box, and puts a line in the thread once it's answered", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
 
@@ -1428,21 +1423,27 @@ it.live("puts a line in the ask's place once search is connected from it, and go
       .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
       .expectMount(FollowLatest({ sent: null, unread: null }))
-      .expect(searchConnected)
+      .expect(pinnedSearch)
+      .toHaveAttribute("aria-expanded", "false")
+      .expect(
+        HtmlLocator.role("button", {
+          name: "Asked about searching the web",
+        }),
+      )
+      .toHaveCount(1)
+      .expect(connectedWords)
       .toBeAbsent()
-      .childEmit(SearchAsk, "ask-call-search", SearchAskEvents.Connected())
-      .expect(searchConnected)
-      .toHaveCount(1)
-      .loaded("thread", searched)
-      .expectMount(Counting())
-      .expect(searchConnected)
-      .toHaveCount(1)
-      .click(thinkingLine)
-      .expect(step("Searched the web for Kyoto concerts this weekend"))
-      .toHaveCount(1)
-      .loaded("thread", answered)
-      .expect(stop)
+      .click(pinnedSearch)
+      .expect(pinnedSearch)
+      .toHaveAttribute("aria-expanded", "true")
+      .loaded("thread", searchConnected)
+      .expect(pinnedSearch)
       .toBeAbsent()
+      .expect(connectedWords)
+      .toHaveCount(2)
+      .click(HtmlLocator.role("button", { name: "Connected web search" }))
+      .expect(step("Connected web search"))
+      .toHaveCount(1)
       .expect(send)
       .toBeDisabled();
   }),
@@ -1456,12 +1457,19 @@ it.live("says the search was skipped once the owner says not now", () =>
       .expectMount(PastedFiles())
       .loaded("thread", waitingToSearch)
       .expectMount(FollowLatest({ sent: null, unread: null }))
-      .loaded("thread", skipped)
-      .expectMount(Counting())
-      .click(thinkingLine)
+      .click(
+        HtmlLocator.role("button", {
+          name: "Asked about searching the web",
+        }),
+      )
+      .expect(Locator.text("Searching the web for Kyoto concerts this weekend · waiting for you"))
+      .toHaveCount(1)
+      .loaded("thread", searchDeclined)
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · skipped"))
       .toHaveCount(1)
-      .expect(searchConnected)
+      .expect(pinnedSearch)
+      .toBeAbsent()
+      .expect(connectedWords)
       .toBeAbsent();
   }),
 );

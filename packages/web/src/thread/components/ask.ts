@@ -77,15 +77,10 @@ export const Connected = <M>(h: Html.H<M>) =>
     .class("ask-actions")
     .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
 
-export const declineAll = Effect.map(
+export const declineAsk = Effect.map(
   HttpApiClient.make(LumkinApi),
-  (lumkin) => (thread: typeof ThreadId.Type, toolCallIds: ReadonlyArray<string>) =>
-    Effect.forEach(
-      toolCallIds,
-      (toolCallId) =>
-        lumkin.threads
-          .decline({ params: { id: thread, toolCallId } })
-          .pipe(Effect.catchTag("NotFound", () => Effect.void)),
-      { discard: true },
-    ),
+  (lumkin) => (thread: typeof ThreadId.Type, toolCallId: string) =>
+    lumkin.threads
+      .decline({ params: { id: thread, toolCallId } })
+      .pipe(Effect.catchTag("NotFound", () => Effect.void)),
 );

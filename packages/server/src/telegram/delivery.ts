@@ -24,7 +24,7 @@ import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { ownerAccount } from "#people.ts";
-import { firstOpenAsk } from "#thread/asks.ts";
+import { openCards } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
 import {
   cardFor,
@@ -234,30 +234,30 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   externalThreadId: number,
   chatId: number,
 ) {
-  const ask = yield* firstOpenAsk(threadId);
+  for (const card of yield* openCards(threadId)) {
+    if (yield* sentFor(card.eventId)) {
+      continue;
+    }
+    const ranOut =
+      card.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
+    const asked = { ...card, ranOut };
+    const sent = yield* sendLinked(
+      telegram,
+      bot,
+      chatId,
+      cardFor(asked, chatId, origin),
+      cardFor(asked, chatId, origin, "text"),
+    );
 
-  if (Option.isNone(ask) || (yield* sentFor(ask.value.eventId))) {
-    return;
-  }
-  const ranOut =
-    ask.value.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
-  const asked = { ...ask.value, ranOut };
-  const sent = yield* sendLinked(
-    telegram,
-    bot,
-    chatId,
-    cardFor(asked, chatId, origin),
-    cardFor(asked, chatId, origin, "text"),
-  );
-
-  if (Option.isSome(sent)) {
-    yield* recordSent({
-      externalThreadId,
-      externalId: String(sent.value.messageId),
-      eventId: ask.value.eventId,
-      part: 0,
-      payload: JSON.stringify(sent.value.card),
-    });
+    if (Option.isSome(sent)) {
+      yield* recordSent({
+        externalThreadId,
+        externalId: String(sent.value.messageId),
+        eventId: card.eventId,
+        part: 0,
+        payload: JSON.stringify(sent.value.card),
+      });
+    }
   }
 });
 
