@@ -32,7 +32,7 @@ import { webSearch } from "./web-search.ts";
 import { writeFile } from "./write-file.ts";
 import type { Arguments, Tool } from "./tool.ts";
 
-export type RegisteredTool = Tool<Arguments, OutputStore>;
+export type RegisteredTool = Tool<Arguments, OutputStore | SqlClient.SqlClient>;
 
 const noEnvironment: ReadonlyArray<RegisteredTool> = [
   currentTime,

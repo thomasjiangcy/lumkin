@@ -8,6 +8,7 @@ import { Clock, Data, Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
+import { guessTimeZone } from "#settings.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
 import { newSession } from "./sessions.ts";
@@ -65,6 +66,7 @@ export const register = Effect.fn("login.register")(function* (
   publicUrl: URL,
   token: string,
   response: typeof RegistrationResponse.Type,
+  timeZone: string | undefined,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const challenges = yield* Challenges;
@@ -116,6 +118,9 @@ export const register = Effect.fn("login.register")(function* (
         created_at: now,
       })}`;
       yield* sql`delete from passkey_links`;
+      if (timeZone !== undefined) {
+        yield* guessTimeZone(timeZone);
+      }
 
       return yield* newSession();
     }),

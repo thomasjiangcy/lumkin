@@ -247,7 +247,11 @@ it.live("runs the tool the model calls and sends its result back", () =>
         stopReason: "toolUse",
       },
       "started current_time",
-      { result: "2026-11-26T12:00:00.000Z", isError: false },
+      {
+        result:
+          "2026-11-26T12:00:00.000Z, in UTC. The owner's time zone isn't known, so ask them where they're based and save it with change_setting.",
+        isError: false,
+      },
       { content: [{ type: "text", text: "Done." }], stopReason: "stop" },
       "done",
     ]);
