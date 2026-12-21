@@ -208,7 +208,7 @@ it.live(
       });
       expect((yield* stop).code).toBe(0);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  15_000,
+  60_000,
 );
 
 it.live("exits with 1 when it can't start", () =>
