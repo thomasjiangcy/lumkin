@@ -9,6 +9,7 @@ import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { changeSetting as setting } from "#settings.ts";
 import { changeSetting } from "#tools/change-setting.ts";
+import { currentTime } from "#tools/current-time.ts";
 import { toListeners, Updates } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
@@ -39,7 +40,7 @@ const refused = (key: string, value: unknown) =>
 
 it("lists the settings to the model under their namespaces", () => {
   expect(changeSetting.description).toBe(
-    "Changes one of the owner's settings, when they ask. The settings:\nui: What the owner's pages show. Changing these changes nothing you do.\n- ui.show_steps: true or false. Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.\n\nmodel: The model you think with.\n- model.provider: claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it. Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.name: a model's name, as the provider calls it, or empty for the one it was connected with. Which of the current provider's models you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.reasoning_effort: low, medium, high, xhigh or max, or empty for as the model sees fit. How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.",
+    "Changes one of the owner's settings, when they ask. The settings:\nui: What the owner's pages show. Changing these changes nothing you do.\n- ui.show_steps: true or false. Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.\n\nmodel: The model you think with.\n- model.provider: claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it. Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.name: a model's name, as the provider calls it, or empty for the one it was connected with. Which of the current provider's models you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.reasoning_effort: low, medium, high, xhigh or max, or empty for as the model sees fit. How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.\n\nlocale: Where the owner is and how they read times and dates.\n- locale.time_zone: a time zone's IANA name, like Europe/London, or empty for unknown. The owner's time zone, which current_time gives the time in. Set it when they tell you where they are.",
   );
 });
 
@@ -54,6 +55,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "model.provider": "",
       "model.name": "",
       "model.reasoning_effort": "",
+      "locale.time_zone": "",
     });
 
     expect(
@@ -67,6 +69,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "model.provider": "",
       "model.name": "",
       "model.reasoning_effort": "",
+      "locale.time_zone": "",
     });
     expect(yield* Fiber.join(heard)).toMatchObject({ value: { type: "settings-changed" } });
 
@@ -81,6 +84,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "model.provider": "",
       "model.name": "",
       "model.reasoning_effort": "",
+      "locale.time_zone": "",
     });
     expect(yield* refused("ui.show_steps", "yes")).toBe(
       'ui.show_steps takes true or false, not "yes".',
@@ -98,6 +102,39 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "model.provider": "",
       "model.name": "",
       "model.reasoning_effort": "",
+      "locale.time_zone": "",
     });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("gives the time in the owner's time zone, and asks where they are until it's known", () =>
+  Effect.gen(function* () {
+    const time = currentTime.run({}, { threadId: 1, callId: "call" });
+
+    expect(yield* time).toEqual([
+      {
+        type: "text",
+        text: expect.stringMatching(
+          /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z, in UTC\. The owner's time zone isn't known, so ask them where they're based and save it with change_setting\.$/,
+        ),
+      },
+    ]);
+    expect(yield* refused("locale.time_zone", "Mars/Olympus")).toBe(
+      "There's no time zone called Mars/Olympus.",
+    );
+    expect(
+      yield* changeSetting.run(
+        { key: "locale.time_zone", value: "Asia/Tokyo" },
+        { threadId: 1, callId: "call" },
+      ),
+    ).toEqual([{ type: "text", text: 'locale.time_zone is now "Asia/Tokyo".' }]);
+    expect(yield* time).toEqual([
+      {
+        type: "text",
+        text: expect.stringMatching(
+          /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+09:00\[Asia\/Tokyo\]$/,
+        ),
+      },
+    ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );

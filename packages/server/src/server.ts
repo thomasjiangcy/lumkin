@@ -76,7 +76,7 @@ const SetupHandlers = HttpApiBuilder.group(
         ),
       )
       .handle("register", ({ payload }) =>
-        register(url, payload.token, payload.response).pipe(
+        register(url, payload.token, payload.response, payload.timeZone).pipe(
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),

@@ -262,7 +262,11 @@ const SetupGroup = HttpApiGroup.make("setup")
   )
   .add(
     HttpApiEndpoint.post("register", "/setup", {
-      payload: Schema.Struct({ ...token, response: RegistrationResponse }),
+      payload: Schema.Struct({
+        ...token,
+        response: RegistrationResponse,
+        timeZone: Schema.optionalKey(Schema.String),
+      }),
       error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
     }),
   );
@@ -320,6 +324,7 @@ export const Settings = Schema.Struct({
   "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
   "model.name": Schema.String,
   "model.reasoning_effort": Schema.Union([Schema.Literal(""), ReasoningEffort]),
+  "locale.time_zone": Schema.String,
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

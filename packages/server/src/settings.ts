@@ -1,4 +1,4 @@
-import { Clock, Data, Effect, Schema } from "effect";
+import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ReasoningEffort, Settings } from "@lumkin/api";
@@ -10,6 +10,7 @@ import { Updates } from "#updates.ts";
 export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
   model: "The model you think with.",
+  locale: "Where the owner is and how they read times and dates.",
 };
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
@@ -78,6 +79,16 @@ export const settingsAbout: {
           )
         : Effect.void,
   },
+  "locale.time_zone": {
+    takes: "a time zone's IANA name, like Europe/London, or empty for unknown",
+    description:
+      "The owner's time zone, which current_time gives the time in. Set it when they tell you where they are.",
+    default: "",
+    check: (zone) =>
+      typeof zone === "string" && zone !== "" && Option.isNone(DateTime.zoneMakeNamed(zone))
+        ? Effect.fail(new CantChange({ why: `There's no time zone called ${zone}.` }))
+        : Effect.void,
+  },
 };
 
 const isKey = (key: string): key is Key => Object.hasOwn(settingsAbout, key);
@@ -109,6 +120,21 @@ export const readSettings = Effect.fn("settings.read")(function* () {
       }),
     ),
   ).pipe(Effect.orDie);
+});
+
+export const guessTimeZone = Effect.fn("settings.guessTimeZone")(function* (zone: string) {
+  const named = DateTime.zoneMakeNamed(zone);
+  if (Option.isNone(named)) {
+    return;
+  }
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const key: Key = "locale.time_zone";
+
+  yield* sql`
+    insert into settings (key, value, changed_at) values (${key}, ${JSON.stringify(named.value.id)}, ${now})
+    on conflict (key) do nothing
+  `;
 });
 
 export const changeSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {

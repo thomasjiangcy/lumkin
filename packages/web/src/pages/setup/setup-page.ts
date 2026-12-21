@@ -1,7 +1,7 @@
 import { Command, UiSchema } from "@effect/ui";
 import { Button } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
@@ -40,7 +40,9 @@ export class CreatePasskey extends Command.Service<CreatePasskey>()("setup/Creat
             credential.toJSON(),
           );
 
-          yield* lumkin.setup.register({ payload: { token, response } });
+          yield* lumkin.setup.register({
+            payload: { token, response, timeZone: DateTime.zoneMakeLocal().id },
+          });
 
           return "done" as const;
         }).pipe(
