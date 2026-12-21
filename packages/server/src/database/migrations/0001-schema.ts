@@ -159,5 +159,29 @@ export const schema: Migration = {
       value text not null,
       changed_at integer not null
     ) strict`,
+    `create table automations (
+      id integer primary key autoincrement,
+      instructions text not null,
+      trigger text not null,
+      enabled_at integer,
+      deleted_at integer,
+      created_at integer not null,
+      changed_at integer not null
+    ) strict`,
+    `create trigger deleted_automations_never_change before update on automations
+      when old.deleted_at is not null begin
+      select raise(abort, 'a deleted automation never changes');
+    end`,
+    `create trigger automations_are_kept before delete on automations begin
+      select raise(abort, 'automations are never removed');
+    end`,
+    `create table automation_runs (
+      id integer primary key autoincrement,
+      automation_id integer not null references automations (id),
+      thread_id integer not null unique references threads (id),
+      due_at integer not null,
+      created_at integer not null,
+      unique (automation_id, due_at)
+    ) strict`,
   ],
 };

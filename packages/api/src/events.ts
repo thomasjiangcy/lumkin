@@ -19,6 +19,7 @@ export const Input = Schema.Struct({
   queueId: Schema.Int,
   authorId: Schema.Int,
   authorName: Schema.optionalKey(Schema.String),
+  automationId: Schema.optionalKey(Schema.Int),
   receivedAt: Schema.Int,
   content: Content,
 });
