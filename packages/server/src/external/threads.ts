@@ -6,13 +6,11 @@ import { startThread } from "#thread/threads.ts";
 
 export type Audience = "private" | "shared";
 
-export const threadFor = Effect.fn("external.threadFor")(function* (
+export const findThread = Effect.fn("external.findThread")(function* (
   provider: string,
   externalId: string,
-  audience: Audience,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const createdAt = yield* Clock.currentTimeMillis;
   const find = SqlSchema.findOneOption({
     Request: Schema.String,
     Result: Schema.Struct({ id: Schema.Int, threadId: Schema.Int }),
@@ -21,6 +19,17 @@ export const threadFor = Effect.fn("external.threadFor")(function* (
       where provider = ${provider} and external_id = ${id}
     `,
   });
+
+  return yield* find(externalId);
+});
+
+export const threadFor = Effect.fn("external.threadFor")(function* (
+  provider: string,
+  externalId: string,
+  audience: Audience,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: Schema.Int,
     Result: Schema.Struct({ id: Schema.Int }),
@@ -34,21 +43,26 @@ export const threadFor = Effect.fn("external.threadFor")(function* (
       })} returning id
     `,
   });
-  const found = yield* find(externalId);
+  const found = yield* findThread(provider, externalId);
 
   if (Option.isSome(found)) {
     return found.value;
   }
-  const threadId = yield* startThread();
-  const { id } = yield* insert(threadId);
 
-  return { id, threadId };
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const threadId = yield* startThread();
+      const { id } = yield* insert(threadId);
+
+      return { id, threadId };
+    }),
+  );
 });
 
 export const recordReceived = Effect.fn("external.recordReceived")(function* (message: {
   readonly externalThreadId: number;
   readonly externalId: string;
-  readonly queueId: number;
+  readonly queueId?: number;
   readonly payload: unknown;
 }) {
   const sql = yield* SqlClient.SqlClient;
@@ -59,7 +73,7 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
       external_thread_id: message.externalThreadId,
       external_id: message.externalId,
       direction: "in",
-      queue_id: message.queueId,
+      queue_id: message.queueId ?? null,
       payload: JSON.stringify(message.payload),
       created_at: createdAt,
     })} on conflict (external_thread_id, external_id) do nothing

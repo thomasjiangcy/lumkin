@@ -125,7 +125,7 @@ CREATE TABLE external_messages (
       created_at integer not null,
       unique (external_thread_id, external_id),
       unique (event_id, part),
-      check (direction = 'out' or (queue_id is not null and payload is not null)),
+      check (direction = 'out' or payload is not null),
       check (direction = 'in' or (event_id is not null and part is not null))
     ) strict;
 
