@@ -33,7 +33,8 @@ jobs:
             name: lumkin-linux-x64
           - runner: ubuntu-24.04-arm
             name: lumkin-linux-arm64
-          - runner: macos-26
+          # macos-26 often had no free runner in Dec 2026; move to it once macos-15 is retired.
+          - runner: macos-15
             name: lumkin-macos-arm64
     runs-on: ${{ matrix.runner }}
     steps:
