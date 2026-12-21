@@ -1,11 +1,6 @@
 import { DateTime, Predicate, Schema } from "effect";
 
-import {
-  type Ask as AskSchema,
-  askedAlike,
-  type ThreadOn as ThreadOnSchema,
-  type Waiting as WaitingMessage,
-} from "@lumkin/api";
+import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import { type Connected, ModelProvider } from "@lumkin/api/providers.ts";
@@ -14,7 +9,6 @@ import type { Why } from "./failures.ts";
 import { connectionNames, credentialNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;
-type Ask = typeof AskSchema.Type;
 type ThreadEvent = typeof ThreadEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
@@ -376,27 +370,6 @@ export const project = (
   return { items, working };
 };
 
-export interface AskItem {
-  readonly key: string;
-  readonly ask: Ask;
-  readonly toolCallIds: ReadonlyArray<string>;
-}
-
-export const askGroups = (asks: ReadonlyArray<Ask>): ReadonlyArray<AskItem> =>
-  asks.flatMap((ask, index) =>
-    asks.findIndex((other) => askedAlike(other, ask)) === index
-      ? [
-          {
-            key: `ask-${ask.toolCallId}`,
-            ask,
-            toolCallIds: asks
-              .filter((other) => askedAlike(other, ask))
-              .map(({ toolCallId }) => toolCallId),
-          },
-        ]
-      : [],
-  );
-
 export interface Exchange {
   readonly key: string;
   readonly items: ReadonlyArray<Item>;
@@ -525,7 +498,6 @@ export const runningStep = (steps: ReadonlyArray<Step>) => {
 
   return (
     calls.find(({ state }) => state === "running") ??
-    calls.find(({ state }) => state === "waiting") ??
     calls.find(({ state }) => state === "asked") ??
     null
   );

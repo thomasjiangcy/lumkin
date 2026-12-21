@@ -1,6 +1,6 @@
 import type { Html } from "@effect/ui/html";
 
-import type { AskItem } from "#domain/thread.ts";
+import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Arrow } from "#components/icons.ts";
@@ -8,7 +8,7 @@ import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import { markFor, wordsFor } from "./confirm-ask.ts";
 
-const headFor = <M>(h: Html.H<M>, { ask }: AskItem) => {
+const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
       return { mark: Flame(h), title: "Connect a model to think with" };
@@ -27,7 +27,7 @@ const headFor = <M>(h: Html.H<M>, { ask }: AskItem) => {
 export const PinnedAsks = <M>(
   h: Html.H<M>,
   options: {
-    readonly asks: ReadonlyArray<AskItem>;
+    readonly asks: ReadonlyArray<typeof Ask.Type>;
     readonly expanded: string | null;
     readonly toggle: (key: string) => M;
     readonly thread: typeof ThreadId.Type;
@@ -40,18 +40,19 @@ export const PinnedAsks = <M>(
     .class("pinned-asks", "paper")
     .attrs({ role: "region", "aria-label": "Waiting for you" })
     .children(
-      options.asks.map((item) => {
-        const { mark, title } = headFor(h, item);
-        const open = options.expanded === item.key;
+      options.asks.map((ask) => {
+        const key = `ask-${ask.toolCallId}`;
+        const { mark, title } = headFor(h, ask);
+        const open = options.expanded === key;
 
         return h.div
-          .key(item.key)
+          .key(key)
           .class("pinned-ask", open && "open")
           .children(
             h.button
               .class("pinned-head")
               .attrs({ type: "button", "aria-expanded": String(open) })
-              .on("click", options.toggle(item.key))
+              .on("click", options.toggle(key))
               .children(
                 h.span.class("ask-mark").children(mark),
                 h.span.class("pinned-title").children(title),
@@ -60,7 +61,7 @@ export const PinnedAsks = <M>(
             open &&
               h.div
                 .class("pinned-card")
-                .children(AskCard(h, { item, thread: options.thread, origin: options.origin })),
+                .children(AskCard(h, { ask, thread: options.thread, origin: options.origin })),
           );
       }),
     );

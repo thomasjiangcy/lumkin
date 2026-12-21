@@ -20,7 +20,6 @@ import {
   runningStep,
   summaryOf,
   withSent,
-  askGroups,
   type Item,
   type ThreadOn,
   type ToolWords,
@@ -1279,7 +1278,7 @@ export const ThreadView = Html.component({
     const shown = closed
       ? projected.items.filter((item) => item.kind !== "pending")
       : projected.items;
-    const asks = loaded && !closed ? askGroups(thread.value.asks) : [];
+    const asks = loaded && !closed ? thread.value.asks : [];
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;

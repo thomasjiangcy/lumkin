@@ -7,7 +7,7 @@ import { LumkinApi } from "@lumkin/api";
 import { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
 import { External } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAll, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -27,11 +27,9 @@ export const SearchAskMessage = UiSchema.TaggedEnum({
   SucceededConnectSearch: {},
   FailedConnectSearch: { failure: Failure },
   RequestedDecline: {},
-  SucceededDeclineAsks: {},
-  FailedDeclineAsks: {},
+  SucceededDeclineAsk: {},
+  FailedDeclineAsk: {},
 });
-
-export const SearchAskEvents = UiSchema.TaggedEnum({ Connected: {} });
 
 export class ReadParallelStatus extends Command.Service<ReadParallelStatus>()(
   "thread/ReadParallelStatus",
@@ -98,19 +96,19 @@ export class UseFreeSearch extends Command.Service<UseFreeSearch>()("thread/UseF
   );
 }
 
-export class DeclineAsks extends Command.Service<DeclineAsks>()("thread/DeclineAsks", {
-  args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+export class DeclineAsk extends Command.Service<DeclineAsk>()("thread/DeclineAsk", {
+  args: { thread: ThreadId, toolCallId: Schema.String },
   success: SearchAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      declineAll,
+      declineAsk,
       (decline) =>
-        ({ thread, toolCallIds }) =>
-          decline(thread, toolCallIds).pipe(
+        ({ thread, toolCallId }) =>
+          decline(thread, toolCallId).pipe(
             Effect.match({
-              onSuccess: () => SearchAskMessage.SucceededDeclineAsks(),
-              onFailure: () => SearchAskMessage.FailedDeclineAsks(),
+              onSuccess: () => SearchAskMessage.SucceededDeclineAsk(),
+              onFailure: () => SearchAskMessage.FailedDeclineAsk(),
             }),
           ),
     ),
@@ -138,7 +136,7 @@ export const SearchAskNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
-    toolCallIds: Schema.Array(Schema.String),
+    toolCallId: Schema.String,
   }),
   model: Schema.Struct({
     step: Schema.Literals(["loading", "unread", "retrying", "offer", "key"]),
@@ -151,7 +149,6 @@ export const SearchAskNoDeps = Html.component({
     failure: Schema.NullOr(Failure),
   }),
   message: SearchAskMessage,
-  events: SearchAskEvents,
 }).make({
   init: ($) =>
     $.set({
@@ -172,7 +169,7 @@ export const SearchAskNoDeps = Html.component({
       $.model.allowing
         ? $.model
         : $.evolve({ allowing: true, failure: null }).run(UseFreeSearch.make({})),
-    SucceededUseFreeSearch: ($) => $.evolve({ allowing: false }).emit(SearchAskEvents.Connected()),
+    SucceededUseFreeSearch: ($) => $.evolve({ allowing: false }),
     FailedUseFreeSearch: ($) => $.evolve({ allowing: false, failure: "failed" }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, failure: null }),
     RequestedKey: ($) => $.evolve({ step: "key", failure: null }),
@@ -184,17 +181,16 @@ export const SearchAskNoDeps = Html.component({
         : $.evolve({ connecting: true, failure: null }).run(
             ConnectSearch.make({ key: $.model.key }),
           ),
-    SucceededConnectSearch: ($) =>
-      $.evolve({ key: "", connecting: false }).emit(SearchAskEvents.Connected()),
+    SucceededConnectSearch: ($) => $.evolve({ key: "", connecting: false }),
     FailedConnectSearch: ($, { failure }) => $.evolve({ connecting: false, failure }),
     RequestedDecline: ($) =>
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
-    SucceededDeclineAsks: ($) => $.evolve({ declining: false }),
-    FailedDeclineAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
+    SucceededDeclineAsk: ($) => $.evolve({ declining: false }),
+    FailedDeclineAsk: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, { step, ranOut, signingIn, key, allowing, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
@@ -344,6 +340,6 @@ export const SearchAsk = SearchAskNoDeps.pipe(
     ReadParallelStatus.layer,
     ConnectSearch.layer,
     UseFreeSearch.layer,
-    DeclineAsks.layer,
+    DeclineAsk.layer,
   ]),
 );

@@ -6,7 +6,7 @@ type Model = typeof ModelCardNoDeps.model.Type;
 
 const props = { start: "providers" as const, welcome: null };
 const welcomed = { start: "providers" as const, welcome: "connected" as const };
-const asked = { ...props, asking: { thread: "main" as const, toolCallIds: ["call-model"] } };
+const asked = { ...props, asking: { thread: "main" as const, toolCallId: "call-model" } };
 
 const model = (changes: Partial<Model>): Model => ({
   provider: null,

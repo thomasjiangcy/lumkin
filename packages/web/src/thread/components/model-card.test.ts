@@ -7,7 +7,7 @@ import {
   CardLeaves,
   CheckClaude,
   ConnectKey,
-  DeclineModelAsks,
+  DeclineModelAsk,
   FinishSignIn,
   ModelCardEvents,
   ModelCardMessage,
@@ -21,7 +21,7 @@ import { ClaudeSignIn } from "./claude-plan.ts";
 
 const providers = { start: "providers" as const, welcome: null };
 const claude = { start: "claude" as const, welcome: null };
-const asked = { ...providers, asking: { thread: 3, toolCallIds: ["call-model"] } };
+const asked = { ...providers, asking: { thread: 3, toolCallId: "call-model" } };
 const notNow = HtmlLocator.role("button", { name: "Not now" });
 
 const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
@@ -442,17 +442,17 @@ it.live("goes on without a model when asked for one and the owner says not now",
 
     scene
       .click(notNow)
-      .expectExact(DeclineModelAsks.make({ thread: 3, toolCallIds: ["call-model"] }))
+      .expectExact(DeclineModelAsk.make({ thread: 3, toolCallId: "call-model" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineModelAsks, ModelCardMessage.FailedDeclineAsks())
+      .resolve(DeclineModelAsk, ModelCardMessage.FailedDeclineAsk())
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineModelAsks.make({ thread: 3, toolCallIds: ["call-model"] }))
+      .expectExact(DeclineModelAsk.make({ thread: 3, toolCallId: "call-model" }))
       .expect(alert)
       .toBeAbsent()
-      .resolve(DeclineModelAsks, ModelCardMessage.SucceededDeclineAsks());
+      .resolve(DeclineModelAsk, ModelCardMessage.SucceededDeclineAsk());
   }),
 );
 

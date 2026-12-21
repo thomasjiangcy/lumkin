@@ -266,16 +266,16 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
       );
     const google = (toolCallId: string) => ({ toolCallId, kind: "google" });
 
-    expect(yield* ask(1)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_1")] } });
+    expect(yield* ask(1)).toEqual({ status: 200, body: { thread: 3, ask: google("call_1") } });
     expect(yield* ask(2)).toEqual({
       status: 200,
-      body: { thread: 3, asks: [{ toolCallId: "call_2", kind: "search" }] },
+      body: { thread: 3, ask: { toolCallId: "call_2", kind: "search" } },
     });
 
     yield* declineAsk(thread.threadId, "call_1");
     expect(yield* ask(1)).toEqual({ status: 404, body: undefined });
     expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(true);
-    expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_3")] } });
+    expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, ask: google("call_3") } });
     expect(yield* ask(9)).toEqual({ status: 404, body: undefined });
   }).pipe(Effect.provide(TestServer)),
 );

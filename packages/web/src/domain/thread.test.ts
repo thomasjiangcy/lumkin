@@ -505,15 +505,14 @@ describe("summaryOf", () => {
 });
 
 describe("runningStep", () => {
-  it("shows a running call over one waiting on the owner, over one not started", () => {
+  it("shows a running call over one not started, and never one waiting on the owner", () => {
     const asked = tool("web_fetch", {}, { state: "asked" });
     const running = tool("shell", {}, { state: "running" });
     const waiting = tool("connect", {}, { state: "waiting" });
 
     expect(runningStep([tool("web_search"), asked, waiting, running])).toBe(running);
-    expect(runningStep([asked, waiting])).toBe(waiting);
-    expect(runningStep([tool("web_search"), asked])).toBe(asked);
-    expect(runningStep([tool("web_search")])).toBe(null);
+    expect(runningStep([waiting, asked])).toBe(asked);
+    expect(runningStep([tool("web_search"), waiting])).toBe(null);
   });
 });
 

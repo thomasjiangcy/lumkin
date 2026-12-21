@@ -5,7 +5,7 @@ import { Effect } from "effect";
 
 import {
   ConnectTelegram,
-  DeclineTelegramAsks,
+  DeclineTelegramAsk,
   LinkLapses,
   PairTelegram,
   ReadTelegramStatus,
@@ -17,7 +17,7 @@ import {
 const props = {
   id: "ask-call-telegram",
   thread: 3,
-  toolCallIds: ["call-telegram"],
+  toolCallId: "call-telegram",
   reconnecting: null,
 };
 
@@ -100,10 +100,10 @@ it.live("goes on without Telegram when the owner says not now", () =>
 
     scene
       .click(notNow)
-      .expectExact(DeclineTelegramAsks.make({ thread: 3, toolCallIds: ["call-telegram"] }))
+      .expectExact(DeclineTelegramAsk.make({ thread: 3, toolCallId: "call-telegram" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineTelegramAsks, TelegramAskMessage.SucceededDeclineTelegramAsks());
+      .resolve(DeclineTelegramAsk, TelegramAskMessage.SucceededDeclineTelegramAsk());
   }),
 );
 

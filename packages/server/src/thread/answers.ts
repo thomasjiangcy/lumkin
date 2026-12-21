@@ -15,13 +15,9 @@ export const carryOn = Effect.fn("answers.carryOn")(function* (threadId: number)
 
 export const decline = Effect.fn("answers.decline")(function* (
   threadId: number,
-  toolCallIds: ReadonlyArray<string>,
+  toolCallId: string,
 ) {
-  const answered = yield* Effect.forEach(toolCallIds, (toolCallId) =>
-    declineAsk(threadId, toolCallId),
-  );
-
-  if (!answered.includes(true)) {
+  if (!(yield* declineAsk(threadId, toolCallId))) {
     return false;
   }
   yield* carryOn(threadId);

@@ -6,9 +6,7 @@ import { Ask, LumkinApi } from "@lumkin/api";
 
 import { keepConnected } from "./keep-connected.ts";
 
-export const OpenAsk = Schema.NullOr(
-  Schema.Struct({ thread: Schema.Int, asks: Schema.NonEmptyArray(Ask) }),
-);
+export const OpenAsk = Schema.NullOr(Schema.Struct({ thread: Schema.Int, ask: Ask }));
 
 export class ReadAsk extends Query.StreamService<ReadAsk>()("asks/ReadAsk", {
   args: { id: Schema.Int },

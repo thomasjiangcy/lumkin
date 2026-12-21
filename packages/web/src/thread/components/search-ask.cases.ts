@@ -5,7 +5,7 @@ import { SearchAskNoDeps } from "./search-ask.ts";
 const props = {
   id: "ask-call-search",
   thread: "main" as const,
-  toolCallIds: ["call-search"],
+  toolCallId: "call-search",
 };
 const fresh = {
   step: "offer" as const,

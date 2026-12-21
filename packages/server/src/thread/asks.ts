@@ -1,14 +1,7 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import {
-  Ask,
-  askedAlike,
-  AskKind,
-  type ConnectionKind,
-  Disconnecting,
-  ModelSwitch,
-} from "@lumkin/api";
+import { Ask, AskKind, type ConnectionKind, Disconnecting, ModelSwitch } from "@lumkin/api";
 import { Connected } from "@lumkin/api/providers.ts";
 
 export type Kind = typeof AskKind.Type;
@@ -91,7 +84,7 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: number
   });
 });
 
-export const askGroup = Effect.fn("asks.group")(function* (id: number) {
+export const askById = Effect.fn("asks.byId")(function* (id: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Schema.Int,
@@ -107,15 +100,9 @@ export const askGroup = Effect.fn("asks.group")(function* (id: number) {
     return Option.none();
   }
   const { thread, toolCallId } = found.value;
-  const open = yield* openAsks(thread);
-  const first = open.find((ask) => ask.toolCallId === toolCallId);
+  const ask = (yield* openAsks(thread)).find((ask) => ask.toolCallId === toolCallId);
 
-  if (first === undefined) {
-    return Option.none();
-  }
-  const rest = open.filter((ask) => ask !== first && askedAlike(ask, first));
-
-  return Option.some({ thread, first, rest });
+  return ask === undefined ? Option.none() : Option.some({ thread, ask });
 });
 
 export const switchAsked = Effect.fn("asks.switchAsked")(function* (

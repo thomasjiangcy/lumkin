@@ -7,7 +7,7 @@ import { LumkinApi } from "@lumkin/api";
 import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 import { External } from "#components/icons.ts";
 import { TelegramMark } from "#components/logos.ts";
-import { AskFlag, AskHead, Connected, declineAll, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, Connected, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -26,8 +26,8 @@ export const TelegramAskMessage = UiSchema.TaggedEnum({
   OpenedTelegram: {},
   LinkLapsed: {},
   RequestedDecline: {},
-  SucceededDeclineTelegramAsks: {},
-  FailedDeclineTelegramAsks: {},
+  SucceededDeclineTelegramAsk: {},
+  FailedDeclineTelegramAsk: {},
   RequestedCancel: {},
 });
 
@@ -98,22 +98,22 @@ export class PairTelegram extends Command.Service<PairTelegram>()("thread/PairTe
   );
 }
 
-export class DeclineTelegramAsks extends Command.Service<DeclineTelegramAsks>()(
-  "thread/DeclineTelegramAsks",
+export class DeclineTelegramAsk extends Command.Service<DeclineTelegramAsk>()(
+  "thread/DeclineTelegramAsk",
   {
-    args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+    args: { thread: ThreadId, toolCallId: Schema.String },
     success: TelegramAskMessage,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      declineAll,
+      declineAsk,
       (decline) =>
-        ({ thread, toolCallIds }) =>
-          decline(thread, toolCallIds).pipe(
+        ({ thread, toolCallId }) =>
+          decline(thread, toolCallId).pipe(
             Effect.match({
-              onSuccess: () => TelegramAskMessage.SucceededDeclineTelegramAsks(),
-              onFailure: () => TelegramAskMessage.FailedDeclineTelegramAsks(),
+              onSuccess: () => TelegramAskMessage.SucceededDeclineTelegramAsk(),
+              onFailure: () => TelegramAskMessage.FailedDeclineTelegramAsk(),
             }),
           ),
     ),
@@ -144,7 +144,7 @@ export const TelegramAskNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
-    toolCallIds: Schema.Array(Schema.String),
+    toolCallId: Schema.NullOr(Schema.String),
     reconnecting: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
@@ -209,14 +209,17 @@ export const TelegramAskNoDeps = Html.component({
     OpenedTelegram: ($) => $.evolve({ opened: true, expired: false }),
     LinkLapsed: ($) =>
       $.evolve({ link: null, expired: $.model.opened, opened: false }).run(PairTelegram.make({})),
-    RequestedDecline: ($) =>
-      $.model.declining
+    RequestedDecline: ($) => {
+      const { thread, toolCallId } = $.props;
+
+      return $.model.declining || toolCallId === null
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineTelegramAsks.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
-          ),
-    SucceededDeclineTelegramAsks: ($) => $.evolve({ declining: false }),
-    FailedDeclineTelegramAsks: ($) => $.evolve({ declining: false, failure: "failed" }),
+            DeclineTelegramAsk.make({ thread, toolCallId }),
+          );
+    },
+    SucceededDeclineTelegramAsk: ($) => $.evolve({ declining: false }),
+    FailedDeclineTelegramAsk: ($) => $.evolve({ declining: false, failure: "failed" }),
     RequestedCancel: ($) => $.emit(TelegramAskEvents.Cancelled()),
   },
   view: (h, model) => {
@@ -423,6 +426,6 @@ export const TelegramAsk = TelegramAskNoDeps.pipe(
     ReadTelegramStatus.layer,
     ConnectTelegram.layer,
     PairTelegram.layer,
-    DeclineTelegramAsks.layer,
+    DeclineTelegramAsk.layer,
   ]),
 );

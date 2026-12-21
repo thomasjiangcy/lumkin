@@ -14,7 +14,7 @@ import {
   providerNames,
   providerOf,
 } from "#domain/providers.ts";
-import { AskFlag, AskHead, declineAll } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 export const ConfirmAskMessage = UiSchema.TaggedEnum({
@@ -29,7 +29,7 @@ export const ConfirmAskMessage = UiSchema.TaggedEnum({
 export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", {
   args: {
     thread: ThreadId,
-    toolCallIds: Schema.Array(Schema.String),
+    toolCallId: Schema.String,
     kind: Schema.Literals(["switch-model", "disconnect"]),
   },
   success: ConfirmAskMessage,
@@ -38,20 +38,12 @@ export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", 
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ thread, toolCallIds, kind }) =>
-        Effect.forEach(
-          toolCallIds,
-          (toolCallId) => {
-            const params = { id: thread, toolCallId };
-
-            return (
-              kind === "switch-model"
-                ? lumkin.model.acceptSwitch({ params })
-                : lumkin.connections.acceptDisconnect({ params })
-            ).pipe(Effect.catchTag("NotFound", () => Effect.void));
-          },
-          { discard: true },
+      return ({ thread, toolCallId, kind }) =>
+        (kind === "switch-model"
+          ? lumkin.model.acceptSwitch({ params: { id: thread, toolCallId } })
+          : lumkin.connections.acceptDisconnect({ params: { id: thread, toolCallId } })
         ).pipe(
+          Effect.catchTag("NotFound", () => Effect.void),
           Effect.match({
             onSuccess: () => ConfirmAskMessage.SucceededAccept(),
             onFailure: () => ConfirmAskMessage.FailedAccept(),
@@ -62,15 +54,15 @@ export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", 
 }
 
 export class DeclineConfirm extends Command.Service<DeclineConfirm>()("thread/DeclineConfirm", {
-  args: { thread: ThreadId, toolCallIds: Schema.Array(Schema.String) },
+  args: { thread: ThreadId, toolCallId: Schema.String },
   success: ConfirmAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      declineAll,
+      declineAsk,
       (decline) =>
-        ({ thread, toolCallIds }) =>
-          decline(thread, toolCallIds).pipe(
+        ({ thread, toolCallId }) =>
+          decline(thread, toolCallId).pipe(
             Effect.match({
               onSuccess: () => ConfirmAskMessage.SucceededDecline(),
               onFailure: () => ConfirmAskMessage.FailedDecline(),
@@ -178,7 +170,7 @@ export const ConfirmAskNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     thread: ThreadId,
-    toolCallIds: Schema.Array(Schema.String),
+    toolCallId: Schema.String,
     asked: Asked,
   }),
   model: Schema.Struct({
@@ -197,7 +189,7 @@ export const ConfirmAskNoDeps = Html.component({
         : $.evolve({ accepting: true, failed: false }).run(
             AcceptAsk.make({
               thread: $.props.thread,
-              toolCallIds: $.props.toolCallIds,
+              toolCallId: $.props.toolCallId,
               kind: $.props.asked.kind,
             }),
           ),
@@ -207,7 +199,7 @@ export const ConfirmAskNoDeps = Html.component({
       $.model.accepting || $.model.declining
         ? $.model
         : $.evolve({ declining: true, failed: false }).run(
-            DeclineConfirm.make({ thread: $.props.thread, toolCallIds: $.props.toolCallIds }),
+            DeclineConfirm.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
     SucceededDecline: ($) => $.evolve({ declining: false }),
     FailedDecline: ($) => $.evolve({ declining: false, failed: true }),
