@@ -26,7 +26,7 @@ import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { answer, connectedResult, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
-import { cardFor, closedText } from "#telegram/cards.ts";
+import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { declinedResult, firstOpenAsk } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
@@ -1304,6 +1304,85 @@ const Keyboard = Schema.Struct({
     ),
   }),
 });
+
+const failInGroup = (refusesReplies: boolean) =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(
+      Redacted.value(bot.token),
+      bot.username,
+      ({ body }) => refusesReplies && "reply_parameters" in body,
+    );
+    const sent = () => api.asked.filter(({ method }) => method === "sendMessage");
+    const until = (count: number) =>
+      soon(Effect.suspend(() => (sent().length >= count ? Effect.void : Effect.fail("Not yet"))));
+    const group = { id: -100, type: "group", title: "Dinner club" };
+    const handle = `@${bot.username}`;
+
+    return yield* serving(
+      Effect.gen(function* () {
+        yield* post("/connections/telegram", { token: "123:fake" });
+        api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }, { chat: 7 }));
+        yield* until(1);
+        api.receive(
+          update({
+            update_id: 1100,
+            my_chat_member: {
+              chat: group,
+              from: { id: 7 },
+              old_chat_member: { status: "left" },
+              new_chat_member: { status: "member" },
+            },
+          }),
+        );
+        api.receive(
+          message(
+            120,
+            {
+              chat: group,
+              from: { id: 9, is_bot: false, first_name: "Ana" },
+              text: `${handle} where should we eat?`,
+              entities: [{ type: "mention", offset: 0, length: handle.length }],
+            },
+            { chat: -100, type: "group" },
+          ),
+        );
+        yield* until(refusesReplies ? 4 : 3);
+
+        return sent()
+          .slice(1)
+          .map(({ body }) => body);
+      }),
+      [{ id: "signed-out", error: { status: 401, message: "Who?" } }],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped);
+
+const reconnect = {
+  text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
+  parse_mode: "HTML",
+  reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: expect.any(String) }]] },
+};
+
+it.live(
+  "tells a group only that it couldn't answer, and the owner why, in reply to what was asked",
+  () =>
+    Effect.gen(function* () {
+      expect(yield* failInGroup(false)).toEqual([
+        { chat_id: -100, text: groupFailedText, parse_mode: "HTML" },
+        { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
+      ]);
+    }),
+);
+
+it.live("tells the owner without the reply when Telegram won't link the group's message", () =>
+  Effect.gen(function* () {
+    expect((yield* failInGroup(true)).slice(1)).toEqual([
+      { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
+      { chat_id: 7, ...reconnect },
+    ]);
+  }),
+);
 
 it.live("disconnects from its own button, then comes back without what it missed", () =>
   Effect.gen(function* () {

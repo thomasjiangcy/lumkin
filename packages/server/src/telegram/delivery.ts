@@ -11,6 +11,7 @@ import {
 } from "#connections/telegram.ts";
 import {
   answeredCards,
+  askedBefore,
   linkedState,
   linkedThreads,
   recordEdited,
@@ -22,9 +23,16 @@ import {
 import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { ownerAccount } from "#people.ts";
 import { firstOpenAsk } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
-import { cardFor, closedText, failureNotice } from "./cards.ts";
+import {
+  cardFor,
+  closedText,
+  failureNotice,
+  groupFailedText,
+  groupFailureNotice,
+} from "./cards.ts";
 import { refused } from "./polling.ts";
 import { parts } from "./format.ts";
 
@@ -164,29 +172,59 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
   return true;
 });
 
+const sendFirst = (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  card: Card,
+  ...instead: ReadonlyArray<Card>
+): Effect.Effect<{ messageId: number; card: Card }, Failure> =>
+  telegram.sendCard(bot.token, card).pipe(
+    Effect.map((messageId) => ({ messageId, card })),
+    Effect.catchTag("MessageRefused", (refused) => {
+      const [next, ...rest] = instead;
+
+      return refused.chatGone || next === undefined
+        ? Effect.fail(refused)
+        : sendFirst(telegram, bot, next, ...rest);
+    }),
+  );
+
 const sendLinked = (
   telegram: typeof Telegram.Service,
   bot: Bot,
   chatId: number,
   card: Card,
-  linkInText: Card,
-) =>
-  persist(
-    telegram,
-    bot,
-    chatId,
-    telegram.sendCard(bot.token, card).pipe(
-      Effect.map((messageId) => ({ messageId, card })),
-      Effect.catchTag("MessageRefused", (refused) =>
-        refused.chatGone
-          ? Effect.fail(refused)
-          : Effect.map(telegram.sendCard(bot.token, linkInText), (messageId) => ({
-              messageId,
-              card: linkInText,
-            })),
-      ),
-    ),
-  );
+  ...instead: ReadonlyArray<Card>
+) => persist(telegram, bot, chatId, sendFirst(telegram, bot, card, ...instead));
+
+const tellOwner = Effect.fn("telegram.tellOwner")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  origin: string,
+  group: { readonly externalThreadId: number; readonly chatId: number },
+  failed: { readonly eventId: number; readonly why: Why | null },
+) {
+  const owner = yield* ownerAccount(provider);
+
+  if (Option.isNone(owner)) {
+    return;
+  }
+  const chatId = Number(owner.value);
+  const asked = yield* askedBefore(group.externalThreadId, failed.eventId);
+  const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
+  const now = yield* Clock.currentTimeMillis;
+  const notice = (pageLinked: "button" | "text") =>
+    groupFailureNotice(failed.why, chatId, origin, now, title, pageLinked);
+  const replying = Option.map(asked, ({ externalId }) => ({
+    ...notice("button"),
+    reply_parameters: { chat_id: group.chatId, message_id: Number(externalId) },
+  }));
+
+  yield* Option.match(replying, {
+    onNone: () => sendLinked(telegram, bot, chatId, notice("button"), notice("text")),
+    onSome: (card) => sendLinked(telegram, bot, chatId, card, notice("button"), notice("text")),
+  });
+});
 
 const sendCard = Effect.fn("telegram.sendCard")(function* (
   telegram: typeof Telegram.Service,
@@ -245,6 +283,26 @@ const deliver = Effect.fn("telegram.deliver")(function* (
 
     if (Option.isNone(next)) {
       break;
+    }
+    if (next.value.kind === "failed" && linked.value.audience === "shared") {
+      const { eventId, why } = next.value;
+      const sent = yield* sendLinked(telegram, bot, chatId, {
+        chat_id: chatId,
+        text: groupFailedText,
+        parse_mode: "HTML",
+      });
+
+      if (Option.isNone(sent)) {
+        return;
+      }
+      yield* recordSent({
+        externalThreadId,
+        externalId: String(sent.value.messageId),
+        eventId,
+        part: 0,
+      });
+      yield* tellOwner(telegram, bot, origin, { externalThreadId, chatId }, { eventId, why });
+      continue;
     }
     if (next.value.kind === "failed") {
       const { eventId, why } = next.value;

@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 
 import type { Disconnecting } from "@lumkin/api";
 import type { Provider } from "#model/providers.ts";
-import { cardFor, closedText, failureNotice, pressed } from "./cards.ts";
+import { cardFor, closedText, failureNotice, groupFailureNotice, pressed } from "./cards.ts";
 
 const origin = "https://lumkin.example";
 const google = cardFor(
@@ -240,4 +240,33 @@ it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
+});
+
+it("tells the owner what went wrong in a group, without what to send next", () => {
+  expect(
+    groupFailureNotice(failed("InternalProviderError"), 42, origin, now, "Dinner club"),
+  ).toEqual({
+    chat_id: 42,
+    text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI had a problem on its side.",
+    parse_mode: "HTML",
+  });
+  expect(groupFailureNotice(null, 42, origin, now, null).text).toBe(
+    "⚠️ Lumkin couldn't reply in a group.",
+  );
+  expect(groupFailureNotice(failed("SomethingNew"), 42, origin, now, "<b>Us</b>").text).toBe(
+    "⚠️ Lumkin couldn't reply in “&lt;b&gt;Us&lt;/b&gt;”. OpenAI couldn't answer this.\n\nIncorrect API key provided.",
+  );
+  expect(groupFailureNotice(failed("AuthenticationError"), 42, origin, now, "Dinner club")).toEqual(
+    {
+      chat_id: 42,
+      text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+    },
+  );
+  expect(
+    groupFailureNotice(failed("AuthenticationError"), 42, origin, now, "Dinner club", "text").text,
+  ).toBe(
+    "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.\n\n<code>https://lumkin.example</code>",
+  );
 });

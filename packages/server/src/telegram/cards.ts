@@ -214,3 +214,41 @@ export const failureNotice = (
     parse_mode: "HTML",
   };
 };
+
+export const groupFailedText = "⚠️ Lumkin couldn't answer that. Try again later.";
+
+export const groupFailureNotice = (
+  why: Why | null,
+  chatId: number,
+  origin: string,
+  now: number,
+  group: string | null,
+  pageLinked: "button" | "text" = "button",
+): Card => {
+  const words = failureWords(why, now);
+  const said = [
+    `Lumkin couldn't reply in ${group === null ? "a group" : `“${group}”`}.`,
+    why === null ? null : words.said,
+    words.reconnect === null ? null : "Reconnect on Lumkin's page.",
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
+  const text = [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])];
+
+  if (words.reconnect !== null && pageLinked === "button") {
+    return {
+      chat_id: chatId,
+      text: text.join("\n\n"),
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+    };
+  }
+
+  return {
+    chat_id: chatId,
+    text: [...text, ...(words.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
+      "\n\n",
+    ),
+    parse_mode: "HTML",
+  };
+};

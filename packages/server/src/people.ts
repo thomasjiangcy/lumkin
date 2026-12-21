@@ -28,6 +28,22 @@ export const isOwner = Effect.fn("people.isOwner")(function* (
   return found.length > 0;
 });
 
+export const ownerAccount = Effect.fn("people.ownerAccount")(function* (provider: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({ externalId: Schema.String }),
+    execute: (provider) => sql`
+      select identities.external_id as externalId
+      from identities join people on people.id = identities.person_id
+      where people.owner = 1 and identities.provider = ${provider}
+      order by identities.id desc limit 1
+    `,
+  });
+
+  return Option.map(yield* find(provider), ({ externalId }) => externalId);
+});
+
 export const personFor = Effect.fn("people.personFor")(function* (
   provider: string,
   externalId: string,
