@@ -6,7 +6,7 @@ import type { Update } from "#connections/telegram.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { findThread, recordReceived, threadFor } from "#external/threads.ts";
 import { personFor } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
 
@@ -171,4 +171,40 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
       });
     }),
   );
+});
+
+const groupThread = Effect.fn("telegram.groupThread")(function* (
+  chatId: number,
+  upgradedFrom: unknown,
+) {
+  const found = yield* findThread("telegram", String(chatId));
+
+  if (Option.isSome(found) || typeof upgradedFrom !== "number") {
+    return found;
+  }
+  const before = yield* findThread("telegram", String(upgradedFrom));
+
+  return Option.isSome(before)
+    ? Option.some(yield* threadFor("telegram", String(chatId), "shared"))
+    : before;
+});
+
+export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (update: Update) {
+  const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
+    Effect.orDie,
+  );
+
+  if (update.message === undefined) {
+    return;
+  }
+  const { chat, message_id } = update.message;
+  const external = yield* groupThread(chat.id, payload.migrate_from_chat_id);
+
+  if (Option.isSome(external)) {
+    yield* recordReceived({
+      externalThreadId: external.value.id,
+      externalId: String(message_id),
+      payload,
+    });
+  }
 });

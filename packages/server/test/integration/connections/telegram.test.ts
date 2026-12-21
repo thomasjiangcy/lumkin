@@ -421,6 +421,68 @@ it.live(
     ),
 );
 
+it.live(
+  "saves what's said in the owner's groups, without starting a turn or keeping any other",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+        const group = { chat: -100, type: "group" };
+        const upgraded = { chat: -1001, type: "supergroup" };
+        const dinner = message(20, { text: "Dinner on Friday?" }, { ...group, from: 8 });
+
+        yield* answer(bot.username, message(19, { text: "Too early" }, group));
+        yield* answer(bot.username, added(7));
+        for (const update of [
+          dinner,
+          dinner,
+          message(21, { photo: [{ file_id: "p1", width: 1, height: 1 }] }, group),
+          message(1, { migrate_from_chat_id: -100 }, upgraded),
+          message(2, { text: "Not Thai again" }, { ...upgraded, from: 9 }),
+          message(3, { text: "A stranger's group" }, { chat: -200, type: "group" }),
+          message(4, { migrate_from_chat_id: -200 }, { chat: -2001, type: "supergroup" }),
+        ]) {
+          expect(yield* answer(bot.username, update)).toEqual(Option.none());
+        }
+
+        expect(
+          yield* sql`
+          select external_threads.external_id as chat, external_threads.audience,
+            external_messages.external_id as message, queue_id as queued,
+            json_extract(payload, '$.from.id') as writer, json_extract(payload, '$.text') as text
+          from external_messages
+          join external_threads on external_threads.id = external_messages.external_thread_id
+          order by external_messages.id
+        `,
+        ).toEqual([
+          {
+            chat: "-100",
+            audience: "shared",
+            message: "20",
+            queued: null,
+            writer: 8,
+            text: "Dinner on Friday?",
+          },
+          { chat: "-100", audience: "shared", message: "21", queued: null, writer: 7, text: null },
+          { chat: "-1001", audience: "shared", message: "1", queued: null, writer: 7, text: null },
+          {
+            chat: "-1001",
+            audience: "shared",
+            message: "2",
+            queued: null,
+            writer: 9,
+            text: "Not Thai again",
+          },
+        ]);
+        expect(yield* sql`select id from queue`).toEqual([]);
+        expect(yield* sql`select id from events`).toEqual([]);
+      }),
+    ),
+);
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 const hosted = {

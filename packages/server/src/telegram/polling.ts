@@ -3,7 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import { disconnect } from "#connections/disconnect.ts";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
-import { setBlocked } from "#external/threads.ts";
+import { setBlocked, threadFor } from "#external/threads.ts";
 import { isOwner } from "#people.ts";
 import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
 import { askGroup, connectedAsks } from "#thread/asks.ts";
@@ -11,7 +11,7 @@ import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { pressed } from "./cards.ts";
-import { received } from "./messages.ts";
+import { received, receivedInGroup } from "./messages.ts";
 import { pair } from "./pairing.ts";
 
 export const pairedWords =
@@ -79,6 +79,7 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
 });
 
 const away = new Set(["left", "kicked"]);
+const groups = new Set(["group", "supergroup"]);
 
 export const answer = Effect.fn("telegram.answer")(function* (username: string, update: Update) {
   const query = update.callback_query;
@@ -105,12 +106,20 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
     const joined =
       away.has(membership.old_chat_member.status) && !away.has(membership.new_chat_member.status);
 
-    return joined && !(yield* isOwner("telegram", String(membership.from.id)))
-      ? Option.some<Action>({ kind: "leave", chatId: membership.chat.id })
-      : Option.none<Action>();
+    if (joined && !(yield* isOwner("telegram", String(membership.from.id)))) {
+      return Option.some<Action>({ kind: "leave", chatId: membership.chat.id });
+    }
+    if (joined && groups.has(membership.chat.type)) {
+      yield* threadFor("telegram", String(membership.chat.id), "shared");
+    }
+    return Option.none<Action>();
   }
   const message = update.message;
 
+  if (message !== undefined && groups.has(message.chat.type)) {
+    yield* receivedInGroup(update);
+    return Option.none<Action>();
+  }
   if (message === undefined || message.chat.type !== "private" || message.from === undefined) {
     return Option.none<Action>();
   }
