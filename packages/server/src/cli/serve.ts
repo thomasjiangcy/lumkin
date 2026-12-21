@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Layer } from "effect";
 
+import { RunAutomations } from "#automations/runs.ts";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -42,6 +43,7 @@ export const Lumkin = Layer.mergeAll(
   WatchQueue,
   Polling,
   Delivery,
+  RunAutomations,
 ).pipe(
   Layer.provide([
     Models.layer,

@@ -96,11 +96,14 @@ const tagged = (
   id: number,
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
   guest?: { readonly id: number; readonly name: string },
+  automationId?: number,
 ): Array<Prompt.UserMessagePartEncoded> => {
   const open =
-    guest === undefined
-      ? `<message id="${id}">`
-      : `<message id="${id}" from="${inAttribute(guest.name)}" person="${guest.id}">`;
+    guest !== undefined
+      ? `<message id="${id}" from="${inAttribute(guest.name)}" person="${guest.id}">`
+      : automationId !== undefined
+        ? `<message id="${id}" automation="${automationId}">`
+        : `<message id="${id}">`;
   const close = "</message>";
   const wrapped = guest === undefined ? [...parts] : fromGuest(parts);
   const first = wrapped[0];
@@ -274,6 +277,7 @@ export const buildPrompt = (
             event.data.authorName === undefined
               ? undefined
               : { id: event.data.authorId, name: event.data.authorName },
+            event.data.automationId,
           ),
         );
         break;

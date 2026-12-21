@@ -59,6 +59,35 @@ it("says who wrote a message when it isn't the owner", () => {
   );
 });
 
+it("says which automation a message comes from", () => {
+  const events = log([
+    {
+      type: "input",
+      data: {
+        queueId: 1,
+        authorId: 1,
+        automationId: 4,
+        receivedAt: 0,
+        content: [text("It's time for automation 4. Its instructions:\n\nCall <Mum>.")],
+      },
+    },
+  ]);
+
+  expect(buildPrompt(events, "Be brief.")).toEqual(
+    Prompt.make([
+      { role: "system", content: "Be brief." },
+      {
+        role: "user",
+        content: [
+          text(
+            '<message id="1" automation="4">\nIt\'s time for automation 4. Its instructions:\n\nCall <Mum>.\n</message>',
+          ),
+        ],
+      },
+    ]),
+  );
+});
+
 it("keeps someone else's name and words inside their own message", () => {
   const events = log([
     guestSaid(

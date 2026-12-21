@@ -8,6 +8,7 @@ import { appendInTransaction, threadChanged } from "./events.ts";
 const QueueData = Schema.Struct({
   authorId: Schema.Int,
   authorName: Schema.optionalKey(Schema.String),
+  automationId: Schema.optionalKey(Schema.Int),
   content: Content,
 });
 
