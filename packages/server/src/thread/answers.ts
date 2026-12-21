@@ -4,7 +4,7 @@ import { connectedResult, type Provider, providerNames } from "#model/providers.
 import { Search } from "#search/search.ts";
 import { changeSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
-import { acceptAsk, answerAsks, closeAsks, connectedAsks, switchAsked } from "./asks.ts";
+import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -18,7 +18,7 @@ export const decline = Effect.fn("answers.decline")(function* (
   toolCallIds: ReadonlyArray<string>,
 ) {
   const answered = yield* Effect.forEach(toolCallIds, (toolCallId) =>
-    answerAsks(threadId, "declined", toolCallId),
+    declineAsk(threadId, toolCallId),
   );
 
   if (!answered.includes(true)) {
@@ -65,8 +65,10 @@ export const modelConnected = Effect.fn("answers.modelConnected")(function* (pro
   yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
 });
 
+export const searchConnectedResult = "The owner turned on web search.";
+
 export const searchConnected = Effect.fn("answers.searchConnected")(function* () {
-  const waited = yield* closeAsks("search");
+  const waited = yield* connectedAsks("search", { kind: "search" }, searchConnectedResult);
 
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   if (waited.length > 0) {

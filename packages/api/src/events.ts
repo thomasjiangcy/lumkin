@@ -65,9 +65,15 @@ export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
   isError: Schema.Boolean,
-  accepted: Schema.optionalKey(Schema.Boolean),
+  asked: Schema.optionalKey(Schema.Boolean),
   stopped: Schema.optionalKey(Schema.Boolean),
+});
+
+export const Answered = Schema.Struct({
+  toolCallId: Schema.String,
+  answer: Schema.Literals(["connected", "declined"]),
   connected: Schema.optionalKey(Connected),
+  result: Schema.optionalKey(Schema.String),
 });
 
 export const TurnFinished = Schema.Struct({
@@ -97,6 +103,7 @@ export const ThreadEvent = Schema.Union([
   ),
   plainKind("tool-started", ToolStarted.mapFields(Struct.pick(["toolCallId"]))),
   plainKind("tool-finished", ToolFinished.mapFields(Struct.omit(["content"]))),
+  plainKind("answered", Answered.mapFields(Struct.omit(["result"]))),
   plainKind(turnFinished, TurnFinished),
   plainKind("compacted", Compacted.mapFields(Struct.omit(["summary"]))),
 ]).mapMembers(logged);

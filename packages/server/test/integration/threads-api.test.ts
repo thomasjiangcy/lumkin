@@ -5,7 +5,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { answerAsks, openAsk } from "#thread/asks.ts";
+import { declineAsk, openAsk } from "#thread/asks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
 import { handOff } from "#thread/threads.ts";
@@ -241,12 +241,12 @@ it.live("says which threads wait for the owner to answer a card", () =>
       threads: [{ id: 3, working: true, asking: true }],
     });
 
-    yield* answerAsks(thread.threadId, "declined");
+    yield* declineAsk(thread.threadId, "call_1");
     expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
   }).pipe(Effect.provide(TestServer)),
 );
 
-it.live("reads an open ask by its id, with the others of its kind, until it's answered", () =>
+it.live("reads an open card by its id until it's answered, and opens one of a kind at a time", () =>
   Effect.gen(function* () {
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
@@ -254,9 +254,9 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
     yield* post("/threads/3/messages", message("Check my calendar and the news."));
     const thread = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(thread);
-    yield* openAsk(thread.threadId, "call_1", { kind: "google" });
-    yield* openAsk(thread.threadId, "call_2", { kind: "search" });
-    yield* openAsk(thread.threadId, "call_3", { kind: "google" });
+    expect(yield* openAsk(thread.threadId, "call_1", { kind: "google" })).toBe(true);
+    expect(yield* openAsk(thread.threadId, "call_2", { kind: "search" })).toBe(true);
+    expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(false);
     const ask = (id: number) =>
       Effect.flatMap(HttpClient.get(`/open-asks/${id}`), (response) =>
         Effect.map(response.status === 200 ? response.json : Effect.succeed(undefined), (body) => ({
@@ -266,17 +266,15 @@ it.live("reads an open ask by its id, with the others of its kind, until it's an
       );
     const google = (toolCallId: string) => ({ toolCallId, kind: "google" });
 
-    expect(yield* ask(1)).toEqual({
-      status: 200,
-      body: { thread: 3, asks: [google("call_1"), google("call_3")] },
-    });
+    expect(yield* ask(1)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_1")] } });
     expect(yield* ask(2)).toEqual({
       status: 200,
       body: { thread: 3, asks: [{ toolCallId: "call_2", kind: "search" }] },
     });
 
-    yield* answerAsks(thread.threadId, "declined", "call_1");
+    yield* declineAsk(thread.threadId, "call_1");
     expect(yield* ask(1)).toEqual({ status: 404, body: undefined });
+    expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(true);
     expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, asks: [google("call_3")] } });
     expect(yield* ask(9)).toEqual({ status: 404, body: undefined });
   }).pipe(Effect.provide(TestServer)),

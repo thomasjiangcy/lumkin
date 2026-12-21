@@ -14,7 +14,6 @@ export const AskCard = <M>(
     readonly item: AskItem;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
-    readonly connectedSearch?: M;
   },
 ) => {
   const { item, thread, origin } = options;
@@ -51,12 +50,6 @@ export const AskCard = <M>(
         },
       });
     case "search":
-      return SearchAsk(h, {
-        key,
-        props: { id: key, thread, toolCallIds },
-        ...(options.connectedSearch === undefined
-          ? {}
-          : { onEmit: { Connected: () => options.connectedSearch } }),
-      });
+      return SearchAsk(h, { key, props: { id: key, thread, toolCallIds } });
   }
 };

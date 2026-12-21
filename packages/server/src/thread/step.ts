@@ -183,9 +183,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const waiting = callsToRun(yield* history(claim), tools);
 
   if (waiting.length > 0) {
-    if (yield* runCalls(claim, waiting, tools)) {
-      return "waiting";
-    }
+    yield* runCalls(claim, waiting, tools);
     return handedOff(yield* history(claim)) ? "done" : "continue";
   }
 
@@ -233,9 +231,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       );
 
       if (now.length > 0) {
-        if (yield* runCalls(claim, now, tools)) {
-          return "waiting";
-        }
+        yield* runCalls(claim, now, tools);
 
         const after = yield* history(claim);
 

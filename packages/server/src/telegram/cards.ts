@@ -131,28 +131,21 @@ const Sent = Schema.fromJsonString(
   }),
 );
 
-export const closedText = (card: {
-  readonly payload: string;
-  readonly accepted: boolean | null;
-  readonly stopped: boolean | null;
-}) => {
+export const closedText = (card: { readonly payload: string; readonly accepted: boolean }) => {
   const sent = Schema.decodeUnknownSync(Sent)(card.payload);
   const pressedWith = (answer: string) =>
     sent.reply_markup.inline_keyboard
       .flat()
       .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
-  const said =
-    card.stopped === true
-      ? "Stopped."
-      : card.accepted === false
-        ? "Not now."
-        : pressedWith("switch")
-          ? "Switched."
-          : pressedWith("search")
-            ? "Searching with Parallel."
-            : pressedWith("disconnect")
-              ? "Disconnected."
-              : "Connected.";
+  const said = !card.accepted
+    ? "Not now."
+    : pressedWith("switch")
+      ? "Switched."
+      : pressedWith("search")
+        ? "Searching with Parallel."
+        : pressedWith("disconnect")
+          ? "Disconnected."
+          : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

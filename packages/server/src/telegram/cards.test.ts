@@ -123,20 +123,15 @@ it("says how a card was answered, from the recorded answer", () => {
   const sent = JSON.stringify(google);
   const asked = "I need Google for this. You set it up on Lumkin's page.";
 
-  expect(closedText({ payload: sent, accepted: false, stopped: null })).toBe(
-    `${asked}\n\nNot now.`,
-  );
-  expect(closedText({ payload: sent, accepted: null, stopped: true })).toBe(`${asked}\n\nStopped.`);
-  expect(closedText({ payload: sent, accepted: true, stopped: null })).toBe(
-    `${asked}\n\nConnected.`,
-  );
-  expect(closedText({ payload: JSON.stringify(search), accepted: null, stopped: null })).toMatch(
+  expect(closedText({ payload: sent, accepted: false })).toBe(`${asked}\n\nNot now.`);
+  expect(closedText({ payload: sent, accepted: true })).toBe(`${asked}\n\nConnected.`);
+  expect(closedText({ payload: JSON.stringify(search), accepted: true })).toMatch(
     /\n\nSearching with Parallel\.$/,
   );
-  expect(
-    closedText({ payload: JSON.stringify(switching), accepted: false, stopped: null }),
-  ).toMatch(/\n\nNot now\.$/);
-  expect(closedText({ payload: JSON.stringify(switching), accepted: true, stopped: null })).toMatch(
+  expect(closedText({ payload: JSON.stringify(switching), accepted: false })).toMatch(
+    /\n\nNot now\.$/,
+  );
+  expect(closedText({ payload: JSON.stringify(switching), accepted: true })).toMatch(
     /\n\nSwitched\.$/,
   );
 });
@@ -159,7 +154,7 @@ it("says what disconnecting changes, with a Disconnect button", () => {
       { text: "Disconnect", callback_data: "disconnect:9" },
     ],
   ]);
-  expect(closedText({ payload: JSON.stringify(google), accepted: true, stopped: null })).toMatch(
+  expect(closedText({ payload: JSON.stringify(google), accepted: true })).toMatch(
     /\n\nDisconnected\.$/,
   );
   expect(disconnecting({ kind: "telegram", account: "lumkin_home_bot" }).text).toBe(

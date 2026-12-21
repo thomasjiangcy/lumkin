@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import {
+  Answered,
   Compacted,
   Input,
   logged,
@@ -22,6 +23,7 @@ const NewEvent = Schema.Union([
   kind("model-responded", ModelResponded),
   kind("tool-started", ToolStarted),
   kind("tool-finished", ToolFinished),
+  kind("answered", Answered),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
 ]);
@@ -195,6 +197,20 @@ export const readEvent = Effect.fn("events.readOne")(function* (eventId: number)
   });
 
   return yield* find(eventId);
+});
+
+export const lastEvent = Effect.fn("events.last")(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Event,
+    execute: (id) => sql`
+      select id, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} order by id desc limit 1
+    `,
+  });
+
+  return Option.getOrUndefined(yield* find(threadId));
 });
 
 export const readHistory = Effect.fn("events.readHistory")(function* (threadId: number) {

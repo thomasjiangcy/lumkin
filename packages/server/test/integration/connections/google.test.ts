@@ -282,6 +282,18 @@ const finishedTurn = soon(
   log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
 
+const answeredTurn = soon(
+  log.pipe(
+    Effect.filterOrFail(
+      (events) =>
+        events.at(-1)?.type === "turn-finished" && events.some(({ type }) => type === "answered"),
+    ),
+  ),
+);
+
+const answerOf = (events: ReadonlyArray<{ type: string; data: unknown }>) =>
+  events.find(({ type }) => type === "answered")?.data;
+
 const asked = soon(
   read.pipe(
     Effect.map(({ asks }) => asks[0]),
@@ -339,6 +351,11 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
   serving(
     [
       {
+        id: "answered",
+        match: { textContains: "<answer" },
+        reply: [{ type: "text", text: "Ok." }],
+      },
+      {
         id: "connect",
         match: { hasToolResult: false },
         reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
@@ -369,13 +386,11 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
           "Connected ana@example.com. You can close this tab and go back to Lumkin.",
         );
 
-        const events = yield* finishedTurn;
-        expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
+        expect(answerOf(yield* answeredTurn)).toEqual({
           toolCallId,
-          content: [{ type: "text", text: connectedResult("ana@example.com") }],
-          isError: false,
-          accepted: true,
+          answer: "connected",
           connected: { kind: "google", account: "ana@example.com" },
+          result: connectedResult("ana@example.com"),
         });
         expect(yield* status).toEqual({ clientSaved: true, accounts: ["ana@example.com"] });
         const connections = yield* Effect.flatMap(
@@ -398,6 +413,11 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
 it.live("disconnects one Google account once the owner says so", () =>
   serving(
     [
+      {
+        id: "answered",
+        match: { textContains: "<answer" },
+        reply: [{ type: "text", text: "Ok." }],
+      },
       {
         id: "unsure",
         match: { textContains: "Disconnect Google", hasToolResult: false },
@@ -444,20 +464,14 @@ it.live("disconnects one Google account once the owner says so", () =>
         const accept = `/threads/main/asks/${ask.toolCallId}/disconnect`;
 
         expect((yield* post(accept)).status).toBe(204);
-        yield* finishedTurn;
-        expect((yield* results).at(-1)).toEqual({
+        expect(answerOf(yield* answeredTurn)).toEqual({
           toolCallId: ask.toolCallId,
-          content: [
-            {
-              type: "text",
-              text: disconnectedResult({ kind: "google", account: "ana@example.com" }),
-            },
-          ],
-          isError: false,
-          accepted: true,
+          answer: "connected",
+          result: disconnectedResult({ kind: "google", account: "ana@example.com" }),
         });
         expect(yield* status).toEqual({ clientSaved: true, accounts: ["bo@example.com"] });
         expect((yield* post(accept)).status).toBe(404);
+        expect((yield* read).asks).toEqual([]);
       }),
   ),
 );

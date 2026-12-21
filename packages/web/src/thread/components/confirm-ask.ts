@@ -140,7 +140,7 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
   }
 };
 
-const wordsFor = (asked: typeof Asked.Type) =>
+export const wordsFor = (asked: typeof Asked.Type) =>
   asked.kind === "switch-model"
     ? {
         title: switchQuestion(asked.to),
@@ -157,7 +157,7 @@ const wordsFor = (asked: typeof Asked.Type) =>
         accepted: "Disconnected",
       };
 
-const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
+export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
   if (asked.kind === "switch-model") {
     return Logo(h, providerOf[asked.to.provider]);
   }

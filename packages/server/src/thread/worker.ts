@@ -11,9 +11,9 @@ import {
   releaseClaim,
   renewClaim,
 } from "./claims.ts";
-import { declinedResult, takeAnswered } from "./asks.ts";
+import { takeAnswered } from "./asks.ts";
 import { unfinishedCalls } from "./calls.ts";
-import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
+import { appendInTransaction, type Event, lastEvent, readEvents, threadChanged } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { Stops } from "./stops.ts";
@@ -21,9 +21,7 @@ import { Wakeup } from "./wakeup.ts";
 
 export const stoppedResult = "Stopped before it finished.";
 
-export type Step<E, R> = (
-  claim: Claim,
-) => Effect.Effect<"continue" | "waiting" | "done" | "failed", E, R>;
+export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
 
 const finishTurn = Effect.fn("worker.finishTurn")(function* (
   claim: Claim,
@@ -79,59 +77,63 @@ const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
   }
 });
 
-const finishAnswered = Effect.fn("worker.finishAnswered")(function* (claim: Claim) {
+const callsPending = (event: Event | undefined) =>
+  event?.type === "model-responded" && event.data.content.some(({ type }) => type === "toolCall");
+
+const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 
-  const answered = yield* sql.withTransaction(
+  const delivered = yield* sql.withTransaction(
     Effect.gen(function* () {
+      const last = yield* lastEvent(claim.threadId);
+
+      if (callsPending(last)) {
+        return { answered: 0, quiet: false };
+      }
       const answered = yield* takeAnswered(claim.threadId);
 
       for (const ask of answered) {
-        if (ask.answer === "declined") {
-          yield* appendInTransaction(claim, {
-            type: "tool-finished",
-            data: {
-              toolCallId: ask.toolCallId,
-              content: text(declinedResult),
-              isError: true,
-              accepted: false,
-            },
-          });
-        }
-        if (ask.answer === "connected") {
-          yield* appendInTransaction(claim, {
-            type: "tool-finished",
-            data: {
-              toolCallId: ask.toolCallId,
-              content: text(ask.result),
-              isError: false,
-              accepted: true,
-              ...(ask.connected === null ? {} : { connected: ask.connected }),
-            },
-          });
-        }
+        yield* appendInTransaction(claim, {
+          type: "answered",
+          data:
+            ask.answer === "declined"
+              ? { toolCallId: ask.toolCallId, answer: ask.answer }
+              : {
+                  toolCallId: ask.toolCallId,
+                  answer: ask.answer,
+                  result: ask.result,
+                  ...(ask.connected === null ? {} : { connected: ask.connected }),
+                },
+        });
       }
 
-      return answered;
+      const betweenTurns = last === undefined || last.type === turnFinished;
+      const quiet =
+        answered.length > 0 &&
+        betweenTurns &&
+        answered.every(({ answer }) => answer === "declined") &&
+        (yield* waitingInputs(claim.threadId)).length === 0;
+
+      if (quiet) {
+        yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
+      }
+
+      return { answered: answered.length, quiet };
     }),
   );
 
-  if (answered.length > 0) {
+  if (delivered.answered > 0) {
     yield* threadChanged(claim.threadId);
   }
-  if (answered.some(({ answer }) => answer === "stopped")) {
-    yield* endStopped(claim);
-    return true;
-  }
 
-  return false;
+  return delivered.quiet;
 });
 
 export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  if (yield* finishAnswered(claim)) {
+  if (yield* deliverAnswers(claim)) {
     return;
   }
 

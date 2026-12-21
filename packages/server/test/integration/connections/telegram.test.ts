@@ -28,7 +28,7 @@ import { answer, connectedResult, expiredWords, pairedWords, Polling } from "#te
 import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
-import { declinedResult, firstOpenAsk } from "#thread/asks.ts";
+import { openCards } from "#thread/asks.ts";
 import { none } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -130,9 +130,23 @@ const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 
+const finishedTurns = (count: number) =>
+  soon(
+    log.pipe(
+      Effect.filterOrFail(
+        (events) =>
+          events.at(-1)?.type === "turn-finished" &&
+          events.filter(({ type }) => type === "turn-finished").length === count,
+      ),
+    ),
+  );
+
 const finishedTurn = soon(
   log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
+
+const firstOpenAsk = (threadId: number) =>
+  Effect.map(openCards(threadId), (cards) => Option.fromUndefinedOr(cards[0]));
 
 const asked = soon(
   read.pipe(
@@ -195,15 +209,14 @@ it.live("asks the owner to connect Telegram, and goes on without it when they sa
 
       expect(kind).toBe("telegram");
 
+      yield* finishedTurns(1);
       yield* post(`/threads/main/asks/${toolCallId}/decline`);
-      const events = yield* finishedTurn;
+      const events = yield* finishedTurns(2);
 
-      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
-        toolCallId,
-        content: [{ type: "text", text: declinedResult }],
-        isError: true,
-        accepted: false,
-      });
+      expect(events.slice(-2).map(({ type, data }) => ({ type, data }))).toEqual([
+        { type: "answered", data: { toolCallId, answer: "declined" } },
+        { type: "turn-finished", data: { reason: "done" } },
+      ]);
       expect((yield* read).asks).toEqual([]);
     }),
   ),
@@ -255,13 +268,12 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
       expect(Option.map(yield* telegram.bot, ({ started }) => started)).toEqual(Option.some(true));
 
-      const events = yield* finishedTurn;
-      expect(events.find(({ type }) => type === "tool-finished")?.data).toEqual({
+      const events = yield* finishedTurns(2);
+      expect(events.find(({ type }) => type === "answered")?.data).toEqual({
         toolCallId,
-        content: [{ type: "text", text: connectedResult("lumkin_home_bot") }],
-        isError: false,
-        accepted: true,
+        answer: "connected",
         connected: { kind: "telegram", account: "lumkin_home_bot" },
+        result: connectedResult("lumkin_home_bot"),
       });
     }),
   ),
@@ -951,7 +963,6 @@ it.live(
         expect(answered).toMatchObject({
           externalId: "30",
           accepted: false,
-          stopped: null,
         });
         expect(answered === undefined ? null : closedText(answered)).toBe(
           `${card.text}\n\nNot now.`,
@@ -1097,7 +1108,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
       yield* answer(bot.username, pressing(31, 7, `disconnect:${ask.id}`));
 
       const [answered] = yield* answeredCards(externalThreadId);
-      expect(answered).toMatchObject({ externalId: "30", accepted: true, stopped: null });
+      expect(answered).toMatchObject({ externalId: "30", accepted: true });
       expect(answered === undefined ? null : closedText(answered)).toMatch(/\n\nDisconnected\.$/);
     }),
     [
@@ -1384,6 +1395,53 @@ it.live("tells the owner without the reply when Telegram won't link the group's 
   }),
 );
 
+it.live("sends every card a turn opens, each once", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
+    const sent = () => api.asked.filter((each) => each.method === "sendMessage");
+    const cards = () => sent().filter(({ body }) => "reply_markup" in body);
+    const until = (done: () => boolean) =>
+      soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
+
+    yield* serving(
+      Effect.gen(function* () {
+        yield* post("/connections/telegram", { token: "123:fake" });
+        api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }));
+        yield* until(() => sent().length === 1);
+
+        api.receive(message(2, { text: "Any news, and anything in my mail?" }));
+        yield* until(() => sent().length === 4);
+        yield* Effect.sleep(Duration.millis(200));
+
+        expect(sent().map(({ body }) => body["text"])).toEqual([
+          pairedWords,
+          expect.stringMatching(/^I need Google/),
+          expect.stringMatching(/^I.d like to search the web/),
+          "I need two things for that.",
+        ]);
+        expect(cards()).toHaveLength(2);
+      }),
+      [
+        {
+          id: "ask",
+          match: { hasToolResult: false },
+          reply: [
+            { type: "tool_call", name: "connect", arguments: { service: "google" } },
+            {
+              type: "tool_call",
+              name: "web_search",
+              arguments: { objective: "news", queries: ["news"] },
+            },
+          ],
+        },
+        { id: "reply", reply: [{ type: "text", text: "I need two things for that." }] },
+      ],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("disconnects from its own button, then comes back without what it missed", () =>
   Effect.gen(function* () {
     const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
@@ -1418,8 +1476,10 @@ it.live("disconnects from its own button, then comes back without what it missed
         ]);
 
         api.receive(message(2, { text: "Disconnect Telegram" }));
-        yield* until(() => texts().length === 2);
-        const card = yield* Schema.decodeUnknownEffect(Keyboard)(told("sendMessage")[1]?.body);
+        yield* until(() => texts().length === 3);
+        const card = yield* Schema.decodeUnknownEffect(Keyboard)(
+          told("sendMessage").find(({ body }) => "reply_markup" in body)?.body,
+        );
         const button = card.reply_markup.inline_keyboard[0]?.[1];
 
         expect(card.text).toMatch(/^Disconnect @lumkin_home_bot\?\n\nThis chat goes quiet/);
@@ -1427,7 +1487,13 @@ it.live("disconnects from its own button, then comes back without what it missed
 
         api.receive(pressing(1003, 7, button?.callback_data ?? ""));
         const finished = yield* soon(
-          eventsOf.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
+          eventsOf.pipe(
+            Effect.filterOrFail(
+              (events) =>
+                events.at(-1)?.type === "turn-finished" &&
+                events.some(({ type }) => type === "answered"),
+            ),
+          ),
         );
         yield* until(() => !api.isPolled() && told("answerCallbackQuery").length === 1);
 
@@ -1438,20 +1504,21 @@ it.live("disconnects from its own button, then comes back without what it missed
             body: expect.objectContaining({ text: `${card.text}\n\nDisconnected.` }),
           },
         ]);
-        expect(finished.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
-          accepted: true,
-          content: [{ text: disconnectedResult({ kind: "telegram", account: "lumkin_home_bot" }) }],
+        expect(finished.find(({ type }) => type === "answered")?.data).toMatchObject({
+          answer: "connected",
+          result: disconnectedResult({ kind: "telegram", account: "lumkin_home_bot" }),
         });
+        expect(texts()).toHaveLength(3);
 
         api.receive(message(4, { text: "Are you there?" }));
         yield* Effect.sleep(Duration.millis(200));
-        expect(texts()).toHaveLength(2);
+        expect(texts()).toHaveLength(3);
 
         yield* pairUp(5);
         api.receive(message(6, { text: "Hello again" }));
-        yield* until(() => texts().length === 4);
+        yield* until(() => texts().length === 5);
 
-        expect(texts().slice(2)).toEqual([pairedWords, "Hello."]);
+        expect(texts().slice(3)).toEqual([pairedWords, "Hello."]);
         expect(JSON.stringify(yield* eventsOf)).not.toContain("Are you there?");
       }),
       [

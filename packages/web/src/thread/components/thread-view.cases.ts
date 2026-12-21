@@ -256,20 +256,39 @@ const searching: Tool = [
 ];
 const concerts = "Kyoto Concert Hall";
 
+const askedWith = (id: string, at: number): Unnumbered => ({
+  type: "tool-finished",
+  data: { toolCallId: id, content: text("Showed the owner a card."), isError: false, asked: true },
+  createdAt: at,
+});
+
 const askingToSearch = [
   ...history,
   input(99, "What's on at Kyoto Concert Hall this weekend?", asked),
   responded([call("call-search", searching)], asked + 1500),
   started("call-search", asked + 1600),
+  askedWith("call-search", asked + 1700),
+  responded(
+    text("I need web search to look that up. Once it's on, I'll find the weekend's concerts."),
+    asked + 3000,
+  ),
+  finished("done", asked + 3100),
 ];
 const searchAsks = [{ toolCallId: "call-search", kind: "search" as const }];
 
 const searched = [
   ...askingToSearch,
   {
-    type: "tool-finished",
-    data: { toolCallId: "call-search", content: text(searching[2]), isError: false },
+    type: "answered",
+    data: { toolCallId: "call-search", answer: "connected", connected: { kind: "search" } },
     createdAt: asked + 30_000,
+  } satisfies Unnumbered,
+  responded([call("call-searched", searching)], asked + 31_000),
+  started("call-searched", asked + 31_100),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-searched", content: text(searching[2]), isError: false },
+    createdAt: asked + 32_000,
   } satisfies Unnumbered,
   responded(
     text(
@@ -314,57 +333,24 @@ const thought = [
   finished("done", asked + 8100),
 ];
 
-const saidNo = "The owner said no.";
-
 const declinedSearch = [
   ...askingToSearch,
   {
-    type: "tool-finished",
-    data: {
-      toolCallId: "call-search",
-      content: text(saidNo),
-      isError: true,
-      accepted: false,
-    },
+    type: "answered",
+    data: { toolCallId: "call-search", answer: "declined" },
     createdAt: asked + 20_000,
   } satisfies Unnumbered,
-  responded(
-    text(
-      "I can't look that up without web search. Kyoto Concert Hall's own site lists the weekend's concerts, under Schedule.",
-    ),
-    asked + 23_000,
-  ),
-  finished("done", asked + 23_100),
+  finished("done", asked + 20_000),
 ];
 
 const messagedWhileAsking = [
   ...askingToSearch,
   input(100, "Actually, never mind. What's left to pack?", asked + 15_000),
-  {
-    type: "tool-finished",
-    data: {
-      toolCallId: "call-search",
-      content: text(saidNo),
-      isError: true,
-      accepted: false,
-    },
-    createdAt: asked + 15_100,
-  } satisfies Unnumbered,
   responded(
     text("Nothing is in the notes about packing yet. Want me to start a list?"),
     asked + 18_000,
   ),
   finished("done", asked + 18_100),
-];
-
-const stoppedWhileAsking = [
-  ...askingToSearch,
-  {
-    type: "tool-finished",
-    data: { toolCallId: "call-search", content: text("Stopped."), isError: true, stopped: true },
-    createdAt: asked + 20_000,
-  } satisfies Unnumbered,
-  finished("stopped", asked + 20_000),
 ];
 
 const toolDone = (id: string, output: string, at: number, isError = false): Unnumbered => ({
@@ -374,20 +360,14 @@ const toolDone = (id: string, output: string, at: number, isError = false): Unnu
 });
 
 const declined = (id: string, at: number): Unnumbered => ({
-  type: "tool-finished",
-  data: { toolCallId: id, content: text(saidNo), isError: true, accepted: false },
+  type: "answered",
+  data: { toolCallId: id, answer: "declined" },
   createdAt: at,
 });
 
 const connectedTo = (id: string, connected: typeof Connected.Type, at: number): Unnumbered => ({
-  type: "tool-finished",
-  data: {
-    toolCallId: id,
-    content: text("The owner connected it."),
-    isError: false,
-    accepted: true,
-    connected,
-  },
+  type: "answered",
+  data: { toolCallId: id, answer: "connected", connected },
   createdAt: at,
 });
 
@@ -406,8 +386,40 @@ const askingForGmail = [
   input(99, "Anything from my accountant this week?", asked),
   responded([call("call-connect", connectGoogle(""))], asked + 1500),
   started("call-connect", asked + 1600),
+  askedWith("call-connect", asked + 1700),
+  responded(text("I need your Google account to look in your mail."), asked + 3000),
+  finished("done", asked + 3100),
 ];
 const gmailAsks = [{ toolCallId: "call-connect", kind: "google" as const }];
+
+const newsAndMail: Tool = [
+  "web_search",
+  { objective: "Find today's top news", queries: ["top news today"] },
+  "",
+];
+const askingForTwo = [
+  ...history,
+  input(99, "Give me the latest news, and tell me what's up in my email today.", asked),
+  responded(
+    [call("call-news", newsAndMail), call("call-connect", connectGoogle(""))],
+    asked + 1500,
+  ),
+  started("call-news", asked + 1600),
+  started("call-connect", asked + 1600),
+  askedWith("call-news", asked + 1700),
+  askedWith("call-connect", asked + 1700),
+  responded(
+    text(
+      "I need two things for that: web search for the news, and your Google account for your email. I'll answer as soon as either is set up.",
+    ),
+    asked + 3000,
+  ),
+  finished("done", asked + 3100),
+];
+const twoAsks = [
+  { toolCallId: "call-news", kind: "search" as const },
+  { toolCallId: "call-connect", kind: "google" as const },
+];
 
 const lookedInGmail = [
   ...askingForGmail,
@@ -427,11 +439,7 @@ const lookedInGmail = [
 const declinedGmail = [
   ...askingForGmail,
   declined("call-connect", asked + 20_000),
-  responded(
-    text("I can't look without Gmail connected. Ask me again whenever you'd like to set it up."),
-    asked + 22_000,
-  ),
-  finished("done", asked + 22_100),
+  finished("done", asked + 20_000),
 ];
 
 const addingAccount = [
@@ -439,6 +447,9 @@ const addingAccount = [
   input(100, "Add my work Google account too", asked + 120_000),
   responded([call("call-add", connectGoogle(""))], asked + 121_500),
   started("call-add", asked + 121_600),
+  askedWith("call-add", asked + 121_700),
+  responded(text("Sign in with your work account, and I'll look in both."), asked + 123_000),
+  finished("done", asked + 123_100),
 ];
 const addAsks = [{ toolCallId: "call-add", kind: "google" as const }];
 
@@ -456,6 +467,9 @@ const askingForTelegram = [
   input(99, "Can I message you on Telegram?", asked),
   responded([call("call-telegram", connectTelegram(""))], asked + 1500),
   started("call-telegram", asked + 1600),
+  askedWith("call-telegram", asked + 1700),
+  responded(text("Yes. Set up your bot, and you can message me there."), asked + 3000),
+  finished("done", asked + 3100),
 ];
 const telegramAsks = [{ toolCallId: "call-telegram", kind: "telegram" as const }];
 
@@ -769,7 +783,7 @@ const model = (changes: Partial<Model>): Model => ({
   welcome: null,
   reconnecting: null,
   reconnectingTelegram: null,
-  connected: null,
+  expandedAsk: null,
   visible: true,
   ruleFor: null,
   newAfter: null,
@@ -815,8 +829,10 @@ export const ThreadViewCases = Case.make(ThreadView, {
   stopped: { props, layer: showing(stopped) },
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
   "search-declined": { props, layer: showing(declinedSearch) },
-  "search-messaged-while-asking": { props, layer: showing(messagedWhileAsking) },
-  "search-stopped-while-asking": { props, layer: showing(stoppedWhileAsking) },
+  "search-messaged-while-asking": {
+    props,
+    layer: showing(messagedWhileAsking, true, true, searchAsks),
+  },
   "model-disconnected": {
     props,
     layer: showing(history, true, true, [], true, [using("chatgpt_plan", true)]),
@@ -853,13 +869,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     model: model({ reconnectingTelegram: "lumkin_home_bot" }),
     layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
   },
-  "search-connected": {
-    props,
-    model: model({
-      connected: { key: "ask-call-search", toolCallId: "call-search" },
-    }),
-    layer: showing(searched),
-  },
+  "search-connected": { props, layer: showing(searched) },
   "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },
   "failed-plan-limit-weekly": {
     props,
@@ -1119,6 +1129,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(history),
   },
   "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
+  "two-asks": { props, layer: showing(askingForTwo, true, true, twoAsks) },
   "google-ask-signing-in": {
     props,
     layer: Layer.merge(

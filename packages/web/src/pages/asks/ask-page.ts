@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
 import { Flame } from "#components/flame.ts";
-import { askItem } from "#domain/thread.ts";
+import { askGroups } from "#domain/thread.ts";
 import { ReadAsk } from "#queries/read-ask.ts";
 import { AskCard } from "#thread/components/ask-card.ts";
 
@@ -43,20 +43,20 @@ export const AskPageNoDeps = Html.component({
     const result = h.queries.ask;
     const open = AsyncResult.isSuccess(result) ? result.value : undefined;
 
-    return h.main.class("ask-page").children(
-      h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
-      open === undefined
-        ? null
-        : open === null
-          ? seen
-            ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
-            : Ended(h, "This was already answered", "You can close this page.")
-          : AskCard(h, {
-              item: askItem(open.asks[0], open.asks),
-              thread: open.thread,
-              origin: h.props.origin,
-            }),
-    );
+    return h.main
+      .class("ask-page")
+      .children(
+        h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
+        open === undefined
+          ? null
+          : open === null
+            ? seen
+              ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
+              : Ended(h, "This was already answered", "You can close this page.")
+            : askGroups(open.asks).map((item) =>
+                AskCard(h, { item, thread: open.thread, origin: h.props.origin }),
+              ),
+      );
   },
 });
 
