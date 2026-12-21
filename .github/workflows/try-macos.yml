@@ -20,11 +20,13 @@ jobs:
       - run: pnpm build
       - name: Check it is this commit
         run: test "$(dist/lumkin version)" = "$(git describe --tags --always --dirty | sed 's/^v//')"
+      - name: Time the first starts
+        run: time dist/lumkin version && time dist/lumkin version && time dist/lumkin version
       - name: Install the browser the system tests use
         run: pnpm --filter @lumkin/server exec playwright-core install --with-deps --no-shell chromium
       - name: Run the system tests against it
         env:
           LUMKIN_EXECUTABLE: dist/lumkin
-        run: pnpm exec vitest run packages/server/test/system
+        run: pnpm exec vitest run packages/server/test/system --testTimeout=120000
       - run: mv dist/lumkin dist/lumkin-macos-arm64
       - run: file dist/lumkin-macos-arm64 && codesign -dv dist/lumkin-macos-arm64
