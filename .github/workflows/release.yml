@@ -33,6 +33,8 @@ jobs:
             name: lumkin-linux-x64
           - runner: ubuntu-24.04-arm
             name: lumkin-linux-arm64
+          - runner: macos-26
+            name: lumkin-macos-arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
