@@ -483,6 +483,148 @@ it.live(
     ),
 );
 
+it.live(
+  "answers in a group when tagged or replied to, after the last ten messages and the one replied to",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* answer(bot.username, added(7));
+
+        const group = { chat: -100, type: "group" };
+        const mei = { from: { id: 8, is_bot: false, first_name: "Mei" } };
+        const ana = { from: { id: 9, is_bot: false, first_name: "Ana" } };
+        const handle = `@${bot.username}`;
+        const tagged = (id: number, text: string, more: Record<string, unknown> = {}) =>
+          message(
+            id,
+            {
+              ...ana,
+              text,
+              entities: [{ type: "mention", offset: 0, length: handle.length }],
+              ...more,
+            },
+            group,
+          );
+        const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+        const chatter = [...words, "ten", "eleven", "twelve"].map((text, index) =>
+          message(index + 1, { ...mei, text }, group),
+        );
+        const where = tagged(20, `${handle} where should we eat?`);
+        const topic = { message_id: 50, ...ana, forum_topic_created: { name: "Trip" } };
+
+        for (const update of [
+          ...chatter,
+          where,
+          where,
+          tagged(21, `${handle} what about this?`, {
+            reply_to_message: { message_id: 1, ...mei, text: "one" },
+          }),
+          message(
+            22,
+            {
+              ...ana,
+              text: "Thanks",
+              reply_to_message: {
+                message_id: 30,
+                from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+                text: "Try Burnt Ends.",
+              },
+            },
+            group,
+          ),
+          message(
+            23,
+            {
+              ...ana,
+              text: `/help${handle}`,
+              entities: [{ type: "bot_command", offset: 0, length: 5 + handle.length }],
+            },
+            group,
+          ),
+          message(
+            24,
+            {
+              ...mei,
+              text: "@someone_else hi",
+              entities: [{ type: "mention", offset: 0, length: 13 }],
+            },
+            group,
+          ),
+          message(
+            25,
+            {
+              ...mei,
+              text: "In the trip topic",
+              is_topic_message: true,
+              message_thread_id: 50,
+              reply_to_message: topic,
+            },
+            group,
+          ),
+          tagged(26, `${handle} plan the trip`, {
+            is_topic_message: true,
+            message_thread_id: 50,
+            reply_to_message: topic,
+          }),
+          tagged(27, `${handle} and this one?`, {
+            reply_to_message: { message_id: 3, ...mei, text: "three" },
+          }),
+        ]) {
+          expect(yield* answer(bot.username, update)).toEqual(Option.none());
+        }
+
+        const [external] = yield* sql<{ readonly threadId: number }>`
+          select thread_id as threadId from external_threads where external_id = '-100'
+        `;
+        const said = yield* sql<{ readonly name: string | null; readonly text: string }>`
+          select name, text from (
+            select json_extract(data, '$.authorName') as name,
+              json_extract(data, '$.content[0].text') as text,
+              json_extract(data, '$.queueId') as queued
+            from events where thread_id = ${external?.threadId ?? 0} and type = 'input'
+            union all
+            select json_extract(data, '$.authorName'), json_extract(data, '$.content[0].text'), id
+            from queue where thread_id = ${external?.threadId ?? 0}
+          ) order by queued
+        `;
+
+        expect(said).toEqual([
+          ...[
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+          ].map((text) => ({ name: "Mei", text })),
+          { name: "Ana", text: `${handle} where should we eat?` },
+          { name: "Mei", text: "one" },
+          { name: "Ana", text: `${handle} what about this?` },
+          { name: "Ana", text: "Thanks" },
+          { name: "Ana", text: `/help${handle}` },
+          { name: "Mei", text: "@someone_else hi" },
+          { name: "Mei", text: "In the trip topic" },
+          { name: "Ana", text: `${handle} plan the trip` },
+          { name: "Ana", text: `${handle} and this one?` },
+        ]);
+        expect(
+          yield* sql`
+            select external_id as message from external_messages
+            where direction = 'in' and queue_id is null order by id
+          `,
+        ).toEqual([{ message: "2" }]);
+      }),
+      [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
+    ),
+);
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 const hosted = {

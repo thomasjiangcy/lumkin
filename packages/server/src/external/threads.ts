@@ -76,8 +76,45 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
       queue_id: message.queueId ?? null,
       payload: JSON.stringify(message.payload),
       created_at: createdAt,
-    })} on conflict (external_thread_id, external_id) do nothing
+    })} on conflict (external_thread_id, external_id)
+    do update set queue_id = coalesce(external_messages.queue_id, excluded.queue_id)
   `;
+});
+
+export const unpassed = Effect.fn("external.unpassed")(function* (
+  externalThreadId: number,
+  limit: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Schema.Struct({ id: Schema.Int, payload: Schema.String }),
+    execute: (id) => sql`
+      select id, payload from (
+        select id, payload from external_messages
+        where external_thread_id = ${id} and direction = 'in'
+          and id > coalesce((select max(id) from external_messages
+            where external_thread_id = ${id} and queue_id is not null), 0)
+        order by id desc limit ${limit}
+      ) order by id
+    `,
+  });
+
+  return yield* find(externalThreadId);
+});
+
+export const wasPassed = Effect.fn("external.wasPassed")(function* (
+  externalThreadId: number,
+  externalId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const found = yield* sql`
+    select 1 from external_messages
+    where external_thread_id = ${externalThreadId} and external_id = ${externalId}
+      and (direction = 'out' or queue_id is not null)
+  `;
+
+  return found.length > 0;
 });
 
 export const recordSent = Effect.fn("external.recordSent")(function* (message: {
