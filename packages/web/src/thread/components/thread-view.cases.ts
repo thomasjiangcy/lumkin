@@ -784,6 +784,7 @@ const model = (changes: Partial<Model>): Model => ({
   reconnecting: null,
   reconnectingTelegram: null,
   expandedAsk: null,
+  drawer: null,
   visible: true,
   ruleFor: null,
   newAfter: null,
@@ -1130,6 +1131,16 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
   "two-asks": { props, layer: showing(askingForTwo, true, true, twoAsks) },
+  "model-drawer": {
+    props,
+    model: model({ drawer: { ask: { toolCallId: "call-model", kind: "model" }, open: true } }),
+    layer: showing(history, true, true, [{ toolCallId: "call-model", kind: "model" }]),
+  },
+  "google-drawer": {
+    props,
+    model: model({ drawer: { ask: { toolCallId: "call-connect", kind: "google" }, open: true } }),
+    layer: showing(askingForTwo, true, true, twoAsks),
+  },
   "google-ask-signing-in": {
     props,
     layer: Layer.merge(

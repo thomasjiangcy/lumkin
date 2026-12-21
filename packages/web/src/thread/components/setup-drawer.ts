@@ -1,0 +1,38 @@
+import type { Html } from "@effect/ui/html";
+
+import type { Ask } from "@lumkin/api";
+import type { ThreadId } from "#queries/read-thread.ts";
+import { Arrow } from "#components/icons.ts";
+import { AskCard } from "./ask-card.ts";
+import { headFor } from "./pinned-asks.ts";
+
+export const SetupDrawer = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly ask: typeof Ask.Type;
+    readonly open: boolean;
+    readonly close: M;
+    readonly thread: typeof ThreadId.Type;
+    readonly origin: string;
+  },
+) =>
+  h.dialog
+    .key("setup-drawer")
+    .class("setup-drawer")
+    .attr("aria-label", headFor(h, options.ask).title)
+    .modal(options.open)
+    .on("cancel", options.close)
+    .children(
+      h.div.class("drawer-scrim").on("click", options.close),
+      h.div
+        .class("drawer")
+        .children(
+          h.div.class("drawer-handle"),
+          h.button
+            .class("button", "quiet", "drawer-close")
+            .attrs({ type: "button", "aria-label": "Close" })
+            .on("click", options.close)
+            .children(Arrow(h, "M4 4l8 8M12 4l-8 8")),
+          AskCard(h, { ask: options.ask, thread: options.thread, origin: options.origin }),
+        ),
+    );
