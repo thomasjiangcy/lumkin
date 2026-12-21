@@ -1,5 +1,86 @@
 # Changelog
 
+## 0.10.0 (2026-12-21)
+
+### Added
+
+- Sign in to the local dev server with a one-use link ([#138](https://github.com/thomasjiangcy/lumkin/pull/138))
+- Know who wrote each message, starting with the owner ([#139](https://github.com/thomasjiangcy/lumkin/pull/139))
+- Connect a Telegram bot when the owner asks ([#140](https://github.com/thomasjiangcy/lumkin/pull/140))
+- Pair the owner's Telegram account through their bot ([#141](https://github.com/thomasjiangcy/lumkin/pull/141))
+- Leave Telegram groups anyone but the owner adds the bot to ([#143](https://github.com/thomasjiangcy/lumkin/pull/143))
+- Put the owner's Telegram messages in a thread of their own ([#146](https://github.com/thomasjiangcy/lumkin/pull/146))
+- Send Lumkin's replies back to the owner on Telegram, with typing ([#147](https://github.com/thomasjiangcy/lumkin/pull/147))
+- Add connection links that open a connection's card on its own page ([#148](https://github.com/thomasjiangcy/lumkin/pull/148))
+- Add a connection link for connecting a model ([#149](https://github.com/thomasjiangcy/lumkin/pull/149))
+- Show asks as cards with buttons on Telegram ([#151](https://github.com/thomasjiangcy/lumkin/pull/151))
+- Stop using a Telegram bot whose token is refused, and ask to connect it again ([#152](https://github.com/thomasjiangcy/lumkin/pull/152))
+- Say when the model stops accepting Lumkin, and tell Telegram when a turn fails ([#153](https://github.com/thomasjiangcy/lumkin/pull/153))
+- Search with Parallel's free tier once the owner says yes ([#154](https://github.com/thomasjiangcy/lumkin/pull/154))
+- Sign in to Parallel, and have Lumkin make its own key ([#155](https://github.com/thomasjiangcy/lumkin/pull/155))
+- Take photos and documents the owner sends on Telegram as files ([#156](https://github.com/thomasjiangcy/lumkin/pull/156))
+- Project each message's text and each tool call into tables of their own ([#157](https://github.com/thomasjiangcy/lumkin/pull/157))
+- Keep Telegram files Lumkin couldn't get, and fetch them with fetch_files ([#159](https://github.com/thomasjiangcy/lumkin/pull/159))
+- Send telemetry over plain OTLP instead of Sentry's SDK ([#160](https://github.com/thomasjiangcy/lumkin/pull/160))
+- Keep a lapsed plan in use, and offer to switch from the notice ([#170](https://github.com/thomasjiangcy/lumkin/pull/170))
+- Show each card's service logo the way the disconnected cards do ([#172](https://github.com/thomasjiangcy/lumkin/pull/172))
+- Open long threads on their latest turns, and load earlier ones on scrolling up ([#175](https://github.com/thomasjiangcy/lumkin/pull/175))
+- Load a tool's output only when its step is opened ([#177](https://github.com/thomasjiangcy/lumkin/pull/177))
+- Leave out finished turns' steps unless they're shown ([#178](https://github.com/thomasjiangcy/lumkin/pull/178))
+- Disconnect Google, a model or web search by asking ([#179](https://github.com/thomasjiangcy/lumkin/pull/179))
+- Disconnect Telegram by asking ([#180](https://github.com/thomasjiangcy/lumkin/pull/180))
+- Know who wrote each message ([#181](https://github.com/thomasjiangcy/lumkin/pull/181))
+- Give group threads nothing private ([#182](https://github.com/thomasjiangcy/lumkin/pull/182))
+- Save what's said in the owner's Telegram groups ([#186](https://github.com/thomasjiangcy/lumkin/pull/186))
+- Answer in a Telegram group when tagged or replied to ([#187](https://github.com/thomasjiangcy/lumkin/pull/187))
+- Tell a group only that Lumkin couldn't answer, and the owner why ([#188](https://github.com/thomasjiangcy/lumkin/pull/188))
+
+### Fixed
+
+- Ask the owner to start a new Telegram bot when they replace theirs ([#145](https://github.com/thomasjiangcy/lumkin/pull/145))
+- Let each model provider word its own failures, so the ChatGPT plan's limit is a plan's ([#163](https://github.com/thomasjiangcy/lumkin/pull/163))
+- Say "Reconnect" in failed replies, as the disconnected notice does ([#173](https://github.com/thomasjiangcy/lumkin/pull/173))
+- Reconnect soon after a drop, and say so only when a try has failed ([#176](https://github.com/thomasjiangcy/lumkin/pull/176))
+- Keep files sent in a group out of the owner's workspace ([#183](https://github.com/thomasjiangcy/lumkin/pull/183))
+- Say a new message came first when a tool call is skipped ([#184](https://github.com/thomasjiangcy/lumkin/pull/184))
+
+## 0.9.0 (2026-12-10)
+
+### Added
+
+- Trace which account an MCP call was made as ([#106](https://github.com/thomasjiangcy/lumkin/pull/106))
+- Fold a turn's steps into one line ([#107](https://github.com/thomasjiangcy/lumkin/pull/107))
+- Prototype threads in the workbench ([#110](https://github.com/thomasjiangcy/lumkin/pull/110))
+- Start a thread on a message in main ([#111](https://github.com/thomasjiangcy/lumkin/pull/111))
+- Let a thread read main up to its message's turn ([#112](https://github.com/thomasjiangcy/lumkin/pull/112))
+- List main's threads when it's read ([#114](https://github.com/thomasjiangcy/lumkin/pull/114))
+- Open a thread from its line under a message in main ([#116](https://github.com/thomasjiangcy/lumkin/pull/116))
+- Start a thread on a reply of Lumkin's in main ([#117](https://github.com/thomasjiangcy/lumkin/pull/117))
+- Show which threads have replies not yet read ([#118](https://github.com/thomasjiangcy/lumkin/pull/118))
+- Let Lumkin answer a message in a thread of its own ([#119](https://github.com/thomasjiangcy/lumkin/pull/119))
+- Steer Lumkin to threads, and scroll like a chat ([#121](https://github.com/thomasjiangcy/lumkin/pull/121))
+- Open a thread at what's new ([#122](https://github.com/thomasjiangcy/lumkin/pull/122))
+- Hide Lumkin's steps unless the owner asks to see them ([#123](https://github.com/thomasjiangcy/lumkin/pull/123))
+- Show messages in bubbles, as a messaging app does ([#124](https://github.com/thomasjiangcy/lumkin/pull/124))
+- Show a thread's line as the foot of its message's bubble ([#127](https://github.com/thomasjiangcy/lumkin/pull/127))
+- Let read_file show the model pictures and PDFs ([#128](https://github.com/thomasjiangcy/lumkin/pull/128))
+- Name settings by namespace, as ui.show_steps ([#129](https://github.com/thomasjiangcy/lumkin/pull/129))
+- Let Lumkin connect and switch models, once the owner says so ([#132](https://github.com/thomasjiangcy/lumkin/pull/132))
+- Let Lumkin pick the provider's model and how hard it thinks ([#133](https://github.com/thomasjiangcy/lumkin/pull/133))
+- Say in main when a thread waits for the owner's answer ([#135](https://github.com/thomasjiangcy/lumkin/pull/135))
+- Say that a model switch is for every thread ([#136](https://github.com/thomasjiangcy/lumkin/pull/136))
+
+### Fixed
+
+- Make two flaky server tests deterministic ([#109](https://github.com/thomasjiangcy/lumkin/pull/109))
+- Give a thread its own copy of Claude Code's conversation ([#113](https://github.com/thomasjiangcy/lumkin/pull/113))
+- Close an idle Claude Code process instead of leaving it running ([#120](https://github.com/thomasjiangcy/lumkin/pull/120))
+- Say nothing in main when handing a message to a thread ([#126](https://github.com/thomasjiangcy/lumkin/pull/126))
+- Show a thread's latest reply in plain words under its message ([#125](https://github.com/thomasjiangcy/lumkin/pull/125))
+- Name setting changes and thread answers in plain words ([#130](https://github.com/thomasjiangcy/lumkin/pull/130))
+- Give a resumed Claude Code session Lumkin's current instructions and tools ([#131](https://github.com/thomasjiangcy/lumkin/pull/131))
+- Tell a switch the owner answered by connecting what they connected ([#137](https://github.com/thomasjiangcy/lumkin/pull/137))
+
 ## 0.8.0 (2026-12-05)
 
 ### Added
