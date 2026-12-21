@@ -1449,6 +1449,46 @@ it.live("pins a card above the message box, and puts a line in the thread once i
   }),
 );
 
+const waitingForGoogle = {
+  ...waitingToSearch,
+  asks: [...waitingToSearch.asks, { toolCallId: "call-google", kind: "google" as const }],
+};
+
+const pinnedGoogle = HtmlLocator.role("button", { name: "Connect Google" });
+const googleDrawer = HtmlLocator.role("dialog", { name: "Connect Google" });
+
+it.live("opens a big setup in a drawer, and closes it once it's answered", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", waitingForGoogle)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(pinnedGoogle)
+      .toHaveAttribute("aria-haspopup", "dialog")
+      .expect(googleDrawer)
+      .toBeAbsent()
+      .click(pinnedGoogle)
+      .expect(googleDrawer)
+      .toHaveCount(1)
+      .click(Locator.inside(googleDrawer, HtmlLocator.role("button", { name: "Close" })))
+      .expect(googleDrawer)
+      .toBeAbsent()
+      .click(pinnedSearch)
+      .expect(pinnedSearch)
+      .toHaveAttribute("aria-expanded", "true")
+      .click(pinnedGoogle)
+      .expect(googleDrawer)
+      .toHaveCount(1)
+      .loaded("thread", waitingToSearch)
+      .expect(googleDrawer)
+      .toBeAbsent()
+      .expect(pinnedGoogle)
+      .toBeAbsent();
+  }),
+);
+
 it.live("says the search was skipped once the owner says not now", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

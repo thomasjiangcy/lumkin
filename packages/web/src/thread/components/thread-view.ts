@@ -4,7 +4,7 @@ import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effec
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
-import { type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
+import { Ask, type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
 import { StoredFile as FilePart } from "@lumkin/api/content.ts";
 
 import {
@@ -28,6 +28,7 @@ import { failureWords, type Why } from "#domain/failures.ts";
 import { Flame } from "#components/flame.ts";
 import { Check } from "#components/icons.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
+import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
@@ -70,6 +71,8 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   RequestedTelegramReconnect: { username: Schema.String },
   CancelledTelegramReconnect: {},
   ToggledAsk: { key: Schema.String },
+  OpenedDrawer: { ask: Ask },
+  ClosedDrawer: {},
   ClickedThread: { id: Schema.Int },
   ClickedReply: { eventId: Schema.Int },
   Looked: { visible: Schema.NullOr(Schema.Boolean) },
@@ -964,6 +967,7 @@ export const ThreadView = Html.component({
     reconnecting: Schema.NullOr(Schema.String),
     reconnectingTelegram: Schema.NullOr(Schema.String),
     expandedAsk: Schema.NullOr(Schema.String),
+    drawer: Schema.NullOr(Schema.Struct({ ask: Ask, open: Schema.Boolean })),
     visible: Schema.Boolean,
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
@@ -1023,6 +1027,7 @@ export const ThreadView = Html.component({
     reconnecting: null,
     reconnectingTelegram: null,
     expandedAsk: null,
+    drawer: null,
     visible: true,
     ruleFor: null,
     newAfter: null,
@@ -1190,6 +1195,9 @@ export const ThreadView = Html.component({
     CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: null }),
     ToggledAsk: ($, { key }) =>
       $.evolve({ expandedAsk: (expanded) => (expanded === key ? null : key) }),
+    OpenedDrawer: ($, { ask }) => $.evolve({ drawer: { ask, open: true } }),
+    ClosedDrawer: ($) =>
+      $.evolve({ drawer: (drawer) => (drawer === null ? null : { ...drawer, open: false }) }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
     Looked: ($, { visible }) => {
       const thread = $.queries.thread;
@@ -1241,6 +1249,7 @@ export const ThreadView = Html.component({
       reconnecting,
       reconnectingTelegram,
       expandedAsk,
+      drawer,
       ruleFor,
       newAfter,
       back,
@@ -1468,6 +1477,7 @@ export const ThreadView = Html.component({
                   asks,
                   expanded: expandedAsk,
                   toggle: (key) => ThreadViewMessage.ToggledAsk({ key }),
+                  openDrawer: (ask) => ThreadViewMessage.OpenedDrawer({ ask }),
                   thread: at,
                   origin: h.props.origin,
                 }),
@@ -1497,6 +1507,15 @@ export const ThreadView = Html.component({
             ),
       ),
       dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
+      drawer !== null &&
+        at !== null &&
+        SetupDrawer(h, {
+          ask: drawer.ask,
+          open: drawer.open && asks.some(({ toolCallId }) => toolCallId === drawer.ask.toolCallId),
+          close: ThreadViewMessage.ClosedDrawer(),
+          thread: at,
+          origin: h.props.origin,
+        }),
     );
   },
 });

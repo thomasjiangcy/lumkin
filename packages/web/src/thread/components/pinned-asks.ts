@@ -8,7 +8,7 @@ import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import { markFor, wordsFor } from "./confirm-ask.ts";
 
-const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
+export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
       return { mark: Flame(h), title: "Connect a model to think with" };
@@ -24,12 +24,15 @@ const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   }
 };
 
+export const inDrawer = (ask: typeof Ask.Type) => ask.kind === "google" || ask.kind === "model";
+
 export const PinnedAsks = <M>(
   h: Html.H<M>,
   options: {
     readonly asks: ReadonlyArray<typeof Ask.Type>;
     readonly expanded: string | null;
     readonly toggle: (key: string) => M;
+    readonly openDrawer: (ask: typeof Ask.Type) => M;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
   },
@@ -43,7 +46,8 @@ export const PinnedAsks = <M>(
       options.asks.map((ask) => {
         const key = `ask-${ask.toolCallId}`;
         const { mark, title } = headFor(h, ask);
-        const open = options.expanded === key;
+        const drawn = inDrawer(ask);
+        const open = !drawn && options.expanded === key;
 
         return h.div
           .key(key)
@@ -51,8 +55,12 @@ export const PinnedAsks = <M>(
           .children(
             h.button
               .class("pinned-head")
-              .attrs({ type: "button", "aria-expanded": String(open) })
-              .on("click", options.toggle(key))
+              .attrs(
+                drawn
+                  ? { type: "button", "aria-haspopup": "dialog" }
+                  : { type: "button", "aria-expanded": String(open) },
+              )
+              .on("click", drawn ? options.openDrawer(ask) : options.toggle(key))
               .children(
                 h.span.class("ask-mark").children(mark),
                 h.span.class("pinned-title").children(title),
