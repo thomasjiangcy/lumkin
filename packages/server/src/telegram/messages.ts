@@ -6,7 +6,7 @@ import type { Update } from "#connections/telegram.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
-import { findThread, recordReceived, threadFor } from "#external/threads.ts";
+import { findThread, recordReceived, threadFor, unpassed, wasPassed } from "#external/threads.ts";
 import { personFor } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
 
@@ -26,9 +26,37 @@ const kinds: ReadonlyArray<readonly [string, string]> = [
   ["dice", "a dice roll"],
 ];
 
-const Raw = Schema.Struct({
-  message: Schema.Record(Schema.String, Schema.Unknown),
+const Payload = Schema.Record(Schema.String, Schema.Unknown);
+
+const Raw = Schema.Struct({ message: Payload });
+
+const Saved = Schema.fromJsonString(Payload);
+
+const Entities = Schema.optionalKey(
+  Schema.Array(Schema.Struct({ type: Schema.String, offset: Schema.Int, length: Schema.Int })),
+);
+
+const Written = Schema.Struct({
+  message_id: Schema.Int,
+  from: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.Number,
+      first_name: Schema.String,
+      username: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  text: Schema.optionalKey(Schema.String),
+  caption: Schema.optionalKey(Schema.String),
+  entities: Entities,
+  caption_entities: Entities,
+  is_topic_message: Schema.optionalKey(Schema.Boolean),
+  message_thread_id: Schema.optionalKey(Schema.Int),
+  reply_to_message: Schema.optionalKey(Payload),
 });
+
+type Written = typeof Written.Type;
+
+const written = Schema.decodeUnknownOption(Written);
 
 const largestDownload = 20 * 1024 ** 2;
 
@@ -94,6 +122,7 @@ const said = (
 const contentOf = Effect.fn("telegram.content")(function* (
   message: Readonly<Record<string, unknown>>,
   at: { readonly chat: number; readonly message: number },
+  download = true,
 ) {
   if (typeof message.text === "string") {
     return [{ type: "text" as const, text: message.text }];
@@ -114,7 +143,7 @@ const contentOf = Effect.fn("telegram.content")(function* (
   };
   const caption = captionOf(message);
   const file =
-    size !== undefined && size > largestDownload
+    !download || (size !== undefined && size > largestDownload)
       ? missing
       : yield* Effect.gen(function* () {
           const telegram = yield* telegramFiles;
@@ -189,7 +218,43 @@ const groupThread = Effect.fn("telegram.groupThread")(function* (
     : before;
 });
 
-export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (update: Update) {
+const isLumkin = (username: string, message: Written) =>
+  message.from?.username?.toLowerCase() === username.toLowerCase();
+
+const tags = (username: string, message: Written) => {
+  const text = message.text ?? message.caption ?? "";
+  const handle = `@${username}`.toLowerCase();
+
+  return [...(message.entities ?? []), ...(message.caption_entities ?? [])].some(
+    ({ type, offset, length }) => {
+      const tagged = text.slice(offset, offset + length).toLowerCase();
+
+      return (
+        (type === "mention" && tagged === handle) ||
+        (type === "bot_command" && tagged.endsWith(handle))
+      );
+    },
+  );
+};
+
+const repliedTo = (message: Written) =>
+  Option.filter(
+    Option.flatMap(Option.fromUndefinedOr(message.reply_to_message), written),
+    (reply) =>
+      !(message.is_topic_message === true && reply.message_id === message.message_thread_id),
+  );
+
+const forLumkin = (username: string, message: Written) =>
+  tags(username, message) ||
+  Option.exists(repliedTo(message), (reply) => isLumkin(username, reply));
+
+const passedBefore = 10;
+
+export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
+  username: string,
+  update: Update,
+) {
+  const sql = yield* SqlClient.SqlClient;
   const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
     Effect.orDie,
   );
@@ -200,11 +265,80 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
   const { chat, message_id } = update.message;
   const external = yield* groupThread(chat.id, payload.migrate_from_chat_id);
 
-  if (Option.isSome(external)) {
-    yield* recordReceived({
-      externalThreadId: external.value.id,
+  if (Option.isNone(external)) {
+    return;
+  }
+  const { id: externalThreadId, threadId } = external.value;
+  const record = (queueId?: number) =>
+    recordReceived({
+      externalThreadId,
       externalId: String(message_id),
       payload,
+      ...(queueId === undefined ? {} : { queueId }),
     });
+  const message = written(payload);
+
+  if (
+    Option.isNone(message) ||
+    message.value.from === undefined ||
+    !forLumkin(username, message.value)
+  ) {
+    return yield* record();
   }
+  const at = (message: number) => ({ chat: chat.id, message });
+  const content = yield* contentOf(payload, at(message_id));
+  const before = yield* Effect.forEach(yield* unpassed(externalThreadId, passedBefore), (saved) =>
+    Schema.decodeEffect(Saved)(saved.payload).pipe(Effect.orDie),
+  );
+  const reply = yield* Option.match(
+    Option.filter(
+      repliedTo(message.value),
+      (reply) =>
+        !isLumkin(username, reply) &&
+        !before.some((payload) => payload.message_id === reply.message_id),
+    ),
+    {
+      onNone: () => Effect.succeed([]),
+      onSome: (reply) =>
+        Effect.map(wasPassed(externalThreadId, String(reply.message_id)), (passed) =>
+          passed || message.value.reply_to_message === undefined
+            ? []
+            : [message.value.reply_to_message],
+        ),
+    },
+  );
+  const from = message.value.from;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      for (const payload of [...reply, ...before]) {
+        const earlier = written(payload);
+
+        if (Option.isNone(earlier) || earlier.value.from === undefined) {
+          continue;
+        }
+        const { message_id, from } = earlier.value;
+        const { id } = yield* sendMessage(
+          threadId,
+          yield* personFor("telegram", String(from.id), from.first_name),
+          yield* contentOf(payload, at(message_id), false),
+        );
+
+        yield* recordReceived({
+          externalThreadId,
+          externalId: String(message_id),
+          queueId: id,
+          payload,
+        });
+      }
+      const { id } = yield* sendMessage(
+        threadId,
+        yield* personFor("telegram", String(from.id), from.first_name),
+        content,
+        `telegram:${update.update_id}`,
+      );
+
+      yield* record(id);
+    }),
+  );
 });

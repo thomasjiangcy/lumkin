@@ -117,7 +117,7 @@ export const answer = Effect.fn("telegram.answer")(function* (username: string, 
   const message = update.message;
 
   if (message !== undefined && groups.has(message.chat.type)) {
-    yield* receivedInGroup(update);
+    yield* receivedInGroup(username, update);
     return Option.none<Action>();
   }
   if (message === undefined || message.chat.type !== "private" || message.from === undefined) {
