@@ -227,6 +227,7 @@ export const linkedThreads = Effect.fn("external.linkedThreads")(function* (prov
 const Linked = Schema.Struct({
   id: Schema.Int,
   externalId: Schema.String,
+  audience: Schema.Literals(["private", "shared"]),
   working: Schema.Int,
   asking: Schema.Int,
 });
@@ -240,7 +241,7 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
     Request: Schema.Int,
     Result: Linked,
     execute: (id) => sql`
-      select id, external_id as externalId,
+      select id, external_id as externalId, audience,
         exists (select 1 from queue where queue.thread_id = ${id})
           or coalesce((select type from events where events.thread_id = ${id}
             order by events.id desc limit 1) <> ${turnFinished}, 0) as working,
@@ -255,6 +256,30 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
     working: working === 1,
     asking: asking === 1,
   }));
+});
+
+export const askedBefore = Effect.fn("external.askedBefore")(function* (
+  externalThreadId: number,
+  eventId: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ externalId: Schema.String, title: Schema.NullOr(Schema.String) }),
+    execute: (id) => sql`
+      select received.external_id as externalId,
+        json_extract(received.payload, '$.chat.title') as title
+      from external_threads
+      join events on events.thread_id = external_threads.thread_id
+      join external_messages received on received.external_thread_id = external_threads.id
+        and received.direction = 'in'
+        and received.queue_id = json_extract(events.data, '$.queueId')
+      where external_threads.id = ${id} and events.type = 'input' and events.id < ${eventId}
+      order by events.id desc limit 1
+    `,
+  });
+
+  return yield* find(externalThreadId);
 });
 
 const Texts = Schema.fromJsonString(

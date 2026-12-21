@@ -38,6 +38,7 @@ export interface Card {
   readonly text: string;
   readonly parse_mode: "HTML";
   readonly reply_markup?: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
+  readonly reply_parameters?: { readonly chat_id: number; readonly message_id: number };
 }
 
 export interface Bot {

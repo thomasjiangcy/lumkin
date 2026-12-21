@@ -106,11 +106,15 @@ interface Asked {
 
 const Body = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 
-export const startTelegramBot = (token: string, username: string) =>
+export const startTelegramBot = (
+  token: string,
+  username: string,
+  refuses: (asked: Asked) => boolean = () => false,
+) =>
   Effect.acquireRelease(
     Effect.promise(async () => {
       const asked: Array<Asked> = [];
-      let waiting: Array<{ readonly update_id: number }> = [];
+      let waiting: Array<{ readonly update_id: number; readonly raw?: unknown }> = [];
       let polling: (() => void) | null = null;
       let sent = 100;
 
@@ -140,7 +144,7 @@ export const startTelegramBot = (token: string, username: string) =>
               }
               if (waiting.length > 0) {
                 polling = null;
-                answer(waiting);
+                answer(waiting.map((update) => update.raw ?? update));
               }
             };
             polling = look;
@@ -153,6 +157,17 @@ export const startTelegramBot = (token: string, username: string) =>
             return;
           }
           asked.push({ method, body });
+          if (refuses({ method, body })) {
+            response.writeHead(400, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                ok: false,
+                error_code: 400,
+                description: "Bad Request: message to be replied not found",
+              }),
+            );
+            return;
+          }
           if (method === "deleteWebhook" && body["drop_pending_updates"] === true) {
             waiting = [];
           }
@@ -169,7 +184,7 @@ export const startTelegramBot = (token: string, username: string) =>
         url: `http://127.0.0.1:${port}`,
         asked,
         isPolled: () => polling !== null,
-        receive: (update: { readonly update_id: number }) => {
+        receive: (update: { readonly update_id: number; readonly raw?: unknown }) => {
           waiting.push(update);
           polling?.();
         },
