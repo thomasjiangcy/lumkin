@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { endingByDay, problemWith, ruleFrom } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { latestAuthor } from "#thread/events.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
+import { Updates } from "#updates.ts";
 import { calendarFor, CantSchedule } from "./calendars.ts";
 import {
   type Kept,
@@ -148,6 +149,8 @@ const nextTwo = Effect.fnUntraced(function* (threadId: number, id: number, from?
         .toArray();
 });
 
+const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "calendar-changed" }));
+
 type NewRow = Times & {
   readonly calendarId: number;
   readonly uid: string;
@@ -214,6 +217,8 @@ export const createEvent = Effect.fn("calendar.create")(function* (
     ),
   );
 
+  yield* changed;
+
   return yield* nextTwo(threadId, id);
 });
 
@@ -265,6 +270,65 @@ const onlyBusy = (event: Occurrence): Occurrence => ({
   hidden: true,
 });
 
+const seenIn = Effect.fnUntraced(function* (
+  threadId: number,
+  which: Statement.Fragment,
+  from: number,
+  to: number,
+  zone: string,
+) {
+  const { calendars, kept } = yield* keptIn(threadId, which);
+  const group = inGroup(yield* kindOf(threadId));
+  const levels = new Map(calendars.map(({ id, level }) => [id, level]));
+
+  return {
+    calendars,
+    events: kept
+      .flatMap((each) => occurrencesIn(each, from, to, zone))
+      .map((event) =>
+        levels.get(event.calendarId) === "busy" || (group && event.private)
+          ? onlyBusy(event)
+          : event,
+      )
+      .filter((event) => event.busy || !event.hidden),
+  };
+});
+
+export type Starting = { readonly event: Occurrence; readonly from: number; readonly to: number };
+
+export const startingIn = Effect.fn("calendar.startingIn")(function* (
+  threadId: number,
+  ids: ReadonlyArray<number> | null,
+  after: number,
+  upTo: number,
+  zone: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const { events } = yield* seenIn(
+    threadId,
+    ids === null ? sql`busy = 1` : sql.in("id", ids),
+    after,
+    upTo + 1,
+    zone,
+  );
+
+  return events
+    .filter((event) => !event.hidden && (ids !== null || event.busy))
+    .map((event): Starting => ({ event, ...spanOf(event, zone) }))
+    .filter(({ from }) => from > after)
+    .toSorted((a, b) => a.from - b.from || a.event.id - b.event.id);
+});
+
+export const eventCalled = Effect.fn("calendar.eventCalled")(function* (
+  threadId: number,
+  id: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const { kept } = yield* keptIn(threadId, sql`id = ${id}`);
+
+  return kept[0]?.event.title;
+});
+
 export const listEvents = Effect.fn("calendar.list")(function* (
   threadId: number,
   given: { readonly from?: string; readonly to?: string; readonly search?: string },
@@ -281,19 +345,15 @@ export const listEvents = Effect.fn("calendar.list")(function* (
   const from = startOfDay(first, zone);
   const to = given.to === undefined ? Infinity : startOfDay(dayAfter(given.to), zone);
   const earliest = Temporal.PlainDate.from(first).subtract({ days: 2 }).toString();
-  const { calendars, kept } = yield* keptIn(
+  const { calendars, events } = yield* seenIn(
     threadId,
     sql`(ends >= ${earliest} or recurrence <> '[]')`,
+    from,
+    to,
+    zone,
   );
-  const group = inGroup(yield* kindOf(threadId));
-  const levels = new Map(calendars.map(({ id, level }) => [id, level]));
   const words = (given.search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  const found = kept
-    .flatMap((each) => occurrencesIn(each, from, to, zone))
-    .map((event) =>
-      levels.get(event.calendarId) === "busy" || (group && event.private) ? onlyBusy(event) : event,
-    )
-    .filter((event) => event.busy || !event.hidden)
+  const found = events
     .filter((event) =>
       words.every((word) =>
         `${event.title}\n${event.place}\n${event.notes}`.toLowerCase().includes(word),
@@ -546,6 +606,12 @@ const splitSeries = Effect.fnUntraced(function* (kept: Kept, series: Series, on:
     update calendar_events set series_id = ${id}, uid = ${uid}
     where series_id = ${kept.event.id} and original_start >= ${on}
   `;
+  yield* sql`
+    update automations set trigger = json_insert(trigger, '$.events[#]', ${id})
+    where deleted_at is null and exists (
+      select 1 from json_each(automations.trigger, '$.events') where value = ${kept.event.id}
+    )
+  `;
 
   return { kept: { event: { ...kept.event, ...later, id, uid }, changes }, series: later };
 });
@@ -558,35 +624,43 @@ export const updateEvent = Effect.fn("calendar.change")(function* (
   const sql = yield* SqlClient.SqlClient;
   const zone = yield* zoneFor(threadId, given.timeZone);
 
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const kept = yield* oneEvent(threadId, id);
-      const series = seriesOf(kept.event);
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        const kept = yield* oneEvent(threadId, id);
+        const series = seriesOf(kept.event);
 
-      if (series === undefined) {
-        const times = yield* retimed(kept.event, given, zone);
-        const after =
-          given.repeats === undefined || ruleFrom(given.repeats) === ""
-            ? { ...times, rule: null }
-            : yield* repeatingFrom(times, given.repeats);
+        if (series === undefined) {
+          const times = yield* retimed(kept.event, given, zone);
+          const after =
+            given.repeats === undefined || ruleFrom(given.repeats) === ""
+              ? { ...times, rule: null }
+              : yield* repeatingFrom(times, given.repeats);
 
-        yield* saveEvent(kept.event, threadId, { ...kept.event, ...given }, after, given.calendar);
+          yield* saveEvent(
+            kept.event,
+            threadId,
+            { ...kept.event, ...given },
+            after,
+            given.calendar,
+          );
 
-        return yield* nextTwo(threadId, id);
-      }
-      const { on, which } = yield* pick(kept, series, given.on, given.which);
+          return yield* nextTwo(threadId, id);
+        }
+        const { on, which } = yield* pick(kept, series, given.on, given.which);
 
-      if (which === "this") {
-        yield* changeOne(kept, on, given, zone, "confirmed");
+        if (which === "this") {
+          yield* changeOne(kept, on, given, zone, "confirmed");
 
-        return [occurrenceOn(yield* oneEvent(threadId, id), on)];
-      }
-      const from = which === "all" ? { kept, series } : yield* splitSeries(kept, series, on);
-      const starts = yield* changeSeries(threadId, from.kept, from.series, on, given, zone);
+          return [occurrenceOn(yield* oneEvent(threadId, id), on)];
+        }
+        const from = which === "all" ? { kept, series } : yield* splitSeries(kept, series, on);
+        const starts = yield* changeSeries(threadId, from.kept, from.series, on, given, zone);
 
-      return yield* nextTwo(threadId, from.kept.event.id, starts);
-    }),
-  );
+        return yield* nextTwo(threadId, from.kept.event.id, starts);
+      }),
+    )
+    .pipe(Effect.tap(changed));
 });
 
 export const deleteEvent = Effect.fn("calendar.delete")(function* (
@@ -598,38 +672,40 @@ export const deleteEvent = Effect.fn("calendar.delete")(function* (
   const zone = yield* knownZone(threadId);
   const now = yield* Clock.currentTimeMillis;
 
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const kept = yield* oneEvent(threadId, id);
-      const series = seriesOf(kept.event);
-      const { title } = kept.event;
-      const deleteAll = sql`
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        const kept = yield* oneEvent(threadId, id);
+        const series = seriesOf(kept.event);
+        const { title } = kept.event;
+        const deleteAll = sql`
         update calendar_events set deleted_at = ${now}, changed_at = ${now} where id = ${id}
       `;
 
-      if (series === undefined || (given.which === "all" && given.on === undefined)) {
-        yield* deleteAll;
+        if (series === undefined || (given.which === "all" && given.on === undefined)) {
+          yield* deleteAll;
 
-        return { title };
-      }
-      const { on, which } = yield* pick(kept, series, given.on, given.which);
+          return { title };
+        }
+        const { on, which } = yield* pick(kept, series, given.on, given.which);
 
-      if (which === "this") {
-        yield* changeOne(kept, on, {}, zone, "cancelled");
+        if (which === "this") {
+          yield* changeOne(kept, on, {}, zone, "cancelled");
+
+          return { title, on, which };
+        }
+        const split = which === "following" ? splitAt(series, on) : undefined;
+
+        if (split === undefined) {
+          yield* deleteAll;
+
+          return { title };
+        }
+        yield* endBefore(kept, on, split.earlier);
+        yield* sql`delete from calendar_events where series_id = ${id} and original_start >= ${on}`;
 
         return { title, on, which };
-      }
-      const split = which === "following" ? splitAt(series, on) : undefined;
-
-      if (split === undefined) {
-        yield* deleteAll;
-
-        return { title };
-      }
-      yield* endBefore(kept, on, split.earlier);
-      yield* sql`delete from calendar_events where series_id = ${id} and original_start >= ${on}`;
-
-      return { title, on, which };
-    }),
-  );
+      }),
+    )
+    .pipe(Effect.tap(changed));
 });

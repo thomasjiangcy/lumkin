@@ -23,6 +23,7 @@ const Row = Schema.Struct({
   guest: Schema.NullOr(Schema.String),
   busy: Schema.BooleanFromBit,
   private: Schema.BooleanFromBit,
+  changedAt: Schema.Int,
 });
 export type Row = typeof Row.Type;
 
@@ -35,6 +36,7 @@ export type Occurrence = Times & {
   readonly guest: string | null;
   readonly busy: boolean;
   readonly private: boolean;
+  readonly changedAt: number;
   readonly on: string | null;
   readonly rule: string | null;
   readonly changed: boolean;
@@ -96,6 +98,7 @@ export const keptIn = Effect.fnUntraced(function* (threadId: number, which: Stat
       select id, calendar_id as calendarId, uid, series_id as seriesId,
         original_start as originalStart, title, starts, ends, time_zone as timeZone,
         recurrence, status, place, notes, busy, private, added_by as addedBy,
+        changed_at as changedAt,
         (select coalesce((select name from identities where person_id = people.id
             order by identities.id desc limit 1), '')
           from people where people.id = added_by and people.owner is null) as guest

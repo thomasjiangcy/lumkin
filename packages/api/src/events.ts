@@ -76,10 +76,19 @@ export const Answered = Schema.Struct({
   result: Schema.optionalKey(Schema.String),
 });
 
+export const UpcomingEvent = Schema.Struct({
+  title: Schema.String,
+  place: Schema.String,
+  from: Schema.Int,
+  to: Schema.Int,
+  allDay: Schema.Boolean,
+});
+
 export const Sent = Schema.Struct({
   automationId: Schema.Int,
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Schema.Int),
+  event: Schema.optionalKey(UpcomingEvent),
   content: Schema.Array(Text),
 });
 

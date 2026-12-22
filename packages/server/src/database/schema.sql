@@ -290,6 +290,7 @@ CREATE TABLE automation_messages (
       run_id integer not null references automation_runs (id),
       tool_call_id text not null,
       text text not null,
+      about text,
       event_id integer unique references events (id),
       created_at integer not null,
       unique (run_id, tool_call_id)

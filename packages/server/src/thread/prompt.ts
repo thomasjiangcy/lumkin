@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import type { Content, File, MissingFile, StoredFile } from "@lumkin/api/content.ts";
@@ -95,6 +96,16 @@ const sentBy = ({ automationId, name }: { automationId: number; name?: string })
   name === undefined
     ? `<sent reminder="${automationId}">`
     : `<sent automation="${automationId}" name="${inAttribute(name)}">`;
+
+const sentWords = ({ content, event }: Extract<Event, { type: "sent" }>["data"]) =>
+  [
+    ...content.map(({ text }) => text),
+    ...(event === undefined
+      ? []
+      : [
+          `Before ${event.title}, which starts at ${DateTime.formatIso(DateTime.makeUnsafe(event.from))}${event.place === "" ? "" : `, at ${event.place}`}.`,
+        ]),
+  ].join("\n");
 
 const fromGuest = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
   parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
@@ -350,7 +361,7 @@ export const buildPrompt = (
         addUser([
           {
             type: "text",
-            text: `${sentBy(event.data)}\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
+            text: `${sentBy(event.data)}\n${untagged(sentWords(event.data))}\n</sent>`,
           },
         ]);
         break;

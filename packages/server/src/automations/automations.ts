@@ -4,15 +4,25 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { latestAuthor } from "#thread/events.ts";
+import { eventCalled, type Starting, startingIn } from "#calendar/events.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { problemWith, ruleFrom, timesOf, wallTime } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
 
-export const Trigger = Schema.Union([
+const AtTimes = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("time"), start: Schema.Int }),
   Schema.Struct({ kind: Schema.Literal("repeat"), start: Schema.String, rule: Schema.String }),
 ]);
+type AtTimes = typeof AtTimes.Type;
+
+const BeforeEvent = Schema.Struct({
+  kind: Schema.Literal("before-event"),
+  minutes: Schema.Int,
+  events: Schema.NullOr(Schema.Array(Schema.Int)),
+});
+
+export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent]);
 
 const TriggerJson = Schema.fromJsonString(Trigger);
 const stored = Schema.encodeSync(TriggerJson);
@@ -69,14 +79,52 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
   return yield* find(undefined);
 });
 
-type Scheduled = Pick<Automation, "trigger" | "enabledAt" | "lastDue">;
+type Scheduled = Pick<Automation, "id" | "trigger" | "enabledAt" | "lastDue" | "threadId">;
+
+const day = 86_400_000;
+
+export const causeOf = ({ id, on }: Starting["event"]) => `event:${id}:${on ?? ""}`;
+
+export const eventsDue = Effect.fn("automations.eventsDue")(function* (
+  { id, trigger, enabledAt, threadId }: Omit<Scheduled, "lastDue">,
+  zone: string,
+  now: number,
+  ahead: number = day,
+) {
+  if (trigger.kind !== "before-event" || enabledAt === null) {
+    return { due: [], next: undefined };
+  }
+  const sql = yield* SqlClient.SqlClient;
+  const before = trigger.minutes * 60_000;
+  const reminded = yield* sql<{ readonly dueAt: number; readonly cause: string }>`
+    select due_at as dueAt, cause from automation_runs
+    where automation_id = ${id} and due_at > ${now - before}
+  `;
+  const starting = (yield* startingIn(
+    threadId,
+    trigger.events,
+    now,
+    now + before + ahead,
+    zone,
+  )).map((each) => ({ ...each, dueAt: each.from - before }));
+
+  return {
+    due: starting.filter(
+      ({ dueAt, event }) =>
+        dueAt <= now &&
+        (dueAt > enabledAt || event.changedAt > enabledAt) &&
+        !reminded.some((each) => each.dueAt === dueAt && each.cause === causeOf(event)),
+    ),
+    next: starting.find(({ dueAt }) => dueAt > now),
+  };
+});
 
 export const dueIn = (
-  { trigger, enabledAt, lastDue }: Scheduled,
+  { trigger, enabledAt, lastDue }: Pick<Scheduled, "trigger" | "enabledAt" | "lastDue">,
   zone: string,
   now: number,
 ): { readonly due?: number; readonly next?: number } => {
-  if (enabledAt === null) {
+  if (enabledAt === null || trigger.kind === "before-event") {
     return {};
   }
   const since = Math.max(enabledAt, lastDue ?? enabledAt);
@@ -161,7 +209,7 @@ const automationsIn = Effect.fnUntraced(function* (threadId: number) {
 });
 
 export const calledBy = ({ name, message }: Pick<Automation, "name" | "message">) =>
-  name ?? `“${message ?? ""}”`;
+  name ?? (message === null || message === "" ? "The reminder" : `“${message}”`);
 
 export const listScheduled = Effect.fn("automations.list")(function* (threadId: number) {
   yield* onlyOwner(threadId);
@@ -186,17 +234,14 @@ const oneIn = Effect.fnUntraced(function* (threadId: number, id: number) {
 
 type Timing = { readonly at: string; readonly repeats?: string };
 
-const create = Effect.fnUntraced(function* (
+type Does = Pick<Automation, "name" | "instructions" | "message">;
+
+const save = Effect.fnUntraced(function* (
   threadId: number,
-  does: Pick<Automation, "name" | "instructions" | "message">,
-  { at, repeats }: Timing,
+  does: Does,
+  trigger: typeof Trigger.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
-
-  yield* onlyOwner(threadId);
-  const start = yield* timeFrom(threadId, at);
-  const trigger: typeof Trigger.Type =
-    repeats === undefined ? { kind: "time", start } : yield* repeating(at, repeats);
   const now = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: TriggerJson,
@@ -215,7 +260,64 @@ const create = Effect.fnUntraced(function* (
 
   yield* changed;
 
-  return { id, trigger, enabledAt: now, lastDue: null };
+  return { id, threadId, trigger, enabledAt: now, lastDue: null };
+});
+
+const create = Effect.fnUntraced(function* (threadId: number, does: Does, { at, repeats }: Timing) {
+  yield* onlyOwner(threadId);
+  const start = yield* timeFrom(threadId, at);
+
+  return yield* save(
+    threadId,
+    does,
+    repeats === undefined ? { kind: "time", start } : yield* repeating(at, repeats),
+  );
+});
+
+export const farthest = 366 * day;
+
+const checkInTime = Effect.fnUntraced(function* (
+  threadId: number,
+  minutes: number,
+  events: ReadonlyArray<number>,
+) {
+  const now = yield* Clock.currentTimeMillis;
+  const trigger = { kind: "before-event" as const, minutes, events };
+  const { next } = yield* eventsDue(
+    { id: 0, trigger, enabledAt: now, threadId },
+    yield* ownersZone,
+    now,
+    farthest,
+  );
+
+  if (next === undefined) {
+    return yield* new CantAutomate({
+      why: "That event has no start far enough ahead to be reminded that long before it. Give fewer minutes, or tell the owner.",
+    });
+  }
+});
+
+export const createEventReminder = Effect.fn("automations.createEventReminder")(function* (
+  threadId: number,
+  given: { readonly minutes: number; readonly event?: number; readonly message?: string },
+) {
+  yield* onlyOwner(threadId);
+  const events = given.event === undefined ? null : [given.event];
+
+  if (given.event !== undefined) {
+    if ((yield* eventCalled(threadId, given.event)) === undefined) {
+      return yield* new CantAutomate({
+        why: `There's no event ${given.event} here. Check with list_events.`,
+      });
+    }
+    yield* checkInTime(threadId, given.minutes, [given.event]);
+  }
+
+  return yield* save(
+    threadId,
+    { name: null, instructions: null, message: given.message ?? "" },
+    { kind: "before-event", minutes: given.minutes, events },
+  );
 });
 
 export const createReminder = Effect.fn("automations.createReminder")(
@@ -235,21 +337,35 @@ export const createAutomation = Effect.fn("automations.create")(
 );
 
 type Changes = Partial<Timing> & { readonly paused?: boolean };
+type Timed = Automation & { readonly trigger: AtTimes };
+
+const resave = Effect.fnUntraced(function* (after: Automation) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update automations set name = ${after.name}, instructions = ${after.instructions},
+      message = ${after.message}, trigger = ${stored(after.trigger)},
+      enabled_at = ${after.enabledAt}, changed_at = ${yield* Clock.currentTimeMillis}
+    where id = ${after.id}
+  `;
+  yield* changed;
+
+  return after;
+});
 
 const update = Effect.fnUntraced(function* (
   threadId: number,
-  before: Automation,
-  does: Pick<Automation, "name" | "instructions" | "message">,
+  before: Timed,
+  does: Does,
   given: Changes,
 ) {
-  const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
   const zone = yield* ownersZone;
   const moved = given.at === undefined ? undefined : yield* timeFrom(threadId, given.at);
   const rule =
     given.repeats ?? (before.trigger.kind === "repeat" ? before.trigger.rule : undefined);
   const retimed = given.at !== undefined || given.repeats !== undefined;
-  const trigger: typeof Trigger.Type = !retimed
+  const trigger: AtTimes = !retimed
     ? before.trigger
     : rule === undefined || rule === ""
       ? {
@@ -278,17 +394,8 @@ const update = Effect.fnUntraced(function* (
     });
   }
 
-  yield* sql`
-    update automations set name = ${does.name}, instructions = ${does.instructions},
-      message = ${does.message}, trigger = ${stored(after.trigger)},
-      enabled_at = ${enabledAt}, changed_at = ${now}
-    where id = ${before.id}
-  `;
-  yield* changed;
-
-  return { ...after, ...does };
+  return yield* resave({ ...after, ...does });
 });
-
 export const updateReminder = Effect.fn("automations.updateReminder")(function* (
   threadId: number,
   id: number,
@@ -302,10 +409,17 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
       why: `${calledBy(before)} isn't a reminder, so use update_automation.`,
     });
   }
+  const { trigger } = before;
+
+  if (trigger.kind === "before-event") {
+    return yield* new CantAutomate({
+      why: `Reminder ${id} is for before an event, so use update_event_reminder.`,
+    });
+  }
 
   return yield* update(
     threadId,
-    before,
+    { ...before, trigger },
     { name: null, instructions: null, message: message ?? before.message },
     given,
   );
@@ -328,10 +442,15 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
       why: `${calledBy(before)} is a reminder, so use update_reminder.`,
     });
   }
+  const { trigger } = before;
+
+  if (trigger.kind === "before-event") {
+    return yield* Effect.die(new Error("Only reminders come before events"));
+  }
 
   return yield* update(
     threadId,
-    before,
+    { ...before, trigger },
     {
       name: name ?? before.name,
       instructions: instructions ?? before.instructions,
@@ -339,6 +458,40 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
     },
     given,
   );
+});
+
+export const updateEventReminder = Effect.fn("automations.updateEventReminder")(function* (
+  threadId: number,
+  id: number,
+  given: { readonly minutes?: number; readonly message?: string; readonly paused?: boolean },
+) {
+  yield* onlyOwner(threadId);
+  const before = yield* oneIn(threadId, id);
+  const { trigger } = before;
+
+  if (trigger.kind !== "before-event") {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} isn't for before an event, so use ${before.message === null ? "update_automation" : "update_reminder"}.`,
+    });
+  }
+  const now = yield* Clock.currentTimeMillis;
+  const minutes = given.minutes ?? trigger.minutes;
+  const paused = given.paused ?? before.enabledAt === null;
+
+  if (trigger.events !== null && !paused && given.minutes !== undefined) {
+    yield* checkInTime(before.threadId, minutes, trigger.events);
+  }
+
+  return yield* resave({
+    ...before,
+    message: given.message ?? before.message,
+    trigger: { ...trigger, minutes },
+    enabledAt: paused
+      ? null
+      : before.enabledAt === null || given.minutes !== undefined
+        ? now
+        : before.enabledAt,
+  });
 });
 
 export const deleteScheduled = Effect.fn("automations.delete")(function* (

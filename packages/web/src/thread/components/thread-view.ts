@@ -40,6 +40,7 @@ import {
   EarlierFailed,
   isBubble,
   Line,
+  EventLine,
   NameLine,
   type Replies,
   StepsBubble,
@@ -662,7 +663,8 @@ export const ThreadView = Html.component({
           });
         }
         case "sent":
-          return Bubble(h, item, NameLine(h, item.name ?? "Reminder"), {
+          return Bubble(h, item, NameLine(h, item.event?.title ?? item.name ?? "Reminder"), {
+            about: item.event !== null && EventLine(h, item.event, item.time, clock),
             last: true,
             working: false,
             thread: threadLine(item.key),

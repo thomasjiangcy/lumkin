@@ -239,6 +239,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
   Schema.Struct({ type: Schema.Literal("automations-changed") }),
+  Schema.Struct({ type: Schema.Literal("calendar-changed") }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")

@@ -2,7 +2,7 @@ import { DateTime, Predicate, Schema } from "effect";
 
 import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
-import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
+import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
 import { type Connected, ModelProvider } from "@lumkin/api/providers.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
 import type { Why } from "./failures.ts";
@@ -43,6 +43,8 @@ export type Item =
       readonly key: string;
       readonly name: string | null;
       readonly text: string;
+      readonly time: number;
+      readonly event: typeof UpcomingEvent.Type | null;
     }
   | {
       readonly kind: "thought";
@@ -226,12 +228,14 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Answered in a thread",
         tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
       };
+    case "create_event_reminder":
     case "create_reminder":
       return {
         doing: "Setting a reminder",
         did: "Set a reminder",
         tally: counted("set a reminder", (n) => `set ${n} reminders`),
       };
+    case "update_event_reminder":
     case "update_reminder":
       return { doing: "Changing a reminder", did: "Changed a reminder" };
     case "create_automation":
@@ -454,6 +458,8 @@ export const project = (
           key: sentKey(event),
           name: event.data.name ?? null,
           text: textOf(event.data.content),
+          time: event.createdAt,
+          event: event.data.event ?? null,
         });
         break;
       case "run-failed":

@@ -1,6 +1,7 @@
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { UpcomingEvent } from "@lumkin/api/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 
 export class CantSend extends Data.TaggedError("CantSend")<{ readonly why: string }> {}
@@ -73,10 +74,12 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
       name: Schema.NullOr(Schema.String),
       runThreadId: Schema.NullOr(Schema.Int),
       text: Schema.String,
+      about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
     }),
     execute: (id) => sql`
       select automation_messages.id, automations.id as automationId, automations.name,
-        automation_runs.thread_id as runThreadId, automation_messages.text
+        automation_runs.thread_id as runThreadId, automation_messages.text,
+        automation_messages.about
       from automation_messages
       join automation_runs on automation_runs.id = automation_messages.run_id
       join automations on automations.id = automation_runs.automation_id

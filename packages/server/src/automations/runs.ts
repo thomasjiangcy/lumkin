@@ -7,7 +7,19 @@ import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { type Automation, dueIn, keptAutomations, ownersZone } from "./automations.ts";
+import { UpcomingEvent } from "@lumkin/api/events.ts";
+import type { Starting } from "#calendar/events.ts";
+import {
+  type Automation,
+  causeOf,
+  dueIn,
+  eventsDue,
+  keptAutomations,
+  ownersZone,
+} from "./automations.ts";
+
+const encodeEvent = Schema.encodeSync(Schema.fromJsonString(UpcomingEvent));
+const wakes = new Set(["automations-changed", "calendar-changed", "settings-changed"]);
 
 const startRun = Effect.fnUntraced(function* (
   { id, instructions }: Pick<Automation, "id" | "instructions">,
@@ -41,30 +53,46 @@ const startRun = Effect.fnUntraced(function* (
 });
 
 const sendReminder = Effect.fnUntraced(function* (
-  id: number,
-  message: string,
+  { id, message }: Pick<Automation, "id" | "message">,
   dueAt: number,
   now: number,
+  starting?: Starting,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const insert = SqlSchema.findOne({
+  const insert = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Schema.Struct({ id: Schema.Int }),
     execute: () =>
       sql`insert into automation_runs ${sql.insert({
         automation_id: id,
         due_at: dueAt,
+        cause: starting === undefined ? "" : causeOf(starting.event),
         created_at: now,
-      })} returning id`,
+      })} on conflict do nothing returning id`,
   });
   const run = yield* insert(undefined);
 
+  if (Option.isNone(run)) {
+    return false;
+  }
   yield* sql`insert into automation_messages ${sql.insert({
-    run_id: run.id,
+    run_id: run.value.id,
     tool_call_id: "",
-    text: message,
+    text: message ?? "",
+    about:
+      starting === undefined
+        ? null
+        : encodeEvent({
+            title: starting.event.title,
+            place: starting.event.place,
+            from: starting.from,
+            to: starting.to,
+            allDay: starting.event.timeZone === null,
+          }),
     created_at: now,
   })}`;
+
+  return true;
 });
 
 export const runDue = Effect.fn("automations.runDue")(function* () {
@@ -72,40 +100,42 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
   const { wake } = yield* Wakeup;
   const now = yield* Clock.currentTimeMillis;
 
-  const { started, upcoming } = yield* sql.withTransaction(
+  const { threads, sent, later } = yield* sql.withTransaction(
     Effect.gen(function* () {
       const zone = yield* ownersZone;
-      const scheduled = (yield* keptAutomations()).map((automation) => ({
-        automation,
-        ...dueIn(automation, zone, now),
-      }));
-      const started = yield* Effect.forEach(
-        scheduled.flatMap(({ automation, due }) =>
-          due === undefined || automation.running ? [] : [{ automation, due }],
-        ),
-        ({ automation, due }) =>
-          automation.message === null
-            ? Effect.map(startRun(automation, due, now), Option.some)
-            : Effect.as(
-                sendReminder(automation.id, automation.message, due, now),
-                Option.none<number>(),
-              ),
-      );
-      const later = scheduled.flatMap(({ next }) => (next === undefined ? [] : [next]));
+      const threads: Array<number> = [];
+      const later: Array<number> = [];
+      let sent = false;
 
-      return {
-        started,
-        upcoming: later.length === 0 ? Option.none<number>() : Option.some(Math.min(...later)),
-      };
+      for (const automation of yield* keptAutomations()) {
+        const { due, next } = dueIn(automation, zone, now);
+        const events = yield* eventsDue(automation, zone, now);
+
+        if (due !== undefined && !automation.running) {
+          if (automation.message === null) {
+            threads.push(yield* startRun(automation, due, now));
+          } else {
+            sent = (yield* sendReminder(automation, due, now)) || sent;
+          }
+        }
+        for (const starting of events.due) {
+          sent = (yield* sendReminder(automation, starting.dueAt, now, starting)) || sent;
+        }
+        later.push(
+          ...[next, events.next?.dueAt].filter((time): time is number => time !== undefined),
+        );
+      }
+
+      return { threads, sent, later };
     }),
   );
 
-  if (started.length > 0) {
+  if (sent || threads.length > 0) {
     yield* wake;
-    yield* Effect.forEach(started.flatMap(Option.toArray), threadChanged, { discard: true });
+    yield* Effect.forEach(threads, threadChanged, { discard: true });
   }
 
-  return upcoming;
+  return later.length === 0 ? Option.none<number>() : Option.some(Math.min(...later));
 });
 
 const longestSleep = Duration.days(1);
@@ -115,7 +145,7 @@ const timer = Effect.gen(function* () {
   const changes = yield* Queue.sliding<void>(1);
 
   yield* updates.pipe(
-    Stream.filter(({ type }) => type === "automations-changed" || type === "settings-changed"),
+    Stream.filter(({ type }) => wakes.has(type)),
     Stream.runForEach(() => Queue.offer(changes, undefined)),
     Effect.forkScoped,
   );
@@ -124,7 +154,7 @@ const timer = Effect.gen(function* () {
     const upcoming = yield* runDue();
     const now = yield* Clock.currentTimeMillis;
     const due = Option.match(upcoming, {
-      onNone: () => Effect.never,
+      onNone: () => Effect.sleep(longestSleep),
       onSome: (dueAt) => Effect.sleep(Duration.min(Duration.millis(dueAt - now), longestSleep)),
     });
 

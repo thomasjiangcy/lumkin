@@ -7,10 +7,14 @@ import {
   createAutomation as create,
   createReminder as remind,
   deleteScheduled as remove,
+  createEventReminder as remindBefore,
   dueIn,
+  eventsDue,
+  farthest,
   listScheduled as listIn,
   ownersZone,
   updateAutomation as update,
+  updateEventReminder as updateRemindBefore,
   updateReminder as updateRemind,
 } from "#automations/automations.ts";
 import { timesOf } from "#repeats.ts";
@@ -57,17 +61,30 @@ const shownTime = Effect.fnUntraced(function* (time: number) {
   });
 });
 
-type Timed = Pick<Automation, "trigger" | "enabledAt" | "lastDue">;
+type Timed = Pick<Automation, "id" | "trigger" | "enabledAt" | "lastDue" | "threadId">;
 
 const when = Effect.fnUntraced(function* (automation: Timed) {
   const zone = yield* ownersZone;
-  const { due, next } = dueIn(automation, zone, yield* Clock.currentTimeMillis);
+  const now = yield* Clock.currentTimeMillis;
+  const { trigger } = automation;
+
+  if (trigger.kind === "before-event") {
+    const { due, next } = yield* eventsDue(automation, zone, now, farthest);
+    const soonest = due[0] ?? next;
+    const before = `${trigger.minutes} minutes before`;
+
+    return soonest === undefined
+      ? trigger.events === null
+        ? `${before} every event`
+        : undefined
+      : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
+  }
+  const { due, next } = dueIn(automation, zone, now);
   const first = due ?? next;
 
   if (first === undefined) {
     return undefined;
   }
-  const { trigger } = automation;
   const second = trigger.kind === "repeat" ? timesOf(trigger, zone).after(first) : undefined;
 
   return second === undefined
@@ -94,7 +111,7 @@ const placeOf = ({ main, audience, provider, chat }: Automation) =>
 export const createReminder = makeTool({
   name: "create_reminder",
   description:
-    "Sends a message in this thread later, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use create_automation. Tell the owner when it'll come.",
+    "Sends a message in this thread at a time, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use create_automation, and for before something on the calendar, create_event_reminder. Tell the owner when it'll come.",
   parameters: Schema.Struct({ message, at, repeats: repeating }),
   replay: "unsafe",
   run: (given, { threadId }) =>
@@ -105,6 +122,65 @@ export const createReminder = makeTool({
         return text(`The reminder is set for ${yield* when(made)}. Its id is ${made.id}.`);
       }),
     ),
+});
+
+const updated = Effect.fnUntraced(function* (after: Automation) {
+  const called = calledBy(after);
+
+  return text(
+    after.enabledAt === null
+      ? `${called} is paused.`
+      : `${called} is set for ${yield* when(after)}.`,
+  );
+});
+
+const minutes = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 40_320 })).annotate({
+  description:
+    "How many minutes before it starts, like 60 for an hour, or 1440 for a day. An all-day event starts at midnight.",
+});
+const besides = Schema.Trim.check(Schema.isMaxLength(2000)).annotate({
+  description:
+    "Anything to say besides, like Bring your insurance card. The event's title, time and place are added when it's sent, so leave them out: the event may move.",
+});
+
+export const createEventReminder = makeTool({
+  name: "create_event_reminder",
+  description:
+    "Sends a message in this thread before an event on the calendar starts, or before every event. It follows the event if that moves, and covers each date of a repeating one. For only one date of a repeating event, use create_reminder. Tell the owner when it'll come.",
+  parameters: Schema.Struct({
+    minutes,
+    event: Schema.optionalKey(
+      Schema.Int.annotate({
+        description:
+          "The event's id, from list_events. Leave it out for every event that takes up time.",
+      }),
+    ),
+    message: Schema.optionalKey(besides),
+  }),
+  replay: "unsafe",
+  run: (given, { threadId }) =>
+    told(
+      Effect.gen(function* () {
+        const made = yield* remindBefore(threadId, given);
+
+        return text(`The reminder is set for ${yield* when(made)}. Its id is ${made.id}.`);
+      }),
+    ),
+});
+
+export const updateEventReminder = makeTool({
+  name: "update_event_reminder",
+  description:
+    "Changes a reminder made with create_event_reminder: how long before, its message, or whether it's paused. Give only what changes. To move the event itself, use update_event.",
+  parameters: Schema.Struct({
+    id,
+    minutes: Schema.optionalKey(minutes),
+    message: Schema.optionalKey(besides),
+    paused: Schema.optionalKey(Schema.Boolean),
+  }),
+  replay: "safe",
+  run: ({ id, ...given }, { threadId }) =>
+    told(Effect.flatMap(updateRemindBefore(threadId, id, given), updated)),
 });
 
 export const createAutomation = makeTool({
@@ -152,7 +228,7 @@ export const listScheduled = makeTool({
               paused ? "paused" : `for ${time}`,
               ...(trigger.kind === "repeat"
                 ? [`repeats ${trigger.rule} from ${trigger.start}`]
-                : paused
+                : paused && trigger.kind === "time"
                   ? [`was for ${yield* shownTime(trigger.start)}`]
                   : []),
               ...(inMain ? [placeOf(automation)] : []),
@@ -169,16 +245,6 @@ export const listScheduled = makeTool({
         return text(lines.flat().join("\n") || "Nothing's set up.");
       }),
     ),
-});
-
-const updated = Effect.fnUntraced(function* (after: Automation) {
-  const called = calledBy(after);
-
-  return text(
-    after.enabledAt === null
-      ? `${called} is paused.`
-      : `${called} is set for ${yield* when(after)}.`,
-  );
 });
 
 export const updateReminder = makeTool({

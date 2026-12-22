@@ -740,6 +740,29 @@ const refusedBot = {
   refused: true,
 };
 
+const beforeEvent = (
+  event: { title: string; place?: string; from: number; minutes?: number; allDay?: boolean },
+  said: string,
+  at: number,
+): Array<Unnumbered> => [
+  {
+    type: "sent",
+    data: {
+      automationId: 4,
+      event: {
+        title: event.title,
+        place: event.place ?? "",
+        from: event.from,
+        to: event.from + (event.minutes ?? 60) * minute,
+        allDay: event.allDay ?? false,
+      },
+      content: said === "" ? [] : text(said),
+    },
+    createdAt: at,
+  },
+  finished("done", at),
+];
+
 const fromReminder = (said: string, at: number): Array<Unnumbered> => [
   { type: "sent", data: { automationId: 3, content: text(said) }, createdAt: at },
   finished("done", at),
@@ -879,6 +902,32 @@ export const ThreadViewCases = Case.make(ThreadView, {
     ),
   },
   "run-failed-unknown": { props, layer: showing(runFailed("Morning summary")) },
+  "event-reminders": {
+    props,
+    layer: showing([
+      ...history,
+      ...beforeEvent(
+        { title: "Dentist", place: "Ebisu", from: today + 11 * 60 * minute },
+        "Bring your insurance card.",
+        today + 10 * 60 * minute,
+      ),
+      ...beforeEvent(
+        { title: "Design review", from: today + 11.5 * 60 * minute, minutes: 30 },
+        "",
+        today + 11 * 60 * minute,
+      ),
+      ...beforeEvent(
+        {
+          title: "Mum's birthday",
+          from: today + 24 * 60 * minute,
+          minutes: 24 * 60,
+          allDay: true,
+        },
+        "",
+        today + 12 * 60 * minute,
+      ),
+    ]),
+  },
   reminder: {
     props,
     layer: showing([...history, ...fromReminder("Bins go out today.", today + 8 * 60 * minute)]),

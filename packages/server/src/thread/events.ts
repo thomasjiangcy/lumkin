@@ -57,7 +57,10 @@ const project = Effect.fn("events.project")(function* (event: Event) {
       break;
     case "model-responded":
     case "sent": {
-      const text = textOf(event.data.content);
+      const about = event.type === "sent" ? event.data.event : undefined;
+      const text = [textOf(event.data.content), about?.title, about?.place]
+        .filter(Boolean)
+        .join("\n");
 
       if (text !== "") {
         yield* sql`insert into message_text ${sql.insert({
