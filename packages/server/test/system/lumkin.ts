@@ -1,4 +1,5 @@
 import { type ChildProcessByStdio, spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -99,18 +100,14 @@ export const runShell = (command: string, env: Record<string, string>) =>
     ),
   );
 
-export const freePort = Effect.callback<number>((resume) => {
-  const probe = createServer().listen(0, () => {
-    const address = probe.address();
-    probe.close(() =>
-      resume(
-        typeof address === "object" && address !== null
-          ? Effect.succeed(address.port)
-          : Effect.die("No port was given"),
-      ),
-    );
-  });
-});
+const portsNoSystemHandsOut = { from: 20_000, to: 32_000 };
+
+export const freePort = Effect.callback<number, Error>((resume) => {
+  const port = randomInt(portsNoSystemHandsOut.from, portsNoSystemHandsOut.to);
+  const probe = createServer()
+    .once("error", (error) => resume(Effect.fail(error)))
+    .listen(port, "127.0.0.1", () => probe.close(() => resume(Effect.succeed(port))));
+}).pipe(Effect.retry({ times: 20 }), Effect.orDie);
 
 export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
   const port = yield* freePort;
