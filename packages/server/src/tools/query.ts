@@ -24,7 +24,9 @@ export const query = makeTool({
       Effect.map(({ columns, rows, more, zone }) =>
         text(
           rows.length === 0
-            ? "No rows."
+            ? more
+              ? "The first row is too long to show. Select less of it."
+              : "No rows."
             : [
                 `Times are in ${zone}.`,
                 JSON.stringify(columns),

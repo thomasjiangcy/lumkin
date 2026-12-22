@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { createEvent, changeEvent } from "#calendar/events.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import { ownerId, personFor } from "#people.ts";
+import { answer } from "#query/answer.ts";
 import { runQuery } from "#query/run.ts";
 import { guessTimeZone } from "#settings.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
@@ -177,9 +178,22 @@ it.live("reads nothing else, however it's asked", () =>
       "vacuum into '/tmp/lumkin-copy.db'",
       "select load_extension('x')",
     ];
-    const answers = yield* Effect.forEach(attempts, refusal, { concurrency: 8 });
+    const [database] = yield* sql<{ readonly file: string }>`
+      select file from pragma_database_list where name = 'main'
+    `;
+    const about = {
+      file: database?.file ?? "",
+      zone: "UTC",
+      now: 0,
+      within: 1000,
+      calendar: [],
+    };
 
-    expect(attempts.filter((_, index) => answers[index] !== only)).toEqual([]);
+    expect(answer({ ...about, sql: "select id from threads" })).toMatchObject({ ok: true });
+    expect(attempts.map((attempt) => [attempt, answer({ ...about, sql: attempt })])).toEqual(
+      attempts.map((attempt) => [attempt, { ok: false, message: only }]),
+    );
+    expect(yield* refusal("select * from secrets")).toBe(only);
     expect(yield* refusal("select 1; select 2")).toBe("Give one SELECT at a time.");
     expect(yield* refusal("select nope from messages")).toContain("no such column: nope");
     expect(yield* sql`select name from secrets`).toEqual([{ name: "key" }]);
@@ -203,6 +217,17 @@ it.live("stops one that takes too long, and cuts off one that says too much", ()
   }).pipe(Effect.provide(Services)),
 );
 
+it.live("stops one that uses too much memory", () =>
+  Effect.gen(function* () {
+    const long = Array.from({ length: 80 }, (_, n) => `group_concat(hex(zeroblob(${90_000 + n})))`);
+
+    expect(yield* refusal(`${numbers(50)} select ${long.join(", ")} from n`)).toBe(
+      "It used too much memory, so it was stopped. Ask for less at once.",
+    );
+    expect(yield* refusal("select hex(zeroblob(9000000))")).toContain("too big");
+  }).pipe(Effect.provide(Services)),
+);
+
 it.live("tells the model its rows, or what to fix", () =>
   Effect.gen(function* () {
     const run = (sql: string) => query.run({ sql }, { threadId: 1, callId: "call" });
@@ -212,6 +237,9 @@ it.live("tells the model its rows, or what to fix", () =>
     ]);
     expect(yield* run("select id from threads where id = 99")).toEqual([
       { type: "text", text: "No rows." },
+    ]);
+    expect(yield* run("select hex(zeroblob(2000000))")).toEqual([
+      { type: "text", text: "The first row is too long to show. Select less of it." },
     ]);
     expect(yield* Effect.flip(run("select * from secrets"))).toMatchObject({ _tag: "ToolFailed" });
   }).pipe(Effect.provide(Services)),

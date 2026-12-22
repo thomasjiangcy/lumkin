@@ -20,6 +20,7 @@ it.live("answers a question about its database, and nothing it keeps secret", ()
             sql,
             zone: "UTC",
             now: 0,
+            within: 5000,
             calendar: [],
           }),
         ),

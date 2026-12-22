@@ -33,6 +33,7 @@ export const runQuery = Effect.fn("query.run")(function* (
     sql,
     zone,
     now,
+    within: Duration.toMillis(within),
     calendar: /calendar/i.test(sql) ? yield* everyDate(threadId, zone) : [],
   });
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -45,16 +46,9 @@ export const runQuery = Effect.fn("query.run")(function* (
         killSignal: "SIGKILL",
       }),
     )
-    .pipe(
-      Effect.timeoutOrElse({
-        duration: within,
-        orElse: () =>
-          new QueryFailed({
-            message: `It took longer than ${Duration.format(within)}, so it was stopped. Ask for less at once.`,
-          }),
-      }),
-    );
-  const answered = yield* decode(said);
+    .pipe(Effect.timeout(Duration.sum(within, Duration.seconds(5))));
+  const [first] = said.split("\n", 1);
+  const answered = yield* decode(first);
 
   return answered.ok ? { ...answered, zone } : yield* new QueryFailed(answered);
 }, Effect.provide(NodeServices.layer));

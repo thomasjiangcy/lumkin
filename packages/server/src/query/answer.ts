@@ -22,6 +22,7 @@ export const Question = Schema.Struct({
   sql: Schema.String,
   zone: Schema.String,
   now: Schema.Int,
+  within: Schema.Int,
   calendar: Schema.Array(CalendarRow),
 });
 
@@ -37,7 +38,7 @@ export const Answer = Schema.Union([
 
 const mostRows = 1000;
 const mostText = 2_000_000;
-const longestValue = 50_000_000;
+const longestValue = 10_000_000;
 
 const readable = new Set([
   "message_text",
@@ -183,11 +184,13 @@ export const answer = ({
   database.exec(views);
 
   const insert = database.prepare(
-    `insert into calendar (${columns}) select ${Object.keys(CalendarRow.fields)
-      .map((name) => `value ->> '${name}'`)
-      .join(", ")} from json_each(?)`,
+    `insert into calendar (${columns}) values (${columns.replaceAll(/\w+/g, ":$&")})`,
   );
-  insert.run(JSON.stringify(calendar));
+  database.exec("begin");
+  for (const row of calendar) {
+    insert.run(row);
+  }
+  database.exec("commit");
   const permitted = permitting(hiddenIn(database));
 
   database.setAuthorizer((action, table, _column, from) =>
