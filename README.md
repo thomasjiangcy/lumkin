@@ -1,6 +1,9 @@
 # Lumkin
 
-A long-running personal assistant that you host yourself. It has an HTTP API and no UI yet.
+A long-running personal assistant that you host yourself. You talk to it on its own web page or on Telegram.
+
+> [!IMPORTANT]
+> Lumkin is in active development, and things will break often. Releases aren't backwards compatible: commands, settings, the API and how data is stored can all change from one to the next, and a new release may need you to start again with an empty data folder. Don't rely on it for anything you can't afford to lose.
 
 ## Running it
 
