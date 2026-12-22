@@ -1,6 +1,8 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { carryOn } from "#thread/answers.ts";
+import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
 import { JoinCodes } from "./join-codes.ts";
 import type { Admission, Hello } from "./protocol.ts";
@@ -26,19 +28,26 @@ const Known = Schema.Struct({ id: Schema.Int, name: Schema.String });
 type Admitted = {
   readonly id: Option.Option<number>;
   readonly admission: typeof Admission.Type;
+  readonly answeredIn: Option.Option<number>;
 };
 
-const refused = (reason: "code" | "unknown"): Admitted => ({
+const turnedAway = (admission: typeof Admission.Type): Admitted => ({
   id: Option.none(),
-  admission: { type: "refused", reason },
+  admission,
+  answeredIn: Option.none(),
 });
 
-const outOfDate: Admitted = { id: Option.none(), admission: { type: "update", version } };
-
-const welcome = ({ id, name }: typeof Known.Type): Admitted => ({
+const welcome = (
+  { id, name }: typeof Known.Type,
+  answeredIn: Option.Option<number> = Option.none(),
+): Admitted => ({
   id: Option.some(id),
   admission: { type: "welcome", name },
+  answeredIn,
 });
+
+const systemOf = ({ os, osVersion, arch }: (typeof Hello.Type)["facts"]) =>
+  `${{ macos: "macOS ", windows: "Windows ", linux: "" }[os]}${osVersion} on ${arch}`;
 
 const join = Effect.fn("machines.join")(function* (
   { publicKey, facts }: typeof Hello.Type,
@@ -46,19 +55,28 @@ const join = Effect.fn("machines.join")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const codes = yield* JoinCodes;
+  const card = yield* Effect.flatMap(JoinCodes, ({ cardWith }) => cardWith(code));
 
-  if (!(yield* codes.isUsable(code))) {
-    return refused("code");
+  if (Option.isNone(card)) {
+    return turnedAway({ type: "refused", reason: "code" });
   }
   if (facts.version !== version) {
-    return outOfDate;
-  }
-  if (!(yield* codes.take(code))) {
-    return refused("code");
+    return turnedAway({ type: "update", version });
   }
 
+  const { threadId, toolCallId } = card.value;
   const name = yield* freeName(hostName);
+  const accepted = yield* acceptAsk(
+    threadId,
+    toolCallId,
+    `The owner added ${name}. It's connected now, and runs ${systemOf(facts)}.`,
+    { kind: "machine", name },
+  );
+
+  if (!accepted) {
+    return turnedAway({ type: "refused", reason: "code" });
+  }
+
   const add = SqlSchema.findOne({
     Request: Schema.Void,
     Result: Known,
@@ -77,7 +95,7 @@ const join = Effect.fn("machines.join")(function* (
     `,
   });
 
-  return welcome(yield* add(undefined));
+  return welcome(yield* add(undefined), Option.some(threadId));
 });
 
 const comeBack = Effect.fn("machines.comeBack")(function* ({
@@ -98,17 +116,23 @@ const comeBack = Effect.fn("machines.comeBack")(function* ({
   });
 
   return Option.match(yield* update(undefined), {
-    onNone: () => refused("unknown"),
-    onSome: (known) => (facts.version === version ? welcome(known) : outOfDate),
+    onNone: () => turnedAway({ type: "refused", reason: "unknown" }),
+    onSome: (known) =>
+      facts.version === version ? welcome(known) : turnedAway({ type: "update", version }),
   });
 });
 
 export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.Type) {
   const sql = yield* SqlClient.SqlClient;
-
-  return yield* sql.withTransaction(
+  const { id, admission, answeredIn } = yield* sql.withTransaction(
     hello.join === undefined ? comeBack(hello) : join(hello, hello.join),
   );
+
+  if (Option.isSome(answeredIn)) {
+    yield* carryOn(answeredIn.value);
+  }
+
+  return { id, admission };
 });
 
 export const seen = Effect.fn("machines.seen")(function* (id: number) {

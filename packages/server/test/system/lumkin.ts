@@ -1,6 +1,7 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { Effect, Schedule } from "effect";
@@ -41,11 +42,9 @@ export const run = (args: ReadonlyArray<string>, env: Record<string, string> = {
     return Effect.sync(() => child.kill("SIGKILL"));
   });
 
-export const runUntil = Effect.fnUntraced(function* (
-  args: ReadonlyArray<string>,
-  env: Record<string, string>,
+const watching = Effect.fnUntraced(function* (
+  child: ChildProcessByStdio<null, Readable, Readable>,
 ) {
-  const child = start(args, env);
   let stderr = "";
   let from = 0;
   const closed = new Promise<number | null>((done) => child.on("close", done));
@@ -70,6 +69,19 @@ export const runUntil = Effect.fnUntraced(function* (
     ended: Effect.promise(() => closed),
   };
 });
+
+export const runUntil = (args: ReadonlyArray<string>, env: Record<string, string>) =>
+  Effect.suspend(() => watching(start(args, env)));
+
+export const runShell = (command: string, env: Record<string, string>) =>
+  Effect.suspend(() =>
+    watching(
+      spawn("sh", ["-c", command], {
+        env: { PATH: process.env["PATH"] ?? "", ...env },
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    ),
+  );
 
 export const freePort = Effect.callback<number>((resume) => {
   const probe = createServer().listen(0, () => {

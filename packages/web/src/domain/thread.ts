@@ -76,16 +76,18 @@ export const textOf = (content: Content) =>
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
 
-const nameOf = (connected: typeof Connected.Type) => {
+const connectedWords = (connected: typeof Connected.Type) => {
   switch (connected.kind) {
     case "model":
-      return connectionNames[connected.provider];
+      return `Connected ${connectionNames[connected.provider]}`;
     case "google":
-      return connected.account;
+      return `Connected ${connected.account}`;
     case "telegram":
-      return `@${connected.account}`;
+      return `Connected @${connected.account}`;
     case "search":
-      return "web search";
+      return "Connected web search";
+    case "machine":
+      return `Added ${connected.name}`;
   }
 };
 
@@ -175,6 +177,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         : arg("service") === "telegram"
           ? { doing: "Connecting Telegram", did: "Connected Telegram" }
           : { doing: "Connecting Google", did: "Connected Google" };
+    case "add_machine":
+      return { doing: "Adding a machine", did: "Added a machine" };
     case "disconnect":
       return disconnectWords(arg("service"), arg("account"));
     case "codemode":
@@ -325,7 +329,7 @@ export const project = (
             ? asked?.kind === "tool"
               ? asked.words.did
               : null
-            : `Connected ${nameOf(connected)}`;
+            : connectedWords(connected);
 
         updateTool(toolCallId, (tool) =>
           answer === "declined"

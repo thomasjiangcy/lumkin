@@ -87,7 +87,7 @@ export const ThreadOn = Schema.Struct({
 
 export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 
-export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search"]);
+export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search", "machine"]);
 
 export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model", "disconnect"]);
 
@@ -316,6 +316,16 @@ const ModelGroup = HttpApiGroup.make("model")
   )
   .middleware(SignedIn);
 
+const MachinesGroup = HttpApiGroup.make("machines")
+  .add(
+    HttpApiEndpoint.post("joinCode", "/threads/:id/asks/:toolCallId/join-code", {
+      params: { ...thread, toolCallId: Schema.String },
+      success: Schema.Struct({ code: Schema.String, expiresAt: Schema.Int }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(SignedIn);
+
 export const Settings = Schema.Struct({
   "ui.show_steps": Schema.Boolean,
   "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
@@ -344,4 +354,5 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(ParallelGroup)
   .add(TelegramGroup)
   .add(GoogleGroup)
+  .add(MachinesGroup)
   .add(SettingsGroup);

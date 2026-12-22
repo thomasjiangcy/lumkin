@@ -1,6 +1,6 @@
-import type { View } from "@effect/ui";
+import { Mount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { Effect } from "effect";
+import { Clock, Duration, Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
@@ -83,4 +83,15 @@ export const declineAsk = Effect.map(
     lumkin.threads
       .decline({ params: { id: thread, toolCallId } })
       .pipe(Effect.catchTag("NotFound", () => Effect.void)),
+);
+
+export const Lapses = Mount.makeStream(
+  "Lapses",
+  { args: { expiresAt: Schema.Int } },
+  (_element: HTMLElement, { expiresAt }) =>
+    Stream.fromEffect(
+      Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        Effect.sleep(Duration.millis(Math.max(0, expiresAt - now))),
+      ),
+    ),
 );

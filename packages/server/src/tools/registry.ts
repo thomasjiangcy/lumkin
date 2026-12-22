@@ -15,6 +15,7 @@ import type { Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
+import { addMachine } from "./add-machine.ts";
 import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -93,6 +94,7 @@ export const toolsFor = (
     searchWeb,
     withService(codemode, McpServers, mcp),
     connect,
+    addMachine,
     withContext(disconnect, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),

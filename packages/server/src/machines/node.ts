@@ -5,11 +5,10 @@ import { Socket } from "effect/socket";
 import { problemWith } from "#login/public-url.ts";
 import { version } from "#version.ts";
 import { facts, hostName } from "./facts.ts";
+import { Releases } from "./install.ts";
 import { type Identity, readIdentity, saveIdentity } from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
 import { Dropped, FromLumkin, FromMachine, type Hello, over, path, silentFor } from "./protocol.ts";
-
-const releases = "https://github.com/thomasjiangcy/lumkin/releases/tag";
 
 const refusals = {
   signature:
@@ -57,7 +56,7 @@ const greet = Effect.fnUntraced(function* (
   }
   if (admission.type === "update") {
     return yield* new Stopped({
-      message: `Lumkin runs ${admission.version} and this machine has ${version}. Get the same release from ${releases}/v${admission.version}, then run this again.`,
+      message: `Lumkin runs ${admission.version} and this machine has ${version}. Get the same release from ${yield* Releases}/tag/v${admission.version}, then run this again.`,
     });
   }
   if (admission.type !== "welcome") {

@@ -149,13 +149,17 @@ export const acceptAsk = Effect.fn("asks.accept")(function* (
   threadId: number,
   toolCallId: string,
   result: string,
+  connected?: typeof Connected.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`
-    update asks set answer = 'connected', detail = null, result = ${result}
+  const detail = connected === undefined ? null : JSON.stringify(connected);
+  const accepted = yield* sql`
+    update asks set answer = 'connected', detail = ${detail}, result = ${result}
     where thread_id = ${threadId} and tool_call_id = ${toolCallId} and answer is null
+    returning id
   `;
+
+  return accepted.length > 0;
 });
 
 export const declineAsk = Effect.fn("asks.decline")(function* (

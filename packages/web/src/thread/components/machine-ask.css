@@ -1,0 +1,49 @@
+@scope (.machine-ask) {
+  .ask-words {
+    min-height: 0;
+  }
+
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    text-align: left;
+
+    code {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    &:hover .copy:not(.copied) {
+      color: var(--ink);
+    }
+  }
+
+  .run {
+    white-space: nowrap;
+  }
+
+  .copy {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--ink-3);
+
+    &.copied {
+      color: var(--warm);
+    }
+
+    svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+}

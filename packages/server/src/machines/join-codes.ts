@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { Clock, Context, Duration, Effect, Layer, Ref } from "effect";
+import { Clock, Context, Duration, Effect, Layer, Option, Ref } from "effect";
 
 const codeLasts = Duration.minutes(10);
 const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -13,43 +13,50 @@ const newCode = () => {
 
 const plain = (code: string) => code.toUpperCase().replaceAll("-", "");
 
+type Card = { readonly threadId: number; readonly toolCallId: string };
+
+type Issued = { readonly code: string; readonly expiresAt: number; readonly card: Card };
+
 export class JoinCodes extends Context.Service<
   JoinCodes,
   {
-    readonly issue: Effect.Effect<{ readonly code: string; readonly expiresAt: number }>;
-    readonly isUsable: (code: string) => Effect.Effect<boolean>;
-    readonly take: (code: string) => Effect.Effect<boolean>;
+    readonly codeFor: (card: Card) => Effect.Effect<Issued>;
+    readonly cardWith: (code: string) => Effect.Effect<Option.Option<Card>>;
   }
 >()("lumkin/machines/JoinCodes") {
   static readonly layerMemory = Layer.effect(
     JoinCodes,
     Effect.gen(function* () {
-      const issued = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
-      const usable = Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        Ref.updateAndGet(
-          issued,
-          (all) => new Map([...all].filter(([, expiresAt]) => expiresAt > now)),
-        ),
-      );
+      const issued = yield* Ref.make<ReadonlyArray<Issued>>([]);
 
       return {
-        issue: Effect.gen(function* () {
-          const code = newCode();
-          const expiresAt = (yield* Clock.currentTimeMillis) + Duration.toMillis(codeLasts);
+        codeFor: (card) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            Ref.modify(issued, (all) => {
+              const usable = all.filter(({ expiresAt }) => expiresAt > now);
+              const known = usable.find(
+                (each) =>
+                  each.card.threadId === card.threadId && each.card.toolCallId === card.toolCallId,
+              );
+              const current = known ?? {
+                code: newCode(),
+                expiresAt: now + Duration.toMillis(codeLasts),
+                card,
+              };
 
-          yield* usable;
-          yield* Ref.update(issued, (all) => new Map(all).set(plain(code), expiresAt));
-
-          return { code, expiresAt };
-        }),
-        isUsable: (code) => Effect.map(usable, (all) => all.has(plain(code))),
-        take: (code) =>
-          Effect.andThen(
-            usable,
-            Ref.modify(issued, (all) => [
-              all.has(plain(code)),
-              new Map([...all].filter(([each]) => each !== plain(code))),
-            ]),
+              return [current, known === undefined ? [...usable, current] : usable];
+            }),
+          ),
+        cardWith: (code) =>
+          Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            Effect.map(Ref.get(issued), (all) =>
+              Option.map(
+                Option.fromUndefinedOr(
+                  all.find((each) => plain(each.code) === plain(code) && each.expiresAt > now),
+                ),
+                ({ card }) => card,
+              ),
+            ),
           ),
       };
     }),

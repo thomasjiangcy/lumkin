@@ -22,6 +22,11 @@ export const withoutFinishedSteps = (
         stepFollows = false;
         kept.push(event);
         break;
+      case "answered":
+        if (event.data.connected !== undefined) {
+          kept.push(event);
+        }
+        break;
       case turnFinished:
         endsTurn = true;
         kept.push(event);

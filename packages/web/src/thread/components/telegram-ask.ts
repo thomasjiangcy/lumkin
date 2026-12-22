@@ -1,13 +1,13 @@
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Clock, Duration, Effect, Redacted, Schema, Stream } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 import { External } from "#components/icons.ts";
 import { TelegramMark } from "#components/logos.ts";
-import { AskFlag, AskHead, Connected, declineAsk, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, Connected, declineAsk, Lapses, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -119,17 +119,6 @@ export class DeclineTelegramAsk extends Command.Service<DeclineTelegramAsk>()(
     ),
   );
 }
-
-export const LinkLapses = Mount.makeStream(
-  "LinkLapses",
-  { args: { expiresAt: Schema.Int } },
-  (_element: HTMLElement, { expiresAt }) =>
-    Stream.fromEffect(
-      Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        Effect.sleep(Duration.millis(Math.max(0, expiresAt - now))),
-      ),
-    ),
-);
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: "Telegram didn't accept that token. Copy it again from BotFather.",
@@ -310,7 +299,7 @@ export const TelegramAskNoDeps = Html.component({
                 .key(model.link)
                 .class("ask-actions")
                 .onMount(
-                  LinkLapses({ expiresAt: model.expiresAt }).pipe(
+                  Lapses({ expiresAt: model.expiresAt }).pipe(
                     Mount.map(() => TelegramAskMessage.LinkLapsed()),
                   ),
                 )
