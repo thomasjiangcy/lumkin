@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { Ask, AskKind, type ConnectionKind, Disconnecting, ModelSwitch } from "@lumkin/api";
 import { Connected } from "@lumkin/api/providers.ts";
 
@@ -25,7 +28,7 @@ const Answered = Schema.Union([
 ]);
 
 export const openAsk = Effect.fn("asks.open")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
   asking: Asking,
 ) {
@@ -34,8 +37,8 @@ export const openAsk = Effect.fn("asks.open")(function* (
   const { kind, ...rest } = asking;
   const detail = Object.keys(rest).length === 0 ? null : JSON.stringify(rest);
   const opened = yield* sql`
-    insert into asks (thread_id, tool_call_id, kind, detail, created_at)
-    select ${threadId}, ${toolCallId}, ${kind}, ${detail}, ${createdAt}
+    insert into asks (id, thread_id, tool_call_id, kind, detail, created_at)
+    select ${randomUUID()}, ${threadId}, ${toolCallId}, ${kind}, ${detail}, ${createdAt}
     where not exists (
       select 1 from asks
       where thread_id = ${threadId} and kind = ${kind} and detail is ${detail} and answer is null
@@ -47,33 +50,36 @@ export const openAsk = Effect.fn("asks.open")(function* (
   return opened.length > 0;
 });
 
-export const openAsks = Effect.fn("asks.read")(function* (threadId: number) {
+export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({ ask: Schema.fromJsonString(Ask) }),
     execute: (id) => sql`
       select json_patch(coalesce(detail, '{}'),
         json_object('toolCallId', tool_call_id, 'kind', kind)) as ask
-      from asks where thread_id = ${id} and answer is null order by id
+      from asks where thread_id = ${id} and answer is null
+      order by created_at, (select seq from events where events.thread_id = asks.thread_id
+        and events.type = 'tool-started'
+        and json_extract(events.data, '$.toolCallId') = asks.tool_call_id)
     `,
   });
 
   return (yield* find(threadId)).map(({ ask }) => ask);
 });
 
-export const openCards = Effect.fn("asks.openCards")(function* (threadId: number) {
+export const openCards = Effect.fn("asks.openCards")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int, eventId: Schema.Int, toolCallId: Schema.String }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id, eventId: Id, toolCallId: Schema.String }),
     execute: (id) => sql`
       select asks.id, events.id as eventId, asks.tool_call_id as toolCallId
       from asks join events on events.thread_id = asks.thread_id
         and events.type = 'tool-started'
         and json_extract(events.data, '$.toolCallId') = asks.tool_call_id
       where asks.thread_id = ${id} and asks.answer is null
-      order by asks.id
+      order by events.seq
     `,
   });
   const open = yield* openAsks(threadId);
@@ -84,11 +90,11 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: number
   });
 });
 
-export const askById = Effect.fn("asks.byId")(function* (id: number) {
+export const askById = Effect.fn("asks.byId")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Schema.Struct({ thread: Schema.Int, toolCallId: Schema.String }),
+    Request: Id,
+    Result: Schema.Struct({ thread: Id, toolCallId: Schema.String }),
     execute: (id) => sql`
       select thread_id as thread, tool_call_id as toolCallId
       from asks where id = ${id} and answer is null
@@ -106,7 +112,7 @@ export const askById = Effect.fn("asks.byId")(function* (id: number) {
 });
 
 export const switchAsked = Effect.fn("asks.switchAsked")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -126,7 +132,7 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
 });
 
 export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -146,7 +152,7 @@ export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
 });
 
 export const acceptAsk = Effect.fn("asks.accept")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
   result: string,
   connected?: typeof Connected.Type,
@@ -163,7 +169,7 @@ export const acceptAsk = Effect.fn("asks.accept")(function* (
 });
 
 export const declineAsk = Effect.fn("asks.decline")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -184,7 +190,7 @@ export const connectedAsks = Effect.fn("asks.connected")(function* (
   const sql = yield* SqlClient.SqlClient;
   const answer = SqlSchema.findAll({
     Request: AskKind,
-    Result: Schema.Struct({ threadId: Schema.Int }),
+    Result: Schema.Struct({ threadId: Id }),
     execute: (kind) => sql`
       update asks set answer = 'connected', detail = ${JSON.stringify(connected)}, result = ${result}
       where kind = ${kind} and answer is null
@@ -195,10 +201,10 @@ export const connectedAsks = Effect.fn("asks.connected")(function* (
   return [...new Set((yield* answer(kind)).map(({ threadId }) => threadId))];
 });
 
-export const takeAnswered = Effect.fn("asks.take")(function* (threadId: number) {
+export const takeAnswered = Effect.fn("asks.take")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const take = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Answered,
     execute: (id) => sql`
       delete from asks where thread_id = ${id} and answer is not null

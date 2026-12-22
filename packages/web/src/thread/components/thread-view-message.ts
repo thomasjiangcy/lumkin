@@ -3,6 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { Ask } from "@lumkin/api";
+import { Id } from "@lumkin/api/ids.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
@@ -16,12 +17,12 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   Uploaded: { key: Schema.String, hash: Schema.String },
   FailedUpload: { key: Schema.String, failure: Schema.String },
   RequestedSend: {},
-  SucceededSendMessage: { key: Schema.String, queueId: Schema.Int, time: Schema.Number },
+  SucceededSendMessage: { key: Schema.String, queueId: Id, time: Schema.Number },
   StartedThread: {
     key: Schema.String,
-    queueId: Schema.Int,
+    queueId: Id,
     time: Schema.Number,
-    id: Schema.Int,
+    id: Id,
   },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledThread: { atLatest: Schema.Boolean },
@@ -38,8 +39,8 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   ToggledAsk: { key: Schema.String },
   OpenedDrawer: { ask: Ask },
   ClosedDrawer: {},
-  ClickedThread: { id: Schema.Int },
-  ClickedReply: { eventId: Schema.Int },
+  ClickedThread: { id: Id },
+  ClickedReply: { eventId: Id },
   Looked: { visible: Schema.NullOr(Schema.Boolean) },
   NearedEarlier: {},
 });

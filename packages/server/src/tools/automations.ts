@@ -40,7 +40,7 @@ const at = Schema.String.annotate({
 });
 const repeats =
   "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month. It counts from at.";
-const id = Schema.Int.annotate({ description: "Its id, from list_scheduled." });
+const id = Schema.String.annotate({ description: "Its id, from list_scheduled." });
 
 const wording =
   "Tell the owner what you'll do and when, in plain words. Never call it an automation to them.";
@@ -150,7 +150,7 @@ export const createEventReminder = makeTool({
   parameters: Schema.Struct({
     minutes,
     event: Schema.optionalKey(
-      Schema.Int.annotate({
+      Schema.String.annotate({
         description:
           "The event's id, from list_events. Leave it out for every event that takes up time.",
       }),

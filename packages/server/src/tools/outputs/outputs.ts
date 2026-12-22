@@ -6,7 +6,7 @@ export class OutputError extends Data.TaggedError("OutputError")<{
 }> {}
 
 export type OutputKey = {
-  readonly threadId: number;
+  readonly threadId: string;
   readonly callId: string;
 };
 

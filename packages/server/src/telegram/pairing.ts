@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -55,8 +55,8 @@ export const pair = Effect.fn("telegram.pair")(function* (
 
       yield* sql`delete from pairing_links where token_hash = ${hashOf(token)}`;
       yield* sql`
-        insert into identities (person_id, provider, external_id, name, created_at)
-        values (${owner}, 'telegram', ${String(user.id)}, ${user.name}, ${now})
+        insert into identities (id, person_id, provider, external_id, name, created_at)
+        values (${randomUUID()}, ${owner}, 'telegram', ${String(user.id)}, ${user.name}, ${now})
         on conflict (provider, external_id) do update
           set person_id = excluded.person_id, name = excluded.name
       `;

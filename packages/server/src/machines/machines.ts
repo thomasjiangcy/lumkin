@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
@@ -24,12 +27,12 @@ const freeName = Effect.fnUntraced(function* (hostName: string) {
   return name;
 });
 
-const Known = Schema.Struct({ id: Schema.Int, name: Schema.String });
+const Known = Schema.Struct({ id: Id, name: Schema.String });
 
 type Admitted = {
-  readonly id: Option.Option<number>;
+  readonly id: Option.Option<string>;
   readonly admission: typeof Admission.Type;
-  readonly answeredIn: Option.Option<number>;
+  readonly answeredIn: Option.Option<string>;
 };
 
 const turnedAway = (admission: typeof Admission.Type): Admitted => ({
@@ -40,7 +43,7 @@ const turnedAway = (admission: typeof Admission.Type): Admitted => ({
 
 const welcome = (
   { id, name }: typeof Known.Type,
-  answeredIn: Option.Option<number> = Option.none(),
+  answeredIn: Option.Option<string> = Option.none(),
 ): Admitted => ({
   id: Option.some(id),
   admission: { type: "welcome", name },
@@ -83,6 +86,7 @@ const join = Effect.fn("machines.join")(function* (
     Result: Known,
     execute: () => sql`
       insert into machines ${sql.insert({
+        id: randomUUID(),
         name,
         public_key: Buffer.from(publicKey, "base64url"),
         os: facts.os,
@@ -144,7 +148,7 @@ export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.
   return { id, admission };
 });
 
-export const seen = Effect.fn("machines.seen")(function* (id: number) {
+export const seen = Effect.fn("machines.seen")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 
@@ -152,7 +156,7 @@ export const seen = Effect.fn("machines.seen")(function* (id: number) {
 });
 
 const Machine = Schema.Struct({
-  id: Schema.Int,
+  id: Id,
   name: Schema.String,
   lastSeenAt: Schema.Int,
   ...Facts.fields,
@@ -176,13 +180,13 @@ export const allMachines = Effect.fn("machines.all")(function* () {
   }));
 });
 
-export const rename = Effect.fn("machines.rename")(function* (id: number, name: string) {
+export const rename = Effect.fn("machines.rename")(function* (id: string, name: string) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`update machines set name = ${name} where id = ${id} and removed_at is null`;
 });
 
-export const remove = Effect.fn("machines.remove")(function* (id: number) {
+export const remove = Effect.fn("machines.remove")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 

@@ -2,8 +2,10 @@ import { constants, DatabaseSync } from "node:sqlite";
 
 import { Schema } from "effect";
 
+import { Id } from "@lumkin/api/ids.ts";
+
 const CalendarRow = Schema.Struct({
-  id: Schema.Int,
+  id: Id,
   on_date: Schema.NullOr(Schema.String),
   title: Schema.String,
   starts: Schema.String,
@@ -63,13 +65,13 @@ const views = `
   create temp table calendar (${columns});
 
   create temp view messages as
-  select message_text.event_id as id, message_text.thread_id,
+  select message_text.seq as id, message_text.thread_id,
     local_time(message_text.sent_at) as at,
     case
       when message_text.author_id is null or automation_runs.id is not null then 'lumkin'
       when people.owner = 1 then 'owner'
       else coalesce((select name from identities where person_id = people.id
-        order by id desc limit 1), 'someone')
+        order by created_at desc, id limit 1), 'someone')
     end as who,
     message_text.text
   from message_text
@@ -88,10 +90,11 @@ const views = `
     coalesce(automations.name, (select json_extract(payload, '$.chat.title')
       from external_messages
       where external_thread_id = external_threads.id and direction = 'in'
-      order by external_messages.id desc limit 1)) as title,
-    main.threads.parent_event_id as parent_message_id,
+      order by external_messages.seq desc limit 1)) as title,
+    parent.seq as parent_message_id,
     local_time(main.threads.created_at) as started_at
   from main.threads
+  left join message_text as parent on parent.event_id = main.threads.parent_event_id
   left join external_threads on external_threads.thread_id = main.threads.id
   left join automation_runs on automation_runs.thread_id = main.threads.id
   left join automations on automations.id = automation_runs.automation_id;

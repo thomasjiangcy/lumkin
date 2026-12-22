@@ -5,15 +5,15 @@ type Ending = "replaced" | "removed";
 export class Online extends Context.Service<
   Online,
   {
-    readonly ids: Effect.Effect<ReadonlySet<number>>;
-    readonly enter: (id: number) => Effect.Effect<Effect.Effect<Ending>, never, Scope.Scope>;
-    readonly end: (id: number) => Effect.Effect<void>;
+    readonly ids: Effect.Effect<ReadonlySet<string>>;
+    readonly enter: (id: string) => Effect.Effect<Effect.Effect<Ending>, never, Scope.Scope>;
+    readonly end: (id: string) => Effect.Effect<void>;
   }
 >()("lumkin/machines/Online") {
   static readonly layerMemory = Layer.effect(
     Online,
     Effect.gen(function* () {
-      const online = yield* Ref.make<ReadonlyMap<number, Deferred.Deferred<Ending>>>(new Map());
+      const online = yield* Ref.make<ReadonlyMap<string, Deferred.Deferred<Ending>>>(new Map());
       const tell = (machine: Option.Option<Deferred.Deferred<Ending>>, ending: Ending) =>
         Option.match(machine, {
           onNone: () => Effect.void,

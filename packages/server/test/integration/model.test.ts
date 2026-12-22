@@ -122,7 +122,7 @@ it.live("asks the model connected, at the address given, which may need no key",
         model,
         contextWindow,
       })),
-    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
+    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, "thread"));
 
     expect(reply.text).toBe("Hi.");
     expect((yield* calls(url))[0]).toMatchObject({ path: "/v1/responses" });
@@ -145,7 +145,7 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
         model,
         contextWindow,
       })),
-    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, 1));
+    ]).pipe(Effect.provide(connected), Effect.provideService(CurrentThread, "thread"));
 
     expect(reply.text).toBe("Hi.");
     expect((yield* calls(url))[0]).toMatchObject({

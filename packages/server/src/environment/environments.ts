@@ -9,7 +9,7 @@ export class Environments extends Context.Service<
   Environments,
   {
     readonly forThread: (
-      threadId: number,
+      threadId: string,
     ) => Effect.Effect<Context.Service.Shape<typeof Environment>>;
   }
 >()("lumkin/Environments") {}

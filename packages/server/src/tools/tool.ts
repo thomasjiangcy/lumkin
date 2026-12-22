@@ -5,7 +5,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import type { Asking } from "#thread/asks.ts";
 
 export type ToolContext = {
-  readonly threadId: number;
+  readonly threadId: string;
   readonly callId: string;
 };
 

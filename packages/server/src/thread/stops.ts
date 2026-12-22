@@ -3,15 +3,15 @@ import { Context, Deferred, Effect, Layer, type Scope } from "effect";
 export class Stops extends Context.Service<
   Stops,
   {
-    readonly stop: (threadId: number) => Effect.Effect<void>;
+    readonly stop: (threadId: string) => Effect.Effect<void>;
     readonly whenStopped: (
-      threadId: number,
+      threadId: string,
     ) => Effect.Effect<Effect.Effect<void>, never, Scope.Scope>;
   }
 >()("lumkin/Stops") {}
 
 export const toWorkers = Layer.sync(Stops, () => {
-  const working = new Map<number, Deferred.Deferred<void>>();
+  const working = new Map<string, Deferred.Deferred<void>>();
 
   return {
     stop: (threadId) => {

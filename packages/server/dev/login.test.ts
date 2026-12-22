@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { Control } from "#control/control.ts";
+import { ownerMember } from "#control/member-folder.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { isSession } from "#login/sessions.ts";
 import { NewDatabase } from "../test/integration/new-database.ts";
@@ -14,7 +15,7 @@ it.live("a private localhost link issues one ordinary session for an existing de
     const control = yield* Control;
     const filename = join(yield* dataDirectory, "control.db");
     yield* Effect.promise(() => expect(loginLink(filename)).rejects.toThrow("owner"));
-    yield* control`insert into passkeys values ('owner', 1, X'00', 0, '[]', 0)`;
+    yield* control`insert into passkeys values ('owner', ${yield* ownerMember}, X'00', 0, '[]', 0)`;
 
     const { url, server } = yield* Effect.promise(() => loginLink(filename));
     yield* Effect.addFinalizer(() => Effect.sync(() => server.close()));

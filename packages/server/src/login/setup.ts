@@ -7,6 +7,7 @@ import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
 import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -26,7 +27,7 @@ export const hasOwner = Effect.fn("login.hasOwner")(function* () {
 
 const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };
 
-const Link = Schema.Struct({ memberId: Schema.Int });
+const Link = Schema.Struct({ memberId: Id });
 
 const usableLink = Effect.fnUntraced(function* (token: string) {
   const control = yield* Control;

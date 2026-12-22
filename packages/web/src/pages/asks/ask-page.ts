@@ -3,6 +3,8 @@ import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
+import { Id } from "@lumkin/api/ids.ts";
+
 import { Flame } from "#components/flame.ts";
 import { ReadAsk } from "#queries/read-ask.ts";
 import { AskCard } from "#thread/components/ask-card.ts";
@@ -20,7 +22,7 @@ const Ended = (h: Html.H<typeof AskPageMessage.Type>, title: string, note: strin
 
 export const AskPageNoDeps = Html.component({
   name: "AskPage",
-  props: Schema.Struct({ id: Schema.Int, origin: Schema.String }),
+  props: Schema.Struct({ id: Id, origin: Schema.String }),
   model: Schema.Struct({ seen: Schema.Boolean }),
   message: AskPageMessage,
   queries: {

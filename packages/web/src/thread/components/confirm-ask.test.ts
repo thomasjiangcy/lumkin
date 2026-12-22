@@ -4,16 +4,17 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
+import { uuid } from "#workbench/uuid.ts";
 
 import { DeclineConfirm, ConfirmAskMessage, ConfirmAskNoDeps, AcceptAsk } from "./confirm-ask.ts";
 
 const props = {
   id: "ask-call-switch",
-  thread: 3,
+  thread: uuid(3),
   toolCallId: "call-switch",
   asked: { kind: "switch-model" as const, to: { provider: "chatgpt_plan" as const, name: null } },
 };
-const calls = { thread: 3, toolCallId: "call-switch" };
+const calls = { thread: uuid(3), toolCallId: "call-switch" };
 
 const switchTo = HtmlLocator.role("button", { name: "Switch" });
 const disconnect = HtmlLocator.role("button", { name: "Disconnect" });
@@ -129,7 +130,7 @@ it.live("says what disconnecting a Google account ends, and disconnects it once 
 
 it.live("asks before removing a machine, and removes it once told to", () =>
   Effect.gen(function* () {
-    (yield* disconnecting({ kind: "machine", id: 3, name: "optiplex" }))
+    (yield* disconnecting({ kind: "machine", id: uuid(3), name: "optiplex" }))
       .expect(HtmlLocator.role("form", { name: "Remove optiplex?" }))
       .toHaveCount(1)
       .click(HtmlLocator.role("button", { name: "Remove" }))

@@ -2,6 +2,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import {
   ConnectTelegram,
@@ -16,7 +17,7 @@ import { Lapses } from "./ask.ts";
 
 const props = {
   id: "ask-call-telegram",
-  thread: 3,
+  thread: uuid(3),
   toolCallId: "call-telegram",
   reconnecting: null,
 };
@@ -100,7 +101,7 @@ it.live("goes on without Telegram when the owner says not now", () =>
 
     scene
       .click(notNow)
-      .expectExact(DeclineTelegramAsk.make({ thread: 3, toolCallId: "call-telegram" }))
+      .expectExact(DeclineTelegramAsk.make({ thread: uuid(3), toolCallId: "call-telegram" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
       .resolve(DeclineTelegramAsk, TelegramAskMessage.SucceededDeclineTelegramAsk());

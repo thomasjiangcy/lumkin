@@ -1,17 +1,19 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
+
 const Kind = Schema.Literals(["main", "private", "shared", "automation", "shared-automation"]);
 
 export type Kind = typeof Kind.Type;
 
 export const inGroup = (kind: Kind) => kind === "shared" || kind === "shared-automation";
 
-const readKind = Effect.fnUntraced(function* (threadId: number) {
+const readKind = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
-    Request: Schema.Int,
-    Result: Schema.Struct({ kind: Kind, home: Schema.NullOr(Schema.Int) }),
+    Request: Id,
+    Result: Schema.Struct({ kind: Kind, home: Schema.NullOr(Id) }),
     execute: (id) => sql`
       select case
         when threads.main = 1 or parent.main = 1 then 'main'
@@ -32,7 +34,7 @@ const readKind = Effect.fnUntraced(function* (threadId: number) {
   return yield* find(threadId);
 });
 
-export const kindOf = Effect.fn("threads.kindOf")(function* (threadId: number) {
+export const kindOf = Effect.fn("threads.kindOf")(function* (threadId: string) {
   const { kind, home } = yield* readKind(threadId);
 
   return home !== null && inGroup((yield* readKind(home)).kind) ? "shared-automation" : kind;

@@ -4,25 +4,25 @@ import type { Event } from "./events.ts";
 
 export interface Summary {
   readonly data: Extract<Event, { type: "compacted" }>["data"];
-  readonly after: number | undefined;
+  readonly after: string | undefined;
 }
 
 export class Summaries extends Context.Service<
   Summaries,
   {
     readonly prepare: <R>(
-      threadId: number,
+      threadId: string,
       summarise: Effect.Effect<Summary | undefined, never, R>,
     ) => Effect.Effect<void, never, R>;
-    readonly take: (threadId: number) => Effect.Effect<Summary | undefined>;
+    readonly take: (threadId: string) => Effect.Effect<Summary | undefined>;
   }
 >()("lumkin/Summaries") {
   static readonly layerMemory = Layer.effect(
     Summaries,
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
-      const running = new Set<number>();
-      const ready = new Map<number, Summary>();
+      const running = new Set<string>();
+      const ready = new Map<string, Summary>();
 
       return {
         prepare: (threadId, summarise) =>

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
@@ -19,7 +21,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase, NewWorkspace } from "./new-database.ts";
+import { eventAt, inNewDataDirectory, NewWorkspace, ServerDatabase } from "./new-database.ts";
 
 const Lumkin = (
   url: string,
@@ -248,11 +250,13 @@ it.live("sends an automation's message where it was set up, with only what that 
       answer,
     ]);
 
-    const runFor = Effect.fnUntraced(function* (home: number) {
+    const runFor = Effect.fnUntraced(function* (home: string) {
       const sql = yield* SqlClient.SqlClient;
       const run = yield* startAlone();
-      const [automation] = yield* sql<{ readonly id: number }>`
+      const automation = randomUUID();
+      yield* sql`
         insert into automations ${sql.insert({
+          id: automation,
           thread_id: home,
           name: "Bins reminder",
           instructions: "Remind us about the bins.",
@@ -260,11 +264,12 @@ it.live("sends an automation's message where it was set up, with only what that 
           enabled_at: 0,
           created_at: 0,
           changed_at: 0,
-        })} returning id
+        })}
       `;
 
       yield* sql`insert into automation_runs ${sql.insert({
-        automation_id: automation?.id ?? 0,
+        id: randomUUID(),
+        automation_id: automation,
         thread_id: run,
         due_at: 0,
         created_at: 0,
@@ -284,7 +289,7 @@ it.live("sends an automation's message where it was set up, with only what that 
 
       expect(types(sent)).toEqual(["sent", "turn-finished"]);
       expect(sent[0]?.data).toEqual({
-        automationId: automation?.id,
+        automationId: automation,
         name: "Bins reminder",
         runThreadId: run,
         content: [{ type: "text", text: "Bins go **out** today." }],
@@ -320,10 +325,8 @@ it.live("sends an automation's message where it was set up, with only what that 
       "send_message",
     ]);
     expect(next.tools).not.toContain("send_message");
-    expect(JSON.stringify(next.messages)).toContain(
-      JSON.stringify(
-        '<sent automation="1" name="Bins reminder">\nBins go **out** today.\n</sent>',
-      ).slice(1, -1),
+    expect(JSON.stringify(next.messages)).toMatch(
+      /<sent automation=\\"[\da-f-]{36}\\" name=\\"Bins reminder\\">\\nBins go \*\*out\*\* today\.\\n<\/sent>/,
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -719,22 +722,22 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-const startThread = (parentEventId: number) =>
+const startThread = (parentEventId: string) =>
   HttpClientRequest.post("/threads").pipe(
     HttpClientRequest.bodyJsonUnsafe({ parentEventId }),
     HttpClient.execute,
     Effect.flatMap((response) => response.json),
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.Int }))),
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))),
     Effect.map(({ id }) => id),
   );
 
-const sendTo = (threadId: number, text: string) =>
+const sendTo = (threadId: string, text: string) =>
   HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
     HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
     HttpClient.execute,
   );
 
-const finishedIn = (threadId: number) =>
+const finishedIn = (threadId: string) =>
   readEvents(threadId).pipe(
     Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
     eventually,
@@ -762,7 +765,7 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
       yield* send("What's the weather like?");
       yield* eventsOnce((events) => events.length === 6);
 
-      const thread = yield* startThread(2);
+      const thread = yield* startThread(yield* eventAt(2));
       yield* sendTo(thread, "Book the 9:00.");
       const events = yield* finishedIn(thread);
 
@@ -807,11 +810,11 @@ it.live(
           Effect.flatMap((response) => response.json),
           Effect.flatMap(
             Schema.decodeUnknownEffect(
-              Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.Int })) }),
+              Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.String })) }),
             ),
           ),
         );
-        const events = yield* finishedIn(threads[0]?.id ?? 0);
+        const events = yield* finishedIn(threads[0]?.id ?? "");
 
         expect(types(events)).toEqual(["model-responded", "turn-finished"]);
         expect(events[0]?.data).toMatchObject({
@@ -868,11 +871,11 @@ it.live("hands a message to a thread even when the owner writes again while it's
         Effect.flatMap((response) => response.json),
         Effect.flatMap(
           Schema.decodeUnknownEffect(
-            Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.Int })) }),
+            Schema.Struct({ threads: Schema.Array(Schema.Struct({ id: Schema.String })) }),
           ),
         ),
       );
-      const thread = threads[0]?.id ?? 0;
+      const thread = threads[0]?.id ?? "";
 
       expect(main[3]?.data).toMatchObject({
         content: [
@@ -905,7 +908,7 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       yield* send(first);
       yield* finishedTurn;
 
-      const thread = yield* startThread(1);
+      const thread = yield* startThread(yield* eventAt(1));
       yield* sendTo(thread, second);
       const events = yield* finishedIn(thread);
 

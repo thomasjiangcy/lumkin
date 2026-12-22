@@ -7,7 +7,7 @@ import { claimThread } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { main, NewDatabase, owner } from "./new-database.ts";
 
 const responded = (content: (typeof ModelResponded.Type)["content"]) =>
   ({
@@ -26,7 +26,7 @@ const projected = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return {
-    messages: yield* sql`select * from message_text order by event_id`,
+    messages: yield* sql`select * from message_text order by seq`,
     calls: yield* sql`select * from tool_call order by started_at, id`,
   };
 });
@@ -44,8 +44,8 @@ it.live(
   () =>
     Effect.gen(function* () {
       yield* addInput({
-        threadId: 1,
-        data: { authorId: 1, content: [{ type: "text", text: "Find my report." }, file] },
+        threadId: main,
+        data: { authorId: owner, content: [{ type: "text", text: "Find my report." }, file] },
       });
       const claim = Option.getOrThrow(yield* claimThread());
       const [input] = yield* takeInputs(claim);
@@ -66,14 +66,16 @@ it.live(
         messages: [
           {
             event_id: input?.id,
-            thread_id: 1,
-            author_id: 1,
+            seq: input?.seq,
+            thread_id: main,
+            author_id: owner,
             sent_at: input?.type === "input" ? input.data.receivedAt : undefined,
             text: "Find my report.",
           },
           {
             event_id: reply.id,
-            thread_id: 1,
+            seq: reply.seq,
+            thread_id: main,
             author_id: null,
             sent_at: reply.createdAt,
             text: "Looking.",
@@ -82,7 +84,7 @@ it.live(
         calls: [
           {
             id: "call-1",
-            thread_id: 1,
+            thread_id: main,
             name: "find",
             input: '{"query":"report"}',
             started_at: started.createdAt,

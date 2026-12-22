@@ -54,7 +54,7 @@ const startServer = Effect.acquireRelease(
   }),
 );
 
-const context = { threadId: 1, callId: "call_0" };
+const context = { threadId: "thread", callId: "call_0" };
 
 const reachingAnything = makeWebFetch(NodeHttpClient.layerNodeHttp);
 

@@ -1,9 +1,10 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { ModelFailure } from "@lumkin/api/events.ts";
 
-export const recordFailure = Effect.fn("automations.recordFailure")(function* (threadId: number) {
+export const recordFailure = Effect.fn("automations.recordFailure")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
 
@@ -17,16 +18,16 @@ export const recordFailure = Effect.fn("automations.recordFailure")(function* (t
 });
 
 export const waitingFailures = Effect.fn("automations.waitingFailures")(function* (
-  threadId: number,
+  threadId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({
-      runId: Schema.Int,
-      automationId: Schema.Int,
+      runId: Id,
+      automationId: Id,
       name: Schema.String,
-      runThreadId: Schema.Int,
+      runThreadId: Id,
       error: Schema.NullOr(Schema.fromJsonString(ModelFailure)),
     }),
     execute: (id) => sql`
@@ -34,7 +35,7 @@ export const waitingFailures = Effect.fn("automations.waitingFailures")(function
         automation_runs.thread_id as runThreadId,
         (select json_extract(events.data, '$.error') from events
           where events.thread_id = automation_runs.thread_id and events.type = 'model-responded'
-          order by events.id desc limit 1) as error
+          order by events.seq desc limit 1) as error
       from automation_failures
       join automation_runs on automation_runs.id = automation_failures.run_id
       join automations on automations.id = automation_runs.automation_id
@@ -47,8 +48,8 @@ export const waitingFailures = Effect.fn("automations.waitingFailures")(function
 });
 
 export const failureTold = Effect.fn("automations.failureTold")(function* (
-  runId: number,
-  eventId: number,
+  runId: string,
+  eventId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
 

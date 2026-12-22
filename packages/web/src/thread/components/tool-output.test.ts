@@ -3,10 +3,11 @@ import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Component } from "@effect/ui";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import { ReadAgain, ToolOutput } from "./tool-output.ts";
 
-const props = { thread: "main" as const, eventId: 3 };
+const props = { thread: "main" as const, eventId: uuid(3) };
 
 it.live("shows what a tool gave back once it's here", () =>
   Effect.gen(function* () {

@@ -13,7 +13,7 @@ import type { Event } from "#thread/events.ts";
 import { buildPrompt } from "#thread/prompt.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, serverDatabase } from "./new-database.ts";
+import { inNewDataDirectory, owner, serverDatabase, side } from "./new-database.ts";
 import { givingUpOnStalls, type Hosted, startTelegramApi } from "./connections/telegram-api.ts";
 
 const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };
@@ -352,8 +352,8 @@ it.live(
             return Effect.as(givingUpOnStalls(api, received(update)), update.raw);
           }),
         );
-        const queued = yield* sql<{ readonly id: number; readonly data: string }>`
-          select id, data from queue order by id
+        const queued = yield* sql<{ readonly data: string }>`
+          select data from queue order by seq
         `;
         const contents = yield* Effect.forEach(queued, ({ data }) =>
           Schema.decodeEffect(Schema.fromJsonString(Queued))(data),
@@ -370,10 +370,11 @@ it.live(
               return { event: 400 + index, content };
             });
             const events = stored.map(({ event, content }): Event => ({
-              id: event,
-              threadId: 2,
+              id: String(event),
+              seq: event,
+              threadId: side,
               type: "input",
-              data: { queueId: event, authorId: 1, receivedAt: 0, content },
+              data: { queueId: String(event), authorId: owner, receivedAt: 0, content },
               createdAt: 0,
             }));
             const files = yield* loadFiles(events);

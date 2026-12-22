@@ -77,12 +77,12 @@ The one connected last is used, and the other is forgotten. Keys and sign-ins ar
 
 Everything is in `LUMKIN_DATA_DIR`:
 
-| Path         | What it holds                                           |
-| ------------ | ------------------------------------------------------- |
-| `control.db` | Who has a Lumkin here, with their passkeys and sessions |
-| `people/1/`  | Everything of the owner's                               |
-| `backups/`   | A copy of `control.db` from before each migration       |
-| `runtime/`   | Programs Lumkin downloaded or unpacked for itself       |
+| Path           | What it holds                                           |
+| -------------- | ------------------------------------------------------- |
+| `control.db`   | Who has a Lumkin here, with their passkeys and sessions |
+| `people/<id>/` | Everything of one person's                              |
+| `backups/`     | A copy of `control.db` from before each migration       |
+| `runtime/`     | Programs Lumkin downloaded or unpacked for itself       |
 
 A person's folder has:
 

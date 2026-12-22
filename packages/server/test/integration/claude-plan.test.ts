@@ -47,9 +47,9 @@ import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   inNewDataDirectory,
+  NewWorkspace,
   ServerSearch,
   withTelegramFiles,
-  NewWorkspace,
 } from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
 
@@ -81,7 +81,7 @@ const note = Tool.make("note", {
 
 const ask = (
   messages: ReadonlyArray<Prompt.MessageEncoded>,
-  thread = 1,
+  thread = "thread",
   tools: ReadonlyArray<typeof note> = [],
   toolChoice: "auto" | "none" = "auto",
 ) =>
@@ -171,7 +171,7 @@ it.live("answers through Claude Code, as Lumkin, and marks where the reply came 
       session: expect.any(String),
       uuid: expect.any(String),
       seen: expect.any(String),
-      thread: 1,
+      thread: "thread",
     });
     expect(request[0]?.text).toContain("You are answering as Lumkin");
     expect(request[0]?.text).toContain("Keep replies short.");
@@ -244,7 +244,7 @@ it.live("tells Claude Code Lumkin's notes after the owner's words, as its own ar
         { role: "user", content: "Find flights to Kyoto." },
         { role: "system", content: "You're in a thread forked from message 1." },
       ],
-      2,
+      "two",
     ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
     const told = (yield* sent(url, 0)).filter(({ role }) => role === "user");
 
@@ -260,7 +260,7 @@ it.live("keeps a conversation for each thread", () =>
     const home = yield* withHome;
     const hello = [system, { role: "user", content: "Hello." }] as const;
 
-    const [one, two] = yield* Effect.all([ask(hello, 1), ask(hello, 2)], {
+    const [one, two] = yield* Effect.all([ask(hello, "one"), ask(hello, "two")], {
       concurrency: "unbounded",
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
@@ -279,14 +279,14 @@ it.live(
       const hello = [system, { role: "user", content: "Hello." }] as const;
 
       const [reply, inThread, inMain] = yield* Effect.gen(function* () {
-        const reply = yield* ask(hello, 1);
+        const reply = yield* ask(hello, "one");
         const inThread = yield* ask(
           [...hello, asSent(reply), { role: "user", content: "In the thread." }],
-          2,
+          "two",
         );
         const inMain = yield* ask(
           [...hello, asSent(reply), { role: "user", content: "In main." }],
-          1,
+          "one",
         );
         return [reply, inThread, inMain] as const;
       }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
@@ -299,7 +299,7 @@ it.live(
           asSent(inThread),
           { role: "user", content: "Once more." },
         ],
-        2,
+        "two",
       ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
       expect(sessionOf(inThread)).not.toBe(sessionOf(reply));
@@ -358,10 +358,10 @@ it.live("goes on from a reply marked before threads on a copy of its own", () =>
     const home = yield* withHome;
     const hello = [system, { role: "user", content: "Hello." }] as const;
 
-    const reply = yield* ask(hello, 1).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const reply = yield* ask(hello, "one").pipe(Effect.provide(ClaudeCodeAt(url, home)));
     const next = yield* ask(
       [...hello, markedBeforeThreads(asSent(reply)), { role: "user", content: "And now?" }],
-      1,
+      "one",
     ).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
     expect(sessionOf(next)).not.toBe(sessionOf(reply));
@@ -504,8 +504,10 @@ it.live("stops at Claude's call to a Lumkin tool, and carries the turn on with i
     const first = [system, { role: "user", content: "Note milk." }] as const;
 
     const [called, done] = yield* Effect.gen(function* () {
-      const called = yield* ask(first, 1, [note]);
-      const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], 1, [note]);
+      const called = yield* ask(first, "one", [note]);
+      const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], "one", [
+        note,
+      ]);
       return [called, done] as const;
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
@@ -531,10 +533,10 @@ it.live("gives a tool's result to the conversation after Lumkin starts again", (
     const home = yield* withHome;
     const first = [system, { role: "user", content: "Note milk." }] as const;
 
-    const called = yield* ask(first, 1, [note]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
-    const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], 1, [note]).pipe(
-      Effect.provide(ClaudeCodeAt(url, home)),
-    );
+    const called = yield* ask(first, "one", [note]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const done = yield* ask([...first, asSent(called), answered(called, "Noted.")], "one", [
+      note,
+    ]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
     expect(done.text).toBe("Done.");
     expect((yield* sent(url, 1)).find(({ role }) => role === "tool")?.text).toBe("Noted.");
@@ -566,17 +568,17 @@ it.live("gives a declined call's result to the conversation after it was idle an
     const first = [system, { role: "user", content: "Note milk." }] as const;
 
     const done = yield* Effect.gen(function* () {
-      const noted = yield* ask(first, 1, [note]);
+      const noted = yield* ask(first, "one", [note]);
       const upToNoted = [
         ...first,
         asSent(noted),
         answered(noted, "Noted."),
         { role: "user", content: "Weather?" },
       ] as const;
-      const searching = yield* ask(upToNoted, 1, [note]);
+      const searching = yield* ask(upToNoted, "one", [note]);
       yield* TestClock.adjust(Duration.minutes(5));
       yield* TestClock.withLive(Effect.sleep(Duration.seconds(1)));
-      return yield* ask([...upToNoted, asSent(searching), declined(searching)], 1, [note]);
+      return yield* ask([...upToNoted, asSent(searching), declined(searching)], "one", [note]);
     }).pipe(Effect.provide(Layer.merge(ClaudeCodeAt(url, home), TestClock.layer())));
 
     expect(done.text).toBe("Done.");
@@ -817,7 +819,7 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
     const first = [system, { role: "user", content: "Note milk." }] as const;
 
     const done = yield* Effect.gen(function* () {
-      const called = yield* ask(first, 1, [note]);
+      const called = yield* ask(first, "one", [note]);
       return yield* ask(
         [
           ...first,
@@ -825,7 +827,7 @@ it.live("starts again at a tool call when a message comes while its tool runs", 
           answered(called, "Noted."),
           { role: "user", content: "And eggs." },
         ],
-        1,
+        "one",
         [note],
       );
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
@@ -847,16 +849,16 @@ it.live(
       const first = [system, { role: "user", content: "Note milk." }] as const;
 
       const [eggs, done] = yield* Effect.gen(function* () {
-        const called = yield* ask(first, 1, [note]);
+        const called = yield* ask(first, "one", [note]);
         const eggs = [
           ...first,
           asSent(called),
           answered(called, "Noted."),
           { role: "user", content: "And eggs." },
         ] as const;
-        return [eggs, yield* ask(eggs, 1, [note])] as const;
+        return [eggs, yield* ask(eggs, "one", [note])] as const;
       }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
-      yield* ask([...eggs, asSent(done), { role: "user", content: "Thanks." }], 1, [note]).pipe(
+      yield* ask([...eggs, asSent(done), { role: "user", content: "Thanks." }], "one", [note]).pipe(
         Effect.provide(ClaudeCodeAt(url, home)),
       );
 
@@ -892,23 +894,23 @@ it.live("takes a summary aside, on a copy, leaving the conversation as it was", 
     const first = [system, { role: "user", content: "Hello." }] as const;
 
     const [one, two, early, latest, three] = yield* Effect.gen(function* () {
-      const one = yield* ask(first, 1, [note]);
+      const one = yield* ask(first, "one", [note]);
       const upToOne = [...first, asSent(one)] as const;
-      const two = yield* ask([...upToOne, { role: "user", content: "And?" }], 1, [note]);
+      const two = yield* ask([...upToOne, { role: "user", content: "And?" }], "one", [note]);
       const upToTwo = [...upToOne, { role: "user", content: "And?" }, asSent(two)] as const;
       const early = yield* ask(
         [...upToOne, { role: "user", content: firstAsk }],
-        1,
+        "one",
         [note],
         "none",
       );
       const latest = yield* ask(
         [...upToTwo, { role: "user", content: firstAsk }],
-        1,
+        "one",
         [note],
         "none",
       );
-      const three = yield* ask([...upToTwo, { role: "user", content: "More?" }], 1, [note]);
+      const three = yield* ask([...upToTwo, { role: "user", content: "More?" }], "one", [note]);
       return [one, two, early, latest, three] as const;
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));
 
@@ -933,7 +935,7 @@ it.live("learns the plan model's context window from Claude Code", () =>
     const plan = claudePlan({ model: "claude-opus-5-5" });
     const window = Effect.map(Model, ({ contextWindow }) => contextWindow).pipe(
       Effect.provide(plan),
-      Effect.provideService(CurrentThread, 1),
+      Effect.provideService(CurrentThread, "thread"),
     );
 
     const [before, after] = yield* Effect.gen(function* () {

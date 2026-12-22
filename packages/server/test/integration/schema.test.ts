@@ -43,6 +43,7 @@ const problems = Effect.gen(function* () {
       with tables as (
         select name, strict from pragma_table_list
         where schema = 'main' and type = 'table' and name not like 'sqlite_%'
+          and name <> 'migrations'
       )
       select name || ' is not strict' as problem from tables where not strict
       union all
@@ -60,6 +61,14 @@ const problems = Effect.gen(function* () {
         select 1 from pragma_table_info(tables.name) as column
         where column.pk = 1 and column.name = fk."from"
       )
+      union all
+      select tables.name || '.' || column.name || ' is an id, so it can''t be a number'
+      from tables, pragma_table_info(tables.name) as column
+      where column.type <> 'TEXT' and (column.name = 'id' or column.name like '%\\_id' escape '\\')
+      union all
+      select tables.name || '.' || column.name || ' keeps the order, so it''s called seq'
+      from tables, pragma_table_info(tables.name) as column
+      where column.type = 'INTEGER' and column.pk = 1 and column.name not in ('id', 'seq')
     `,
   );
   const clocks = (yield* schema).filter(({ sql }) =>
@@ -125,6 +134,8 @@ it.live("recognises each broken schema rule", () =>
       "loose is not strict",
       "child deletes rows along with parent",
       "child.parent_id has no index",
+      "parent.id is an id, so it can't be a number",
+      "counted.place keeps the order, so it's called seq",
       expect.stringContaining("uses SQL's clock: CREATE TABLE timed"),
     ]);
   }).pipe(
@@ -135,9 +146,10 @@ it.live("recognises each broken schema rule", () =>
           statements: [
             "create table loose (x integer)",
             "create table parent (id integer primary key) strict",
-            "create table child (parent_id integer references parent (id) on delete cascade) strict",
+            "create table child (parent_id text references parent (id) on delete cascade) strict",
             "create table timed (at text not null default current_timestamp) strict",
-            "create table fine (parent_id integer primary key references parent (id)) strict",
+            "create table fine (parent_id text primary key references parent (id)) strict",
+            "create table counted (place integer primary key) strict",
           ],
         },
       ]),

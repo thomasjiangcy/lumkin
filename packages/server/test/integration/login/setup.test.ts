@@ -11,6 +11,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Control } from "#control/control.ts";
+import { ownerMember } from "#control/member-folder.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
@@ -78,7 +79,7 @@ it.live("shows the setup page until there's an owner, then goes to the thread", 
 
     yield* control`insert into passkeys ${control.insert({
       credential_id: "a",
-      member_id: 1,
+      member_id: yield* ownerMember,
       public_key: new Uint8Array([1]),
       counter: 0,
       transports: "[]",

@@ -2,6 +2,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import { Lapses } from "./ask.ts";
 import {
@@ -12,7 +13,7 @@ import {
   MachineAskNoDeps,
 } from "./machine-ask.ts";
 
-const card = { thread: 3, toolCallId: "call-machine" };
+const card = { thread: uuid(3), toolCallId: "call-machine" };
 const props = { id: "ask-call-machine", ...card, origin: "https://lumkin.example.com" };
 const first = { code: "K7QF-2MXP-9TRD", expiresAt: 1_800_000_000_000 };
 const next = { code: "V3HN-8KWT-Y6BC", expiresAt: 1_800_000_600_000 };

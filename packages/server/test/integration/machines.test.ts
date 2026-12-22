@@ -20,6 +20,7 @@ import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -28,7 +29,7 @@ import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/
 import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
-import { remove } from "#machines/machines.ts";
+import { allMachines, remove } from "#machines/machines.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
 import { script } from "#machines/install.ts";
@@ -41,7 +42,7 @@ import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
 
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
@@ -58,7 +59,7 @@ const TestServer = Server.pipe(
   Layer.provideMerge(TestClock.layer()),
 );
 
-const showCard = (toolCallId: string) => openAsk(1, toolCallId, { kind: "machine" });
+const showCard = (toolCallId: string) => openAsk(main, toolCallId, { kind: "machine" });
 
 const newJoinCode = Effect.gen(function* () {
   const toolCallId = randomBytes(4).toString("hex");
@@ -66,7 +67,7 @@ const newJoinCode = Effect.gen(function* () {
 
   yield* showCard(toolCallId);
 
-  return { toolCallId, ...(yield* codeFor({ threadId: 1, toolCallId })) };
+  return { toolCallId, ...(yield* codeFor({ threadId: main, toolCallId })) };
 });
 
 const open = Effect.gen(function* () {
@@ -101,9 +102,9 @@ const join = (key: string, code: string, about: typeof Hello.Type.facts = facts)
 const machines = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  return yield* sql<{ readonly lastSeenAt: number }>`
-    select name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
-    from machines order by id
+  return yield* sql<{ readonly id: string; readonly lastSeenAt: number }>`
+    select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
+    from machines order by rowid
   `;
 });
 
@@ -141,8 +142,8 @@ it.live("answers the card whose code was used, and tells its thread who joined",
 
     yield* join(newKey(), code);
 
-    expect(yield* openAsks(1)).toEqual([]);
-    expect(yield* takeAnswered(1)).toEqual([
+    expect(yield* openAsks(main)).toEqual([]);
+    expect(yield* takeAnswered(main)).toEqual([
       {
         toolCallId,
         answer: "connected",
@@ -157,7 +158,7 @@ it.live("stops a code from working once its card is dismissed", () =>
   Effect.gen(function* () {
     const { code, toolCallId } = yield* newJoinCode;
 
-    yield* declineAsk(1, toolCallId);
+    yield* declineAsk(main, toolCallId);
 
     expect((yield* join(newKey(), code)).admission).toEqual({ type: "refused", reason: "code" });
     expect(yield* machines).toEqual([]);
@@ -166,10 +167,9 @@ it.live("stops a code from working once its card is dismissed", () =>
 
 const askForCode = (toolCallId: string, headers: Record<string, string>) =>
   Effect.gen(function* () {
-    const response = yield* HttpClientRequest.post(`/threads/1/asks/${toolCallId}/join-code`).pipe(
-      HttpClientRequest.setHeaders(headers),
-      HttpClient.execute,
-    );
+    const response = yield* HttpClientRequest.post(
+      `/threads/main/asks/${toolCallId}/join-code`,
+    ).pipe(HttpClientRequest.setHeaders(headers), HttpClient.execute);
 
     return { status: response.status, body: response.status === 200 ? yield* response.json : null };
   });
@@ -177,7 +177,10 @@ const askForCode = (toolCallId: string, headers: Record<string, string>) =>
 it.live("gives a card one code at a time, only to the owner, and only while it's open", () =>
   Effect.gen(function* () {
     const origin = "http://localhost";
-    const owner = { origin, cookie: `__Host-lumkin_session=${yield* newSession(1)}` };
+    const owner = {
+      origin,
+      cookie: `__Host-lumkin_session=${yield* newSession(yield* ownerMember)}`,
+    };
 
     yield* showCard("card");
 
@@ -196,7 +199,7 @@ it.live("gives a card one code at a time, only to the owner, and only while it's
     expect(next).toMatchObject({ status: 200, body: { expiresAt: 1_200_000 } });
     expect(next).not.toEqual(first);
 
-    yield* acceptAsk(1, "card", "");
+    yield* acceptAsk(main, "card", "");
     expect((yield* askForCode("card", owner)).status).toBe(404);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
@@ -263,7 +266,7 @@ const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
     content.map((part) => (part.type === "text" ? part.text : "")).join(),
   );
 
-const context = { threadId: 1, callId: "call" };
+const context = { threadId: main, callId: "call" };
 const list = shown(listMachines.run({}, context));
 
 it.live("lists each machine, whether it's online, and which are out of date", () =>
@@ -282,9 +285,11 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
     const { code } = yield* newJoinCode;
     yield* join(newKey(), code, { ...facts, os: "macos", osVersion: "27.2.1", arch: "arm64" });
 
+    const [first, second] = yield* machines;
+
     expect((yield* list).split("\n")).toEqual([
-      `1: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
-      `2: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
+      `${first?.id}: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
+      `${second?.id}: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
@@ -294,17 +299,21 @@ it.live("renames a machine, unless the name is taken or there's no such machine"
     yield* join(newKey(), (yield* newJoinCode).code);
     yield* join(newKey(), (yield* newJoinCode).code);
 
-    expect(yield* shown(renameMachine.run({ id: 2, name: "attic" }, context))).toBe(
+    const [first = nothing, second = nothing] = (yield* machines).map(({ id }) => id);
+
+    expect(yield* shown(renameMachine.run({ id: second, name: "attic" }, context))).toBe(
       "optiplex 2 is now called attic.",
     );
-    expect(yield* Effect.flip(renameMachine.run({ id: 1, name: "attic" }, context))).toMatchObject({
-      message: "Machine 2 is already called attic.",
+    expect(
+      yield* Effect.flip(renameMachine.run({ id: first, name: "attic" }, context)),
+    ).toMatchObject({
+      message: `Machine ${second} is already called attic.`,
     });
-    expect(yield* Effect.flip(renameMachine.run({ id: 7, name: "cellar" }, context))).toMatchObject(
-      {
-        message: "There's no machine 7. The owner's machines: 2 (attic), 1 (optiplex).",
-      },
-    );
+    expect(
+      yield* Effect.flip(renameMachine.run({ id: "7", name: "cellar" }, context)),
+    ).toMatchObject({
+      message: `There's no machine 7. The owner's machines: ${second} (attic), ${first} (optiplex).`,
+    });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -312,17 +321,18 @@ it.live("removes a machine once the owner confirms, tells it, and never lets its
   Effect.gen(function* () {
     const key = newKey();
     const { receive } = yield* join(key, (yield* newJoinCode).code);
-    const asked = yield* Effect.flip(removeMachine.run({ id: 1 }, context));
+    const [{ id } = { id: nothing }] = yield* machines;
+    const asked = yield* Effect.flip(removeMachine.run({ id }, context));
 
     expect(asked).toMatchObject({
-      asking: { kind: "disconnect", from: { kind: "machine", id: 1, name: "optiplex" } },
+      asking: { kind: "disconnect", from: { kind: "machine", id, name: "optiplex" } },
     });
     expect(yield* list).toContain("optiplex, online");
 
     if (asked._tag === "AskOwner") {
-      yield* openAsk(1, "remove", asked.asking);
+      yield* openAsk(main, "remove", asked.asking);
     }
-    expect(yield* disconnect(1, "remove")).toBe(true);
+    expect(yield* disconnect(main, "remove")).toBe(true);
 
     expect(yield* receive).toEqual([{ type: "removed" }]);
     expect((yield* greet(key)).admission).toEqual({ type: "refused", reason: "removed" });
@@ -427,7 +437,7 @@ const isOnline = (expected: boolean) =>
   Effect.gen(function* () {
     const online = yield* Effect.flatMap(Online, ({ ids }) => ids);
 
-    if (online.has(1) !== expected) {
+    if (online.size > 0 !== expected) {
       return yield* Effect.fail(`Still ${expected ? "offline" : "online"}`);
     }
   }).pipe(Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }));
@@ -508,7 +518,8 @@ it.live(
 
       expect(yield* run(["node", "install"], { HOME: home })).toMatchObject({ code: 0 });
       yield* Effect.provideContext(isOnline(true), server);
-      yield* Effect.provideContext(remove(1), server);
+      const [machine] = yield* Effect.provideContext(allMachines(), server);
+      yield* Effect.provideContext(remove(machine?.id ?? ""), server);
       yield* Effect.provideContext(isOnline(false), server);
       yield* services.pipe(
         Effect.filterOrFail((files) => files.length === 0),

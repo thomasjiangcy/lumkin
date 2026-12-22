@@ -92,7 +92,7 @@ const untagged = (text: string) => text.replaceAll("<", "&lt;");
 const inAttribute = (text: string) =>
   untagged(text).replaceAll('"', "&quot;").replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim();
 
-const sentBy = ({ automationId, name }: { automationId: number; name?: string }) =>
+const sentBy = ({ automationId, name }: { automationId: string; name?: string }) =>
   name === undefined
     ? `<sent reminder="${automationId}">`
     : `<sent automation="${automationId}" name="${inAttribute(name)}">`;
@@ -111,17 +111,17 @@ const fromGuest = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
   parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
 
 const tagged = (
-  id: number,
+  seq: number,
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
-  guest?: { readonly id: number; readonly name: string },
-  automationId?: number,
+  guest?: { readonly id: string; readonly name: string },
+  automationId?: string,
 ): Array<Prompt.UserMessagePartEncoded> => {
   const open =
     guest !== undefined
-      ? `<message id="${id}" from="${inAttribute(guest.name)}" person="${guest.id}">`
+      ? `<message id="${seq}" from="${inAttribute(guest.name)}" person="${guest.id}">`
       : automationId !== undefined
-        ? `<message id="${id}" automation="${automationId}">`
-        : `<message id="${id}">`;
+        ? `<message id="${seq}" automation="${automationId}">`
+        : `<message id="${seq}">`;
   const close = "</message>";
   const wrapped = guest === undefined ? [...parts] : fromGuest(parts);
   const first = wrapped[0];
@@ -143,17 +143,19 @@ const tagged = (
   return wrapped;
 };
 
-export type Fork = { readonly threadId: number; readonly parentEventId: number };
+export type Fork = { readonly threadId: string; readonly parentEventId: string };
 
 const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
   const parent = events.find(({ id }) => id === parentEventId);
-  const asked = events.findLast(({ id, type }) => type === "input" && id <= parentEventId);
+  const asked = events.findLast(
+    ({ seq, type }) => type === "input" && parent !== undefined && seq <= parent.seq,
+  );
   const from =
     parent?.type === "input"
-      ? `message ${parent.id}`
+      ? `message ${parent.seq}`
       : parent?.type === "sent"
         ? `what you sent from ${parent.data.name === undefined ? "reminder" : "automation"} ${parent.data.automationId}`
-        : `your reply to message ${asked?.id}`;
+        : `your reply to message ${asked?.seq}`;
 
   return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
 };
@@ -195,7 +197,7 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
     summary: latest?.data.summary,
     kept: events.filter(
       (event) =>
-        event.type !== "compacted" && (latest === undefined || event.id > latest.data.upTo),
+        event.type !== "compacted" && (latest === undefined || event.seq > latest.data.upTo),
     ),
   };
 };
@@ -292,9 +294,9 @@ export const buildPrompt = (
         answerCalls(notRun.wroteAgain);
         addUser(
           tagged(
-            event.id,
+            event.seq,
             event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
-              part.type === "text" ? [part] : fileParts(part, files, workspace, event.id),
+              part.type === "text" ? [part] : fileParts(part, files, workspace, event.seq),
             ),
             event.data.authorName === undefined
               ? undefined

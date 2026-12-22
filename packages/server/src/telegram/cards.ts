@@ -8,7 +8,7 @@ import { failureWords, type Why } from "./failures.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
-  readonly id: number;
+  readonly id: string;
   readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
 }
@@ -183,14 +183,11 @@ const answers = {
 const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);
 
 export const pressed = (data: string | undefined) => {
-  const [, answer, id] = /^(\w+):(\d+)$/.exec(data ?? "") ?? [];
+  const [, answer, askId] = /^(\w+):(.+)$/.exec(data ?? "") ?? [];
 
-  return answer === undefined || !isAnswer(answer)
+  return answer === undefined || askId === undefined || !isAnswer(answer)
     ? null
-    : {
-        answer: answers[answer],
-        askId: Number(id),
-      };
+    : { answer: answers[answer], askId };
 };
 
 export const failureNotice = (

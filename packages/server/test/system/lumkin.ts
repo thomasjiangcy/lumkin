@@ -1,11 +1,16 @@
 import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { randomInt } from "node:crypto";
+import { readdirSync } from "node:fs";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { Effect, Schedule } from "effect";
+import { Effect, Layer, Schedule } from "effect";
+import type { SqlClient } from "effect/sql";
+
+import { MemberFolder } from "#control/member-folder.ts";
+import { Database } from "#database/database.ts";
 
 const executable = process.env["LUMKIN_EXECUTABLE"];
 
@@ -141,3 +146,20 @@ export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
     }),
   };
 });
+
+export const ownersFolder = (directory: string) => {
+  const people = join(directory, "people");
+
+  return join(people, readdirSync(people)[0] ?? "");
+};
+
+export const inDatabase = <A, E>(
+  directory: string,
+  effect: Effect.Effect<A, E, SqlClient.SqlClient>,
+) =>
+  Effect.suspend(() =>
+    Effect.provide(
+      effect,
+      Database.pipe(Layer.provide(Layer.succeed(MemberFolder, ownersFolder(directory)))),
+    ),
+  );

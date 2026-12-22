@@ -3,21 +3,20 @@ import { Command, Route, Router, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
+import { Id } from "@lumkin/api/ids.ts";
+
 import { Icon } from "#components/icons.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 
 export const PageRoute = Route.union({
   Main: Route.make("/", {
-    search: { thread: Schema.optional(Schema.Int), on: Schema.optional(Schema.Int) },
+    search: { thread: Schema.optional(Id), on: Schema.optional(Id) },
   }),
   NotFound: Route.make("/*"),
 });
 type PageRoute = typeof PageRoute.Type;
 
-const Panel = Schema.Union([
-  Schema.Struct({ thread: Schema.Int }),
-  Schema.Struct({ on: Schema.Int }),
-]);
+const Panel = Schema.Union([Schema.Struct({ thread: Id }), Schema.Struct({ on: Id })]);
 type Panel = typeof Panel.Type;
 
 const panelIn = (route: PageRoute): Panel | null =>
@@ -40,7 +39,7 @@ const same = (a: Panel | null, b: Panel | null) =>
 export const ThreadPageMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: PageRoute },
   Opened: { panel: Panel },
-  StartedThread: { id: Schema.Int },
+  StartedThread: { id: Id },
   ClosedThread: {},
 });
 
@@ -57,7 +56,7 @@ export const ThreadPage = Html.component({
     route: PageRoute,
     pushed: Schema.Boolean,
     last: Schema.NullOr(Panel),
-    started: Schema.NullOr(Schema.Struct({ id: Schema.Int, on: Schema.Int })),
+    started: Schema.NullOr(Schema.Struct({ id: Id, on: Id })),
     showings: Schema.Int,
   }),
   message: ThreadPageMessage,

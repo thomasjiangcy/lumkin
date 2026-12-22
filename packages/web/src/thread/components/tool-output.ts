@@ -3,11 +3,13 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
+import { Id } from "@lumkin/api/ids.ts";
+
 import { textOf } from "#domain/thread.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
-const output = { thread: ThreadId, eventId: Schema.Int };
+const output = { thread: ThreadId, eventId: Id };
 
 export const ToolOutputMessage = UiSchema.TaggedEnum({ RequestedAgain: {} });
 

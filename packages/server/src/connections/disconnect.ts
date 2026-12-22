@@ -67,7 +67,7 @@ export const disconnectedResult = (from: typeof Disconnecting.Type) => {
 };
 
 export const disconnect = Effect.fn("disconnect.accept")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   const from = yield* disconnectAsked(threadId, toolCallId);

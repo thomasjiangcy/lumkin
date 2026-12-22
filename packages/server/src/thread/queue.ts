@@ -1,26 +1,29 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, threadChanged } from "./events.ts";
 
 const QueueData = Schema.Struct({
-  authorId: Schema.Int,
+  authorId: Id,
   authorName: Schema.optionalKey(Schema.String),
-  automationId: Schema.optionalKey(Schema.Int),
+  automationId: Schema.optionalKey(Id),
   content: Content,
 });
 
 const Input = Schema.Struct({
-  id: Schema.Int,
-  threadId: Schema.Int,
+  id: Id,
+  threadId: Id,
   data: Schema.fromJsonString(QueueData),
   createdAt: Schema.Int,
 });
 
 const NewInput = Schema.Struct({
-  threadId: Schema.Int,
+  threadId: Id,
   data: Schema.fromJsonString(QueueData),
 });
 
@@ -32,6 +35,7 @@ export const addInput = Effect.fn("queue.add")(function* (input: typeof NewInput
     Result: Input,
     execute: ({ threadId, data }) => sql`
       insert into queue ${sql.insert({
+        id: randomUUID(),
         thread_id: threadId,
         data,
         created_at: createdAt,
@@ -43,14 +47,14 @@ export const addInput = Effect.fn("queue.add")(function* (input: typeof NewInput
   return yield* insert(input);
 });
 
-export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: number) {
+export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Input,
     execute: (id) => sql`
       select id, thread_id as threadId, data, created_at as createdAt
-      from queue where thread_id = ${id} order by id
+      from queue where thread_id = ${id} order by seq
     `,
   });
 
@@ -99,7 +103,7 @@ const measureOldestWait = Effect.fnUntraced(function* () {
   const find = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Schema.Struct({ createdAt: Schema.Int }),
-    execute: () => sql`select created_at as createdAt from queue order by id limit 1`,
+    execute: () => sql`select created_at as createdAt from queue order by seq limit 1`,
   });
   const oldest = yield* find(undefined);
   const now = yield* Clock.currentTimeMillis;

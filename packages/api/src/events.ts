@@ -1,5 +1,6 @@
 import { Schema, Struct, Tuple } from "effect";
 
+import { Id } from "./ids.ts";
 import { Content, Text } from "./content.ts";
 import { Connected, ModelProvider } from "./providers.ts";
 
@@ -16,10 +17,10 @@ const Usage = Schema.Struct({
 const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Json)));
 
 export const Input = Schema.Struct({
-  queueId: Schema.Int,
-  authorId: Schema.Int,
+  queueId: Id,
+  authorId: Id,
   authorName: Schema.optionalKey(Schema.String),
-  automationId: Schema.optionalKey(Schema.Int),
+  automationId: Schema.optionalKey(Id),
   receivedAt: Schema.Int,
   content: Content,
 });
@@ -85,17 +86,17 @@ export const UpcomingEvent = Schema.Struct({
 });
 
 export const Sent = Schema.Struct({
-  automationId: Schema.Int,
+  automationId: Id,
   name: Schema.optionalKey(Schema.String),
-  runThreadId: Schema.optionalKey(Schema.Int),
+  runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
   content: Schema.Array(Text),
 });
 
 export const RunFailed = Schema.Struct({
-  automationId: Schema.Int,
+  automationId: Id,
   name: Schema.String,
-  runThreadId: Schema.Int,
+  runThreadId: Id,
   error: Schema.optionalKey(ModelFailure),
 });
 
@@ -115,7 +116,7 @@ const plainKind = <const Type extends string, Data extends Schema.Top>(type: Typ
   Schema.Struct({ type: Schema.Literal(type), data });
 
 export const logged = Tuple.map(
-  Schema.fieldsAssign({ id: Schema.Int, threadId: Schema.Int, createdAt: Schema.Int }),
+  Schema.fieldsAssign({ id: Id, seq: Schema.Int, threadId: Id, createdAt: Schema.Int }),
 );
 
 export const ThreadEvent = Schema.Union([

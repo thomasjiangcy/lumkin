@@ -109,7 +109,7 @@ const Said = (h: H, text: string) => {
   return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document, { views });
 };
 
-const ReplyButton = (h: H, eventId: number) =>
+const ReplyButton = (h: H, eventId: string) =>
   h.button
     .class("reply")
     .attrs({ type: "button", title: "Reply in thread", "aria-label": "Reply in thread" })
@@ -310,7 +310,7 @@ export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, 
 
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
-  readonly start: number | null;
+  readonly start: string | null;
 } | null;
 
 export const Bubble = (

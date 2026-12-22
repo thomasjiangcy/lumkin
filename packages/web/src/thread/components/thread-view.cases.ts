@@ -8,16 +8,17 @@ import type { Content } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
+import { uuid } from "#workbench/uuid.ts";
 import { ThreadView } from "./thread-view.ts";
 
 type ThreadEvent = typeof ThreadEventSchema.Type;
 type Unnumbered = ThreadEvent extends infer E
   ? E extends Extract<ThreadEvent, { type: "tool-finished" }>
-    ? Omit<E, "id" | "threadId" | "data"> & {
+    ? Omit<E, "id" | "seq" | "threadId" | "data"> & {
         readonly data: E["data"] & { readonly content: Content };
       }
     : E extends ThreadEvent
-      ? Omit<E, "id" | "threadId">
+      ? Omit<E, "id" | "seq" | "threadId">
       : never
   : never;
 type Part = Extract<ThreadEvent, { type: "model-responded" }>["data"]["content"][number];
@@ -41,11 +42,16 @@ const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const text = (text: string) => [{ type: "text" as const, text }];
 
 const log = (events: ReadonlyArray<Unnumbered>): Array<ThreadEvent> =>
-  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1 }));
+  events.map((event, index) => ({
+    ...event,
+    id: uuid(index + 1),
+    seq: index + 1,
+    threadId: uuid(1),
+  }));
 
 const outputs = (events: ReadonlyArray<Unnumbered>) =>
   ReadOutput.toLayer(({ eventId }) => {
-    const event = events[eventId - 1];
+    const event = events.find((_, index) => uuid(index + 1) === eventId);
 
     return event?.type === "tool-finished"
       ? Effect.succeed({ content: event.data.content })
@@ -54,7 +60,7 @@ const outputs = (events: ReadonlyArray<Unnumbered>) =>
 
 const input = (queueId: number, said: string, at: number): Unnumbered => ({
   type: "input",
-  data: { queueId, authorId: 1, receivedAt: at, content: text(said) },
+  data: { queueId: uuid(queueId), authorId: uuid(1), receivedAt: at, content: text(said) },
   createdAt: at,
 });
 
@@ -648,8 +654,8 @@ const withFiles = (
 ): Unnumbered => ({
   type: "input",
   data: {
-    queueId,
-    authorId: 1,
+    queueId: uuid(queueId),
+    authorId: uuid(1),
     receivedAt: at,
     content: [...(said === "" ? [] : text(said)), ...files],
   },
@@ -686,8 +692,8 @@ const notDownloaded = [
   {
     type: "input",
     data: {
-      queueId: 20,
-      authorId: 1,
+      queueId: uuid(20),
+      authorId: uuid(1),
       receivedAt: today + (8 * 60 + 9) * minute,
       content: [
         ...text("Our trip, from the drone"),
@@ -748,7 +754,7 @@ const beforeEvent = (
   {
     type: "sent",
     data: {
-      automationId: 4,
+      automationId: uuid(4),
       event: {
         title: event.title,
         place: event.place ?? "",
@@ -764,14 +770,14 @@ const beforeEvent = (
 ];
 
 const fromReminder = (said: string, at: number): Array<Unnumbered> => [
-  { type: "sent", data: { automationId: 3, content: text(said) }, createdAt: at },
+  { type: "sent", data: { automationId: uuid(3), content: text(said) }, createdAt: at },
   finished("done", at),
 ];
 
 const fromAutomation = (name: string, said: string, at: number): Array<Unnumbered> => [
   {
     type: "sent",
-    data: { automationId: 1, name, runThreadId: 9, content: text(said) },
+    data: { automationId: uuid(1), name, runThreadId: uuid(9), content: text(said) },
     createdAt: at,
   },
   finished("done", at),
@@ -795,9 +801,9 @@ const runFailed = (
   {
     type: "run-failed",
     data: {
-      automationId: 2,
+      automationId: uuid(2),
       name,
-      runThreadId: 10,
+      runThreadId: uuid(10),
       ...(error === undefined ? {} : { error: { ...error, provider } }),
     },
     createdAt: today + 9 * hours,
@@ -1206,7 +1212,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
           key: "sent-1",
           text: lastSaid,
           files: [],
-          queueId: 3,
+          queueId: uuid(3),
           time: today + (8 * 60 + 4) * minute,
         },
       ],

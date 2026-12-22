@@ -11,9 +11,9 @@ import { Google } from "#connections/google.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { codemode, servicesIndex } from "#tools/codemode.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { NewDatabase } from "./new-database.ts";
+import { main, NewDatabase } from "./new-database.ts";
 
-const context = { threadId: 1, callId: "call_0" };
+const context = { threadId: main, callId: "call_0" };
 
 const listed = [
   {

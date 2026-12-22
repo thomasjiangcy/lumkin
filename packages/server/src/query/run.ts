@@ -18,7 +18,7 @@ const encode = Schema.encodeEffect(Schema.fromJsonString(Question));
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Answer));
 
 export const runQuery = Effect.fn("query.run")(function* (
-  threadId: number,
+  threadId: string,
   sql: string,
   within: Duration.Duration = Duration.seconds(10),
 ) {

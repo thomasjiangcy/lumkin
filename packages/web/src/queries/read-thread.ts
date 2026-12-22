@@ -4,11 +4,12 @@ import { HttpApiClient } from "effect/http-api";
 
 import { Ask, Connection, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
 import { ThreadEvent } from "@lumkin/api/events.ts";
+import { Id } from "@lumkin/api/ids.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { keepConnected } from "./keep-connected.ts";
 
-export const ThreadId = Schema.Union([Schema.Literal("main"), Schema.Int]);
+export const ThreadId = Schema.Union([Schema.Literal("main"), Id]);
 
 const Thread = Schema.Struct({
   parent: Schema.NullOr(ThreadEvent),
@@ -56,7 +57,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             return last === undefined
               ? readAll
               : Effect.flatMap(
-                  lumkin.threads.read({ params: { id }, query: { after: last.id } }),
+                  lumkin.threads.read({ params: { id }, query: { after: last.seq } }),
                   (latest) =>
                     latest.showSteps && !thread.showSteps
                       ? readAll

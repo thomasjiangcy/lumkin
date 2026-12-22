@@ -2,6 +2,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import {
   CancelClaudeDownload,
@@ -22,7 +23,7 @@ import { ClaudeSignIn } from "./claude-plan.ts";
 
 const providers = { start: "providers" as const, welcome: null };
 const claude = { start: "claude" as const, welcome: null };
-const asked = { ...providers, asking: { thread: 3, toolCallId: "call-model" } };
+const asked = { ...providers, asking: { thread: uuid(3), toolCallId: "call-model" } };
 const notNow = HtmlLocator.role("button", { name: "Not now" });
 
 const pickOpenAi = HtmlLocator.role("button", { name: "OpenAI ChatGPT plan or API key" });
@@ -485,14 +486,14 @@ it.live("goes on without a model when asked for one and the owner says not now",
 
     scene
       .click(notNow)
-      .expectExact(DeclineModelAsk.make({ thread: 3, toolCallId: "call-model" }))
+      .expectExact(DeclineModelAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
       .resolve(DeclineModelAsk, ModelCardMessage.FailedDeclineAsk())
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineModelAsk.make({ thread: 3, toolCallId: "call-model" }))
+      .expectExact(DeclineModelAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
       .expect(alert)
       .toBeAbsent()
       .resolve(DeclineModelAsk, ModelCardMessage.SucceededDeclineAsk());

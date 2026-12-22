@@ -29,7 +29,7 @@ import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
-import { inNewDataDirectory, NewWorkspace } from "./new-database.ts";
+import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts";
 
 const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
@@ -39,7 +39,7 @@ const NewData = Layer.mergeAll(
 );
 
 const say = (text: string) =>
-  addInput({ threadId: 1, data: { authorId: 1, content: [{ type: "text", text }] } });
+  addInput({ threadId: main, data: { authorId: owner, content: [{ type: "text", text }] } });
 
 const iterate = Effect.gen(function* () {
   const claim = Option.getOrThrow(yield* claimThread());
@@ -48,7 +48,7 @@ const iterate = Effect.gen(function* () {
   yield* releaseClaim(claim);
 });
 
-const replies = Effect.map(readEvents(1), (events) =>
+const replies = Effect.map(readEvents(main), (events) =>
   events.flatMap((event): ReadonlyArray<unknown> => {
     switch (event.type) {
       case "model-responded": {
@@ -145,9 +145,9 @@ it.live("sends the model the files a message has", () =>
     const notes = yield* upload(Stream.make(new TextEncoder().encode("Book seats.")), "text/plain");
 
     yield* addInput({
-      threadId: 1,
+      threadId: main,
       data: {
-        authorId: 1,
+        authorId: owner,
         content: [
           { type: "text", text: "What's this?" },
           { type: "file", ...picture, name: "cat.png" },
@@ -416,7 +416,7 @@ it.live("keeps a result too long to send whole, for the model to read in pieces"
       Effect.provideService(ToolRegistry, [count, readOutput]),
     );
 
-    const events = yield* readEvents(1);
+    const events = yield* readEvents(main);
     const callId = events.flatMap((event) =>
       event.type === "model-responded"
         ? event.data.content.flatMap((part) => (part.type === "toolCall" ? [part.id] : []))
@@ -433,7 +433,7 @@ it.live("keeps a result too long to send whole, for the model to read in pieces"
 
     const read = yield* readOutput.run(
       { call_id: callId ?? "", offset: 1500, limit: 2 },
-      { threadId: 1, callId: "call_read" },
+      { threadId: main, callId: "call_read" },
     );
     expect(read).toEqual([
       {

@@ -1,21 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { MemberFolder } from "#control/member-folder.ts";
-import { Database } from "#database/database.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { run, runUntil, serve } from "./lumkin.ts";
-
-const inDatabase = <A, E>(directory: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-  Effect.provide(
-    effect,
-    Database.pipe(Layer.provide(Layer.succeed(MemberFolder, `${directory}/people/1`))),
-  );
+import { inDatabase, run, runUntil, serve } from "./lumkin.ts";
 
 it.live(
   "says what's wrong when it hasn't joined, or the code isn't right",
@@ -58,6 +51,7 @@ it.live(
           SqlClient.SqlClient,
           (sql) =>
             sql`insert into machines ${sql.insert({
+              id: randomUUID(),
               name: "optiplex",
               public_key: Buffer.from(answer(privateKey, lumkin.url, "").publicKey, "base64url"),
               os: "linux",

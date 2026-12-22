@@ -27,7 +27,8 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewWorkspace } from "./new-database.ts";
+import { inNewDataDirectory, NewWorkspace, nothing } from "./new-database.ts";
+import { rowId, withRowNumbers } from "./row-numbers.ts";
 
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
@@ -44,7 +45,7 @@ const goTo = (local: string) => TestClock.setTime(at(local));
 const said = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
-const says = (threadId: number, authorId: number) =>
+const says = (threadId: string, authorId: string) =>
   Effect.gen(function* () {
     yield* addInput({ threadId, data: { authorId, content: [{ type: "text", text: "Hi." }] } });
     const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
@@ -62,19 +63,41 @@ const start = Effect.gen(function* () {
   return main;
 });
 
-const remind = (threadId: number, given: Parameters<typeof createEventReminder.run>[0]) =>
-  Effect.map(createEventReminder.run(given, { threadId, callId: "call" }), said);
-const change = (threadId: number, given: Parameters<typeof updateEventReminder.run>[0]) =>
-  Effect.map(updateEventReminder.run(given, { threadId, callId: "call" }), said);
-const list = (threadId: number) =>
-  Effect.map(listScheduled.run({}, { threadId, callId: "call" }), said);
+const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
+  Effect.flatMap(ran, (content) => withRowNumbers(said(content)));
+
+const remind = (
+  threadId: string,
+  {
+    event,
+    ...given
+  }: Omit<Parameters<typeof createEventReminder.run>[0], "event"> & { readonly event?: number },
+) =>
+  Effect.gen(function* () {
+    const about = event === undefined ? {} : { event: yield* rowId("calendar_events", event) };
+
+    return yield* shown(
+      createEventReminder.run({ ...given, ...about }, { threadId, callId: "call" }),
+    );
+  });
+const change = (
+  threadId: string,
+  {
+    id,
+    ...given
+  }: Omit<Parameters<typeof updateEventReminder.run>[0], "id"> & { readonly id: number },
+) =>
+  Effect.flatMap(rowId("automations", id), (id) =>
+    shown(updateEventReminder.run({ id, ...given }, { threadId, callId: "call" })),
+  );
+const list = (threadId: string) => shown(listScheduled.run({}, { threadId, callId: "call" }));
 
 const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
-  Effect.map(Effect.flip(effect), (error) =>
-    error instanceof Error ? error.message : String(error),
+  Effect.flatMap(Effect.flip(effect), (error) =>
+    withRowNumbers(error instanceof Error ? error.message : String(error)),
   );
 
-const sentBy = (local: string, threadId: number) =>
+const sentBy = (local: string, threadId: string) =>
   Effect.gen(function* () {
     yield* goTo(local);
     yield* runDue();
@@ -122,7 +145,7 @@ it.live("reminds before an event with its own details, once, and again if it mov
     expect(yield* sentBy("2026-12-25T13:59", main)).toEqual([]);
     expect(yield* sentBy("2026-12-25T14:00", main)).toEqual(["Dentist 12-25T15:00"]);
     expect((yield* readEvents(main)).find(({ type }) => type === "sent")?.data).toEqual({
-      automationId: 1,
+      automationId: yield* rowId("automations", 1),
       event: {
         title: "Dentist",
         place: "Ebisu",
@@ -133,9 +156,9 @@ it.live("reminds before an event with its own details, once, and again if it mov
       content: [{ type: "text", text: "Bring your card." }],
     });
 
-    yield* updateEvent(main, 1, { title: "Dentist, Dr Mori" });
+    yield* updateEvent(main, yield* rowId("calendar_events", 1), { title: "Dentist, Dr Mori" });
     expect(yield* sentBy("2026-12-25T14:10", main)).toHaveLength(1);
-    yield* updateEvent(main, 1, { starts: "2026-12-26T09:00" });
+    yield* updateEvent(main, yield* rowId("calendar_events", 1), { starts: "2026-12-26T09:00" });
     expect(yield* list(main)).toContain("60 minutes before Dentist, Dr Mori, at 2026-12-26T08:00");
     expect(yield* sentBy("2026-12-26T08:00", main)).toEqual([
       "Dentist 12-25T15:00",
@@ -156,9 +179,12 @@ it.live("covers each date of a series, but not skipped ones, even once it's spli
     yield* remind(main, { minutes: 30, event: 1 });
 
     expect(yield* sentBy("2026-12-23T16:30", main)).toEqual(["Piano 12-23T17:00"]);
-    yield* deleteEvent(main, 1, { on: "2026-12-30", which: "this" });
+    yield* deleteEvent(main, yield* rowId("calendar_events", 1), {
+      on: "2026-12-30",
+      which: "this",
+    });
     expect(yield* sentBy("2026-12-30T16:45", main)).toHaveLength(1);
-    yield* updateEvent(main, 1, {
+    yield* updateEvent(main, yield* rowId("calendar_events", 1), {
       on: "2027-01-13",
       which: "following",
       starts: "2027-01-13T18:00",
@@ -184,8 +210,8 @@ it.live("reminds of every event that takes up time, clashing ones too, and late 
 
     expect(yield* sentBy("2026-12-22T09:05", main)).toEqual([]);
     expect(yield* sentBy("2026-12-23T09:30", main)).toEqual([
-      "Standup 12-23T10:00",
       "Dentist 12-23T10:00",
+      "Standup 12-23T10:00",
     ]);
     yield* createEvent(main, { title: "Call", starts: "2026-12-23T09:40" });
     expect((yield* sentBy("2026-12-23T09:31", main)).at(-1)).toBe("Call 12-23T09:40");
@@ -225,14 +251,21 @@ it.live("turns down what can't be reminded of, and says which tool to use", () =
     yield* createEvent(main, { title: "Call", starts: "2026-12-22T09:30" });
 
     expect(yield* why(remind(main, { minutes: 60, event: 1 }))).toContain("Give fewer minutes");
-    expect(yield* why(remind(main, { minutes: 5, event: 9 }))).toContain("There's no event 9 here");
+    expect(yield* why(remind(main, { minutes: 5, event: 9 }))).toContain(
+      `There's no event ${nothing} here`,
+    );
     yield* remind(main, { minutes: 5, event: 1 });
     expect(yield* why(change(main, { id: 1, minutes: 60 }))).toContain("Give fewer minutes");
     expect(yield* change(main, { id: 1, minutes: 10 })).toContain(
       "is set for 10 minutes before Call",
     );
     expect(
-      yield* why(updateReminder.run({ id: 1, message: "x" }, { threadId: main, callId: "call" })),
+      yield* why(
+        updateReminder.run(
+          { id: yield* rowId("automations", 1), message: "x" },
+          { threadId: main, callId: "call" },
+        ),
+      ),
     ).toContain("so use update_event_reminder");
 
     yield* says(family, yield* personFor("telegram", "9", "Ana"));

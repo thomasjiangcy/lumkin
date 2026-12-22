@@ -7,27 +7,27 @@ import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { addInput, oldestWait, takeInputs, WatchQueue, waitingInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { main, NewDatabase, owner, side } from "./new-database.ts";
 
 const claim = Effect.map(claimThread(), Option.getOrThrow);
 
 it.live("moves waiting inputs into the thread's events in order", () =>
   Effect.gen(function* () {
     const first = yield* addInput({
-      threadId: 1,
-      data: { authorId: 1, content: [{ type: "text", text: "first" }] },
+      threadId: main,
+      data: { authorId: owner, content: [{ type: "text", text: "first" }] },
     });
     const other = yield* addInput({
-      threadId: 2,
-      data: { authorId: 1, content: [{ type: "text", text: "another thread" }] },
+      threadId: side,
+      data: { authorId: owner, content: [{ type: "text", text: "another thread" }] },
     });
     const second = yield* addInput({
-      threadId: 1,
-      data: { authorId: 1, authorName: "Mei", content: [{ type: "text", text: "second" }] },
+      threadId: main,
+      data: { authorId: owner, authorName: "Mei", content: [{ type: "text", text: "second" }] },
     });
 
-    expect(yield* waitingInputs(1)).toEqual([first, second]);
-    expect(yield* readEvents(1)).toEqual([]);
+    expect(yield* waitingInputs(main)).toEqual([first, second]);
+    expect(yield* readEvents(main)).toEqual([]);
 
     const claimed = yield* claim;
     const taken = yield* takeInputs(claimed);
@@ -38,26 +38,10 @@ it.live("moves waiting inputs into the thread's events in order", () =>
         data: { ...data, queueId: id, receivedAt: createdAt },
       })),
     );
-    expect(yield* readEvents(1)).toEqual(taken);
-    expect(yield* waitingInputs(1)).toEqual([]);
-    expect(yield* waitingInputs(2)).toEqual([other]);
+    expect(yield* readEvents(main)).toEqual(taken);
+    expect(yield* waitingInputs(main)).toEqual([]);
+    expect(yield* waitingInputs(side)).toEqual([other]);
     expect(yield* takeInputs(claimed)).toEqual([]);
-  }).pipe(Effect.provide([NewDatabase, toListeners])),
-);
-
-it.live("never uses a queue id twice", () =>
-  Effect.gen(function* () {
-    const first = yield* addInput({
-      threadId: 1,
-      data: { authorId: 1, content: [{ type: "text", text: "first" }] },
-    });
-    yield* takeInputs(yield* claim);
-    const second = yield* addInput({
-      threadId: 1,
-      data: { authorId: 1, content: [{ type: "text", text: "second" }] },
-    });
-
-    expect(second.id).toBeGreaterThan(first.id);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
@@ -66,12 +50,12 @@ it.live("leaves inputs waiting when taking them fails", () =>
     const sql = yield* SqlClient.SqlClient;
     const inputs = [
       yield* addInput({
-        threadId: 1,
-        data: { authorId: 1, content: [{ type: "text", text: "first" }] },
+        threadId: main,
+        data: { authorId: owner, content: [{ type: "text", text: "first" }] },
       }),
       yield* addInput({
-        threadId: 1,
-        data: { authorId: 1, content: [{ type: "text", text: "second" }] },
+        threadId: main,
+        data: { authorId: owner, content: [{ type: "text", text: "second" }] },
       }),
     ];
 
@@ -84,30 +68,31 @@ it.live("leaves inputs waiting when taking them fails", () =>
 
     expect(error._tag).toBe("SqlError");
 
-    expect(yield* waitingInputs(1)).toEqual(inputs);
-    expect(yield* readEvents(1)).toEqual([]);
+    expect(yield* waitingInputs(main)).toEqual(inputs);
+    expect(yield* readEvents(main)).toEqual([]);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
 it.live("moves each input once when several fibers add and take", () =>
   Effect.gen(function* () {
-    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
     const claimed = yield* claim;
     const add = Effect.forEach(Array.from({ length: 50 }), () =>
-      addInput({ threadId: 1, data: { authorId: 1, content: [] } }),
+      addInput({ threadId: main, data: { authorId: owner, content: [] } }),
     );
     const take = Effect.repeat(takeInputs(claimed), { times: 50 });
 
     yield* Effect.all([add, add, take, take], { concurrency: "unbounded" });
     yield* takeInputs(claimed);
 
-    const events = yield* readEvents(1);
+    const events = yield* readEvents(main);
     const queueIds = events.map((event) =>
       event.type === "input" ? event.data.queueId : undefined,
     );
 
-    expect(queueIds).toEqual(Array.from({ length: 101 }, (_, index) => index + 1));
-    expect(yield* waitingInputs(1)).toEqual([]);
+    expect(events).toHaveLength(101);
+    expect(new Set(queueIds).size).toBe(101);
+    expect(yield* waitingInputs(main)).toEqual([]);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
 
@@ -122,9 +107,9 @@ it.live("records on its span how long the oldest input waited", () =>
         return span;
       },
     });
-    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
     yield* TestClock.adjust(Duration.millis(300));
-    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
     yield* TestClock.adjust(Duration.millis(100));
 
     yield* Effect.withTracer(takeInputs(yield* claim), tracer);
@@ -140,9 +125,9 @@ it.live("records on its span how long the oldest input waited", () =>
 it.live("keeps measuring how long the oldest input has waited, while none is taken", () =>
   Effect.gen(function* () {
     const waited = Effect.map(Metric.value(oldestWait), ({ value }) => value);
-    yield* addInput({ threadId: 1, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
     yield* TestClock.adjust(Duration.millis(300));
-    yield* addInput({ threadId: 2, data: { authorId: 1, content: [] } });
+    yield* addInput({ threadId: side, data: { authorId: owner, content: [] } });
 
     yield* Layer.build(WatchQueue);
     yield* TestClock.adjust(Duration.zero);

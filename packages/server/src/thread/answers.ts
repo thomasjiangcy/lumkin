@@ -8,13 +8,13 @@ import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
 import { Wakeup } from "./wakeup.ts";
 
-export const carryOn = Effect.fn("answers.carryOn")(function* (threadId: number) {
+export const carryOn = Effect.fn("answers.carryOn")(function* (threadId: string) {
   yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
   yield* threadChanged(threadId);
 });
 
 export const decline = Effect.fn("answers.decline")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   if (!(yield* declineAsk(threadId, toolCallId))) {
@@ -32,7 +32,7 @@ export const switchedResult = (provider: Provider, name: string | null) =>
       : `The owner switched you to ${name}.`;
 
 export const switchModel = Effect.fn("answers.switchModel")(function* (
-  threadId: number,
+  threadId: string,
   toolCallId: string,
 ) {
   const switchTo = yield* switchAsked(threadId, toolCallId);

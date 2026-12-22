@@ -6,6 +6,7 @@ import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
 import { Duration, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import type { AuthenticationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
@@ -13,7 +14,7 @@ import { newSession } from "./sessions.ts";
 import { PasskeyNotVerified } from "./setup.ts";
 
 const Passkey = Schema.Struct({
-  memberId: Schema.Int,
+  memberId: Id,
   publicKey: Schema.Uint8Array,
   counter: Schema.Int,
   transports: Schema.fromJsonString(Schema.Array(Schema.String)),

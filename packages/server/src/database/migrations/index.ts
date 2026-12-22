@@ -5,6 +5,7 @@ import { projections } from "./0003-projections.ts";
 import { machines } from "./0004-machines.ts";
 import { automationsAndCalendar } from "./0005-automations-and-calendar.ts";
 import { signInsLeave } from "./0006-sign-ins-leave.ts";
+import { idsAndOrder } from "./0007-ids-and-order.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -13,4 +14,5 @@ export const migrations: ReadonlyArray<Migration> = [
   machines,
   automationsAndCalendar,
   signInsLeave,
+  idsAndOrder,
 ];

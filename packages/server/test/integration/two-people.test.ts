@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { Lumkin } from "#cli/serve.ts";
 import { Control } from "#control/control.ts";
 import { newSession } from "#login/sessions.ts";
@@ -40,9 +41,12 @@ const savedBy = (folder: string): string =>
     .map((path) => readFileSync(path, "latin1"))
     .join("\n");
 
+const dataOf = ({ folder }: Person) =>
+  join(folder, "people", readdirSync(join(folder, "people"))[0] ?? "");
+
 const using = Effect.fnUntraced(function* (person: Person) {
   const url = `http://localhost:${person.port}`;
-  const token = yield* newSession(1).pipe(
+  const token = yield* Effect.flatMap(ownerMember, newSession).pipe(
     Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(person)))),
   );
   const cookie = `__Host-lumkin_session=${token}`;
@@ -131,7 +135,7 @@ it.live(
                     type: "tool_call",
                     name: "shell",
                     arguments: {
-                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/people/1/workspace/mine.txt ${them.folder}/people/1/lumkin.db; ls`,
+                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/people/*/workspace/mine.txt ${them.folder}/people/*/lumkin.db; ls`,
                     },
                   },
                 ],
@@ -160,9 +164,9 @@ it.live(
         });
         const [mine, hers] = yield* Effect.all([both[0].page.events, both[1].page.events]);
 
-        expect(mine.events.map(({ id }: { id: number }) => id)).toEqual(
-          hers.events.map(({ id }: { id: number }) => id),
-        );
+        const orderOf = ({ events }: typeof mine) => events.map(({ seq }: { seq: number }) => seq);
+
+        expect(orderOf(mine)).toEqual(orderOf(hers));
 
         for (const [index, { me, them, page, file, model }] of both.entries()) {
           const other = both[1 - index];
@@ -180,7 +184,7 @@ it.live(
             expect(text).toContain(me.word);
             expect(text.replaceAll(them.folder, "").includes(them.word)).toBe(false);
           }
-          const kept = readdirSync(join(me.folder, "people/1/files"), {
+          const kept = readdirSync(join(dataOf(me), "files"), {
             recursive: true,
             encoding: "utf8",
           });
@@ -228,8 +232,8 @@ it.live(
           const mine = yield* connected(first);
 
           yield* Effect.all([mine.send("Wait."), hers.send("Wait.")]);
-          yield* Effect.forEach([first, second], ({ folder }) =>
-            eventually(Effect.try(() => statSync(join(folder, "people/1/workspace/going")))),
+          yield* Effect.forEach([first, second], (person) =>
+            eventually(Effect.try(() => statSync(join(dataOf(person), "workspace/going")))),
           );
           expect((yield* mine.ask("/threads/main/stop", {})).status).toBe(204);
           expect(yield* how(mine)).toEqual({ reason: "stopped" });

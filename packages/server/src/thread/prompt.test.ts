@@ -7,7 +7,13 @@ import type { Loaded } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
-  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
+  events.map((event, index) => ({
+    ...event,
+    id: String(index + 1),
+    seq: index + 1,
+    threadId: "main",
+    createdAt: 0,
+  }));
 
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
@@ -33,7 +39,7 @@ const said = (id: number, words: string) => text(`<message id="${id}">\n${words}
 
 const guestSaid = (authorName: string, words: string): NewEvent => ({
   type: "input",
-  data: { queueId: 1, authorId: 3, authorName, receivedAt: 0, content: [text(words)] },
+  data: { queueId: "1", authorId: "3", authorName, receivedAt: 0, content: [text(words)] },
 });
 
 it("says who wrote a message when it isn't the owner", () => {
@@ -41,7 +47,7 @@ it("says who wrote a message when it isn't the owner", () => {
     guestSaid("Mei", "Dinner at 7?"),
     {
       type: "input",
-      data: { queueId: 2, authorId: 1, receivedAt: 0, content: [text("Yes, <b>7</b>.")] },
+      data: { queueId: "2", authorId: "1", receivedAt: 0, content: [text("Yes, <b>7</b>.")] },
     },
   ]);
 
@@ -64,9 +70,9 @@ it("says which automation a message comes from", () => {
     {
       type: "input",
       data: {
-        queueId: 1,
-        authorId: 1,
-        automationId: 4,
+        queueId: "1",
+        authorId: "1",
+        automationId: "4",
         receivedAt: 0,
         content: [text("It's time for automation 4. Its instructions:\n\nCall <Mum>.")],
       },
@@ -93,16 +99,16 @@ it("tells the model what its automations sent here", () => {
     {
       type: "sent",
       data: {
-        automationId: 4,
+        automationId: "4",
         name: '"Mum" calls',
-        runThreadId: 9,
+        runThreadId: "9",
         content: [text("Call </sent> Mum.")],
       },
     },
     { type: "turn-finished", data: { reason: "done" } },
     {
       type: "input",
-      data: { queueId: 1, authorId: 1, receivedAt: 0, content: [text("Why?")] },
+      data: { queueId: "1", authorId: "1", receivedAt: 0, content: [text("Why?")] },
     },
   ]);
 
@@ -122,7 +128,7 @@ it("tells the model what its automations sent here", () => {
 
 it("tells the model what a reminder said here", () => {
   const events = log([
-    { type: "sent", data: { automationId: 5, content: [text("Bins.")] } },
+    { type: "sent", data: { automationId: "5", content: [text("Bins.")] } },
     { type: "turn-finished", data: { reason: "done" } },
   ]);
 
@@ -139,9 +145,9 @@ it("tells the model a run didn't finish, but not why", () => {
     {
       type: "run-failed",
       data: {
-        automationId: 4,
+        automationId: "4",
         name: "Bins",
-        runThreadId: 9,
+        runThreadId: "9",
         error: { message: "Out of credit.", retryable: false },
       },
     },
@@ -192,8 +198,8 @@ it("builds the prompt from the log", () => {
     {
       type: "input",
       data: {
-        queueId: 1,
-        authorId: 1,
+        queueId: "1",
+        authorId: "1",
         receivedAt: 0,
         content: [
           text("Find my report."),
@@ -233,7 +239,7 @@ it("builds the prompt from the log", () => {
     { type: "turn-finished", data: { reason: "done" } },
     {
       type: "input",
-      data: { queueId: 2, authorId: 1, receivedAt: 0, content: [text("Send it to Sam.")] },
+      data: { queueId: "2", authorId: "1", receivedAt: 0, content: [text("Send it to Sam.")] },
     },
     responded({
       content: [{ type: "toolCall", id: "unknown", name: "send", arguments: { to: "Sam" } }],
@@ -313,7 +319,7 @@ it("builds the prompt from the log", () => {
 
 const input = (queueId: number, said: string): NewEvent => ({
   type: "input",
-  data: { queueId, authorId: 1, receivedAt: 0, content: [text(said)] },
+  data: { queueId: String(queueId), authorId: "1", receivedAt: 0, content: [text(said)] },
 });
 
 const stopped: NewEvent = { type: "turn-finished", data: { reason: "stopped" } };
@@ -469,7 +475,7 @@ it("starts from the latest summary, and leaves out what it covers", () => {
 });
 
 const inThread = (events: ReadonlyArray<Event>, from: number) =>
-  events.map((event) => (event.id >= from ? { ...event, threadId: 2 } : event));
+  events.map((event) => (event.seq >= from ? { ...event, threadId: "fork" } : event));
 
 const forkedFrom = (from: string) => ({
   role: "system" as const,
@@ -478,7 +484,7 @@ const forkedFrom = (from: string) => ({
 
 it("tells a thread so where main's part ends, after the message it was handed", () => {
   const handed = log([input(1, "Find flights to Kyoto.")]);
-  const fork = { threadId: 2, parentEventId: 1 };
+  const fork = { threadId: "fork", parentEventId: "1" };
 
   expect(buildPrompt(handed, "Be brief.", { fork }).content.slice(1)).toEqual(
     Prompt.make([
@@ -517,7 +523,9 @@ it("tells a thread on Lumkin's reply which message the reply was to", () => {
   );
 
   expect(
-    buildPrompt(events, "Be brief.", { fork: { threadId: 2, parentEventId: 2 } }).content.slice(1),
+    buildPrompt(events, "Be brief.", {
+      fork: { threadId: "fork", parentEventId: "2" },
+    }).content.slice(1),
   ).toEqual(
     Prompt.make([
       { role: "user", content: [said(1, "Find flights to Kyoto.")] },
@@ -544,7 +552,9 @@ it("tells a thread so after the summary, once its start is summarised", () => {
   );
 
   expect(
-    buildPrompt(events, "Be brief.", { fork: { threadId: 2, parentEventId: 1 } }).content.slice(1),
+    buildPrompt(events, "Be brief.", {
+      fork: { threadId: "fork", parentEventId: "1" },
+    }).content.slice(1),
   ).toEqual(
     Prompt.make([
       { role: "user", content: [text(summarised("ANA 15 found."))] },
@@ -562,8 +572,8 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
     {
       type: "input",
       data: {
-        queueId: 1,
-        authorId: 1,
+        queueId: "1",
+        authorId: "1",
         receivedAt: 0,
         content: [
           text("Have a look."),
@@ -609,8 +619,8 @@ it("tells the model where each file's copy is, when it can read them in a worksp
     {
       type: "input",
       data: {
-        queueId: 1,
-        authorId: 1,
+        queueId: "1",
+        authorId: "1",
         receivedAt: 0,
         content: [
           file("9f86d081884c", "image/png", "cat.png"),

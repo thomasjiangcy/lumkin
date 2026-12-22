@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { updateSetting } from "#settings.ts";
 import { switchModel } from "#thread/answers.ts";
-import { threadNumber } from "#thread/threads.ts";
+import { threadIn } from "#thread/threads.ts";
 
 export const ModelHandlers = HttpApiBuilder.group(LumkinApi, "model", (handlers) =>
   handlers
@@ -16,7 +16,7 @@ export const ModelHandlers = HttpApiBuilder.group(LumkinApi, "model", (handlers)
       ),
     )
     .handle("acceptSwitch", ({ params }) =>
-      Effect.flatMap(Effect.orDie(threadNumber(params.id)), (id) =>
+      Effect.flatMap(Effect.orDie(threadIn(params.id)), (id) =>
         Effect.orDie(switchModel(id, params.toolCallId)),
       ).pipe(Effect.flatMap((switched) => (switched ? Effect.void : new HttpApiError.NotFound()))),
     ),
