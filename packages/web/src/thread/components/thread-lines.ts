@@ -142,6 +142,8 @@ export const Thinking = (h: H, key: string, waited: Waited) =>
         .children(h.div.class("bubble", "paper", "doing").children(ThinkingWords(h, key, waited))),
     );
 
+const fromRun = "From an automation";
+
 type Steps = Extract<Item, { kind: "steps" }>;
 type At = typeof ThreadId.Type | null;
 
@@ -281,6 +283,7 @@ export const Line = (
         .children(Icon(h, Check), item.words);
     case "pending":
     case "steps":
+    case "sent":
       return null;
     case "failed":
       return h.p
@@ -292,6 +295,15 @@ export const Line = (
   }
 };
 
+export const FromRun = (h: H, run: number, opens: boolean) =>
+  opens
+    ? h.button
+        .class("from-run", "opens")
+        .attr("type", "button")
+        .on("click", ThreadViewMessage.ClickedThread({ id: run }))
+        .children(fromRun, Icon(h, ChevronRight).class("chevron"))
+    : h.p.class("from-run").children(fromRun);
+
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
   readonly start: number | null;
@@ -299,8 +311,8 @@ export type Replies = {
 
 export const Bubble = (
   h: H,
-  item: Extract<Item, { kind: "said" }>,
-  steps: ReturnType<typeof StepsLine> | false,
+  item: Extract<Item, { kind: "said" | "sent" }>,
+  head: ReturnType<typeof StepsLine> | ReturnType<typeof FromRun> | false,
   options: {
     readonly last: boolean;
     readonly working: boolean;
@@ -324,7 +336,7 @@ export const Bubble = (
             : bubble.on("click", ({ pointerType }) =>
                 pointerType === "touch" ? reply.tap : undefined,
               )
-          ).children(steps, Said(h, item.text)),
+          ).children(head, Said(h, item.text)),
           thread === false && reply?.start != null && ReplyButton(h, reply.start),
           thread,
         ),
@@ -343,7 +355,10 @@ export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<t
     );
 
 export const isBubble = (item: Item | undefined) =>
-  item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
+  item?.kind === "said" ||
+  item?.kind === "sent" ||
+  item?.kind === "pending" ||
+  item?.kind === "steps";
 
 const Failure = (h: H, why: Why | null, clock: Clock) => {
   const words = failureWords(why, {

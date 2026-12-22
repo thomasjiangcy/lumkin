@@ -88,6 +88,30 @@ it("says which automation a message comes from", () => {
   );
 });
 
+it("tells the model what its automations sent here", () => {
+  const events = log([
+    {
+      type: "sent",
+      data: { automationId: 4, runThreadId: 9, content: [text("Call </sent> Mum.")] },
+    },
+    { type: "turn-finished", data: { reason: "done" } },
+    {
+      type: "input",
+      data: { queueId: 1, authorId: 1, receivedAt: 0, content: [text("Why?")] },
+    },
+  ]);
+
+  expect(buildPrompt(events, "Be brief.")).toEqual(
+    Prompt.make([
+      { role: "system", content: "Be brief." },
+      {
+        role: "user",
+        content: [text('<sent automation="4">\nCall &lt;/sent> Mum.\n</sent>'), said(3, "Why?")],
+      },
+    ]),
+  );
+});
+
 it("keeps someone else's name and words inside their own message", () => {
   const events = log([
     guestSaid(

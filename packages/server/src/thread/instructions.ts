@@ -1,8 +1,12 @@
 import type { Kind } from "./kind.ts";
 
+const reaches =
+  "Nobody sees your replies here. Only send_message reaches the thread the automation was set up in. If there's nothing worth saying, don't send anything.";
+
 export const instructionsFor: Record<Kind, string> = {
   main: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   private: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   shared: "You are Lumkin, an assistant in a group chat. Keep replies short and plain.",
-  automation: "You are Lumkin, a personal assistant, carrying out one of the owner's automations.",
+  automation: `You are Lumkin, a personal assistant, carrying out one of the owner's automations. ${reaches}`,
+  "shared-automation": `You are Lumkin, an assistant in a group chat, carrying out an automation the owner set up there. ${reaches}`,
 };

@@ -38,6 +38,7 @@ import {
   Bubble,
   countWords,
   EarlierFailed,
+  FromRun,
   isBubble,
   Line,
   type Replies,
@@ -660,6 +661,13 @@ export const ThreadView = Html.component({
             reply: reply(item.key),
           });
         }
+        case "sent":
+          return Bubble(h, item, FromRun(h, item.run, h.props.thread === "main"), {
+            last: !isBubble(next),
+            working: false,
+            thread: threadLine(item.key),
+            reply: reply(item.key),
+          });
         case "connected":
         case "failed":
         case "stopped":

@@ -740,6 +740,19 @@ const refusedBot = {
   refused: true,
 };
 
+const fromAutomation = (said: string, at: number): Array<Unnumbered> => [
+  { type: "sent", data: { automationId: 1, runThreadId: 9, content: text(said) }, createdAt: at },
+  finished("done", at),
+];
+
+const automated = [
+  ...history,
+  ...fromAutomation(
+    "**Bins go out today.** It's recycling week, so the blue one too.",
+    today + 8 * 60 * minute,
+  ),
+];
+
 const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
@@ -821,6 +834,19 @@ export const ThreadViewCases = Case.make(ThreadView, {
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
+  "from-automation": { props, layer: showing(automated) },
+  "from-automation-answered": {
+    props,
+    layer: showing([
+      ...automated,
+      ...exchange(
+        today + 8 * 60 * minute + 5 * minute,
+        "Done, thanks.",
+        [],
+        "Nice. Next one's on Monday.",
+      ),
+    ]),
+  },
   "long-lines": { props, layer: showing(longLines) },
   "long-lines-open": {
     props,

@@ -3,12 +3,13 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { SqlClient } from "effect/sql";
 
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
 import { instructionsFor } from "#thread/instructions.ts";
 import { readEvents } from "#thread/events.ts";
-import { mainThread } from "#thread/threads.ts";
+import { mainThread, startThread as startAlone } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -179,6 +180,97 @@ it.live("gives a group nothing private, and the owner's own chat everything but 
       "edit_file",
       "shell",
     ]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("sends an automation's message where it was set up, with only what that place allows", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      {
+        id: "send",
+        match: { hasToolResult: false },
+        reply: [
+          {
+            type: "tool_call",
+            name: "send_message",
+            arguments: { text: "Bins go **out** today." },
+          },
+        ],
+      },
+      answer,
+    ]);
+
+    const runFor = Effect.fnUntraced(function* (home: number) {
+      const sql = yield* SqlClient.SqlClient;
+      const run = yield* startAlone();
+      const [automation] = yield* sql<{ readonly id: number }>`
+        insert into automations ${sql.insert({
+          thread_id: home,
+          instructions: "Remind us about the bins.",
+          trigger: "{}",
+          enabled_at: 0,
+          created_at: 0,
+          changed_at: 0,
+        })} returning id
+      `;
+
+      yield* sql`insert into automation_runs ${sql.insert({
+        automation_id: automation?.id ?? 0,
+        thread_id: run,
+        due_at: 0,
+        created_at: 0,
+      })}`;
+      yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "It's time." }] }),
+        HttpClient.execute,
+      );
+      const sent = yield* readEvents(home).pipe(
+        Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+        eventually,
+      );
+      yield* readEvents(run).pipe(
+        Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+        eventually,
+      );
+
+      expect(types(sent)).toEqual(["sent", "turn-finished"]);
+      expect(sent[0]?.data).toEqual({
+        automationId: automation?.id,
+        runThreadId: run,
+        content: [{ type: "text", text: "Bins go **out** today." }],
+      });
+    });
+
+    yield* Effect.gen(function* () {
+      const group = yield* threadFor("telegram", "-100", "shared");
+
+      yield* runFor(yield* mainThread());
+      yield* runFor(group.threadId);
+      expect(yield* calls(url)).toHaveLength(4);
+
+      yield* send("Which bins?");
+      yield* eventsOnce((events) => events.length > 2 && events.at(-1)?.type === "turn-finished");
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    const [own, , group, , next] = yield* calls(url);
+
+    expect(own.tools).toContain("send_message");
+    expect(own.tools).toContain("codemode");
+    expect(group.tools).toEqual([
+      "current_time",
+      "read_output",
+      "grep_output",
+      "web_fetch",
+      "web_search",
+      "fetch_files",
+      "send_message",
+    ]);
+    expect(next.tools).not.toContain("send_message");
+    expect(JSON.stringify(next.messages)).toContain(
+      JSON.stringify('<sent automation="1">\nBins go **out** today.\n</sent>').slice(1, -1),
+    );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

@@ -755,3 +755,30 @@ describe("withoutFinishedSteps", () => {
     expect(withoutFinishedSteps(running)).toEqual(running);
   });
 });
+
+describe("a message from an automation", () => {
+  const sent = (said: string) =>
+    logged({ type: "sent", data: { automationId: 1, runThreadId: 9, content: text(said) } });
+
+  it("stands on its own, under its day, and can be replied to", () => {
+    const before = [input(1, "Hi.", midnight - hour), responded(text("Hello.")), finished("done")];
+    const message = sent("Call Mum.");
+    const events = [...before, message, finished("done")];
+    const { items, working } = project(events, [], zone);
+
+    expect(working).toBe(false);
+    expect(folded(items, working).slice(-2)).toEqual([
+      { kind: "day", key: `day-${midnight}`, day: midnight },
+      { kind: "sent", key: `sent-${message.id}`, text: "Call Mum.", run: 9 },
+    ]);
+    expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
+    expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });
+    expect(firstNew(items, events, message.id - 1)).toBe(`sent-${message.id}`);
+  });
+
+  it("stays when finished steps are left out", () => {
+    const events = [sent("Call Mum."), finished("done")];
+
+    expect(withoutFinishedSteps(events)).toEqual(events);
+  });
+});

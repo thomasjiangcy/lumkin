@@ -133,7 +133,11 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
   const parent = events.find(({ id }) => id === parentEventId);
   const asked = events.findLast(({ id, type }) => type === "input" && id <= parentEventId);
   const from =
-    parent?.type === "input" ? `message ${parent.id}` : `your reply to message ${asked?.id}`;
+    parent?.type === "input"
+      ? `message ${parent.id}`
+      : parent?.type === "sent"
+        ? `what you sent from automation ${parent.data.automationId}`
+        : `your reply to message ${asked?.id}`;
 
   return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
 };
@@ -332,6 +336,16 @@ export const buildPrompt = (
           {
             type: "text",
             text: `<answer card="${inAttribute(event.data.toolCallId)}">\n${event.data.result ?? declinedNote}\n</answer>`,
+          },
+        ]);
+        break;
+      }
+      case "sent": {
+        answerCalls();
+        addUser([
+          {
+            type: "text",
+            text: `<sent automation="${event.data.automationId}">\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
           },
         ]);
         break;

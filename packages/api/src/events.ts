@@ -1,6 +1,6 @@
 import { Schema, Struct, Tuple } from "effect";
 
-import { Content } from "./content.ts";
+import { Content, Text } from "./content.ts";
 import { Connected, ModelProvider } from "./providers.ts";
 
 export const turnFinished = "turn-finished";
@@ -76,6 +76,12 @@ export const Answered = Schema.Struct({
   result: Schema.optionalKey(Schema.String),
 });
 
+export const Sent = Schema.Struct({
+  automationId: Schema.Int,
+  runThreadId: Schema.Int,
+  content: Schema.Array(Text),
+});
+
 export const TurnFinished = Schema.Struct({
   reason: Schema.Literals(["done", "failed", "stopped"]),
 });
@@ -104,6 +110,7 @@ export const ThreadEvent = Schema.Union([
   plainKind("tool-started", ToolStarted.mapFields(Struct.pick(["toolCallId"]))),
   plainKind("tool-finished", ToolFinished.mapFields(Struct.omit(["content"]))),
   plainKind("answered", Answered.mapFields(Struct.omit(["result"]))),
+  plainKind("sent", Sent),
   plainKind(turnFinished, TurnFinished),
   plainKind("compacted", Compacted.mapFields(Struct.omit(["summary"]))),
 ]).mapMembers(logged);

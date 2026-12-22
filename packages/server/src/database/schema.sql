@@ -193,25 +193,6 @@ CREATE TABLE settings (
       changed_at integer not null
     ) strict;
 
-CREATE TABLE automations (
-      id integer primary key autoincrement,
-      instructions text not null,
-      trigger text not null,
-      enabled_at integer,
-      deleted_at integer,
-      created_at integer not null,
-      changed_at integer not null
-    ) strict;
-
-CREATE TRIGGER deleted_automations_never_change before update on automations
-      when old.deleted_at is not null begin
-      select raise(abort, 'a deleted automation never changes');
-    end;
-
-CREATE TRIGGER automations_are_kept before delete on automations begin
-      select raise(abort, 'automations are never removed');
-    end;
-
 CREATE TABLE automation_runs (
       id integer primary key autoincrement,
       automation_id integer not null references automations (id),
@@ -272,3 +253,42 @@ CREATE TRIGGER removed_machines_never_change before update on machines
 CREATE TRIGGER machines_are_kept before delete on machines begin
       select raise(abort, 'machines are never deleted');
     end;
+
+CREATE TABLE "automations" (
+      id integer primary key autoincrement,
+      thread_id integer not null references threads (id),
+      instructions text not null,
+      trigger text not null,
+      enabled_at integer,
+      deleted_at integer,
+      created_at integer not null,
+      changed_at integer not null
+    ) strict;
+
+CREATE INDEX automations_by_thread on automations (thread_id);
+
+CREATE TRIGGER deleted_automations_never_change before update on automations
+      when old.deleted_at is not null begin
+      select raise(abort, 'a deleted automation never changes');
+    end;
+
+CREATE TRIGGER automations_never_move before update of thread_id on automations begin
+      select raise(abort, 'the thread an automation belongs to never changes');
+    end;
+
+CREATE TRIGGER automations_are_kept before delete on automations begin
+      select raise(abort, 'automations are never removed');
+    end;
+
+CREATE TABLE automation_messages (
+      id integer primary key autoincrement,
+      run_id integer not null references automation_runs (id),
+      tool_call_id text not null,
+      text text not null,
+      event_id integer unique references events (id),
+      created_at integer not null,
+      unique (run_id, tool_call_id)
+    ) strict;
+
+CREATE INDEX automation_messages_waiting on automation_messages (run_id)
+      where event_id is null;

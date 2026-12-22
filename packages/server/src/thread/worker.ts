@@ -2,6 +2,7 @@ import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from 
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
+import { messageSent, waitingMessages } from "#automations/messages.ts";
 import { text } from "#tools/tool.ts";
 import {
   type Claim,
@@ -129,11 +130,47 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
   return delivered.quiet;
 });
 
+const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Claim) {
+  const sql = yield* SqlClient.SqlClient;
+
+  const delivered = yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const last = yield* lastEvent(claim.threadId);
+      const messages =
+        last === undefined || last.type === turnFinished
+          ? yield* waitingMessages(claim.threadId)
+          : [];
+
+      for (const { id, automationId, runThreadId, text } of messages) {
+        const sent = yield* appendInTransaction(claim, {
+          type: "sent",
+          data: { automationId, runThreadId, content: [{ type: "text", text }] },
+        });
+        yield* messageSent(id, sent.id);
+      }
+
+      const quiet = messages.length > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
+
+      if (quiet) {
+        yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
+      }
+
+      return { messages: messages.length, quiet };
+    }),
+  );
+
+  if (delivered.messages > 0) {
+    yield* threadChanged(claim.threadId);
+  }
+
+  return delivered.quiet;
+});
+
 export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  if (yield* deliverAnswers(claim)) {
+  if ((yield* deliverAnswers(claim)) || (yield* deliverMessages(claim))) {
     return;
   }
 
