@@ -87,7 +87,7 @@ const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   checking: "Checking Claude Code…",
-  absent: "Signs in with Claude Code",
+  absent: "Needs Claude Code, a 150 MB download",
   downloading: "Downloading Claude Code…",
   "download-failed": "Couldn't download Claude Code",
   "signed-out": "Claude Code here isn't signed in",
@@ -186,14 +186,6 @@ export const ClaudeAsk = <M>(
             AskFlag(h, flag),
           ),
           h.div.class("ask-row").children(plan, action),
-          claude.state === "absent" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "You sign in with Claude Code, Anthropic's own program. Lumkin has to download it first: about 150 MB, kept with its own data.",
-              ),
-          claude.state === "downloading" &&
-            h.p.class("ask-note").children("Only the first time. Going back stops it."),
           claude.state === "download-failed" &&
             h.p
               .class("ask-note")
