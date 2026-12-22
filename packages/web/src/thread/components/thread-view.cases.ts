@@ -743,6 +743,7 @@ const using = (provider: typeof ModelProvider.Type, refused = false) => ({
 const refusedBot = {
   kind: "telegram" as const,
   account: "lumkin_home_bot",
+  canReconnect: true,
   refused: true,
 };
 
@@ -1004,6 +1005,13 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "telegram-disconnected": {
     props,
     layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
+  },
+  "telegram-disconnected-for-a-guest": {
+    props,
+    layer: showing(history, true, true, [], true, [
+      using("chatgpt_plan"),
+      { ...refusedBot, canReconnect: false },
+    ]),
   },
   "telegram-reconnecting": {
     props,

@@ -4,27 +4,29 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "ef
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { Database } from "#database/database.ts";
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
+import type { Control } from "#control/control.ts";
+import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
+import * as LocalEnvironment from "#environment/local.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileSources } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
-import type { Models } from "#model/models.ts";
-import type { ModelConnections } from "#model/providers.ts";
-import * as LocalEnvironment from "#environment/local.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
+import type { Member } from "#member/member.ts";
+import type { Models } from "#model/models.ts";
+import type { ModelConnections } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
 import { startThread } from "#thread/threads.ts";
 import { inProcess, type Wakeup } from "#thread/wakeup.ts";
-import * as LocalOutputs from "#tools/outputs/local.ts";
-import { OutputStore } from "#tools/outputs/outputs.ts";
 import { editFile } from "#tools/edit-file.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { grepOutput } from "#tools/grep-output.ts";
+import * as LocalOutputs from "#tools/outputs/local.ts";
+import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { toolsFor } from "#tools/registry.ts";
@@ -361,6 +363,8 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       | Online
       | Parallel
       | Telegram
+      | Control
+      | Member
     >();
     const sources = FileSources.of(new Map());
     const environment = yield* Environment;

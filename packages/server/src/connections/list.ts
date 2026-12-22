@@ -1,11 +1,12 @@
 import { Effect, Option } from "effect";
 
 import type { Connection } from "@lumkin/api";
+import { isOperator } from "#control/members.ts";
 import { currentProvider, refusedProvider } from "#model/models.ts";
 import { connectedProviders } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
+import { pairedBot } from "#telegram/pairing.ts";
 import { Google } from "./google.ts";
-import { Telegram } from "./telegram.ts";
 
 const models = Effect.gen(function* () {
   const connected = yield* connectedProviders;
@@ -24,14 +25,17 @@ const search = Effect.map(
   (connected) => (connected ? [{ kind: "search" as const, refused: false }] : []),
 );
 
-const telegram = Effect.map(
-  Effect.flatMap(Telegram, ({ bot }) => bot),
-  Option.match({
-    onNone: () => [],
-    onSome: ({ username, started, refused }) =>
-      started ? [{ kind: "telegram" as const, account: username, refused }] : [],
-  }),
-);
+const telegram = Effect.gen(function* () {
+  const bot = yield* pairedBot;
+  const canReconnect = yield* isOperator;
+
+  return Option.toArray(bot).map(({ username, refused }) => ({
+    kind: "telegram" as const,
+    account: username,
+    canReconnect,
+    refused,
+  }));
+});
 
 const google = Effect.map(
   Effect.flatMap(Google, ({ accounts }) => accounts),

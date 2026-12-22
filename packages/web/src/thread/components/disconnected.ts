@@ -12,7 +12,7 @@ export const Disconnected = <M>(
     readonly mark: View.Content<M, never>;
     readonly name: string;
     readonly meaning: string;
-    readonly reconnect: M;
+    readonly reconnect: M | null;
     readonly flag?: string | null;
     readonly disabled?: boolean;
     readonly others?: ReadonlyArray<View.Content<M, never>>;
@@ -34,15 +34,17 @@ export const Disconnected = <M>(
         h.p.class("ask-facts").children(card.meaning),
         AskFlag(h, card.flag ?? null),
       ),
-      h.div.class("ask-actions").children(
-        ...(card.others ?? []),
-        h.button
-          .class("button", "primary")
-          .attr("type", "button")
-          .disabled(card.disabled ?? false)
-          .on("click", card.reconnect)
-          .children("Reconnect"),
-      ),
+      (card.reconnect !== null || card.others !== undefined) &&
+        h.div.class("ask-actions").children(
+          ...(card.others ?? []),
+          card.reconnect !== null &&
+            h.button
+              .class("button", "primary")
+              .attr("type", "button")
+              .disabled(card.disabled ?? false)
+              .on("click", card.reconnect)
+              .children("Reconnect"),
+        ),
     );
 
 export const TelegramDisconnected = <M>(
@@ -50,7 +52,7 @@ export const TelegramDisconnected = <M>(
   options: {
     readonly username: string;
     readonly reconnecting: boolean;
-    readonly reconnect: M;
+    readonly reconnect: M | null;
     readonly cancel: M;
   },
 ) =>
@@ -70,6 +72,8 @@ export const TelegramDisconnected = <M>(
         mark: TelegramMark(h),
         name: `@${options.username}`,
         meaning:
-          "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
+          options.reconnect === null
+            ? "Your Telegram messages won't reach Lumkin until whoever runs it reconnects the bot."
+            : "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
         reconnect: options.reconnect,
       });

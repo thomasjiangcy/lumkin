@@ -111,7 +111,11 @@ export const Disconnecting = Schema.Union([
     next: Schema.NullOr(ModelProvider),
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
-  Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("telegram"),
+    account: Schema.String,
+    ends: Schema.Literals(["pairing", "bot", "everyone"]),
+  }),
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
 ]);
 
@@ -302,7 +306,12 @@ export const Connection = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider, ...refused }),
   Schema.Struct({ kind: Schema.Literal("search"), ...refused }),
   Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String, ...refused }),
-  Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String, ...refused }),
+  Schema.Struct({
+    kind: Schema.Literal("telegram"),
+    account: Schema.String,
+    canReconnect: Schema.Boolean,
+    ...refused,
+  }),
 ]);
 
 const ConnectionsGroup = HttpApiGroup.make("connections")

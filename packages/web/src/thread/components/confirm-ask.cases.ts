@@ -31,7 +31,7 @@ const from = (
   account:
     | typeof google
     | { kind: "search"; withKey: boolean }
-    | { kind: "telegram"; account: string }
+    | { kind: "telegram"; account: string; ends: "pairing" | "bot" | "everyone" }
     | { kind: "machine"; id: string; name: string },
 ) => ({
   ...ask,
@@ -67,7 +67,15 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   "disconnect-unused-key": modelOf("openai_api", false, "claude_plan"),
   "disconnect-search": { props: from({ kind: "search", withKey: true }), model },
   "disconnect-telegram": {
-    props: from({ kind: "telegram", account: "lumkin_home_bot" }),
+    props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "bot" }),
+    model,
+  },
+  "disconnect-telegram-for-everyone": {
+    props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "everyone" }),
+    model,
+  },
+  "disconnect-own-telegram": {
+    props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "pairing" }),
     model,
   },
   "disconnect-free-search": { props: from({ kind: "search", withKey: false }), model },

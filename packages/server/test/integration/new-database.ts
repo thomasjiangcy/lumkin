@@ -116,11 +116,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         BundledClaudeCode,
         Online.layerMemory,
         withTelegramFiles(
-          telegramUrl === undefined
-            ? Telegram.layer
-            : Telegram.layerAt(telegramUrl).pipe(
-                Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
-              ),
+          telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl),
         ),
       ),
     ),

@@ -1,30 +1,32 @@
 import { Config, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { Google } from "#connections/google.ts";
+import type { Parallel } from "#connections/parallel.ts";
+import type { Telegram } from "#connections/telegram.ts";
+import type { Control } from "#control/control.ts";
+import { isOperator } from "#control/members.ts";
+import { Environments } from "#environment/environments.ts";
+import { FileSources } from "#files/sources.ts";
+import type { FileStore } from "#files/store.ts";
+import type { Online } from "#machines/online.ts";
+import { McpServers } from "#mcp/servers.ts";
+import type { Member } from "#member/member.ts";
+import { CurrentThread } from "#model/model.ts";
+import { connected, Models } from "#model/models.ts";
+import { type ModelConnections, providerNames } from "#model/providers.ts";
+import { Search } from "#search/search.ts";
+import { telegramInstructions } from "#telegram/instructions.ts";
 import type { Claim } from "#thread/claims.ts";
 import { instructionsFor } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
-import { work } from "#thread/worker.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
-import type { Updates } from "#updates.ts";
-import type { Google } from "#connections/google.ts";
-import type { Parallel } from "#connections/parallel.ts";
-import type { Telegram } from "#connections/telegram.ts";
-import { Environments } from "#environment/environments.ts";
-import type { FileStore } from "#files/store.ts";
-import { CurrentThread } from "#model/model.ts";
-import { connected, Models } from "#model/models.ts";
-import { type ModelConnections, providerNames } from "#model/providers.ts";
-import type { Online } from "#machines/online.ts";
-import { McpServers } from "#mcp/servers.ts";
-import { Search } from "#search/search.ts";
-import { isOperator } from "#control/members.ts";
-import { telegramInstructions } from "#telegram/instructions.ts";
-import { FileSources } from "#files/sources.ts";
+import { work } from "#thread/worker.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
+import type { Updates } from "#updates.ts";
 
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
@@ -60,6 +62,8 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Online
     | Parallel
     | Telegram
+    | Control
+    | Member
   >();
 
   return yield* step(claim).pipe(

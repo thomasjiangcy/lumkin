@@ -127,8 +127,8 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
     case "telegram":
       return {
         title: `Disconnect @${from.account}?`,
-        facts: "Your Telegram messages won't reach Lumkin, and Lumkin can't reply there.",
-        note: "The bot itself stays yours, in BotFather.",
+        facts: `Your Telegram messages won't reach Lumkin, and Lumkin can't reply there.${from.ends === "everyone" ? " It stops for everyone else here too." : ""}`,
+        note: from.ends === "pairing" ? null : "The bot itself stays yours, in BotFather.",
       };
     case "machine":
       return {

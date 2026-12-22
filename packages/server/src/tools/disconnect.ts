@@ -6,7 +6,11 @@ import { withoutProvider } from "#connections/disconnect.ts";
 import { Google } from "#connections/google.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { isOperator } from "#control/members.ts";
+import { othersPaired } from "#control/telegram.ts";
+import { Member } from "#member/member.ts";
 import { connectedProviders, type Provider, providerNames } from "#model/providers.ts";
+import { pairedBot } from "#telegram/pairing.ts";
 import { makeTool, AskOwner, ToolFailed } from "./tool.ts";
 
 const ask = (from: typeof Disconnecting.Type) =>
@@ -48,17 +52,25 @@ const search = Effect.gen(function* () {
 });
 
 const telegram = Effect.gen(function* () {
-  const bot = yield* Effect.orDie(Effect.flatMap(Telegram, ({ bot }) => bot));
+  const operator = yield* Effect.orDie(isOperator);
+  const bot = operator
+    ? yield* Effect.orDie(Effect.flatMap(Telegram, ({ bot }) => bot))
+    : yield* pairedBot;
+  const others = yield* Effect.orDie(Effect.flatMap(Member, ({ id }) => othersPaired(id)));
 
   return yield* Option.isSome(bot)
-    ? ask({ kind: "telegram", account: bot.value.username })
+    ? ask({
+        kind: "telegram",
+        account: bot.value.username,
+        ends: operator ? (others ? "everyone" : "bot") : "pairing",
+      })
     : new ToolFailed({ message: "Telegram isn't connected." });
 });
 
 export const disconnect = makeTool({
   name: "disconnect",
   description:
-    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is their Telegram bot. The others are what you think with.',
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. The others are what you think with.',
   parameters: Schema.Struct({
     service: Schema.Literals(["google", "search", "telegram", ...ModelProvider.literals]),
     account: Schema.optionalKey(

@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { isOwner, ownerId, personFor } from "#people.ts";
+import { ownerId, personFor } from "#people.ts";
 import { waitingInputs } from "#thread/queue.ts";
 import { sendMessage } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -49,7 +49,6 @@ it.live("knows a person by their account, whatever they call themselves", () =>
     expect(yield* personFor("telegram", "8", "Mei Lin")).toBe(mei);
     expect(yield* personFor("telegram", "7", "Tom")).toBe(owner);
     expect(yield* personFor("slack", "8", "Mei")).not.toBe(mei);
-    expect(yield* isOwner("telegram", "9")).toBe(false);
     expect(
       yield* sql`select external_id as account, name from identities where provider = 'telegram' order by external_id`,
     ).toEqual([

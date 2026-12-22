@@ -34,6 +34,31 @@ export const members: Migration = {
       created_at integer not null
     ) strict`,
     "create index passkeys_by_member on passkeys (member_id)",
+    `create table pairing_links (
+      token_hash text primary key,
+      member_id text not null references members (id),
+      expires_at integer not null,
+      created_at integer not null
+    ) strict`,
+    "create index pairing_links_by_member on pairing_links (member_id)",
+    `create table telegram_accounts (
+      account text primary key,
+      member_id text not null references members (id),
+      created_at integer not null
+    ) strict`,
+    "create index telegram_accounts_by_member on telegram_accounts (member_id)",
+    `create table telegram_groups (
+      chat text primary key,
+      member_id text not null references members (id),
+      created_at integer not null
+    ) strict`,
+    "create index telegram_groups_by_member on telegram_groups (member_id)",
+    `create table secrets (
+      name text primary key,
+      nonce blob not null,
+      ciphertext blob not null,
+      tag blob not null
+    ) strict`,
     `create table sessions (
       token_hash text primary key,
       member_id text not null references members (id),

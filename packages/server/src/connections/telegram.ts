@@ -1,5 +1,4 @@
 import {
-  Clock,
   Context,
   Data,
   Duration,
@@ -14,6 +13,7 @@ import {
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
+import { Control } from "#control/control.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
@@ -44,18 +44,14 @@ export interface Card {
 export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
-  readonly started: boolean;
   readonly refused: boolean;
-  readonly connectedAt: number;
 }
 
 const Saved = Schema.fromJsonString(
   Schema.Struct({
     token: Schema.String,
     username: Schema.String,
-    started: Schema.Boolean,
-    refused: Schema.optionalKey(Schema.Boolean),
-    connectedAt: Schema.optionalKey(Schema.Int),
+    refused: Schema.Boolean,
   }),
 );
 
@@ -79,6 +75,7 @@ const Decoded = Schema.Struct({
       chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
       from: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
       text: Schema.optionalKey(Schema.String),
+      migrate_from_chat_id: Schema.optionalKey(Schema.Number),
     }),
   ),
   callback_query: Schema.optionalKey(
@@ -109,6 +106,7 @@ const unavailable = () => Effect.fail(new TelegramUnavailable({}));
 
 export const make = Effect.fn(function* (url: string) {
   const secrets = yield* SecretStore;
+  const control = yield* Control;
   const client = yield* HttpClient.HttpClient;
   const version = yield* SubscriptionRef.make(0);
 
@@ -163,12 +161,7 @@ export const make = Effect.fn(function* (url: string) {
         onNone: () => Effect.succeedNone,
         onSome: (value) =>
           Effect.map(Schema.decodeEffect(Saved)(Redacted.value(value)), (saved) =>
-            Option.some<Bot>({
-              ...saved,
-              token: Redacted.make(saved.token),
-              refused: saved.refused === true,
-              connectedAt: saved.connectedAt ?? 0,
-            }),
+            Option.some<Bot>({ ...saved, token: Redacted.make(saved.token) }),
           ),
       }),
     ),
@@ -180,6 +173,8 @@ export const make = Effect.fn(function* (url: string) {
       Effect.flatMap((value) => secrets.set(secretName, Redacted.make(value))),
       Effect.catchTag("SchemaError", Effect.die),
     );
+
+  const unpairEveryone = Effect.orDie(control`delete from telegram_accounts`);
 
   return Telegram.of({
     botUsername: Effect.fn("telegram.getMe")(function* (token) {
@@ -194,25 +189,12 @@ export const make = Effect.fn(function* (url: string) {
     }),
     connect: Effect.fn("telegram.connect")(function* ({ token, username }) {
       const current = yield* bot;
-      const started = Option.exists(
-        current,
-        (current) => current.username === username && current.started,
-      );
-      const connectedAt = Option.isSome(current)
-        ? current.value.connectedAt
-        : yield* Clock.currentTimeMillis;
 
-      yield* save({ token, username, started, refused: false, connectedAt });
-      yield* SubscriptionRef.update(version, (n) => n + 1);
-
-      return started;
-    }),
-    started: Effect.fn("telegram.started")(function* () {
-      const current = yield* bot;
-
-      if (Option.isSome(current)) {
-        yield* save({ ...current.value, started: true });
+      if (!Option.exists(current, (current) => current.username === username)) {
+        yield* unpairEveryone;
       }
+      yield* save({ token, username, refused: false });
+      yield* SubscriptionRef.update(version, (n) => n + 1);
     }),
     refused: Effect.fn("telegram.refused")(function* (token) {
       const current = yield* bot;
@@ -222,6 +204,9 @@ export const make = Effect.fn(function* (url: string) {
         !current.value.refused &&
         Redacted.value(current.value.token) === Redacted.value(token)
       ) {
+        yield* Effect.logWarning(
+          "Telegram turned down the bot's token, so Lumkin stopped using it",
+        );
         yield* save({ ...current.value, refused: true });
         yield* SubscriptionRef.update(version, (n) => n + 1);
       }
@@ -229,6 +214,7 @@ export const make = Effect.fn(function* (url: string) {
     forget: secrets
       .remove(secretName)
       .pipe(
+        Effect.andThen(unpairEveryone),
         Effect.andThen(SubscriptionRef.update(version, (n) => n + 1)),
         Effect.withSpan("telegram.forget"),
       ),
@@ -332,10 +318,7 @@ export class Telegram extends Context.Service<
     readonly botUsername: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<string, TokenRefused | TelegramUnavailable>;
-    readonly connect: (
-      bot: Omit<Bot, "started" | "refused" | "connectedAt">,
-    ) => Effect.Effect<boolean, SecretError>;
-    readonly started: () => Effect.Effect<void, SecretError>;
+    readonly connect: (bot: Omit<Bot, "refused">) => Effect.Effect<void, SecretError>;
     readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly forget: Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;
@@ -385,9 +368,10 @@ export class Telegram extends Context.Service<
     >;
   }
 >()("lumkin/connections/Telegram") {
-  static readonly layerAt = (url: string) => Layer.effect(Telegram, make(url));
+  static readonly layerAt = (url: string) =>
+    Layer.effect(Telegram, make(url)).pipe(
+      Layer.provide([LocalSecrets.shared, FetchHttpClient.layer]),
+    );
 
-  static readonly layer = Telegram.layerAt("https://api.telegram.org").pipe(
-    Layer.provide([LocalSecrets.layer, FetchHttpClient.layer]),
-  );
+  static readonly layer = Telegram.layerAt("https://api.telegram.org");
 }

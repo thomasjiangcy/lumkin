@@ -4,9 +4,11 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Layer } from "effect";
 
 import { ClaudeExecutable } from "#claude-code/executable.ts";
+import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
+import { Polling } from "#telegram/polling.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -15,11 +17,15 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
   websocket: Config.succeed({ maxPayload: 1024 ** 2 }),
 });
 
-export const Lumkin = Server.pipe(
-  Layer.provide(HttpServer),
-  Layer.provide(Members.layer),
-  Layer.provide(ClaudeExecutable.layerHere),
-  Layer.provide(NodeHttpServer.layerHttpServices),
-  Layer.provide(Control.layer),
-  Layer.provide(Telemetry.layer),
-);
+export const lumkinWith = (telegram: typeof Telegram.layer) =>
+  Layer.merge(Server, Polling).pipe(
+    Layer.provide(HttpServer),
+    Layer.provide(Members.layer),
+    Layer.provide(telegram),
+    Layer.provide(ClaudeExecutable.layerHere),
+    Layer.provide(NodeHttpServer.layerHttpServices),
+    Layer.provide(Control.layer),
+    Layer.provide(Telemetry.layer),
+  );
+
+export const Lumkin = lumkinWith(Telegram.layer);
