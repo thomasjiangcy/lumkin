@@ -100,7 +100,7 @@ Replace the executable and start it again. A new version applies its database mi
 
 ## Building it
 
-[mise](https://mise.jdx.dev) installs the Node and pnpm versions this repository uses.
+[mise](https://mise.jdx.dev) installs the versions of Node, pnpm and the other tools this repository uses.
 
 ```bash
 mise install

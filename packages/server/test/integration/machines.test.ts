@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { setTimeout } from "node:timers/promises";
@@ -29,7 +30,8 @@ import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
-import { Releases } from "#machines/install.ts";
+import { builds } from "#machines/builds.ts";
+import { Releases, script } from "#machines/install.ts";
 import { Server } from "#server.ts";
 import { version } from "#version.ts";
 import { freePort, runShell, runUntil } from "../system/lumkin.ts";
@@ -322,8 +324,6 @@ const fromSource = `#!/bin/sh
 exec "${process.execPath}" "${fileURLToPath(new URL("../../src/cli/main.ts", import.meta.url))}" "$@"
 `;
 
-const builds = ["lumkin-macos-arm64", "lumkin-linux-x64", "lumkin-linux-arm64"];
-
 const releasesWith = (sums: string) =>
   HttpRouter.serve(
     HttpRouter.add(
@@ -338,7 +338,7 @@ const releasesWith = (sums: string) =>
 
 const sumsOf = (contents: string) =>
   builds
-    .map((build) => `${createHash("sha256").update(contents).digest("hex")}  ${build}\n`)
+    .map(({ file }) => `${createHash("sha256").update(contents).digest("hex")}  ${file}\n`)
     .join("");
 
 const installing = (sums: string) =>
@@ -365,6 +365,15 @@ const installing = (sums: string) =>
 
     return { fs, home, installing, server, url };
   });
+
+it("has an install script ShellCheck finds nothing wrong with", () => {
+  const { status, stdout } = spawnSync("shellcheck", ["--severity=style", "-"], {
+    input: script("https://example.com/v1", "https://lumkin.example.com"),
+    encoding: "utf8",
+  });
+
+  expect({ status, stdout }).toEqual({ status: 0, stdout: "" });
+});
 
 it.live(
   "installs Lumkin and joins with the card's one command",
