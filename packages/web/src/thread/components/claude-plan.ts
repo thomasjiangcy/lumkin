@@ -86,16 +86,16 @@ export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
-  checking: "Checking Claude Code…",
-  absent: "Needs Claude Code, a 150 MB download",
-  downloading: "Downloading Claude Code…",
-  "download-failed": "Couldn't download Claude Code",
-  "signed-out": "Opens Claude Code's own sign-in. Lumkin keeps none of it.",
-  "signing-in": "Signing in to Claude Code here",
-  "signed-in": "Signed in to Claude Code here",
-  connecting: "Signed in to Claude Code here",
-  unavailable: "Couldn't check Claude Code",
-  "no-sign-in": "Couldn't open Claude Code's sign-in",
+  checking: "Checking…",
+  absent: "Needs a 150 MB download",
+  downloading: "Downloading…",
+  "download-failed": "Couldn't download",
+  "signed-out": "Not signed in",
+  "signing-in": "Signing in…",
+  "signed-in": "Signed in",
+  connecting: "Signed in",
+  unavailable: "Couldn't check your sign-in",
+  "no-sign-in": "Couldn't open the sign-in",
 };
 
 export const ClaudeAsk = <M>(
@@ -121,7 +121,7 @@ export const ClaudeAsk = <M>(
         .children(
           download === undefined
             ? claudeStatus[claude.state]
-            : `Downloading Claude Code · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
+            : `Downloading · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
         ),
     ),
   );
@@ -130,7 +130,7 @@ export const ClaudeAsk = <M>(
       ? h.progress.class("download").attrs({
           max: String(download?.total ?? 1),
           ...(download === undefined ? {} : { value: String(download.received) }),
-          "aria-label": "Claude Code's download",
+          "aria-label": "Download",
         })
       : claude.state === "unavailable" || claude.state === "download-failed"
         ? h.button
@@ -187,17 +187,13 @@ export const ClaudeAsk = <M>(
           ),
           h.div.class("ask-row").children(plan, action),
           claude.state === "download-failed" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Lumkin gets it from Anthropic, at downloads.claude.ai. Check that this server can reach it.",
-              ),
+            h.p.class("ask-note").children("Check that your server can reach downloads.claude.ai."),
           done && Connected(h),
           signingIn && [
             h.div
               .key("claude-sign-in")
               .class("terminal")
-              .attr("aria-label", "Claude Code's sign-in")
+              .attr("aria-label", "Claude's sign-in")
               .onMount(ClaudeSignIn().pipe(Mount.map(on.closedSignIn))),
             h.div
               .class("ask-actions")

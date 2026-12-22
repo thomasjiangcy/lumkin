@@ -45,7 +45,7 @@ it.live(
         await page.goto(link.trim());
         await page.getByRole("button", { name: "Create a passkey" }).click();
         await page.getByRole("button", { name: "Anthropic Claude plan or API key" }).click();
-        await page.getByText("Opens Claude Code's own sign-in.").waitFor({ timeout: 30_000 });
+        await page.getByText("Not signed in").waitFor({ timeout: 30_000 });
         await page.getByRole("button", { name: "Sign in" }).click();
         const terminal = page.locator(".terminal");
         await terminal.getByText("Paste code here").waitFor({ timeout: 30_000 });

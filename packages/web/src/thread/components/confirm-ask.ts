@@ -92,7 +92,7 @@ const uncached = (provider: typeof ModelProvider.Type) =>
   `Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`;
 
 const keptFor: Readonly<Record<typeof ModelProvider.Type, string>> = {
-  claude_plan: "Claude Code stays signed in on Lumkin's computer.",
+  claude_plan: "You stay signed in to Claude on Lumkin's computer.",
   chatgpt_plan: "To use ChatGPT again, you sign in again.",
   anthropic_api: forgottenKey(providerNames.anthropic),
   openai_api: forgottenKey(providerNames.openai),

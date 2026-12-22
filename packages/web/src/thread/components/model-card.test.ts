@@ -167,9 +167,9 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
 
 const anthropicKeyBox = HtmlLocator.placeholder("Paste your Anthropic API key");
 const useAnthropicKey = HtmlLocator.role("button", { name: "Or use an Anthropic API key" });
-const checking = Locator.text("Checking Claude Code…");
+const checking = Locator.text("Checking…");
 const tryAgain = HtmlLocator.role("button", { name: "Try again" });
-const signedOut = Locator.text("Opens Claude Code's own sign-in. Lumkin keeps none of it.");
+const signedOut = Locator.text("Not signed in");
 
 it.live("checks Claude Code once Anthropic is picked, and says whether it's signed in", () =>
   Effect.gen(function* () {
@@ -189,7 +189,7 @@ it.live("checks Claude Code once Anthropic is picked, and says whether it's sign
       .resolve(CheckClaude, ModelCardMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }))
       .expect(Locator.text("Claude Max"))
       .toHaveCount(1)
-      .expect(Locator.text("Signed in to Claude Code here"))
+      .expect(Locator.text("Signed in"))
       .toHaveCount(1)
       .expect(tryAgain)
       .toBeAbsent();
@@ -227,7 +227,7 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
       .toHaveCount(1)
       .click(claudeSignIn)
       .expectMount(ClaudeSignIn())
-      .expect(Locator.text("Signing in to Claude Code here"))
+      .expect(Locator.text("Signing in…"))
       .toHaveCount(1)
       .expect(back)
       .toBeAbsent()
@@ -236,7 +236,7 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
       .mounted(ClaudeSignIn, 1000)
       .expectExact(CheckClaude.make())
       .resolve(CheckClaude, ModelCardMessage.CheckedClaude({ signedIn: true, plan: "Claude Max" }))
-      .expect(Locator.text("Signed in to Claude Code here"))
+      .expect(Locator.text("Signed in"))
       .toHaveCount(1)
       .expect(cancel)
       .toBeAbsent();
@@ -253,7 +253,7 @@ it.live("says when Claude Code's sign-in can't open, and opens it again", () =>
       .click(claudeSignIn)
       .expectMount(ClaudeSignIn())
       .mounted(ClaudeSignIn, 4000)
-      .expect(Locator.text("Couldn't open Claude Code's sign-in"))
+      .expect(Locator.text("Couldn't open the sign-in"))
       .toHaveCount(1)
       .click(tryAgain)
       .expectMount(ClaudeSignIn())
@@ -326,12 +326,12 @@ it.live("downloads Claude Code only on Continue, showing how far it has come, th
     scene
       .expectExact(CheckClaude.make())
       .resolve(CheckClaude, ModelCardMessage.FoundNoClaude())
-      .expect(Locator.text("Needs Claude Code, a 150 MB download"))
+      .expect(Locator.text("Needs a 150 MB download"))
       .toHaveCount(1)
       .click(HtmlLocator.role("button", { name: "Continue" }))
       .expectExact(DownloadClaude.make())
       .resolve(DownloadClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
-      .expect(Locator.text("Downloading Claude Code…"))
+      .expect(Locator.text("Downloading…"))
       .toHaveCount(1)
       .expectExact(WaitForClaudeDownload.make())
       .resolve(WaitForClaudeDownload, ModelCardMessage.WaitedForClaudeDownload())
@@ -340,7 +340,7 @@ it.live("downloads Claude Code only on Continue, showing how far it has come, th
         CheckClaude,
         ModelCardMessage.DownloadingClaude({ received: 58_000_000, total: 141_000_000 }),
       )
-      .expect(Locator.text("Downloading Claude Code · 58 of 141 MB"))
+      .expect(Locator.text("Downloading · 58 of 141 MB"))
       .toHaveCount(1)
       .expect(HtmlLocator.role("progressbar"))
       .toHaveAttributes({ value: "58000000", max: "141000000" })
@@ -404,13 +404,13 @@ it.live("says when Claude Code's download failed, and downloads it again", () =>
     scene
       .expectExact(CheckClaude.make())
       .resolve(CheckClaude, ModelCardMessage.FailedClaudeDownload())
-      .expect(Locator.text("Couldn't download Claude Code"))
+      .expect(Locator.text("Couldn't download"))
       .toHaveCount(1)
-      .expect(Locator.text("Lumkin gets it from Anthropic", { exact: false }))
+      .expect(Locator.text("Check that your server can reach", { exact: false }))
       .toHaveCount(1)
       .click(tryAgain)
       .expectExact(DownloadClaude.make())
-      .expect(Locator.text("Downloading Claude Code…"))
+      .expect(Locator.text("Downloading…"))
       .toHaveCount(1)
       .resolve(DownloadClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
       .expectExact(WaitForClaudeDownload.make())
@@ -429,7 +429,7 @@ it.live("offers to check Claude Code again when it can't be asked", () =>
     scene
       .expectExact(CheckClaude.make())
       .resolve(CheckClaude, ModelCardMessage.FailedCheckClaude())
-      .expect(Locator.text("Couldn't check Claude Code"))
+      .expect(Locator.text("Couldn't check your sign-in"))
       .toHaveCount(1)
       .click(tryAgain)
       .expectExact(CheckClaude.make())
