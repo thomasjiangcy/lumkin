@@ -1,7 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Exit, Layer, Logger, Runtime } from "effect";
-import { Command } from "effect/cli";
+import { Argument, Command } from "effect/cli";
 
 import { version } from "#version.ts";
 
@@ -19,11 +19,38 @@ const init = Command.make("init", {}, () =>
   ),
 ).pipe(Command.withDescription("Prints a one-time link to set up Lumkin's owner."));
 
+const join = Command.make(
+  "join",
+  {
+    address: Argument.String("address").pipe(
+      Argument.withDescription("Lumkin's address, such as https://lumkin.example.com"),
+    ),
+    code: Argument.String("code").pipe(
+      Argument.withDescription("The one-time code Lumkin gave you"),
+    ),
+  },
+  ({ address, code }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("#machines/node.ts")),
+      ({ joinWith }) => joinWith(address, code),
+    ),
+).pipe(Command.withDescription("Adds this machine to a Lumkin, and keeps it connected."));
+
+const node = Command.make("node", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#machines/node.ts")),
+    ({ node }) => node,
+  ),
+).pipe(
+  Command.withDescription("Keeps this machine connected to the Lumkin it joined."),
+  Command.withSubcommands([join]),
+);
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
-const cli = Command.make("lumkin").pipe(Command.withSubcommands([serve, init, printVersion]));
+const cli = Command.make("lumkin").pipe(Command.withSubcommands([serve, init, node, printVersion]));
 
 const teardown: Runtime.Teardown = (exit, onExit) =>
   Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)

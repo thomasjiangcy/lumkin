@@ -32,6 +32,9 @@ import {
 } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
+import { MachineRoutes } from "#machines/connect.ts";
+import { JoinCodes } from "#machines/join-codes.ts";
+import { Online } from "#machines/online.ts";
 import { Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
@@ -326,6 +329,7 @@ const Routes = Layer.mergeAll(
   Pages,
   GoogleRoutes,
   ParallelRoutes,
+  MachineRoutes,
   SameOrigin,
 );
 
@@ -343,5 +347,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide(Challenges.layerMemory),
+  Layer.provide([Challenges.layerMemory, JoinCodes.layerMemory, Online.layerMemory]),
 );

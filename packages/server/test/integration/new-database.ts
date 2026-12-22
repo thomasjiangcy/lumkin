@@ -23,7 +23,10 @@ import * as LocalSecrets from "#secrets/local.ts";
 
 const anotherThread = Layer.effectDiscard(startThread());
 
-export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.SqlClient, E, R>) =>
+export const inNewDataDirectory = <A, E, R>(
+  layer: Layer.Layer<A | SqlClient.SqlClient, E, R>,
+  url = "http://localhost",
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
@@ -33,7 +36,7 @@ export const inNewDataDirectory = <A, E, R>(layer: Layer.Layer<A | SqlClient.Sql
         ConfigProvider.layerAdd(
           ConfigProvider.fromUnknown({
             LUMKIN_DATA_DIR: directory,
-            LUMKIN_URL: "http://localhost",
+            LUMKIN_URL: url,
           }),
           { asPrimary: true },
         ),
