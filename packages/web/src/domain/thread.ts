@@ -157,6 +157,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         code: arg("path"),
         tally: counted("edited a file", (n) => `edited ${n} files`),
       };
+    case "fetch_files":
+      return {
+        doing: "Getting your files",
+        did: "Got your files",
+        tally: counted("got your files", () => "got your files"),
+      };
     case "web_fetch":
       return {
         doing: "Fetching",

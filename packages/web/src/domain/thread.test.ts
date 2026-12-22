@@ -108,6 +108,10 @@ describe("project", () => {
     expect(toolWords("change_setting", {}).tally?.many(2)).toBe("changed 2 settings");
     expect(toolWords("reply_in_thread", {}).did).toBe("Answered in a thread");
     expect(toolWords("reply_in_thread", {}).tally?.many(3)).toBe("answered in 3 threads");
+    expect(toolWords("fetch_files", { from_messages: [3] })).toMatchObject({
+      doing: "Getting your files",
+      did: "Got your files",
+    });
     expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
     expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
   });
