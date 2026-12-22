@@ -13,6 +13,12 @@ Lumkin is one executable with nothing else to install. Each release has one for 
 sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin
 ```
 
+From v0.12.0 on, GitHub also signs each one as it's built. To check that yours was built by this repository's release workflow, use the [GitHub CLI](https://cli.github.com) before you rename it:
+
+```bash
+gh attestation verify lumkin-linux-x64 --repo thomasjiangcy/lumkin --signer-workflow thomasjiangcy/lumkin/.github/workflows/release.yml
+```
+
 The macOS one is signed ad hoc, not by an Apple developer, so macOS won't open it if a browser downloaded it. Download it with `curl -LO`, or clear the browser's mark with `xattr -d com.apple.quarantine lumkin`.
 
 Set where it keeps its data and the address you'll open it at, and start it:
@@ -125,7 +131,7 @@ Then tag that commit on `main` with a signed tag, and push it:
 git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0
 ```
 
-The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64 and on macOS arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it publishes the release with the executables, their checksums and the tag's part of the changelog.
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64 and on macOS arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it signs the executables with GitHub's [artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations), and publishes the release with them, their checksums, the signatures in `lumkin.sigstore.json` and the tag's part of the changelog. Releases are immutable: once one is published, its files and tag can't change, so a mistake needs a new version.
 
 ## Working on it
 
