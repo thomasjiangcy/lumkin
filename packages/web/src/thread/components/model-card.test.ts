@@ -169,7 +169,7 @@ const anthropicKeyBox = HtmlLocator.placeholder("Paste your Anthropic API key");
 const useAnthropicKey = HtmlLocator.role("button", { name: "Or use an Anthropic API key" });
 const checking = Locator.text("Checking Claude Code…");
 const tryAgain = HtmlLocator.role("button", { name: "Try again" });
-const signedOut = Locator.text("Claude Code here isn't signed in");
+const signedOut = Locator.text("Opens Claude Code's own sign-in. Lumkin keeps none of it.");
 
 it.live("checks Claude Code once Anthropic is picked, and says whether it's signed in", () =>
   Effect.gen(function* () {
@@ -223,7 +223,7 @@ it.live("opens Claude Code's own sign-in, and checks again once it ends", () =>
     scene
       .expectExact(CheckClaude.make())
       .resolve(CheckClaude, ModelCardMessage.CheckedClaude({ signedIn: false, plan: null }))
-      .expect(Locator.text("Sign in opens Claude Code's own sign-in", { exact: false }))
+      .expect(signedOut)
       .toHaveCount(1)
       .click(claudeSignIn)
       .expectMount(ClaudeSignIn())

@@ -90,7 +90,7 @@ const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   absent: "Needs Claude Code, a 150 MB download",
   downloading: "Downloading Claude Code…",
   "download-failed": "Couldn't download Claude Code",
-  "signed-out": "Claude Code here isn't signed in",
+  "signed-out": "Opens Claude Code's own sign-in. Lumkin keeps none of it.",
   "signing-in": "Signing in to Claude Code here",
   "signed-in": "Signed in to Claude Code here",
   connecting: "Signed in to Claude Code here",
@@ -193,12 +193,6 @@ export const ClaudeAsk = <M>(
                 "Lumkin gets it from Anthropic, at downloads.claude.ai. Check that this server can reach it.",
               ),
           done && Connected(h),
-          claude.state === "signed-out" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Sign in opens Claude Code's own sign-in, running on your server. What you type there goes to Claude Code, and Lumkin keeps none of it.",
-              ),
           signingIn && [
             h.div
               .key("claude-sign-in")
