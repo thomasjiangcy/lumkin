@@ -13,6 +13,9 @@ export const namespaces = {
   locale: "Where the owner is and how they read times and dates.",
 };
 
+export const unknownZone =
+  "The owner's time zone isn't known. Ask them where they're based, save it with change_setting, then try again.";
+
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
 export type CheckNeeds = ModelConnections | Models | SqlClient.SqlClient;

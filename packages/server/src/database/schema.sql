@@ -302,3 +302,20 @@ CREATE TABLE automation_failures (
 
 CREATE INDEX automation_failures_waiting on automation_failures (run_id)
       where event_id is null;
+
+CREATE TABLE calendar_events (
+      id integer primary key autoincrement,
+      title text not null,
+      starts text not null,
+      ends text not null,
+      time_zone text,
+      place text not null,
+      notes text not null,
+      deleted_at integer,
+      created_at integer not null,
+      changed_at integer not null,
+      check (length(starts) = case when time_zone is null then 10 else 16 end),
+      check (length(ends) = length(starts))
+    ) strict;
+
+CREATE INDEX calendar_events_by_end on calendar_events (ends) where deleted_at is null;

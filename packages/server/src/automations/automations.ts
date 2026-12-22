@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
-import { readSettings } from "#settings.ts";
+import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { problemWith, timesOf, wallTime } from "./repeats.ts";
 
@@ -122,7 +122,7 @@ const timeFrom = Effect.fnUntraced(function* (threadId: number, at: string) {
     return yield* new CantAutomate({
       why: inGroup(yield* kindOf(threadId))
         ? "The owner's time zone isn't known. Ask them to tell you where they're based in their own chat with you, then to ask again."
-        : "The owner's time zone isn't known. Ask them where they're based, save it with change_setting, then try again.",
+        : unknownZone,
     });
   }
   const time = localTime.test(at)
