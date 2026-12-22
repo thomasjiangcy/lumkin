@@ -1,8 +1,9 @@
+import { ChevronLeft, X } from "lucide";
 import { Command, Route, Router, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
-import { Arrow } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 
 export const PageRoute = Route.union({
@@ -169,13 +170,13 @@ export const ThreadPage = Html.component({
                         .class("button", "quiet", "back")
                         .attrs({ type: "button", "aria-label": "Back to the main thread" })
                         .on("click", ThreadPageMessage.ClosedThread())
-                        .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
+                        .children(Icon(h, ChevronLeft)),
                       h.h2("Thread"),
                       h.button
                         .class("button", "quiet", "close")
                         .attrs({ type: "button", "aria-label": "Close the thread" })
                         .on("click", ThreadPageMessage.ClosedThread())
-                        .children(Arrow(h, "M4 4l8 8M12 4l-8 8")),
+                        .children(Icon(h, X)),
                     ),
                   ThreadView(h, {
                     key: panel.key,

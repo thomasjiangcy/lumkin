@@ -1,3 +1,5 @@
+import { File, X } from "lucide";
+import { Icon } from "#components/icons.ts";
 import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
@@ -35,30 +37,6 @@ const kindOf = (mediaType: string, name: string | undefined) => {
     : (extension ?? (mediaType.startsWith("text/") ? "Text" : "File"));
 };
 
-const Page = <M>(h: Html.H<M>) =>
-  h.svg
-    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M9 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6L9 2Zm0 0v4h4",
-        stroke: "currentColor",
-        "stroke-width": "1.3",
-        "stroke-linejoin": "round",
-      }),
-    );
-
-const Cross = <M>(h: Html.H<M>) =>
-  h.svg
-    .attrs({ width: "10", height: "10", viewBox: "0 0 10 10", fill: "none", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M2 2l6 6M8 2 2 8",
-        stroke: "currentColor",
-        "stroke-width": "1.6",
-        "stroke-linecap": "round",
-      }),
-    );
-
 const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false) =>
   h.span
     .class("file-words")
@@ -76,7 +54,7 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
       .class("file", "paper")
       .attr("title", name)
       .children(
-        h.span.class("file-mark").children(Page(h)),
+        h.span.class("file-mark").children(Icon(h, File)),
         FileWords(h, name, `${kind} · not downloaded`),
       );
   }
@@ -98,7 +76,7 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
           "aria-label": `Download ${name}`,
         })
         .children(
-          h.span.class("file-mark").children(Page(h)),
+          h.span.class("file-mark").children(Icon(h, File)),
           FileWords(h, name, `${kind} · ${sizeOf(file.size)}`),
         );
 };
@@ -121,7 +99,7 @@ export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: str
       shownAsPicture
         ? h.img.attrs({ src: file.preview ?? "", alt: file.name })
         : [
-            h.span.class("file-mark").children(Page(h)),
+            h.span.class("file-mark").children(Icon(h, File)),
             FileWords(
               h,
               file.name,
@@ -138,6 +116,6 @@ export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: str
         .class("remove")
         .attrs({ type: "button", "aria-label": `Remove ${file.name}` })
         .on("click", removed(file.key))
-        .children(Cross(h)),
+        .children(Icon(h, X)),
     );
 };

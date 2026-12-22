@@ -1,9 +1,10 @@
+import { ChevronRight, PcCase } from "lucide";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
-import { Arrow, Computer } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import { markFor, wordsFor } from "./confirm-ask.ts";
@@ -19,7 +20,7 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "telegram":
       return { mark: TelegramMark(h), title: "Connect Telegram" };
     case "machine":
-      return { mark: Computer(h), title: "Add a machine" };
+      return { mark: Icon(h, PcCase), title: "Add a machine" };
     case "switch-model":
     case "disconnect":
       return { mark: markFor(h, ask), title: wordsFor(ask).title };
@@ -66,7 +67,7 @@ export const PinnedAsks = <M>(
               .children(
                 h.span.class("ask-mark").children(mark),
                 h.span.class("pinned-title").children(title),
-                h.span.class("pinned-chevron").children(Arrow(h, "M6 4l4 4-4 4")),
+                h.span.class("pinned-chevron").children(Icon(h, ChevronRight)),
               ),
             open &&
               h.div

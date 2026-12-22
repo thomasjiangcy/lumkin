@@ -141,6 +141,11 @@
       color: var(--surface);
       cursor: pointer;
       box-shadow: 0 0 0 2px var(--surface);
+
+      .icon {
+        width: 0.75rem;
+        height: 0.75rem;
+      }
     }
   }
 }

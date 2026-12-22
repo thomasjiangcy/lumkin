@@ -95,6 +95,23 @@ a.button {
     0 2px 5px -1px var(--lift);
 }
 
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  > * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  &.filled {
+    fill: currentColor;
+  }
+}
+
 .flame {
   flex: none;
   transform-origin: 50% 87.5%;

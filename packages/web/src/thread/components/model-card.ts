@@ -1,3 +1,4 @@
+import { ArrowUpRight, ChevronRight } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema, Stream } from "effect";
@@ -5,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
-import { Arrow, External } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
 import { AskFlag, AskHead, Connected, declineAsk } from "./ask.ts";
@@ -430,7 +431,7 @@ const ProviderChoice = (h: H, provider: Provider, ways: string) =>
           " ",
           h.span.class("provider-ways").children(ways),
         ),
-      Arrow(h, "M6 3.5 10.5 8 6 12.5"),
+      Icon(h, ChevronRight),
     );
 
 const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
@@ -506,7 +507,7 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
           : h.a
               .class("button", "ask-open")
               .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
-              .children(words.open, External(h)),
+              .children(words.open, Icon(h, ArrowUpRight).class("external")),
       ),
       h.li.children(
         h.p.class("ask-note").children(words.answer),

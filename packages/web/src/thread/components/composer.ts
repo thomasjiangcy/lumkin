@@ -1,8 +1,9 @@
+import { ArrowDown, ArrowUp, Plus, Square } from "lucide";
 import { Mount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Effect, Queue, Stream } from "effect";
 
-import { Arrow } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { type Attached, AttachedFile } from "./attachments.ts";
 
 export const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
@@ -36,34 +37,12 @@ export interface ComposerMessages<M> {
   readonly jump: M;
 }
 
-const Square = <M>(h: Html.H<M>) =>
-  h.svg
-    .attrs({ width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true" })
-    .children(
-      h.rect.attrs({ x: "4", y: "4", width: "8", height: "8", rx: "1.5", fill: "currentColor" }),
-    );
-
-const up = "M8 13V3.5M3.5 7.5 8 3l4.5 4.5";
-const down = "M8 3v9.5M3.5 8.5 8 13l4.5-4.5";
-
 const Jump = <M>(h: Html.H<M>, shown: boolean, jumped: M) =>
   h.button
     .class("button", "jump", shown && "shown")
     .attrs({ type: "button", "aria-label": "Jump to latest", inert: shown ? undefined : "" })
     .on("click", jumped)
-    .children(Arrow(h, down));
-
-const Plus = <M>(h: Html.H<M>) =>
-  h.svg
-    .attrs({ width: "18", height: "18", viewBox: "0 0 18 18", fill: "none", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M9 3.5v11M3.5 9h11",
-        stroke: "currentColor",
-        "stroke-width": "1.6",
-        "stroke-linecap": "round",
-      }),
-    );
+    .children(Icon(h, ArrowDown));
 
 export const Composer = <M, R = never>(
   h: Html.H<M>,
@@ -99,7 +78,7 @@ export const Composer = <M, R = never>(
           .class("button", "quiet", "attach")
           .attr("title", "Attach files")
           .children(
-            Plus(h),
+            Icon(h, Plus),
             h.input
               .class("hidden-input")
               .attrs({ type: "file", multiple: "", "aria-label": "Attach files" })
@@ -134,6 +113,6 @@ export const Composer = <M, R = never>(
           .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })
           .disabled(!stops && (closed || !canSend(draft, attached)))
           .on("click", () => (stops ? on.stop : undefined))
-          .children(Arrow(h, up), Square(h)),
+          .children(Icon(h, ArrowUp), Icon(h, Square).class("filled")),
       ),
   );

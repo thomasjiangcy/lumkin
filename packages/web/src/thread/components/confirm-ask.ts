@@ -1,3 +1,4 @@
+import { Check } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -5,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { Disconnecting, LumkinApi, ModelSwitch } from "@lumkin/api";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
-import { Check } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { GoogleMark, Logo, ParallelMark, TelegramMark } from "#components/logos.ts";
 import {
   connectionNames,
@@ -228,7 +229,10 @@ export const ConfirmAskNoDeps = Html.component({
           ? h.div
               .class("ask-actions")
               .children(
-                h.span.class("connected").attr("role", "status").children(Check(h), words.accepted),
+                h.span
+                  .class("connected")
+                  .attr("role", "status")
+                  .children(Icon(h, Check), words.accepted),
               )
           : h.div.class("ask-actions").children(
               h.button

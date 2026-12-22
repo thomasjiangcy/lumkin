@@ -1,3 +1,4 @@
+import { Check, ChevronLeft } from "lucide";
 import { Mount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Clock, Duration, Effect, Schema, Stream } from "effect";
@@ -7,7 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 
 import type { ThreadId } from "#queries/read-thread.ts";
 
-import { Arrow, Check } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 
 export const AskHead = <M>(
   h: Html.H<M>,
@@ -29,7 +30,7 @@ export const AskHead = <M>(
         .attrs({ type: "button", "aria-label": "Back" })
         .disabled(head.disabled ?? false)
         .on("click", head.back)
-        .children(Arrow(h, "M10 3.5 5.5 8 10 12.5")),
+        .children(Icon(h, ChevronLeft)),
     h.span.class("ask-mark").children(head.mark, head.badge),
     h.div
       .class("ask-words")
@@ -75,7 +76,9 @@ export const Unread = <M>(
 export const Connected = <M>(h: Html.H<M>) =>
   h.div
     .class("ask-actions")
-    .children(h.span.class("connected").attr("role", "status").children(Check(h), "Connected"));
+    .children(
+      h.span.class("connected").attr("role", "status").children(Icon(h, Check), "Connected"),
+    );
 
 export const declineAsk = Effect.map(
   HttpApiClient.make(LumkinApi),
