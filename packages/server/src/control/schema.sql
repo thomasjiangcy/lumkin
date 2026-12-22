@@ -43,6 +43,43 @@ CREATE TABLE passkeys (
 
 CREATE INDEX passkeys_by_member on passkeys (member_id);
 
+CREATE TABLE pairing_links (
+      token_hash text primary key,
+      provider text not null,
+      member_id text not null references members (id),
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX pairing_links_by_member on pairing_links (member_id);
+
+CREATE TABLE linked_accounts (
+      provider text not null,
+      external_id text not null,
+      member_id text not null references members (id),
+      created_at integer not null,
+      primary key (provider, external_id)
+    ) strict;
+
+CREATE INDEX linked_accounts_by_member on linked_accounts (member_id);
+
+CREATE TABLE linked_groups (
+      provider text not null,
+      external_id text not null,
+      member_id text not null references members (id),
+      created_at integer not null,
+      primary key (provider, external_id)
+    ) strict;
+
+CREATE INDEX linked_groups_by_member on linked_groups (member_id);
+
+CREATE TABLE secrets (
+      name text primary key,
+      nonce blob not null,
+      ciphertext blob not null,
+      tag blob not null
+    ) strict;
+
 CREATE TABLE sessions (
       token_hash text primary key,
       member_id text not null references members (id),

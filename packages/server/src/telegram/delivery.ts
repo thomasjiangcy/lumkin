@@ -1,5 +1,15 @@
-import { Clock, Duration, Effect, FiberMap, Layer, Option, Queue, Schedule, Stream } from "effect";
-import type { SqlClient } from "effect/sql";
+import {
+  Clock,
+  Duration,
+  Effect,
+  FiberMap,
+  Layer,
+  Option,
+  Queue,
+  Redacted,
+  Schedule,
+  Stream,
+} from "effect";
 
 import {
   type Bot,
@@ -24,7 +34,8 @@ import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { ownerAccount } from "#people.ts";
+import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
+import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -35,7 +46,7 @@ import {
   groupFailureNotice,
   runFailureNotice,
 } from "./cards.ts";
-import { refused } from "./polling.ts";
+import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, parts } from "./format.ts";
 
 const provider = "telegram";
@@ -44,6 +55,8 @@ const backoff = Schedule.min([
   Schedule.exponential(Duration.seconds(1), 2),
   Schedule.spaced(Duration.minutes(5)),
 ]);
+
+type PairedBot = Option.Option.Value<Effect.Success<typeof pairedBot>>;
 
 type Next = {
   readonly externalThreadId: string;
@@ -104,6 +117,19 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
   return Option.none<Next>();
 });
 
+const reachable = Effect.fnUntraced(function* (threadId: string) {
+  const { id } = yield* Member;
+  const linked = yield* linkedState(provider, threadId);
+
+  if (Option.isNone(linked)) {
+    return linked;
+  }
+  const { audience, externalId } = linked.value;
+  const owner = yield* (audience === "private" ? accountOwner : groupOwner)(provider, externalId);
+
+  return Option.contains(owner, id) ? linked : Option.none();
+});
+
 type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>>;
 
 const typingChat = ({ externalId, working, asking }: Linked) =>
@@ -140,7 +166,7 @@ const persist = <A, R>(
     }),
     Effect.map(Option.some),
     Effect.catchTags({
-      TokenRefused: () => Effect.as(refused(telegram, bot), Option.none<A>()),
+      TokenRefused: () => Effect.as(Effect.orDie(telegram.refused(bot.token)), Option.none<A>()),
       TelegramUnavailable: () => Effect.succeedNone,
       MessageRefused: () =>
         Effect.as(
@@ -215,12 +241,12 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   group: { readonly externalThreadId: string; readonly chatId: number },
   failed: { readonly eventId: string; readonly name: string | null; readonly why: Why | null },
 ) {
-  const owner = yield* ownerAccount(provider);
+  const owner = yield* Effect.flatMap(Member, ({ id }) => accountOf(provider, id));
 
   if (Option.isNone(owner)) {
     return;
   }
-  const chatId = Number(owner.value);
+  const chatId = Number(owner.value.account);
   const asked = yield* askedBefore(group.externalThreadId, failed.eventId);
   const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
   const now = yield* Clock.currentTimeMillis;
@@ -275,11 +301,11 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
 
 const deliver = Effect.fn("telegram.deliver")(function* (
   telegram: typeof Telegram.Service,
-  bot: Bot,
+  bot: PairedBot,
   origin: string,
   threadId: string,
 ) {
-  const linked = yield* linkedState(provider, threadId);
+  const linked = yield* reachable(threadId);
 
   if (Option.isNone(linked)) {
     return;
@@ -291,7 +317,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     return;
   }
   while (true) {
-    const next = yield* nextPart(threadId, bot.connectedAt);
+    const next = yield* nextPart(threadId, bot.pairedAt);
 
     if (Option.isNone(next)) {
       break;
@@ -365,7 +391,10 @@ const typing = (telegram: typeof Telegram.Service, bot: Bot, chatId: number) =>
     .typing(bot.token, chatId)
     .pipe(Effect.ignore, Effect.repeat(Schedule.spaced(Duration.seconds(4))));
 
-const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.Service, bot: Bot) {
+const run = Effect.fn("telegram.delivery")(function* (
+  telegram: typeof Telegram.Service,
+  bot: PairedBot,
+) {
   const { origin } = yield* Effect.orDie(publicUrl);
   const updates = yield* (yield* Updates).listen("telegram-delivery");
   const typingLoops = yield* FiberMap.make<string>();
@@ -395,7 +424,7 @@ const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.
 
   const changed = Effect.fnUntraced(
     function* (threadId: string) {
-      const linked = yield* linkedState(provider, threadId);
+      const linked = yield* reachable(threadId);
       const chat = Option.flatMap(linked, typingChat);
 
       if (Option.isSome(chat)) {
@@ -418,27 +447,32 @@ const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.
   );
 });
 
+const sameBot = (a: Option.Option<PairedBot>, b: Option.Option<PairedBot>) =>
+  Option.isNone(a) || Option.isNone(b)
+    ? Option.isNone(a) && Option.isNone(b)
+    : Redacted.value(a.value.token) === Redacted.value(b.value.token) &&
+      a.value.refused === b.value.refused &&
+      a.value.pairedAt === b.value.pairedAt;
+
 export const Delivery = Layer.effectDiscard(
   Effect.gen(function* () {
     const telegram = yield* Telegram;
-    const context = yield* Effect.context<SqlClient.SqlClient | Updates>();
+    const updates = yield* (yield* Updates).listen("telegram-delivery");
 
-    yield* telegram.changes.pipe(
-      Stream.switchMap(() =>
+    yield* updates.pipe(
+      Stream.filter(({ type }) => type === "connections-changed"),
+      Stream.map(() => undefined),
+      Stream.merge(Stream.make(undefined)),
+      Stream.mapEffect(() => pairedBot),
+      Stream.changesWith(sameBot),
+      Stream.switchMap((bot) =>
         Stream.fromEffect(
-          telegram.bot.pipe(
-            Effect.orDie,
-            Effect.flatMap(
-              Option.match({
-                onNone: () => Effect.never,
-                onSome: (bot) => (bot.refused ? Effect.never : Effect.scoped(run(telegram, bot))),
-              }),
-            ),
-          ),
+          Option.isNone(bot) || bot.value.refused
+            ? Effect.never
+            : Effect.scoped(run(telegram, bot.value)),
         ),
       ),
       Stream.runDrain,
-      Effect.provide(context),
       Effect.forkScoped,
     );
   }),

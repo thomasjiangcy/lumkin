@@ -1,6 +1,9 @@
 import { Effect, Option } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
+import { isOperator } from "#control/members.ts";
+import { unlinkMember } from "#control/linked.ts";
+import { Member } from "#member/member.ts";
 import { remove } from "#machines/machines.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { currentProvider } from "#model/models.ts";
@@ -45,7 +48,9 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
     case "search":
       return yield* Effect.flatMap(Parallel, ({ forget }) => forget);
     case "telegram":
-      return yield* Effect.flatMap(Telegram, ({ forget }) => forget);
+      return (yield* isOperator)
+        ? yield* Effect.flatMap(Telegram, ({ forget }) => forget)
+        : yield* Effect.flatMap(Member, ({ id }) => unlinkMember("telegram", id));
     case "machine":
       return yield* remove(from.id);
   }
@@ -60,7 +65,7 @@ export const disconnectedResult = (from: typeof Disconnecting.Type) => {
     case "search":
       return "The owner disconnected web search. Searching asks them to connect it again.";
     case "telegram":
-      return `The owner disconnected their Telegram bot, @${from.account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
+      return `The owner disconnected Telegram, which they used through @${from.account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
     case "machine":
       return `The owner removed ${from.name}. It can't connect anymore.`;
   }

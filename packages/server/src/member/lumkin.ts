@@ -15,9 +15,8 @@ import { localInData } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
-import { Telegram } from "#connections/telegram.ts";
 import { Delivery } from "#telegram/delivery.ts";
-import { Polling } from "#telegram/polling.ts";
+import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { Online } from "#machines/online.ts";
@@ -33,7 +32,7 @@ export const MemberLumkin = Layer.mergeAll(
   MemberApp.layer,
   Workers,
   WatchQueue,
-  Polling,
+  Inbox.layer,
   Delivery,
   RunAutomations,
 ).pipe(
@@ -57,7 +56,6 @@ export const MemberLumkin = Layer.mergeAll(
     AnthropicApi.layer,
     ClaudePlan.layer,
     Parallel.layer,
-    Telegram.layer,
     ClaudeCode.layer,
   ]),
   Layer.provideMerge(Database),

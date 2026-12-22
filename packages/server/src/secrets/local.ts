@@ -5,6 +5,8 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Control } from "#control/control.ts";
+import { dataDirectory } from "#data-directory.ts";
 import { Member } from "#member/member.ts";
 import { SecretError, SecretStore } from "./store.ts";
 
@@ -118,3 +120,12 @@ export const layer = Effect.gen(function* () {
 
   return layerAt(path.join((yield* Member).folder, "secret.key"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));
+
+export const shared = Effect.gen(function* () {
+  const path = yield* Path.Path;
+
+  return layerAt(path.join(yield* dataDirectory, "secret.key"));
+}).pipe(
+  Layer.unwrap,
+  Layer.provide([NodeFileSystem.layer, NodePath.layer, Layer.effect(SqlClient.SqlClient, Control)]),
+);

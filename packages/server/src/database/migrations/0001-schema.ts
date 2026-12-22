@@ -146,11 +146,6 @@ export const schema: Migration = {
       size integer not null,
       created_at integer not null
     ) strict`,
-    `create table pairing_links (
-      token_hash text primary key,
-      expires_at integer not null,
-      created_at integer not null
-    ) strict`,
     `create table secrets (
       name text primary key,
       nonce blob not null,

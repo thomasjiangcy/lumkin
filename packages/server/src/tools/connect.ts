@@ -1,12 +1,40 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
-import { makeTool, AskOwner } from "./tool.ts";
+import { Telegram } from "#connections/telegram.ts";
+import { isOperator } from "#control/members.ts";
+import { pairedBot } from "#telegram/pairing.ts";
+import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
+
+const canPair = Effect.gen(function* () {
+  if (yield* Effect.orDie(isOperator)) {
+    return;
+  }
+  const paired = yield* pairedBot;
+
+  if (Option.isSome(paired)) {
+    return yield* new ToolFailed({
+      message: `The owner already talks to you on Telegram, at https://t.me/${paired.value.username}.`,
+    });
+  }
+  const bot = yield* Effect.orDie(Effect.flatMap(Telegram, ({ bot }) => bot));
+
+  if (!Option.exists(bot, ({ refused }) => !refused)) {
+    return yield* new ToolFailed({
+      message:
+        "There's no working Telegram bot here. Only the person who runs this Lumkin can connect one.",
+    });
+  }
+});
 
 export const connect = makeTool({
   name: "connect",
   description:
-    'Asks the owner to connect a service, with a card in the thread, and waits for them. "google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, a service is listed in your instructions and used through the codemode tool. "model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead. "telegram" is a Telegram bot of the owner\'s own, which they make with Telegram\'s BotFather, for talking to you on Telegram.',
+    'Asks the owner to connect a service, with a card in the thread, and waits for them. "google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, a service is listed in your instructions and used through the codemode tool. "model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead. "telegram" is for talking to you on Telegram.',
   parameters: Schema.Struct({ service: Schema.Literals(["google", "model", "telegram"]) }),
   replay: "safe",
-  run: ({ service }) => Effect.fail(new AskOwner({ asking: { kind: service } })),
+  run: ({ service }) =>
+    Effect.andThen(
+      service === "telegram" ? canPair : Effect.void,
+      Effect.fail(new AskOwner({ asking: { kind: service } })),
+    ),
 });

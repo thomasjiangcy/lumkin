@@ -218,6 +218,7 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
       refused: 400,
     },
     { to: "POST /connections/telegram/pairing", body: {}, refused: 404 },
+    { to: "POST /connections/telegram", body: { token: "123:mine" }, refused: 403 },
     { to: "GET /settings" },
     { to: "GET /connections" },
     { to: "GET /connections/claude" },
@@ -242,7 +243,7 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
 
 const listens = "GET /updates";
 const opensATerminal = "GET /connections/claude/sign-in";
-const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/telegram"];
+const asksSomeoneOutside = ["POST /connections/parallel"];
 
 const everyRequest = Object.values(MemberApi.groups).flatMap(({ endpoints }) =>
   Object.values(endpoints).map(({ method, path }) => `${method} ${path}`),

@@ -806,7 +806,10 @@ export const ThreadView = Html.component({
                 TelegramDisconnected(h, {
                   username: telegram,
                   reconnecting: reconnectingTelegram !== null,
-                  reconnect: ThreadViewMessage.RequestedTelegramReconnect({ username: telegram }),
+                  reconnect:
+                    bot?.canReconnect === false
+                      ? null
+                      : ThreadViewMessage.RequestedTelegramReconnect({ username: telegram }),
                   cancel: ThreadViewMessage.CancelledTelegramReconnect(),
                 }),
             ),

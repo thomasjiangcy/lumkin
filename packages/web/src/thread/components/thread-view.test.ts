@@ -1595,6 +1595,7 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
         {
           kind: "telegram" as const,
           account: "lumkin_home_bot",
+          canReconnect: true,
           refused: true,
         },
       ],
@@ -1628,6 +1629,14 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
         connections: refused.connections.map((each) => ({ ...each, refused: false })),
       })
       .expect(disconnected)
+      .toBeAbsent()
+      .loaded("thread", {
+        ...thread,
+        connections: refused.connections.map((each) => ({ ...each, canReconnect: false })),
+      })
+      .expect(disconnected)
+      .toHaveCount(1)
+      .expect(again)
       .toBeAbsent();
   }),
 );

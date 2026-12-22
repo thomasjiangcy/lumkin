@@ -3,6 +3,7 @@ import { Effect, Layer } from "effect";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
 import { Server } from "#server.ts";
+import { Inbox } from "#telegram/inbox.ts";
 
 const OnlyMember = Layer.effect(
   Members,
@@ -10,6 +11,6 @@ const OnlyMember = Layer.effect(
     open: () => Effect.succeed(lumkin),
     opened: Effect.succeed([lumkin]),
   })),
-).pipe(Layer.provide(MemberApp.layer));
+).pipe(Layer.provide([MemberApp.layer, Inbox.layer]));
 
-export const ServerForOne = Server.pipe(Layer.provide(OnlyMember));
+export const ServerForOne = Server.pipe(Layer.provideMerge(OnlyMember));

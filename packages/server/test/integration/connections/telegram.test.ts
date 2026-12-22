@@ -24,7 +24,8 @@ import { mainThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { answer, connectedResult, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
+import { connectedResult } from "#telegram/inbox.ts";
+import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
 import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
@@ -86,7 +87,7 @@ const update = (fields: Omit<Update, "raw">): Update => ({ ...fields, raw: field
 const message = (
   id: number,
   fields: Record<string, unknown>,
-  { from = 7, chat = 42, type = "private" }: { from?: number; chat?: number; type?: string } = {},
+  { from = 7, chat = 7, type = "private" }: { from?: number; chat?: number; type?: string } = {},
 ): Update => ({
   update_id: 1000 + id,
   message: {
@@ -94,6 +95,9 @@ const message = (
     chat: { id: chat, type },
     from: { id: from, first_name: "Thomas" },
     ...(typeof fields.text === "string" ? { text: fields.text } : {}),
+    ...(typeof fields.migrate_from_chat_id === "number"
+      ? { migrate_from_chat_id: fields.migrate_from_chat_id }
+      : {}),
   },
   raw: {
     update_id: 1000 + id,
@@ -174,7 +178,7 @@ const connecting = [
 ];
 
 const Served = Layer.merge(ServerForOne, Workers);
-const ServedWithTelegram = Layer.mergeAll(Served, Polling, Delivery);
+const ServedWithTelegram = Layer.merge(Polling, Delivery).pipe(Layer.provideMerge(Served));
 
 const serving = <A, E, R>(
   test: Effect.Effect<A, E, R> | ((url: string) => Effect.Effect<A, E, R>),
@@ -241,7 +245,7 @@ it.live("turns down what isn't a bot's token, without asking Telegram or keeping
 
 it("tells the model the bot's address", () => {
   expect(connectedResult("lumkin_home_bot")).toBe(
-    "The owner connected their Telegram bot, @lumkin_home_bot, at https://t.me/lumkin_home_bot, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.",
+    "The owner paired their Telegram account with the bot @lumkin_home_bot, at https://t.me/lumkin_home_bot. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.",
   );
 });
 
@@ -269,10 +273,10 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       );
       expect(yield* answer(username, start("/start someone-elses-code"))).toEqual(Option.none());
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-        Option.some({ kind: "reply", chatId: 42, text: pairedWords }),
+        Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
-      expect(Option.map(yield* telegram.bot, ({ started }) => started)).toEqual(Option.some(true));
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
 
       const events = yield* finishedTurns(2);
       expect(events.find(({ type }) => type === "answered")?.data).toEqual({
@@ -300,7 +304,7 @@ it.live("says a link has expired, and makes each new link replace the last", () 
         answer(bot.username, start(`/start ${codeOf(second.link)}`)),
       ).pipe(Effect.provide(TestClock.layer()));
 
-      expect(yield* late).toEqual(Option.some({ kind: "reply", chatId: 42, text: expiredWords }));
+      expect(yield* late).toEqual(Option.some({ kind: "reply", chatId: 7, text: expiredWords }));
     }),
   ),
 );
@@ -341,15 +345,11 @@ it.live(
     serving(
       Effect.gen(function* () {
         const telegram = yield* Telegram;
-        const started = Effect.map(
-          telegram.bot,
-          Option.map(({ started }) => started),
-        );
         const family = { token: Redacted.make("456:fake"), username: "lumkin_family_bot" };
 
-        expect(yield* telegram.connect(bot)).toBe(false);
+        yield* telegram.connect(bot);
         yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
-        expect(yield* telegram.connect(bot)).toBe(true);
+        yield* telegram.connect(bot);
 
         yield* post("/threads/main/messages", {
           content: [{ type: "text", text: "Use my family bot instead" }],
@@ -357,16 +357,18 @@ it.live(
         yield* asked;
         expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
 
-        expect(yield* telegram.connect(family)).toBe(false);
+        yield* telegram.connect(family);
         expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: false });
-        expect(yield* answer(family.username, added(7))).toEqual(Option.none());
+        expect(yield* answer(family.username, added(7))).toEqual(
+          Option.some({ kind: "leave", chatId: -100 }),
+        );
 
         const { username, link } = yield* pairing;
         expect(username).toBe("lumkin_family_bot");
         expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-          Option.some({ kind: "reply", chatId: 42, text: pairedWords }),
+          Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
         );
-        expect(yield* started).toEqual(Option.some(true));
+        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: true });
         yield* finishedTurn;
       }),
     ),
@@ -396,7 +398,7 @@ it.live(
 
         const threads = yield* sql<{ readonly id: string; readonly threadId: string }>`
         select id, thread_id as threadId from external_threads
-        where provider = 'telegram' and external_id = '42' and audience = 'private'
+        where provider = 'telegram' and external_id = '7' and audience = 'private'
       `;
         expect(threads).toHaveLength(1);
         expect(
@@ -431,7 +433,7 @@ it.live(
         expect(JSON.parse(recorded[0]?.payload ?? "")).toEqual({
           message_id: 10,
           date: 1797500000,
-          chat: { id: 42, type: "private" },
+          chat: { id: 7, type: "private" },
           from: { id: 7, is_bot: false, first_name: "Thomas" },
           text: "Can you check Thursday?",
         });
@@ -728,12 +730,12 @@ it.live(
             }
 
             const [linked] = yield* sql<{ readonly threadId: string }>`
-              select thread_id as threadId from external_threads where external_id = '42'
+              select thread_id as threadId from external_threads where external_id = '7'
             `;
             const inputs = yield* inputsOf(linked?.threadId ?? "");
             const origin = (message: number, file: string) => ({
               source: "telegram",
-              ref: { chat: 42, message, file },
+              ref: { chat: 7, message, file },
             });
             const file = (
               name: string,
@@ -840,7 +842,7 @@ const membership = (from: string, to: string) =>
   update({
     update_id: 3,
     my_chat_member: {
-      chat: { id: 42, type: "private" },
+      chat: { id: 7, type: "private" },
       from: { id: 7 },
       old_chat_member: { status: from },
       new_chat_member: { status: to },
@@ -858,7 +860,7 @@ it.live(
         yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
 
         const [linked] = yield* sql<{ readonly threadId: string }>`
-        select thread_id as threadId from external_threads where external_id = '42'
+        select thread_id as threadId from external_threads where external_id = '7'
       `;
         const threadId = linked?.threadId ?? "";
         const next = nextPart(threadId);
@@ -871,7 +873,7 @@ it.live(
         );
 
         const first = yield* replied;
-        expect(first).toMatchObject({ chatId: 42, index: 0 });
+        expect(first).toMatchObject({ chatId: 7, index: 0 });
         expect(first.html.startsWith("<b>Booked.</b> Thursday works.")).toBe(true);
         expect(first.plain.startsWith("Booked. Thursday works.")).toBe(true);
         expect(yield* typingIn(threadId)).toEqual(Option.none());
@@ -928,7 +930,7 @@ it.live(
         yield* answer(bot.username, message(10, { text: "What's the weather today?" }));
 
         const [linked] = yield* sql<{ readonly id: string; readonly threadId: string }>`
-        select id, thread_id as threadId from external_threads where external_id = '42'
+        select id, thread_id as threadId from external_threads where external_id = '7'
       `;
         const { id: externalThreadId, threadId } = linked ?? { id: "", threadId: "" };
         const ask = yield* soon(
@@ -940,7 +942,7 @@ it.live(
         expect(ask.ask).toMatchObject({ kind: "google" });
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
-        const card = cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example");
+        const card = cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example");
         expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.id}`,
@@ -1003,23 +1005,21 @@ it.live("marks a bot Telegram turned down, and clears it when the owner connects
     Effect.gen(function* () {
       const telegram = yield* Telegram;
 
-      const home = { kind: "telegram", account: bot.username };
+      const home = { kind: "telegram", account: bot.username, canReconnect: true };
 
       expect(yield* connections).toEqual([]);
 
       yield* telegram.connect(bot);
       expect(yield* connections).toEqual([]);
 
-      yield* telegram.started();
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
       yield* telegram.refused(Redacted.make("123:an-older-token"));
       expect(yield* connections).toEqual([{ ...home, refused: false }]);
 
       yield* telegram.refused(bot.token);
       expect(yield* connections).toEqual([{ ...home, refused: true }]);
 
-      expect(yield* telegram.connect({ ...bot, token: Redacted.make("123:revoked-and-new") })).toBe(
-        true,
-      );
+      yield* telegram.connect({ ...bot, token: Redacted.make("123:revoked-and-new") });
       expect(yield* connections).toEqual([{ ...home, refused: false }]);
     }),
   ),
@@ -1046,7 +1046,7 @@ it.live(
           yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
 
           const [linked] = yield* sql<{ readonly threadId: string }>`
-          select thread_id as threadId from external_threads where external_id = '42'
+          select thread_id as threadId from external_threads where external_id = '7'
         `;
           const threadId = linked?.threadId ?? "";
           const notice = yield* soon(
@@ -1058,7 +1058,7 @@ it.live(
 
           expect(notice).toMatchObject({
             kind: "failed",
-            chatId: 42,
+            chatId: 7,
             why: { reason: "AuthenticationError", provider: "openai_api" },
           });
           expect(yield* model).toBe("openai_api");
@@ -1093,7 +1093,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
       yield* answer(bot.username, message(10, { text: "Disconnect OpenAI." }));
 
       const [linked] = yield* sql<{ readonly id: string; readonly threadId: string }>`
-        select id, thread_id as threadId from external_threads where external_id = '42'
+        select id, thread_id as threadId from external_threads where external_id = '7'
       `;
       const { id: externalThreadId, threadId } = linked ?? { id: "", threadId: "" };
       const ask = yield* soon(
@@ -1108,7 +1108,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: JSON.stringify(cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example")),
+        payload: JSON.stringify(cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example")),
       });
       expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
@@ -1140,7 +1140,7 @@ it.live("disconnects web search when the owner presses its button on Telegram", 
       yield* answer(bot.username, message(10, { text: "Disconnect web search." }));
 
       const [linked] = yield* sql<{ readonly threadId: string }>`
-        select thread_id as threadId from external_threads where external_id = '42'
+        select thread_id as threadId from external_threads where external_id = '7'
       `;
       const threadId = linked?.threadId ?? "";
       const { id, ask } = yield* soon(
@@ -1185,7 +1185,7 @@ it.live("searches with Parallel's free tier when the owner presses its button on
       yield* answer(bot.username, message(10, { text: "What's new in Lisbon?" }));
 
       const [linked] = yield* sql<{ readonly threadId: string }>`
-        select thread_id as threadId from external_threads where external_id = '42'
+        select thread_id as threadId from external_threads where external_id = '7'
       `;
       const threadId = linked?.threadId ?? "";
       const ask = yield* soon(
@@ -1196,7 +1196,7 @@ it.live("searches with Parallel's free tier when the owner presses its button on
       );
       expect(ask.ask.kind).toBe("search");
       expect(
-        cardFor({ ...ask, ranOut: false }, 42, "https://lumkin.example").reply_markup
+        cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example").reply_markup
           ?.inline_keyboard[0]?.[1],
       ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.id}` });
 
@@ -1279,7 +1279,7 @@ it.live(
                 mediaType: "application/pdf",
                 size: bytes("%PDF-1.4 late").length,
                 name: "late.pdf",
-                origin: { source: "telegram", ref: { chat: 42, message: 21, file: "late" } },
+                origin: { source: "telegram", ref: { chat: 7, message: 21, file: "late" } },
               },
               { type: "text", text: `Message ${gone?.seq}:` },
               {
@@ -1507,7 +1507,7 @@ it.live("disconnects from its own button, then comes back without what it missed
         const sql = yield* SqlClient.SqlClient;
         const eventsOf = Effect.gen(function* () {
           const [linked] = yield* sql<{ readonly threadId: string }>`
-            select thread_id as threadId from external_threads where external_id = '42'
+            select thread_id as threadId from external_threads where external_id = '7'
           `;
           return yield* readEvents(linked?.threadId ?? "");
         });
@@ -1548,7 +1548,11 @@ it.live("disconnects from its own button, then comes back without what it missed
         ]);
         expect(finished.find(({ type }) => type === "answered")?.data).toMatchObject({
           answer: "connected",
-          result: disconnectedResult({ kind: "telegram", account: "lumkin_home_bot" }),
+          result: disconnectedResult({
+            kind: "telegram",
+            account: "lumkin_home_bot",
+            ends: "bot",
+          }),
         });
         expect(texts()).toHaveLength(3);
 

@@ -4,13 +4,15 @@ import type { SqlClient } from "effect/sql";
 import type { Google } from "#connections/google.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
+import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
-import type { Models } from "#model/models.ts";
-import type { ModelConnections } from "#model/providers.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
+import type { Member } from "#member/member.ts";
+import type { Models } from "#model/models.ts";
+import type { ModelConnections } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, type Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -98,6 +100,8 @@ export const toolsFor = (
     | Online
     | Parallel
     | Telegram
+    | Control
+    | Member
   >,
 ): ReadonlyArray<RegisteredTool> => {
   const searchWeb = withService(webSearch, Search, search);
@@ -135,7 +139,7 @@ export const toolsFor = (
     ...inEveryThread,
     searchWeb,
     withService(codemode, McpServers, mcp),
-    connect,
+    withContext(connect, services),
     addMachine,
     ...(operator ? [invitePerson] : []),
     withContext(listMachines, services),

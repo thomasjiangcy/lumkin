@@ -18,36 +18,6 @@ export const ownerId = Effect.fn("people.owner")(function* () {
   return id;
 });
 
-export const isOwner = Effect.fn("people.isOwner")(function* (
-  provider: string,
-  externalId: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const found = yield* sql`
-    select 1 from identities join people on people.id = identities.person_id
-    where people.owner = 1 and identities.provider = ${provider}
-      and identities.external_id = ${externalId}
-  `;
-
-  return found.length > 0;
-});
-
-export const ownerAccount = Effect.fn("people.ownerAccount")(function* (provider: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: Schema.Struct({ externalId: Schema.String }),
-    execute: (provider) => sql`
-      select identities.external_id as externalId
-      from identities join people on people.id = identities.person_id
-      where people.owner = 1 and identities.provider = ${provider}
-      order by identities.created_at desc, identities.id limit 1
-    `,
-  });
-
-  return Option.map(yield* find(provider), ({ externalId }) => externalId);
-});
-
 export const personFor = Effect.fn("people.personFor")(function* (
   provider: string,
   externalId: string,

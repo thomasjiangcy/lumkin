@@ -1,148 +1,142 @@
-import { Duration, Effect, Layer, Option, Stream } from "effect";
-import type { SqlClient } from "effect/sql";
+import { Context, Duration, Effect, Layer, Option, Stream } from "effect";
 
-import { disconnect } from "#connections/disconnect.ts";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
-import { setBlocked, threadFor } from "#external/threads.ts";
-import { isOwner } from "#people.ts";
-import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
-import { askById, connectedAsks } from "#thread/asks.ts";
-import { threadChanged } from "#thread/events.ts";
-import { Wakeup } from "#thread/wakeup.ts";
-import { Updates } from "#updates.ts";
-import { pressed } from "./cards.ts";
-import { received, receivedInGroup } from "./messages.ts";
-import { pair } from "./pairing.ts";
+import { accountOwner, giveGroup, groupOwner, linkAccount, pairingWith } from "#control/linked.ts";
+import { Members } from "#member/members.ts";
+import { type Action, Inbox } from "./inbox.ts";
 
 export const pairedWords =
   "Hi, it's Lumkin. You're paired, so I'll know it's you here. Message me here as you would on Lumkin's page.";
 
 export const expiredWords = "That link has expired. Open the new one from Lumkin's page.";
 
-export const connectedResult = (username: string) =>
-  `The owner connected their Telegram bot, @${username}, at https://t.me/${username}, and paired their Telegram account with it. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
+export const takenWords =
+  "Someone else here already uses this Telegram account with Lumkin. Open the link from another one.";
 
-export const telegramConnected = Effect.fn("telegram.connected")(function* (username: string) {
-  const waited = yield* connectedAsks(
-    "telegram",
-    { kind: "telegram", account: username },
-    connectedResult(username),
-  );
-  const { send } = yield* Updates;
-
-  yield* send({ type: "connections-changed" });
-  if (waited.length > 0) {
-    yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
-    yield* Effect.forEach(waited, threadChanged, { discard: true });
-  }
-});
-
-export type Action =
-  | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
-  | { readonly kind: "leave"; readonly chatId: number }
-  | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
-
-export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
-
-const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
-  const button = pressed(data);
-
-  if (button === null) {
-    return {};
-  }
-  const found = yield* askById(button.askId);
-
-  if (Option.isNone(found)) {
-    return {};
-  }
-  const { thread, ask } = found.value;
-
-  switch (button.answer) {
-    case "decline":
-      yield* decline(thread, ask.toolCallId);
-      return {};
-    case "search":
-      yield* useFreeSearch();
-      return {};
-    case "switch":
-      yield* switchModel(thread, ask.toolCallId);
-      return {};
-    case "disconnect":
-      return yield* disconnect(thread, ask.toolCallId).pipe(
-        Effect.as({}),
-        Effect.catchTag("GoogleUnreachable", () => Effect.succeed({ text: stillConnectedWords })),
-      );
-  }
-});
-
+const provider = "telegram";
 const away = new Set(["left", "kicked"]);
 const groups = new Set(["group", "supergroup"]);
 
-export const answer = Effect.fn("telegram.answer")(function* (username: string, update: Update) {
-  const query = update.callback_query;
+const inboxOf = Effect.fnUntraced(function* (memberId: string) {
+  const { open } = yield* Members;
+
+  return Context.get(yield* open(memberId), Inbox);
+}, Effect.scoped);
+
+const pair = Effect.fn("telegram.pair")(function* (
+  username: string,
+  code: string,
+  user: { readonly id: number; readonly name: string },
+) {
+  const account = String(user.id);
+  const link = yield* pairingWith(provider, code);
+
+  if (Option.isNone(link)) {
+    return null;
+  }
+  const { memberId, expired } = link.value;
+
+  if (expired) {
+    return expiredWords;
+  }
+  if (Option.exists(yield* accountOwner(provider, account), (other) => other !== memberId)) {
+    return takenWords;
+  }
+  const inbox = yield* inboxOf(memberId);
+
+  yield* inbox.knowOwner(account, user.name);
+  yield* linkAccount(provider, account, memberId);
+  yield* inbox.connected(username);
+
+  return pairedWords;
+});
+
+const ownerOfGroup = Effect.fnUntraced(function* (chatId: number, upgradedFrom?: number) {
+  const owner = yield* groupOwner(provider, String(chatId));
+
+  if (Option.isSome(owner) || upgradedFrom === undefined) {
+    return owner;
+  }
+  const before = yield* groupOwner(provider, String(upgradedFrom));
+
+  if (Option.isSome(before)) {
+    yield* giveGroup(provider, String(chatId), before.value);
+  }
+  return before;
+});
+
+interface Route {
+  readonly memberId: Option.Option<string>;
+  readonly action?: Action;
+}
+
+const nobody: Route = { memberId: Option.none() };
+
+const route = Effect.fn("telegram.route")(function* (username: string, update: Update) {
+  const { callback_query: query, my_chat_member: membership, message } = update;
 
   if (query !== undefined) {
-    const said = (yield* isOwner("telegram", String(query.from.id)))
-      ? yield* press(query.data)
-      : {};
+    const memberId = yield* accountOwner(provider, String(query.from.id));
 
-    return Option.some<Action>({ kind: "acknowledge", id: query.id, ...said });
+    return { memberId, action: { kind: "acknowledge", id: query.id } } satisfies Route;
   }
-  const membership = update.my_chat_member;
-
   if (membership !== undefined && membership.chat.type === "private") {
-    const blocked = membership.new_chat_member.status === "kicked";
-    const thread = yield* setBlocked("telegram", String(membership.chat.id), blocked);
-
-    if (Option.isSome(thread)) {
-      yield* threadChanged(thread.value);
-    }
-    return Option.none<Action>();
+    return { memberId: yield* accountOwner(provider, String(membership.chat.id)) };
   }
   if (membership !== undefined) {
-    const joined =
-      away.has(membership.old_chat_member.status) && !away.has(membership.new_chat_member.status);
+    const { chat, from, old_chat_member: before, new_chat_member: after } = membership;
 
-    if (joined && !(yield* isOwner("telegram", String(membership.from.id)))) {
-      return Option.some<Action>({ kind: "leave", chatId: membership.chat.id });
+    if (!away.has(before.status) || away.has(after.status)) {
+      return nobody;
     }
-    if (joined && groups.has(membership.chat.type)) {
-      yield* threadFor("telegram", String(membership.chat.id), "shared");
+    const memberId = yield* accountOwner(provider, String(from.id));
+
+    if (Option.isNone(memberId)) {
+      return { memberId, action: { kind: "leave", chatId: chat.id } } satisfies Route;
     }
-    return Option.none<Action>();
+    if (!groups.has(chat.type)) {
+      return nobody;
+    }
+    yield* giveGroup(provider, String(chat.id), memberId.value);
+
+    return { memberId };
   }
-  const message = update.message;
-
   if (message !== undefined && groups.has(message.chat.type)) {
-    yield* receivedInGroup(username, update);
-    return Option.none<Action>();
+    return { memberId: yield* ownerOfGroup(message.chat.id, message.migrate_from_chat_id) };
   }
   if (message === undefined || message.chat.type !== "private" || message.from === undefined) {
-    return Option.none<Action>();
+    return nobody;
   }
+  const { id, first_name: name } = message.from;
   const code = /^\/start (\S+)$/.exec(message.text ?? "")?.[1];
 
   if (code === undefined) {
-    if (message.text !== "/start" && (yield* isOwner("telegram", String(message.from.id)))) {
-      yield* received(update);
-    }
-    return Option.none<Action>();
+    return message.text === "/start"
+      ? nobody
+      : { memberId: yield* accountOwner(provider, String(id)) };
   }
-  const result = yield* pair(code, { id: message.from.id, name: message.from.first_name });
+  const text = yield* pair(username, code, { id, name });
 
-  if (result === "unknown") {
-    return Option.none<Action>();
-  }
-  if (result === "paired") {
-    yield* Effect.flatMap(Telegram, (telegram) => telegram.started());
-    yield* telegramConnected(username);
-  }
+  return text === null
+    ? nobody
+    : ({
+        memberId: Option.none(),
+        action: { kind: "reply", chatId: message.chat.id, text },
+      } satisfies Route);
+});
 
-  return Option.some<Action>({
-    kind: "reply",
-    chatId: message.chat.id,
-    text: result === "paired" ? pairedWords : expiredWords,
-  });
+const follow = Effect.fnUntraced(function* (
+  username: string,
+  update: Update,
+  { memberId, action }: Route,
+) {
+  return Option.isSome(memberId)
+    ? yield* Effect.flatMap(inboxOf(memberId.value), ({ take }) => take(username, update))
+    : Option.fromUndefinedOr(action);
+});
+
+export const answer = Effect.fn("telegram.answer")(function* (username: string, update: Update) {
+  return yield* follow(username, update, yield* route(username, update));
 });
 
 const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) => {
@@ -162,32 +156,43 @@ const act = (telegram: typeof Telegram.Service, bot: Bot, action: Action) => {
   }
 };
 
-export const refused = Effect.fn("telegram.refused")(function* (
-  telegram: typeof Telegram.Service,
-  bot: Bot,
-) {
-  yield* Effect.logWarning("Telegram turned down the bot's token, so Lumkin stopped using it");
-  yield* Effect.orDie(telegram.refused(bot.token));
-  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
-});
+const orNothing = <A, E, R>(effect: Effect.Effect<A, E, R>, otherwise: A) =>
+  Effect.catchCause(effect, (cause) =>
+    Effect.as(Effect.logWarning("Couldn't handle a Telegram update", cause), otherwise),
+  );
 
 const handle = Effect.fn("telegram.handle")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
-  update: Update,
+  updates: ReadonlyArray<Update>,
 ) {
-  const action = yield* answer(bot.username, update).pipe(
-    Effect.catchCause((cause) =>
-      Effect.as(
-        Effect.logWarning("Couldn't handle a Telegram update", cause),
-        Option.none<Action>(),
-      ),
-    ),
-  );
+  const work = new Map<string, Array<{ readonly update: Update; readonly route: Route }>>();
 
-  if (Option.isSome(action)) {
-    yield* act(telegram, bot, action.value);
+  for (const update of updates) {
+    const routed = yield* orNothing(route(bot.username, update), nobody);
+    const key = Option.getOrElse(routed.memberId, () => "");
+
+    work.set(key, [...(work.get(key) ?? []), { update, route: routed }]);
   }
+  yield* Effect.forEach(
+    work.values(),
+    Effect.forEach(
+      ({ update, route }) => {
+        const handled = orNothing(follow(bot.username, update, route), Option.none()).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.void,
+              onSome: (action) => act(telegram, bot, action),
+            }),
+          ),
+        );
+
+        return update.callback_query === undefined ? handled : Effect.uninterruptible(handled);
+      },
+      { discard: true },
+    ),
+    { concurrency: "unbounded", discard: true },
+  );
 });
 
 const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Service, bot: Bot) {
@@ -198,15 +203,14 @@ const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Ser
       Effect.catchTags({
         TelegramUnavailable: ({ retryAfter }) =>
           Effect.as(Effect.sleep(retryAfter ?? Duration.seconds(5)), []),
-        TokenRefused: () => Effect.andThen(refused(telegram, bot), Effect.never),
+        TokenRefused: () => Effect.andThen(Effect.orDie(telegram.refused(bot.token)), Effect.never),
       }),
     );
+    const last = updates.at(-1);
 
-    for (const update of updates) {
-      const handled = handle(telegram, bot, update);
-
-      yield* update.callback_query === undefined ? handled : Effect.uninterruptible(handled);
-      offset = update.update_id + 1;
+    if (last !== undefined) {
+      yield* handle(telegram, bot, updates);
+      offset = last.update_id + 1;
     }
   }
 });
@@ -214,7 +218,6 @@ const poll = Effect.fn("telegram.poll")(function* (telegram: typeof Telegram.Ser
 export const Polling = Layer.effectDiscard(
   Effect.gen(function* () {
     const telegram = yield* Telegram;
-    const context = yield* Effect.context<SqlClient.SqlClient | Wakeup | Updates | Telegram>();
 
     yield* telegram.changes.pipe(
       Stream.switchMap(() =>
@@ -231,7 +234,6 @@ export const Polling = Layer.effectDiscard(
         ),
       ),
       Stream.runDrain,
-      Effect.provide(context),
       Effect.forkScoped,
     );
   }),

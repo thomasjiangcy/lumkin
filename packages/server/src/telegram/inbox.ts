@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+
+import { Clock, Context, Effect, Layer, Option, Stream } from "effect";
+import { SqlClient } from "effect/sql";
+
+import { disconnect } from "#connections/disconnect.ts";
+import { Telegram, type Update } from "#connections/telegram.ts";
+import { setBlocked, threadFor } from "#external/threads.ts";
+import { ownerId } from "#people.ts";
+import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
+import { askById, connectedAsks } from "#thread/asks.ts";
+import { threadChanged } from "#thread/events.ts";
+import { Wakeup } from "#thread/wakeup.ts";
+import { Updates } from "#updates.ts";
+import { pressed } from "./cards.ts";
+import { received, receivedInGroup } from "./messages.ts";
+
+export type Action =
+  | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
+  | { readonly kind: "leave"; readonly chatId: number }
+  | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
+
+export const connectedResult = (username: string) =>
+  `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
+
+export const telegramConnected = Effect.fn("telegram.connected")(function* (username: string) {
+  const waited = yield* connectedAsks(
+    "telegram",
+    { kind: "telegram", account: username },
+    connectedResult(username),
+  );
+  const { send } = yield* Updates;
+
+  yield* send({ type: "connections-changed" });
+  if (waited.length > 0) {
+    yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
+    yield* Effect.forEach(waited, threadChanged, { discard: true });
+  }
+});
+
+export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
+
+const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
+  const button = pressed(data);
+
+  if (button === null) {
+    return {};
+  }
+  const found = yield* askById(button.askId);
+
+  if (Option.isNone(found)) {
+    return {};
+  }
+  const { thread, ask } = found.value;
+
+  switch (button.answer) {
+    case "decline":
+      yield* decline(thread, ask.toolCallId);
+      return {};
+    case "search":
+      yield* useFreeSearch();
+      return {};
+    case "switch":
+      yield* switchModel(thread, ask.toolCallId);
+      return {};
+    case "disconnect":
+      return yield* disconnect(thread, ask.toolCallId).pipe(
+        Effect.as({}),
+        Effect.catchTag("GoogleUnreachable", () => Effect.succeed({ text: stillConnectedWords })),
+      );
+  }
+});
+
+const take = Effect.fn("telegram.take")(function* (username: string, update: Update) {
+  const { callback_query: query, my_chat_member: membership, message } = update;
+
+  if (query !== undefined) {
+    return Option.some<Action>({
+      kind: "acknowledge",
+      id: query.id,
+      ...(yield* press(query.data)),
+    });
+  }
+  if (membership !== undefined && membership.chat.type === "private") {
+    const blocked = membership.new_chat_member.status === "kicked";
+    const thread = yield* setBlocked("telegram", String(membership.chat.id), blocked);
+
+    if (Option.isSome(thread)) {
+      yield* threadChanged(thread.value);
+    }
+  } else if (membership !== undefined) {
+    yield* threadFor("telegram", String(membership.chat.id), "shared");
+  } else if (message?.chat.type === "private") {
+    yield* received(update);
+  } else {
+    yield* receivedInGroup(username, update);
+  }
+  return Option.none<Action>();
+});
+
+const knowOwner = Effect.fn("telegram.knowOwner")(function* (account: string, name: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    insert into identities ${sql.insert({
+      id: randomUUID(),
+      person_id: yield* ownerId(),
+      provider: "telegram",
+      external_id: account,
+      name,
+      created_at: yield* Clock.currentTimeMillis,
+    })}
+    on conflict (provider, external_id) do update
+      set person_id = excluded.person_id, name = excluded.name
+  `;
+});
+
+type Needs = Effect.Services<
+  ReturnType<typeof take> | ReturnType<typeof knowOwner> | ReturnType<typeof telegramConnected>
+>;
+
+export class Inbox extends Context.Service<
+  Inbox,
+  {
+    readonly take: (username: string, update: Update) => Effect.Effect<Option.Option<Action>>;
+    readonly knowOwner: (account: string, name: string) => Effect.Effect<void>;
+    readonly connected: (username: string) => Effect.Effect<void>;
+  }
+>()("lumkin/telegram/Inbox") {
+  static readonly layer = Layer.effect(
+    Inbox,
+    Effect.gen(function* () {
+      const context = yield* Effect.context<Needs>();
+      const { changes } = yield* Telegram;
+      const { send } = yield* Updates;
+
+      yield* changes.pipe(
+        Stream.drop(1),
+        Stream.runForEach(() => send({ type: "connections-changed" })),
+        Effect.forkScoped,
+      );
+
+      return {
+        take: (username, update) =>
+          take(username, update).pipe(Effect.orDie, Effect.provide(context)),
+        knowOwner: (account, name) =>
+          knowOwner(account, name).pipe(Effect.orDie, Effect.provide(context)),
+        connected: (username) =>
+          telegramConnected(username).pipe(Effect.orDie, Effect.provide(context)),
+      };
+    }),
+  );
+}

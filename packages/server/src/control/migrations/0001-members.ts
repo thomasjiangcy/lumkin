@@ -34,6 +34,36 @@ export const members: Migration = {
       created_at integer not null
     ) strict`,
     "create index passkeys_by_member on passkeys (member_id)",
+    `create table pairing_links (
+      token_hash text primary key,
+      provider text not null,
+      member_id text not null references members (id),
+      expires_at integer not null,
+      created_at integer not null
+    ) strict`,
+    "create index pairing_links_by_member on pairing_links (member_id)",
+    `create table linked_accounts (
+      provider text not null,
+      external_id text not null,
+      member_id text not null references members (id),
+      created_at integer not null,
+      primary key (provider, external_id)
+    ) strict`,
+    "create index linked_accounts_by_member on linked_accounts (member_id)",
+    `create table linked_groups (
+      provider text not null,
+      external_id text not null,
+      member_id text not null references members (id),
+      created_at integer not null,
+      primary key (provider, external_id)
+    ) strict`,
+    "create index linked_groups_by_member on linked_groups (member_id)",
+    `create table secrets (
+      name text primary key,
+      nonce blob not null,
+      ciphertext blob not null,
+      tag blob not null
+    ) strict`,
     `create table sessions (
       token_hash text primary key,
       member_id text not null references members (id),
