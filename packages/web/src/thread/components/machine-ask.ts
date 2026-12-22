@@ -1,10 +1,11 @@
+import { Check, Copy, PcCase } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { Check, Computer, Copy } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
 
@@ -150,7 +151,7 @@ export const MachineAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: Computer(h), title: "Add a machine" },
+          { id: title, mark: Icon(h, PcCase), title: "Add a machine" },
           model.failed
             ? AskFlag(h, "Lumkin didn't answer. Check your connection, and try again.")
             : h.p
@@ -179,7 +180,7 @@ export const MachineAskNoDeps = Html.component({
               ),
               h.span
                 .class("copy", model.copied && "copied")
-                .children(model.copied ? Check(h) : Copy(h)),
+                .children(Icon(h, model.copied ? Check : Copy)),
             ),
         h.div.class("ask-actions").children(
           h.button

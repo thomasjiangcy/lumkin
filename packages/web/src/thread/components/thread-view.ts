@@ -1,3 +1,4 @@
+import { Check, ChevronRight, Reply } from "lucide";
 import { Command, Component, Mount, UiSchema, type View } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription, Markdown, MarkdownParser } from "@effect/ui/html";
 import { DateTime, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
@@ -26,7 +27,7 @@ import {
 } from "#domain/thread.ts";
 import { failureWords, type Why } from "#domain/failures.ts";
 import { Flame } from "#components/flame.ts";
-import { Check } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures, SentFile, tooLarge } from "./attachments.ts";
@@ -536,21 +537,6 @@ const plainOf = (text: string) => {
   return plain.length > previewLength ? `${plain.slice(0, previewLength - 1)}…` : plain;
 };
 
-const Chevron = (h: H) =>
-  h.svg
-    .class("chevron")
-    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M4.5 2.5 8 6l-3.5 3.5",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": "1.5",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      }),
-    );
-
 const EarlierFailed = (h: H) =>
   h.p
     .key("earlier-failed")
@@ -563,21 +549,6 @@ const EarlierFailed = (h: H) =>
         .attr("type", "button")
         .on("click", ThreadViewMessage.NearedEarlier())
         .children("Try again"),
-    );
-
-const ReplyIcon = (h: H) =>
-  h.svg
-    .class("reply-icon")
-    .attrs({ viewBox: "0 0 12 12", "aria-hidden": "true" })
-    .children(
-      h.path.attrs({
-        d: "M4.5 3 1.5 6l3 3M1.5 6H7a3 3 0 0 1 3 3v.5",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": "1.4",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      }),
     );
 
 const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
@@ -608,7 +579,7 @@ const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
       })
       .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
       .children(
-        marked ? h.span.class("dot") : ReplyIcon(h),
+        marked ? h.span.class("dot") : Icon(h, Reply).class("reply-icon"),
         thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
         thread.asking
           ? h.span.class("preview").children("Waiting for you")
@@ -657,7 +628,7 @@ const ReplyButton = (h: H, eventId: number) =>
     .class("reply")
     .attrs({ type: "button", title: "Reply in thread", "aria-label": "Reply in thread" })
     .on("click", ThreadViewMessage.ClickedReply({ eventId }))
-    .children(ReplyIcon(h));
+    .children(Icon(h, Reply).class("reply-icon"));
 
 const Avatar = (h: H, working: boolean) =>
   h.div.class("avatar", working && "working").children(Flame(h));
@@ -721,7 +692,7 @@ const StepsLine = (
                     ? ThinkingWords(h, item.pending, waited)
                     : "Thinking",
             ),
-          Chevron(h),
+          Icon(h, ChevronRight).class("chevron"),
         ),
       isOpen &&
         h.div
@@ -776,7 +747,10 @@ const Line = (
             .attrs({ type: "button", "aria-expanded": String(isOpen) })
             .disabled(!more)
             .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
-            .children(h.span.class("label").children(item.heading ?? "Thought"), Chevron(h)),
+            .children(
+              h.span.class("label").children(item.heading ?? "Thought"),
+              Icon(h, ChevronRight).class("chevron"),
+            ),
           isOpen && h.div.class("thought-text").children(Said(h, item.text)),
         );
     }
@@ -807,7 +781,7 @@ const Line = (
                   skipped && h.span.class("aside").children(" · skipped"),
                   waiting && h.span.class("aside").children(" · waiting for you"),
                 ),
-              Chevron(h),
+              Icon(h, ChevronRight).class("chevron"),
             ),
           isOpen &&
             at !== null &&
@@ -820,7 +794,7 @@ const Line = (
         .key(item.key)
         .class("connected-line")
         .attr("role", "status")
-        .children(Check(h), item.words);
+        .children(Icon(h, Check), item.words);
     case "pending":
     case "steps":
       return null;

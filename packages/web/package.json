@@ -19,7 +19,8 @@
     "@lumkin/api": "workspace:*",
     "@wterm/dom": "0.6.1",
     "@wterm/ghostty": "0.6.1",
-    "effect": "4.1.7"
+    "effect": "4.1.7",
+    "lucide": "1.94.0"
   },
   "devDependencies": {
     "@effect/platform-node": "4.1.7",

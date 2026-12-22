@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide";
 import { Command, Component, UiSchema, type View } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
@@ -5,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
-import { External } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -256,7 +257,11 @@ export const SearchAskNoDeps = Html.component({
           h.div.class("ask-actions").children(
             notNow(h, busy, declining),
             signingIn
-              ? signIn(["button", "ask-open"], "Open Parallel again", External(h))
+              ? signIn(
+                  ["button", "ask-open"],
+                  "Open Parallel again",
+                  Icon(h, ArrowUpRight).class("external"),
+                )
               : ranOut
                 ? signIn(["button", "primary"], "Sign in to Parallel")
                 : h.button
@@ -308,7 +313,7 @@ export const SearchAskNoDeps = Html.component({
         h.a
           .class("button", "ask-open")
           .attrs({ href: "https://platform.parallel.ai", target: "_blank", rel: "noreferrer" })
-          .children("Get a key from Parallel", External(h)),
+          .children("Get a key from Parallel", Icon(h, ArrowUpRight).class("external")),
         h.input
           .class("ask-key")
           .attrs({

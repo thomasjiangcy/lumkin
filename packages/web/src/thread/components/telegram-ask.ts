@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
@@ -5,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
-import { External } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { TelegramMark } from "#components/logos.ts";
 import { AskFlag, AskHead, Connected, declineAsk, Lapses, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -361,7 +362,7 @@ export const TelegramAskNoDeps = Html.component({
             h.a
               .class("button", "ask-open")
               .attrs({ href: "https://t.me/BotFather", target: "_blank", rel: "noreferrer" })
-              .children("Open BotFather", External(h)),
+              .children("Open BotFather", Icon(h, ArrowUpRight).class("external")),
             h.p
               .class("ask-note")
               .children(

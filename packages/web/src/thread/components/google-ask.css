@@ -19,9 +19,9 @@
       white-space: nowrap;
     }
 
-    .copy svg {
-      width: 1rem;
-      height: 1rem;
+    .copy {
+      display: grid;
+      place-items: center;
     }
   }
 

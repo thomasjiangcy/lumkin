@@ -308,9 +308,8 @@
   }
 
   .chevron {
-    flex: none;
-    width: 0.75rem;
-    height: 0.75rem;
+    width: 0.875rem;
+    height: 0.875rem;
     opacity: 0;
     transition:
       transform 300ms var(--ease),

@@ -1,8 +1,9 @@
+import { X } from "lucide";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
-import { Arrow } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
 import { headFor } from "./pinned-asks.ts";
 
@@ -32,7 +33,7 @@ export const SetupDrawer = <M>(
             .class("button", "quiet", "drawer-close")
             .attrs({ type: "button", "aria-label": "Close" })
             .on("click", options.close)
-            .children(Arrow(h, "M4 4l8 8M12 4l-8 8")),
+            .children(Icon(h, X)),
           AskCard(h, { ask: options.ask, thread: options.thread, origin: options.origin }),
         ),
     );

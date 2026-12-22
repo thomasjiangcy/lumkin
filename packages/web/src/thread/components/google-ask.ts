@@ -1,3 +1,4 @@
+import { ArrowUpRight, Check, Copy } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
@@ -5,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
-import { Check, External, Copy } from "#components/icons.ts";
+import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -124,7 +125,7 @@ const Open = <M>(h: Html.H<M>, href: string, words: string) =>
   h.a
     .class("button", "ask-open")
     .attrs({ href, target: "_blank", rel: "noreferrer" })
-    .children(words, External(h));
+    .children(words, Icon(h, ArrowUpRight).class("external"));
 
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
@@ -270,7 +271,7 @@ export const GoogleAskNoDeps = Html.component({
                     "aria-label": model.copied ? "Copied" : "Copy the return address",
                   })
                   .on("click", GoogleAskMessage.RequestedCopy())
-                  .children(model.copied ? Check(h) : Copy(h)),
+                  .children(Icon(h, model.copied ? Check : Copy)),
               ),
             ),
             h.li.children(
