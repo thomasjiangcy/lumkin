@@ -3,7 +3,6 @@ import { SqlClient } from "effect/sql";
 
 import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
-import { whyTooLarge } from "#files/limits.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
@@ -58,6 +57,8 @@ const Written = Schema.Struct({
 type Written = typeof Written.Type;
 
 const written = Schema.decodeUnknownOption(Written);
+
+const largestDownload = 20 * 1024 ** 2;
 
 const Sized = {
   file_id: Schema.String,
@@ -133,16 +134,18 @@ const contentOf = Effect.fn("telegram.content")(function* (
   }
   const { fileId, size, mediaType, name } = attachment.value;
   const origin: Origin = { source, ref: { ...at, file: fileId } };
+  const tooLarge = size !== undefined && size > largestDownload;
   const missing = {
     type: "file" as const,
     mediaType,
     ...(size === undefined ? {} : { size }),
     name,
+    ...(tooLarge ? { overLimit: largestDownload } : {}),
     origin,
   };
   const caption = captionOf(message);
   const file =
-    !download || whyTooLarge(missing) !== undefined
+    !download || tooLarge
       ? missing
       : yield* Effect.gen(function* () {
           const telegram = yield* telegramFiles;

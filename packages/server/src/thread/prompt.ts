@@ -2,7 +2,6 @@ import { DateTime } from "effect";
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import type { Content, File, MissingFile, StoredFile } from "@lumkin/api/content.ts";
-import { whyTooLarge } from "#files/limits.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { formatPage } from "#tools/pages.ts";
 import { type Loaded, workspacePath } from "./attachments.ts";
@@ -19,8 +18,11 @@ export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[$
 const notDownloaded = (messageId?: number) =>
   `isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
 
+const tooLarge = (limit: number) =>
+  `is too large to download from where it was sent, which allows up to ${Math.floor(limit / 1024 ** 2)} MB. Ask the owner to attach it on Lumkin's page instead.`;
+
 const missing = (file: typeof MissingFile.Type, messageId?: number) =>
-  `${nameOf(file)} ${whyTooLarge(file) ?? notDownloaded(messageId)}`;
+  `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
 const describeFile = (file: typeof File.Type) =>
   "hash" in file ? `${nameOf(file)} can't be shown yet.` : missing(file);
