@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Content, type MissingFile } from "@lumkin/api/content.ts";
+import { whyTooLarge } from "#files/limits.ts";
 import { downloadTime, FileSources, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
 import { makeTool, ToolFailed } from "./tool.ts";
@@ -36,7 +37,11 @@ export const fetchFiles = makeTool({
       const fetched = (file: typeof MissingFile.Type) => {
         const source = sources.get(file.origin.source);
         const name = file.name === undefined ? "the file" : `"${file.name}"`;
+        const tooLarge = whyTooLarge(file);
 
+        if (tooLarge !== undefined) {
+          return Effect.succeed({ ok: false, part: said(`${name} ${tooLarge}`) });
+        }
         if (source === undefined) {
           return Effect.succeed({
             ok: false,

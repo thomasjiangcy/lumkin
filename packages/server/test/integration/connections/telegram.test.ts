@@ -654,6 +654,9 @@ const hosted = {
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
 };
 
+const tooLarge =
+  "is too large to get from Telegram, which gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.";
+
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const Called = Schema.Struct({
@@ -828,6 +831,10 @@ it.live(
               text: expect.stringMatching(
                 /^<message id="(\d+)">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
               ),
+            });
+            expect(parts).toContainEqual({
+              type: "text",
+              text: `The file "trip.mov" (video/quicktime, 26214400 bytes) ${tooLarge}\n</message>`,
             });
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
@@ -1249,7 +1256,10 @@ it.live(
               }),
               message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
-              message(24, { text: "Did those come through?" }),
+              message(24, {
+                document: { file_id: "film", file_name: "trip.mov", file_size: 25 * 1024 ** 2 },
+              }),
+              message(25, { text: "Did those come through?" }),
             ]) {
               yield* givingUpOnStalls(api, answer(bot.username, update));
             }
@@ -1263,7 +1273,7 @@ it.live(
             const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
             select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
-            const [late, gone, slow, text] = inputs;
+            const [late, gone, slow, film, text] = inputs;
             const threadId = late?.threadId ?? "";
             const fetch = (ids: ReadonlyArray<number>, at = threadId) =>
               fetchFiles.run(
@@ -1306,6 +1316,11 @@ it.live(
               _tag: "ToolFailed",
               message: `Message ${slow?.seq}:\nCouldn't get "big.bin": Telegram didn't answer. Try again later.`,
             });
+            expect(yield* Effect.flip(fetch([film?.seq ?? 0]))).toMatchObject({
+              _tag: "ToolFailed",
+              message: `Message ${film?.seq}:\n"trip.mov" ${tooLarge}`,
+            });
+            expect(api.looked).not.toContain("film");
             expect(yield* storedText(sha256("%PDF-1.4 late"))).toBe("%PDF-1.4 late");
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],

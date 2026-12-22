@@ -1309,7 +1309,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) is too large to get from Telegram, which gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>"
         }
       ],
       "workspace": [
@@ -1319,7 +1319,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) is too large to get from Telegram, which gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>"
         }
       ]
     }
