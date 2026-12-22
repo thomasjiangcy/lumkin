@@ -5,6 +5,23 @@ import { TestClock } from "effect/testing";
 import { Environment, readAll, run, writeAll } from "#environment/environment.ts";
 
 const timeout = Duration.minutes(1);
+
+export const beating = "echo started; while :; do date >> beats; sleep 0.02; done & wait";
+
+const beats = Effect.map(readAll("beats", { maxBytes: 1_000_000 }), (bytes) => bytes.length);
+
+export const beatsOnce = beats.pipe(
+  Effect.filterOrFail((size) => size > 0),
+  Effect.retry(Schedule.spaced(Duration.millis(10))),
+);
+
+export const stillBeating = Effect.gen(function* () {
+  yield* Effect.sleep(Duration.millis(100));
+  const before = yield* beats;
+  yield* Effect.sleep(Duration.millis(200));
+
+  return (yield* beats) > before;
+});
 const maxBytes = 1_000_000;
 
 export const encode = (text: string) => new TextEncoder().encode(text);
@@ -99,16 +116,10 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
 
     it.live("stops a command at its timeout, along with what it started", () =>
       Effect.gen(function* () {
-        const running = yield* Effect.forkChild(
-          run("echo started; sleep 30 & echo $! > child; wait", { timeout }),
-        );
+        const running = yield* Effect.forkChild(run(beating, { timeout }));
 
-        yield* TestClock.withLive(
-          readAll("child", { maxBytes: 100 }).pipe(
-            Effect.filterOrFail((pid) => decode(pid).endsWith("\n")),
-            Effect.retry(Schedule.spaced(Duration.millis(10))),
-          ),
-        );
+        yield* TestClock.withLive(beatsOnce);
+        expect(yield* TestClock.withLive(stillBeating)).toBe(true);
         yield* TestClock.adjust(timeout);
 
         expect(yield* Fiber.join(running)).toEqual({
@@ -118,7 +129,7 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
           truncated: false,
           timedOut: true,
         });
-        expect((yield* run("kill -0 $(cat child)", { timeout })).exitCode).not.toBe(0);
+        expect(yield* TestClock.withLive(stillBeating)).toBe(false);
       }).pipe(Effect.provide([make, TestClock.layer()])),
     );
   });

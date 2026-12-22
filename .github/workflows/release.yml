@@ -50,6 +50,12 @@ jobs:
         run: test "$(dist/lumkin version)" = "${GITHUB_REF_NAME#v}"
       - name: Install the browser the system tests use
         run: pnpm --filter @lumkin/server exec playwright-core install --with-deps --no-shell chromium
+      - name: Let the system tests lock a folder
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run the system tests against it
         env:
           LUMKIN_EXECUTABLE: dist/lumkin

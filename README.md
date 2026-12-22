@@ -57,12 +57,14 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 
 Until it can be set up while Lumkin runs, this stands in for that:
 
-| Setting              | What it is                                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `LUMKIN_ENVIRONMENT` | `local` lets threads use files and run commands in `workspace` under the data folder, as the user Lumkin runs as |
+| Setting              | What it is                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `LUMKIN_ENVIRONMENT` | `local` lets threads use files and run commands in `workspace` under the data folder, and nowhere else |
 
-> [!WARNING]
-> `local` is not a sandbox. Commands run as the user Lumkin runs as, so they can read anything Lumkin can: its database, the key its secrets are encrypted with, and its settings, API keys included. So can anyone who steers the model, such as through a web page it reads. Use it only where that's acceptable.
+Commands and file tools are locked to that folder, with [bubblewrap](https://github.com/containers/bubblewrap) on Linux and Seatbelt on macOS. They can't read anything else of yours, and have no internet. If Lumkin can't lock the folder, threads get no workspace, and its log says why. On Linux, install bubblewrap first (`apt install bubblewrap`). Ubuntu 24.04 also blocks it until you allow it, such as with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
+
+> [!NOTE]
+> This keeps a model that's been tricked away from your files and keys. It shares your system's kernel, so it isn't meant for running code from people you don't trust. Keep the system updated.
 
 ### Connecting the model
 
