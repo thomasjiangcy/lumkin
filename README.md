@@ -13,12 +13,6 @@ Lumkin is one executable with nothing else to install. Each release has one for 
 sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin
 ```
 
-From v0.12.0 on, GitHub also signs each one as it's built. To check that yours was built by this repository's release workflow, use the [GitHub CLI](https://cli.github.com) before you rename it:
-
-```bash
-gh attestation verify lumkin-linux-x64 --repo thomasjiangcy/lumkin --signer-workflow thomasjiangcy/lumkin/.github/workflows/release.yml
-```
-
 The macOS one is signed ad hoc, not by an Apple developer, so macOS won't open it if a browser downloaded it. Download it with `curl -LO`, or clear the browser's mark with `xattr -d com.apple.quarantine lumkin`.
 
 Set where it keeps its data and the address you'll open it at, and start it:
