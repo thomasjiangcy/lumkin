@@ -33,6 +33,7 @@ import { editFile } from "./edit-file.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { listMachines, removeMachine, renameMachine } from "./machines.ts";
+import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { replyInThread } from "./reply-in-thread.ts";
@@ -132,6 +133,7 @@ export const toolsFor = (
     withContext(disconnect, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),
+    withContext(query, services),
     ...calendar,
     fetchAgain,
     ...scheduling,
