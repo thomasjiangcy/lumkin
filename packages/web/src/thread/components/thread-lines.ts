@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Reply } from "lucide";
+import { AlarmClock, Check, ChevronRight, Reply } from "lucide";
 import { Mount, type View } from "@effect/ui";
 import { Markdown } from "@effect/ui/html";
 import { Option } from "effect";
@@ -141,8 +141,6 @@ export const Thinking = (h: H, key: string, waited: Waited) =>
         .class("message")
         .children(h.div.class("bubble", "paper", "doing").children(ThinkingWords(h, key, waited))),
     );
-
-const fromRun = "From an automation";
 
 type Steps = Extract<Item, { kind: "steps" }>;
 type At = typeof ThreadId.Type | null;
@@ -298,11 +296,11 @@ export const Line = (
 export const FromRun = (h: H, run: number, opens: boolean) =>
   opens
     ? h.button
-        .class("from-run", "opens")
+        .class("from-run")
         .attr("type", "button")
         .on("click", ThreadViewMessage.ClickedThread({ id: run }))
-        .children(fromRun, Icon(h, ChevronRight).class("chevron"))
-    : h.p.class("from-run").children(fromRun);
+        .children(Icon(h, AlarmClock), "Automation", Icon(h, ChevronRight).class("chevron"))
+    : h.p.class("from-run").children(Icon(h, AlarmClock), "Automation");
 
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
@@ -355,10 +353,7 @@ export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<t
     );
 
 export const isBubble = (item: Item | undefined) =>
-  item?.kind === "said" ||
-  item?.kind === "sent" ||
-  item?.kind === "pending" ||
-  item?.kind === "steps";
+  item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
 
 const Failure = (h: H, why: Why | null, clock: Clock) => {
   const words = failureWords(why, {
