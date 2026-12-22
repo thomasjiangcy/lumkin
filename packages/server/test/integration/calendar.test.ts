@@ -557,3 +557,48 @@ it.live("moves a series, changed dates and all, to another calendar", () =>
     ]);
   }).pipe(Effect.provide(Services)),
 );
+
+it.live("sets an event by another place's clock, and keeps it there when clocks change", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const newYork = { time_zone: "America/New_York" };
+    const march = { from: "2027-03-08", to: "2027-03-16" };
+
+    expect(yield* add({ title: "Call", starts: "2026-12-28T09:00", ...newYork })).toBe(
+      "Added 1: Call, Mon 2026-12-28T23:00 to Tue 2026-12-29T00:00",
+    );
+    expect(
+      yield* add({
+        title: "Standup",
+        starts: "2027-03-08T09:00",
+        repeats: "FREQ=WEEKLY;BYDAY=MO",
+        ...newYork,
+      }),
+    ).toContain("repeats FREQ=WEEKLY;BYDAY=MO on America/New_York time");
+    expect(dates(yield* list(march))).toEqual(["03-08T23:00", "03-15T22:00"]);
+
+    yield* add({ title: "Sync", starts: "2027-03-09T07:00", repeats: "FREQ=WEEKLY" });
+    yield* change({ id: 3, on: "2027-03-09", which: "all", ...newYork });
+    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+      "03-09T07:00",
+      "03-16T06:00",
+    ]);
+    yield* change({
+      id: 3,
+      on: "2027-03-08",
+      which: "all",
+      starts: "2027-03-08T10:00",
+      ...newYork,
+    });
+    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+      "03-09T00:00",
+      "03-15T23:00",
+    ]);
+
+    yield* change({ id: 1, starts: "2026-12-28T10:00", ...newYork });
+    expect(yield* list({ search: "call" })).toContain("Tue 2026-12-29T00:00 to 01:00");
+    expect(yield* why(add({ title: "x", starts: "2026-12-28T09:00", time_zone: "New York" }))).toBe(
+      "There's no time zone called New York. Give one like America/New_York.",
+    );
+  }).pipe(Effect.provide(Services)),
+);

@@ -52,6 +52,7 @@ type Details = {
   readonly notes?: string;
   readonly calendar?: string;
   readonly repeats?: string;
+  readonly timeZone?: string;
 };
 
 export const mostListed = 50;
@@ -62,6 +63,16 @@ export const knownZone = Effect.fnUntraced(function* (threadId: number) {
   return Option.isNone(DateTime.zoneMakeNamed(zone))
     ? yield* new CantSchedule({ why: unknownZone(inGroup(yield* kindOf(threadId))) })
     : zone;
+});
+
+const zoneFor = Effect.fnUntraced(function* (threadId: number, given: string | undefined) {
+  const owners = yield* knownZone(threadId);
+
+  return given !== undefined && Option.isNone(DateTime.zoneMakeNamed(given))
+    ? yield* new CantSchedule({
+        why: `There's no time zone called ${given}. Give one like America/New_York.`,
+      })
+    : (given ?? owners);
 });
 
 const checkTime = (time: string, zone: string) =>
@@ -170,7 +181,7 @@ export const createEvent = Effect.fn("calendar.create")(function* (
   given: Details & { readonly title: string; readonly starts: string },
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const zone = yield* knownZone(threadId);
+  const zone = yield* zoneFor(threadId, given.timeZone);
   const times = yield* timesFrom(given.starts, given.ends, zone, usualEnd);
   const series: Times & { readonly rule: string | null } =
     given.repeats === undefined
@@ -326,7 +337,7 @@ const retimed = (before: Times, given: Details, zone: string) => {
   const local = inZone(before, zone);
 
   return given.starts === undefined && given.ends === undefined
-    ? Effect.succeed({ starts: before.starts, ends: before.ends, timeZone: before.timeZone })
+    ? Effect.succeed<Times>(given.timeZone === undefined ? before : local)
     : timesFrom(given.starts ?? local.starts, given.ends, zone, (starts) =>
         movedEnd(local, starts, zone),
       );
@@ -370,8 +381,11 @@ const changeSeries = Effect.fnUntraced(function* (
       why: "A repeating event can't switch between all day and set times. Delete it and add it again.",
     });
   }
-  const moved = series.timeZone === null ? times : inZone(times, series.timeZone);
-  const shift = shiftBetween(on, given.starts === undefined ? on : moved.starts);
+  const moved = series.timeZone === null ? times : inZone(times, given.timeZone ?? series.timeZone);
+  const shift = shiftBetween(
+    on,
+    given.starts === undefined && given.timeZone === undefined ? on : moved.starts,
+  );
 
   if (shift.days !== 0 && given.repeats === undefined && setsDays(series.rule)) {
     return yield* new CantSchedule({
@@ -464,7 +478,7 @@ export const changeEvent = Effect.fn("calendar.change")(function* (
   given: Details & { readonly on?: string; readonly which?: Which },
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const zone = yield* knownZone(threadId);
+  const zone = yield* zoneFor(threadId, given.timeZone);
 
   return yield* sql.withTransaction(
     Effect.gen(function* () {
