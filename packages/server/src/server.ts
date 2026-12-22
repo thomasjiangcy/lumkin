@@ -1,5 +1,5 @@
-import { Effect, Layer, Option, Redacted, Stream } from "effect";
-import { HttpRouter, HttpServerResponse, UrlParams } from "effect/http";
+import { ByteSize, Effect, Layer, Option, Redacted, Stream } from "effect";
+import { HttpIncomingMessage, HttpRouter, HttpServerResponse, UrlParams } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
@@ -339,7 +339,9 @@ const RedactedQuery = Layer.succeed(UrlParams.CurrentRedactedNames, [
   "state",
 ]);
 
+const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.mebibytes(1));
+
 export const Server = EndUpdates.pipe(
-  Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide(RedactedQuery))),
+  Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
   Layer.provide(Challenges.layerMemory),
 );

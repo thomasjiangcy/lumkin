@@ -1,44 +1,59 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
 import { Clock, Context, Duration, Effect, Layer, Ref } from "effect";
 
 export const challengeLasts = Duration.minutes(5);
 
-const mostKept = 1000;
+const nonceLength = 16;
+const signedLength = nonceLength + 8;
+const signatureLength = 32;
 
 export class Challenges extends Context.Service<
   Challenges,
   {
-    readonly keep: (challenge: string) => Effect.Effect<void>;
+    readonly issue: Effect.Effect<Uint8Array<ArrayBuffer>>;
     readonly take: (challenge: string) => Effect.Effect<boolean>;
   }
 >()("lumkin/login/Challenges") {
   static readonly layerMemory = Layer.effect(
     Challenges,
     Effect.gen(function* () {
-      const kept = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+      const key = randomBytes(32);
+      const used = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
+      const signatureOf = (signed: Uint8Array) => createHmac("sha256", key).update(signed).digest();
 
       return {
-        keep: (challenge) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Ref.update(
-              kept,
-              (previous) =>
-                new Map([
-                  ...[...previous].filter(([, expiresAt]) => expiresAt > now).slice(1 - mostKept),
-                  [challenge, now + Duration.toMillis(challengeLasts)],
-                ]),
-            ),
-          ),
-        take: (challenge) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Ref.modify(kept, (previous) => {
-              const expiresAt = previous.get(challenge);
-              const rest = new Map(previous);
+        issue: Effect.map(Clock.currentTimeMillis, (now) => {
+          const signed = Buffer.alloc(signedLength);
 
-              rest.delete(challenge);
+          randomBytes(nonceLength).copy(signed);
+          signed.writeDoubleBE(now + Duration.toMillis(challengeLasts), nonceLength);
 
-              return [expiresAt !== undefined && expiresAt > now, rest];
-            }),
-          ),
+          return new Uint8Array(Buffer.concat([signed, signatureOf(signed)]));
+        }),
+        take: Effect.fnUntraced(function* (challenge) {
+          const now = yield* Clock.currentTimeMillis;
+          const bytes = Buffer.from(challenge, "base64url");
+
+          if (bytes.length !== signedLength + signatureLength) {
+            return false;
+          }
+
+          const signed = bytes.subarray(0, signedLength);
+          const expiresAt = signed.readDoubleBE(nonceLength);
+
+          if (
+            !timingSafeEqual(signatureOf(signed), bytes.subarray(signedLength)) ||
+            expiresAt <= now
+          ) {
+            return false;
+          }
+
+          return yield* Ref.modify(used, (previous) => [
+            !previous.has(challenge),
+            new Map([...previous].filter(([, until]) => until > now)).set(challenge, expiresAt),
+          ]);
+        }),
       };
     }),
   );

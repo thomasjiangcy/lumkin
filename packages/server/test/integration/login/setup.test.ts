@@ -1,7 +1,4 @@
-import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
-
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { isoBase64URL, isoCBOR, isoUint8Array } from "@simplewebauthn/server/helpers";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -17,6 +14,7 @@ import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
+import { newPasskey } from "./passkey.ts";
 
 const TestServer = FromLumkinPages.pipe(
   Layer.provideMerge(
@@ -94,52 +92,6 @@ it.live("shows the setup page until there's an owner, then goes to the thread", 
   }).pipe(Effect.provide(TestServer)),
 );
 
-const passkeyFor = (challenge: string) => {
-  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const { x = "", y = "" } = publicKey.export({ format: "jwk" });
-  const id = randomBytes(16);
-  const key = isoCBOR.encode(
-    new Map<number, number | Uint8Array>([
-      [1, 2],
-      [3, -7],
-      [-1, 1],
-      [-2, isoBase64URL.toBuffer(x)],
-      [-3, isoBase64URL.toBuffer(y)],
-    ]),
-  );
-  const authData = isoUint8Array.concat([
-    createHash("sha256").update("localhost").digest(),
-    Uint8Array.of(0x45, 0, 0, 0, 0),
-    new Uint8Array(16),
-    Uint8Array.of(0, id.length),
-    id,
-    key,
-  ]);
-  const attestationObject = isoCBOR.encode(
-    new Map<string, string | Map<string, string> | Uint8Array>([
-      ["fmt", "none"],
-      ["attStmt", new Map<string, string>()],
-      ["authData", authData],
-    ]),
-  );
-  const clientData = JSON.stringify({
-    type: "webauthn.create",
-    challenge,
-    origin: "http://localhost",
-  });
-
-  return {
-    id: isoBase64URL.fromBuffer(id),
-    rawId: isoBase64URL.fromBuffer(id),
-    type: "public-key",
-    response: {
-      clientDataJSON: isoBase64URL.fromUTF8String(clientData),
-      attestationObject: isoBase64URL.fromBuffer(attestationObject),
-    },
-    clientExtensionResults: {},
-  };
-};
-
 const setUpWith = (timeZone: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -149,7 +101,11 @@ const setUpWith = (timeZone: string) =>
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ challenge: Schema.String }))),
     );
     const response = yield* HttpClientRequest.post("/setup").pipe(
-      HttpClientRequest.bodyJsonUnsafe({ token, response: passkeyFor(challenge), timeZone }),
+      HttpClientRequest.bodyJsonUnsafe({
+        token,
+        response: newPasskey().register(challenge),
+        timeZone,
+      }),
       HttpClient.execute,
     );
     const saved = yield* sql<{ readonly value: string }>`
