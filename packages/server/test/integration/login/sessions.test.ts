@@ -41,8 +41,8 @@ const fromLumkin = (session: string) => ({
 
 it.live("refuses the API without a session, or once it has ended or expired", () =>
   Effect.gen(function* () {
-    const ended = yield* newSession();
-    const expired = yield* newSession();
+    const ended = yield* newSession(1);
+    const expired = yield* newSession(1);
 
     expect(yield* status(read, { origin: "http://localhost" })).toBe(401);
     expect(yield* status(read, fromLumkin(ended))).toBe(200);
@@ -57,7 +57,7 @@ it.live("refuses the API without a session, or once it has ended or expired", ()
 
 it.live("refuses a change from another site, or from no page at all", () =>
   Effect.gen(function* () {
-    const { cookie } = fromLumkin(yield* newSession());
+    const { cookie } = fromLumkin(yield* newSession(1));
 
     expect(
       yield* Effect.all([

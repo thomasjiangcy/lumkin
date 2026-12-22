@@ -202,7 +202,7 @@ const openSignIn = (headers: Record<string, string>) =>
     return { socket, shown, closed };
   });
 
-const asOwner = Effect.map(newSession(), (token) => ({
+const asOwner = Effect.map(newSession(1), (token) => ({
   origin: "http://localhost",
   cookie: `__Host-lumkin_session=${token}`,
 }));

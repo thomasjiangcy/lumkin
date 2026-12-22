@@ -2,9 +2,10 @@ import { dirname } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
+import { Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { answer, newKey } from "#machines/keys.ts";
@@ -13,11 +14,7 @@ import { run, runUntil, serve } from "./lumkin.ts";
 const inDatabase = <A, E>(directory: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.provide(
     effect,
-    Database.pipe(
-      Layer.provide(
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory })),
-      ),
-    ),
+    Database.pipe(Layer.provide(Layer.succeed(MemberFolder, `${directory}/people/1`))),
   );
 
 it.live(

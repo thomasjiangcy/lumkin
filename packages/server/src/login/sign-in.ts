@@ -4,26 +4,29 @@ import {
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
 import { Duration, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlSchema } from "effect/sql";
 
 import type { AuthenticationResponse } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { newSession } from "./sessions.ts";
 import { PasskeyNotVerified } from "./setup.ts";
 
 const Passkey = Schema.Struct({
+  memberId: Schema.Int,
   publicKey: Schema.Uint8Array,
   counter: Schema.Int,
   transports: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 
 const findPasskey = Effect.fnUntraced(function* (credentialId: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const find = SqlSchema.findOneOption({
     Request: Schema.String,
     Result: Passkey,
-    execute: (id) => sql`
-      select public_key as publicKey, counter, transports from passkeys where credential_id = ${id}
+    execute: (id) => control`
+      select member_id as memberId, public_key as publicKey, counter, transports
+      from passkeys where credential_id = ${id}
     `,
   });
 
@@ -52,7 +55,7 @@ export const signIn = Effect.fn("login.signIn")(function* (
   publicUrl: URL,
   response: typeof AuthenticationResponse.Type,
 ) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const challenges = yield* Challenges;
 
   const { challenge } = yield* Effect.try({
@@ -92,11 +95,11 @@ export const signIn = Effect.fn("login.signIn")(function* (
     return yield* new PasskeyNotVerified();
   }
 
-  return yield* sql.withTransaction(
+  return yield* control.withTransaction(
     Effect.andThen(
-      sql`update passkeys set counter = ${verification.authenticationInfo.newCounter}
+      control`update passkeys set counter = ${verification.authenticationInfo.newCounter}
         where credential_id = ${response.id}`,
-      newSession(),
+      newSession(passkey.memberId),
     ),
   );
 });

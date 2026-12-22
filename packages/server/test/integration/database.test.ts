@@ -1,17 +1,16 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Path } from "effect";
+import { Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
 
 const Files = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
 const inDirectory = (directory: string) =>
-  Database.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
+  Database.pipe(Layer.provide(Layer.succeed(MemberFolder, directory)));
 
 it.live("creates the data directory and keeps data after it closes", () =>
   Effect.gen(function* () {

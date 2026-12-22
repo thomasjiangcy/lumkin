@@ -17,8 +17,9 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
-import { ServerDatabase, ServerSearch, withTelegramFiles } from "./new-database.ts";
+import { Owner, ServerDatabase, ServerSearch, withTelegramFiles } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -31,6 +32,11 @@ const TemporaryData = Effect.gen(function* () {
     ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory, LUMKIN_URL: "http://localhost" }),
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+const TemporaryFolder = Layer.effect(
+  MemberFolder,
+  Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
+).pipe(Layer.provide(NodeFileSystem.layer));
 
 const DefaultModel = Models.layer.pipe(
   Layer.provide(ClaudeConversations.layer()),
@@ -52,6 +58,7 @@ const DefaultModel = Models.layer.pipe(
 const TestServer = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
+  Layer.provide(Owner),
   Layer.provide(TemporaryData),
 );
 
@@ -68,7 +75,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
   Effect.gen(function* () {
     const databaseScope = yield* Scope.make();
     const database = yield* Layer.buildWithScope(
-      Database.pipe(Layer.provide(TemporaryData)),
+      Database.pipe(Layer.provideMerge(Owner), Layer.provide(TemporaryData)),
       databaseScope,
     );
     yield* Scope.close(databaseScope, Exit.void);
@@ -82,6 +89,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
         Server.pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
           Layer.provide([DefaultModel, LocalFiles.layer, inProcess, toListeners, toWorkers]),
+          Layer.provide(TemporaryFolder),
           Layer.provide(TemporaryData),
         ),
       ),

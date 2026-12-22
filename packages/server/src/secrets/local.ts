@@ -5,7 +5,7 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Option, Path, Redacted, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { dataDirectory } from "#database/database.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { SecretError, SecretStore } from "./store.ts";
 
 const algorithm = "aes-256-gcm";
@@ -116,5 +116,5 @@ export const layerAt = (keyFile: string) => Layer.effect(SecretStore, local(keyF
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return layerAt(path.join(yield* dataDirectory, "secret.key"));
+  return layerAt(path.join(yield* MemberFolder, "secret.key"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));

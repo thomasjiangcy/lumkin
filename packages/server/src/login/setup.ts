@@ -4,10 +4,11 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
-import { Clock, Data, Duration, Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
+import { SqlSchema } from "effect/sql";
 
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
 import { guessTimeZone } from "#settings.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
@@ -18,32 +19,38 @@ export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
 export class PasskeyNotVerified extends Data.TaggedError("PasskeyNotVerified") {}
 
 export const hasOwner = Effect.fn("login.hasOwner")(function* () {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
 
-  return (yield* sql`select 1 from passkeys limit 1`).length > 0;
+  return (yield* control`select 1 from passkeys limit 1`).length > 0;
 });
 
 const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };
 
-const ensureUsable = Effect.fnUntraced(function* (token: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const now = yield* Clock.currentTimeMillis;
-  const links = yield* sql`
-    select 1 from passkey_links
-    where token_hash = ${hashOf(token)} and expires_at > ${now}
-      and not exists (select 1 from passkeys)
-  `;
+const Link = Schema.Struct({ memberId: Schema.Int });
 
-  if (links.length === 0) {
-    return yield* new LinkNotUsable();
-  }
+const usableLink = Effect.fnUntraced(function* (token: string) {
+  const control = yield* Control;
+  const now = yield* Clock.currentTimeMillis;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Link,
+    execute: (tokenHash) => control`
+      select member_id as memberId from passkey_links
+      where token_hash = ${tokenHash} and expires_at > ${now}
+        and not exists (select 1 from passkeys)
+    `,
+  });
+
+  return yield* find(hashOf(token)).pipe(
+    Effect.flatMap(Option.match({ onNone: () => new LinkNotUsable(), onSome: Effect.succeed })),
+  );
 });
 
 export const registrationOptions = Effect.fn("login.registrationOptions")(function* (
   publicUrl: URL,
   token: string,
 ) {
-  yield* ensureUsable(token);
+  yield* usableLink(token);
 
   const challenge = yield* (yield* Challenges).issue;
   const options: PublicKeyCredentialCreationOptionsJSON = yield* Effect.promise(() =>
@@ -68,10 +75,10 @@ export const register = Effect.fn("login.register")(function* (
   response: typeof RegistrationResponse.Type,
   timeZone: string | undefined,
 ) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const challenges = yield* Challenges;
 
-  yield* ensureUsable(token);
+  yield* usableLink(token);
 
   const { challenge } = yield* Effect.try({
     try: () => decodeClientDataJSON(response.response.clientDataJSON),
@@ -103,22 +110,27 @@ export const register = Effect.fn("login.register")(function* (
   const { credential } = verification.registrationInfo;
   const now = yield* Clock.currentTimeMillis;
 
-  return yield* sql.withTransaction(
+  const session = yield* control.withTransaction(
     Effect.gen(function* () {
-      yield* ensureUsable(token);
-      yield* sql`insert into passkeys ${sql.insert({
+      const { memberId } = yield* usableLink(token);
+
+      yield* control`insert into passkeys ${control.insert({
         credential_id: credential.id,
+        member_id: memberId,
         public_key: credential.publicKey,
         counter: credential.counter,
         transports: JSON.stringify(credential.transports ?? []),
         created_at: now,
       })}`;
-      yield* sql`delete from passkey_links`;
-      if (timeZone !== undefined) {
-        yield* guessTimeZone(timeZone);
-      }
+      yield* control`delete from passkey_links`;
 
-      return yield* newSession();
+      return yield* newSession(memberId);
     }),
   );
+
+  if (timeZone !== undefined) {
+    yield* guessTimeZone(timeZone);
+  }
+
+  return session;
 });

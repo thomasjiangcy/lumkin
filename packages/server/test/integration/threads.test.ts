@@ -1,18 +1,16 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { Effect, FileSystem } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { databaseWith } from "#database/database.ts";
+import { databaseIn } from "#database/open.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 
 const open = (directory: string, migrations: ReadonlyArray<Migration>) =>
-  databaseWith(migrations).pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
-  );
+  databaseIn(directory, "lumkin.db", migrations);
 
 const say = (threadId: number, text: string) =>
   addInput({ threadId, data: { authorId: 1, content: [{ type: "text", text }] } });

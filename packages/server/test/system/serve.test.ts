@@ -159,7 +159,7 @@ it.live(
         "model-responded",
         "turn-finished",
       ]);
-      expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
+      expect(yield* fs.readFileString(`${directory}/people/1/workspace/note.txt`)).toBe("hi\n");
 
       yield* setRules(emulator.url, [
         { id: "thanks", match: {}, reply: [{ type: "text", text: "Any time." }] },

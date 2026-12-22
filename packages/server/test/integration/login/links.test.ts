@@ -1,20 +1,22 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlSchema } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { Control } from "#control/control.ts";
 import { AlreadySetUp, hashOf, newPasskeyLink } from "#login/links.ts";
 import { NewDatabase } from "../new-database.ts";
 
 const Row = Schema.Struct({ tokenHash: Schema.String, expiresAt: Schema.Int });
 
 const stored = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
 
   return yield* SqlSchema.findAll({
     Request: Schema.Void,
     Result: Row,
-    execute: () => sql`select token_hash as tokenHash, expires_at as expiresAt from passkey_links`,
+    execute: () =>
+      control`select token_hash as tokenHash, expires_at as expiresAt from passkey_links`,
   })(undefined);
 });
 
@@ -37,10 +39,11 @@ it.live("keeps only the newest link, as a hash that expires in 15 minutes", () =
 
 it.live("makes no link once there's an owner", () =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
+    const control = yield* Control;
 
-    yield* sql`insert into passkeys ${sql.insert({
+    yield* control`insert into passkeys ${control.insert({
       credential_id: "a",
+      member_id: 1,
       public_key: new Uint8Array([1]),
       counter: 0,
       transports: "[]",

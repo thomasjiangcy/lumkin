@@ -25,6 +25,7 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Models } from "#model/models.ts";
@@ -59,6 +60,7 @@ const ClaudeCodeAt = (
 ) =>
   ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
     Layer.provide(Layer.fresh(ClaudeCode.layer)),
+    Layer.provide(Layer.succeed(MemberFolder, home)),
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({

@@ -16,7 +16,7 @@ const sending = <E, R>(headers: Effect.Effect<Record<string, string>, E, R>) =>
 export const FromLumkinPages = sending(Effect.succeed({ origin: "http://localhost" }));
 
 export const SignedInAsOwner = sending(
-  Effect.map(newSession(), (token) => ({
+  Effect.map(newSession(1), (token) => ({
     origin: "http://localhost",
     cookie: `__Host-lumkin_session=${token}`,
   })),

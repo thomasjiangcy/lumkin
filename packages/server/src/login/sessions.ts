@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 
 import { Clock, Duration, Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
-import { SqlClient } from "effect/sql";
 
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
 import { hashOf } from "./links.ts";
 
 export const sessionLasts = Duration.days(30);
@@ -17,13 +17,14 @@ export const sessionCookieOptions = {
   maxAge: sessionLasts,
 } as const;
 
-export const newSession = Effect.fn("login.newSession")(function* () {
-  const sql = yield* SqlClient.SqlClient;
+export const newSession = Effect.fn("login.newSession")(function* (memberId: number) {
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const token = randomBytes(32).toString("base64url");
 
-  yield* sql`insert into sessions ${sql.insert({
+  yield* control`insert into sessions ${control.insert({
     token_hash: hashOf(token),
+    member_id: memberId,
     expires_at: now + Duration.toMillis(sessionLasts),
     created_at: now,
   })}`;
@@ -32,9 +33,9 @@ export const newSession = Effect.fn("login.newSession")(function* () {
 });
 
 export const isSession = Effect.fn("login.isSession")(function* (token: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
-  const found = yield* sql`
+  const found = yield* control`
     select 1 from sessions where token_hash = ${hashOf(token)} and expires_at > ${now}
   `;
 
@@ -48,7 +49,7 @@ export const signedIn = Effect.gen(function* () {
 });
 
 export const endSession = Effect.fn("login.endSession")(function* (token: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
 
-  yield* sql`delete from sessions where token_hash = ${hashOf(token)}`;
+  yield* control`delete from sessions where token_hash = ${hashOf(token)}`;
 });

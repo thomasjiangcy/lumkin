@@ -1,21 +1,21 @@
 import { Effect, Layer, Redacted } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
-import { SqlClient } from "effect/sql";
 
 import { SignedIn } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
 import { publicUrl } from "./public-url.ts";
 import { isSession } from "./sessions.ts";
 
 export const SignedInWithSession = Layer.effect(
   SignedIn,
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
+    const control = yield* Control;
 
     return {
       session: Effect.fn(function* (httpEffect, { credential }) {
         const signedIn = yield* isSession(Redacted.value(credential)).pipe(
-          Effect.provideService(SqlClient.SqlClient, sql),
+          Effect.provideService(Control, control),
           Effect.orDie,
         );
 
