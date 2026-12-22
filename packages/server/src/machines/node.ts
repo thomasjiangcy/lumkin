@@ -1,3 +1,5 @@
+import * as sea from "node:sea";
+
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { Data, Duration, Effect, Option, Schedule } from "effect";
 import { Socket } from "effect/socket";
@@ -5,8 +7,15 @@ import { Socket } from "effect/socket";
 import { problemWith } from "#login/public-url.ts";
 import { version } from "#version.ts";
 import { facts, hostName } from "./facts.ts";
-import { Releases } from "./install.ts";
-import { forgetIdentity, type Identity, readIdentity, saveIdentity } from "./identity.ts";
+import { isNewer, Releases } from "#releases/releases.ts";
+import { replaceWith, restartAs } from "#releases/update.ts";
+import {
+  forgetIdentity,
+  type Identity,
+  readIdentity,
+  saveIdentity,
+  trustFolder,
+} from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
 import { forgetService } from "./service.ts";
 import { Dropped, FromLumkin, FromMachine, type Hello, over, path, silentFor } from "./protocol.ts";
@@ -19,6 +28,8 @@ const refusals = {
 };
 
 class Removed extends Data.TaggedError("Removed") {}
+
+class OtherRelease extends Data.TaggedError("OtherRelease")<{ readonly wanted: string }> {}
 
 export class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
 
@@ -59,9 +70,7 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
     return yield* new Stopped({ message: refusals[admission.reason] });
   }
   if (admission.type === "update") {
-    return yield* new Stopped({
-      message: `Lumkin runs ${admission.version} and this machine has ${version}. Get the same release from ${yield* Releases}/tag/v${admission.version}, then run this again.`,
-    });
+    return yield* new OtherRelease({ wanted: admission.version });
   }
   if (admission.type !== "welcome") {
     return yield* new Dropped({ cause: `Lumkin answered with ${admission.type}` });
@@ -98,6 +107,11 @@ const backoff = Schedule.min([
   Schedule.spaced(Duration.minutes(1)),
 ]).pipe(Schedule.jittered);
 
+const updateBackoff = Schedule.min([
+  Schedule.exponential(Duration.minutes(1), 2),
+  Schedule.spaced(Duration.hours(1)),
+]).pipe(Schedule.jittered);
+
 const connect = (identity: Identity) =>
   greet(identity).pipe(
     Effect.tap(({ name }) => Effect.logInfo(`Connected to ${identity.address} as ${name}`)),
@@ -112,8 +126,36 @@ const connect = (identity: Identity) =>
 const keepConnected = (identity: Identity) =>
   Effect.repeat(connect(identity), Schedule.jittered(Schedule.spaced(Duration.seconds(1))));
 
-export const node = Effect.flatMap(readIdentity, (identity) =>
+const byHand = Effect.fnUntraced(function* (wanted: string) {
+  const { address } = yield* Releases;
+
+  return new Stopped({
+    message: `Lumkin runs ${wanted} and this machine has ${version}. Get the same release from ${address}/tag/v${wanted}, then run this again.`,
+  });
+});
+
+const update = Effect.fnUntraced(function* (wanted: string) {
+  if (!sea.isSea() || !isNewer(wanted, version)) {
+    return yield* Effect.flatMap(byHand(wanted), Effect.fail);
+  }
+
+  yield* Effect.logInfo(`Lumkin runs ${wanted}, so this machine is updating from ${version}.`);
+  yield* replaceWith(wanted, process.execPath, trustFolder);
+  yield* Effect.logInfo(`Updated to ${wanted}`);
+  yield* restartAs(process.execPath, "node");
+});
+
+const stayUpToDate = (identity: Identity) =>
   keepConnected(identity).pipe(
+    Effect.catchTag("OtherRelease", ({ wanted }) => update(wanted)),
+    Effect.tapErrorTag("UpdateFailed", ({ message }) =>
+      Effect.logWarning(`Couldn't update: ${message} Trying again later.`),
+    ),
+    Effect.retry({ schedule: updateBackoff, while: (error) => error._tag === "UpdateFailed" }),
+  );
+
+export const node = Effect.flatMap(readIdentity, (identity) =>
+  stayUpToDate(identity).pipe(
     Effect.catchTag("Removed", () =>
       Effect.gen(function* () {
         if (yield* forgetIdentity(identity)) {
@@ -136,10 +178,10 @@ export const joinWith = Effect.fnUntraced(function* (address: string, code: stri
   const identity = { address: url.origin, privateKey: newKey() };
 
   yield* greet(identity, { code, hostName }).pipe(
-    Effect.catchTag(
-      "Dropped",
-      () => new Stopped({ message: `Couldn't reach Lumkin at ${identity.address}.` }),
-    ),
+    Effect.catchTags({
+      Dropped: () => new Stopped({ message: `Couldn't reach Lumkin at ${identity.address}.` }),
+      OtherRelease: ({ wanted }) => Effect.flatMap(byHand(wanted), Effect.fail),
+    }),
     Effect.tap(({ name }) =>
       Effect.andThen(
         saveIdentity(identity),

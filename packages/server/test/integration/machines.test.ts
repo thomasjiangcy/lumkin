@@ -31,8 +31,9 @@ import { JoinCodes } from "#machines/join-codes.ts";
 import { remove } from "#machines/machines.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
-import { builds } from "#machines/builds.ts";
-import { Releases, script } from "#machines/install.ts";
+import { script } from "#machines/install.ts";
+import { builds } from "#releases/builds.ts";
+import { Releases } from "#releases/releases.ts";
 import { Server } from "#server.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Online } from "#machines/online.ts";
@@ -282,7 +283,7 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
     yield* join(newKey(), code, { ...facts, os: "macos", osVersion: "27.2.1", arch: "arm64" });
 
     expect((yield* list).split("\n")).toEqual([
-      `1: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect until it's updated to ${version}`,
+      `1: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
       `2: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
@@ -447,7 +448,12 @@ const installing = (sums: string) =>
     const home = yield* fs.makeTempDirectoryScoped();
     const server = yield* Layer.build(
       serverOn(port, url).pipe(
-        Layer.provide(Layer.succeed(Releases, `http://127.0.0.1:${releasesPort}`)),
+        Layer.provide(
+          Layer.succeed(Releases, {
+            address: `http://127.0.0.1:${releasesPort}`,
+            signedBy: () => "",
+          }),
+        ),
       ),
     );
     const { code } = yield* Effect.provideContext(newJoinCode, server);

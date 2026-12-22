@@ -13,6 +13,8 @@ export const identityFile = (home: string) =>
 
 const file = identityFile(homedir());
 
+export const trustFolder = join(dirname(file), "trust");
+
 const Identity = Schema.Struct({ address: Schema.String, privateKey: Schema.String });
 
 export const IdentityFile = Schema.fromJsonString(Identity);
