@@ -16,5 +16,6 @@
 @import "./thread/components/pinned-asks.css" layer(components);
 @import "./thread/components/setup-drawer.css" layer(components);
 @import "./pages/passkey-page.css" layer(pages);
+@import "./thread/components/thread-view.css" layer(pages);
 @import "./pages/thread-page.css" layer(pages);
 @import "./pages/asks/ask-page.css" layer(pages);
