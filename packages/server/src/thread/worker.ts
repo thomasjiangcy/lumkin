@@ -148,14 +148,15 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
       const messages = yield* waitingMessages(claim.threadId);
       const failures = yield* waitingFailures(claim.threadId);
 
-      for (const { id, automationId, name, runThreadId, text } of messages) {
+      for (const { id, automationId, name, runThreadId, text, about } of messages) {
         const sent = yield* appendInTransaction(claim, {
           type: "sent",
           data: {
             automationId,
             ...(name === null ? {} : { name }),
             ...(runThreadId === null ? {} : { runThreadId }),
-            content: [{ type: "text", text }],
+            ...(about === null ? {} : { event: about }),
+            content: text === "" ? [] : [{ type: "text", text }],
           },
         });
         yield* messageSent(id, sent.id);

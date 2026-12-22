@@ -20,6 +20,7 @@ import {
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
+import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
@@ -35,7 +36,7 @@ import {
   runFailureNotice,
 } from "./cards.ts";
 import { refused } from "./polling.ts";
-import { headed, parts } from "./format.ts";
+import { eventWords, headed, parts } from "./format.ts";
 
 const provider = "telegram";
 
@@ -80,9 +81,15 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: numb
       }
       continue;
     }
-    const part = parts(unsent.name === null ? unsent.text : headed(unsent.name, unsent.text))[
-      unsent.sent
-    ];
+    const { about } = unsent;
+    const text =
+      about === null
+        ? unsent.text
+        : [unsent.text, eventWords(about, yield* ownersZone, yield* Clock.currentTimeMillis)]
+            .filter((words) => words !== "")
+            .join("\n\n");
+    const name = about?.title ?? unsent.name;
+    const part = parts(name === null ? text : headed(name, text))[unsent.sent];
 
     if (part !== undefined) {
       return Option.some<Next>({

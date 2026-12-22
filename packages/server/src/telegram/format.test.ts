@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { headed, parts } from "./format.ts";
+import { eventWords, headed, parts } from "./format.ts";
 
 it("turns Markdown into Telegram's HTML, with a plain copy", () => {
   const markdown = [
@@ -67,4 +67,24 @@ it("heads a message with its name, whatever characters the name has", () => {
   expect(parts(headed("Mum's *5_star* <b> plan", "Call **now**."))[0]?.html).toBe(
     "⏰ <b>Mum's *5_star* &lt;b&gt; plan</b>\n\nCall <b>now</b>.",
   );
+});
+
+it("words when and where an event is, in the owner's time", () => {
+  const time = (local: string) =>
+    Temporal.PlainDateTime.from(local).toZonedDateTime("Asia/Tokyo").epochMilliseconds;
+  const words = (from: string, to: string, allDay = false, place = "") =>
+    eventWords(
+      { title: "x", place, from: time(from), to: time(to), allDay },
+      "Asia/Tokyo",
+      time("2026-12-25T09:00"),
+    );
+
+  expect(words("2026-12-25T15:00", "2026-12-25T16:00", false, "Ebisu*")).toBe(
+    "15:00 to 16:00, at Ebisu\\*",
+  );
+  expect(words("2026-12-26T23:00", "2026-12-27T01:00")).toBe(
+    "Sat 26 Dec, 23:00 to Sun 27 Dec, 01:00",
+  );
+  expect(words("2026-12-26T00:00", "2026-12-27T00:00", true)).toBe("Sat 26 Dec, all day");
+  expect(words("2026-12-26T00:00", "2026-12-29T00:00", true)).toBe("Sat 26 Dec to Mon 28 Dec");
 });

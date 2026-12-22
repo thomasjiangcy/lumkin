@@ -19,8 +19,10 @@ import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
 import {
   updateAutomation,
+  updateEventReminder,
   updateReminder,
   createAutomation,
+  createEventReminder,
   createReminder,
   deleteScheduled,
   listScheduled,
@@ -104,9 +106,11 @@ export const toolsFor = (
       ? [withContext(sendMessage, services)]
       : [
           withContext(createReminder, services),
+          withContext(createEventReminder, services),
           withContext(createAutomation, services),
           withContext(listScheduled, services),
           withContext(updateReminder, services),
+          withContext(updateEventReminder, services),
           withContext(updateAutomation, services),
           withContext(deleteScheduled, services),
         ];

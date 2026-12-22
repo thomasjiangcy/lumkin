@@ -291,8 +291,10 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
         coalesce(
           (select json_extract(data, '$.content') from queue
             where queue.thread_id = threads.id order by id desc limit 1),
-          (select json_extract(data, '$.content') from events
-            where events.thread_id = threads.id
+          (select case when json_array_length(data, '$.content') = 0
+              then json_array(json_object('type', 'text', 'text', json_extract(data, '$.event.title')))
+              else json_extract(data, '$.content') end
+            from events where events.thread_id = threads.id
             and (type in ('input', 'sent') or json_extract(data, '$.stopReason') = 'stop')
             order by id desc limit 1)
         ) as latest,

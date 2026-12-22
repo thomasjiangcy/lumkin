@@ -122,7 +122,7 @@ export const calendarTools = (where: keyof typeof whose) =>
   [
     makeTool({
       name: "create_event",
-      description: `Adds an event to the calendar. It doesn't remind anyone of it. ${whose[where]}`,
+      description: `Adds an event to the calendar. It doesn't remind anyone of it: create_event_reminder does that. ${whose[where]}`,
       parameters: Schema.Struct({
         title,
         starts,

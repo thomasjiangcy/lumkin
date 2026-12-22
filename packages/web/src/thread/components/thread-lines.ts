@@ -3,6 +3,7 @@ import { Mount, type View } from "@effect/ui";
 import { Markdown } from "@effect/ui/html";
 import { Option } from "effect";
 
+import type { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { failureWords, type Why } from "#domain/failures.ts";
 import {
@@ -16,7 +17,7 @@ import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { SentFile } from "./attachments.ts";
-import { type Clock, dayLabel, resetsAt, timeOf } from "./clock.ts";
+import { type Clock, dayLabel, eventTime, resetsAt, timeOf } from "./clock.ts";
 import { documentOf, plainOf } from "./documents.ts";
 import { Counting } from "./follow-latest.ts";
 import { type H, ThreadViewMessage } from "./thread-view-message.ts";
@@ -302,6 +303,11 @@ export const Line = (
 export const NameLine = (h: H, name: string) =>
   h.div.class("name-line").children(Icon(h, AlarmClock), h.span(name));
 
+export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, clock: Clock) =>
+  h.p
+    .class("event-line")
+    .children(eventTime(event, sent, clock), event.place !== "" && `, at ${event.place}`);
+
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
   readonly start: number | null;
@@ -316,9 +322,10 @@ export const Bubble = (
     readonly working: boolean;
     readonly thread: ThreadLineNode;
     readonly reply: Replies;
+    readonly about?: ReturnType<typeof EventLine> | false;
   },
 ) => {
-  const { last, working, thread, reply } = options;
+  const { last, working, thread, reply, about = false } = options;
   const bubble = h.div.class("bubble", "paper", "said", reply !== null && "taps");
 
   return h.div
@@ -334,7 +341,7 @@ export const Bubble = (
             : bubble.on("click", ({ pointerType }) =>
                 pointerType === "touch" ? reply.tap : undefined,
               )
-          ).children(head, Said(h, item.text)),
+          ).children(head, (item.text !== "" || about === false) && Said(h, item.text), about),
           thread === false && reply?.start != null && ReplyButton(h, reply.start),
           thread,
         ),
