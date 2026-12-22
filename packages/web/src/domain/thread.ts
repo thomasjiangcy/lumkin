@@ -43,7 +43,6 @@ export type Item =
       readonly key: string;
       readonly name: string;
       readonly text: string;
-      readonly run: number;
     }
   | {
       readonly kind: "thought";
@@ -390,7 +389,6 @@ export const project = (
           key: sentKey(event),
           name: event.data.name,
           text: textOf(event.data.content),
-          run: event.data.runThreadId,
         });
         break;
       case "turn-finished":

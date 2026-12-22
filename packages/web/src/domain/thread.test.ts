@@ -772,7 +772,7 @@ describe("a message from an automation", () => {
     expect(working).toBe(false);
     expect(folded(items, working).slice(-2)).toEqual([
       { kind: "day", key: `day-${midnight}`, day: midnight },
-      { kind: "sent", key: `sent-${message.id}`, name: "Calls", text: "Call Mum.", run: 9 },
+      { kind: "sent", key: `sent-${message.id}`, name: "Calls", text: "Call Mum." },
     ]);
     expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
     expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });

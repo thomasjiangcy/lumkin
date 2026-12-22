@@ -38,9 +38,9 @@ import {
   Bubble,
   countWords,
   EarlierFailed,
-  FromRun,
   isBubble,
   Line,
+  NameLine,
   type Replies,
   StepsBubble,
   StepsLine,
@@ -662,7 +662,7 @@ export const ThreadView = Html.component({
           });
         }
         case "sent":
-          return Bubble(h, item, FromRun(h, item, h.props.thread === "main"), {
+          return Bubble(h, item, NameLine(h, item.name), {
             last: true,
             working: false,
             thread: threadLine(item.key),

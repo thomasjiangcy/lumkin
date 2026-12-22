@@ -293,18 +293,8 @@ export const Line = (
   }
 };
 
-export const FromRun = (h: H, { name, run }: Extract<Item, { kind: "sent" }>, opens: boolean) => {
-  const clock = Icon(h, AlarmClock);
-  const label = h.span.class("label").children(name);
-
-  return opens
-    ? h.button
-        .class("from-run")
-        .attr("type", "button")
-        .on("click", ThreadViewMessage.ClickedThread({ id: run }))
-        .children(clock, label, Icon(h, ChevronRight).class("chevron"))
-    : h.p.class("from-run").children(clock, label);
-};
+export const NameLine = (h: H, name: string) =>
+  h.div.class("name-line").children(Icon(h, AlarmClock), h.span(name));
 
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
@@ -314,7 +304,7 @@ export type Replies = {
 export const Bubble = (
   h: H,
   item: Extract<Item, { kind: "said" | "sent" }>,
-  head: ReturnType<typeof StepsLine> | ReturnType<typeof FromRun> | false,
+  head: ReturnType<typeof StepsLine> | ReturnType<typeof NameLine> | false,
   options: {
     readonly last: boolean;
     readonly working: boolean;
