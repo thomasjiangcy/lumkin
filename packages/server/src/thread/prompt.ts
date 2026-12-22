@@ -350,6 +350,16 @@ export const buildPrompt = (
         ]);
         break;
       }
+      case "run-failed": {
+        answerCalls();
+        addUser([
+          {
+            type: "text",
+            text: `<failed automation="${event.data.automationId}" name="${inAttribute(event.data.name)}">\nThis run didn't finish. The owner has been told why.\n</failed>`,
+          },
+        ]);
+        break;
+      }
       case "turn-finished": {
         if (event.data.reason === "stopped") {
           answerCalls(notRun.stopped);

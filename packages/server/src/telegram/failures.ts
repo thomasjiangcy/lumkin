@@ -7,6 +7,7 @@ export type Why = typeof ModelFailure.Type;
 
 interface FailureWords {
   readonly said: string;
+  readonly wait: string | null;
   readonly next: string | null;
   readonly reconnect: Provider | null;
   readonly detail: string | null;
@@ -21,8 +22,9 @@ const services: Readonly<Record<Provider, string>> = {
 
 const tryAgain = "Send a message to try again.";
 
-const just = (said: string, next: string | null): FailureWords => ({
+const just = (said: string, next: string | null, wait: string | null = null): FailureWords => ({
   said,
+  wait,
   next,
   reconnect: null,
   detail: null,
@@ -51,10 +53,14 @@ export const failureWords = (why: Why | null, now: number): FailureWords => {
   }
   const name = services[provider];
   const plan = onPlan.has(provider);
-  const waits =
+  const waits = (said: string, next = tryAgain) =>
     resetAt === undefined
-      ? null
-      : `It asked to wait ${about(resetAt - now)}. Send a message then to try again.`;
+      ? just(said, next)
+      : just(
+          said,
+          "Send a message then to try again.",
+          `It asked to wait ${about(resetAt - now)}.`,
+        );
 
   switch (reason) {
     case "QuotaExhaustedError":
@@ -63,10 +69,11 @@ export const failureWords = (why: Why | null, now: number): FailureWords => {
           ? `You've reached your ${name} plan's usage limit.`
           : `Your ${name} account is out of credit or over its limit.`,
         resetAt !== undefined
-          ? `It resets in ${about(resetAt - now)}. Send a message then to carry on.`
+          ? "Send a message then to carry on."
           : plan
             ? "Send a message once it resets to carry on."
             : `Check your plan or billing with ${name}, then send a message to try again.`,
+        resetAt === undefined ? null : `It resets in ${about(resetAt - now)}.`,
       );
     case "AuthenticationError":
       return {
@@ -81,19 +88,19 @@ export const failureWords = (why: Why | null, now: number): FailureWords => {
         reconnect: provider,
       };
     case "RateLimitError":
-      return just(
+      return waits(
         `${name} has had too many requests.`,
-        waits ?? "Wait a minute, then send a message to try again.",
+        "Wait a minute, then send a message to try again.",
       );
     case "InternalProviderError":
-      return just(`${name} had a problem on its side.`, waits ?? tryAgain);
+      return waits(`${name} had a problem on its side.`);
     case "NetworkError":
-      return just(`Lumkin couldn't reach ${name}.`, waits ?? tryAgain);
+      return waits(`Lumkin couldn't reach ${name}.`);
     case "TimeoutError":
-      return just(`${name} took too long to reply.`, waits ?? tryAgain);
+      return waits(`${name} took too long to reply.`);
     case "ContentPolicyError":
       return just(`${name}'s content filter stopped the reply.`, "Try putting it another way.");
     default:
-      return { ...just(`${name} couldn't answer this.`, waits ?? tryAgain), detail: message };
+      return { ...waits(`${name} couldn't answer this.`), detail: message };
   }
 };

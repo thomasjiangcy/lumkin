@@ -2,7 +2,15 @@ import { expect, it } from "@effect/vitest";
 
 import type { Disconnecting } from "@lumkin/api";
 import type { Provider } from "#model/providers.ts";
-import { cardFor, closedText, failureNotice, groupFailureNotice, pressed } from "./cards.ts";
+import {
+  cardFor,
+  closedText,
+  failureNotice,
+  groupFailedText,
+  groupFailureNotice,
+  pressed,
+  runFailureNotice,
+} from "./cards.ts";
 
 const origin = "https://lumkin.example";
 const google = cardFor(
@@ -296,5 +304,31 @@ it("tells the owner what went wrong in a group, without what to send next", () =
     groupFailureNotice(failed("AuthenticationError"), 42, origin, now, "Dinner club", "text").text,
   ).toBe(
     "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.\n\n<code>https://lumkin.example</code>",
+  );
+});
+
+it("says which reminder didn't finish and why, without asking for a message", () => {
+  const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
+  const notice = (why: Parameters<typeof runFailureNotice>[1]) =>
+    runFailureNotice("Bins <1>", why, 42, origin, now);
+
+  expect(notice(limit).text).toBe(
+    "⚠️ Bins &lt;1&gt; didn't finish. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
+  );
+  expect(notice(null).text).toBe("⚠️ Bins &lt;1&gt; didn't finish.");
+  expect(notice(failed("AuthenticationError"))).toMatchObject({
+    text: "⚠️ Bins &lt;1&gt; didn't finish. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
+    reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+  });
+});
+
+it("keeps the reason a group's reminder failed out of the group", () => {
+  const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
+
+  expect(groupFailedText("Bins <1>")).toBe("⚠️ Bins &lt;1&gt; didn't finish.");
+  expect(
+    groupFailureNotice(limit, 42, origin, now, "Dinner club", "button", "Bins reminder").text,
+  ).toBe(
+    "⚠️ Bins reminder didn't finish in “Dinner club”. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
   );
 });

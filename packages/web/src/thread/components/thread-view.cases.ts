@@ -758,6 +758,25 @@ const automated = [
   ),
 ];
 
+const runFailed = (
+  name: string,
+  error?: Error,
+  provider: typeof ModelProvider.Type = "claude_plan",
+) => [
+  ...automated,
+  {
+    type: "run-failed",
+    data: {
+      automationId: 2,
+      name,
+      runThreadId: 10,
+      ...(error === undefined ? {} : { error: { ...error, provider } }),
+    },
+    createdAt: today + 9 * hours,
+  } satisfies Unnumbered,
+  finished("done", today + 9 * hours),
+];
+
 const showing = (
   events: ReadonlyArray<Unnumbered>,
   connected = true,
@@ -840,6 +859,21 @@ export const ThreadViewCases = Case.make(ThreadView, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
+  "run-failed": {
+    props,
+    layer: showing(runFailed("Morning summary", limit(today + 15 * hours))),
+  },
+  "run-failed-signed-out": {
+    props,
+    layer: showing(
+      runFailed("Morning summary", {
+        message: "",
+        retryable: false,
+        reason: "AuthenticationError",
+      }),
+    ),
+  },
+  "run-failed-unknown": { props, layer: showing(runFailed("Morning summary")) },
   "from-automation-long-name": {
     props,
     layer: showing([

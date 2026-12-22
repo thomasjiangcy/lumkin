@@ -670,6 +670,7 @@ export const ThreadView = Html.component({
           });
         case "connected":
         case "failed":
+        case "run-failed":
         case "stopped":
           return aside(item.key).children(Line(h, item, clock, open, at));
         default:

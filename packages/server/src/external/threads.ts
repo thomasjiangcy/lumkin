@@ -328,13 +328,23 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and json_extract(events.data, '$.reason') = 'failed' and events.created_at >= ${since}
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
+      union all
+      select events.id, 'failed', json_extract(events.data, '$.name'), null,
+        json_extract(events.data, '$.error'),
+        (select count(*) from external_messages
+          where external_messages.event_id = events.id)
+      from external_threads join events on events.thread_id = external_threads.thread_id
+      where external_threads.id = ${id} and events.type = 'run-failed'
+        and events.created_at >= ${since}
+        and events.id >= coalesce((select max(event_id) from external_messages
+          where external_thread_id = ${id}), 0)
       order by eventId
     `,
   });
 
   return (yield* find(externalThreadId)).map(({ eventId, kind, name, content, why, sent }) =>
     kind === "failed"
-      ? { kind, eventId, sent, why }
+      ? { kind, eventId, sent, name, why }
       : {
           kind,
           eventId,

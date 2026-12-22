@@ -61,6 +61,12 @@ export type Item =
   | { readonly kind: "connected"; readonly key: string; readonly words: string }
   | { readonly kind: "pending"; readonly key: string }
   | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
+  | {
+      readonly kind: "run-failed";
+      readonly key: string;
+      readonly name: string;
+      readonly why: Why | null;
+    }
   | { readonly kind: "stopped"; readonly key: string }
   | {
       readonly kind: "steps";
@@ -403,6 +409,15 @@ export const project = (
           text: textOf(event.data.content),
         });
         break;
+      case "run-failed":
+        onDay(event.createdAt);
+        items.push({
+          kind: "run-failed",
+          key: `failed-${event.id}`,
+          name: event.data.name,
+          why: event.data.error ?? null,
+        });
+        break;
       case "turn-finished":
         working = false;
         if (event.data.reason === "failed") {
@@ -545,7 +560,8 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
       item.kind === "you" ||
       item.kind === "day" ||
       item.kind === "connected" ||
-      item.kind === "sent"
+      item.kind === "sent" ||
+      item.kind === "run-failed"
     ) {
       all.push(...fold(stretch, false), item);
       stretch = [];

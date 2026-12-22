@@ -1218,6 +1218,44 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   }),
 );
 
+it.live("says which reminder didn't finish and why, without asking for a message", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const error = {
+      message: "",
+      retryable: false,
+      reason: "QuotaExhaustedError",
+      provider: "claude_plan" as const,
+      resetAt: props.now + 7 * hour,
+    };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...empty,
+        events: [
+          {
+            type: "run-failed" as const,
+            data: { automationId: 1, name: "Bins reminder", runThreadId: 9, error },
+            id: 1,
+            threadId: 1,
+            createdAt: props.now,
+          },
+        ],
+      })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(
+        Locator.text(
+          "Bins reminder didn't finish. You've reached your Claude plan's usage limit. It resets at 3:00 PM.",
+          { exact: false },
+        ),
+      )
+      .toHaveCount(1)
+      .expect(Locator.text("Send a message", { exact: false }))
+      .toHaveCount(0);
+  }),
+);
+
 it.live("words a failure by how the owner pays for the model", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

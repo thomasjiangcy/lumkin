@@ -3,6 +3,7 @@ import { Mount, type View } from "@effect/ui";
 import { Markdown } from "@effect/ui/html";
 import { Option } from "effect";
 
+import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { failureWords, type Why } from "#domain/failures.ts";
 import {
   runningStep,
@@ -288,6 +289,11 @@ export const Line = (
         .key(item.key)
         .class("failed")
         .children(...Failure(h, item.why, clock));
+    case "run-failed":
+      return h.p
+        .key(item.key)
+        .class("failed")
+        .children(...RunFailure(h, item, clock));
     case "stopped":
       return h.p.key(item.key).class("stopped").children("Stopped.");
   }
@@ -349,29 +355,49 @@ export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<t
 export const isBubble = (item: Item | undefined) =>
   item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
 
-const Failure = (h: H, why: Why | null, clock: Clock) => {
-  const words = failureWords(why, {
+const wordsOf = (why: Why | null, clock: Clock) =>
+  failureWords(why, {
     resets: (time) => resetsAt(time, clock),
     until: (time) => timeOf(time, clock),
   });
+
+const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
+  h.button
+    .class("inline")
+    .attr("type", "button")
+    .on("click", ThreadViewMessage.RequestedReconnect({ connection }))
+    .children("Reconnect");
+
+const RunFailure = (
+  h: H,
+  { name, why }: Extract<Item, { kind: "run-failed" }>,
+  clock: Clock,
+): View.Children<typeof ThreadViewMessage.Type, never> => {
+  const words = wordsOf(why, clock);
+
+  return [
+    `${name} didn't finish. `,
+    why !== null &&
+      h.span.children(
+        [words.said, words.wait].filter((part) => part !== null).join(" "),
+        ...(words.reconnect === null ? [] : [" ", Reconnect(h, words.reconnect), "."]),
+      ),
+    words.detail !== null && h.span.class("said-why").children(words.detail),
+  ];
+};
+
+const Failure = (h: H, why: Why | null, clock: Clock) => {
+  const words = wordsOf(why, clock);
   const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
     `${first} `,
     h.span.children(...then),
   ];
 
   if (words.reconnect !== null) {
-    return said(
-      words.said,
-      h.button
-        .class("inline")
-        .attr("type", "button")
-        .on("click", ThreadViewMessage.RequestedReconnect({ connection: words.reconnect }))
-        .children("Reconnect"),
-      ", then send a message to carry on.",
-    );
+    return said(words.said, Reconnect(h, words.reconnect), ", then send a message to carry on.");
   }
   return [
-    ...said(words.said, words.next),
+    ...said(words.said, [words.wait, words.next].filter((part) => part !== null).join(" ")),
     words.detail !== null && h.span.class("said-why").children(words.detail),
   ];
 };

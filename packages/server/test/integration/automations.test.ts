@@ -13,7 +13,7 @@ import * as LocalFiles from "#files/local.ts";
 import { nextPart } from "#telegram/delivery.ts";
 import { ownerId } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
-import { readEvents } from "#thread/events.ts";
+import { appendEvent, readEvents } from "#thread/events.ts";
 import { kindOf } from "#thread/kind.ts";
 import { addInput, waitingInputs } from "#thread/queue.ts";
 import { mainThread, readThread, startThread, startThreadOn } from "#thread/threads.ts";
@@ -309,5 +309,128 @@ it.live("can be answered in a thread, and counts as unread in one it was sent to
     expect((yield* readThread(main)).threads).toMatchObject([
       { id: thread, replies: 1, latest: "Dad too.", unread: true, working: false },
     ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+const outOfPlan = {
+  message: "You've hit your limit.",
+  retryable: false,
+  reason: "QuotaExhaustedError",
+  resetAt: 5,
+  provider: "claude_plan" as const,
+};
+
+const failing = (runThreadId: number, error?: typeof outOfPlan) =>
+  Effect.gen(function* () {
+    yield* addInput({
+      threadId: runThreadId,
+      data: { authorId: 1, content: [{ type: "text", text: "It's time." }] },
+    });
+    const claim = yield* claimed;
+    expect(claim.threadId).toBe(runThreadId);
+    yield* runIteration(claim, (claim) =>
+      Effect.as(
+        error === undefined
+          ? Effect.void
+          : appendEvent(claim, {
+              type: "model-responded",
+              data: {
+                api: "claude-code",
+                provider: "anthropic",
+                model: "m",
+                content: [],
+                usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+                stopReason: "error",
+                error,
+              },
+            }),
+        "failed" as const,
+      ),
+    );
+    yield* releaseClaim(claim);
+  });
+
+it.live("says where it was set up that a run failed and why, once, after what it sent", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+    const id = yield* automation("Remind me.", 0);
+    const run = yield* runOf(id);
+
+    yield* sendFromRun(run, "call-1", "Call Mum.");
+    const early = yield* claimed;
+    yield* runIteration(early, neverSteps);
+    yield* releaseClaim(early);
+    yield* failing(run, outOfPlan);
+
+    const claim = yield* claimed;
+    expect(claim.threadId).toBe(main);
+    yield* runIteration(claim, neverSteps);
+    yield* releaseClaim(claim);
+
+    expect(yield* inMain).toEqual(["Call Mum.", "turn-finished", "run-failed", "turn-finished"]);
+    expect((yield* readEvents(main))[2]?.data).toEqual({
+      automationId: id,
+      name: "Reminder",
+      runThreadId: run,
+      error: outOfPlan,
+    });
+    expect(yield* claimThread()).toMatchObject({ _tag: "None" });
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("holds a failure back until the turn it would land in is over", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+    const run = yield* runOf(yield* automation("Remind me.", 0));
+
+    yield* failing(run);
+    yield* addInput({
+      threadId: main,
+      data: { authorId: 1, content: [{ type: "text", text: "Hi." }] },
+    });
+    const claim = yield* claimed;
+    yield* runIteration(claim, () => Effect.succeed("continue" as const));
+    const second = yield* runOf(yield* automation("And this.", 0));
+    yield* releaseClaim(claim);
+    yield* addInput({
+      threadId: second,
+      data: { authorId: 1, content: [{ type: "text", text: "It's time." }] },
+    });
+    expect(yield* inMain).toEqual(["run-failed", "input"]);
+
+    const next = yield* claimed;
+    const other = yield* claimed;
+    const [inHome, inRun] = next.threadId === main ? [next, other] : [other, next];
+    yield* runIteration(inRun, () => Effect.succeed("failed" as const));
+    yield* runIteration(inHome, () => Effect.succeed("done" as const));
+    expect(yield* inMain).toEqual(["run-failed", "input", "turn-finished"]);
+    yield* runIteration(inHome, neverSteps);
+    expect((yield* inMain).slice(3)).toEqual(["run-failed", "turn-finished"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("says nothing when a deleted one fails, or a turn that isn't a run's", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+
+    yield* failing(yield* runOf(yield* automation("Deleted.", 0, { deleted: true })));
+    yield* failing(main);
+
+    expect(yield* claimThread()).toMatchObject({ _tag: "None" });
+    expect(yield* inMain).toEqual(["input", "turn-finished"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("goes out on Telegram by name when a run fails", () =>
+  Effect.gen(function* () {
+    const { id, threadId } = yield* threadFor("telegram", "-100", "shared");
+
+    yield* failing(yield* runOf(yield* automation("Bins.", 0, { home: threadId })), outOfPlan);
+    yield* runIteration(yield* claimed, neverSteps);
+
+    const next = yield* Effect.flatMap(nextPart(threadId), Effect.fromOption);
+    expect(next).toMatchObject({ kind: "failed", name: "Reminder", why: outOfPlan });
+    yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
+    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
   }).pipe(Effect.provide(Services)),
 );
