@@ -28,6 +28,7 @@ export const withoutFinishedSteps = (
         }
         break;
       case "sent":
+      case "run-failed":
         kept.push(event);
         break;
       case turnFinished:

@@ -32,6 +32,7 @@ import {
   failureNotice,
   groupFailedText,
   groupFailureNotice,
+  runFailureNotice,
 } from "./cards.ts";
 import { refused } from "./polling.ts";
 import { headed, parts } from "./format.ts";
@@ -48,7 +49,7 @@ type Next = {
   readonly chatId: number;
   readonly eventId: number;
 } & (
-  | { readonly kind: "failed"; readonly why: Why | null }
+  | { readonly kind: "failed"; readonly name: string | null; readonly why: Why | null }
   | {
       readonly kind: "reply";
       readonly index: number;
@@ -73,6 +74,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: numb
           ...at,
           kind: "failed",
           eventId: unsent.eventId,
+          name: unsent.name,
           why: unsent.why,
         });
       }
@@ -204,7 +206,7 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   bot: Bot,
   origin: string,
   group: { readonly externalThreadId: number; readonly chatId: number },
-  failed: { readonly eventId: number; readonly why: Why | null },
+  failed: { readonly eventId: number; readonly name: string | null; readonly why: Why | null },
 ) {
   const owner = yield* ownerAccount(provider);
 
@@ -216,8 +218,9 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
   const now = yield* Clock.currentTimeMillis;
   const notice = (pageLinked: "button" | "text") =>
-    groupFailureNotice(failed.why, chatId, origin, now, title, pageLinked);
-  const replying = Option.map(asked, ({ externalId }) => ({
+    groupFailureNotice(failed.why, chatId, origin, now, title, pageLinked, failed.name);
+  const question = failed.name === null ? asked : Option.none();
+  const replying = Option.map(question, ({ externalId }) => ({
     ...notice("button"),
     reply_parameters: { chat_id: group.chatId, message_id: Number(externalId) },
   }));
@@ -287,10 +290,10 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       break;
     }
     if (next.value.kind === "failed" && linked.value.audience === "shared") {
-      const { eventId, why } = next.value;
+      const { eventId, name, why } = next.value;
       const sent = yield* sendLinked(telegram, bot, chatId, {
         chat_id: chatId,
-        text: groupFailedText,
+        text: groupFailedText(name),
         parse_mode: "HTML",
       });
 
@@ -303,19 +306,17 @@ const deliver = Effect.fn("telegram.deliver")(function* (
         eventId,
         part: 0,
       });
-      yield* tellOwner(telegram, bot, origin, { externalThreadId, chatId }, { eventId, why });
+      yield* tellOwner(telegram, bot, origin, { externalThreadId, chatId }, { eventId, name, why });
       continue;
     }
     if (next.value.kind === "failed") {
-      const { eventId, why } = next.value;
+      const { eventId, name, why } = next.value;
       const now = yield* Clock.currentTimeMillis;
-      const sent = yield* sendLinked(
-        telegram,
-        bot,
-        chatId,
-        failureNotice(why, chatId, origin, now),
-        failureNotice(why, chatId, origin, now, "text"),
-      );
+      const notice = (pageLinked: "button" | "text") =>
+        name === null
+          ? failureNotice(why, chatId, origin, now, pageLinked)
+          : runFailureNotice(name, why, chatId, origin, now, pageLinked);
+      const sent = yield* sendLinked(telegram, bot, chatId, notice("button"), notice("text"));
 
       if (Option.isNone(sent)) {
         return;

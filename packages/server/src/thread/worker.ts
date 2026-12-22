@@ -2,6 +2,7 @@ import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from 
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
+import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
 import { messageSent, waitingMessages } from "#automations/messages.ts";
 import { text } from "#tools/tool.ts";
 import {
@@ -39,6 +40,10 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
       }
 
       yield* appendInTransaction(claim, { type: turnFinished, data: { reason } });
+
+      if (reason === "failed") {
+        yield* recordFailure(claim.threadId);
+      }
 
       return true;
     }),
@@ -130,16 +135,18 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
   return delivered.quiet;
 });
 
-const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Claim) {
+const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 
   const delivered = yield* sql.withTransaction(
     Effect.gen(function* () {
       const last = yield* lastEvent(claim.threadId);
-      const messages =
-        last === undefined || last.type === turnFinished
-          ? yield* waitingMessages(claim.threadId)
-          : [];
+
+      if (last !== undefined && last.type !== turnFinished) {
+        return { count: 0, quiet: false };
+      }
+      const messages = yield* waitingMessages(claim.threadId);
+      const failures = yield* waitingFailures(claim.threadId);
 
       for (const { id, automationId, name, runThreadId, text } of messages) {
         const sent = yield* appendInTransaction(claim, {
@@ -148,18 +155,26 @@ const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Cl
         });
         yield* messageSent(id, sent.id);
       }
+      for (const { runId, error, ...run } of failures) {
+        const told = yield* appendInTransaction(claim, {
+          type: "run-failed",
+          data: { ...run, ...(error === null ? {} : { error }) },
+        });
+        yield* failureTold(runId, told.id);
+      }
 
-      const quiet = messages.length > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
+      const count = messages.length + failures.length;
+      const quiet = count > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
 
       if (quiet) {
         yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
       }
 
-      return { messages: messages.length, quiet };
+      return { count, quiet };
     }),
   );
 
-  if (delivered.messages > 0) {
+  if (delivered.count > 0) {
     yield* threadChanged(claim.threadId);
   }
 
@@ -170,7 +185,7 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  if ((yield* deliverAnswers(claim)) || (yield* deliverMessages(claim))) {
+  if ((yield* deliverAnswers(claim)) || (yield* deliverFromRuns(claim))) {
     return;
   }
 

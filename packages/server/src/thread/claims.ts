@@ -35,6 +35,11 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         join automations on automations.id = automation_runs.automation_id
         where automation_messages.event_id is null
         union
+        select automations.thread_id from automation_failures
+        join automation_runs on automation_runs.id = automation_failures.run_id
+        join automations on automations.id = automation_runs.automation_id
+        where automation_failures.event_id is null
+        union
         select latest.thread_id from latest join events on events.id = latest.id
         where events.type <> ${turnFinished}
         union

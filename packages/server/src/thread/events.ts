@@ -7,6 +7,7 @@ import {
   Input,
   logged,
   ModelResponded,
+  RunFailed,
   Sent,
   ToolFinished,
   ToolStarted,
@@ -26,6 +27,7 @@ const NewEvent = Schema.Union([
   kind("tool-finished", ToolFinished),
   kind("answered", Answered),
   kind("sent", Sent),
+  kind("run-failed", RunFailed),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
 ]);

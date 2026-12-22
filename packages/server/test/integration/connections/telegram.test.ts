@@ -25,7 +25,8 @@ import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { answer, connectedResult, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
-import { answeredCards, recordEdited, recordSent, sentFor } from "#external/threads.ts";
+import { runDue } from "#automations/runs.ts";
+import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
@@ -1316,7 +1317,23 @@ const Keyboard = Schema.Struct({
   }),
 });
 
-const failInGroup = (refusesReplies: boolean) =>
+const remindGroup = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const { threadId } = yield* threadFor("telegram", "-100", "shared");
+
+  yield* sql`insert into automations ${sql.insert({
+    thread_id: threadId,
+    name: "Bins reminder",
+    instructions: "Remind us about the bins.",
+    trigger: JSON.stringify({ kind: "time", start: 1 }),
+    enabled_at: 0,
+    created_at: 0,
+    changed_at: 0,
+  })}`;
+  yield* runDue();
+});
+
+const failInGroup = (refusesReplies: boolean, reminds = false) =>
   Effect.gen(function* () {
     const api = yield* startTelegramBot(
       Redacted.value(bot.token),
@@ -1359,6 +1376,11 @@ const failInGroup = (refusesReplies: boolean) =>
         );
         yield* until(refusesReplies ? 4 : 3);
 
+        if (reminds) {
+          yield* remindGroup;
+          yield* until(5);
+        }
+
         return sent()
           .slice(1)
           .map(({ body }) => body);
@@ -1380,10 +1402,23 @@ it.live(
   () =>
     Effect.gen(function* () {
       expect(yield* failInGroup(false)).toEqual([
-        { chat_id: -100, text: groupFailedText, parse_mode: "HTML" },
+        { chat_id: -100, text: groupFailedText(null), parse_mode: "HTML" },
         { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
       ]);
     }),
+);
+
+it.live("tells a group only that its reminder didn't finish, and the owner why", () =>
+  Effect.gen(function* () {
+    expect((yield* failInGroup(false, true)).slice(2)).toEqual([
+      { chat_id: -100, text: "⚠️ Bins reminder didn't finish.", parse_mode: "HTML" },
+      {
+        chat_id: 7,
+        ...reconnect,
+        text: "⚠️ Bins reminder didn't finish in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
+      },
+    ]);
+  }),
 );
 
 it.live("tells the owner without the reply when Telegram won't link the group's message", () =>

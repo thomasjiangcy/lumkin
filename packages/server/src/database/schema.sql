@@ -293,3 +293,12 @@ CREATE TABLE automation_messages (
 
 CREATE INDEX automation_messages_waiting on automation_messages (run_id)
       where event_id is null;
+
+CREATE TABLE automation_failures (
+      run_id integer primary key references automation_runs (id),
+      event_id integer unique references events (id),
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX automation_failures_waiting on automation_failures (run_id)
+      where event_id is null;

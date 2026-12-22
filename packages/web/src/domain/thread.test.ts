@@ -785,3 +785,22 @@ describe("a message from an automation", () => {
     expect(withoutFinishedSteps(events)).toEqual(events);
   });
 });
+
+it("shows a run that failed on its own, under its day, even with steps left out", () => {
+  const error = { message: "", retryable: false, reason: "NetworkError" };
+  const before = [input(1, "Hi.", midnight - hour), responded(text("Hello.")), finished("done")];
+  const failure = logged({
+    type: "run-failed",
+    data: { automationId: 1, name: "Calls", runThreadId: 9, error },
+  });
+  const events = [...before, failure, finished("done")];
+  const { items, working } = project(events, [], zone);
+
+  expect(working).toBe(false);
+  expect(folded(items, working).slice(-2)).toEqual([
+    { kind: "day", key: `day-${midnight}`, day: midnight },
+    { kind: "run-failed", key: `failed-${failure.id}`, name: "Calls", why: error },
+  ]);
+  expect(withoutFinishedSteps(events)).toContain(failure);
+  expect(firstNew(items, events, failure.id - 1)).toBe(`failed-${failure.id}`);
+});

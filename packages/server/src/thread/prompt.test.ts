@@ -120,6 +120,35 @@ it("tells the model what its automations sent here", () => {
   );
 });
 
+it("tells the model a run didn't finish, but not why", () => {
+  const events = log([
+    {
+      type: "run-failed",
+      data: {
+        automationId: 4,
+        name: "Bins",
+        runThreadId: 9,
+        error: { message: "Out of credit.", retryable: false },
+      },
+    },
+    { type: "turn-finished", data: { reason: "done" } },
+  ]);
+
+  expect(buildPrompt(events, "Be brief.")).toEqual(
+    Prompt.make([
+      { role: "system", content: "Be brief." },
+      {
+        role: "user",
+        content: [
+          text(
+            '<failed automation="4" name="Bins">\nThis run didn\'t finish. The owner has been told why.\n</failed>',
+          ),
+        ],
+      },
+    ]),
+  );
+});
+
 it("keeps someone else's name and words inside their own message", () => {
   const events = log([
     guestSaid(

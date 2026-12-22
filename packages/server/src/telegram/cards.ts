@@ -218,7 +218,7 @@ export const failureNotice = (
           parse_mode: "HTML",
         };
   }
-  const said = [why === null ? null : "Lumkin couldn't reply.", words.said, words.next]
+  const said = [why === null ? null : "Lumkin couldn't reply.", words.said, words.wait, words.next]
     .filter((part) => part !== null)
     .join(" ");
 
@@ -231,20 +231,24 @@ export const failureNotice = (
   };
 };
 
-export const groupFailedText = "⚠️ Lumkin couldn't answer that. Try again later.";
+export const groupFailedText = (run: string | null) =>
+  run === null
+    ? "⚠️ Lumkin couldn't answer that. Try again later."
+    : `⚠️ ${escape(run)} didn't finish.`;
 
-export const groupFailureNotice = (
+const report = (
+  what: string,
   why: Why | null,
   chatId: number,
   origin: string,
   now: number,
-  group: string | null,
-  pageLinked: "button" | "text" = "button",
+  pageLinked: "button" | "text",
 ): Card => {
   const words = failureWords(why, now);
   const said = [
-    `Lumkin couldn't reply in ${group === null ? "a group" : `“${group}”`}.`,
+    what,
     why === null ? null : words.said,
+    words.wait,
     words.reconnect === null ? null : "Reconnect on Lumkin's page.",
   ]
     .filter((part) => part !== null)
@@ -267,4 +271,34 @@ export const groupFailureNotice = (
     ),
     parse_mode: "HTML",
   };
+};
+
+export const runFailureNotice = (
+  run: string,
+  why: Why | null,
+  chatId: number,
+  origin: string,
+  now: number,
+  pageLinked: "button" | "text" = "button",
+) => report(`${run} didn't finish.`, why, chatId, origin, now, pageLinked);
+
+export const groupFailureNotice = (
+  why: Why | null,
+  chatId: number,
+  origin: string,
+  now: number,
+  group: string | null,
+  pageLinked: "button" | "text" = "button",
+  run: string | null = null,
+) => {
+  const place = group === null ? "a group" : `“${group}”`;
+
+  return report(
+    run === null ? `Lumkin couldn't reply in ${place}.` : `${run} didn't finish in ${place}.`,
+    why,
+    chatId,
+    origin,
+    now,
+    pageLinked,
+  );
 };

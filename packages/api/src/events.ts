@@ -83,6 +83,13 @@ export const Sent = Schema.Struct({
   content: Schema.Array(Text),
 });
 
+export const RunFailed = Schema.Struct({
+  automationId: Schema.Int,
+  name: Schema.String,
+  runThreadId: Schema.Int,
+  error: Schema.optionalKey(ModelFailure),
+});
+
 export const TurnFinished = Schema.Struct({
   reason: Schema.Literals(["done", "failed", "stopped"]),
 });
@@ -112,6 +119,7 @@ export const ThreadEvent = Schema.Union([
   plainKind("tool-finished", ToolFinished.mapFields(Struct.omit(["content"]))),
   plainKind("answered", Answered.mapFields(Struct.omit(["result"]))),
   plainKind("sent", Sent),
+  plainKind("run-failed", RunFailed),
   plainKind(turnFinished, TurnFinished),
   plainKind("compacted", Compacted.mapFields(Struct.omit(["summary"]))),
 ]).mapMembers(logged);
