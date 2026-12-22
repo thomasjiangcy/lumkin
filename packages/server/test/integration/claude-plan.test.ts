@@ -26,7 +26,6 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
-import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Models } from "#model/models.ts";
 import { Server } from "#server.ts";
@@ -45,7 +44,12 @@ import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
-import { inNewDataDirectory, ServerSearch, withTelegramFiles } from "./new-database.ts";
+import {
+  inNewDataDirectory,
+  ServerSearch,
+  withTelegramFiles,
+  NewWorkspace,
+} from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
 
 const ClaudeCodeAt = (
@@ -376,7 +380,7 @@ const LumkinOnClaude = (
     Layer.provideMerge(
       Layer.merge(Server, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
-        Layer.provide([none, inProcess, toListeners, toWorkers]),
+        Layer.provide([NewWorkspace, inProcess, toListeners, toWorkers]),
         Layer.provideMerge(
           inNewDataDirectory(
             Layer.mergeAll(

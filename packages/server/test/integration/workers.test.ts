@@ -13,13 +13,13 @@ import { mainThread, startThread as startAlone } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
-import { type Environments, localIn, none } from "#environment/environments.ts";
+import { type Environments, localIn } from "#environment/environments.ts";
 import { Server } from "#server.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, ServerDatabase, NewWorkspace } from "./new-database.ts";
 
 const Lumkin = (
   url: string,
@@ -97,7 +97,7 @@ it.live("answers a message sent through the API", () =>
 
       expect(types(events)).toEqual(["input", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Hello." }] });
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
 
     expect((yield* calls(url))[0]).toMatchObject({
       tools: [
@@ -131,6 +131,10 @@ it.live("answers a message sent through the API", () =>
         "update_event_reminder",
         "update_automation",
         "delete_scheduled",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
       ],
     });
   }).pipe(Effect.scoped),
@@ -513,7 +517,7 @@ it.live("stops a turn while the model is answering, and starts the next with wha
       ]);
       expect(events[1]?.data).toEqual({ reason: "stopped" });
       expect(events[4]?.data).toEqual({ reason: "done" });
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
 );
 
@@ -576,7 +580,7 @@ it.live("does nothing when the thread isn't working", () =>
     yield* Effect.gen(function* () {
       expect((yield* stop).status).toBe(204);
       expect(yield* eventsOnce(() => true)).toEqual([]);
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
 );
 
@@ -614,7 +618,7 @@ it.live(
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -667,7 +671,7 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
       expect(events[4]?.data).toMatchObject({ stopReason: "error" });
       expect(events[5]?.data).toMatchObject({ upTo: 3 });
       expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
 );
 
@@ -705,7 +709,7 @@ it.live(
           upTo: 1,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -765,7 +769,7 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
       expect(types(events)).toEqual(["input", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ content: [{ type: "text", text: "Booked." }] });
       expect(yield* finishedTurn).toHaveLength(6);
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
 
     const asked = JSON.stringify((yield* calls(url)).at(-1));
 
@@ -813,7 +817,7 @@ it.live(
         expect(events[0]?.data).toMatchObject({
           content: [{ type: "text", text: "ANA 15 at 9:00." }],
         });
-      }).pipe(Effect.provide(Lumkin(url, none)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
 
       const [handing, answering] = yield* calls(url);
 
@@ -880,7 +884,7 @@ it.live("hands a message to a thread even when the owner writes again while it's
         isError: false,
       });
       expect(types(yield* finishedIn(thread))).toEqual(["model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, none)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
 );
 
@@ -908,6 +912,6 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ upTo: 3 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, none, 20_000)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
   }).pipe(Effect.scoped),
 );

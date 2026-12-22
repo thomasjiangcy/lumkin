@@ -9,7 +9,6 @@ import { recordReceived, threadFor } from "#external/threads.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
-import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { runIteration } from "#thread/worker.ts";
@@ -26,7 +25,7 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners, Updates } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { NewDatabase, NewWorkspace } from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
@@ -393,7 +392,9 @@ it.live("sends a reminder's words each time without the model or a thread of its
     expect(yield* sentIn(main)).toEqual([words, words]);
     expect(yield* sql`select id from threads`).toEqual(threads);
     expect((yield* readEvents(main)).at(-1)?.type).toBe(turnFinished);
-  }).pipe(Effect.provide([Services, none, LocalFiles.layer.pipe(Layer.provide(NewDatabase))])),
+  }).pipe(
+    Effect.provide([Services, NewWorkspace, LocalFiles.layer.pipe(Layer.provide(NewDatabase))]),
+  ),
 );
 
 it.live("changes and deletes reminders, and keeps them apart from work", () =>

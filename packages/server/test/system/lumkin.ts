@@ -12,9 +12,16 @@ export const target = executable === undefined ? "source" : "executable";
 
 const serverPackage = fileURLToPath(new URL("../..", import.meta.url));
 
-const start = (args: ReadonlyArray<string>, env: Record<string, string>, input?: string) => {
-  const [file, ...first] =
-    executable === undefined ? [process.execPath, "src/cli/main.ts"] : [resolve(executable)];
+const start = (
+  args: ReadonlyArray<string>,
+  env: Record<string, string>,
+  input?: string,
+  within: ReadonlyArray<string> = [],
+) => {
+  const [file, ...first] = [
+    ...within,
+    ...(executable === undefined ? [process.execPath, "src/cli/main.ts"] : [resolve(executable)]),
+  ];
 
   const child = spawn(file ?? "", [...first, ...args], {
     cwd: serverPackage,
@@ -37,9 +44,10 @@ export const run = (
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
   input?: string,
+  within?: ReadonlyArray<string>,
 ) =>
   Effect.callback<Exited>((resume) => {
-    const child = start(args, env, input);
+    const child = start(args, env, input, within);
     let stdout = "";
     let stderr = "";
 

@@ -14,7 +14,6 @@ import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
-import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
@@ -32,7 +31,13 @@ import { SignedInAsOwner } from "./browser-headers.ts";
 import { ConnectedToEmulator, startEmulator } from "./emulator.ts";
 import { startMcpServer } from "./mcp-server.ts";
 import { startPlatform } from "./parallel/platform.ts";
-import { inNewDataDirectory, NewDatabase, searchAt, ServerDatabase } from "./new-database.ts";
+import {
+  inNewDataDirectory,
+  NewDatabase,
+  searchAt,
+  ServerDatabase,
+  NewWorkspace,
+} from "./new-database.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
 const steady = createRequire(import.meta.url).resolve("@stdy/cli/steady.js");
@@ -273,7 +278,7 @@ const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) 
               Layer.provide([
                 ConnectedToEmulator(url),
                 searchAt(parallelUrl, free.url, platform.url),
-                none,
+                NewWorkspace,
                 inProcess,
                 toListeners,
                 toWorkers,

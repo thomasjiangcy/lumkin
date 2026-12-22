@@ -14,7 +14,7 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { Database } from "#database/database.ts";
-import { EnvironmentsFromConfig } from "#environment/environments.ts";
+import { localInData } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
@@ -54,7 +54,7 @@ export const Lumkin = Layer.mergeAll(
     LocalOutputs.layer,
     LocalFiles.layer,
     FileSources.layerFrom(telegramFiles),
-    EnvironmentsFromConfig,
+    localInData,
     inProcess,
     toListeners,
     toWorkers,

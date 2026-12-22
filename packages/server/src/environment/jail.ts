@@ -1,4 +1,9 @@
-export type Jail = { readonly file: string; readonly args: ReadonlyArray<string> };
+export type Jail = {
+  readonly file: string;
+  readonly args: ReadonlyArray<string>;
+  readonly install: string;
+  readonly allow: string;
+};
 
 const readable = [
   "/usr",
@@ -22,6 +27,9 @@ const system = "--proc /proc --dev /dev --tmpfs /tmp";
 
 const bubblewrap = (folder: string): Jail => ({
   file: "bwrap",
+  install: "Install bubblewrap, such as with: sudo apt install bubblewrap",
+  allow:
+    "Linux may be blocking bubblewrap. On Ubuntu, allow it with: sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0.",
   args: [
     ...apart.split(" "),
     ...readable.flatMap((path) => ["--ro-bind-try", path, path]),
@@ -52,6 +60,8 @@ const subpaths = (paths: ReadonlyArray<string>) =>
 
 const seatbelt = (folder: string, temporary: string): Jail => ({
   file: "/usr/bin/sandbox-exec",
+  install: "This Mac has no sandbox-exec.",
+  allow: "It can't start inside another sandbox.",
   args: [
     "-p",
     `(version 1)

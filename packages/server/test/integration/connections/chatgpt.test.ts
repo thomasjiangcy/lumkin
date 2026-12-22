@@ -12,7 +12,6 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
-import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
@@ -29,7 +28,12 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, ServerSearch, withTelegramFiles } from "../new-database.ts";
+import {
+  inNewDataDirectory,
+  ServerSearch,
+  withTelegramFiles,
+  NewWorkspace,
+} from "../new-database.ts";
 import { startIssuer } from "./issuer.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { connectedProviders, connectedResult } from "#model/providers.ts";
@@ -66,7 +70,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                 Layer.provideMerge(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
               ),
             ),
-            none,
+            NewWorkspace,
             inProcess,
             toListeners,
             toWorkers,

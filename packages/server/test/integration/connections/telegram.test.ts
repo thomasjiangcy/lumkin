@@ -30,7 +30,6 @@ import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#ex
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
-import { none } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
@@ -41,7 +40,7 @@ import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, serverDatabase } from "../new-database.ts";
+import { inNewDataDirectory, serverDatabase, NewWorkspace } from "../new-database.ts";
 import {
   givingUpOnStalls,
   type Hosted,
@@ -186,7 +185,7 @@ const serving = <A, E, R>(
           Layer.provideMerge(
             running.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([ConnectedToEmulator(url), none, toWorkers]),
+              Layer.provide([ConnectedToEmulator(url), NewWorkspace, toWorkers]),
               Layer.provideMerge([inProcess, toListeners]),
               Layer.provideMerge(
                 inNewDataDirectory(
@@ -813,7 +812,9 @@ it.live(
             );
             expect(parts).toContainEqual({
               type: "text",
-              text: 'The file "notes.txt" (text/plain, 23 bytes):\nPack the tent.\nBuy gas.\n</message>',
+              text: expect.stringMatching(
+                /^The file "notes\.txt" \(text\/plain, 23 bytes\), at attachments\/[0-9a-f]{8}\/notes\.txt:\nPack the tent\.\nBuy gas\.\n<\/message>$/,
+              ),
             });
             expect(parts).toContainEqual({
               type: "text",

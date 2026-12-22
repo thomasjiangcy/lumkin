@@ -20,6 +20,7 @@ import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { startThread } from "#thread/threads.ts";
 import { Database } from "#database/database.ts";
+import { localIn } from "#environment/environments.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 
 const anotherThread = Layer.effectDiscard(startThread());
@@ -44,6 +45,12 @@ export const inNewDataDirectory = <A, E, R>(
       ),
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+export const NewWorkspace = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+
+  return localIn(yield* fs.makeTempDirectoryScoped());
+}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 export const NewDatabase = inNewDataDirectory(Database);
 
