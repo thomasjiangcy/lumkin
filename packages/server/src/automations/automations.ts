@@ -5,9 +5,9 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { latestAuthor } from "#thread/events.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
+import { problemWith, ruleFrom, timesOf, wallTime } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
-import { problemWith, timesOf, wallTime } from "./repeats.ts";
 
 export const Trigger = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("time"), start: Schema.Int }),
@@ -141,10 +141,7 @@ const timeFrom = Effect.fnUntraced(function* (threadId: number, at: string) {
 const minutes = (time: Temporal.PlainDateTime) => time.toString({ smallestUnit: "minute" });
 
 const repeating = Effect.fnUntraced(function* (start: string, given: string) {
-  const rule = given
-    .trim()
-    .replace(/^RRULE:/i, "")
-    .toUpperCase();
+  const rule = ruleFrom(given);
   const problem = problemWith({ start, rule }, yield* ownersZone, yield* Clock.currentTimeMillis);
 
   return problem === undefined

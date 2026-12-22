@@ -44,11 +44,26 @@ const inHours = ({ start, rule }: Repeat, zone: string) => {
   };
 };
 
-const onTheClock = ({ start, rule }: Repeat, zone: string) => {
+const clockRule = ({ start, rule }: Repeat, zone: string) => {
   const ends = withUntil(rule, zone, (local) => `${digits(local)}Z`);
-  const times = new RRuleTemporal({
+
+  return new RRuleTemporal({
     rruleString: `DTSTART;TZID=UTC:${digits(Temporal.PlainDateTime.from(start))}\nRRULE:${ends}`,
   });
+};
+
+export function* datesFrom(repeat: Repeat, zone: string, from: string) {
+  const times = clockRule(repeat, zone);
+  let next = times.next(Temporal.PlainDateTime.from(from).toZonedDateTime("UTC"), true);
+
+  while (next !== null) {
+    yield next.toPlainDateTime();
+    next = times.next(next, false);
+  }
+}
+
+const onTheClock = (repeat: Repeat, zone: string) => {
+  const times = clockRule(repeat, zone);
   const instant = (time: Temporal.ZonedDateTime) => instantOf(time.toPlainDateTime(), zone);
   const near = (time: number) => wallTime(time, zone).toZonedDateTime("UTC");
 
@@ -73,6 +88,22 @@ const onTheClock = ({ start, rule }: Repeat, zone: string) => {
     },
   };
 };
+
+export const ruleFrom = (given: string) =>
+  given
+    .trim()
+    .replace(/^RRULE:/i, "")
+    .toUpperCase();
+
+export const endingByDay = ({ start, rule }: Repeat, zone: string) =>
+  /(^|;)(FREQ=(HOURLY|MINUTELY)|BYHOUR=|BYMINUTE=)/.test(rule)
+    ? rule
+    : withUntil(rule, zone, (local) => {
+        const early =
+          Temporal.PlainTime.compare(local, Temporal.PlainDateTime.from(start)) < 0 ? 1 : 0;
+
+        return digits(local.subtract({ days: early })).slice(0, 8);
+      });
 
 export const timesOf = (repeat: Repeat, zone: string) =>
   countsHours(repeat.rule) ? inHours(repeat, zone) : onTheClock(repeat, zone);

@@ -36,7 +36,8 @@ const toolsOf = (where: "own" | "group") => {
         Effect.map(listEvents.run(given, context), said),
       change: (given: Parameters<typeof changeEvent.run>[0]) =>
         Effect.map(changeEvent.run(given, context), said),
-      remove: (id: number) => Effect.map(deleteEvent.run({ id }, context), said),
+      remove: (id: number, which: Omit<Parameters<typeof deleteEvent.run>[0], "id"> = {}) =>
+        Effect.map(deleteEvent.run({ id, ...which }, context), said),
     };
   };
 };
@@ -323,5 +324,281 @@ it.live("keeps what a guest writes to its own line", () =>
       notes: forged,
     });
     expect((yield* list()).split("\n")).toHaveLength(2);
+  }).pipe(Effect.provide(Services)),
+);
+
+const dates = (listed: string) =>
+  listed
+    .split("\n")
+    .slice(1)
+    .map((line) => /(?:all day )?\w{3} (\d{4}-\d\d-\d\d(?:T\d\d:\d\d)?)/.exec(line)?.[1]?.slice(5));
+
+const piano = { title: "Piano", starts: "2026-12-22T17:00", repeats: "FREQ=WEEKLY;BYDAY=TU" };
+const january = { from: "2026-12-22", to: "2027-01-19" };
+
+it.live("lists each date of a repeating event, among the others", () =>
+  Effect.gen(function* () {
+    yield* start;
+
+    expect(yield* add({ ...piano, starts: "2026-12-18T17:00" })).toBe(
+      "Added 1 on 2026-12-22T17:00: Piano, Tue 2026-12-22T17:00 to 18:00, repeats FREQ=WEEKLY;BYDAY=TU. Then Tue 2026-12-29T17:00 to 18:00",
+    );
+    yield* add({ title: "Dentist", starts: "2026-12-25T15:00" });
+    yield* add({
+      title: "Rent",
+      starts: "2026-12-31",
+      repeats: "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3",
+    });
+
+    expect(titles(yield* list(january))).toEqual(
+      [
+        "1 on 2026-12-22T17:00: Piano",
+        "Dentist",
+        "1 on 2026-12-29T17:00: Piano",
+        "3 on 2026-12-31: Rent",
+        "1 on 2027-01-05T17:00: Piano",
+        "1 on 2027-01-12T17:00: Piano",
+        "1 on 2027-01-19T17:00: Piano",
+      ].map((title) => title.replace(/^\d+: /, "")),
+    );
+    expect(dates(yield* list({ search: "rent" }))).toEqual(["12-31", "01-31", "02-28"]);
+    expect(yield* list({ search: "piano" })).toMatch(/There are more than these 50\.$/);
+    expect(dates(yield* list({ from: "2036-01-01", to: "2036-01-08" }))).toEqual([
+      "01-01T17:00",
+      "01-08T17:00",
+    ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("changes or skips only the date it's told to, and can bring it back", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* add(piano);
+
+    expect(yield* why(change({ id: 1, starts: "2026-12-30T17:00" }))).toContain(
+      "Piano repeats, so say which",
+    );
+    expect(yield* why(change({ id: 1, on: "2026-12-30", which: "this", title: "x" }))).toBe(
+      "Piano isn't on 2026-12-30. Give the date list_events gives after on.",
+    );
+    expect(
+      yield* change({
+        id: 1,
+        on: "2026-12-29T17:00",
+        which: "this",
+        starts: "2026-12-30T18:00",
+        notes: "Recital",
+      }),
+    ).toBe(
+      'Now 1 on 2026-12-29T17:00: Piano, Wed 2026-12-30T18:00 to 19:00, repeats FREQ=WEEKLY;BYDAY=TU, but this one was changed, notes: "Recital"',
+    );
+    expect(yield* remove(1, { on: "2027-01-05", which: "this" })).toBe(
+      "Deleted Piano on 2027-01-05T17:00 only.",
+    );
+    expect(dates(yield* list(january))).toEqual([
+      "12-22T17:00",
+      "12-30T18:00",
+      "01-12T17:00",
+      "01-19T17:00",
+    ]);
+
+    yield* change({ id: 1, on: "2027-01-05", which: "this", place: "Hall" });
+    expect(dates(yield* list({ from: "2027-01-05", to: "2027-01-05" }))).toEqual(["01-05T17:00"]);
+    expect(yield* why(remove(1))).toContain("Piano repeats");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("changes every date, keeping the ones already changed where they still fit", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* add(piano);
+    yield* change({ id: 1, on: "2026-12-29", which: "this", starts: "2026-12-30T17:00" });
+    yield* change({ id: 1, on: "2027-01-12", which: "this", notes: "Bring the book" });
+    yield* remove(1, { on: "2027-01-05", which: "this" });
+
+    yield* change({
+      id: 1,
+      on: "2026-12-22",
+      which: "all",
+      title: "Violin",
+      starts: "2026-12-22T18:00",
+    });
+    const listed = yield* list(january);
+    expect(dates(listed)).toEqual(["12-22T18:00", "12-30T17:00", "01-12T18:00", "01-19T18:00"]);
+    expect(listed).not.toContain("Piano");
+    expect(listed).toContain("Bring the book");
+
+    expect(
+      yield* why(change({ id: 1, on: "2026-12-22", which: "all", starts: "2026-12-24T18:00" })),
+    ).toContain("so give repeats too");
+    yield* change({
+      id: 1,
+      on: "2026-12-22",
+      which: "all",
+      starts: "2026-12-24T18:00",
+      repeats: "FREQ=WEEKLY;BYDAY=TH",
+    });
+    expect(dates(yield* list(january))).toEqual(["12-24T18:00", "12-30T17:00", "01-14T18:00"]);
+    expect(
+      yield* why(change({ id: 1, on: "2026-12-24", which: "all", starts: "2026-12-24" })),
+    ).toContain("can't switch between all day and set times");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("changes or ends a series from one date on, leaving what came before", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* add({ ...piano, repeats: "FREQ=WEEKLY;BYDAY=TU;COUNT=5" });
+    yield* change({ id: 1, on: "2027-01-12", which: "this", title: "Recital" });
+
+    expect(
+      yield* change({ id: 1, on: "2027-01-05", which: "following", starts: "2027-01-05T10:00" }),
+    ).toBe(
+      "Now 3 on 2027-01-05T10:00: Piano, Tue 2027-01-05T10:00 to 11:00, repeats FREQ=WEEKLY;BYDAY=TU;COUNT=3. Then Tue 2027-01-12T10:00 to 11:00",
+    );
+    const all = { from: "2026-01-01" };
+    expect(dates(yield* list(all))).toEqual([
+      "12-22T17:00",
+      "12-29T17:00",
+      "01-05T10:00",
+      "01-12T10:00",
+      "01-19T10:00",
+    ]);
+    expect(yield* list(all)).toContain("Recital, Tue 2027-01-12T10:00");
+    yield* change({ id: 1, on: "2026-12-22", which: "all", starts: "2026-12-22T09:00" });
+    expect(dates(yield* list({ from: "2026-12-22", to: "2027-01-04" }))).toEqual([
+      "12-22T09:00",
+      "12-29T09:00",
+    ]);
+
+    expect(yield* remove(3, { on: "2027-01-12", which: "following" })).toBe(
+      "Deleted Piano from 2027-01-12T10:00 on.",
+    );
+    expect(dates(yield* list(all))).toEqual(["12-22T09:00", "12-29T09:00", "01-05T10:00"]);
+    yield* remove(3, { on: "2027-01-05", which: "following" });
+    expect(yield* remove(1, { which: "all" })).toBe("Deleted Piano.");
+    expect(yield* list(all)).toBe("Nothing found.");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("starts and stops an event repeating", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* add({ title: "Bins", starts: "2026-12-23" });
+
+    expect(yield* change({ id: 1, repeats: "FREQ=WEEKLY;UNTIL=20270106" })).toContain(
+      "Then all day Wed 2026-12-30",
+    );
+    expect(dates(yield* list())).toEqual(["12-23", "12-30", "01-06"]);
+    yield* change({ id: 1, on: "2026-12-30", which: "all", repeats: "" });
+    expect(dates(yield* list())).toEqual(["12-30"]);
+    expect(yield* why(add({ ...piano, repeats: "every week" }))).toBe(
+      "Can't repeat by every week: it isn't an RRULE.",
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("keeps a series on its own clock when the owner travels and clocks change", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* moveTo("America/New_York");
+    yield* add({
+      title: "Early",
+      starts: "2027-03-13T02:30",
+      repeats: "FREQ=DAILY;UNTIL=20270316T063000Z",
+    });
+    const march = { from: "2027-03-01", to: "2027-03-31" };
+    expect(dates(yield* list(march))).toEqual([
+      "03-13T02:30",
+      "03-14T03:30",
+      "03-15T02:30",
+      "03-16T02:30",
+    ]);
+
+    yield* change({ id: 1, on: "2027-03-14", which: "all", title: "Earlier" });
+    expect(dates(yield* list(march))).toHaveLength(4);
+    expect(yield* list(march)).toContain("Earlier, Sat 2027-03-13T02:30");
+
+    yield* moveTo("Asia/Tokyo");
+    expect(dates(yield* list(march))).toEqual([
+      "03-13T16:30",
+      "03-14T16:30",
+      "03-15T15:30",
+      "03-16T15:30",
+    ]);
+    yield* change({ id: 1, on: "2027-03-15", which: "following", starts: "2027-03-15T16:30" });
+    yield* moveTo("America/New_York");
+    expect(dates(yield* list(march))).toEqual([
+      "03-13T02:30",
+      "03-14T03:30",
+      "03-15T03:30",
+      "03-16T03:30",
+    ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("moves a series, changed dates and all, to another calendar", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-26T19:00" });
+    yield* add(piano);
+    yield* change({ id: 2, on: "2026-12-29", which: "this", starts: "2026-12-30T17:00" });
+    expect(
+      yield* why(change({ id: 2, on: "2026-12-29", which: "this", calendar: "Family" })),
+    ).toContain("Only following or all");
+
+    yield* change({ id: 2, on: "2026-12-22", which: "all", calendar: "Family" });
+    expect(dates(yield* groupIn(family).list({ to: "2027-01-05" }))).toEqual([
+      "12-22T17:00",
+      "12-26T19:00",
+      "12-30T17:00",
+      "01-05T17:00",
+    ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("sets an event by another place's clock, and keeps it there when clocks change", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const newYork = { time_zone: "America/New_York" };
+    const march = { from: "2027-03-08", to: "2027-03-16" };
+
+    expect(yield* add({ title: "Call", starts: "2026-12-28T09:00", ...newYork })).toBe(
+      "Added 1: Call, Mon 2026-12-28T23:00 to Tue 2026-12-29T00:00",
+    );
+    expect(
+      yield* add({
+        title: "Standup",
+        starts: "2027-03-08T09:00",
+        repeats: "FREQ=WEEKLY;BYDAY=MO",
+        ...newYork,
+      }),
+    ).toContain("repeats FREQ=WEEKLY;BYDAY=MO on America/New_York time");
+    expect(dates(yield* list(march))).toEqual(["03-08T23:00", "03-15T22:00"]);
+
+    yield* add({ title: "Sync", starts: "2027-03-09T07:00", repeats: "FREQ=WEEKLY" });
+    yield* change({ id: 3, on: "2027-03-09", which: "all", ...newYork });
+    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+      "03-09T07:00",
+      "03-16T06:00",
+    ]);
+    yield* change({
+      id: 3,
+      on: "2027-03-08",
+      which: "all",
+      starts: "2027-03-08T10:00",
+      ...newYork,
+    });
+    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+      "03-09T00:00",
+      "03-15T23:00",
+    ]);
+
+    yield* change({ id: 1, starts: "2026-12-28T10:00", ...newYork });
+    expect(yield* list({ search: "call" })).toContain("Tue 2026-12-29T00:00 to 01:00");
+    expect(yield* why(add({ title: "x", starts: "2026-12-28T09:00", time_zone: "New York" }))).toBe(
+      "There's no time zone called New York. Give one like America/New_York.",
+    );
   }).pipe(Effect.provide(Services)),
 );

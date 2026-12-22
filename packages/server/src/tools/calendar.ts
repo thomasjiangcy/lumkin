@@ -2,7 +2,6 @@ import { Effect, Schema } from "effect";
 
 import { type Calendar, calendarsIn, CantSchedule } from "#calendar/calendars.ts";
 import {
-  type CalendarEvent,
   changeEvent,
   createEvent,
   deleteEvent,
@@ -10,13 +9,14 @@ import {
   listEvents,
   mostListed,
 } from "#calendar/events.ts";
+import type { Occurrence } from "#calendar/rows.ts";
 import { timesIn } from "#calendar/times.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const title = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 const starts = Schema.String.annotate({
   description:
-    "When it starts, in the owner's time zone, like 2026-12-25T15:00, or 2026-12-25 for all day. Check current_time first if they said something like tomorrow.",
+    "When it starts, in the owner's time zone unless time_zone says otherwise, like 2026-12-25T15:00, or 2026-12-25 for all day. Check current_time first if they said something like tomorrow.",
 });
 const ends = "When it ends, written like starts. For all day, its last day.";
 const place = Schema.Trim.annotate({ description: "Where it is." });
@@ -26,6 +26,21 @@ const calendar = Schema.String.annotate({
     "Which calendar it goes on, by name. Leave it out unless they say. Everyone in a group sees what's on that group's calendar.",
 });
 const id = Schema.Int.annotate({ description: "Its id, from list_events." });
+
+const repeats =
+  "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month, with COUNT or UNTIL if it ends. It counts from starts.";
+const on = Schema.String.annotate({
+  description: "For a repeating event, the date you mean, as list_events gives it after on.",
+});
+const which = Schema.Literals(["this", "following", "all"]).annotate({
+  description:
+    "For a repeating event: this for only that date, following for that date and every later one, all for past ones too. Ask if it isn't clear which they mean.",
+});
+
+const time_zone = Schema.String.annotate({
+  description:
+    "The IANA time zone starts and ends are in, like America/New_York, when they say one that isn't the owner's. A repeating event stays on that place's clock, so give it for something like every Monday at 9 New York time.",
+});
 
 const whose = {
   group:
@@ -42,24 +57,38 @@ const told = <A, E, R>(effect: Effect.Effect<A, E | CantSchedule, R>) =>
 
 const oneLine = (words: string) => words.replace(/\s+/g, " ");
 
-const line = (event: CalendarEvent, zone: string, calendars: ReadonlyArray<Calendar>) => {
+const line = (event: Occurrence, zone: string, calendars: ReadonlyArray<Calendar>) => {
   const calendar = calendars.find(({ id }) => id === event.calendarId);
 
   return [
-    `${event.id}: ${oneLine(event.title)}`,
+    `${event.id}${event.on === null ? "" : ` on ${event.on}`}: ${oneLine(event.title)}`,
     timesIn(event, zone),
     ...(event.place === "" ? [] : [`at ${oneLine(event.place)}`]),
     ...(calendar === undefined || calendars.length < 2
       ? []
       : [`on the ${oneLine(calendar.name)} calendar`]),
+    ...(event.rule === null
+      ? []
+      : [
+          `repeats ${event.rule}${event.timeZone === null || event.timeZone === zone ? "" : ` on ${event.timeZone} time`}${event.changed ? ", but this one was changed" : ""}`,
+        ]),
     ...(event.guest === null ? [] : [`added by ${oneLine(event.guest) || "someone else"}`]),
     ...(event.notes === "" ? [] : [`notes: ${JSON.stringify(event.notes)}`]),
   ].join(", ");
 };
 
-const shown = Effect.fnUntraced(function* (event: CalendarEvent, threadId: number) {
-  return line(event, yield* knownZone(threadId), yield* calendarsIn(threadId));
+const shown = Effect.fnUntraced(function* (
+  [first, second]: ReadonlyArray<Occurrence>,
+  threadId: number,
+) {
+  const zone = yield* knownZone(threadId);
+
+  return first === undefined
+    ? "with no dates left"
+    : `${line(first, zone, yield* calendarsIn(threadId))}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
 });
+
+const inTimeZone = (timeZone: string | undefined) => (timeZone === undefined ? {} : { timeZone });
 
 export const calendarTools = (where: keyof typeof whose) =>
   [
@@ -77,12 +106,18 @@ export const calendarTools = (where: keyof typeof whose) =>
         place: Schema.optionalKey(place),
         notes: Schema.optionalKey(notes),
         calendar: Schema.optionalKey(calendar),
+        time_zone: Schema.optionalKey(time_zone),
+        repeats: Schema.optionalKey(
+          Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
+        ),
       }),
       replay: "unsafe",
-      run: (given, { threadId }) =>
+      run: ({ time_zone, ...given }, { threadId }) =>
         told(
           Effect.gen(function* () {
-            return text(`Added ${yield* shown(yield* createEvent(threadId, given), threadId)}`);
+            const added = yield* createEvent(threadId, { ...given, ...inTimeZone(time_zone) });
+
+            return text(`Added ${yield* shown(added, threadId)}`);
           }),
         ),
     }),
@@ -123,7 +158,7 @@ export const calendarTools = (where: keyof typeof whose) =>
     }),
     makeTool({
       name: "change_event",
-      description: `Changes an event on the calendar. Give only what changes. Moving its start keeps how long it is. ${whose[where]}`,
+      description: `Changes an event on the calendar. Give only what changes. Moving its start keeps how long it is. For a repeating event, starts and ends are the new times of the date in on, and the other dates move with it. ${whose[where]}`,
       parameters: Schema.Struct({
         id,
         title: Schema.optionalKey(title),
@@ -132,21 +167,39 @@ export const calendarTools = (where: keyof typeof whose) =>
         place: Schema.optionalKey(place),
         notes: Schema.optionalKey(notes),
         calendar: Schema.optionalKey(calendar),
+        time_zone: Schema.optionalKey(time_zone),
+        repeats: Schema.optionalKey(
+          Schema.String.annotate({
+            description: `${repeats} Empty to stop it repeating, keeping only the date in on.`,
+          }),
+        ),
+        on: Schema.optionalKey(on),
+        which: Schema.optionalKey(which),
       }),
       replay: "safe",
-      run: ({ id, ...given }, { threadId }) =>
+      run: ({ id, time_zone, ...given }, { threadId }) =>
         told(
           Effect.gen(function* () {
-            return text(`Now ${yield* shown(yield* changeEvent(threadId, id, given), threadId)}`);
+            const now = yield* changeEvent(threadId, id, { ...given, ...inTimeZone(time_zone) });
+
+            return text(`Now ${yield* shown(now, threadId)}`);
           }),
         ),
     }),
     makeTool({
       name: "delete_event",
       description: `Deletes an event from the calendar, when they ask. ${whose[where]}`,
-      parameters: Schema.Struct({ id }),
+      parameters: Schema.Struct({
+        id,
+        on: Schema.optionalKey(on),
+        which: Schema.optionalKey(which),
+      }),
       replay: "unsafe",
-      run: ({ id }, { threadId }) =>
-        Effect.map(told(deleteEvent(threadId, id)), (title) => text(`Deleted ${oneLine(title)}.`)),
+      run: ({ id, ...given }, { threadId }) =>
+        Effect.map(told(deleteEvent(threadId, id, given)), ({ title, on, which }) =>
+          text(
+            `Deleted ${oneLine(title)}${on === undefined ? "" : which === "this" ? ` on ${on} only` : ` from ${on} on`}.`,
+          ),
+        ),
     }),
   ] as const;

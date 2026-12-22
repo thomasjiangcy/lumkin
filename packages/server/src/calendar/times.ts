@@ -11,7 +11,7 @@ const minute = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 
 export const isDay = (time: string) => day.test(time);
 
-const shown = (time: Temporal.PlainDateTime) => time.toString({ smallestUnit: "minute" });
+export const shown = (time: Temporal.PlainDateTime) => time.toString({ smallestUnit: "minute" });
 
 const instantOf = (time: string, zone: string) =>
   Temporal.PlainDateTime.from(time).toZonedDateTime(zone);
@@ -31,7 +31,8 @@ export const startOfDay = (date: string, zone: string) =>
 
 export const dayAfter = (date: string) => Temporal.PlainDate.from(date).add({ days: 1 }).toString();
 
-const dayBefore = (date: string) => Temporal.PlainDate.from(date).subtract({ days: 1 }).toString();
+export const dayBefore = (date: string) =>
+  Temporal.PlainDate.from(date).subtract({ days: 1 }).toString();
 
 export const today = (now: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).toPlainDate().toString();
@@ -67,11 +68,11 @@ export const movedEnd = (before: Times, starts: string, zone: string) => {
   );
 };
 
-const localTo = (time: number, zone: string) =>
+export const localTo = (time: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone).toPlainDateTime();
 
 export const inZone = (times: Times, zone: string): Times => {
-  if (times.timeZone === null || times.timeZone === zone) {
+  if (times.timeZone === null) {
     return times;
   }
   const { from, to } = spanOf(times, zone);
