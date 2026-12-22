@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 
 import {
   type Automation,
@@ -7,8 +7,10 @@ import {
   createAutomation as create,
   deleteAutomation as remove,
   listAutomations as listIn,
-  nextDue,
+  dueIn,
+  ownersZone,
 } from "#automations/automations.ts";
+import { timesOf } from "#automations/repeats.ts";
 import { kindOf } from "#thread/kind.ts";
 import { readSettings } from "#settings.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
@@ -25,6 +27,8 @@ const at = Schema.String.annotate({
   description:
     "When, in the owner's time zone, like 2026-12-25T09:00. Check current_time first if they said something like tomorrow.",
 });
+const repeats =
+  "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month. It counts from at.";
 const id = Schema.Int.annotate({ description: "Its id, from list_automations." });
 
 const wording =
@@ -38,6 +42,24 @@ const shownTime = Effect.fnUntraced(function* (time: number) {
     onNone: () => DateTime.formatIso(at),
     onSome: DateTime.formatIsoZoned,
   });
+});
+
+type Timed = Pick<Automation, "trigger" | "enabledAt" | "lastDue">;
+
+const when = Effect.fnUntraced(function* (automation: Timed) {
+  const zone = yield* ownersZone;
+  const { due, next } = dueIn(automation, zone, yield* Clock.currentTimeMillis);
+  const first = due ?? next;
+
+  if (first === undefined) {
+    return undefined;
+  }
+  const { trigger } = automation;
+  const second = trigger.kind === "repeat" ? timesOf(trigger, zone).after(first) : undefined;
+
+  return second === undefined
+    ? yield* shownTime(first)
+    : `${yield* shownTime(first)}, then ${yield* shownTime(second)}`;
 });
 
 const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate, R>) =>
@@ -58,16 +80,23 @@ const placeOf = ({ main, audience, provider, chat }: Automation) =>
 
 export const createAutomation = makeTool({
   name: "create_automation",
-  description: `Sets something up to happen later, once: a reminder, or work you do then. What it has to say is sent in this thread, and nowhere else. ${wording}`,
-  parameters: Schema.Struct({ name, instructions, at }),
+  description: `Sets something up to happen later, once or again and again: a reminder, or work you do then. What it has to say is sent in this thread, and nowhere else. ${wording}`,
+  parameters: Schema.Struct({
+    name,
+    instructions,
+    at,
+    repeats: Schema.optionalKey(
+      Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
+    ),
+  }),
   replay: "unsafe",
   run: (given, { threadId }) =>
-    told(create(threadId, given)).pipe(
-      Effect.flatMap(({ id, start }) =>
-        Effect.map(shownTime(start), (time) =>
-          text(`${given.name} is set for ${time}. Its id is ${id}.`),
-        ),
-      ),
+    told(
+      Effect.gen(function* () {
+        const made = yield* create(threadId, given);
+
+        return text(`${given.name} is set for ${yield* when(made)}. Its id is ${made.id}.`);
+      }),
     ),
 });
 
@@ -82,20 +111,29 @@ export const listAutomations = makeTool({
     told(
       Effect.gen(function* () {
         const inMain = (yield* kindOf(threadId)) === "main";
-        const lines = yield* Effect.forEach(yield* listIn(threadId), (automation) => {
-          const due = nextDue(automation);
-          const paused = automation.enabledAt === null;
+        const lines = yield* Effect.forEach(yield* listIn(threadId), (automation) =>
+          Effect.gen(function* () {
+            const paused = automation.enabledAt === null;
+            const time = yield* when(automation);
+            const { trigger } = automation;
 
-          return paused || Option.isSome(due)
-            ? Effect.map(shownTime(automation.trigger.start), (time) => [
-                [
-                  `${automation.id}: ${automation.name}`,
-                  paused ? `paused, was for ${time}` : `for ${time}`,
-                  ...(inMain ? [placeOf(automation)] : []),
-                ].join(", ") + `. Instructions: ${automation.instructions}`,
-              ])
-            : Effect.succeed([]);
-        });
+            if (!paused && time === undefined) {
+              return [];
+            }
+            const about = [
+              `${automation.id}: ${automation.name}`,
+              paused ? "paused" : `for ${time}`,
+              ...(trigger.kind === "repeat"
+                ? [`repeats ${trigger.rule} from ${trigger.start}`]
+                : paused
+                  ? [`was for ${yield* shownTime(trigger.start)}`]
+                  : []),
+              ...(inMain ? [placeOf(automation)] : []),
+            ];
+
+            return [`${about.join(", ")}. Instructions: ${automation.instructions}`];
+          }),
+        );
 
         return text(lines.flat().join("\n") || "Nothing's set up.");
       }),
@@ -104,22 +142,29 @@ export const listAutomations = makeTool({
 
 export const changeAutomation = makeTool({
   name: "change_automation",
-  description: `Changes something that's set up: its name, instructions or time, or whether it's paused. Give only what changes. ${wording}`,
+  description: `Changes something that's set up: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
   parameters: Schema.Struct({
     id,
     name: Schema.optionalKey(name),
     instructions: Schema.optionalKey(instructions),
     at: Schema.optionalKey(at),
+    repeats: Schema.optionalKey(
+      Schema.String.annotate({ description: `${repeats} Empty to stop it repeating.` }),
+    ),
     paused: Schema.optionalKey(Schema.Boolean),
   }),
   replay: "safe",
   run: ({ id, ...given }, { threadId }) =>
-    told(change(threadId, id, given)).pipe(
-      Effect.flatMap(({ name, trigger, enabledAt }) =>
-        enabledAt === null
-          ? Effect.succeed(text(`${name} is paused.`))
-          : Effect.map(shownTime(trigger.start), (time) => text(`${name} is set for ${time}.`)),
-      ),
+    told(
+      Effect.gen(function* () {
+        const after = yield* change(threadId, id, given);
+
+        return text(
+          after.enabledAt === null
+            ? `${after.name} is paused.`
+            : `${after.name} is set for ${yield* when(after)}.`,
+        );
+      }),
     ),
 });
 

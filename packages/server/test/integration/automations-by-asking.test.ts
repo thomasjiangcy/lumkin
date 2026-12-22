@@ -4,10 +4,12 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
-import { RunAutomations } from "#automations/runs.ts";
+import { RunAutomations, runDue } from "#automations/runs.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
+import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
+import { appendEvent } from "#thread/events.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -18,7 +20,7 @@ import {
   deleteAutomation,
   listAutomations,
 } from "#tools/automations.ts";
-import { toListeners } from "#updates.ts";
+import { toListeners, Updates } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
@@ -42,7 +44,7 @@ const said = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 const context = (threadId: number) => ({ threadId, callId: "call" });
-const create = (threadId: number, given: { name: string; instructions: string; at: string }) =>
+const create = (threadId: number, given: Parameters<typeof createAutomation.run>[0]) =>
   Effect.map(createAutomation.run(given, context(threadId)), said);
 const list = (threadId: number) => Effect.map(listAutomations.run({}, context(threadId)), said);
 const change = (threadId: number, given: Parameters<typeof changeAutomation.run>[0]) =>
@@ -205,5 +207,125 @@ it.live("doesn't run what was paused when its time came, until it's given a new 
     yield* TestClock.adjust("10 minutes");
     yield* settle;
     expect(yield* instructionsRun).toEqual([bins.instructions]);
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+const daily = { ...bins, at: "2026-12-23T09:00", repeats: "FREQ=DAILY" };
+
+const finishRuns = Effect.gen(function* () {
+  while (true) {
+    const claim = yield* claimThread();
+
+    if (claim._tag === "None") {
+      return;
+    }
+    yield* takeInputs(claim.value);
+    yield* appendEvent(claim.value, { type: turnFinished, data: { reason: "done" } });
+    yield* releaseClaim(claim.value);
+  }
+});
+
+const dueTimes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const runs = yield* sql<{ readonly dueAt: number }>`
+    select due_at as dueAt from automation_runs order by id
+  `;
+
+  return runs.map(({ dueAt }) => DateTime.formatIso(DateTime.makeUnsafe(dueAt)));
+});
+
+it.live("repeats, and says the next two times so a misheard one shows", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+
+    expect(yield* create(main, daily)).toBe(
+      "Bins reminder is set for 2026-12-23T09:00:00.000+09:00[Asia/Tokyo], then 2026-12-24T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
+    );
+    expect(yield* list(main)).toContain("repeats FREQ=DAILY from 2026-12-23T09:00, in main");
+    expect(yield* why(create(main, { ...daily, repeats: "every day" }))).toBe(
+      "Can't repeat by every day: it isn't an RRULE.",
+    );
+
+    expect(yield* change(main, { id: 1, repeats: "RRULE:FREQ=WEEKLY;BYDAY=MO" })).toContain(
+      "set for 2026-12-28T09:00:00.000+09:00[Asia/Tokyo], then 2027-01-04",
+    );
+    expect(yield* change(main, { id: 1, repeats: "" })).toBe(
+      "Bins reminder is set for 2026-12-28T09:00:00.000+09:00[Asia/Tokyo].",
+    );
+    expect(yield* change(main, { id: 1, repeats: "FREQ=DAILY;COUNT=2" })).toContain(
+      "then 2026-12-29T09:00",
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("runs again each time, once for all it missed, and never beside itself", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* finishRuns;
+    yield* create(main, daily);
+
+    yield* TestClock.setTime(at("2026-12-23T00:00:00Z"));
+    yield* runDue();
+    yield* runDue();
+    yield* finishRuns;
+    expect(yield* dueTimes).toEqual(["2026-12-23T00:00:00.000Z"]);
+
+    yield* TestClock.setTime(at("2026-12-27T05:00:00Z"));
+    yield* runDue();
+    expect(yield* dueTimes).toEqual(["2026-12-23T00:00:00.000Z", "2026-12-27T00:00:00.000Z"]);
+
+    yield* TestClock.setTime(at("2026-12-28T00:00:00Z"));
+    expect(yield* runDue()).toMatchObject({ value: at("2026-12-29T00:00:00Z") });
+    expect(yield* dueTimes).toHaveLength(2);
+    yield* finishRuns;
+    yield* TestClock.setTime(at("2026-12-29T00:00:00Z"));
+    yield* runDue();
+    expect((yield* dueTimes).slice(2)).toEqual(["2026-12-29T00:00:00.000Z"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("skips what it missed while paused, or before it was moved", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* finishRuns;
+    yield* create(main, daily);
+
+    yield* change(main, { id: 1, paused: true });
+    yield* TestClock.setTime(at("2026-12-25T05:00:00Z"));
+    yield* runDue();
+    expect(yield* change(main, { id: 1, paused: false })).toContain("set for 2026-12-26T09:00");
+    yield* runDue();
+    yield* change(main, { id: 1, repeats: "FREQ=HOURLY" });
+    yield* runDue();
+    expect(yield* dueTimes).toEqual([]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("follows the owner to another time zone", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* create(main, daily);
+    yield* Layer.build(RunAutomations);
+    yield* settle;
+
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`update settings set value = '"Asia/Singapore"' where key = 'locale.time_zone'`;
+    yield* Effect.flatMap(Updates, ({ send }) => send({ type: "settings-changed" }));
+    yield* settle;
+    expect(yield* list(main)).toContain("for 2026-12-23T09:00:00.000+08:00[Asia/Singapore]");
+    yield* TestClock.setTime(at("2026-12-23T00:59:00Z"));
+    yield* settle;
+    expect(yield* dueTimes).toEqual([]);
+    yield* TestClock.adjust("1 minute");
+    yield* settle;
+    expect(yield* dueTimes).toEqual(["2026-12-23T01:00:00.000Z"]);
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
