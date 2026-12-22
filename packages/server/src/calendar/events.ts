@@ -1,7 +1,12 @@
-import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
+import { randomUUID } from "node:crypto";
+
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { readSettings, unknownZone } from "#settings.ts";
+import { latestAuthor } from "#thread/events.ts";
+import { inGroup, kindOf } from "#thread/kind.ts";
+import { calendarFor, calendarsIn, CantSchedule } from "./calendars.ts";
 import {
   dayAfter,
   inZone,
@@ -17,24 +22,24 @@ import {
 
 const CalendarEvent = Schema.Struct({
   id: Schema.Int,
+  calendarId: Schema.Int,
   title: Schema.String,
   starts: Schema.String,
   ends: Schema.String,
   timeZone: Schema.NullOr(Schema.String),
   place: Schema.String,
   notes: Schema.String,
+  guest: Schema.NullOr(Schema.String),
 });
 export type CalendarEvent = typeof CalendarEvent.Type;
 
-export class CantSchedule extends Data.TaggedError("CantSchedule")<{ readonly why: string }> {}
-
 export const mostListed = 50;
 
-export const knownZone = Effect.gen(function* () {
+export const knownZone = Effect.fnUntraced(function* (threadId: number) {
   const zone = (yield* readSettings())["locale.time_zone"];
 
   return Option.isNone(DateTime.zoneMakeNamed(zone))
-    ? yield* new CantSchedule({ why: unknownZone })
+    ? yield* new CantSchedule({ why: unknownZone(inGroup(yield* kindOf(threadId))) })
     : zone;
 });
 
@@ -52,8 +57,8 @@ const timesFrom = Effect.fnUntraced(function* (
   usual: (starts: string, zone: string) => string,
 ) {
   yield* checkTime(starts, zone);
-  const ends = given ?? usual(starts, zone);
-  yield* checkTime(ends, zone);
+  yield* checkTime(given ?? starts, zone);
+  const ends = given === undefined ? usual(starts, zone) : isDay(given) ? dayAfter(given) : given;
 
   if (isDay(starts) !== isDay(ends)) {
     return yield* new CantSchedule({
@@ -63,64 +68,91 @@ const timesFrom = Effect.fnUntraced(function* (
   const times: Times = { starts, ends, timeZone: isDay(starts) ? null : zone };
   const { from, to } = spanOf(times, zone);
 
-  return to < from ? yield* new CantSchedule({ why: "It ends before it starts." }) : times;
+  return to < from || (isDay(starts) && to === from)
+    ? yield* new CantSchedule({ why: "It ends before it starts." })
+    : times;
 });
 
-const oneEvent = Effect.fnUntraced(function* (id: number) {
+const eventsIn = Effect.fnUntraced(function* (threadId: number, endingFrom = "") {
   const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
+  const calendars = yield* calendarsIn(threadId);
+  const find = SqlSchema.findAll({
+    Request: Schema.Array(Schema.Int),
     Result: CalendarEvent,
-    execute: (id) => sql`
-      select id, title, starts, ends, time_zone as timeZone, place, notes
-      from calendar_events where id = ${id} and deleted_at is null
+    execute: (ids) => sql`
+      select id, calendar_id as calendarId, title, starts, ends, time_zone as timeZone,
+        place, notes,
+        (select coalesce((select name from identities where person_id = people.id
+            order by identities.id desc limit 1), '')
+          from people where people.id = added_by and people.owner is null) as guest
+      from calendar_events
+      where ${sql.in("calendar_id", ids)} and deleted_at is null and ends >= ${endingFrom}
     `,
   });
 
-  return yield* Option.match(yield* find(id), {
-    onNone: () => new CantSchedule({ why: `There's no event ${id}. Check with list_events.` }),
-    onSome: Effect.succeed,
-  });
+  return {
+    calendars,
+    events: calendars.length === 0 ? [] : yield* find(calendars.map(({ id }) => id)),
+  };
 });
 
-export const createEvent = Effect.fn("calendar.create")(function* (given: {
-  readonly title: string;
-  readonly starts: string;
-  readonly ends?: string;
-  readonly place?: string;
-  readonly notes?: string;
-}) {
+const oneEvent = Effect.fnUntraced(function* (threadId: number, id: number) {
+  const { events } = yield* eventsIn(threadId);
+  const found = events.find((event) => event.id === id);
+
+  return (
+    found ??
+    (yield* new CantSchedule({ why: `There's no event ${id} here. Check with list_events.` }))
+  );
+});
+
+export const createEvent = Effect.fn("calendar.create")(function* (
+  threadId: number,
+  given: {
+    readonly title: string;
+    readonly starts: string;
+    readonly ends?: string;
+    readonly place?: string;
+    readonly notes?: string;
+    readonly calendar?: string;
+  },
+) {
   const sql = yield* SqlClient.SqlClient;
-  const zone = yield* knownZone;
+  const zone = yield* knownZone(threadId);
   const now = yield* Clock.currentTimeMillis;
   const times = yield* timesFrom(given.starts, given.ends, zone, usualEnd);
-  const event = { title: given.title, place: given.place ?? "", notes: given.notes ?? "" };
+  const addedBy = yield* latestAuthor(threadId);
   const insert = SqlSchema.findOne({
-    Request: Schema.Void,
+    Request: Schema.Int,
     Result: Schema.Struct({ id: Schema.Int }),
-    execute: () => sql`
+    execute: (calendarId) => sql`
       insert into calendar_events ${sql.insert({
-        ...event,
+        calendar_id: calendarId,
+        uid: randomUUID(),
+        title: given.title,
         starts: times.starts,
         ends: times.ends,
         time_zone: times.timeZone,
+        place: given.place ?? "",
+        notes: given.notes ?? "",
+        added_by: Option.getOrNull(addedBy),
         created_at: now,
         changed_at: now,
       })} returning id
     `,
   });
-  const { id } = yield* insert(undefined);
+  const { id } = yield* sql.withTransaction(
+    Effect.flatMap(calendarFor(threadId, given.calendar), (calendar) => insert(calendar.id)),
+  );
 
-  return { id, ...event, ...times };
+  return yield* oneEvent(threadId, id);
 });
 
-export const listEvents = Effect.fn("calendar.list")(function* (given: {
-  readonly from?: string;
-  readonly to?: string;
-  readonly search?: string;
-}) {
-  const sql = yield* SqlClient.SqlClient;
-  const zone = yield* knownZone;
+export const listEvents = Effect.fn("calendar.list")(function* (
+  threadId: number,
+  given: { readonly from?: string; readonly to?: string; readonly search?: string },
+) {
+  const zone = yield* knownZone(threadId);
   const first = given.from ?? today(yield* Clock.currentTimeMillis, zone);
 
   for (const date of [first, given.to ?? first]) {
@@ -131,16 +163,9 @@ export const listEvents = Effect.fn("calendar.list")(function* (given: {
   const from = startOfDay(first, zone);
   const to = given.to === undefined ? Infinity : startOfDay(dayAfter(given.to), zone);
   const earliest = Temporal.PlainDate.from(first).subtract({ days: 2 }).toString();
-  const find = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: CalendarEvent,
-    execute: () => sql`
-      select id, title, starts, ends, time_zone as timeZone, place, notes
-      from calendar_events where deleted_at is null and ends >= ${earliest}
-    `,
-  });
+  const { calendars, events } = yield* eventsIn(threadId, earliest);
   const words = (given.search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  const found = (yield* find(undefined))
+  const found = events
     .map((event) => ({ event, span: spanOf(event, zone) }))
     .filter(
       ({ event, span }) =>
@@ -153,10 +178,11 @@ export const listEvents = Effect.fn("calendar.list")(function* (given: {
     .toSorted((a, b) => a.span.from - b.span.from || a.event.id - b.event.id)
     .map(({ event }) => event);
 
-  return { zone, events: found.slice(0, mostListed), more: found.length > mostListed };
+  return { zone, calendars, events: found.slice(0, mostListed), more: found.length > mostListed };
 });
 
 export const changeEvent = Effect.fn("calendar.change")(function* (
+  threadId: number,
   id: number,
   given: {
     readonly title?: string;
@@ -164,11 +190,12 @@ export const changeEvent = Effect.fn("calendar.change")(function* (
     readonly ends?: string;
     readonly place?: string;
     readonly notes?: string;
+    readonly calendar?: string;
   },
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const zone = yield* knownZone;
-  const before = yield* oneEvent(id);
+  const zone = yield* knownZone(threadId);
+  const before = yield* oneEvent(threadId, id);
   const now = yield* Clock.currentTimeMillis;
   const local = inZone(before, zone);
   const times =
@@ -177,29 +204,25 @@ export const changeEvent = Effect.fn("calendar.change")(function* (
       : yield* timesFrom(given.starts ?? local.starts, given.ends, zone, (starts) =>
           movedEnd(local, starts, zone),
         );
-  const after: CalendarEvent = {
-    id,
-    title: given.title ?? before.title,
-    place: given.place ?? before.place,
-    notes: given.notes ?? before.notes,
-    starts: times.starts,
-    ends: times.ends,
-    timeZone: times.timeZone,
-  };
+  const calendar =
+    given.calendar === undefined
+      ? { id: before.calendarId }
+      : yield* calendarFor(threadId, given.calendar);
 
   yield* sql`
-    update calendar_events set title = ${after.title}, place = ${after.place},
-      notes = ${after.notes}, starts = ${after.starts}, ends = ${after.ends},
-      time_zone = ${after.timeZone}, changed_at = ${now}
+    update calendar_events set calendar_id = ${calendar.id},
+      title = ${given.title ?? before.title}, place = ${given.place ?? before.place},
+      notes = ${given.notes ?? before.notes}, starts = ${times.starts}, ends = ${times.ends},
+      time_zone = ${times.timeZone}, changed_at = ${now}
     where id = ${id}
   `;
 
-  return after;
+  return yield* oneEvent(threadId, id);
 });
 
-export const deleteEvent = Effect.fn("calendar.delete")(function* (id: number) {
+export const deleteEvent = Effect.fn("calendar.delete")(function* (threadId: number, id: number) {
   const sql = yield* SqlClient.SqlClient;
-  const { title } = yield* oneEvent(id);
+  const { title } = yield* oneEvent(threadId, id);
   const now = yield* Clock.currentTimeMillis;
 
   yield* sql`update calendar_events set deleted_at = ${now}, changed_at = ${now} where id = ${id}`;

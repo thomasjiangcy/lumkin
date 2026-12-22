@@ -218,6 +218,20 @@ export const lastEvent = Effect.fn("events.last")(function* (threadId: number) {
   return Option.getOrUndefined(yield* find(threadId));
 });
 
+export const latestAuthor = Effect.fn("events.latestAuthor")(function* (threadId: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ authorId: Schema.Int }),
+    execute: (id) => sql`
+      select json_extract(data, '$.authorId') as authorId from events
+      where thread_id = ${id} and type = 'input' order by id desc limit 1
+    `,
+  });
+
+  return Option.map(yield* find(threadId), ({ authorId }) => authorId);
+});
+
 export const readHistory = Effect.fn("events.readHistory")(function* (threadId: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({

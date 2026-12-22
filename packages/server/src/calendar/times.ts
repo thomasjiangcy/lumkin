@@ -31,19 +31,23 @@ export const startOfDay = (date: string, zone: string) =>
 
 export const dayAfter = (date: string) => Temporal.PlainDate.from(date).add({ days: 1 }).toString();
 
+const dayBefore = (date: string) => Temporal.PlainDate.from(date).subtract({ days: 1 }).toString();
+
 export const today = (now: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).toPlainDate().toString();
 
 export const spanOf = ({ starts, ends, timeZone }: Times, zone: string): Span =>
   timeZone === null
-    ? { from: startOfDay(starts, zone), to: startOfDay(dayAfter(ends), zone) }
+    ? { from: startOfDay(starts, zone), to: startOfDay(ends, zone) }
     : {
         from: instantOf(starts, timeZone).epochMilliseconds,
         to: instantOf(ends, timeZone).epochMilliseconds,
       };
 
 export const usualEnd = (starts: string, zone: string) =>
-  isDay(starts) ? starts : shown(instantOf(starts, zone).add({ hours: 1 }).toPlainDateTime());
+  isDay(starts)
+    ? dayAfter(starts)
+    : shown(instantOf(starts, zone).add({ hours: 1 }).toPlainDateTime());
 
 export const movedEnd = (before: Times, starts: string, zone: string) => {
   if (isDay(starts) !== (before.timeZone === null)) {
@@ -82,9 +86,11 @@ export const timesIn = (times: Times, zone: string) => {
   const { starts, ends, timeZone } = inZone(times, zone);
 
   if (timeZone === null) {
-    return starts === ends
+    const last = dayBefore(ends);
+
+    return last <= starts
       ? `all day ${withWeekday(starts)}`
-      : `all day from ${withWeekday(starts)} to ${withWeekday(ends)}`;
+      : `all day from ${withWeekday(starts)} to ${withWeekday(last)}`;
   }
   const [date, time] = ends.split("T");
 

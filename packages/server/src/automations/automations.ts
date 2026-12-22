@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
+import { latestAuthor } from "#thread/events.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
@@ -100,13 +101,9 @@ export const ownersZone = Effect.map(
 const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
 
 const onlyOwner = Effect.fnUntraced(function* (threadId: number) {
-  const sql = yield* SqlClient.SqlClient;
-  const [asked] = yield* sql<{ readonly authorId: number }>`
-    select json_extract(data, '$.authorId') as authorId from events
-    where thread_id = ${threadId} and type = 'input' order by id desc limit 1
-  `;
+  const asked = yield* latestAuthor(threadId);
 
-  if (asked?.authorId !== (yield* ownerId())) {
+  if (Option.getOrUndefined(asked) !== (yield* ownerId())) {
     return yield* new CantAutomate({
       why: "Only the owner can do that, and someone else asked. Tell them so.",
     });
@@ -120,9 +117,7 @@ const timeFrom = Effect.fnUntraced(function* (threadId: number, at: string) {
 
   if (Option.isNone(DateTime.zoneMakeNamed(zone))) {
     return yield* new CantAutomate({
-      why: inGroup(yield* kindOf(threadId))
-        ? "The owner's time zone isn't known. Ask them to tell you where they're based in their own chat with you, then to ask again."
-        : unknownZone,
+      why: unknownZone(inGroup(yield* kindOf(threadId))),
     });
   }
   const time = localTime.test(at)
