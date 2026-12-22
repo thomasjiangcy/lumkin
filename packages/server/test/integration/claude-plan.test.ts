@@ -33,7 +33,6 @@ import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
-import { Google } from "#connections/google.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
@@ -44,6 +43,7 @@ import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
+  LocalGoogle,
   BundledClaudeCode,
   inNewDataDirectory,
   NewWorkspace,
@@ -396,7 +396,7 @@ const LumkinOnClaude = (
                     ServerSearch,
                     Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
-                    McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+                    McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     Layer.fresh(BundledClaudeCode),
                   ),
                 ),

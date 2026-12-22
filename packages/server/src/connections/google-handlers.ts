@@ -1,32 +1,46 @@
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
+import { isOperator } from "#control/members.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { connectedResult, Google } from "./google.ts";
+import { GoogleSetup } from "./google-setup.ts";
 
 export const GoogleHandlers = HttpApiBuilder.group(
   MemberApi,
   "google",
   Effect.fn(function* (handlers) {
     const google = yield* Google;
+    const setup = yield* GoogleSetup;
     const { send } = yield* Updates;
 
     return handlers
       .handle("status", () =>
-        Effect.orDie(Effect.all({ clientSaved: google.clientSaved, accounts: google.accounts })),
+        Effect.orDie(
+          Effect.all({
+            clientSaved: Effect.map(setup.client, Option.isSome),
+            canSetUp: isOperator,
+            accounts: google.accounts,
+          }),
+        ),
       )
       .handle("saveClient", ({ payload }) =>
-        payload.clientId.endsWith(".apps.googleusercontent.com")
-          ? google
-              .saveClient(payload)
-              .pipe(Effect.andThen(send({ type: "connections-changed" })), Effect.orDie)
-          : Effect.fail(new HttpApiError.BadRequest()),
+        Effect.gen(function* () {
+          if (!(yield* Effect.orDie(isOperator))) {
+            return yield* new HttpApiError.Forbidden();
+          }
+          if (!payload.clientId.endsWith(".apps.googleusercontent.com")) {
+            return yield* new HttpApiError.BadRequest();
+          }
+          yield* Effect.orDie(setup.saveClient(payload));
+          yield* send({ type: "connections-changed" });
+        }),
       );
   }),
 );

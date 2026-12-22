@@ -5,6 +5,7 @@ import { SignedIn } from "../login.ts";
 
 export const GoogleStatus = Schema.Struct({
   clientSaved: Schema.Boolean,
+  canSetUp: Schema.Boolean,
   accounts: Schema.Array(Schema.String),
 });
 
@@ -18,7 +19,7 @@ export const GoogleGroup = HttpApiGroup.make("google")
   .add(
     HttpApiEndpoint.post("saveClient", "/connections/google/client", {
       payload: GoogleClient,
-      error: HttpApiError.BadRequestNoContent,
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.ForbiddenNoContent],
     }),
   )
   .middleware(SignedIn);

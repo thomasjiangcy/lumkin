@@ -7,11 +7,10 @@ import {
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
-import { Google } from "#connections/google.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { codemode, servicesIndex } from "#tools/codemode.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { main, NewDatabase } from "./new-database.ts";
+import { LocalGoogle, main, NewDatabase } from "./new-database.ts";
 
 const context = { threadId: main, callId: "call_0" };
 
@@ -84,7 +83,7 @@ const failure = (code: string) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
-const Servers = McpServers.layer.pipe(Layer.provide(Google.layer), Layer.provideMerge(NewDatabase));
+const Servers = McpServers.layer.pipe(Layer.provide(LocalGoogle), Layer.provideMerge(NewDatabase));
 
 const connected = Effect.gen(function* () {
   const { url } = yield* startMcpServer(tools);

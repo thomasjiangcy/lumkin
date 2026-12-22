@@ -12,6 +12,7 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Google } from "#connections/google.ts";
+import { GoogleSetup } from "#connections/google-setup.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -100,6 +101,8 @@ export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
   FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
 
+export const LocalGoogle = Google.layer.pipe(Layer.provideMerge(GoogleSetup.layer));
+
 export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecutable.layer));
 
 export const serverDatabase = (telegramUrl?: string) =>
@@ -112,7 +115,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         AnthropicApi.layer,
         ClaudePlan.layer,
         ServerSearch,
-        McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+        McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,
         Online.layerMemory,
         withTelegramFiles(

@@ -145,7 +145,7 @@ export const third = "00000000-0000-4000-8000-000000000003";
 
 export const twoPeople = <A, E>(
   test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,
-  lumkin = Lumkin,
+  lumkinAt: (home: Home) => typeof Lumkin = () => Lumkin,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -158,7 +158,7 @@ export const twoPeople = <A, E>(
     ] as const;
 
     yield* addMember(home, second);
-    yield* Layer.build(Layer.fresh(lumkin).pipe(Layer.provide(configOf(home))));
+    yield* Layer.build(Layer.fresh(lumkinAt(home)).pipe(Layer.provide(configOf(home))));
 
     return yield* test(people, home);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));

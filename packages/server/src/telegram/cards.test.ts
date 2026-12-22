@@ -188,7 +188,11 @@ const disconnecting = (from: typeof Disconnecting.Type) =>
   );
 
 it("says what disconnecting changes, with a Disconnect button", () => {
-  const google = disconnecting({ kind: "google", account: "ana@example.com" });
+  const google = disconnecting({
+    kind: "google",
+    account: "ana@example.com",
+    usedByOthers: false,
+  });
   const model = { kind: "model", provider: "openai_api" } as const;
 
   expect(google.text).toMatch(/^Disconnect ana@example.com\? I won't be able to use its Gmail/);

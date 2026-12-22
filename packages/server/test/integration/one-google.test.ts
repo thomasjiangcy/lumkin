@@ -1,0 +1,125 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+
+import { lumkinWith } from "#cli/serve.ts";
+import {
+  client,
+  consent,
+  googleSetupAt,
+  startGoogleApi,
+  whoami,
+} from "./connections/google-api.ts";
+import { startEmulator } from "./emulator.ts";
+import { type Home, inDatabase, type Person, savedBy, twoPeople, using } from "./home.ts";
+import { startMcpServer } from "./mcp-server.ts";
+
+const calling = (id: string, words: string, name: string, input: Record<string, unknown>) => ({
+  id,
+  match: { textContains: words, hasToolResult: false },
+  reply: [{ type: "tool_call", name, arguments: input }],
+});
+
+const rules = [
+  { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
+  calling("connect", "Connect Google", "connect", { service: "google" }),
+  calling("mine", "Whose email", "codemode", { code: "return await gmail.whoami({})" }),
+  calling("hers", "Disconnect Ana", "disconnect", {
+    service: "google",
+    account: "ana@example.com",
+  }),
+  calling("his", "Disconnect Bo", "disconnect", { service: "google", account: "bo@example.com" }),
+  { id: "done", reply: [{ type: "text", text: "Done." }] },
+];
+
+const google = ({ url }: Home) =>
+  Effect.gen(function* () {
+    const api = yield* startGoogleApi(`${url}/connections/google/finish`);
+    const mcp = yield* startMcpServer(whoami(api.url));
+
+    return googleSetupAt(api.url, mcp.url);
+  }).pipe(Layer.unwrap);
+
+const open = Effect.fnUntraced(function* (home: Home, person: Person) {
+  const model = yield* startEmulator(rules);
+  const page = yield* using(home, person);
+  let turns = 0;
+
+  yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+
+  return {
+    ...page,
+    says: Effect.fnUntraced(function* (text: string) {
+      turns += 1;
+      yield* page.send(text);
+      yield* page.settled(turns);
+
+      const { asks } = yield* page.events;
+      const [last] = yield* inDatabase(person, (database) =>
+        database.prepare("select result from tool_call order by rowid desc limit 1").all(),
+      );
+
+      return { asks, said: String(last?.["result"]) };
+    }),
+    status: Effect.map(page.ask("/connections/google"), ({ text }) => JSON.parse(text)),
+    signIn: Effect.fnUntraced(function* (email: string) {
+      const { location } = yield* page.ask("/connections/google/start");
+      const sentBack = yield* consent(location ?? "", email);
+
+      return yield* page.ask(`/connections/google/finish?${sentBack.toString()}`);
+    }),
+    answered: () => {
+      turns += 1;
+      return page.settled(turns);
+    },
+  };
+});
+
+it.live("signs everyone in with one setup, and keeps each person's accounts to themselves", () =>
+  twoPeople(
+    ([ana, ben], home) =>
+      Effect.gen(function* () {
+        const hers = yield* open(home, ana);
+        const his = yield* open(home, ben);
+        const setup = "/connections/google/client";
+
+        expect((yield* his.ask(setup, client)).status).toBe(403);
+        const early = yield* his.says("Connect Google");
+        expect(early.asks).toEqual([]);
+        expect(early.said).toContain("Only the person who runs this Lumkin can set it up");
+
+        expect((yield* hers.ask(setup, client)).status).toBe(204);
+        expect(yield* his.status).toEqual({ clientSaved: true, canSetUp: false, accounts: [] });
+        expect((yield* his.ask(setup, client)).status).toBe(403);
+
+        expect((yield* his.says("Connect Google")).asks).toMatchObject([{ kind: "google" }]);
+        expect((yield* his.signIn("bo@example.com")).status).toBe(200);
+        yield* his.answered();
+        expect(yield* his.status).toMatchObject({ accounts: ["bo@example.com"] });
+        expect(yield* hers.status).toEqual({ clientSaved: true, canSetUp: true, accounts: [] });
+
+        expect((yield* hers.signIn("ana@example.com")).status).toBe(200);
+        expect((yield* hers.says("Whose email?")).said).toContain("ana@example.com");
+        expect((yield* his.says("Whose email?")).said).toContain("bo@example.com");
+
+        const refused = yield* his.says("Disconnect Ana's.");
+        expect(refused.asks).toEqual([]);
+        expect(refused.said).toContain("isn't connected. Connected: bo@example.com.");
+
+        expect(savedBy(ben.folder)).not.toContain("GOCSPX");
+        expect(savedBy(home.root)).not.toContain(client.secret);
+
+        yield* hers.signIn("bo@example.com");
+        const { asks } = yield* his.says("Disconnect Bo's.");
+        expect(asks).toMatchObject([
+          { from: { kind: "google", account: "bo@example.com", usedByOthers: true } },
+        ]);
+        const accepted = yield* his.ask(`/threads/main/asks/${asks[0].toolCallId}/disconnect`, {});
+        expect(accepted.status).toBe(204);
+        expect(yield* his.status).toMatchObject({ clientSaved: true, accounts: [] });
+        expect(yield* hers.status).toMatchObject({
+          accounts: ["ana@example.com", "bo@example.com"],
+        });
+      }),
+    (home) => lumkinWith({ google: google(home) }),
+  ),
+);

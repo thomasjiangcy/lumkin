@@ -31,7 +31,9 @@ const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
 const disconnectQuestion = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
-      return `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
+      return from.usedByOthers
+        ? `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. What I already read stays in your threads.`
+        : `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
     case "model": {
       const name = providerNames[from.provider];
       const asked = `Disconnect your ${from.provider.endsWith("_api") ? `${name} key` : name}?`;

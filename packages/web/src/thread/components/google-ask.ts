@@ -139,6 +139,7 @@ export const GoogleAskNoDeps = Html.component({
   model: Schema.Struct({
     step: Schema.Literals(["loading", "unread", "retrying", "setup", "signIn"]),
     clientSaved: Schema.Boolean,
+    canSetUp: Schema.Boolean,
     adding: Schema.Boolean,
     clientId: Schema.String,
     secret: Schema.String,
@@ -154,6 +155,7 @@ export const GoogleAskNoDeps = Html.component({
     $.set({
       step: "loading",
       clientSaved: false,
+      canSetUp: false,
       adding: false,
       clientId: "",
       secret: "",
@@ -164,10 +166,11 @@ export const GoogleAskNoDeps = Html.component({
       flag: null,
     }).run(ReadGoogleStatus.make({})),
   update: {
-    SucceededReadGoogleStatus: ($, { clientSaved, accounts }) =>
+    SucceededReadGoogleStatus: ($, { clientSaved, canSetUp, accounts }) =>
       $.evolve({
         step: clientSaved ? "signIn" : "setup",
         clientSaved,
+        canSetUp,
         adding: accounts.length > 0,
       }),
     FailedReadGoogleStatus: ($) => $.evolve({ step: "unread" }),
@@ -237,7 +240,7 @@ export const GoogleAskNoDeps = Html.component({
             h.p
               .class("ask-facts")
               .children(
-                "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then any of your Google accounts can sign in.",
+                "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then you, and anyone you invite, can sign in.",
               ),
           ),
           h.ol.class("steps").children(
@@ -342,12 +345,12 @@ export const GoogleAskNoDeps = Html.component({
             ? h.p
                 .class("ask-note")
                 .children(
-                  "Finish signing in on Google's page, in the other tab. If Google shows an error there, check the return address on your client.",
+                  `Finish signing in on Google's page, in the other tab. If Google shows an error there, ${model.canSetUp ? "check the return address on your client" : "tell whoever runs this Lumkin"}.`,
                 )
             : h.p
                 .class("ask-note")
                 .children(
-                  "Google will say it hasn't verified the app. It's your own client, so choose Advanced, then go on to Lumkin.",
+                  "Google will say it hasn't verified the app. It was made just for this Lumkin, so choose Advanced, then go on to Lumkin.",
                 ),
           AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
         ),

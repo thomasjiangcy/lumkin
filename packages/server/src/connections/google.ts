@@ -16,26 +16,12 @@ import {
 import { HttpClient, HttpClientError, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
+import { forgetConnected, othersConnected, recordConnected } from "#control/connected.ts";
+import { Control } from "#control/control.ts";
+import { Member } from "#member/member.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
-
-export type GoogleUrls = {
-  readonly authorize: string;
-  readonly token: string;
-  readonly revoke: string;
-  readonly userinfo: string;
-  readonly gmail: string;
-  readonly calendar: string;
-};
-
-export const googleUrls: GoogleUrls = {
-  authorize: "https://accounts.google.com/o/oauth2/v2/auth",
-  token: "https://oauth2.googleapis.com/token",
-  revoke: "https://oauth2.googleapis.com/revoke",
-  userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
-  gmail: "https://gmailmcp.googleapis.com/mcp/v1self",
-  calendar: "https://calendarmcp.googleapis.com/mcp/v1self",
-};
+import { GoogleSetup } from "./google-setup.ts";
 
 const scope = [
   "openid",
@@ -54,12 +40,8 @@ const revokeLasts = Duration.seconds(10);
 const mostKept = 10;
 const refreshAhead = Duration.minutes(1);
 
-const clientName = "google/client";
+const provider = "google";
 const accountPrefix = "google/account/";
-
-const Client = Schema.fromJsonString(
-  Schema.Struct({ clientId: Schema.String, secret: Schema.String }),
-);
 
 const Tokens = Schema.fromJsonString(
   Schema.Struct({ access: Schema.String, refresh: Schema.String, expiresAt: Schema.Int }),
@@ -95,21 +77,20 @@ const turnedDown = (error: { readonly _tag: string }) =>
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
 
-export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
+const make = Effect.gen(function* () {
   const secrets = yield* SecretStore;
+  const control = yield* Control;
+  const { id } = yield* Member;
+  const { urls, client: savedClient } = yield* GoogleSetup;
   const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
   const pending = yield* Ref.make<ReadonlyMap<string, Pending>>(new Map());
   const refreshing = yield* Semaphore.make(1);
+  const usedByOthers = (account: string) =>
+    othersConnected(provider, account, id).pipe(
+      Effect.orDie,
+      Effect.provideService(Control, control),
+    );
 
-  const readClient = secrets.get(clientName).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.succeedNone,
-        onSome: (value) => Effect.asSome(Schema.decodeEffect(Client)(Redacted.value(value))),
-      }),
-    ),
-    Effect.catchTag("SchemaError", Effect.die),
-  );
   const readTokens = (account: string) =>
     secrets.get(`${accountPrefix}${account}`).pipe(
       Effect.flatMap(
@@ -127,8 +108,8 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
 
   const failed = (reason: string) => Effect.fail(new GoogleSignInFailed({ reason }));
 
-  const savedClient = Effect.flatMap(
-    readClient,
+  const neededClient = Effect.flatMap(
+    savedClient,
     Option.match({
       onNone: () => failed("no Google client is saved"),
       onSome: Effect.succeed,
@@ -141,7 +122,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
       .pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(TokenResponse)));
 
   const signIn = Effect.fn("google.signIn")(function* (returnAddress: string) {
-    const { clientId } = yield* savedClient;
+    const { clientId } = yield* neededClient;
     const verifier = random(32);
     const state = random(16);
     const now = yield* Clock.currentTimeMillis;
@@ -187,11 +168,11 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
       return yield* failed(`Google said ${error}`);
     }
 
-    const { clientId, secret } = yield* savedClient;
+    const { clientId, secret } = yield* neededClient;
     const response = yield* grant({
       grant_type: "authorization_code",
       client_id: clientId,
-      client_secret: secret,
+      client_secret: Redacted.value(secret),
       code: callback.get("code") ?? "",
       code_verifier: started.value.verifier,
       redirect_uri: started.value.returnAddress,
@@ -212,6 +193,10 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
         Effect.catch(() => failed("Google didn't say which account it is")),
       );
 
+    yield* recordConnected(provider, email, id).pipe(
+      Effect.orDie,
+      Effect.provideService(Control, control),
+    );
     yield* keepTokens(email, {
       access: response.access_token,
       refresh: response.refresh_token,
@@ -224,7 +209,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
   const token = Effect.fn("google.token")(
     function* (account: string) {
       const kept = yield* readTokens(account);
-      const saved = yield* readClient;
+      const saved = yield* savedClient;
 
       if (Option.isNone(kept) || Option.isNone(saved)) {
         return Option.none();
@@ -239,7 +224,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
       const response = yield* grant({
         grant_type: "refresh_token",
         client_id: saved.value.clientId,
-        client_secret: saved.value.secret,
+        client_secret: Redacted.value(saved.value.secret),
         refresh_token: kept.value.refresh,
       }).pipe(
         Effect.asSome,
@@ -268,7 +253,7 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
     function* (account: string) {
       const kept = yield* readTokens(account);
 
-      if (Option.isSome(kept)) {
+      if (Option.isSome(kept) && !(yield* usedByOthers(account))) {
         yield* client
           .execute(
             HttpClientRequest.post(urls.revoke).pipe(
@@ -285,18 +270,15 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
           );
       }
       yield* secrets.remove(`${accountPrefix}${account}`);
+      yield* forgetConnected(provider, account, id).pipe(
+        Effect.orDie,
+        Effect.provideService(Control, control),
+      );
     },
     (effect) => refreshing.withPermit(effect),
   );
 
   return Google.of({
-    urls,
-    saveClient: ({ clientId, secret }) =>
-      Effect.flatMap(
-        Schema.encodeEffect(Client)({ clientId, secret: Redacted.value(secret) }),
-        (value) => secrets.set(clientName, Redacted.make(value)),
-      ).pipe(Effect.catchTag("SchemaError", Effect.die)),
-    clientSaved: Effect.map(readClient, Option.isSome),
     accounts: Effect.map(secrets.names, (names) =>
       names
         .filter((name) => name.startsWith(accountPrefix))
@@ -305,9 +287,10 @@ export const make = Effect.fn("google.make")(function* (urls: GoogleUrls) {
     signIn,
     finish,
     token,
+    usedByOthers,
     disconnect,
   });
-});
+}).pipe(Effect.withSpan("google.make"));
 
 export const connectedResult = (account: string) =>
   `The owner connected ${account}. Its services are listed in your instructions from now on.`;
@@ -315,12 +298,6 @@ export const connectedResult = (account: string) =>
 export class Google extends Context.Service<
   Google,
   {
-    readonly urls: GoogleUrls;
-    readonly saveClient: (client: {
-      readonly clientId: string;
-      readonly secret: Redacted.Redacted<string>;
-    }) => Effect.Effect<void, SecretError>;
-    readonly clientSaved: Effect.Effect<boolean, SecretError>;
     readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
     readonly signIn: (
       returnAddress: string,
@@ -334,13 +311,11 @@ export class Google extends Context.Service<
       Option.Option<Redacted.Redacted<string>>,
       HttpClientError.HttpClientError | SecretError
     >;
+    readonly usedByOthers: (account: string) => Effect.Effect<boolean>;
     readonly disconnect: (account: string) => Effect.Effect<void, GoogleUnreachable | SecretError>;
   }
 >()("lumkin/connections/Google") {
-  static readonly layerAt = (urls: GoogleUrls) => Layer.effect(Google, make(urls));
-
-  static readonly layer = Google.layerAt(googleUrls).pipe(
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(LocalSecrets.layer),
+  static readonly layer = Layer.effect(Google, make).pipe(
+    Layer.provide([FetchHttpClient.layer, LocalSecrets.layer]),
   );
 }

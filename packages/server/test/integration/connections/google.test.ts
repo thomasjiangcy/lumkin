@@ -1,9 +1,5 @@
-import type { IncomingMessage } from "node:http";
-
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { expect, it } from "@effect/vitest";
-import { createEmulator } from "emulate";
 import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -16,6 +12,9 @@ import {
   GoogleSignInFailed,
   GoogleUnreachable,
 } from "#connections/google.ts";
+import { GoogleSetup } from "#connections/google-setup.ts";
+import { forgetConnected, recordConnected } from "#control/connected.ts";
+import { Control } from "#control/control.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -39,86 +38,20 @@ import {
   ServerDatabase,
 } from "../new-database.ts";
 import { ServerForOne } from "../one-person.ts";
+import { client, consent, googleSetupAt, startGoogleApi, whoami } from "./google-api.ts";
 
-const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
 const returnAddress = "http://localhost/connections/google/finish";
-
-const startGoogle = Effect.acquireRelease(
-  Effect.promise(() =>
-    createEmulator({
-      service: "google",
-      port: 0,
-      seed: {
-        google: {
-          users: [{ email: "ana@example.com" }, { email: "bo@example.com" }],
-          oauth_clients: [
-            {
-              client_id: client.clientId,
-              client_secret: client.secret,
-              redirect_uris: [returnAddress],
-            },
-          ],
-        },
-      },
-    }),
-  ),
-  (emulator) => Effect.promise(() => emulator.close()),
-);
 
 const Kept = Schema.fromJsonString(Schema.Struct({ refresh: Schema.String }));
 
-const UserInfo = Schema.Struct({ email: Schema.String });
-
-const whoami = (googleUrl: string) => (request: IncomingMessage) => {
-  const server = new McpServer({ name: "gmail", version: "1.0.0" });
-
-  server.registerTool("whoami", { description: "Says whose account this is." }, async () => {
-    const response = await fetch(`${googleUrl}/oauth2/v2/userinfo`, {
-      headers: { authorization: request.headers.authorization ?? "" },
-    });
-
-    if (!response.ok) {
-      return { content: [{ type: "text", text: "Not signed in." }], isError: true };
-    }
-    const { email } = Schema.decodeUnknownSync(UserInfo)(await response.json());
-
-    return { content: [{ type: "text", text: email }] };
-  });
-
-  return server;
-};
-
 const googleAt = (url: string, mcpUrl: string) =>
-  Google.layerAt({
-    authorize: `${url}/o/oauth2/v2/auth`,
-    token: `${url}/oauth2/token`,
-    revoke: `${url}/oauth2/revoke`,
-    userinfo: `${url}/oauth2/v2/userinfo`,
-    gmail: mcpUrl,
-    calendar: mcpUrl,
-  }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(LocalSecrets.layer));
+  Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcpUrl)));
 
-const consent = (address: string, email: string) =>
-  Effect.promise(async () => {
-    const asked = new URL(address);
-    const params = asked.searchParams;
-    const response = await fetch(`${asked.origin}/o/oauth2/v2/auth/callback`, {
-      method: "POST",
-      body: new URLSearchParams({
-        email,
-        redirect_uri: params.get("redirect_uri") ?? "",
-        scope: params.get("scope") ?? "",
-        state: params.get("state") ?? "",
-        nonce: "",
-        client_id: params.get("client_id") ?? "",
-        code_challenge: params.get("code_challenge") ?? "",
-        code_challenge_method: params.get("code_challenge_method") ?? "",
-      }),
-      redirect: "manual",
-    });
+const startGoogle = startGoogleApi(returnAddress);
 
-    return new URL(response.headers.get("location") ?? "").searchParams;
-  });
+const setUp = Effect.flatMap(GoogleSetup, ({ saveClient }) =>
+  saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) }),
+);
 
 const signInAs = (email: string) =>
   Effect.gen(function* () {
@@ -161,16 +94,14 @@ const failure = (code: string) =>
 it.live("signs in to a Google account, and calls its servers as it", () =>
   withGoogle(
     Effect.gen(function* () {
-      const { saveClient, clientSaved, accounts } = yield* Google;
+      const { accounts } = yield* Google;
 
-      expect(yield* clientSaved).toBe(false);
       expect(yield* Effect.flip(signInAs("ana@example.com"))).toEqual(
         new GoogleSignInFailed({ reason: "no Google client is saved" }),
       );
 
-      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+      yield* setUp;
 
-      expect(yield* clientSaved).toBe(true);
       expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
       expect(yield* servicesIndex).toContain(
@@ -187,9 +118,7 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
 it.live("takes the account to use once there are several", () =>
   withGoogle(
     Effect.gen(function* () {
-      yield* Effect.flatMap(Google, ({ saveClient }) =>
-        saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) }),
-      );
+      yield* setUp;
       yield* signInAs("ana@example.com");
       yield* signInAs("bo@example.com");
 
@@ -214,8 +143,8 @@ it.live("takes the account to use once there are several", () =>
 it.live("turns down what didn't come from a sign-in started here, or came twice", () =>
   withGoogle(
     Effect.gen(function* () {
-      const { saveClient, signIn, finish } = yield* Google;
-      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+      const { signIn, finish } = yield* Google;
+      yield* setUp;
 
       const sentBack = yield* consent((yield* signIn(returnAddress)).url, "ana@example.com");
       const forged = new URLSearchParams(sentBack);
@@ -239,8 +168,8 @@ it.live("turns down what didn't come from a sign-in started here, or came twice"
 it.live("refreshes a token about to expire", () =>
   withGoogle(
     Effect.gen(function* () {
-      const { saveClient, token } = yield* Google;
-      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
+      const { token } = yield* Google;
+      yield* setUp;
       yield* signInAs("ana@example.com");
 
       const first = Option.map(yield* token("ana@example.com"), Redacted.value);
@@ -378,7 +307,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         const ask = yield* asked;
         const { toolCallId } = ask;
         expect(ask).toEqual({ toolCallId, kind: "google" });
-        expect(yield* status).toEqual({ clientSaved: true, accounts: [] });
+        expect(yield* status).toEqual({ clientSaved: true, canSetUp: true, accounts: [] });
 
         const started = yield* redirected("/connections/google/start");
         expect(started.status).toBe(302);
@@ -397,7 +326,11 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
           connected: { kind: "google", account: "ana@example.com" },
           result: connectedResult("ana@example.com"),
         });
-        expect(yield* status).toEqual({ clientSaved: true, accounts: ["ana@example.com"] });
+        expect(yield* status).toEqual({
+          clientSaved: true,
+          canSetUp: true,
+          accounts: ["ana@example.com"],
+        });
         const connections = yield* Effect.flatMap(
           HttpClient.get("/connections"),
           (response) => response.json,
@@ -464,7 +397,7 @@ it.live("disconnects one Google account once the owner says so", () =>
         expect(ask).toEqual({
           toolCallId: ask.toolCallId,
           kind: "disconnect",
-          from: { kind: "google", account: "ana@example.com" },
+          from: { kind: "google", account: "ana@example.com", usedByOthers: false },
         });
         const accept = `/threads/main/asks/${ask.toolCallId}/disconnect`;
 
@@ -472,60 +405,86 @@ it.live("disconnects one Google account once the owner says so", () =>
         expect(answerOf(yield* answeredTurn)).toEqual({
           toolCallId: ask.toolCallId,
           answer: "connected",
-          result: disconnectedResult({ kind: "google", account: "ana@example.com" }),
+          result: disconnectedResult({
+            kind: "google",
+            account: "ana@example.com",
+            usedByOthers: false,
+          }),
         });
-        expect(yield* status).toEqual({ clientSaved: true, accounts: ["bo@example.com"] });
+        expect(yield* status).toEqual({
+          clientSaved: true,
+          canSetUp: true,
+          accounts: ["bo@example.com"],
+        });
         expect((yield* post(accept)).status).toBe(404);
         expect((yield* read).asks).toEqual([]);
       }),
   ),
 );
 
-it.live("ends access at Google, and stays connected when Google can't be reached", () =>
-  Effect.gen(function* () {
-    const emulator = yield* startGoogle;
-    const { url } = emulator;
+it.live(
+  "ends access at Google once nobody here uses it, and stays connected when Google can't be reached",
+  () =>
+    Effect.gen(function* () {
+      const emulator = yield* startGoogle;
+      const { url } = emulator;
 
-    yield* Effect.gen(function* () {
-      const { saveClient, accounts, disconnect } = yield* Google;
-      const secrets = yield* SecretStore;
-      const refresh = Effect.gen(function* () {
-        const kept = yield* secrets.get("google/account/ana@example.com");
-        const { refresh } = yield* Schema.decodeEffect(Kept)(
-          Redacted.value(Option.getOrThrow(kept)),
-        );
-        return refresh;
-      });
-      const renewed = (token: string) =>
-        Effect.promise(() =>
-          fetch(`${url}/oauth2/token`, {
-            method: "POST",
-            body: new URLSearchParams({
-              grant_type: "refresh_token",
-              client_id: client.clientId,
-              client_secret: client.secret,
-              refresh_token: token,
+      yield* Effect.gen(function* () {
+        const { accounts, disconnect, usedByOthers } = yield* Google;
+        const secrets = yield* SecretStore;
+        const refresh = Effect.gen(function* () {
+          const kept = yield* secrets.get("google/account/ana@example.com");
+          const { refresh } = yield* Schema.decodeEffect(Kept)(
+            Redacted.value(Option.getOrThrow(kept)),
+          );
+          return refresh;
+        });
+        const renewed = (token: string) =>
+          Effect.promise(() =>
+            fetch(`${url}/oauth2/token`, {
+              method: "POST",
+              body: new URLSearchParams({
+                grant_type: "refresh_token",
+                client_id: client.clientId,
+                client_secret: client.secret,
+                refresh_token: token,
+              }),
             }),
-          }),
-        ).pipe(Effect.map((response) => response.ok));
-      yield* saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) });
-      yield* signInAs("ana@example.com");
-      const token = yield* refresh;
+          ).pipe(Effect.map((response) => response.ok));
+        yield* setUp;
+        yield* signInAs("ana@example.com");
+        const shared = yield* refresh;
 
-      expect(yield* renewed(token)).toBe(true);
-      yield* disconnect("ana@example.com");
-      expect(yield* renewed(token)).toBe(false);
-      expect(yield* accounts).toEqual([]);
+        const ben = "00000000-0000-4000-8000-00000000000b";
+        yield* Effect.flatMap(
+          Control,
+          (control) => control`insert into members (id, created_at) values (${ben}, 0)`,
+        );
+        yield* recordConnected("google", "ana@example.com", ben);
+        expect(yield* usedByOthers("ana@example.com")).toBe(true);
+        expect(yield* usedByOthers("bo@example.com")).toBe(false);
+        yield* disconnect("ana@example.com");
+        expect(yield* accounts).toEqual([]);
+        expect(yield* renewed(shared)).toBe(true);
 
-      yield* signInAs("ana@example.com");
-      yield* Effect.promise(() => emulator.close());
+        yield* signInAs("ana@example.com");
+        yield* forgetConnected("google", "ana@example.com", ben);
+        const token = yield* refresh;
 
-      expect(yield* Effect.flip(disconnect("ana@example.com"))).toEqual(new GoogleUnreachable());
-      expect(yield* accounts).toEqual(["ana@example.com"]);
-    }).pipe(
-      Effect.provide(
-        Layer.merge(googleAt(url, url), LocalSecrets.layer).pipe(Layer.provideMerge(NewDatabase)),
-      ),
-    );
-  }).pipe(Effect.scoped),
+        expect(yield* renewed(token)).toBe(true);
+        yield* disconnect("ana@example.com");
+        expect(yield* renewed(token)).toBe(false);
+        expect(yield* accounts).toEqual([]);
+
+        yield* signInAs("ana@example.com");
+        yield* Effect.promise(() => emulator.close());
+
+        expect(yield* Effect.flip(disconnect("ana@example.com"))).toEqual(new GoogleUnreachable());
+        expect(yield* accounts).toEqual(["ana@example.com"]);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(googleAt(url, url), LocalSecrets.layer).pipe(Layer.provideMerge(NewDatabase)),
+        ),
+      );
+    }).pipe(Effect.scoped),
 );

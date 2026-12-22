@@ -108,7 +108,11 @@ const disconnecting = (from: (typeof Disconnecting)["Type"]) =>
 
 it.live("says what disconnecting a Google account ends, and disconnects it once told to", () =>
   Effect.gen(function* () {
-    const scene = yield* disconnecting({ kind: "google", account: "ana@example.com" });
+    const scene = yield* disconnecting({
+      kind: "google",
+      account: "ana@example.com",
+      usedByOthers: false,
+    });
 
     scene
       .expect(HtmlLocator.role("form", { name: "Disconnect ana@example.com?" }))

@@ -1293,7 +1293,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     layer: Layer.merge(
       showing(askingForGmail, true, true, gmailAsks),
-      statuses({ google: { clientSaved: true, accounts: [] } }),
+      statuses({ google: { clientSaved: true, canSetUp: true, accounts: [] } }),
     ),
   },
   "google-connected": { props, layer: showing(lookedInGmail) },
@@ -1302,7 +1302,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     layer: Layer.merge(
       showing(addingAccount, true, true, addAsks),
-      statuses({ google: { clientSaved: true, accounts: ["you@gmail.com"] } }),
+      statuses({ google: { clientSaved: true, canSetUp: true, accounts: ["you@gmail.com"] } }),
     ),
   },
   "google-another-account-connected": { props, layer: showing(addedAccount) },

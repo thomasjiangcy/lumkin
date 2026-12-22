@@ -16,7 +16,6 @@ import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
-import { Google } from "#connections/google.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { readEvents } from "#thread/events.ts";
@@ -27,6 +26,7 @@ import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
+  LocalGoogle,
   BundledClaudeCode,
   inNewDataDirectory,
   ServerSearch,
@@ -62,7 +62,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     ServerSearch,
                     Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
-                    McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+                    McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     BundledClaudeCode,
                   ),
                 ),

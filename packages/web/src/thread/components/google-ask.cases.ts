@@ -12,6 +12,7 @@ const props = {
 const fresh = {
   step: "setup" as const,
   clientSaved: false,
+  canSetUp: true,
   adding: false,
   clientId: "",
   secret: "",
@@ -48,5 +49,7 @@ export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
     props: { ...props, account: "you@gmail.com" },
     model: saved,
   },
+  invited: { props, model: { ...saved, canSetUp: false } },
+  "invited-signing-in": { props, model: { ...saved, canSetUp: false, signingIn: true } },
   "not-now": { props, model: { ...pasted, declining: true } },
 });

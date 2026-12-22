@@ -146,7 +146,7 @@ const withOneBot = <A, E>(
             home,
           );
         }),
-      lumkinWith(Telegram.layerAt(bot.url)),
+      () => lumkinWith({ telegram: Telegram.layerAt(bot.url) }),
     );
   }).pipe(Effect.scoped);
 

@@ -2,6 +2,7 @@ import { Config, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { Google } from "#connections/google.ts";
+import type { GoogleSetup } from "#connections/google-setup.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
@@ -59,6 +60,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | ModelConnections
     | Models
     | Google
+    | GoogleSetup
     | Online
     | Parallel
     | Telegram
