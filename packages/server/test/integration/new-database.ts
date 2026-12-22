@@ -6,6 +6,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
+import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
@@ -99,6 +100,8 @@ export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
 export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
   FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
 
+export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecutable.layer));
+
 export const serverDatabase = (telegramUrl?: string) =>
   Models.layer.pipe(
     Layer.provide(ClaudeConversations.layer()),
@@ -110,7 +113,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         ClaudePlan.layer,
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
-        ClaudeCode.layer,
+        BundledClaudeCode,
         Online.layerMemory,
         withTelegramFiles(
           telegramUrl === undefined

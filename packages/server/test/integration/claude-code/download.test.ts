@@ -7,8 +7,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, Fiber, FileSystem, Layer, Ref, Schedule } from "effect";
 
+import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { downloader, type Release } from "#claude-code/download.ts";
+import { Member } from "#member/member.ts";
 
 const program = new TextEncoder().encode("#!/bin/sh\necho 'Claude Code'\n".repeat(2000));
 
@@ -77,7 +79,7 @@ it.live("downloads Claude Code only once asked to, and keeps it", () =>
     expect(yield* download.state).toEqual({ _tag: "Absent" });
     expect(yield* download.state).toEqual({ _tag: "Absent" });
     expect(yield* Ref.get(requests)).toBe(0);
-    expect(yield* download.start).toEqual({ _tag: "Downloading", received: 0, total: null });
+    expect(yield* download.start("ana")).toEqual({ _tag: "Downloading", received: 0, total: null });
     const ready = yield* until(download.state, ({ _tag }) => _tag === "Ready");
     const path = join(folder, "2.0.0", "claude");
 
@@ -97,7 +99,7 @@ it.live("says how much has come while it downloads", () =>
     const { url, release } = yield* startServer(program, true);
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    yield* download.start;
+    yield* download.start("ana");
     const partway = yield* until(
       download.state,
       (state) => state._tag === "Downloading" && state.received > 0,
@@ -120,7 +122,7 @@ it.live("refuses a download that isn't the release, until asked to try again", (
     const right = yield* startServer(program);
 
     const failing = yield* downloader(releaseOf("2.0.0", program), folder, wrong.url);
-    yield* failing.start;
+    yield* failing.start("ana");
     const failed = yield* until(failing.state, ({ _tag }) => _tag !== "Downloading");
 
     expect(failed).toEqual({
@@ -132,7 +134,7 @@ it.live("refuses a download that isn't the release, until asked to try again", (
     expect(yield* Ref.get(wrong.requests)).toBe(1);
 
     const retried = yield* downloader(releaseOf("2.0.0", program), folder, right.url);
-    yield* retried.start;
+    yield* retried.start("ana");
     expect((yield* until(retried.state, ({ _tag }) => _tag === "Ready"))._tag).toBe("Ready");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -144,18 +146,41 @@ it.live("stops a download when cancelled, keeping nothing, and can start again",
     const { url, release, requests } = yield* startServer(program, true);
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    yield* download.start;
+    yield* download.start("ana");
     yield* until(download.state, (state) => state._tag === "Downloading" && state.received > 0);
-    const waiting = yield* Effect.forkChild(download.finished, { startImmediately: true });
-    yield* download.cancel;
+    const waiting = yield* Effect.forkChild(download.finished("ana"), { startImmediately: true });
+    yield* download.cancel("ana");
 
     expect(yield* download.state).toEqual({ _tag: "Absent" });
     expect((yield* Fiber.join(waiting))._tag).not.toBe("Ready");
     expect(yield* fs.readDirectory(folder)).toEqual([]);
 
     yield* release;
-    yield* download.start;
+    yield* download.start("ana");
     expect((yield* until(download.state, ({ _tag }) => _tag === "Ready"))._tag).toBe("Ready");
+    expect(yield* Ref.get(requests)).toBe(2);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("downloads once for two people, until neither wants it", () =>
+  Effect.gen(function* () {
+    const folder = yield* newFolder;
+    const { url, release, requests } = yield* startServer(program, true);
+    const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
+
+    yield* download.start("ana");
+    yield* download.start("ben");
+    yield* until(download.state, (state) => state._tag === "Downloading" && state.received > 0);
+    yield* download.cancel("ana");
+    expect((yield* download.state)._tag).toBe("Downloading");
+    yield* download.cancel("ben");
+    expect((yield* download.state)._tag).toBe("Absent");
+
+    yield* download.start("ana");
+    yield* download.start("ben");
+    yield* download.cancel("ana");
+    yield* release;
+    expect((yield* until(download.state, ({ _tag }) => _tag !== "Downloading"))._tag).toBe("Ready");
     expect(yield* Ref.get(requests)).toBe(2);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -169,7 +194,7 @@ it.live("deletes an older release once a newer one is downloaded", () =>
     yield* fs.writeFileString(join(folder, "1.0.0", "claude"), "Old.");
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    yield* download.start;
+    yield* download.start("ana");
     yield* until(download.state, ({ _tag }) => _tag === "Ready");
 
     expect(yield* fs.readDirectory(folder)).toEqual(["2.0.0"]);
@@ -179,7 +204,9 @@ it.live("deletes an older release once a newer one is downloaded", () =>
 const Released = (url: string, release: Release) =>
   Effect.gen(function* () {
     const data = yield* newFolder;
-    return ClaudeCode.layerDownloaded(release, url).pipe(
+    return ClaudeCode.layer.pipe(
+      Layer.provide(ClaudeExecutable.layerDownloaded(release, url)),
+      Layer.provide(Layer.succeed(Member, { id: "ana", folder: data })),
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({

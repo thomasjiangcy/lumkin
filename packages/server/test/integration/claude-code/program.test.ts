@@ -1,12 +1,24 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Exit, FileSystem, Layer, Ref, Schedule, Stream } from "effect";
+import {
+  ConfigProvider,
+  Context,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Ref,
+  Schedule,
+  Stream,
+} from "effect";
 import { HttpServer } from "effect/http";
 import { HttpClient } from "effect/http";
 
 import { operatorId } from "#control/members.ts";
+import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ClaudeCode, type SignInTerminal } from "#claude-code/program.ts";
+import { Member } from "#member/member.ts";
 import { newSession } from "#login/sessions.ts";
 import * as LocalFiles from "#files/local.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -16,19 +28,23 @@ import { SignedInAsOwner } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 import { ServerForOne } from "../one-person.ts";
 
-const InNewHome = (settings: Record<string, string> = {}) =>
+const inNewHome = <E>(
+  executable: Layer.Layer<ClaudeExecutable, E>,
+  settings: Record<string, string> = {},
+) =>
   Effect.gen(function* () {
     const home = yield* FileSystem.FileSystem.pipe(
       Effect.flatMap((fs) => fs.makeTempDirectoryScoped()),
     );
 
     return Layer.fresh(ClaudeCode.layer).pipe(
+      Layer.provide(executable),
+      Layer.provide(Layer.succeed(Member, { id: "ana", folder: home })),
       Layer.provide(
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
             HOME: home,
             PATH: process.env["PATH"],
-            CLAUDE_CONFIG_DIR: home,
             ...settings,
           }),
         ),
@@ -36,7 +52,21 @@ const InNewHome = (settings: Record<string, string> = {}) =>
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
-const Missing = ClaudeCode.layerFrom(Effect.succeed("/nowhere/claude"));
+const InNewHome = (settings?: Record<string, string>) =>
+  inNewHome(ClaudeExecutable.layer.pipe(Layer.orDie), settings);
+
+const Missing = inNewHome(ClaudeExecutable.layerFrom(Effect.succeed("/nowhere/claude")));
+
+const program = Effect.fnUntraced(function* (script: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = `${yield* fs.makeTempDirectoryScoped()}/claude`;
+  yield* fs.writeFileString(path, script);
+  yield* fs.chmod(path, 0o755);
+
+  return path;
+});
+
+const size = { columns: 100, rows: 24 };
 
 const status = Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.status);
 
@@ -46,10 +76,32 @@ it.live("says Claude Code isn't signed in", () =>
   }).pipe(Effect.provide(InNewHome())),
 );
 
-it.live("says Claude Code is signed in with a token", () =>
+it.live("keeps the sign-in of whoever runs Lumkin out of everyone's", () =>
   Effect.gen(function* () {
-    expect(yield* status).toEqual({ _tag: "Ready", signedIn: true, plan: null });
+    expect(yield* status).toEqual({ _tag: "Ready", signedIn: false, plan: null });
   }).pipe(Effect.provide(InNewHome({ CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-test" }))),
+);
+
+const signsIn = `#!/bin/sh
+if [ "$2" = login ]; then touch "$CLAUDE_CONFIG_DIR/signed-in"; echo Welcome; exit; fi
+if [ -e "$CLAUDE_CONFIG_DIR/signed-in" ]
+then echo '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}'
+else echo '{"loggedIn":false,"authMethod":"none"}'
+fi
+`;
+
+it.live("signs in one person without signing in another", () =>
+  Effect.gen(function* () {
+    const executable = ClaudeExecutable.layerFrom(Effect.succeed(yield* program(signsIn)));
+    const ana = yield* Layer.build(inNewHome(executable));
+    const ben = yield* Layer.build(inNewHome(executable));
+
+    const terminal = yield* Context.get(ana, ClaudeCode).signIn(size);
+    yield* Stream.runDrain(terminal.output);
+
+    expect(yield* Context.get(ana, ClaudeCode).status).toMatchObject({ plan: "Claude Max" });
+    expect(yield* Context.get(ben, ClaudeCode).status).toMatchObject({ signedIn: false });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("keeps an API key from counting as a plan", () =>
@@ -116,8 +168,6 @@ const until = (shown: Ref.Ref<string>, pattern: RegExp) =>
     Effect.timeout("20 seconds"),
   );
 
-const size = { columns: 100, rows: 24 };
-
 it.live("runs Claude Code's own sign-in in a terminal, passing on what's typed", () =>
   Effect.gen(function* () {
     const terminal = yield* Effect.flatMap(ClaudeCode, (claudeCode) => claudeCode.signIn(size));
@@ -150,14 +200,10 @@ it.live("stops a sign-in when another starts", () =>
   }).pipe(Effect.scoped, Effect.provide(InNewHome())),
 );
 
-const Stubborn = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const program = `${yield* fs.makeTempDirectoryScoped()}/claude`;
-  yield* fs.writeFileString(program, `#!/bin/sh\ntrap '' HUP\necho "ready $$"\nexec sleep 30\n`);
-  yield* fs.chmod(program, 0o755);
-
-  return ClaudeCode.layerFrom(Effect.succeed(program));
-}).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
+const Stubborn = Effect.map(
+  program(`#!/bin/sh\ntrap '' HUP\necho "ready $$"\nexec sleep 30\n`),
+  (path) => inNewHome(ClaudeExecutable.layerFrom(Effect.succeed(path))),
+).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
 it.live("kills a sign-in that ignores being stopped", () =>
   Effect.gen(function* () {

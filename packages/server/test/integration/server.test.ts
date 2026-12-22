@@ -8,7 +8,6 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { AnthropicApi } from "#connections/anthropic-api.ts";
-import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
@@ -19,7 +18,13 @@ import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
-import { Owner, ServerDatabase, ServerSearch, withTelegramFiles } from "./new-database.ts";
+import {
+  BundledClaudeCode,
+  Owner,
+  ServerDatabase,
+  ServerSearch,
+  withTelegramFiles,
+} from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { ServerForOne } from "./one-person.ts";
@@ -54,7 +59,7 @@ const DefaultModel = Models.layer.pipe(
       Online.layerMemory,
       withTelegramFiles(Telegram.layer),
       McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
-      ClaudeCode.layer,
+      BundledClaudeCode,
     ),
   ),
 );

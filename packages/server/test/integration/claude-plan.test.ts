@@ -22,7 +22,6 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Member } from "#member/member.ts";
@@ -45,6 +44,7 @@ import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
+  BundledClaudeCode,
   inNewDataDirectory,
   NewWorkspace,
   ServerSearch,
@@ -59,14 +59,13 @@ const ClaudeCodeAt = (
   auth: Record<string, string> = { ANTHROPIC_API_KEY: "test" },
 ) =>
   ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
-    Layer.provide(Layer.fresh(ClaudeCode.layer)),
+    Layer.provide(Layer.fresh(BundledClaudeCode)),
     Layer.provide(Layer.succeed(Member, { id: "someone", folder: home })),
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
           HOME: home,
           PATH: process.env["PATH"],
-          CLAUDE_CONFIG_DIR: home,
           LUMKIN_DATA_DIR: home,
         }),
       ),
@@ -398,7 +397,7 @@ const LumkinOnClaude = (
                     Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
-                    Layer.fresh(ClaudeCode.layer),
+                    Layer.fresh(BundledClaudeCode),
                   ),
                 ),
                 Layer.provideMerge(Database),
@@ -411,7 +410,7 @@ const LumkinOnClaude = (
       ),
     ),
     Layer.provide(
-      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ HOME: home, CLAUDE_CONFIG_DIR: home }), {
+      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ HOME: home }), {
         asPrimary: true,
       }),
     ),

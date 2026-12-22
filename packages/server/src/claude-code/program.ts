@@ -1,18 +1,16 @@
-import { access, constants, mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
-import * as sea from "node:sea";
+import { access, constants } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   type Cause,
   Config,
   Context,
-  Data,
   Deferred,
   Duration,
   Effect,
   Exit,
+  FileSystem,
   Layer,
   Option,
   Queue,
@@ -22,13 +20,12 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import type * as NodePty from "node-pty";
 import type { IPty } from "node-pty";
 
 import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
-import { dataDirectory } from "#data-directory.ts";
-import { version } from "#version.ts";
-import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
+import { Member } from "#member/member.ts";
+import type { Download } from "./download.ts";
+import { ClaudeCodeUnavailable, ClaudeExecutable, unavailable } from "./executable.ts";
 
 const checkFor = Duration.seconds(10);
 const stopFor = Duration.seconds(2);
@@ -41,58 +38,26 @@ const AuthStatus = Schema.fromJsonString(
   }),
 );
 
-export class ClaudeCodeUnavailable extends Data.TaggedError("ClaudeCodeUnavailable")<{
-  readonly message: string;
-}> {}
-
 export interface SignInTerminal {
   readonly output: Stream.Stream<string>;
   readonly write: (data: string) => Effect.Effect<void>;
   readonly resize: (columns: number, rows: number) => Effect.Effect<void>;
 }
 
-const unavailable = (message: string) => new ClaudeCodeUnavailable({ message });
-
-const bundled = Effect.try({
-  try: () =>
-    createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve(
-      `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`,
-    ),
-  catch: () => new ClaudeCodeUnavailable({ message: "Claude Code isn't on this machine" }),
-});
-
-const runtime = Effect.map(dataDirectory, (data) => join(resolve(data), "runtime"));
-
-const loadPty = (directory: string): Promise<typeof NodePty> => {
-  if (!sea.isSea()) {
-    return import("node-pty");
-  }
-  const folder = join(directory, "node-pty", version);
-  const unpacked = join(folder, "unpacked");
-
-  return access(unpacked)
-    .catch(async () => {
-      for (const key of sea.getAssetKeys().filter((asset) => asset.startsWith("node-pty/"))) {
-        const file = join(folder, key.slice("node-pty/".length));
-        await mkdir(dirname(file), { recursive: true });
-        await writeFile(file, new Uint8Array(sea.getRawAsset(key)), { mode: 0o755 });
-      }
-      await writeFile(unpacked, "");
-    })
-    .then(() => createRequire(join(folder, "package.json"))("./lib/index.js"));
-};
-
-export const make = Effect.fn("claudeCode.make")(function* (
-  executable: Effect.Effect<string, ClaudeCodeUnavailable>,
-  download?: Downloader,
-) {
+export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const unpackTo = yield* runtime;
-  const env: Record<string, string> = {};
-  for (const name of ["HOME", "PATH", "USER", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"]) {
+  const fs = yield* FileSystem.FileSystem;
+  const { id, folder } = yield* Member;
+  const { path, download, terminals } = yield* ClaudeExecutable;
+  const executable = path(id);
+  const directory = resolve(folder, "claude-code");
+  const config = join(directory, "config");
+  const env: Record<string, string> = { CLAUDE_CONFIG_DIR: config };
+  for (const name of ["HOME", "PATH", "USER"]) {
     const value = yield* Config.option(Config.String(name));
     if (Option.isSome(value)) env[name] = value.value;
   }
+  yield* fs.makeDirectory(config, { recursive: true, mode: 0o700 });
 
   type Running = { readonly terminal: IPty; readonly exited: Deferred.Deferred<void> };
   const running = yield* Ref.make(Option.none<Running>());
@@ -157,8 +122,8 @@ export const make = Effect.fn("claudeCode.make")(function* (
 
   const status = download === undefined ? signedIn : Effect.flatMap(download.state, statusOf);
   const startDownload =
-    download === undefined ? signedIn : Effect.flatMap(download.start, statusOf);
-  const cancelDownload = download === undefined ? Effect.void : download.cancel;
+    download === undefined ? signedIn : Effect.flatMap(download.start(id), statusOf);
+  const cancelDownload = download === undefined ? Effect.void : download.cancel(id);
 
   const signIn = Effect.fn("claudeCode.signIn")(function* (size: {
     readonly columns: number;
@@ -169,10 +134,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
       try: () => access(file, constants.X_OK),
       catch: () => unavailable("Claude Code isn't on this machine"),
     });
-    const pty = yield* Effect.tryPromise({
-      try: () => loadPty(unpackTo),
-      catch: () => unavailable("Lumkin can't open a terminal on this machine"),
-    });
+    const pty = yield* terminals;
     yield* Effect.flatMap(
       Ref.get(running),
       Option.match({ onNone: () => Effect.void, onSome: stop }),
@@ -183,7 +145,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
           name: "xterm-256color",
           cols: size.columns,
           rows: size.rows,
-          cwd: env["HOME"] ?? process.cwd(),
+          cwd: directory,
           env: { ...env, TERM: "xterm-256color", BROWSER: "true" },
         }),
       catch: (error) => unavailable(String(error)),
@@ -215,13 +177,22 @@ export const make = Effect.fn("claudeCode.make")(function* (
     } satisfies SignInTerminal;
   });
 
-  return ClaudeCode.of({ executable, env, status, startDownload, cancelDownload, signIn });
+  return ClaudeCode.of({
+    executable,
+    directory,
+    env,
+    status,
+    startDownload,
+    cancelDownload,
+    signIn,
+  });
 });
 
 export class ClaudeCode extends Context.Service<
   ClaudeCode,
   {
     readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
+    readonly directory: string;
     readonly env: Readonly<Record<string, string>>;
     readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
     readonly startDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
@@ -232,25 +203,5 @@ export class ClaudeCode extends Context.Service<
     }) => Effect.Effect<SignInTerminal, ClaudeCodeUnavailable, Scope.Scope>;
   }
 >()("lumkin/connections/ClaudeCode") {
-  static readonly layerFrom = (executable: Effect.Effect<string, ClaudeCodeUnavailable>) =>
-    Layer.effect(ClaudeCode, make(executable)).pipe(Layer.provide(NodeServices.layer));
-
-  static readonly layer = ClaudeCode.layerFrom(bundled);
-
-  static readonly layerDownloaded = (release: Release, from?: string) =>
-    Layer.effect(
-      ClaudeCode,
-      Effect.gen(function* () {
-        const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
-        const executable = Effect.flatMap(download.finished, (state) =>
-          state._tag === "Ready"
-            ? Effect.succeed(state.path)
-            : Effect.fail(unavailable("Claude Code couldn't be downloaded")),
-        );
-        return yield* make(executable, download);
-      }),
-    ).pipe(Layer.provide(NodeServices.layer));
-
-  static readonly layerHere =
-    sea.isSea() && release !== undefined ? ClaudeCode.layerDownloaded(release) : ClaudeCode.layer;
+  static readonly layer = Layer.effect(ClaudeCode, make).pipe(Layer.provide(NodeServices.layer));
 }

@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Layer } from "effect";
 
+import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { Control } from "#control/control.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
@@ -17,6 +18,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 export const Lumkin = Server.pipe(
   Layer.provide(HttpServer),
   Layer.provide(Members.layer),
+  Layer.provide(ClaudeExecutable.layerHere),
   Layer.provide(NodeHttpServer.layerHttpServices),
   Layer.provide(Control.layer),
   Layer.provide(Telemetry.layer),
