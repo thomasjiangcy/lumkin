@@ -21,6 +21,8 @@ const Row = Schema.Struct({
   notes: Schema.String,
   addedBy: Schema.NullOr(Schema.Int),
   guest: Schema.NullOr(Schema.String),
+  busy: Schema.BooleanFromBit,
+  private: Schema.BooleanFromBit,
 });
 export type Row = typeof Row.Type;
 
@@ -31,9 +33,12 @@ export type Occurrence = Times & {
   readonly place: string;
   readonly notes: string;
   readonly guest: string | null;
+  readonly busy: boolean;
+  readonly private: boolean;
   readonly on: string | null;
   readonly rule: string | null;
   readonly changed: boolean;
+  readonly hidden: boolean;
 };
 
 export type Kept = { readonly event: Row; readonly changes: ReadonlyMap<string, Row> };
@@ -59,6 +64,7 @@ export const single = (row: Row): Occurrence => ({
   on: null,
   rule: null,
   changed: false,
+  hidden: false,
 });
 
 export const occurrenceOn = ({ event, changes }: Kept, on: string): Occurrence => {
@@ -66,8 +72,8 @@ export const occurrenceOn = ({ event, changes }: Kept, on: string): Occurrence =
   const rule = ruleOf(event);
 
   return change === undefined
-    ? { ...event, ...timesOn(event, on), on, rule, changed: false }
-    : { ...change, id: event.id, guest: event.guest, on, rule, changed: true };
+    ? { ...event, ...timesOn(event, on), on, rule, changed: false, hidden: false }
+    : { ...change, id: event.id, guest: event.guest, on, rule, changed: true, hidden: false };
 };
 
 export const keptIn = Effect.fnUntraced(function* (threadId: number, which: Statement.Fragment) {
@@ -89,7 +95,7 @@ export const keptIn = Effect.fnUntraced(function* (threadId: number, which: Stat
       )
       select id, calendar_id as calendarId, uid, series_id as seriesId,
         original_start as originalStart, title, starts, ends, time_zone as timeZone,
-        recurrence, status, place, notes, added_by as addedBy,
+        recurrence, status, place, notes, busy, private, added_by as addedBy,
         (select coalesce((select name from identities where person_id = people.id
             order by identities.id desc limit 1), '')
           from people where people.id = added_by and people.owner is null) as guest

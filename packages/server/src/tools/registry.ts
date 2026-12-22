@@ -23,7 +23,7 @@ import {
   deleteAutomation,
   listAutomations,
 } from "./automations.ts";
-import { calendarTools } from "./calendar.ts";
+import { calendarTools, listCalendars, shareCalendar } from "./calendar.ts";
 import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -135,6 +135,9 @@ export const toolsFor = (
     withContext(changeSetting, services),
     withContext(query, services),
     ...calendar,
+    ...(kind === "automation"
+      ? []
+      : [withContext(listCalendars, services), withContext(shareCalendar, services)]),
     fetchAgain,
     ...scheduling,
     ...Option.match(environment, {
