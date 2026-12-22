@@ -10,7 +10,7 @@ import {
   dueIn,
   ownersZone,
 } from "#automations/automations.ts";
-import { timesOf } from "#automations/repeats.ts";
+import { timesOf } from "#repeats.ts";
 import { kindOf } from "#thread/kind.ts";
 import { readSettings } from "#settings.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";

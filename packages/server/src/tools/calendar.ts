@@ -2,7 +2,6 @@ import { Effect, Schema } from "effect";
 
 import { type Calendar, calendarsIn, CantSchedule } from "#calendar/calendars.ts";
 import {
-  type CalendarEvent,
   changeEvent,
   createEvent,
   deleteEvent,
@@ -10,6 +9,7 @@ import {
   listEvents,
   mostListed,
 } from "#calendar/events.ts";
+import type { Occurrence } from "#calendar/rows.ts";
 import { timesIn } from "#calendar/times.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -27,6 +27,16 @@ const calendar = Schema.String.annotate({
 });
 const id = Schema.Int.annotate({ description: "Its id, from list_events." });
 
+const repeats =
+  "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month, with COUNT or UNTIL if it ends. It counts from starts.";
+const on = Schema.String.annotate({
+  description: "For a repeating event, the date you mean, as list_events gives it after on.",
+});
+const which = Schema.Literals(["this", "following", "all"]).annotate({
+  description:
+    "For a repeating event: this for only that date, following for that date and every later one, all for past ones too. Ask if it isn't clear which they mean.",
+});
+
 const whose = {
   group:
     "This is the group's own calendar, and anyone in the group can use it. You can't see the owner's other calendars from here, so if you're asked about those, or whether the owner is free, say that you can't.",
@@ -42,23 +52,33 @@ const told = <A, E, R>(effect: Effect.Effect<A, E | CantSchedule, R>) =>
 
 const oneLine = (words: string) => words.replace(/\s+/g, " ");
 
-const line = (event: CalendarEvent, zone: string, calendars: ReadonlyArray<Calendar>) => {
+const line = (event: Occurrence, zone: string, calendars: ReadonlyArray<Calendar>) => {
   const calendar = calendars.find(({ id }) => id === event.calendarId);
 
   return [
-    `${event.id}: ${oneLine(event.title)}`,
+    `${event.id}${event.on === null ? "" : ` on ${event.on}`}: ${oneLine(event.title)}`,
     timesIn(event, zone),
     ...(event.place === "" ? [] : [`at ${oneLine(event.place)}`]),
     ...(calendar === undefined || calendars.length < 2
       ? []
       : [`on the ${oneLine(calendar.name)} calendar`]),
+    ...(event.rule === null
+      ? []
+      : [`repeats ${event.rule}${event.changed ? ", but this one was changed" : ""}`]),
     ...(event.guest === null ? [] : [`added by ${oneLine(event.guest) || "someone else"}`]),
     ...(event.notes === "" ? [] : [`notes: ${JSON.stringify(event.notes)}`]),
   ].join(", ");
 };
 
-const shown = Effect.fnUntraced(function* (event: CalendarEvent, threadId: number) {
-  return line(event, yield* knownZone(threadId), yield* calendarsIn(threadId));
+const shown = Effect.fnUntraced(function* (
+  [first, second]: ReadonlyArray<Occurrence>,
+  threadId: number,
+) {
+  const zone = yield* knownZone(threadId);
+
+  return first === undefined
+    ? "with no dates left"
+    : `${line(first, zone, yield* calendarsIn(threadId))}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
 });
 
 export const calendarTools = (where: keyof typeof whose) =>
@@ -77,6 +97,9 @@ export const calendarTools = (where: keyof typeof whose) =>
         place: Schema.optionalKey(place),
         notes: Schema.optionalKey(notes),
         calendar: Schema.optionalKey(calendar),
+        repeats: Schema.optionalKey(
+          Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
+        ),
       }),
       replay: "unsafe",
       run: (given, { threadId }) =>
@@ -123,7 +146,7 @@ export const calendarTools = (where: keyof typeof whose) =>
     }),
     makeTool({
       name: "change_event",
-      description: `Changes an event on the calendar. Give only what changes. Moving its start keeps how long it is. ${whose[where]}`,
+      description: `Changes an event on the calendar. Give only what changes. Moving its start keeps how long it is. For a repeating event, starts and ends are the new times of the date in on, and the other dates move with it. ${whose[where]}`,
       parameters: Schema.Struct({
         id,
         title: Schema.optionalKey(title),
@@ -132,6 +155,13 @@ export const calendarTools = (where: keyof typeof whose) =>
         place: Schema.optionalKey(place),
         notes: Schema.optionalKey(notes),
         calendar: Schema.optionalKey(calendar),
+        repeats: Schema.optionalKey(
+          Schema.String.annotate({
+            description: `${repeats} Empty to stop it repeating, keeping only the date in on.`,
+          }),
+        ),
+        on: Schema.optionalKey(on),
+        which: Schema.optionalKey(which),
       }),
       replay: "safe",
       run: ({ id, ...given }, { threadId }) =>
@@ -144,9 +174,17 @@ export const calendarTools = (where: keyof typeof whose) =>
     makeTool({
       name: "delete_event",
       description: `Deletes an event from the calendar, when they ask. ${whose[where]}`,
-      parameters: Schema.Struct({ id }),
+      parameters: Schema.Struct({
+        id,
+        on: Schema.optionalKey(on),
+        which: Schema.optionalKey(which),
+      }),
       replay: "unsafe",
-      run: ({ id }, { threadId }) =>
-        Effect.map(told(deleteEvent(threadId, id)), (title) => text(`Deleted ${oneLine(title)}.`)),
+      run: ({ id, ...given }, { threadId }) =>
+        Effect.map(told(deleteEvent(threadId, id, given)), ({ title, on, which }) =>
+          text(
+            `Deleted ${oneLine(title)}${on === undefined ? "" : which === "this" ? ` on ${on} only` : ` from ${on} on`}.`,
+          ),
+        ),
     }),
   ] as const;
