@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (2026-12-22)
+
+### Added
+
+- Let an automation send a message where it was set up ([#211](https://github.com/thomasjiangcy/lumkin/pull/211))
+- Set up, list, change and delete automations by asking ([#212](https://github.com/thomasjiangcy/lumkin/pull/212))
+- Repeat automations by the calendar's rules ([#213](https://github.com/thomasjiangcy/lumkin/pull/213))
+- Say when an automation's run fails ([#214](https://github.com/thomasjiangcy/lumkin/pull/214))
+- Keep calendars for the owner and their groups, by asking ([#215](https://github.com/thomasjiangcy/lumkin/pull/215))
+- Repeat events, and change one date, the later ones or all ([#216](https://github.com/thomasjiangcy/lumkin/pull/216))
+- Let Lumkin search its threads and calendar with SQL ([#217](https://github.com/thomasjiangcy/lumkin/pull/217))
+- Share a calendar with a group, as much or as little as asked ([#218](https://github.com/thomasjiangcy/lumkin/pull/218))
+- Send plain reminders without the model ([#219](https://github.com/thomasjiangcy/lumkin/pull/219))
+- Remind before events on the calendar ([#221](https://github.com/thomasjiangcy/lumkin/pull/221))
+
+### Fixed
+
+- Keep Lumkin's bubble on the page when a step's text is long ([#207](https://github.com/thomasjiangcy/lumkin/pull/207))
+- Keep what everyone said when a group thread is summarised ([#220](https://github.com/thomasjiangcy/lumkin/pull/220))
+
 ## 0.12.0 (2026-12-22)
 
 ### Added
