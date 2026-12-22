@@ -91,6 +91,11 @@ const untagged = (text: string) => text.replaceAll("<", "&lt;");
 const inAttribute = (text: string) =>
   untagged(text).replaceAll('"', "&quot;").replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim();
 
+const sentBy = ({ automationId, name }: { automationId: number; name?: string }) =>
+  name === undefined
+    ? `<sent reminder="${automationId}">`
+    : `<sent automation="${automationId}" name="${inAttribute(name)}">`;
+
 const fromGuest = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
   parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
 
@@ -136,7 +141,7 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
     parent?.type === "input"
       ? `message ${parent.id}`
       : parent?.type === "sent"
-        ? `what you sent from automation ${parent.data.automationId}`
+        ? `what you sent from ${parent.data.name === undefined ? "reminder" : "automation"} ${parent.data.automationId}`
         : `your reply to message ${asked?.id}`;
 
   return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
@@ -345,7 +350,7 @@ export const buildPrompt = (
         addUser([
           {
             type: "text",
-            text: `<sent automation="${event.data.automationId}" name="${inAttribute(event.data.name)}">\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
+            text: `${sentBy(event.data)}\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
           },
         ]);
         break;

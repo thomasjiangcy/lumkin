@@ -434,3 +434,25 @@ it.live("goes out on Telegram by name when a run fails", () =>
     expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
   }).pipe(Effect.provide(Services)),
 );
+
+it.live("goes out on Telegram as just its words when it's a reminder", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { threadId } = yield* threadFor("telegram", "-100", "shared");
+    yield* sql`insert into automations ${sql.insert({
+      thread_id: threadId,
+      message: "Bins go **out** today.",
+      trigger: JSON.stringify({ kind: "time", start: 1 }),
+      enabled_at: 0,
+      created_at: 0,
+      changed_at: 0,
+    })}`;
+
+    yield* runDue();
+    yield* runIteration(yield* claimed, neverSteps);
+    expect(yield* Effect.flatMap(nextPart(threadId), Effect.fromOption)).toMatchObject({
+      kind: "reply",
+      html: "⏰ Bins go <b>out</b> today.",
+    });
+  }).pipe(Effect.provide(Services)),
+);

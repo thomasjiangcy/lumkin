@@ -20,8 +20,9 @@ const stored = Schema.encodeSync(TriggerJson);
 const Automation = Schema.Struct({
   id: Schema.Int,
   threadId: Schema.Int,
-  name: Schema.String,
-  instructions: Schema.String,
+  name: Schema.NullOr(Schema.String),
+  instructions: Schema.NullOr(Schema.String),
+  message: Schema.NullOr(Schema.String),
   trigger: TriggerJson,
   enabledAt: Schema.NullOr(Schema.Int),
   lastDue: Schema.NullOr(Schema.Int),
@@ -42,12 +43,14 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
     Result: Automation,
     execute: () => sql`
       select automations.id, automations.thread_id as threadId, automations.name,
-        automations.instructions, automations.trigger, automations.enabled_at as enabledAt,
+        automations.instructions, automations.message, automations.trigger,
+        automations.enabled_at as enabledAt,
         (select max(due_at) from automation_runs
           where automation_runs.automation_id = automations.id) as lastDue,
-        coalesce((select exists (select 1 from queue where queue.thread_id = latest.thread_id)
-            or coalesce((select type from events where events.thread_id = latest.thread_id
-              order by events.id desc limit 1), '') <> ${turnFinished}
+        coalesce((select latest.thread_id is not null
+            and (exists (select 1 from queue where queue.thread_id = latest.thread_id)
+              or coalesce((select type from events where events.thread_id = latest.thread_id
+                order by events.id desc limit 1), '') <> ${turnFinished})
           from automation_runs latest where latest.automation_id = automations.id
           order by latest.id desc limit 1), 0) as running,
         (select json_extract(payload, '$.chat.title') from external_messages
@@ -157,7 +160,10 @@ const automationsIn = Effect.fnUntraced(function* (threadId: number) {
     : all.filter((automation) => automation.threadId === threadId);
 });
 
-export const listAutomations = Effect.fn("automations.list")(function* (threadId: number) {
+export const calledBy = ({ name, message }: Pick<Automation, "name" | "message">) =>
+  name ?? `“${message ?? ""}”`;
+
+export const listScheduled = Effect.fn("automations.list")(function* (threadId: number) {
   yield* onlyOwner(threadId);
 
   return yield* automationsIn(threadId);
@@ -168,33 +174,29 @@ const oneIn = Effect.fnUntraced(function* (threadId: number, id: number) {
   const found = all.find((automation) => automation.id === id);
 
   if (found === undefined) {
-    const known = all.map((each) => `${each.id} (${each.name})`).join(", ");
+    const known = all.map((each) => `${each.id} (${calledBy(each)})`).join(", ");
 
     return yield* new CantAutomate({
-      why: `There's no automation ${id} here. There's ${known || "none"}.`,
+      why: `There's nothing set up with the id ${id} here. There's ${known || "nothing"}.`,
     });
   }
 
   return found;
 });
 
-export const createAutomation = Effect.fn("automations.create")(function* (
+type Timing = { readonly at: string; readonly repeats?: string };
+
+const create = Effect.fnUntraced(function* (
   threadId: number,
-  given: {
-    readonly name: string;
-    readonly instructions: string;
-    readonly at: string;
-    readonly repeats?: string;
-  },
+  does: Pick<Automation, "name" | "instructions" | "message">,
+  { at, repeats }: Timing,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* onlyOwner(threadId);
-  const start = yield* timeFrom(threadId, given.at);
+  const start = yield* timeFrom(threadId, at);
   const trigger: typeof Trigger.Type =
-    given.repeats === undefined
-      ? { kind: "time", start }
-      : yield* repeating(given.at, given.repeats);
+    repeats === undefined ? { kind: "time", start } : yield* repeating(at, repeats);
   const now = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: TriggerJson,
@@ -202,8 +204,7 @@ export const createAutomation = Effect.fn("automations.create")(function* (
     execute: (trigger) =>
       sql`insert into automations ${sql.insert({
         thread_id: threadId,
-        name: given.name,
-        instructions: given.instructions,
+        ...does,
         trigger,
         enabled_at: now,
         created_at: now,
@@ -217,21 +218,31 @@ export const createAutomation = Effect.fn("automations.create")(function* (
   return { id, trigger, enabledAt: now, lastDue: null };
 });
 
-export const changeAutomation = Effect.fn("automations.change")(function* (
+export const createReminder = Effect.fn("automations.createReminder")(
+  (threadId: number, { message, ...timing }: Timing & { readonly message: string }) =>
+    create(threadId, { name: null, instructions: null, message }, timing),
+);
+
+export const createAutomation = Effect.fn("automations.create")(
+  (
+    threadId: number,
+    {
+      name,
+      instructions,
+      ...timing
+    }: Timing & { readonly name: string; readonly instructions: string },
+  ) => create(threadId, { name, instructions, message: null }, timing),
+);
+
+type Changes = Partial<Timing> & { readonly paused?: boolean };
+
+const update = Effect.fnUntraced(function* (
   threadId: number,
-  id: number,
-  given: {
-    readonly name?: string;
-    readonly instructions?: string;
-    readonly at?: string;
-    readonly repeats?: string;
-    readonly paused?: boolean;
-  },
+  before: Automation,
+  does: Pick<Automation, "name" | "instructions" | "message">,
+  given: Changes,
 ) {
   const sql = yield* SqlClient.SqlClient;
-
-  yield* onlyOwner(threadId);
-  const before = yield* oneIn(threadId, id);
   const now = yield* Clock.currentTimeMillis;
   const zone = yield* ownersZone;
   const moved = given.at === undefined ? undefined : yield* timeFrom(threadId, given.at);
@@ -263,34 +274,85 @@ export const changeAutomation = Effect.fn("automations.change")(function* (
 
   if (!paused && due === undefined && next === undefined) {
     return yield* new CantAutomate({
-      why: `The time ${before.name} was for has passed, so give a new one with at.`,
+      why: `The time ${calledBy(before)} was for has passed, so give a new one with at.`,
     });
   }
 
   yield* sql`
-    update automations set name = ${given.name ?? before.name},
-      instructions = ${given.instructions ?? before.instructions},
-      trigger = ${stored(after.trigger)},
+    update automations set name = ${does.name}, instructions = ${does.instructions},
+      message = ${does.message}, trigger = ${stored(after.trigger)},
       enabled_at = ${enabledAt}, changed_at = ${now}
-    where id = ${id}
+    where id = ${before.id}
   `;
   yield* changed;
 
-  return { ...after, name: given.name ?? before.name };
+  return { ...after, ...does };
 });
 
-export const deleteAutomation = Effect.fn("automations.delete")(function* (
+export const updateReminder = Effect.fn("automations.updateReminder")(function* (
+  threadId: number,
+  id: number,
+  { message, ...given }: Changes & { readonly message?: string },
+) {
+  yield* onlyOwner(threadId);
+  const before = yield* oneIn(threadId, id);
+
+  if (before.message === null) {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} isn't a reminder, so use update_automation.`,
+    });
+  }
+
+  return yield* update(
+    threadId,
+    before,
+    { name: null, instructions: null, message: message ?? before.message },
+    given,
+  );
+});
+
+export const updateAutomation = Effect.fn("automations.update")(function* (
+  threadId: number,
+  id: number,
+  {
+    name,
+    instructions,
+    ...given
+  }: Changes & { readonly name?: string; readonly instructions?: string },
+) {
+  yield* onlyOwner(threadId);
+  const before = yield* oneIn(threadId, id);
+
+  if (before.message !== null) {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} is a reminder, so use update_reminder.`,
+    });
+  }
+
+  return yield* update(
+    threadId,
+    before,
+    {
+      name: name ?? before.name,
+      instructions: instructions ?? before.instructions,
+      message: null,
+    },
+    given,
+  );
+});
+
+export const deleteScheduled = Effect.fn("automations.delete")(function* (
   threadId: number,
   id: number,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* onlyOwner(threadId);
-  const { name } = yield* oneIn(threadId, id);
+  const found = yield* oneIn(threadId, id);
   const now = yield* Clock.currentTimeMillis;
 
   yield* sql`update automations set deleted_at = ${now}, changed_at = ${now} where id = ${id}`;
   yield* changed;
 
-  return name;
+  return calledBy(found);
 });

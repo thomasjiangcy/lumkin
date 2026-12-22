@@ -2,14 +2,14 @@ import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { changeSetting } from "#settings.ts";
+import { updateSetting } from "#settings.ts";
 import { switchModel } from "#thread/answers.ts";
 import { threadNumber } from "#thread/threads.ts";
 
 export const ModelHandlers = HttpApiBuilder.group(LumkinApi, "model", (handlers) =>
   handlers
     .handle("use", ({ payload }) =>
-      changeSetting("model.provider", payload.provider).pipe(
+      updateSetting("model.provider", payload.provider).pipe(
         Effect.asVoid,
         Effect.catchTag("CantChange", () => Effect.fail(new HttpApiError.UnprocessableEntity())),
         Effect.orDie,

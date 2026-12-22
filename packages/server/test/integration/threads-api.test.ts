@@ -15,7 +15,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
-import { changeSetting } from "#settings.ts";
+import { updateSetting } from "#settings.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
@@ -525,7 +525,7 @@ it.live("leaves finished turns' steps out unless they're shown, and keeps the ru
     ]);
     expect(yield* sent(`${thread}/earlier?before=6&showSteps=true`)).toEqual(all);
 
-    yield* changeSetting("ui.show_steps", true);
+    yield* updateSetting("ui.show_steps", true);
     expect(yield* sent(thread)).toEqual([...all, ...running]);
   }).pipe(Effect.provide(TestServer)),
 );

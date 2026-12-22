@@ -17,7 +17,7 @@ export const currentTime = makeTool({
       return Option.match(DateTime.setZoneNamed(now, zone), {
         onNone: () =>
           text(
-            `${DateTime.formatIso(now)}, in UTC. The owner's time zone isn't known, so ask them where they're based and save it with change_setting.`,
+            `${DateTime.formatIso(now)}, in UTC. The owner's time zone isn't known, so ask them where they're based and save it with update_setting.`,
           ),
         onSome: (local) => text(DateTime.formatIsoZoned(local)),
       });

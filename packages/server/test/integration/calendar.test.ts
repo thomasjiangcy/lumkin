@@ -24,7 +24,7 @@ const said = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
 const toolsOf = (where: "own" | "group") => {
-  const [createEvent, listEvents, changeEvent, deleteEvent] = calendarTools(where);
+  const [createEvent, listEvents, updateEvent, deleteEvent] = calendarTools(where);
 
   return (threadId: number) => {
     const context = { threadId, callId: "call" };
@@ -34,8 +34,8 @@ const toolsOf = (where: "own" | "group") => {
         Effect.map(createEvent.run(given, context), said),
       list: (given: Parameters<typeof listEvents.run>[0] = {}) =>
         Effect.map(listEvents.run(given, context), said),
-      change: (given: Parameters<typeof changeEvent.run>[0]) =>
-        Effect.map(changeEvent.run(given, context), said),
+      change: (given: Parameters<typeof updateEvent.run>[0]) =>
+        Effect.map(updateEvent.run(given, context), said),
       remove: (id: number, which: Omit<Parameters<typeof deleteEvent.run>[0], "id"> = {}) =>
         Effect.map(deleteEvent.run({ id, ...which }, context), said),
     };

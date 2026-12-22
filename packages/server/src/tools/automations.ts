@@ -2,13 +2,16 @@ import { Clock, DateTime, Effect, Option, Schema } from "effect";
 
 import {
   type Automation,
+  calledBy,
   CantAutomate,
-  changeAutomation as change,
   createAutomation as create,
-  deleteAutomation as remove,
-  listAutomations as listIn,
+  createReminder as remind,
+  deleteScheduled as remove,
   dueIn,
+  listScheduled as listIn,
   ownersZone,
+  updateAutomation as update,
+  updateReminder as updateRemind,
 } from "#automations/automations.ts";
 import { timesOf } from "#repeats.ts";
 import { kindOf } from "#thread/kind.ts";
@@ -23,16 +26,26 @@ const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:
     "What to do when the time comes, as instructions to yourself. You won't see this thread then, so include everything you'll need.",
 });
+const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000)).annotate({
+  description:
+    "The words to send, just as the people in this thread should read them, like Bins go out today.",
+});
 const at = Schema.String.annotate({
   description:
     "When, in the owner's time zone, like 2026-12-25T09:00. Check current_time first if they said something like tomorrow.",
 });
 const repeats =
   "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month. It counts from at.";
-const id = Schema.Int.annotate({ description: "Its id, from list_automations." });
+const id = Schema.Int.annotate({ description: "Its id, from list_scheduled." });
 
 const wording =
   "Tell the owner what you'll do and when, in plain words. Never call it an automation to them.";
+const repeating = Schema.optionalKey(
+  Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
+);
+const newRepeats = Schema.optionalKey(
+  Schema.String.annotate({ description: `${repeats} Empty to stop it repeating.` }),
+);
 
 const shownTime = Effect.fnUntraced(function* (time: number) {
   const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
@@ -78,16 +91,30 @@ const placeOf = ({ main, audience, provider, chat }: Automation) =>
         ? `in the owner's own ${provider} chat`
         : `in the group ${chat ?? "on " + provider}`;
 
+export const createReminder = makeTool({
+  name: "create_reminder",
+  description:
+    "Sends a message in this thread later, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use create_automation. Tell the owner when it'll come.",
+  parameters: Schema.Struct({ message, at, repeats: repeating }),
+  replay: "unsafe",
+  run: (given, { threadId }) =>
+    told(
+      Effect.gen(function* () {
+        const made = yield* remind(threadId, given);
+
+        return text(`The reminder is set for ${yield* when(made)}. Its id is ${made.id}.`);
+      }),
+    ),
+});
+
 export const createAutomation = makeTool({
   name: "create_automation",
-  description: `Sets something up to happen later, once or again and again: a reminder, or work you do then. What it has to say is sent in this thread, and nowhere else. ${wording}`,
+  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say is sent in this thread, and nowhere else. For words you can write now, use create_reminder. ${wording}`,
   parameters: Schema.Struct({
     name,
     instructions,
     at,
-    repeats: Schema.optionalKey(
-      Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
-    ),
+    repeats: repeating,
   }),
   replay: "unsafe",
   run: (given, { threadId }) =>
@@ -100,10 +127,10 @@ export const createAutomation = makeTool({
     ),
 });
 
-export const listAutomations = makeTool({
-  name: "list_automations",
+export const listScheduled = makeTool({
+  name: "list_scheduled",
   description:
-    "Lists what's set up to happen later, with each one's id, name, time and instructions. In main it lists all of them, and elsewhere only this thread's. Leaves out what's already happened.",
+    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Leaves out what's already happened.",
   parameters: noArguments,
   replay: "safe",
   execution: "parallel",
@@ -121,7 +148,7 @@ export const listAutomations = makeTool({
               return [];
             }
             const about = [
-              `${automation.id}: ${automation.name}`,
+              `${automation.id}: ${automation.name ?? "reminder"}`,
               paused ? "paused" : `for ${time}`,
               ...(trigger.kind === "repeat"
                 ? [`repeats ${trigger.rule} from ${trigger.start}`]
@@ -131,7 +158,11 @@ export const listAutomations = makeTool({
               ...(inMain ? [placeOf(automation)] : []),
             ];
 
-            return [`${about.join(", ")}. Instructions: ${automation.instructions}`];
+            return [
+              automation.message === null
+                ? `${about.join(", ")}. Instructions: ${automation.instructions}`
+                : `${about.join(", ")}. Message: ${JSON.stringify(automation.message)}`,
+            ];
           }),
         );
 
@@ -140,38 +171,52 @@ export const listAutomations = makeTool({
     ),
 });
 
-export const changeAutomation = makeTool({
-  name: "change_automation",
-  description: `Changes something that's set up: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
+const updated = Effect.fnUntraced(function* (after: Automation) {
+  const called = calledBy(after);
+
+  return text(
+    after.enabledAt === null
+      ? `${called} is paused.`
+      : `${called} is set for ${yield* when(after)}.`,
+  );
+});
+
+export const updateReminder = makeTool({
+  name: "update_reminder",
+  description:
+    "Changes a reminder: its message, time or how it repeats, or whether it's paused. Give only what changes.",
+  parameters: Schema.Struct({
+    id,
+    message: Schema.optionalKey(message),
+    at: Schema.optionalKey(at),
+    repeats: newRepeats,
+    paused: Schema.optionalKey(Schema.Boolean),
+  }),
+  replay: "safe",
+  run: ({ id, ...given }, { threadId }) =>
+    told(Effect.flatMap(updateRemind(threadId, id, given), updated)),
+});
+
+export const updateAutomation = makeTool({
+  name: "update_automation",
+  description: `Changes work set up with create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
   parameters: Schema.Struct({
     id,
     name: Schema.optionalKey(name),
     instructions: Schema.optionalKey(instructions),
     at: Schema.optionalKey(at),
-    repeats: Schema.optionalKey(
-      Schema.String.annotate({ description: `${repeats} Empty to stop it repeating.` }),
-    ),
+    repeats: newRepeats,
     paused: Schema.optionalKey(Schema.Boolean),
   }),
   replay: "safe",
   run: ({ id, ...given }, { threadId }) =>
-    told(
-      Effect.gen(function* () {
-        const after = yield* change(threadId, id, given);
-
-        return text(
-          after.enabledAt === null
-            ? `${after.name} is paused.`
-            : `${after.name} is set for ${yield* when(after)}.`,
-        );
-      }),
-    ),
+    told(Effect.flatMap(update(threadId, id, given), updated)),
 });
 
-export const deleteAutomation = makeTool({
-  name: "delete_automation",
+export const deleteScheduled = makeTool({
+  name: "delete_scheduled",
   description:
-    "Deletes something that's set up, when the owner asks. It can't be brought back, only set up again.",
+    "Deletes a reminder or anything else that's set up, when the owner asks. It can't be brought back, only set up again.",
   parameters: Schema.Struct({ id }),
   replay: "unsafe",
   run: ({ id }, { threadId }) =>

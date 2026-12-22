@@ -248,13 +248,16 @@ CREATE TRIGGER machines_are_kept before delete on machines begin
 CREATE TABLE "automations" (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
-      name text not null,
-      instructions text not null,
+      name text,
+      instructions text,
+      message text,
       trigger text not null,
       enabled_at integer,
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null
+      changed_at integer not null,
+      check ((instructions is null) <> (message is null)),
+      check ((name is null) = (instructions is null))
     ) strict;
 
 CREATE INDEX automations_by_thread on automations (thread_id);
@@ -275,7 +278,7 @@ CREATE TRIGGER automations_are_kept before delete on automations begin
 CREATE TABLE "automation_runs" (
       id integer primary key autoincrement,
       automation_id integer not null references automations (id),
-      thread_id integer not null unique references threads (id),
+      thread_id integer unique references threads (id),
       due_at integer not null,
       cause text not null default '',
       created_at integer not null,

@@ -120,6 +120,20 @@ it("tells the model what its automations sent here", () => {
   );
 });
 
+it("tells the model what a reminder said here", () => {
+  const events = log([
+    { type: "sent", data: { automationId: 5, content: [text("Bins.")] } },
+    { type: "turn-finished", data: { reason: "done" } },
+  ]);
+
+  expect(buildPrompt(events, "Be brief.")).toEqual(
+    Prompt.make([
+      { role: "system", content: "Be brief." },
+      { role: "user", content: [text('<sent reminder="5">\nBins.\n</sent>')] },
+    ]),
+  );
+});
+
 it("tells the model a run didn't finish, but not why", () => {
   const events = log([
     {

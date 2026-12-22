@@ -18,13 +18,15 @@ import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
 import {
-  changeAutomation,
+  updateAutomation,
+  updateReminder,
   createAutomation,
-  deleteAutomation,
-  listAutomations,
+  createReminder,
+  deleteScheduled,
+  listScheduled,
 } from "./automations.ts";
 import { calendarTools, listCalendars, shareCalendar } from "./calendar.ts";
-import { changeSetting } from "./change-setting.ts";
+import { updateSetting } from "./update-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
@@ -101,19 +103,21 @@ export const toolsFor = (
     kind === "automation" || kind === "shared-automation"
       ? [withContext(sendMessage, services)]
       : [
+          withContext(createReminder, services),
           withContext(createAutomation, services),
-          withContext(listAutomations, services),
-          withContext(changeAutomation, services),
-          withContext(deleteAutomation, services),
+          withContext(listScheduled, services),
+          withContext(updateReminder, services),
+          withContext(updateAutomation, services),
+          withContext(deleteScheduled, services),
         ];
 
-  const [createEvent, listEvents, changeEvent, deleteEvent] = calendarTools(
+  const [createEvent, listEvents, updateEvent, deleteEvent] = calendarTools(
     inGroup(kind) ? "group" : "own",
   );
   const calendar = [
     withContext(createEvent, services),
     withContext(listEvents, services),
-    withContext(changeEvent, services),
+    withContext(updateEvent, services),
     withContext(deleteEvent, services),
   ];
 
@@ -132,7 +136,7 @@ export const toolsFor = (
     withContext(removeMachine, services),
     withContext(disconnect, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
-    withContext(changeSetting, services),
+    withContext(updateSetting, services),
     withContext(query, services),
     ...calendar,
     ...(kind === "automation"

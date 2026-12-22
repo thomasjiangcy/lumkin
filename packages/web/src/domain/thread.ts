@@ -41,7 +41,7 @@ export type Item =
   | {
       readonly kind: "sent";
       readonly key: string;
-      readonly name: string;
+      readonly name: string | null;
       readonly text: string;
     }
   | {
@@ -214,6 +214,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "change_setting":
+    case "update_setting":
       return {
         doing: "Changing a setting",
         did: "Changed a setting",
@@ -225,17 +226,25 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Answered in a thread",
         tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
       };
+    case "create_reminder":
+      return {
+        doing: "Setting a reminder",
+        did: "Set a reminder",
+        tally: counted("set a reminder", (n) => `set ${n} reminders`),
+      };
+    case "update_reminder":
+      return { doing: "Changing a reminder", did: "Changed a reminder" };
     case "create_automation":
       return { doing: `Setting up ${arg("name")}`, did: `Set up ${arg("name")}` };
-    case "list_automations":
+    case "list_scheduled":
       return {
         doing: "Checking what's set up",
         did: "Checked what's set up",
         tally: counted("checked what's set up", () => "checked what's set up"),
       };
-    case "change_automation":
+    case "update_automation":
       return { doing: "Changing what's set up", did: "Changed what's set up" };
-    case "delete_automation":
+    case "delete_scheduled":
       return { doing: "Deleting what was set up", did: "Deleted what was set up" };
     case "create_event":
       return {
@@ -249,7 +258,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Checked your calendar",
         tally: counted("checked your calendar", () => "checked your calendar"),
       };
-    case "change_event":
+    case "update_event":
       return {
         doing: "Changing an event",
         did: "Changed an event",
@@ -443,7 +452,7 @@ export const project = (
         items.push({
           kind: "sent",
           key: sentKey(event),
-          name: event.data.name,
+          name: event.data.name ?? null,
           text: textOf(event.data.content),
         });
         break;

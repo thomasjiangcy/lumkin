@@ -740,6 +740,11 @@ const refusedBot = {
   refused: true,
 };
 
+const fromReminder = (said: string, at: number): Array<Unnumbered> => [
+  { type: "sent", data: { automationId: 3, content: text(said) }, createdAt: at },
+  finished("done", at),
+];
+
 const fromAutomation = (name: string, said: string, at: number): Array<Unnumbered> => [
   {
     type: "sent",
@@ -874,6 +879,10 @@ export const ThreadViewCases = Case.make(ThreadView, {
     ),
   },
   "run-failed-unknown": { props, layer: showing(runFailed("Morning summary")) },
+  reminder: {
+    props,
+    layer: showing([...history, ...fromReminder("Bins go out today.", today + 8 * 60 * minute)]),
+  },
   "from-automation-long-name": {
     props,
     layer: showing([
