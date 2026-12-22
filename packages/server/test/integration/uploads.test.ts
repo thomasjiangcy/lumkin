@@ -154,6 +154,43 @@ it.live("gives a file back, showing only pictures in place and sandboxed", () =>
   }).pipe(Effect.provide(TestServer)),
 );
 
+const part = (hash: string, range: string) =>
+  HttpClientRequest.get(`/files/${hash}`).pipe(
+    HttpClientRequest.setHeader("range", range),
+    HttpClient.execute,
+    Effect.flatMap((response) =>
+      Effect.map(response.text, (body) => ({
+        status: response.status,
+        body,
+        range: response.headers["content-range"],
+        length: response.headers["content-length"],
+      })),
+    ),
+  );
+
+it.live("gives back the part of a file that's asked for", () =>
+  Effect.gen(function* () {
+    yield* upload("0123456789", "audio/ogg");
+    const hash = sha256("0123456789");
+    const partly = (body: string, range: string) => ({
+      status: 206,
+      body,
+      range: `bytes ${range}/10`,
+      length: String(body.length),
+    });
+    const whole = { status: 200, body: "0123456789", range: undefined, length: "10" };
+
+    expect(yield* part(hash, "bytes=0-1")).toEqual(partly("01", "0-1"));
+    expect(yield* part(hash, "bytes=4-")).toEqual(partly("456789", "4-9"));
+    expect(yield* part(hash, "bytes=8-50")).toEqual(partly("89", "8-9"));
+    expect(yield* part(hash, "bytes=-3")).toEqual(partly("789", "7-9"));
+
+    for (const range of ["bytes=10-", "bytes=5-2", "bytes=-", "bytes=-0", "bytes=0-1,4-5"]) {
+      expect(yield* part(hash, range)).toEqual(whole);
+    }
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("refuses a message with more than ten files", () =>
   Effect.gen(function* () {
     yield* upload("a picture", "image/png");

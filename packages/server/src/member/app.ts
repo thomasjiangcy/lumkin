@@ -159,6 +159,14 @@ const UpdateHandlers = HttpApiBuilder.group(MemberApi, "updates", (handlers) =>
 
 const shownInPlace = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
+const partOf = (range: string | undefined, size: number) => {
+  const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/.exec(range ?? "") ?? [];
+  const start = from === "" ? Math.max(0, size - Number(to)) : Number(from);
+  const end = from === "" || to === "" ? size - 1 : Math.min(Number(to), size - 1);
+
+  return (from === "" && to === "") || start > end ? undefined : { start, end };
+};
+
 const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
   handlers
     .handleRaw("upload", ({ request, headers }) =>
@@ -170,7 +178,7 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
         ),
       ),
     )
-    .handleRaw("download", ({ params, query }) =>
+    .handleRaw("download", ({ params, query, request }) =>
       Effect.gen(function* () {
         const found = yield* Effect.orDie(findFile(params.hash));
 
@@ -178,13 +186,23 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
           return yield* new HttpApiError.NotFound();
         }
 
-        const { mediaType } = found.value;
+        const { mediaType, size } = found.value;
+        const part = partOf(request.headers.range, size);
         const store = yield* FileStore;
         const disposition = shownInPlace.has(mediaType) ? "inline" : "attachment";
 
-        return HttpServerResponse.stream(Stream.orDie(store.get(params.hash)), {
+        const contents = store.get(
+          params.hash,
+          part && { offset: part.start, bytesToRead: part.end - part.start + 1 },
+        );
+
+        return HttpServerResponse.stream(Stream.orDie(contents), {
+          status: part === undefined ? 200 : 206,
           contentType: mediaType,
+          contentLength: part === undefined ? size : part.end - part.start + 1,
           headers: {
+            "accept-ranges": "bytes",
+            ...(part && { "content-range": `bytes ${part.start}-${part.end}/${size}` }),
             "content-disposition":
               query.name === undefined
                 ? disposition

@@ -5,7 +5,7 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Path, type PlatformError, Random, Sink, Stream } from "effect";
 
 import { Member } from "#member/member.ts";
-import { FileError, FileStore } from "./store.ts";
+import { FileError, FileStore, type Part } from "./store.ts";
 
 const toFileError = (error: PlatformError.PlatformError) =>
   new FileError({
@@ -50,9 +50,9 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
       }).pipe(Effect.onError(() => Effect.ignore(fs.remove(partial, { force: true }))));
     });
 
-  const get = (hash: string) =>
+  const get = (hash: string, part?: Part) =>
     isHash(hash)
-      ? fs.stream(resolve(hash)).pipe(Stream.mapError(toFileError))
+      ? fs.stream(resolve(hash), part).pipe(Stream.mapError(toFileError))
       : Stream.fail(new FileError({ reason: "NotFound", message: `No file ${hash}` }));
 
   return FileStore.of({ put, get });

@@ -717,6 +717,43 @@ const notDownloaded = [
   finished("done", today + (8 * 60 + 9) * minute + 5100),
 ];
 
+const recording = { type: "file" as const, mediaType: "audio/ogg" };
+const voiceNotes = [
+  ...history,
+  {
+    type: "input",
+    data: {
+      queueId: uuid(20),
+      authorId: uuid(1),
+      receivedAt: today + (8 * 60 + 9) * minute,
+      content: [{ ...recording, hash: "voice", size: 28_455, voiceNote: { seconds: 72 } }],
+    },
+    createdAt: today + (8 * 60 + 9) * minute,
+  } satisfies Unnumbered,
+  responded(
+    text("I can't listen to voice notes yet. Could you type it for me?"),
+    today + (8 * 60 + 9) * minute + 5000,
+  ),
+  finished("done", today + (8 * 60 + 9) * minute + 5100),
+  {
+    type: "input",
+    data: {
+      queueId: uuid(21),
+      authorId: uuid(1),
+      receivedAt: today + (8 * 60 + 12) * minute,
+      content: [
+        {
+          ...recording,
+          size: 11_000,
+          voiceNote: { seconds: 6 },
+          origin: { source: "telegram", ref: { chat: 42, message: 15, file: "voice" } },
+        },
+      ],
+    },
+    createdAt: today + (8 * 60 + 12) * minute,
+  } satisfies Unnumbered,
+];
+
 type Attached = Model["attached"][number];
 const attaching = (
   key: string,
@@ -1230,6 +1267,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
   "sent-files": { props, layer: showing(sentFiles) },
+  "voice-notes": { props, layer: showing(voiceNotes) },
   "sent-file-not-downloaded": { props, layer: showing(notDownloaded) },
   attaching: {
     props,

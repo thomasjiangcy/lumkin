@@ -399,7 +399,7 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A voice message",
         code: ["voice"],
-        s: "proposed",
+        s: "built",
         tg: [
           {
             m: {
@@ -419,9 +419,8 @@ export const groups: ReadonlyArray<Group> = [
             c: [F("voice.ogg", "audio/ogg", 28455, { hash: "91be04f3aa", id: "AwACAgUAAxkB…o" })],
           },
         ],
-        today: "[sent a voice message]",
         n: [
-          "No caption and no file name. Until transcription exists, the model only knows a voice message arrived.",
+          "No file name. Until transcription exists, the model only knows a voice note arrived, and how long it is.",
           "Transcription would later read this stored file and add the text.",
         ],
       },

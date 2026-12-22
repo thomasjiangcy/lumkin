@@ -1,10 +1,12 @@
-import { File, X } from "lucide";
+import { File, Mic, X } from "lucide";
 import { Icon } from "#components/icons.ts";
 import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { maxUploadBytes } from "@lumkin/api";
+import { lengthOf } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
+import { VoiceNote } from "./voice-note.ts";
 
 export const Attached = Schema.Struct({
   key: Schema.String,
@@ -46,17 +48,24 @@ const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false)
     );
 
 export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
-  const name = file.name ?? "Untitled";
-  const kind = kindOf(file.mediaType, file.name);
+  const { voiceNote } = file;
+  const name = voiceNote === undefined ? (file.name ?? "Untitled") : "Voice note";
+  const kind = voiceNote === undefined ? kindOf(file.mediaType, file.name) : lengthOf(voiceNote);
 
   if (!("hash" in file)) {
     return h.span
       .class("file", "paper")
       .attr("title", name)
       .children(
-        h.span.class("file-mark").children(Icon(h, File)),
+        h.span.class("file-mark").children(Icon(h, voiceNote === undefined ? File : Mic)),
         FileWords(h, name, `${kind} · not downloaded`),
       );
+  }
+  if (voiceNote !== undefined) {
+    return VoiceNote(h, {
+      key: file.hash,
+      props: { hash: file.hash, seconds: voiceNote.seconds },
+    });
   }
   const href = `/files/${file.hash}`;
 

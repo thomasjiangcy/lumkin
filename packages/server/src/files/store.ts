@@ -10,12 +10,17 @@ export type Stored = {
   readonly size: number;
 };
 
+export type Part = {
+  readonly offset: number;
+  readonly bytesToRead: number;
+};
+
 export class FileStore extends Context.Service<
   FileStore,
   {
     readonly put: <E>(
       contents: Stream.Stream<Uint8Array, E>,
     ) => Effect.Effect<Stored, FileError | E>;
-    readonly get: (hash: string) => Stream.Stream<Uint8Array, FileError>;
+    readonly get: (hash: string, part?: Part) => Stream.Stream<Uint8Array, FileError>;
   }
 >()("lumkin/FileStore") {}

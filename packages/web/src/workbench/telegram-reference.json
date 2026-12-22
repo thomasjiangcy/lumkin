@@ -786,8 +786,20 @@
         "event": 411,
         "content": [
           {
-            "type": "text",
-            "text": "[sent a voice message]"
+            "type": "file",
+            "mediaType": "audio/ogg",
+            "size": 28455,
+            "voiceNote": {
+              "seconds": 7
+            },
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 11,
+                "file": "voice"
+              }
+            }
           }
         ]
       }
@@ -796,13 +808,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+          "text": "<message id=\"411\">\nA voice note (0:07) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+          "text": "<message id=\"411\">\nA voice note (0:07) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ]
     }

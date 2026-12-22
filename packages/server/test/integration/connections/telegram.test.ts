@@ -387,7 +387,7 @@ it.live(
         for (const update of [
           thursday,
           thursday,
-          message(11, { voice: { file_id: "v1" }, caption: "Listen to this" }),
+          message(11, { video: { file_id: "v1" }, caption: "Watch this" }),
           message(12, { sticker: { file_id: "s1" } }),
           message(13, { text: "/start" }),
           message(14, { text: "hi" }, { from: 8, chat: 8 }),
@@ -421,7 +421,7 @@ it.live(
       `;
         expect(said).toEqual([
           { author: owner, text: "Can you check Thursday?" },
-          { author: owner, text: "[sent a voice message] Listen to this" },
+          { author: owner, text: "[sent a video] Watch this" },
           { author: owner, text: "[sent a sticker]" },
         ]);
 
@@ -649,6 +649,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 const hosted = {
   "photo-small": { path: "photos/file_1.jpg", bytes: bytes("small picture") },
   "photo-large": { path: "photos/file_2.jpg", bytes: bytes("large picture") },
+  voice: { path: "voice/file_9.oga", bytes: bytes("a recording") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -722,6 +723,10 @@ it.live(
                 caption: "Our trip",
               }),
               message(15, { document: { file_id: "gone", file_name: "old.zip" } }),
+              message(17, {
+                voice: { file_id: "voice", duration: 72, mime_type: "audio/ogg", file_size: 10 },
+                caption: "Listen to this",
+              }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
@@ -781,6 +786,17 @@ it.live(
                 },
               ],
               [
+                { type: "text", text: "Listen to this" },
+                {
+                  type: "file",
+                  hash: sha256("a recording"),
+                  mediaType: "audio/ogg",
+                  size: 11,
+                  voiceNote: { seconds: 72 },
+                  origin: origin(17, "voice"),
+                },
+              ],
+              [
                 {
                   type: "file",
                   mediaType: "application/octet-stream",
@@ -790,7 +806,7 @@ it.live(
                 },
               ],
             ]);
-            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "slow"]);
+            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "voice", "slow"]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
 
             const parts = yield* soon(
@@ -828,6 +844,12 @@ it.live(
               type: "text",
               text: expect.stringMatching(
                 /^<message id="(\d+)">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
+              ),
+            });
+            expect(parts).toContainEqual({
+              type: "text",
+              text: expect.stringMatching(
+                /^A voice note \(1:12\) is at attachments\/[0-9a-f]{8}\/file\. You can't listen to voice notes yet\.\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({
@@ -1238,6 +1260,7 @@ it.live(
       const files: Record<string, Hosted> = {
         ...hosted,
         late: { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late"), stalls: true },
+        said: { path: "voice/file_7.oga", bytes: bytes("said"), stalls: true },
       };
       const api = yield* startTelegramApi(Redacted.value(bot.token), files);
 
@@ -1254,6 +1277,7 @@ it.live(
               }),
               message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
+              message(25, { voice: { file_id: "said", duration: 6 } }),
               message(24, { text: "Did those come through?" }),
             ]) {
               yield* givingUpOnStalls(api, answer(bot.username, update));
@@ -1265,10 +1289,11 @@ it.live(
             ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
+            files.said = { path: "voice/file_7.oga", bytes: bytes("said") };
             const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
             select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
-            const [late, gone, slow, text] = inputs;
+            const [late, gone, slow, said, text] = inputs;
             const threadId = late?.threadId ?? "";
             const fetch = (ids: ReadonlyArray<number>, at = threadId) =>
               fetchFiles.run(
@@ -1296,6 +1321,17 @@ it.live(
                 text: `Message ${text?.seq}: nothing to fetch. Its files are already here.`,
               },
               { type: "text", text: "Message 999: there's no such message in this thread." },
+            ]);
+            expect(yield* fetch([said?.seq ?? 0])).toEqual([
+              { type: "text", text: `Message ${said?.seq}:` },
+              {
+                type: "file",
+                hash: sha256("said"),
+                mediaType: "audio/ogg",
+                size: 4,
+                voiceNote: { seconds: 6 },
+                origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
+              },
             ]);
             expect(yield* Effect.flip(fetch([late?.seq ?? 0], nothing))).toMatchObject({
               _tag: "ToolFailed",

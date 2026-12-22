@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content, Origin } from "@lumkin/api/content.ts";
+import type { Content, Origin, VoiceNote } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
@@ -79,11 +79,19 @@ const Document = Schema.Struct({
   }),
 });
 
+const Voice = Schema.Struct({
+  voice: Schema.Struct({
+    ...Sized,
+    duration: Schema.Int,
+    mime_type: Schema.optionalKey(Schema.String),
+  }),
+});
+
 type Attachment = {
   readonly fileId: string;
   readonly size: number | undefined;
   readonly mediaType: string;
-  readonly name: string;
+  readonly about: { readonly name: string } | { readonly voiceNote: typeof VoiceNote.Type };
 };
 
 const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option<Attachment> =>
@@ -95,7 +103,7 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         fileId: largest.file_id,
         size: largest.file_size,
         mediaType: "image/jpeg",
-        name: "photo.jpg",
+        about: { name: "photo.jpg" },
       };
     }),
     () =>
@@ -103,8 +111,17 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         fileId: document.file_id,
         size: document.file_size,
         mediaType: document.mime_type ?? "application/octet-stream",
-        name: document.file_name ?? "file",
+        about: { name: document.file_name ?? "file" },
       })),
+  ).pipe(
+    Option.orElse(() =>
+      Option.map(Schema.decodeUnknownOption(Voice)(message), ({ voice }) => ({
+        fileId: voice.file_id,
+        size: voice.file_size,
+        mediaType: voice.mime_type ?? "audio/ogg",
+        about: { voiceNote: { seconds: voice.duration } },
+      })),
+    ),
   );
 
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
@@ -132,14 +149,14 @@ const contentOf = Effect.fn("telegram.content")(function* (
   if (Option.isNone(attachment)) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { fileId, size, mediaType, name } = attachment.value;
+  const { fileId, size, mediaType, about } = attachment.value;
   const origin: Origin = { source, ref: { ...at, file: fileId } };
   const tooLarge = size !== undefined && size > largestDownload;
   const missing = {
     type: "file" as const,
     mediaType,
     ...(size === undefined ? {} : { size }),
-    name,
+    ...about,
     ...(tooLarge ? { overLimit: largestDownload } : {}),
     origin,
   };
@@ -152,7 +169,7 @@ const contentOf = Effect.fn("telegram.content")(function* (
           const contents = yield* telegram.fetch(origin.ref);
           const stored = yield* upload(contents, mediaType);
 
-          return { type: "file" as const, ...stored, name, origin };
+          return { type: "file" as const, ...stored, ...about, origin };
         }).pipe(
           Effect.timeoutOrElse({
             duration: downloadTime,
