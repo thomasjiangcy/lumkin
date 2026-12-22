@@ -10,7 +10,7 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
-import { calendarTools } from "#tools/calendar.ts";
+import { calendarTools, listCalendars, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
@@ -70,6 +70,7 @@ const titles = (listed: string) =>
   listed
     .split("\n")
     .slice(1)
+    .filter((line) => !line.startsWith("The owner has"))
     .map((line) => line.replace(/^\d+: /, "").split(",")[0]);
 
 const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
@@ -106,8 +107,10 @@ it.live("adds an event, then lists, changes and deletes it", () =>
 
     expect(yield* remove(1)).toBe("Deleted Dentist.");
     expect(yield* list()).toBe("Nothing found.");
-    expect(yield* why(remove(1))).toBe("There's no event 1 here. Check with list_events.");
-    expect(yield* why(change({ id: 1, title: "Back" }))).toContain("There's no event 1 here.");
+    expect(yield* why(remove(1))).toBe(
+      "There's no event 1 here that you can change. Check with list_events.",
+    );
+    expect(yield* why(change({ id: 1, title: "Back" }))).toContain("There's no event 1 here");
   }).pipe(Effect.provide(Services)),
 );
 
@@ -217,7 +220,9 @@ it.live("keeps a group to its own calendar, and shows the owner every one", () =
 
     yield* speaks(main, yield* ownerId());
     yield* ownIn(main).add({ title: "Dentist", starts: "2026-12-24T09:00" });
-    expect(yield* groupIn(family).list()).toBe("Nothing found.");
+    expect(yield* groupIn(family).list()).toBe(
+      "Nothing found.\nThe owner hasn't shared any other calendar here, so you can't tell whether they're free. Say so if you're asked.",
+    );
     expect(
       yield* why(groupIn(family).add({ title: "x", starts: "2026-12-25", calendar: "Personal" })),
     ).toBe("There's no calendar called Personal here. There's none yet.");
@@ -241,9 +246,9 @@ it.live("keeps a group to its own calendar, and shows the owner every one", () =
 
     for (const id of [1, 3]) {
       expect(yield* why(groupIn(family).change({ id, title: "Mine" }))).toContain(
-        `There's no event ${id} here.`,
+        `There's no event ${id} here`,
       );
-      expect(yield* why(groupIn(family).remove(id))).toContain(`There's no event ${id} here.`);
+      expect(yield* why(groupIn(family).remove(id))).toContain(`There's no event ${id} here`);
     }
   }).pipe(Effect.provide(Services)),
 );
@@ -331,6 +336,7 @@ const dates = (listed: string) =>
   listed
     .split("\n")
     .slice(1)
+    .filter((line) => !line.startsWith("The owner has"))
     .map((line) => /(?:all day )?\w{3} (\d{4}-\d\d-\d\d(?:T\d\d:\d\d)?)/.exec(line)?.[1]?.slice(5));
 
 const piano = { title: "Piano", starts: "2026-12-22T17:00", repeats: "FREQ=WEEKLY;BYDAY=TU" };
@@ -600,5 +606,130 @@ it.live("sets an event by another place's clock, and keeps it there when clocks 
     expect(yield* why(add({ title: "x", starts: "2026-12-28T09:00", time_zone: "New York" }))).toBe(
       "There's no time zone called New York. Give one like America/New_York.",
     );
+  }).pipe(Effect.provide(Services)),
+);
+
+const share = (given: Parameters<typeof shareCalendar.run>[0]) =>
+  Effect.map(shareCalendar.run(given, { threadId: 1, callId: "call" }), said);
+const calendars = Effect.map(listCalendars.run({}, { threadId: 1, callId: "call" }), said);
+
+it.live("shows a group only as much of a calendar as the owner shares", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    const club = yield* group("-200", "Book club");
+    yield* add({
+      title: "Therapy",
+      starts: "2026-12-23T10:00",
+      place: "Ebisu",
+      notes: "Room 4",
+      repeats: "FREQ=WEEKLY;COUNT=2",
+    });
+    yield* add({ title: "Ana's birthday", starts: "2026-12-24", busy: false });
+    yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-23T19:00" });
+    const secret = /Therapy|Ebisu|Room|birthday|Personal|WEEKLY/;
+
+    expect(yield* share({ calendar: "Personal", group: "family", level: "busy" })).toBe(
+      "For Personal, Family now sees only when the owner is busy.",
+    );
+    const busy = yield* groupIn(family).list();
+    expect(busy).not.toMatch(secret);
+    expect(busy.split("\n")).toEqual([
+      "Times are in Asia/Tokyo.",
+      "The owner is busy, Wed 2026-12-23T10:00 to 11:00",
+      expect.stringContaining("Dinner, Wed 2026-12-23T19:00 to 20:00"),
+      "The owner is busy, Wed 2026-12-30T10:00 to 11:00",
+      "The owner has also shared when they're busy. They may have plans that aren't on it, so never promise they're free.",
+    ]);
+    expect(yield* groupIn(family).list({ search: "therapy" })).toContain("Nothing found.");
+    expect(yield* groupIn(club).list()).toContain("hasn't shared any other calendar");
+    for (const attempt of [
+      groupIn(family).change({ id: 1, on: "2026-12-23", which: "this", title: "x" }),
+      groupIn(family).remove(1, { which: "all" }),
+      groupIn(family).change({ id: 3, calendar: "Personal" }),
+      groupIn(family).add({ title: "x", starts: "2026-12-25", calendar: "Personal" }),
+    ]) {
+      expect(yield* why(attempt)).toMatch(/There's no (event 1|calendar called Personal) here/);
+    }
+
+    yield* share({ calendar: "Personal", group: "Family", level: "details" });
+    const details = yield* groupIn(family).list();
+    expect(titles(details)).toEqual(
+      [
+        "1 on 2026-12-23T10:00: Therapy",
+        "Dinner",
+        "Ana's birthday",
+        "1 on 2026-12-30T10:00: Therapy",
+      ].map((title) => title.replace(/^\d+: /, "")),
+    );
+    expect(yield* why(groupIn(family).remove(2))).toContain("There's no event 2 here");
+
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`update calendar_events set private = 1 where id = 1`;
+    expect(yield* groupIn(family).list()).not.toMatch(/Therapy|Ebisu|Room/);
+
+    yield* share({ calendar: "Personal", group: "Family", level: "edit" });
+    expect(yield* why(groupIn(family).remove(1, { which: "all" }))).toContain("There's no event 1");
+    expect(yield* groupIn(family).remove(2)).toBe("Deleted Ana's birthday.");
+    expect(yield* list()).toContain("Therapy");
+
+    yield* share({ calendar: "Personal", group: "Family", level: "none" });
+    expect(titles(yield* groupIn(family).list())).toEqual(["Dinner"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("lists who sees what, and starts a group's calendar when the owner names it", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    yield* group("-200", "Book club");
+
+    expect(yield* calendars).toBe(
+      [
+        "1: Personal, where the owner's new events go, no group sees it",
+        "The group Family has no calendar yet. Naming it starts one.",
+        "The group Book club has no calendar yet. Naming it starts one.",
+      ].join("\n"),
+    );
+    yield* add({ title: "Play", starts: "2026-12-27T14:00", calendar: "Family" });
+    expect(titles(yield* groupIn(family).list())).toEqual(["Play"]);
+    yield* share({ calendar: "Family", group: "Book club", level: "busy" });
+    expect(yield* calendars).toBe(
+      [
+        "1: Personal, where the owner's new events go, no group sees it",
+        "2: Family, the group Family can add and change events, and its new events go here, the group Book club sees only when the owner is busy",
+        "The group Book club has no calendar yet. Naming it starts one.",
+      ].join("\n"),
+    );
+    expect(yield* why(share({ calendar: "Personal", group: "Work", level: "busy" }))).toBe(
+      "There's no group called Work here. There's Family, Book club.",
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("puts a group's new events on the calendar the owner picks", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-23T19:00" });
+
+    expect(yield* why(share({ calendar: "Family", group: "Family", level: "busy" }))).toContain(
+      "is where Family's new events go",
+    );
+    expect(
+      yield* why(
+        share({ calendar: "Personal", group: "Family", level: "details", new_events_here: true }),
+      ),
+    ).toContain("a calendar it can edit");
+    yield* share({ calendar: "Personal", group: "Family", level: "edit", new_events_here: true });
+    expect(yield* groupIn(family).add({ title: "Lunch", starts: "2026-12-24T12:00" })).toContain(
+      "on the Personal calendar",
+    );
+    yield* share({ calendar: "Personal", group: "Family", level: "edit" });
+    expect(yield* groupIn(family).add({ title: "Tea", starts: "2026-12-24T15:00" })).toContain(
+      "on the Personal calendar",
+    );
+    yield* share({ calendar: "Family", group: "Family", level: "none" });
+    expect(titles(yield* groupIn(family).list())).toEqual(["Lunch", "Tea"]);
   }).pipe(Effect.provide(Services)),
 );

@@ -14,6 +14,7 @@ const CalendarRow = Schema.Struct({
   notes: Schema.String,
   repeats: Schema.NullOr(Schema.String),
   added_by: Schema.String,
+  busy: Schema.Int,
 });
 export type CalendarRow = typeof CalendarRow.Type;
 
