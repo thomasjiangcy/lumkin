@@ -3,12 +3,20 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { publicUrl } from "#login/public-url.ts";
 import { version } from "#version.ts";
+import { builds } from "./builds.ts";
 
 export const Releases = Context.Reference<string>("lumkin/Releases", {
   defaultValue: () => "https://github.com/thomasjiangcy/lumkin/releases",
 });
 
-const script = (release: string, address: string) => `#!/bin/sh
+const choices = builds
+  .map(
+    ({ file, runsOn }) =>
+      `    ${runsOn.map((name) => `"${name}"`).join(" | ")}) build="${file}" ;;`,
+  )
+  .join("\n");
+
+export const script = (release: string, address: string) => `#!/bin/sh
 set -eu
 
 fail() {
@@ -20,9 +28,7 @@ add() {
   [ -n "\${1:-}" ] || fail "Copy the whole command from Lumkin, with the code at the end."
 
   case "$(uname -s) $(uname -m)" in
-    "Darwin arm64") build=lumkin-macos-arm64 ;;
-    "Linux x86_64") build=lumkin-linux-x64 ;;
-    "Linux aarch64" | "Linux arm64") build=lumkin-linux-arm64 ;;
+${choices}
     *) fail "Lumkin has no build for $(uname -s) on $(uname -m) yet." ;;
   esac
 
@@ -32,9 +38,10 @@ add() {
     download=$(mktemp -d)
     trap 'rm -rf "$download"' EXIT
     echo "Downloading Lumkin ${version}…" >&2
-    curl -fL --progress-bar -o "$download/$build" "${release}/$build" &&
-      curl -fsSL -o "$download/SHA256SUMS" "${release}/SHA256SUMS" ||
+    if ! curl -fL --progress-bar -o "$download/$build" "${release}/$build" ||
+      ! curl -fsSL -o "$download/SHA256SUMS" "${release}/SHA256SUMS"; then
       fail "Couldn't download Lumkin ${version}."
+    fi
     grep " $build\\$" "$download/SHA256SUMS" > "$download/expected" ||
       fail "Lumkin ${version} doesn't list a checksum for $build."
     (
