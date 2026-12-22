@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 (2026-12-22)
+
+### Added
+
+- Join a machine to Lumkin and keep it connected ([#197](https://github.com/thomasjiangcy/lumkin/pull/197))
+- Add a machine from a card, with one command to run on it ([#199](https://github.com/thomasjiangcy/lumkin/pull/199))
+- Use Lucide's icons in place of hand-drawn ones ([#201](https://github.com/thomasjiangcy/lumkin/pull/201))
+- List, rename and remove machines by asking ([#202](https://github.com/thomasjiangcy/lumkin/pull/202))
+- Keep a machine connected in the background ([#203](https://github.com/thomasjiangcy/lumkin/pull/203))
+- Let machines update themselves to Lumkin's release ([#205](https://github.com/thomasjiangcy/lumkin/pull/205))
+
 ## 0.11.0 (2026-12-22)
 
 ### Added
