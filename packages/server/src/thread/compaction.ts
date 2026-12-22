@@ -22,11 +22,11 @@ const summaryLasts = Duration.minutes(10);
 
 const sections = `Use these sections, leaving out any that would be empty:
 
-## About the owner
-- Facts and preferences they've shared: people, places, routines, likes and dislikes.
+## About the people here
+- Facts and preferences the owner, and anyone else who writes here, has shared: people, places, routines, likes and dislikes.
 
 ## Open requests
-- What they asked for that isn't done or answered yet, and anything you said you'd do. Keep their exact words.
+- What was asked for that isn't done or answered yet, and anything you said you'd do. Keep the exact words.
 
 ## Decisions
 - What was decided, and why.
@@ -39,7 +39,7 @@ const sections = `Use these sections, leaving out any that would be empty:
 
 Rules:
 - Write short bullets, not paragraphs.
-- Keep only what the owner said and what was done. Leave out your instructions and tools, which you'll be given again.
+- Keep only what people said and what was done. When it wasn't the owner, say who it was. Leave out your instructions and tools, which you'll be given again.
 - Where two things disagree, keep the newer.
 - Don't mention this summary, or that the thread was shortened.
 - Don't call tools. Reply with the summary only.`;
