@@ -1,25 +1,27 @@
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Option, Redacted } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
 
 import { SignedIn } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
+import { Member } from "#member/member.ts";
 import { publicUrl } from "./public-url.ts";
-import { isSession } from "./sessions.ts";
+import { memberWith } from "./sessions.ts";
 
-export const SignedInWithSession = Layer.effect(
+export const SignedInAsMember = Layer.effect(
   SignedIn,
   Effect.gen(function* () {
     const control = yield* Control;
+    const { id } = yield* Member;
 
     return {
       session: Effect.fn(function* (httpEffect, { credential }) {
-        const signedIn = yield* isSession(Redacted.value(credential)).pipe(
+        const member = yield* memberWith(Redacted.value(credential)).pipe(
           Effect.provideService(Control, control),
           Effect.orDie,
         );
 
-        if (!signedIn) {
+        if (!Option.contains(member, id)) {
           return yield* new HttpApiError.Unauthorized();
         }
 

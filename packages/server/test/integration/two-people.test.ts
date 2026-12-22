@@ -5,7 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { Lumkin } from "#cli/serve.ts";
 import { Control } from "#control/control.ts";
 import { newSession } from "#login/sessions.ts";
@@ -13,17 +13,22 @@ import { freePort } from "../system/lumkin.ts";
 import { calls, startEmulator } from "./emulator.ts";
 
 interface Person {
+  readonly id: string;
   readonly word: string;
   readonly folder: string;
-  readonly port: number;
 }
 
-const configOf = ({ folder, port }: Person) =>
+interface Home {
+  readonly root: string;
+  readonly url: string;
+}
+
+const configOf = ({ root, url }: Home) =>
   ConfigProvider.layerAdd(
     ConfigProvider.fromUnknown({
-      LUMKIN_DATA_DIR: folder,
-      LUMKIN_PORT: String(port),
-      LUMKIN_URL: `http://localhost:${port}`,
+      LUMKIN_DATA_DIR: root,
+      LUMKIN_PORT: new URL(url).port,
+      LUMKIN_URL: url,
     }),
     { asPrimary: true },
   );
@@ -41,14 +46,21 @@ const savedBy = (folder: string): string =>
     .map((path) => readFileSync(path, "latin1"))
     .join("\n");
 
-const dataOf = ({ folder }: Person) =>
-  join(folder, "people", readdirSync(join(folder, "people"))[0] ?? "");
+const inControl = <A, E>(home: Home, effect: Effect.Effect<A, E, Control>) =>
+  effect.pipe(Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(home)))));
 
-const using = Effect.fnUntraced(function* (person: Person) {
-  const url = `http://localhost:${person.port}`;
-  const token = yield* Effect.flatMap(ownerMember, newSession).pipe(
-    Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(person)))),
+const addMember = (home: Home, id: string) =>
+  inControl(
+    home,
+    Effect.flatMap(
+      Control,
+      (control) => control`insert into members (id, created_at) values (${id}, 0)`,
+    ),
   );
+
+const using = Effect.fnUntraced(function* (home: Home, person: Person) {
+  const { url } = home;
+  const token = yield* inControl(home, newSession(person.id));
   const cookie = `__Host-lumkin_session=${token}`;
   const ask = (path: string, body?: unknown, as = cookie) =>
     Effect.promise(async () => {
@@ -92,39 +104,34 @@ const using = Effect.fnUntraced(function* (person: Person) {
   };
 });
 
+const second = "00000000-0000-4000-8000-000000000002";
+const third = "00000000-0000-4000-8000-000000000003";
+
 const twoPeople = <A, E>(
-  test: (
-    people: readonly [Person, Person],
-    open: (person: Person) => Effect.Effect<unknown, unknown, Scope.Scope>,
-  ) => Effect.Effect<A, E, Scope.Scope>,
+  test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const root = yield* fs.makeTempDirectoryScoped();
+    const home = { root, url: `http://localhost:${yield* freePort}` };
+    const operator = yield* inControl(home, operatorId);
     const people = [
-      { word: "apricot", folder: join(root, "1"), port: yield* freePort },
-      { word: "walnut", folder: join(root, "2"), port: yield* freePort },
+      { id: operator, word: "apricot", folder: join(root, "people", operator) },
+      { id: second, word: "walnut", folder: join(root, "people", second) },
     ] as const;
-    const alreadyBuilt = yield* Layer.makeMemoMap;
-    const open = (person: Person) =>
-      Effect.flatMap(Effect.scope, (scope) =>
-        Layer.buildWithMemoMap(
-          Layer.fresh(Lumkin).pipe(Layer.provide(configOf(person))),
-          alreadyBuilt,
-          scope,
-        ),
-      );
 
-    return yield* test(people, open);
+    yield* addMember(home, second);
+    yield* Layer.build(Layer.fresh(Lumkin).pipe(Layer.provide(configOf(home))));
+
+    return yield* test(people, home);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 it.live(
-  "keeps two people apart who use one program at once",
+  "keeps two people apart who use one Lumkin at once",
   () =>
-    twoPeople(([first, second], open) =>
+    twoPeople(([first, second], home) =>
       Effect.gen(function* () {
         const live = Effect.fnUntraced(function* (me: Person, them: Person) {
-          yield* open(me);
           const model = yield* startEmulator(
             [
               {
@@ -135,7 +142,7 @@ it.live(
                     type: "tool_call",
                     name: "shell",
                     arguments: {
-                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/people/*/workspace/mine.txt ${them.folder}/people/*/lumkin.db; ls`,
+                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/workspace/mine.txt ${them.folder}/lumkin.db; ls`,
                     },
                   },
                 ],
@@ -144,7 +151,7 @@ it.live(
             ],
             2,
           );
-          const page = yield* using(me);
+          const page = yield* using(home, me);
 
           yield* page.ask("/connections/openai", {
             url: `${model.url}/v1`,
@@ -156,20 +163,17 @@ it.live(
             yield* page.send(turn === 3 ? `Look around, ${me.word}.` : `Hi ${turn}, ${me.word}.`);
             yield* page.settled(turn);
           }
+          const asked = (yield* page.events).events[0].id;
+          const thread = JSON.parse((yield* page.ask("/threads", { parentEventId: asked })).text);
 
-          return { me, them, page, file, model };
+          return { me, page, file, model, asked, thread };
         });
         const both = yield* Effect.all([live(first, second), live(second, first)], {
           concurrency: "unbounded",
         });
-        const [mine, hers] = yield* Effect.all([both[0].page.events, both[1].page.events]);
 
-        const orderOf = ({ events }: typeof mine) => events.map(({ seq }: { seq: number }) => seq);
-
-        expect(orderOf(mine)).toEqual(orderOf(hers));
-
-        for (const [index, { me, them, page, file, model }] of both.entries()) {
-          const other = both[1 - index];
+        for (const [index, { me, page, file, model, asked, thread }] of both.entries()) {
+          const other = both[1 - index] ?? both[0];
           const shown = yield* Effect.forEach(
             ["/threads/main/events", "/connections", "/settings", "/files/" + file.hash],
             (path) => page.ask(path),
@@ -182,19 +186,27 @@ it.live(
 
           for (const text of Object.values(everything)) {
             expect(text).toContain(me.word);
-            expect(text.replaceAll(them.folder, "").includes(them.word)).toBe(false);
+            expect(text.replaceAll(other.me.folder, "").includes(other.me.word)).toBe(false);
           }
-          const kept = readdirSync(join(dataOf(me), "files"), {
+          const kept = readdirSync(join(me.folder, "files"), {
             recursive: true,
             encoding: "utf8",
           });
 
           expect(kept.some((name) => name.endsWith(file.hash))).toBe(true);
-          expect(kept.some((name) => name.endsWith(other?.file.hash))).toBe(false);
-          expect((yield* page.ask(`/files/${other?.file.hash}`)).status).toBe(404);
+          expect(kept.some((name) => name.endsWith(other.file.hash))).toBe(false);
+          expect((yield* page.ask(`/threads/${thread.id}/events`)).status).toBe(200);
+          expect((yield* page.ask(`/threads/main/messages/${asked}`)).status).toBe(200);
           expect(
-            (yield* page.ask("/threads/main/events", undefined, other?.page.cookie)).status,
-          ).toBe(401);
+            yield* Effect.forEach(
+              [
+                `/files/${other.file.hash}`,
+                `/threads/${other.thread.id}/events`,
+                `/threads/main/messages/${other.asked}`,
+              ],
+              (path) => Effect.map(page.ask(path), ({ status }) => status),
+            ),
+          ).toEqual([404, 404, 404]);
         }
       }),
     ),
@@ -202,9 +214,9 @@ it.live(
 );
 
 it.live(
-  "stops only the turn of the person who asked, and closes only their Lumkin",
+  "stops only the turn of the person who asked",
   () =>
-    twoPeople(([first, second], open) =>
+    twoPeople((people, home) =>
       Effect.gen(function* () {
         const model = yield* startEmulator([
           {
@@ -217,8 +229,7 @@ it.live(
           { id: "reply", reply: [{ type: "text", text: "Done." }] },
         ]);
         const connected = Effect.fnUntraced(function* (person: Person) {
-          yield* open(person);
-          const page = yield* using(person);
+          const page = yield* using(home, person);
 
           yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
 
@@ -226,27 +237,53 @@ it.live(
         });
         const how = (page: Effect.Success<ReturnType<typeof using>>) =>
           Effect.map(page.settled(1), ({ events }) => events.at(-1).data);
-        const hers = yield* connected(second);
+        const mine = yield* connected(people[0]);
+        const hers = yield* connected(people[1]);
 
-        yield* Effect.gen(function* () {
-          const mine = yield* connected(first);
-
-          yield* Effect.all([mine.send("Wait."), hers.send("Wait.")]);
-          yield* Effect.forEach([first, second], (person) =>
-            eventually(Effect.try(() => statSync(join(dataOf(person), "workspace/going")))),
-          );
-          expect((yield* mine.ask("/threads/main/stop", {})).status).toBe(204);
-          expect(yield* how(mine)).toEqual({ reason: "stopped" });
-          expect(yield* how(hers)).toEqual({ reason: "done" });
-        }).pipe(Effect.scoped);
-
-        yield* hers.send("Still there?");
-        expect((yield* hers.settled(2)).events.at(-1).data).toEqual({ reason: "done" });
-
-        yield* open(first);
-        const again = yield* using(first);
-        expect((yield* again.events).events.at(-1).data).toEqual({ reason: "stopped" });
+        yield* Effect.all([mine.send("Wait."), hers.send("Wait.")]);
+        yield* Effect.forEach(people, ({ folder }) =>
+          eventually(Effect.try(() => statSync(join(folder, "workspace/going")))),
+        );
+        expect((yield* mine.ask("/threads/main/stop", {})).status).toBe(204);
+        expect(yield* how(mine)).toEqual({ reason: "stopped" });
+        expect(yield* how(hers)).toEqual({ reason: "done" });
       }),
     ),
   40_000,
+);
+
+it.live("opens a person's Lumkin when they first come, and nobody's for a stranger", () =>
+  twoPeople((people, home) =>
+    Effect.gen(function* () {
+      const opened = () => readdirSync(join(home.root, "people")).toSorted();
+      const ids = people.map(({ id }) => id);
+      const late = { id: third, word: "quince", folder: join(home.root, "people", third) };
+
+      yield* addMember(home, late.id);
+      const page = yield* using(home, late);
+      const as = (cookie: string) =>
+        Effect.map(
+          Effect.all([
+            page.ask("/threads/main/events", undefined, cookie),
+            page.ask("/threads/main/messages", { content: [] }, cookie),
+            page.ask("/updates", undefined, cookie),
+            page.ask("/nowhere", undefined, cookie),
+          ]),
+          (answers) => answers.map(({ status }) => status),
+        );
+
+      expect(yield* as("")).toEqual([401, 401, 401, 401]);
+      expect(yield* as("__Host-lumkin_session=made-up")).toEqual([401, 401, 401, 401]);
+      expect(opened()).toEqual(ids.toSorted());
+
+      const first = yield* Effect.all([page.events, page.events, page.events], {
+        concurrency: "unbounded",
+      });
+      expect(first.map(({ events }) => events)).toEqual([[], [], []]);
+      expect(opened()).toEqual([...ids, third].toSorted());
+      expect((yield* page.send("Hi.")).status).toBe(202);
+      expect((yield* page.events).waiting).toHaveLength(1);
+      expect((yield* page.ask("/nowhere")).status).toBe(404);
+    }),
+  ),
 );

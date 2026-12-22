@@ -5,10 +5,10 @@ export const members: Migration = {
   statements: [
     `create table members (
       id text primary key,
-      owner integer check (owner = 1),
+      operator integer check (operator = 1),
       created_at integer not null
     ) strict`,
-    "create unique index one_owner on members (owner)",
+    "create unique index one_operator on members (operator)",
     `create table passkey_links (
       token_hash text primary key,
       member_id text not null references members (id),

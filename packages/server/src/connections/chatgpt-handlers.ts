@@ -1,12 +1,12 @@
 import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { modelConnected } from "#thread/answers.ts";
 import { ChatGpt } from "./chatgpt.ts";
 
 export const ChatGptHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "chatGpt",
   Effect.fn(function* (handlers) {
     const chatGpt = yield* ChatGpt;

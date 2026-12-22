@@ -17,12 +17,12 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
-import { MemberFolder } from "#control/member-folder.ts";
+import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import { Owner, ServerDatabase, ServerSearch, withTelegramFiles } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
-import { Server } from "#server.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const TemporaryData = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -33,9 +33,13 @@ const TemporaryData = Effect.gen(function* () {
   );
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
-const TemporaryFolder = Layer.effect(
-  MemberFolder,
-  Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
+const TemporaryMember = Layer.effect(
+  Member,
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return { id: "someone", folder: yield* fs.makeTempDirectoryScoped() };
+  }),
 ).pipe(Layer.provide(NodeFileSystem.layer));
 
 const DefaultModel = Models.layer.pipe(
@@ -55,7 +59,7 @@ const DefaultModel = Models.layer.pipe(
   ),
 );
 
-const TestServer = Server.pipe(
+const TestServer = ServerForOne.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
   Layer.provide(Owner),
@@ -86,10 +90,10 @@ it.live("reports that it is unavailable when the database is closed", () =>
       expect(response.status).toBe(503);
     }).pipe(
       Effect.provide(
-        Server.pipe(
+        ServerForOne.pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
           Layer.provide([DefaultModel, LocalFiles.layer, inProcess, toListeners, toWorkers]),
-          Layer.provide(TemporaryFolder),
+          Layer.provide(TemporaryMember),
           Layer.provide(TemporaryData),
         ),
       ),

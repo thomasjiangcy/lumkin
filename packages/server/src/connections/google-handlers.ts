@@ -2,9 +2,8 @@ import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { publicUrl } from "#login/public-url.ts";
-import { signedIn } from "#login/sessions.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -12,7 +11,7 @@ import { Updates } from "#updates.ts";
 import { connectedResult, Google } from "./google.ts";
 
 export const GoogleHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "google",
   Effect.fn(function* (handlers) {
     const google = yield* Google;
@@ -35,10 +34,6 @@ export const GoogleHandlers = HttpApiBuilder.group(
 const returnAddress = Effect.map(publicUrl, ({ origin }) => `${origin}/connections/google/finish`);
 
 const startSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
   const google = yield* Google;
 
   return yield* google.signIn(yield* returnAddress).pipe(
@@ -55,10 +50,6 @@ const startSignIn = Effect.gen(function* () {
 });
 
 const finishSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
   const request = yield* HttpServerRequest.HttpServerRequest;
   const google = yield* Google;
   const { send } = yield* Updates;

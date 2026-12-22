@@ -16,12 +16,12 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { type Environments, localIn } from "#environment/environments.ts";
-import { Server } from "#server.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { eventAt, inNewDataDirectory, NewWorkspace, ServerDatabase } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const Lumkin = (
   url: string,
@@ -30,7 +30,7 @@ const Lumkin = (
 ) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
-      Layer.merge(Server, Workers).pipe(
+      Layer.merge(ServerForOne, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provide([
           ConnectedToEmulator(url, contextWindow),

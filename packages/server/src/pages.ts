@@ -82,8 +82,8 @@ const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
 
-const mainThread = Effect.flatMap(signedIn, (yes) =>
-  yes ? page : Effect.succeed(HttpServerResponse.redirect("/sign-in")),
+const mainThread = Effect.flatMap(signedIn, (member) =>
+  Option.isSome(member) ? page : Effect.succeed(HttpServerResponse.redirect("/sign-in")),
 );
 
 const ask = Effect.gen(function* () {
@@ -92,7 +92,7 @@ const ask = Effect.gen(function* () {
   if (!Schema.is(Id)(id)) {
     return HttpServerResponse.empty({ status: 404 });
   }
-  return (yield* signedIn)
+  return Option.isSome(yield* signedIn)
     ? yield* page
     : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(`/asks/${id}`)}`);
 });

@@ -1,12 +1,12 @@
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { Control } from "#control/control.ts";
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { isSession } from "#login/sessions.ts";
+import { memberWith } from "#login/sessions.ts";
 import { NewDatabase } from "../test/integration/new-database.ts";
 import { loginLink } from "./login.ts";
 
@@ -15,7 +15,7 @@ it.live("a private localhost link issues one ordinary session for an existing de
     const control = yield* Control;
     const filename = join(yield* dataDirectory, "control.db");
     yield* Effect.promise(() => expect(loginLink(filename)).rejects.toThrow("owner"));
-    yield* control`insert into passkeys values ('owner', ${yield* ownerMember}, X'00', 0, '[]', 0)`;
+    yield* control`insert into passkeys values ('owner', ${yield* operatorId}, X'00', 0, '[]', 0)`;
 
     const { url, server } = yield* Effect.promise(() => loginLink(filename));
     yield* Effect.addFinalizer(() => Effect.sync(() => server.close()));
@@ -41,7 +41,7 @@ it.live("a private localhost link issues one ordinary session for an existing de
       expect(server.listening).toBe(false);
       return /^__Host-lumkin_session=([^;]+)/.exec(cookie)?.[1] ?? "";
     });
-    expect(yield* isSession(token)).toBe(true);
+    expect(yield* memberWith(token)).toEqual(Option.some(yield* operatorId));
     expect(yield* control`select 1 from sessions`).toHaveLength(1);
     expect(yield* control`select credential_id from passkeys`).toEqual([
       { credential_id: "owner" },

@@ -16,7 +16,6 @@ import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ranOutMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
-import { Server } from "#server.ts";
 import { askedResult } from "#thread/calls.ts";
 import { searchConnectedResult } from "#thread/answers.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -39,6 +38,7 @@ import {
   searchAt,
   ServerDatabase,
 } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
 const steady = createRequire(import.meta.url).resolve("@stdy/cli/steady.js");
@@ -262,7 +262,7 @@ const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) 
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
-            Layer.merge(Server, Workers).pipe(
+            Layer.merge(ServerForOne, Workers).pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([
                 ConnectedToEmulator(url),

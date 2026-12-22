@@ -11,16 +11,16 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Control } from "#control/control.ts";
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { newPasskeyLink } from "#login/links.ts";
-import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 import { newPasskey } from "./passkey.ts";
+import { ServerForOne } from "../one-person.ts";
 
 const TestServer = FromLumkinPages.pipe(
   Layer.provideMerge(
-    Server.pipe(
+    ServerForOne.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(
@@ -79,7 +79,7 @@ it.live("shows the setup page until there's an owner, then goes to the thread", 
 
     yield* control`insert into passkeys ${control.insert({
       credential_id: "a",
-      member_id: yield* ownerMember,
+      member_id: yield* operatorId,
       public_key: new Uint8Array([1]),
       counter: 0,
       transports: "[]",

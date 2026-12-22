@@ -3,7 +3,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { Socket } from "effect/socket";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { modelConnected } from "#thread/answers.ts";
@@ -21,7 +21,7 @@ const decodeFromPage = Schema.decodeUnknownOption(
 );
 
 export const ClaudePlanHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "claudePlan",
   Effect.fn(function* (handlers) {
     const claudePlan = yield* ClaudePlan;

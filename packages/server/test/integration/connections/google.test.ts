@@ -22,7 +22,6 @@ import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
-import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { codemode, servicesIndex } from "#tools/codemode.ts";
@@ -39,6 +38,7 @@ import {
   NewWorkspace,
   ServerDatabase,
 } from "../new-database.ts";
+import { ServerForOne } from "../one-person.ts";
 
 const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
 const returnAddress = "http://localhost/connections/google/finish";
@@ -328,7 +328,7 @@ const serving = <A, E, R>(
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
-            Layer.merge(Server, Workers).pipe(
+            Layer.merge(ServerForOne, Workers).pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge([
                 ConnectedToEmulator(url),

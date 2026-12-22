@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Context, Effect, Layer, Path } from "effect";
 
-import { MemberFolder } from "#control/member-folder.ts";
+import { Member } from "#member/member.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
 
@@ -25,5 +25,5 @@ export const localIn = (directory: string) =>
 export const localInData = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return localIn(path.join(yield* MemberFolder, "workspace"));
+  return localIn(path.join((yield* Member).folder, "workspace"));
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));

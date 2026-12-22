@@ -1,12 +1,12 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { modelConnected } from "#thread/answers.ts";
 import { OpenAiApi } from "./openai-api.ts";
 
 export const OpenAiApiHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "openAiApi",
   Effect.fn(function* (handlers) {
     const openAiApi = yield* OpenAiApi;

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Clock, Data, Duration, Effect } from "effect";
 
 import { Control } from "#control/control.ts";
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 
 export const linkLasts = Duration.minutes(15);
 
@@ -27,7 +27,7 @@ export const newPasskeyLink = Effect.fn("login.newPasskeyLink")(function* (publi
       yield* control`delete from passkey_links`;
       yield* control`insert into passkey_links ${control.insert({
         token_hash: hashOf(token),
-        member_id: yield* ownerMember,
+        member_id: yield* operatorId,
         expires_at: now + Duration.toMillis(linkLasts),
         created_at: now,
       })}`;

@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { claimThread } from "#thread/claims.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -11,11 +11,11 @@ import { toWorkers } from "#thread/stops.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
-import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, main, NewWorkspace, ServerDatabase, side } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
-const NotSignedIn = Server.pipe(
+const NotSignedIn = ServerForOne.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -82,8 +82,8 @@ it.live("ends what a session hears once it signs out, and only what that session
           cookie: `__Host-lumkin_session=${session}`,
         }),
       );
-    const leaving = signedIn(yield* newSession(yield* ownerMember));
-    const staying = signedIn(yield* newSession(yield* ownerMember));
+    const leaving = signedIn(yield* newSession(yield* operatorId));
+    const staying = signedIn(yield* newSession(yield* operatorId));
 
     const left = yield* heard((yield* leaving.get("/updates")).stream);
     const stayed = yield* heard((yield* staying.get("/updates")).stream, 2);

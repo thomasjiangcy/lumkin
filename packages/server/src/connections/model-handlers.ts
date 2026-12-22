@@ -1,12 +1,12 @@
 import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { updateSetting } from "#settings.ts";
 import { switchModel } from "#thread/answers.ts";
 import { threadIn } from "#thread/threads.ts";
 
-export const ModelHandlers = HttpApiBuilder.group(LumkinApi, "model", (handlers) =>
+export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers) =>
   handlers
     .handle("use", ({ payload }) =>
       updateSetting("model.provider", payload.provider).pipe(

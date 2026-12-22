@@ -5,16 +5,16 @@ import { ConfigProvider, Effect, Exit, FileSystem, Layer, Ref, Schedule, Stream 
 import { HttpServer } from "effect/http";
 import { HttpClient } from "effect/http";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { ClaudeCode, type SignInTerminal } from "#claude-code/program.ts";
 import { newSession } from "#login/sessions.ts";
 import * as LocalFiles from "#files/local.ts";
-import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
+import { ServerForOne } from "../one-person.ts";
 
 const InNewHome = (settings: Record<string, string> = {}) =>
   Effect.gen(function* () {
@@ -69,7 +69,7 @@ it.live("fails when Claude Code isn't there", () =>
 const TestServer = <E>(claudeCode: Layer.Layer<ClaudeCode, E>) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
-      Server.pipe(
+      ServerForOne.pipe(
         Layer.provide(claudeCode),
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provideMerge(
@@ -203,7 +203,7 @@ const openSignIn = (headers: Record<string, string>) =>
     return { socket, shown, closed };
   });
 
-const asOwner = Effect.map(Effect.flatMap(ownerMember, newSession), (token) => ({
+const asOwner = Effect.map(Effect.flatMap(operatorId, newSession), (token) => ({
   origin: "http://localhost",
   cookie: `__Host-lumkin_session=${token}`,
 }));

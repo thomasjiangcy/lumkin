@@ -15,7 +15,6 @@ import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
-import { Server } from "#server.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { Google } from "#connections/google.ts";
@@ -40,8 +39,9 @@ import { connectedProviders, connectedResult } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
 import { updateSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { ServerForOne } from "../one-person.ts";
 
-const Working = Layer.merge(Server, Workers);
+const Working = Layer.merge(ServerForOne, Workers);
 
 const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string) =>
   SignedInAsOwner.pipe(
@@ -97,7 +97,7 @@ const issuerWith =
 
 const withIssuer = issuerWith(Working);
 
-const withIssuerOnly = issuerWith(Server);
+const withIssuerOnly = issuerWith(ServerForOne);
 
 const startSignIn = HttpClient.post("/connections/chatgpt/sign-in").pipe(
   Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Schema.Struct({ url: Schema.String }))),
