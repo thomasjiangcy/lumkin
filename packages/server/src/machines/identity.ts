@@ -53,5 +53,7 @@ export const forgetIdentity = Effect.fnUntraced(function* ({ privateKey }: Ident
 
   if (Option.isSome(saved) && saved.value.privateKey === privateKey) {
     yield* fs.remove(file);
+    return true;
   }
+  return false;
 });

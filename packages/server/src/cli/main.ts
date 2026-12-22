@@ -34,7 +34,21 @@ const join = Command.make(
       Effect.promise(() => import("#machines/node.ts")),
       ({ joinWith }) => joinWith(address, code),
     ),
-).pipe(Command.withDescription("Adds this machine to a Lumkin, and keeps it connected."));
+).pipe(Command.withDescription("Adds this machine to a Lumkin."));
+
+const install = Command.make("install", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#machines/service.ts")),
+    ({ install }) => install,
+  ),
+).pipe(Command.withDescription("Keeps this machine connected in the background."));
+
+const uninstall = Command.make("uninstall", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#machines/service.ts")),
+    ({ uninstall }) => uninstall,
+  ),
+).pipe(Command.withDescription("Stops connecting this machine in the background."));
 
 const node = Command.make("node", {}, () =>
   Effect.flatMap(
@@ -42,8 +56,8 @@ const node = Command.make("node", {}, () =>
     ({ node }) => node,
   ),
 ).pipe(
-  Command.withDescription("Keeps this machine connected to the Lumkin it joined."),
-  Command.withSubcommands([join]),
+  Command.withDescription("Connects this machine to the Lumkin it joined, while this runs."),
+  Command.withSubcommands([join, install, uninstall]),
 );
 
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(

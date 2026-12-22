@@ -59,7 +59,8 @@ ${choices}
     trap - EXIT
   fi
 
-  exec "$lumkin" node join "${address}" "$1" < /dev/null
+  "$lumkin" node join "${address}" "$1" < /dev/null
+  "$lumkin" node install < /dev/null || exec "$lumkin" node < /dev/null
 }
 
 add "$@"
