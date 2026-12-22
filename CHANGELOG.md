@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 (2026-12-22)
+
+### Added
+
+- Keep the owner's time zone and give the time in it ([#190](https://github.com/thomasjiangcy/lumkin/pull/190))
+- Run an automation once when it's due, in a thread of its own ([#191](https://github.com/thomasjiangcy/lumkin/pull/191))
+- Show cards without waiting on them, pinned above the message box ([#192](https://github.com/thomasjiangcy/lumkin/pull/192))
+- Open the Google and model setups in a drawer ([#193](https://github.com/thomasjiangcy/lumkin/pull/193))
+- Release an executable for macOS on Apple silicon ([#194](https://github.com/thomasjiangcy/lumkin/pull/194))
+
+### Fixed
+
+- Limit request size, and stop strangers blocking sign-in ([#195](https://github.com/thomasjiangcy/lumkin/pull/195))
+
 ## 0.10.0 (2026-12-21)
 
 ### Added
