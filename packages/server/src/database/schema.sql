@@ -193,15 +193,6 @@ CREATE TABLE settings (
       changed_at integer not null
     ) strict;
 
-CREATE TABLE automation_runs (
-      id integer primary key autoincrement,
-      automation_id integer not null references automations (id),
-      thread_id integer not null unique references threads (id),
-      due_at integer not null,
-      created_at integer not null,
-      unique (automation_id, due_at)
-    ) strict;
-
 CREATE TABLE message_text (
       event_id integer primary key references events (id),
       thread_id integer not null references threads (id),
@@ -281,6 +272,16 @@ CREATE TRIGGER automations_are_kept before delete on automations begin
       select raise(abort, 'automations are never removed');
     end;
 
+CREATE TABLE "automation_runs" (
+      id integer primary key autoincrement,
+      automation_id integer not null references automations (id),
+      thread_id integer not null unique references threads (id),
+      due_at integer not null,
+      cause text not null default '',
+      created_at integer not null,
+      unique (automation_id, due_at, cause)
+    ) strict;
+
 CREATE TABLE automation_messages (
       id integer primary key autoincrement,
       run_id integer not null references automation_runs (id),
@@ -302,3 +303,86 @@ CREATE TABLE automation_failures (
 
 CREATE INDEX automation_failures_waiting on automation_failures (run_id)
       where event_id is null;
+
+CREATE TABLE calendars (
+      id integer primary key autoincrement,
+      name text not null,
+      main integer unique check (main = 1),
+      provider text,
+      account text,
+      external_id text,
+      can_edit integer not null default 1 check (can_edit in (0, 1)),
+      hidden integer not null default 0 check (hidden in (0, 1)),
+      sync_token text,
+      synced_at integer,
+      created_at integer not null,
+      unique (provider, account, external_id),
+      check ((provider is null) = (account is null) and (provider is null) = (external_id is null))
+    ) strict;
+
+CREATE TABLE calendar_access (
+      thread_id integer not null references threads (id),
+      calendar_id integer not null references calendars (id),
+      level text not null check (level in ('busy', 'details', 'edit')),
+      adds_here integer check (adds_here = 1),
+      created_at integer not null,
+      primary key (thread_id, calendar_id),
+      check (adds_here is null or level = 'edit')
+    ) strict;
+
+CREATE INDEX calendar_access_by_calendar on calendar_access (calendar_id);
+
+CREATE UNIQUE INDEX calendar_access_adds_here on calendar_access (thread_id)
+      where adds_here = 1;
+
+CREATE TABLE calendar_events (
+      id integer primary key autoincrement,
+      calendar_id integer not null references calendars (id),
+      uid text not null,
+      external_id text,
+      etag text,
+      series_id integer references calendar_events (id),
+      original_start text,
+      title text not null,
+      starts text not null,
+      ends text not null,
+      time_zone text,
+      recurrence text not null default '[]',
+      status text not null default 'confirmed'
+        check (status in ('confirmed', 'tentative', 'cancelled')),
+      busy integer not null default 1 check (busy in (0, 1)),
+      private integer not null default 0 check (private in (0, 1)),
+      owner_response text
+        check (owner_response in ('needsAction', 'declined', 'tentative', 'accepted')),
+      place text not null default '',
+      notes text not null default '',
+      details text,
+      added_by integer references people (id),
+      deleted_at integer,
+      created_at integer not null,
+      changed_at integer not null,
+      unique (calendar_id, external_id),
+      unique (series_id, original_start),
+      check ((series_id is null) = (original_start is null)),
+      check ((length(starts) = 10) = (time_zone is null)),
+      check ((length(ends) = 10) = (time_zone is null))
+    ) strict;
+
+CREATE INDEX calendar_events_by_calendar on calendar_events (calendar_id, ends)
+      where deleted_at is null;
+
+CREATE INDEX calendar_events_by_uid on calendar_events (uid);
+
+CREATE INDEX calendar_events_by_person on calendar_events (added_by);
+
+CREATE TABLE calendar_webhooks (
+      id integer primary key autoincrement,
+      calendar_id integer not null references calendars (id),
+      channel_id text not null unique,
+      resource_id text not null,
+      token_hash text not null,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX calendar_webhooks_by_calendar on calendar_webhooks (calendar_id);

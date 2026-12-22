@@ -237,6 +237,30 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Changing what's set up", did: "Changed what's set up" };
     case "delete_automation":
       return { doing: "Deleting what was set up", did: "Deleted what was set up" };
+    case "create_event":
+      return {
+        doing: `Adding ${arg("title")} to your calendar`,
+        did: `Added ${arg("title")} to your calendar`,
+        tally: counted("added an event", (n) => `added ${n} events`),
+      };
+    case "list_events":
+      return {
+        doing: "Checking your calendar",
+        did: "Checked your calendar",
+        tally: counted("checked your calendar", () => "checked your calendar"),
+      };
+    case "change_event":
+      return {
+        doing: "Changing an event",
+        did: "Changed an event",
+        tally: counted("changed an event", (n) => `changed ${n} events`),
+      };
+    case "delete_event":
+      return {
+        doing: "Deleting an event",
+        did: "Deleted an event",
+        tally: counted("deleted an event", (n) => `deleted ${n} events`),
+      };
     case "send_message":
       return {
         doing: "Sending a message",

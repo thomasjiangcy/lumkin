@@ -23,6 +23,7 @@ import {
   deleteAutomation,
   listAutomations,
 } from "./automations.ts";
+import { calendarTools } from "./calendar.ts";
 import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -105,8 +106,18 @@ export const toolsFor = (
           withContext(deleteAutomation, services),
         ];
 
+  const [createEvent, listEvents, changeEvent, deleteEvent] = calendarTools(
+    inGroup(kind) ? "group" : "own",
+  );
+  const calendar = [
+    withContext(createEvent, services),
+    withContext(listEvents, services),
+    withContext(changeEvent, services),
+    withContext(deleteEvent, services),
+  ];
+
   if (inGroup(kind)) {
-    return [...noEnvironment, searchWeb, fetchAgain, ...scheduling];
+    return [...noEnvironment, searchWeb, ...calendar, fetchAgain, ...scheduling];
   }
 
   return [
@@ -121,6 +132,7 @@ export const toolsFor = (
     withContext(disconnect, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),
+    ...calendar,
     fetchAgain,
     ...scheduling,
     ...Option.match(environment, {
