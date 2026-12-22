@@ -125,7 +125,7 @@ Then tag that commit on `main` with a signed tag, and push it:
 git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0
 ```
 
-The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64 and on macOS arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it publishes the release with the executables, their checksums and the tag's part of the changelog.
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64 and on macOS arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it signs the executables and publishes the release with them, their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
 
 ## Working on it
 
