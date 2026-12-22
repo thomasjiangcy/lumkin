@@ -6,13 +6,13 @@ import { Effect } from "effect";
 import {
   ConnectTelegram,
   DeclineTelegramAsk,
-  LinkLapses,
   PairTelegram,
   ReadTelegramStatus,
   TelegramAskMessage,
   TelegramAskEvents,
   TelegramAskNoDeps,
 } from "./telegram-ask.ts";
+import { Lapses } from "./ask.ts";
 
 const props = {
   id: "ask-call-telegram",
@@ -129,7 +129,7 @@ it.live("goes on to pairing once the bot is connected", () =>
           expiresAt,
         }),
       )
-      .expectMount(LinkLapses({ expiresAt }))
+      .expectMount(Lapses({ expiresAt }))
       .expect(openTelegram)
       .toHaveAttribute("href", link)
       .expect(HtmlLocator.role("link", { name: "@lumkin_home_bot" }))
@@ -154,7 +154,7 @@ it.live("pairs straight away when the bot was connected before", () =>
         PairTelegram,
         TelegramAskMessage.SucceededPairTelegram({ username: "lumkin_home_bot", link, expiresAt }),
       )
-      .expectMount(LinkLapses({ expiresAt }))
+      .expectMount(Lapses({ expiresAt }))
       .expect(openTelegram)
       .toHaveAttribute("href", link);
   }),
@@ -174,9 +174,9 @@ it.live("gets a new link when one expires, and says so if it was opened", () =>
           expiresAt,
         }),
       )
-      .expectMount(LinkLapses({ expiresAt }))
+      .expectMount(Lapses({ expiresAt }))
       .click(openTelegram)
-      .mounted(LinkLapses)
+      .mounted(Lapses)
       .expectExact(PairTelegram.make({}))
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That link expired before Telegram heard from you. Open the new one.")
@@ -188,7 +188,7 @@ it.live("gets a new link when one expires, and says so if it was opened", () =>
           expiresAt,
         }),
       )
-      .expectMount(LinkLapses({ expiresAt }))
+      .expectMount(Lapses({ expiresAt }))
       .expect(openTelegram)
       .toHaveAttribute("href", `${link}2`)
       .click(openTelegram)
@@ -214,7 +214,7 @@ it.live("offers to try again when no link came back", () =>
         PairTelegram,
         TelegramAskMessage.SucceededPairTelegram({ username: "lumkin_home_bot", link, expiresAt }),
       )
-      .expectMount(LinkLapses({ expiresAt }));
+      .expectMount(Lapses({ expiresAt }));
   }),
 );
 
@@ -243,7 +243,7 @@ it.live("replaces a paired bot, and asks the owner to start the new one", () =>
           expiresAt,
         }),
       )
-      .expectMount(LinkLapses({ expiresAt }))
+      .expectMount(Lapses({ expiresAt }))
       .expect(Locator.text("Start your new bot"))
       .toHaveCount(1)
       .expect(HtmlLocator.role("link", { name: "@lumkin_family_bot" }))

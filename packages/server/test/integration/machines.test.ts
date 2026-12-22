@@ -1,13 +1,20 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Schema } from "effect";
-import { HttpServer } from "effect/http";
+import {
+  HttpClient,
+  HttpClientRequest,
+  HttpRouter,
+  HttpServer,
+  HttpServerResponse,
+} from "effect/http";
 import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -16,13 +23,16 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
+import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/asks.ts";
 import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
+import { newSession } from "#login/sessions.ts";
+import { Releases } from "#machines/install.ts";
 import { Server } from "#server.ts";
 import { version } from "#version.ts";
-import { freePort, runUntil } from "../system/lumkin.ts";
+import { freePort, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const TestServer = Server.pipe(
@@ -40,7 +50,16 @@ const TestServer = Server.pipe(
   Layer.provideMerge(TestClock.layer()),
 );
 
-const newJoinCode = Effect.flatMap(JoinCodes, ({ issue }) => issue);
+const showCard = (toolCallId: string) => openAsk(1, toolCallId, { kind: "machine" });
+
+const newJoinCode = Effect.gen(function* () {
+  const toolCallId = randomBytes(4).toString("hex");
+  const { codeFor } = yield* JoinCodes;
+
+  yield* showCard(toolCallId);
+
+  return { toolCallId, ...(yield* codeFor({ threadId: 1, toolCallId })) };
+});
 
 const open = Effect.gen(function* () {
   const { address } = yield* HttpServer.HttpServer;
@@ -82,33 +101,95 @@ const machines = Effect.gen(function* () {
 
 it.live("joins a machine once per code, and gives a second one its own name", () =>
   Effect.gen(function* () {
+    const refused = { type: "refused", reason: "code" };
     const first = yield* newJoinCode;
-    const second = yield* newJoinCode;
-    const expired = yield* newJoinCode;
 
     expect((yield* join(newKey(), first.code)).admission).toEqual({
       type: "welcome",
       name: "optiplex",
     });
-    expect((yield* join(newKey(), first.code)).admission).toEqual({
-      type: "refused",
-      reason: "code",
-    });
+    expect((yield* join(newKey(), first.code)).admission).toEqual(refused);
+
+    const second = yield* newJoinCode;
     expect((yield* join(newKey(), second.code.toLowerCase())).admission).toEqual({
       type: "welcome",
       name: "optiplex 2",
     });
 
+    const expired = yield* newJoinCode;
     yield* TestClock.adjust("10 minutes");
 
-    expect((yield* join(newKey(), expired.code)).admission).toEqual({
-      type: "refused",
-      reason: "code",
-    });
+    expect((yield* join(newKey(), expired.code)).admission).toEqual(refused);
     expect(yield* machines).toMatchObject([
       { name: "optiplex", ...facts },
       { name: "optiplex 2", ...facts },
     ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("answers the card whose code was used, and tells its thread who joined", () =>
+  Effect.gen(function* () {
+    const { code, toolCallId } = yield* newJoinCode;
+
+    yield* join(newKey(), code);
+
+    expect(yield* openAsks(1)).toEqual([]);
+    expect(yield* takeAnswered(1)).toEqual([
+      {
+        toolCallId,
+        answer: "connected",
+        connected: { kind: "machine", name: "optiplex" },
+        result: "The owner added optiplex. It's connected now, and runs Debian 13 on x64.",
+      },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("stops a code from working once its card is dismissed", () =>
+  Effect.gen(function* () {
+    const { code, toolCallId } = yield* newJoinCode;
+
+    yield* declineAsk(1, toolCallId);
+
+    expect((yield* join(newKey(), code)).admission).toEqual({ type: "refused", reason: "code" });
+    expect(yield* machines).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+const askForCode = (toolCallId: string, headers: Record<string, string>) =>
+  Effect.gen(function* () {
+    const response = yield* HttpClientRequest.post(`/threads/1/asks/${toolCallId}/join-code`).pipe(
+      HttpClientRequest.setHeaders(headers),
+      HttpClient.execute,
+    );
+
+    return { status: response.status, body: response.status === 200 ? yield* response.json : null };
+  });
+
+it.live("gives a card one code at a time, only to the owner, and only while it's open", () =>
+  Effect.gen(function* () {
+    const origin = "http://localhost";
+    const owner = { origin, cookie: `__Host-lumkin_session=${yield* newSession()}` };
+
+    yield* showCard("card");
+
+    expect((yield* askForCode("card", { origin })).status).toBe(401);
+    expect((yield* askForCode("elsewhere", owner)).status).toBe(404);
+
+    const first = yield* askForCode("card", owner);
+    expect(first).toMatchObject({
+      status: 200,
+      body: { code: expect.stringMatching(/^\w{4}-\w{4}-\w{4}$/), expiresAt: 600_000 },
+    });
+    expect(yield* askForCode("card", owner)).toEqual(first);
+
+    yield* TestClock.adjust("10 minutes");
+    const next = yield* askForCode("card", owner);
+    expect(next).toMatchObject({ status: 200, body: { expiresAt: 1_200_000 } });
+    expect(next).not.toEqual(first);
+
+    yield* acceptAsk(1, "card", "");
+    expect((yield* askForCode("card", owner)).status).toBe(404);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -235,4 +316,80 @@ it.live("joins with the command, and keeps a key only its user can read", () =>
       ]);
     }).pipe(Effect.provide(serverOn(port, url)));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const fromSource = `#!/bin/sh
+exec "${process.execPath}" "${fileURLToPath(new URL("../../src/cli/main.ts", import.meta.url))}" "$@"
+`;
+
+const builds = ["lumkin-macos-arm64", "lumkin-linux-x64", "lumkin-linux-arm64"];
+
+const releasesWith = (sums: string) =>
+  HttpRouter.serve(
+    HttpRouter.add(
+      "GET",
+      "/download/:version/:file",
+      Effect.map(HttpRouter.params, ({ file = "" }) =>
+        HttpServerResponse.text(file === "SHA256SUMS" ? sums : fromSource),
+      ),
+    ),
+    { disableLogger: true },
+  );
+
+const sumsOf = (contents: string) =>
+  builds
+    .map((build) => `${createHash("sha256").update(contents).digest("hex")}  ${build}\n`)
+    .join("");
+
+const installing = (sums: string) =>
+  Effect.gen(function* () {
+    const [port, releasesPort] = [yield* freePort, yield* freePort];
+    const url = `http://localhost:${port}`;
+
+    yield* Layer.build(
+      releasesWith(sums).pipe(
+        Layer.provide(
+          NodeHttpServer.layer(createServer, { port: releasesPort, host: "127.0.0.1" }),
+        ),
+      ),
+    );
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const server = yield* Layer.build(
+      serverOn(port, url).pipe(
+        Layer.provide(Layer.succeed(Releases, `http://127.0.0.1:${releasesPort}`)),
+      ),
+    );
+    const { code } = yield* Effect.provideContext(newJoinCode, server);
+    const installing = yield* runShell(`curl -fsSL ${url}/join | sh -s ${code}`, { HOME: home });
+
+    return { fs, home, installing, server, url };
+  });
+
+it.live(
+  "installs Lumkin and joins with the card's one command",
+  () =>
+    Effect.gen(function* () {
+      const { fs, home, installing: script, server, url } = yield* installing(sumsOf(fromSource));
+
+      yield* script.says(`Downloading Lumkin ${version}`);
+      yield* script.says(`Joined ${url} as `);
+      expect(yield* fs.readFileString(`${home}/.local/bin/lumkin`)).toBe(fromSource);
+      expect(yield* Effect.provideContext(machines, server)).toHaveLength(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
+);
+
+it.live(
+  "installs nothing when the download doesn't match its checksum",
+  () =>
+    Effect.gen(function* () {
+      const { fs, home, installing: script, server } = yield* installing(sumsOf("something else"));
+
+      yield* script.says("doesn't match its checksum");
+      expect(yield* script.ended).toBe(1);
+      expect(yield* fs.exists(`${home}/.local/bin/lumkin`)).toBe(false);
+      expect(yield* Effect.provideContext(machines, server)).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
 );

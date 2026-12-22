@@ -81,7 +81,9 @@ export const cardFor = (
   const needs =
     ask.kind === "search"
       ? escape(ranOutWords)
-      : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+      : ask.kind === "machine"
+        ? "You can add the machine from Lumkin's page"
+        : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {
@@ -105,7 +107,12 @@ export const cardFor = (
             [
               notNow,
               {
-                text: ask.kind === "search" ? "Sign in to Parallel" : "Set it up",
+                text:
+                  ask.kind === "search"
+                    ? "Sign in to Parallel"
+                    : ask.kind === "machine"
+                      ? "Add it"
+                      : "Set it up",
                 url: page,
               },
             ],

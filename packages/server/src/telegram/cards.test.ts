@@ -54,6 +54,24 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
   });
 });
 
+it("sends the owner to Lumkin's page to add a machine, with no code in the chat", () => {
+  expect(
+    cardFor({ id: 8, ask: { toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
+  ).toEqual({
+    chat_id: 42,
+    text: "You can add the machine from Lumkin's page.",
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Not now", callback_data: "no:8" },
+          { text: "Add it", url: "https://lumkin.example/asks/8" },
+        ],
+      ],
+    },
+  });
+});
+
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
     cardFor(

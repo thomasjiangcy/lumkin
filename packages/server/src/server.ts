@@ -33,6 +33,8 @@ import {
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { MachineRoutes } from "#machines/connect.ts";
+import { MachineHandlers } from "#machines/handlers.ts";
+import { InstallRoute } from "#machines/install.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Online } from "#machines/online.ts";
 import { Challenges } from "#login/challenges.ts";
@@ -322,6 +324,7 @@ const Routes = Layer.mergeAll(
       ParallelHandlers,
       TelegramHandlers,
       GoogleHandlers,
+      MachineHandlers,
       SettingsHandlers,
     ]),
     Layer.provide(SignedInWithSession),
@@ -330,6 +333,7 @@ const Routes = Layer.mergeAll(
   GoogleRoutes,
   ParallelRoutes,
   MachineRoutes,
+  InstallRoute,
   SameOrigin,
 );
 

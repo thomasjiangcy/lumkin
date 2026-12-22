@@ -5,7 +5,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
-import { Check, External } from "#components/icons.ts";
+import { Check, External, Copy } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -119,24 +119,6 @@ const signInAddress = "/connections/google/start";
 
 const enableApis =
   "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com,calendarmcp.googleapis.com";
-
-const Copy = <M>(h: Html.H<M>) =>
-  h.svg.attrs({ viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true" }).children(
-    h.rect.attrs({
-      x: "5.5",
-      y: "5.5",
-      width: "8",
-      height: "8",
-      rx: "1.5",
-      stroke: "currentColor",
-      "stroke-width": "1.4",
-    }),
-    h.path.attrs({
-      d: "M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5",
-      stroke: "currentColor",
-      "stroke-width": "1.4",
-    }),
-  );
 
 const Open = <M>(h: Html.H<M>, href: string, words: string) =>
   h.a

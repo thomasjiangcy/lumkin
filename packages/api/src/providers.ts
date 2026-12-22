@@ -12,4 +12,5 @@ export const Connected = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("search") }),
+  Schema.Struct({ kind: Schema.Literal("machine"), name: Schema.String }),
 ]);

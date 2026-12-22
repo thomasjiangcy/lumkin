@@ -33,12 +33,13 @@ Everything except `/health`, setting up and signing in needs a browser signed in
 
 ### Commands
 
-| Command          | What it does                                    |
-| ---------------- | ----------------------------------------------- |
-| `lumkin serve`   | Runs the server until it is stopped             |
-| `lumkin init`    | Prints a one-time link to set up Lumkin's owner |
-| `lumkin version` | Prints which release this is                    |
-| `lumkin --help`  | Lists the commands, and each one's flags        |
+| Command          | What it does                                          |
+| ---------------- | ----------------------------------------------------- |
+| `lumkin serve`   | Runs the server until it is stopped                   |
+| `lumkin init`    | Prints a one-time link to set up Lumkin's owner       |
+| `lumkin node`    | Keeps this computer connected to the Lumkin it joined |
+| `lumkin version` | Prints which release this is                          |
+| `lumkin --help`  | Lists the commands, and each one's flags              |
 
 Logs go to stderr, so stdout has only what a command prints, such as `init`'s link.
 

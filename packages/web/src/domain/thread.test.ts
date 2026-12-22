@@ -168,6 +168,24 @@ describe("project", () => {
     expect(
       project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
     ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
+
+    const machine = { ...connect, name: "add_machine" };
+    const added = [
+      input(1, "Add my server."),
+      responded([machine], "toolUse"),
+      asked,
+      answered({ kind: "machine", name: "optiplex" }),
+    ];
+
+    const { items } = project(added, [], zone);
+
+    expect(items.find(({ kind }) => kind === "tool")).toMatchObject({
+      words: { doing: "Adding a machine", did: "Added optiplex" },
+      state: "done",
+    });
+    expect(items.find(({ kind }) => kind === "connected")).toMatchObject({
+      words: "Added optiplex",
+    });
   });
 
   it("waits on a card it asked with, then says how the owner answered", () => {
@@ -641,6 +659,37 @@ describe("a thread's days", () => {
 });
 
 describe("withoutFinishedSteps", () => {
+  it("keeps the line saying what was connected", () => {
+    const events = [
+      input(1, "Add my server."),
+      responded([call("call-1", "add_machine")], "toolUse"),
+      logged({
+        type: "tool-finished",
+        data: { toolCallId: "call-1", isError: false, asked: true },
+      }),
+      responded(text("Go ahead.")),
+      finished("done"),
+      logged({
+        type: "answered",
+        data: {
+          toolCallId: "call-1",
+          answer: "connected",
+          connected: { kind: "machine", name: "optiplex" },
+        },
+      }),
+      responded(text("It's here.")),
+      finished("done"),
+    ];
+
+    expect(project(withoutFinishedSteps(events), [], zone).items).toMatchObject([
+      { kind: "day" },
+      { kind: "you" },
+      { kind: "said" },
+      { kind: "connected", words: "Added optiplex" },
+      { kind: "said" },
+    ]);
+  });
+
   const thinking = { type: "thinking" as const, thinking: "Where to look?" };
   const said = (text: string) => ({ type: "text" as const, text });
   const hidden = (events: Parameters<typeof withoutFinishedSteps>[0]) =>
