@@ -93,7 +93,9 @@ export const cardFor = (
       ? escape(ranOutWords)
       : ask.kind === "machine"
         ? "You can add the machine from Lumkin's page"
-        : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+        : ask.kind === "invite"
+          ? `The link to send ${escape(ask.name)} is on Lumkin's page`
+          : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {
@@ -122,7 +124,9 @@ export const cardFor = (
                     ? "Sign in to Parallel"
                     : ask.kind === "machine"
                       ? "Add it"
-                      : "Set it up",
+                      : ask.kind === "invite"
+                        ? "Get the link"
+                        : "Set it up",
                 url: page,
               },
             ],
@@ -166,9 +170,11 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
         ? "Searching with Parallel."
         : offered("Remove")
           ? "Removed."
-          : pressedWith("disconnect")
-            ? "Disconnected."
-            : "Connected.";
+          : offered("Get the link")
+            ? "Joined."
+            : pressedWith("disconnect")
+              ? "Disconnected."
+              : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

@@ -7,6 +7,7 @@ CREATE TABLE migrations (
 
 CREATE TABLE members (
       id text primary key,
+      name text,
       operator integer check (operator = 1),
       created_at integer not null
     ) strict;
@@ -21,6 +22,15 @@ CREATE TABLE passkey_links (
     ) strict;
 
 CREATE INDEX passkey_links_by_member on passkey_links (member_id);
+
+CREATE TABLE invites (
+      id text primary key,
+      ask_id text not null unique,
+      token_hash text not null unique,
+      name text not null,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict;
 
 CREATE TABLE passkeys (
       credential_id text primary key,

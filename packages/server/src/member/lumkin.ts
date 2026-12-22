@@ -37,7 +37,7 @@ export const MemberLumkin = Layer.mergeAll(
   Delivery,
   RunAutomations,
 ).pipe(
-  Layer.provideMerge(toListeners),
+  Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,
     ConnectedSearch.layer,
@@ -46,7 +46,6 @@ export const MemberLumkin = Layer.mergeAll(
     LocalFiles.layer,
     FileSources.layerFrom(telegramFiles),
     localInData,
-    inProcess,
     toWorkers,
     Online.layerMemory,
   ]),

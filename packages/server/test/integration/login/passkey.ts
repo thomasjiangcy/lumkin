@@ -4,10 +4,10 @@ import { isoBase64URL, isoCBOR, isoUint8Array } from "@simplewebauthn/server/hel
 
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest();
 
-const answering = (type: "webauthn.create" | "webauthn.get", challenge: string) =>
-  JSON.stringify({ type, challenge, origin: "http://localhost" });
+const answering = (type: "webauthn.create" | "webauthn.get", challenge: string, origin: string) =>
+  JSON.stringify({ type, challenge, origin });
 
-export const newPasskey = () => {
+export const newPasskey = (origin = "http://localhost") => {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const { x = "", y = "" } = publicKey.export({ format: "jwk" });
   const id = randomBytes(16);
@@ -48,13 +48,15 @@ export const newPasskey = () => {
       return {
         ...about,
         response: {
-          clientDataJSON: isoBase64URL.fromUTF8String(answering("webauthn.create", challenge)),
+          clientDataJSON: isoBase64URL.fromUTF8String(
+            answering("webauthn.create", challenge, origin),
+          ),
           attestationObject: isoBase64URL.fromBuffer(attestationObject),
         },
       };
     },
     signIn: (challenge: string) => {
-      const clientData = answering("webauthn.get", challenge);
+      const clientData = answering("webauthn.get", challenge, origin);
       const authenticatorData = isoUint8Array.concat([
         sha256("localhost"),
         Uint8Array.of(0x05, 0, 0, 0, 0),

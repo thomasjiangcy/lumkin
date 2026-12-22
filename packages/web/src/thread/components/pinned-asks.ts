@@ -1,4 +1,4 @@
-import { ChevronRight, PcCase } from "lucide";
+import { ChevronRight, PcCase, UserPlus } from "lucide";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
@@ -21,6 +21,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return { mark: TelegramMark(h), title: "Connect Telegram" };
     case "machine":
       return { mark: Icon(h, PcCase), title: "Add a machine" };
+    case "invite":
+      return { mark: Icon(h, UserPlus), title: `Invite ${ask.name}` };
     case "switch-model":
     case "disconnect":
       return { mark: markFor(h, ask), title: wordsFor(ask).title };

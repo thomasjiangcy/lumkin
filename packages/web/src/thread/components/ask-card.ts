@@ -4,6 +4,7 @@ import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
+import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
 import { SearchAsk } from "./search-ask.ts";
@@ -53,6 +54,8 @@ export const AskCard = <M>(
       });
     case "machine":
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
+    case "invite":
+      return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
     case "search":
       return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
   }

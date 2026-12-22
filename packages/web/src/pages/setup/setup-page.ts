@@ -59,7 +59,9 @@ export class CreatePasskey extends Command.Service<CreatePasskey>()("setup/Creat
 
 const Stage = Schema.Literals(["ready", "creating", "done", "unusable", "refused", "cancelled"]);
 
-const said: Record<typeof Stage.Type, string> = {
+type Said = Record<typeof Stage.Type, string>;
+
+const said: Said = {
   ready: "Create a passkey to become Lumkin's owner.",
   creating: "Follow your browser's steps to make a passkey.",
   done: "Done. You're Lumkin's owner, and signed in.",
@@ -69,9 +71,16 @@ const said: Record<typeof Stage.Type, string> = {
   cancelled: "No passkey was made. Try again.",
 };
 
+const saidToGuest: Said = {
+  ...said,
+  ready: "Create a passkey to get a Lumkin of your own. Whoever runs it could open your files.",
+  done: "Done. This Lumkin is yours, and you're signed in.",
+  unusable: "This link doesn't work. It may have expired or been used. Ask for a new one.",
+};
+
 export const SetupPage = Html.component({
   name: "SetupPage",
-  props: Schema.Struct({ token: Schema.String }),
+  props: Schema.Struct({ token: Schema.String, invited: Schema.Boolean }),
   model: Schema.Struct({ stage: Stage }),
   message: SetupPageMessage,
 }).make({
@@ -88,8 +97,8 @@ export const SetupPage = Html.component({
   },
   view: (h, { stage }) =>
     h.main.class("passkey-page").children(
-      h.h1.children("Set up Lumkin"),
-      h.p.attr("role", "status").children(said[stage]),
+      h.h1.children(h.props.invited ? "You're invited to Lumkin" : "Set up Lumkin"),
+      h.p.attr("role", "status").children((h.props.invited ? saidToGuest : said)[stage]),
       stage !== "done" &&
         stage !== "unusable" &&
         Button(h, {

@@ -10,6 +10,7 @@ import { SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
+import { acceptInvite, inviteWith } from "#control/invites.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
 import { newSession } from "./sessions.ts";
@@ -24,11 +25,15 @@ export const hasOwner = Effect.fn("login.hasOwner")(function* () {
   return (yield* control`select 1 from passkeys limit 1`).length > 0;
 });
 
-const owner = { id: new TextEncoder().encode("lumkin-owner"), name: "owner" };
-
 const Link = Schema.Struct({ memberId: Id });
 
 const usableLink = Effect.fnUntraced(function* (token: string) {
+  const invite = yield* inviteWith(token);
+
+  if (Option.isSome(invite)) {
+    return { memberId: invite.value.id, invite };
+  }
+
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const find = SqlSchema.findOneOption({
@@ -42,7 +47,12 @@ const usableLink = Effect.fnUntraced(function* (token: string) {
   });
 
   return yield* find(hashOf(token)).pipe(
-    Effect.flatMap(Option.match({ onNone: () => new LinkNotUsable(), onSome: Effect.succeed })),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(new LinkNotUsable()),
+        onSome: ({ memberId }) => Effect.succeed({ memberId, invite: Option.none() }),
+      }),
+    ),
   );
 });
 
@@ -50,7 +60,7 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
   publicUrl: URL,
   token: string,
 ) {
-  yield* usableLink(token);
+  const { memberId, invite } = yield* usableLink(token);
 
   const challenge = yield* (yield* Challenges).issue;
   const options: PublicKeyCredentialCreationOptionsJSON = yield* Effect.promise(() =>
@@ -58,8 +68,8 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
       challenge,
       rpName: "Lumkin",
       rpID: publicUrl.hostname,
-      userID: owner.id,
-      userName: owner.name,
+      userID: new TextEncoder().encode(memberId),
+      userName: Option.match(invite, { onNone: () => "owner", onSome: ({ name }) => name }),
       attestationType: "none",
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
       timeout: Duration.toMillis(challengeLasts),
@@ -111,7 +121,13 @@ export const register = Effect.fn("login.register")(function* (
 
   return yield* control.withTransaction(
     Effect.gen(function* () {
-      const { memberId } = yield* usableLink(token);
+      const { memberId, invite } = yield* usableLink(token);
+
+      if (Option.isSome(invite)) {
+        yield* acceptInvite(invite.value);
+      } else {
+        yield* control`delete from passkey_links`;
+      }
 
       yield* control`insert into passkeys ${control.insert({
         credential_id: credential.id,
@@ -121,9 +137,8 @@ export const register = Effect.fn("login.register")(function* (
         transports: JSON.stringify(credential.transports ?? []),
         created_at: now,
       })}`;
-      yield* control`delete from passkey_links`;
 
-      return { memberId, session: yield* newSession(memberId) };
+      return { memberId, invite, session: yield* newSession(memberId) };
     }),
   );
 });

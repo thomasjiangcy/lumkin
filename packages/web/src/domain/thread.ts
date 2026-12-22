@@ -102,6 +102,8 @@ const connectedWords = (connected: typeof Connected.Type) => {
       return "Connected web search";
     case "machine":
       return `Added ${connected.name}`;
+    case "invite":
+      return `${connected.name} joined`;
   }
 };
 
@@ -199,6 +201,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
           : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
+    case "invite_person":
+      return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
     case "list_machines":
       return {
         doing: "Checking your machines",

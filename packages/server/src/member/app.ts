@@ -36,6 +36,7 @@ import {
 } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
+import { InviteHandlers } from "#invites.ts";
 import { MachineRoutes } from "#machines/connect.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
@@ -236,6 +237,7 @@ const Routes = Layer.mergeAll(
       TelegramHandlers,
       GoogleHandlers,
       MachineHandlers,
+      InviteHandlers,
       SettingsHandlers,
     ]),
     Layer.provide(SignedInAsMember),

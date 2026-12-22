@@ -80,6 +80,24 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
   });
 });
 
+it("sends the owner to Lumkin's page for an invite's link, and says when they joined", () => {
+  const card = cardFor(
+    { id: "9", ask: { toolCallId: "call", kind: "invite", name: "Ana & Co" }, ranOut: false },
+    42,
+    origin,
+  );
+
+  expect(card).toMatchObject({
+    text: "The link to send Ana &amp; Co is on Lumkin's page.",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "Not now" }, { text: "Get the link", url: "https://lumkin.example/asks/9" }],
+      ],
+    },
+  });
+  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/Joined\.$/);
+});
+
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
     cardFor(

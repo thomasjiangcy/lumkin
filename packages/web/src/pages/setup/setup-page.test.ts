@@ -13,7 +13,7 @@ const completed = (outcome: "done" | "cancelled") =>
 
 it.live("makes a passkey once at a time, and again when none was made", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(SetupPage, { token: "token" });
+    const scene = yield* HtmlScene.make(SetupPage, { token: "token", invited: false });
 
     scene
       .click(create)

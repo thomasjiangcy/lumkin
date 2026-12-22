@@ -11,6 +11,7 @@ export type Kind = typeof AskKind.Type;
 
 export type Asking =
   | { readonly kind: typeof ConnectionKind.Type }
+  | { readonly kind: "invite"; readonly name: string }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type };
 

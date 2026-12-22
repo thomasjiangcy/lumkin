@@ -364,12 +364,12 @@ it.live("offers the tools that act in the workspace in every thread but a group'
     >();
     const sources = FileSources.of(new Map());
     const environment = yield* Environment;
-    const inGroups = toolsFor("shared", search, mcp, environment, sources, services);
+    const inGroups = toolsFor("shared", true, search, mcp, environment, sources, services);
     const acting = ["read_file", "write_file", "edit_file", "shell"];
 
     expect(inGroups.filter(({ name }) => acting.includes(name))).toEqual([]);
 
-    const tools = toolsFor("main", search, mcp, environment, sources, services);
+    const tools = toolsFor("main", false, search, mcp, environment, sources, services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([

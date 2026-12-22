@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
@@ -44,8 +45,15 @@ export const savedBy = (folder: string): string =>
     .map((path) => readFileSync(path, "latin1"))
     .join("\n");
 
-const inControl = <A, E>(home: Home, effect: Effect.Effect<A, E, Control>) =>
+export const inControl = <A, E>(home: Home, effect: Effect.Effect<A, E, Control>) =>
   effect.pipe(Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(home)))));
+
+export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => new DatabaseSync(join(folder, "lumkin.db"), { timeout: 5000 })),
+    (database) => Effect.sync(() => use(database)),
+    (database) => Effect.sync(() => database.close()),
+  );
 
 export const addMember = (home: Home, id: string) =>
   inControl(
@@ -78,6 +86,7 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
         status: response.status,
         text: await response.text(),
         location: response.headers.get("location"),
+        cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "",
       };
     });
 
