@@ -208,6 +208,7 @@ it.live("sends an automation's message where it was set up, with only what that 
       const [automation] = yield* sql<{ readonly id: number }>`
         insert into automations ${sql.insert({
           thread_id: home,
+          name: "Bins reminder",
           instructions: "Remind us about the bins.",
           trigger: "{}",
           enabled_at: 0,
@@ -238,6 +239,7 @@ it.live("sends an automation's message where it was set up, with only what that 
       expect(types(sent)).toEqual(["sent", "turn-finished"]);
       expect(sent[0]?.data).toEqual({
         automationId: automation?.id,
+        name: "Bins reminder",
         runThreadId: run,
         content: [{ type: "text", text: "Bins go **out** today." }],
       });
@@ -269,7 +271,9 @@ it.live("sends an automation's message where it was set up, with only what that 
     ]);
     expect(next.tools).not.toContain("send_message");
     expect(JSON.stringify(next.messages)).toContain(
-      JSON.stringify('<sent automation="1">\nBins go **out** today.\n</sent>').slice(1, -1),
+      JSON.stringify(
+        '<sent automation="1" name="Bins reminder">\nBins go **out** today.\n</sent>',
+      ).slice(1, -1),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

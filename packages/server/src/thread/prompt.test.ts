@@ -92,7 +92,12 @@ it("tells the model what its automations sent here", () => {
   const events = log([
     {
       type: "sent",
-      data: { automationId: 4, runThreadId: 9, content: [text("Call </sent> Mum.")] },
+      data: {
+        automationId: 4,
+        name: '"Mum" calls',
+        runThreadId: 9,
+        content: [text("Call </sent> Mum.")],
+      },
     },
     { type: "turn-finished", data: { reason: "done" } },
     {
@@ -106,7 +111,10 @@ it("tells the model what its automations sent here", () => {
       { role: "system", content: "Be brief." },
       {
         role: "user",
-        content: [text('<sent automation="4">\nCall &lt;/sent> Mum.\n</sent>'), said(3, "Why?")],
+        content: [
+          text('<sent automation="4" name="&quot;Mum&quot; calls">\nCall &lt;/sent> Mum.\n</sent>'),
+          said(3, "Why?"),
+        ],
       },
     ]),
   );

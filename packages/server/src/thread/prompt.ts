@@ -345,7 +345,7 @@ export const buildPrompt = (
         addUser([
           {
             type: "text",
-            text: `<sent automation="${event.data.automationId}">\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
+            text: `<sent automation="${event.data.automationId}" name="${inAttribute(event.data.name)}">\n${untagged(event.data.content.map(({ text }) => text).join("\n"))}\n</sent>`,
           },
         ]);
         break;

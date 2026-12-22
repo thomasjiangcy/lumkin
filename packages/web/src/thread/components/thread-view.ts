@@ -662,7 +662,7 @@ export const ThreadView = Html.component({
           });
         }
         case "sent":
-          return Bubble(h, item, FromRun(h, item.run, h.props.thread === "main"), {
+          return Bubble(h, item, FromRun(h, item, h.props.thread === "main"), {
             last: true,
             working: false,
             thread: threadLine(item.key),

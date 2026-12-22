@@ -207,10 +207,10 @@ it.live("puts automations made before they had a thread in main, with their runs
       const sql = yield* SqlClient.SqlClient;
 
       expect(
-        yield* sql`select id, thread_id, instructions, deleted_at from automations order by id`,
+        yield* sql`select id, thread_id, name, deleted_at from automations order by id`,
       ).toEqual([
-        { id: 1, thread_id: 1, instructions: "Kept.", deleted_at: null },
-        { id: 2, thread_id: 1, instructions: "Deleted.", deleted_at: 5 },
+        { id: 1, thread_id: 1, name: "Kept.", deleted_at: null },
+        { id: 2, thread_id: 1, name: "Deleted.", deleted_at: 5 },
       ]);
       expect(yield* sql`select automation_id from automation_runs`).toEqual([{ automation_id: 1 }]);
       yield* Effect.flip(sql`delete from automations`);

@@ -78,6 +78,7 @@ export const Answered = Schema.Struct({
 
 export const Sent = Schema.Struct({
   automationId: Schema.Int,
+  name: Schema.String,
   runThreadId: Schema.Int,
   content: Schema.Array(Text),
 });

@@ -740,14 +740,19 @@ const refusedBot = {
   refused: true,
 };
 
-const fromAutomation = (said: string, at: number): Array<Unnumbered> => [
-  { type: "sent", data: { automationId: 1, runThreadId: 9, content: text(said) }, createdAt: at },
+const fromAutomation = (name: string, said: string, at: number): Array<Unnumbered> => [
+  {
+    type: "sent",
+    data: { automationId: 1, name, runThreadId: 9, content: text(said) },
+    createdAt: at,
+  },
   finished("done", at),
 ];
 
 const automated = [
   ...history,
   ...fromAutomation(
+    "Bins reminder",
     "**Bins go out today.** It's recycling week, so the blue one too.",
     today + 8 * 60 * minute,
   ),
@@ -835,6 +840,17 @@ export const ThreadViewCases = Case.make(ThreadView, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
+  "from-automation-long-name": {
+    props,
+    layer: showing([
+      ...history,
+      ...fromAutomation(
+        "Cheap flights from Tokyo to Singapore over the new year holidays",
+        "Down to ¥38,000.",
+        today + 8 * 60 * minute,
+      ),
+    ]),
+  },
   "from-automation-answered": {
     props,
     layer: showing([

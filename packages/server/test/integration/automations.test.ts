@@ -33,6 +33,7 @@ const automation = (
     const [row] = yield* sql<{ readonly id: number }>`
       insert into automations ${sql.insert({
         thread_id: state.home ?? (yield* mainThread()),
+        name: "Reminder",
         instructions,
         trigger: Schema.encodeSync(Schema.fromJsonString(Trigger))({ kind: "time", start }),
         enabled_at: state.enabled === false ? null : 0,

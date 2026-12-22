@@ -758,7 +758,10 @@ describe("withoutFinishedSteps", () => {
 
 describe("a message from an automation", () => {
   const sent = (said: string) =>
-    logged({ type: "sent", data: { automationId: 1, runThreadId: 9, content: text(said) } });
+    logged({
+      type: "sent",
+      data: { automationId: 1, name: "Calls", runThreadId: 9, content: text(said) },
+    });
 
   it("stands on its own, under its day, and can be replied to", () => {
     const before = [input(1, "Hi.", midnight - hour), responded(text("Hello.")), finished("done")];
@@ -769,7 +772,7 @@ describe("a message from an automation", () => {
     expect(working).toBe(false);
     expect(folded(items, working).slice(-2)).toEqual([
       { kind: "day", key: `day-${midnight}`, day: midnight },
-      { kind: "sent", key: `sent-${message.id}`, text: "Call Mum.", run: 9 },
+      { kind: "sent", key: `sent-${message.id}`, name: "Calls", text: "Call Mum.", run: 9 },
     ]);
     expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
     expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });

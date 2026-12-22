@@ -70,11 +70,12 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
     Result: Schema.Struct({
       id: Schema.Int,
       automationId: Schema.Int,
+      name: Schema.String,
       runThreadId: Schema.Int,
       text: Schema.String,
     }),
     execute: (id) => sql`
-      select automation_messages.id, automations.id as automationId,
+      select automation_messages.id, automations.id as automationId, automations.name,
         automation_runs.thread_id as runThreadId, automation_messages.text
       from automation_messages
       join automation_runs on automation_runs.id = automation_messages.run_id

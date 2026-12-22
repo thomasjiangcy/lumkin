@@ -41,6 +41,7 @@ export type Item =
   | {
       readonly kind: "sent";
       readonly key: string;
+      readonly name: string;
       readonly text: string;
       readonly run: number;
     }
@@ -387,6 +388,7 @@ export const project = (
         items.push({
           kind: "sent",
           key: sentKey(event),
+          name: event.data.name,
           text: textOf(event.data.content),
           run: event.data.runThreadId,
         });

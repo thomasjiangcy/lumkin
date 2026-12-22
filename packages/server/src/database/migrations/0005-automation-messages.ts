@@ -6,6 +6,7 @@ export const automationMessages: Migration = {
     `create table new_automations (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
+      name text not null,
       instructions text not null,
       trigger text not null,
       enabled_at integer,
@@ -14,7 +15,8 @@ export const automationMessages: Migration = {
       changed_at integer not null
     ) strict`,
     `insert into new_automations
-      select id, (select id from threads where main = 1), instructions, trigger,
+      select id, (select id from threads where main = 1), substr(instructions, 1, 40),
+        instructions, trigger,
         enabled_at, deleted_at, created_at, changed_at
       from automations`,
     "drop table automations",

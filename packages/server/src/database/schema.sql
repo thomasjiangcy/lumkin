@@ -257,6 +257,7 @@ CREATE TRIGGER machines_are_kept before delete on machines begin
 CREATE TABLE "automations" (
       id integer primary key autoincrement,
       thread_id integer not null references threads (id),
+      name text not null,
       instructions text not null,
       trigger text not null,
       enabled_at integer,

@@ -266,6 +266,13 @@
     font-size: 0.875rem;
     font-weight: 600;
 
+    > .label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     > .chevron {
       margin-left: auto;
       opacity: 0.7;

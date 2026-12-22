@@ -293,14 +293,18 @@ export const Line = (
   }
 };
 
-export const FromRun = (h: H, run: number, opens: boolean) =>
-  opens
+export const FromRun = (h: H, { name, run }: Extract<Item, { kind: "sent" }>, opens: boolean) => {
+  const clock = Icon(h, AlarmClock);
+  const label = h.span.class("label").children(name);
+
+  return opens
     ? h.button
         .class("from-run")
         .attr("type", "button")
         .on("click", ThreadViewMessage.ClickedThread({ id: run }))
-        .children(Icon(h, AlarmClock), "Automation", Icon(h, ChevronRight).class("chevron"))
-    : h.p.class("from-run").children(Icon(h, AlarmClock), "Automation");
+        .children(clock, label, Icon(h, ChevronRight).class("chevron"))
+    : h.p.class("from-run").children(clock, label);
+};
 
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
