@@ -4,6 +4,7 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 import { SignedIn } from "../login.ts";
 
 export const ClaudeStatus = Schema.TaggedUnion({
+  Absent: {},
   Ready: {
     signedIn: Schema.Boolean,
     plan: Schema.NullOr(Schema.String),
@@ -24,11 +25,12 @@ export const ClaudePlanGroup = HttpApiGroup.make("claudePlan")
     }),
   )
   .add(
-    HttpApiEndpoint.post("retryDownload", "/connections/claude/download", {
+    HttpApiEndpoint.post("startDownload", "/connections/claude/download", {
       success: ClaudeStatus,
       error: HttpApiError.ServiceUnavailableNoContent,
     }),
   )
+  .add(HttpApiEndpoint.delete("cancelDownload", "/connections/claude/download"))
   .add(
     HttpApiEndpoint.get("signIn", "/connections/claude/sign-in", {
       query: {

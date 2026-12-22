@@ -6,7 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
 
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 
 export interface Release {
   readonly version: string;
@@ -23,6 +23,7 @@ export const release: Release | undefined =
 export const anthropic = "https://downloads.claude.ai/claude-code-releases";
 
 export type Download =
+  | { readonly _tag: "Absent" }
   | { readonly _tag: "Ready"; readonly path: string }
   | { readonly _tag: "Downloading"; readonly received: number; readonly total: number | null }
   | { readonly _tag: "Failed"; readonly message: string };
@@ -103,32 +104,58 @@ export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
     }),
   );
 
+  let running: Fiber.Fiber<Download> | undefined;
+
   const start = Effect.gen(function* () {
-    state = { _tag: "Downloading", received: 0, total: null };
-    yield* Effect.forkIn(download, scope);
+    if (state?._tag !== "Downloading") {
+      state = { _tag: "Downloading", received: 0, total: null };
+      running = yield* Effect.forkIn(download, scope);
+    }
+
     return state;
   });
 
-  const present = Effect.promise(() =>
-    stat(path).then(
-      ({ size }) => size === release.size,
-      () => false,
-    ),
-  );
+  const cancel = Effect.gen(function* () {
+    if (state?._tag !== "Downloading" || running === undefined) {
+      return;
+    }
+    yield* Fiber.interrupt(running);
+    yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
+    running = undefined;
+    state = undefined;
+  });
 
-  return {
-    state: Effect.gen(function* () {
-      if (state === undefined || state._tag === "Ready") {
-        if (yield* present) {
-          return (state = { _tag: "Ready", path } satisfies Download);
-        }
-      }
-      return state === undefined || state._tag === "Ready" ? yield* start : state;
-    }),
-    retry: Effect.gen(function* () {
-      return state?._tag === "Downloading" ? state : yield* start;
-    }),
-  };
+  const look = Effect.gen(function* () {
+    if (state === undefined || state._tag === "Ready") {
+      const present = yield* Effect.promise(() =>
+        stat(path).then(
+          ({ size }) => size === release.size,
+          () => false,
+        ),
+      );
+
+      state = present ? { _tag: "Ready", path } : undefined;
+    }
+
+    return state ?? ({ _tag: "Absent" } satisfies Download);
+  });
+
+  const finished = Effect.gen(function* () {
+    const now = yield* look;
+
+    if (now._tag === "Ready") {
+      return now;
+    }
+    yield* start;
+
+    if (running !== undefined) {
+      yield* Fiber.await(running);
+    }
+
+    return yield* look;
+  });
+
+  return { state: look, start, cancel, finished };
 });
 
 export type Downloader = Effect.Success<ReturnType<typeof downloader>>;

@@ -8,6 +8,7 @@ import { AskFlag, AskHead, Connected } from "./ask.ts";
 export const ClaudeState = Schema.Struct({
   state: Schema.Literals([
     "checking",
+    "absent",
     "downloading",
     "download-failed",
     "signed-out",
@@ -27,7 +28,7 @@ export type Claude = typeof ClaudeState.Type;
 
 export interface ClaudeAskMessages<M> {
   readonly checkAgain: M;
-  readonly retryDownload: M;
+  readonly download: M;
   readonly signIn: M;
   readonly closedSignIn: (code: number) => M;
   readonly cancelSignIn: M;
@@ -86,6 +87,7 @@ const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   checking: "Checking Claude Code…",
+  absent: "Signs in with Claude Code",
   downloading: "Downloading Claude Code…",
   "download-failed": "Couldn't download Claude Code",
   "signed-out": "Claude Code here isn't signed in",
@@ -134,28 +136,34 @@ export const ClaudeAsk = <M>(
         ? h.button
             .class("button")
             .attr("type", "button")
-            .on("click", claude.state === "unavailable" ? on.checkAgain : on.retryDownload)
+            .on("click", claude.state === "unavailable" ? on.checkAgain : on.download)
             .children("Try again")
-        : claude.state === "no-sign-in"
+        : claude.state === "absent"
           ? h.button
-              .class("button")
+              .class("button", "primary")
               .attr("type", "button")
-              .on("click", on.signIn)
-              .children("Try again")
-          : claude.state === "signed-out"
+              .on("click", on.download)
+              .children("Continue")
+          : claude.state === "no-sign-in"
             ? h.button
-                .class("button", "primary")
+                .class("button")
                 .attr("type", "button")
                 .on("click", on.signIn)
-                .children("Sign in")
-            : (claude.state === "signed-in" || claude.state === "connecting") &&
-              !done &&
-              h.button
-                .class("button", "primary")
-                .attr("type", "button")
-                .disabled(claude.state === "connecting")
-                .on("click", on.use)
-                .children(claude.state === "connecting" ? "Connecting…" : "Use it");
+                .children("Try again")
+            : claude.state === "signed-out"
+              ? h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .on("click", on.signIn)
+                  .children("Sign in")
+              : (claude.state === "signed-in" || claude.state === "connecting") &&
+                !done &&
+                h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .disabled(claude.state === "connecting")
+                  .on("click", on.use)
+                  .children(claude.state === "connecting" ? "Connecting…" : "Use it");
 
   return h.form
     .key("model-ask")
@@ -178,10 +186,14 @@ export const ClaudeAsk = <M>(
             AskFlag(h, flag),
           ),
           h.div.class("ask-row").children(plan, action),
-          claude.state === "downloading" &&
+          claude.state === "absent" &&
             h.p
               .class("ask-note")
-              .children("Only the first time, about 140 MB. Lumkin keeps it with its own data."),
+              .children(
+                "You sign in with Claude Code, Anthropic's own program. Lumkin has to download it first: about 150 MB, kept with its own data.",
+              ),
+          claude.state === "downloading" &&
+            h.p.class("ask-note").children("Only the first time. Going back stops it."),
           claude.state === "download-failed" &&
             h.p
               .class("ask-note")

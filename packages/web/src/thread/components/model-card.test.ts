@@ -4,6 +4,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import {
+  CancelClaudeDownload,
   CardLeaves,
   CheckClaude,
   ConnectKey,
@@ -12,7 +13,7 @@ import {
   ModelCardEvents,
   ModelCardMessage,
   ModelCardNoDeps,
-  RetryClaudeDownload,
+  DownloadClaude,
   StartSignIn,
   UseClaude,
   WaitForClaudeDownload,
@@ -318,16 +319,21 @@ it.live("uses the Claude plan once Claude Code is signed in, saying in the card 
   }),
 );
 
-it.live("downloads Claude Code the first time, showing how far it has come, then checks it", () =>
+it.live("downloads Claude Code only on Continue, showing how far it has come, then checks it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ModelCardNoDeps, claude);
 
     scene
       .expectExact(CheckClaude.make())
-      .resolve(CheckClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
+      .resolve(CheckClaude, ModelCardMessage.FoundNoClaude())
+      .expect(Locator.text("about 150 MB", { exact: false }))
+      .toHaveCount(1)
+      .click(HtmlLocator.role("button", { name: "Continue" }))
+      .expectExact(DownloadClaude.make())
+      .resolve(DownloadClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
       .expect(Locator.text("Downloading Claude Code…"))
       .toHaveCount(1)
-      .expect(Locator.text("Only the first time, about 140 MB.", { exact: false }))
+      .expect(Locator.text("Only the first time.", { exact: false }))
       .toHaveCount(1)
       .expectExact(WaitForClaudeDownload.make())
       .resolve(WaitForClaudeDownload, ModelCardMessage.WaitedForClaudeDownload())
@@ -351,6 +357,48 @@ it.live("downloads Claude Code the first time, showing how far it has come, then
   }),
 );
 
+it.live("stops the download on going back, and starts nothing by only looking", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, providers);
+
+    scene
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ModelCardMessage.FoundNoClaude())
+      .click(back)
+      .expect(pickAnthropic)
+      .toHaveCount(1)
+      .click(pickAnthropic)
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ModelCardMessage.FoundNoClaude())
+      .click(HtmlLocator.role("button", { name: "Continue" }))
+      .expectExact(DownloadClaude.make())
+      .resolve(DownloadClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
+      .keepPending(WaitForClaudeDownload)
+      .click(back)
+      .expectExact(WaitForClaudeDownload.make(), CancelClaudeDownload.make())
+      .resolve(CancelClaudeDownload, ModelCardMessage.CancelledClaudeDownload())
+      .resolve(WaitForClaudeDownload, ModelCardMessage.WaitedForClaudeDownload())
+      .expect(pickAnthropic)
+      .toHaveCount(1);
+  }),
+);
+
+it.live("stops the download on choosing an API key instead", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, claude);
+
+    scene
+      .expectExact(CheckClaude.make())
+      .resolve(CheckClaude, ModelCardMessage.DownloadingClaude({ received: 1, total: 2 }))
+      .keepPending(WaitForClaudeDownload)
+      .click(HtmlLocator.role("button", { name: "Or use an Anthropic API key" }))
+      .expectExact(WaitForClaudeDownload.make(), CancelClaudeDownload.make())
+      .resolve(CancelClaudeDownload, ModelCardMessage.CancelledClaudeDownload())
+      .resolve(WaitForClaudeDownload, ModelCardMessage.WaitedForClaudeDownload());
+  }),
+);
+
 it.live("says when Claude Code's download failed, and downloads it again", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ModelCardNoDeps, claude);
@@ -363,13 +411,10 @@ it.live("says when Claude Code's download failed, and downloads it again", () =>
       .expect(Locator.text("Lumkin gets it from Anthropic", { exact: false }))
       .toHaveCount(1)
       .click(tryAgain)
-      .expectExact(RetryClaudeDownload.make())
+      .expectExact(DownloadClaude.make())
       .expect(Locator.text("Downloading Claude Code…"))
       .toHaveCount(1)
-      .resolve(
-        RetryClaudeDownload,
-        ModelCardMessage.DownloadingClaude({ received: 0, total: null }),
-      )
+      .resolve(DownloadClaude, ModelCardMessage.DownloadingClaude({ received: 0, total: null }))
       .expectExact(WaitForClaudeDownload.make())
       .resolve(WaitForClaudeDownload, ModelCardMessage.WaitedForClaudeDownload())
       .expectExact(CheckClaude.make())
