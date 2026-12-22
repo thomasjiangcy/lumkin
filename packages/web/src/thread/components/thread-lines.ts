@@ -1,0 +1,373 @@
+import { Check, ChevronRight, Reply } from "lucide";
+import { Mount, type View } from "@effect/ui";
+import { Markdown } from "@effect/ui/html";
+import { Option } from "effect";
+
+import { failureWords, type Why } from "#domain/failures.ts";
+import {
+  runningStep,
+  summaryOf,
+  type Item,
+  type ThreadOn,
+  type ToolWords,
+} from "#domain/thread.ts";
+import { Flame } from "#components/flame.ts";
+import { Icon } from "#components/icons.ts";
+import { ThreadId } from "#queries/read-thread.ts";
+import { SentFile } from "./attachments.ts";
+import { type Clock, dayLabel, resetsAt, timeOf } from "./clock.ts";
+import { documentOf, plainOf } from "./documents.ts";
+import { Counting } from "./follow-latest.ts";
+import { type H, ThreadViewMessage } from "./thread-view-message.ts";
+import { ToolOutput } from "./tool-output.ts";
+
+export const EarlierFailed = (h: H) =>
+  h.p
+    .key("earlier-failed")
+    .class("failed", "earlier-failed")
+    .attr("role", "status")
+    .children(
+      "Earlier messages didn't load. ",
+      h.button
+        .class("inline")
+        .attr("type", "button")
+        .on("click", ThreadViewMessage.NearedEarlier())
+        .children("Try again"),
+    );
+
+export const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
+
+export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
+  const marked = !current && (thread.unread || thread.asking);
+  const doing = thread.asking ? "Waiting for you" : thread.working && "Lumkin is replying";
+
+  return (
+    (thread.replies > 0 || thread.working) &&
+    h.button
+      .key(`thread-${thread.id}`)
+      .class("thread-line", current && "current", marked && "unread")
+      .attrs({
+        type: "button",
+        title: thread.asking
+          ? "Lumkin is waiting for your answer in this thread"
+          : thread.working
+            ? "Lumkin is replying in this thread"
+            : "Open the thread",
+        "aria-label": [
+          thread.unread && !current && "New replies",
+          thread.replies > 0 && countWords(thread.replies),
+          doing !== false ? doing : thread.latest !== null && `Latest: ${plainOf(thread.latest)}`,
+        ]
+          .filter((part) => part !== false)
+          .join(". "),
+      })
+      .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
+      .children(
+        marked ? h.span.class("dot") : Icon(h, Reply).class("reply-icon"),
+        thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
+        thread.asking
+          ? h.span.class("preview").children("Waiting for you")
+          : thread.working
+            ? h.span.class("preview").children("Replying…")
+            : thread.latest !== null && h.span.class("preview").children(plainOf(thread.latest)),
+      )
+  );
+};
+
+type ThreadLineNode = ReturnType<typeof ThreadLine>;
+
+const Words = (h: H, words: ToolWords, done: boolean) =>
+  h.span
+    .class("words")
+    .children(
+      done ? words.did : words.doing,
+      words.code !== undefined && " ",
+      words.code !== undefined && h.code(words.code),
+    );
+
+const keeps = () => undefined;
+const views = {
+  Link: (
+    h: H,
+    { title, url }: Markdown.Link,
+    content: Markdown.InlineContent<typeof ThreadViewMessage.Type>,
+  ) =>
+    h.a
+      .attr("href", url)
+      .attr("title", Option.getOrUndefined(title))
+      .on("click", keeps)
+      .children(content),
+  CodeBlock: (h: H, { value }: Markdown.CodeBlock) =>
+    h.pre.on("click", keeps).children(h.code.children(value)),
+};
+
+const Said = (h: H, text: string) => {
+  const document = documentOf(text);
+
+  return document.blocks.length === 0 ? h.p(text) : Markdown.viewBlocks(h, document, { views });
+};
+
+const ReplyButton = (h: H, eventId: number) =>
+  h.button
+    .class("reply")
+    .attrs({ type: "button", title: "Reply in thread", "aria-label": "Reply in thread" })
+    .on("click", ThreadViewMessage.ClickedReply({ eventId }))
+    .children(Icon(h, Reply).class("reply-icon"));
+
+const Avatar = (h: H, working: boolean) =>
+  h.div.class("avatar", working && "working").children(Flame(h));
+
+const lasted = (seconds: number) =>
+  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+
+type Waited = { readonly key: string; readonly seconds: number } | null;
+
+const ThinkingWords = (h: H, key: string, waited: Waited) => {
+  const seconds = waited?.key === key ? waited.seconds : 0;
+
+  return h.span
+    .key(key)
+    .onMount(Counting().pipe(Mount.map((seconds) => ThreadViewMessage.Waited({ key, seconds }))))
+    .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
+};
+
+export const Thinking = (h: H, key: string, waited: Waited) =>
+  h.div
+    .key(key)
+    .class("lumkin", "last")
+    .children(
+      Avatar(h, true),
+      h.div
+        .class("message")
+        .children(h.div.class("bubble", "paper", "doing").children(ThinkingWords(h, key, waited))),
+    );
+
+type Steps = Extract<Item, { kind: "steps" }>;
+type At = typeof ThreadId.Type | null;
+
+export const StepsLine = (
+  h: H,
+  item: Steps,
+  clock: Clock,
+  open: ReadonlyArray<string>,
+  waited: Waited,
+  at: At,
+) => {
+  const isOpen = open.includes(item.key);
+  const step = item.running ? runningStep(item.steps) : null;
+
+  return h.div
+    .key(item.key)
+    .class("tool", "steps", "opens", isOpen && "open")
+    .children(
+      h.button
+        .class("tool-head")
+        .attrs({ type: "button", "aria-expanded": String(isOpen) })
+        .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+        .children(
+          h.span
+            .class("label")
+            .children(
+              !item.running
+                ? summaryOf(item.steps)
+                : step !== null
+                  ? Words(h, step.words, false)
+                  : item.pending !== null
+                    ? ThinkingWords(h, item.pending, waited)
+                    : "Thinking",
+            ),
+          Icon(h, ChevronRight).class("chevron"),
+        ),
+      isOpen &&
+        h.div
+          .class("steps-list")
+          .attrs({ role: "group", "aria-label": "Steps" })
+          .children(item.steps.map((step) => Line(h, step, clock, open, at))),
+    );
+};
+
+export const Line = (
+  h: H,
+  item: Item,
+  clock: Clock,
+  open: ReadonlyArray<string>,
+  at: At,
+  thread: ThreadLineNode = false,
+) => {
+  switch (item.kind) {
+    case "day":
+      return h.div.key(item.key).class("day").children(dayLabel(item.day, clock));
+    case "you": {
+      const bubble =
+        (item.text !== "" || item.files.length === 0) &&
+        h.div
+          .class("bubble", "filled")
+          .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
+
+      return h.div
+        .key(item.key)
+        .class("you")
+        .children(
+          item.files.length > 0 &&
+            h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
+          bubble !== false && thread !== false
+            ? h.div.class("threaded").children(bubble, thread)
+            : bubble,
+          bubble === false && thread,
+        );
+    }
+    case "said":
+      return h.div.key(item.key).class("said").children(Said(h, item.text));
+    case "thought": {
+      const more = item.text !== "";
+      const isOpen = more && open.includes(item.key);
+
+      return h.div
+        .key(item.key)
+        .class("tool", "thought", more && "opens", isOpen && "open")
+        .children(
+          h.button
+            .class("tool-head")
+            .attrs({ type: "button", "aria-expanded": String(isOpen) })
+            .disabled(!more)
+            .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+            .children(
+              h.span.class("label").children(item.heading ?? "Thought"),
+              Icon(h, ChevronRight).class("chevron"),
+            ),
+          isOpen && h.div.class("thought-text").children(Said(h, item.text)),
+        );
+    }
+    case "tool": {
+      const done = item.state === "done";
+      const stopped = item.state === "stopped";
+      const skipped = item.state === "skipped";
+      const waiting = item.state === "waiting";
+      const opens = done || (item.words.code ?? "") !== "";
+      const isOpen = opens && open.includes(item.key);
+
+      return h.div
+        .key(item.key)
+        .class("tool", opens && "opens", isOpen && "open")
+        .children(
+          h.button
+            .class("tool-head")
+            .attrs({ type: "button", "aria-expanded": String(isOpen) })
+            .disabled(!opens)
+            .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
+            .children(
+              h.span
+                .class("label")
+                .children(
+                  Words(h, item.words, done),
+                  item.failed && h.span.class("flag").children(" · failed"),
+                  stopped && h.span.class("aside").children(" · stopped"),
+                  skipped && h.span.class("aside").children(" · skipped"),
+                  waiting && h.span.class("aside").children(" · waiting for you"),
+                ),
+              Icon(h, ChevronRight).class("chevron"),
+            ),
+          isOpen &&
+            at !== null &&
+            item.outputIn !== null &&
+            ToolOutput(h, { key: "output", props: { thread: at, eventId: item.outputIn } }),
+        );
+    }
+    case "connected":
+      return h.p
+        .key(item.key)
+        .class("connected-line")
+        .attr("role", "status")
+        .children(Icon(h, Check), item.words);
+    case "pending":
+    case "steps":
+      return null;
+    case "failed":
+      return h.p
+        .key(item.key)
+        .class("failed")
+        .children(...Failure(h, item.why, clock));
+    case "stopped":
+      return h.p.key(item.key).class("stopped").children("Stopped.");
+  }
+};
+
+export type Replies = {
+  readonly tap: typeof ThreadViewMessage.Type;
+  readonly start: number | null;
+} | null;
+
+export const Bubble = (
+  h: H,
+  item: Extract<Item, { kind: "said" }>,
+  steps: ReturnType<typeof StepsLine> | false,
+  options: {
+    readonly last: boolean;
+    readonly working: boolean;
+    readonly thread: ThreadLineNode;
+    readonly reply: Replies;
+  },
+) => {
+  const { last, working, thread, reply } = options;
+  const bubble = h.div.class("bubble", "paper", "said", reply !== null && "taps");
+
+  return h.div
+    .key(item.key)
+    .class("lumkin", last && "last")
+    .children(
+      last && Avatar(h, working),
+      h.div
+        .class("message", thread !== false && "threaded")
+        .children(
+          (reply === null
+            ? bubble
+            : bubble.on("click", ({ pointerType }) =>
+                pointerType === "touch" ? reply.tap : undefined,
+              )
+          ).children(steps, Said(h, item.text)),
+          thread === false && reply?.start != null && ReplyButton(h, reply.start),
+          thread,
+        ),
+    );
+};
+
+export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<typeof StepsLine>) =>
+  h.div
+    .key(item.key)
+    .class("lumkin", last && "last")
+    .children(
+      last && Avatar(h, item.running),
+      h.div
+        .class("message")
+        .children(h.div.class("bubble", "paper", item.running && "doing").children(line)),
+    );
+
+export const isBubble = (item: Item | undefined) =>
+  item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
+
+const Failure = (h: H, why: Why | null, clock: Clock) => {
+  const words = failureWords(why, {
+    resets: (time) => resetsAt(time, clock),
+    until: (time) => timeOf(time, clock),
+  });
+  const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
+    `${first} `,
+    h.span.children(...then),
+  ];
+
+  if (words.reconnect !== null) {
+    return said(
+      words.said,
+      h.button
+        .class("inline")
+        .attr("type", "button")
+        .on("click", ThreadViewMessage.RequestedReconnect({ connection: words.reconnect }))
+        .children("Reconnect"),
+      ", then send a message to carry on.",
+    );
+  }
+  return [
+    ...said(words.said, words.next),
+    words.detail !== null && h.span.class("said-why").children(words.detail),
+  ];
+};

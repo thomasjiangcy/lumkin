@@ -7,13 +7,9 @@ import { Effect } from "effect";
 
 import type { ModelFailure } from "@lumkin/api/events.ts";
 
+import { Counting, FollowLatest, NearEarlier, latest } from "./follow-latest.ts";
 import {
   ThreadView,
-  ThreadViewMessage,
-  Counting,
-  FollowLatest,
-  NearEarlier,
-  latest,
   SendMessage,
   UploadFile,
   MarkRead,
@@ -21,6 +17,7 @@ import {
   ThreadViewEvents,
   WaitToWelcome,
 } from "./thread-view.ts";
+import { ThreadViewMessage } from "./thread-view-message.ts";
 import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
