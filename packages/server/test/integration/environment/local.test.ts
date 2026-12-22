@@ -1,10 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
+import { Duration, Effect, Fiber, FileSystem, Layer, Stream } from "effect";
 
-import { Environment, readAll, run } from "#environment/environment.ts";
+import { Environment, run } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";
-import { decode, environmentSuite } from "./suite.ts";
+import { beating, beatsOnce, environmentSuite, stillBeating } from "./suite.ts";
 
 const timeout = Duration.minutes(1);
 
@@ -19,17 +19,13 @@ environmentSuite("local", Local);
 it.live("stops a command when its output is no longer read, along with what it started", () =>
   Effect.gen(function* () {
     const env = yield* Environment;
-    const running = yield* Effect.forkChild(
-      Stream.runDrain(env.exec("sleep 30 & echo $! > child; wait", { timeout })),
-    );
+    const running = yield* Effect.forkChild(Stream.runDrain(env.exec(beating, { timeout })));
 
-    yield* readAll("child", { maxBytes: 100 }).pipe(
-      Effect.filterOrFail((pid) => decode(pid).endsWith("\n")),
-      Effect.retry(Schedule.spaced(Duration.millis(10))),
-    );
+    yield* beatsOnce;
+    expect(yield* stillBeating).toBe(true);
     yield* Fiber.interrupt(running);
 
-    expect((yield* run("kill -0 $(cat child)", { timeout })).exitCode).not.toBe(0);
+    expect(yield* stillBeating).toBe(false);
   }).pipe(Effect.provide(Local)),
 );
 

@@ -35,9 +35,15 @@ export const EnvironmentsFromConfig = Effect.gen(function* () {
 
   const path = yield* Path.Path;
 
-  yield* Effect.logWarning(
-    "LUMKIN_ENVIRONMENT=local isn't a sandbox: commands can read anything Lumkin can, its secrets and API keys included",
+  return localIn(path.join(yield* dataDirectory, "workspace")).pipe(
+    Layer.catchTag("NoJail", ({ message }) =>
+      Layer.effect(
+        Environments,
+        Effect.as(
+          Effect.logWarning(`${message} Threads get no workspace until it can.`),
+          Environments.of({ forThread: () => Effect.succeedNone }),
+        ),
+      ),
+    ),
   );
-
-  return localIn(path.join(yield* dataDirectory, "workspace"));
 }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
