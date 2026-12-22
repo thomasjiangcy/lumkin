@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -31,6 +30,7 @@ import { SignedInAsOwner } from "./browser-headers.ts";
 import { ConnectedToEmulator, startEmulator } from "./emulator.ts";
 import { startMcpServer } from "./mcp-server.ts";
 import { startPlatform } from "./parallel/platform.ts";
+import { freePort } from "../system/lumkin.ts";
 import {
   inNewDataDirectory,
   NewDatabase,
@@ -41,18 +41,6 @@ import {
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
 const steady = createRequire(import.meta.url).resolve("@stdy/cli/steady.js");
-
-const freePort = Effect.promise(
-  () =>
-    new Promise<number>((found) => {
-      const server = createServer();
-      server.listen(0, "127.0.0.1", () => {
-        const address = server.address();
-        const port = typeof address === "object" && address !== null ? address.port : 0;
-        server.close(() => found(port));
-      });
-    }),
-);
 
 const startParallel = Effect.gen(function* () {
   const port = yield* freePort;
