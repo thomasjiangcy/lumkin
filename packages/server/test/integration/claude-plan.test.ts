@@ -7,6 +7,7 @@ import {
   DateTime,
   Duration,
   Effect,
+  Exit,
   Fiber,
   FileSystem,
   Layer,
@@ -464,6 +465,31 @@ const noteThenDone = [
     ],
   },
 ];
+
+it.live("asks Claude itself whether the plan has a model, not a list", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "check", match: { textContains: "Say ok." }, reply: [{ type: "text", text: "Ok." }] },
+    ]);
+
+    const [unlisted, refused] = yield* Effect.gen(function* () {
+      yield* Effect.flatMap(ClaudePlan, ({ connect }) => connect({}));
+      const { check } = yield* Models;
+      const unlisted = yield* Effect.exit(check("claude-opus-9-9", undefined));
+      yield* setRules(url, [
+        {
+          id: "missing",
+          error: { status: 404, message: "model: claude-opus-0-0", type: "not_found_error" },
+        },
+      ]);
+      return [unlisted, yield* Effect.flip(check("claude-opus-0-0", undefined))] as const;
+    }).pipe(Effect.provide(LumkinOnClaude(url, yield* withHome)));
+
+    expect(Exit.isSuccess(unlisted)).toBe(true);
+    expect(refused).toContain("claude-opus-0-0 didn't answer");
+    expect((yield* calls(url))[0]).toMatchObject({ model: "claude-opus-9-9" });
+  }).pipe(Effect.scoped),
+);
 
 it.live("stops at Claude's call to a Lumkin tool, and carries the turn on with its result", () =>
   Effect.gen(function* () {

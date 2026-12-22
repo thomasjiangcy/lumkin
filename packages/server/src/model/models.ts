@@ -111,23 +111,17 @@ const make = (chatGptUrl: string) =>
         }
         const { name: model, layer } = yield* Effect.orDie(asked(provider, name, effort));
 
-        if (provider === "claude_plan") {
-          const offered = yield* Effect.mapError(conversations.models, (error) => error.message);
-          const found = offered.find(
+        if (provider === "claude_plan" && effort !== undefined) {
+          const listed = yield* Effect.mapError(conversations.models, (error) => error.message);
+          const levels = listed.find(
             ({ value, resolvedModel }) => value === model || resolvedModel === model,
-          );
-          if (found === undefined) {
-            return yield* Effect.fail(
-              `The owner's Claude plan has no model called ${model}. It has ${offered.map(({ value, resolvedModel }) => resolvedModel ?? value).join(", ")}.`,
-            );
-          }
-          const levels = found.supportedEffortLevels ?? [];
-          if (effort !== undefined && !levels.includes(effort)) {
+          )?.supportedEffortLevels;
+
+          if (levels !== undefined && !levels.includes(effort)) {
             return yield* Effect.fail(
               `${model} doesn't take ${effort} effort. It takes ${levels.join(", ") || "none"}.`,
             );
           }
-          return;
         }
 
         yield* Stream.runDrain(LanguageModel.streamText({ prompt: "Say ok." })).pipe(
