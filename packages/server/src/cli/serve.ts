@@ -35,6 +35,7 @@ import { Workers } from "#workers.ts";
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
   host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
   port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
+  websocket: Config.succeed({ maxPayload: 1024 ** 2 }),
 });
 
 export const Lumkin = Layer.mergeAll(

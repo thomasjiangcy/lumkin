@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 
 const executable = process.env["LUMKIN_EXECUTABLE"];
 
@@ -41,7 +41,37 @@ export const run = (args: ReadonlyArray<string>, env: Record<string, string> = {
     return Effect.sync(() => child.kill("SIGKILL"));
   });
 
-const freePort = Effect.callback<number>((resume) => {
+export const runUntil = Effect.fnUntraced(function* (
+  args: ReadonlyArray<string>,
+  env: Record<string, string>,
+) {
+  const child = start(args, env);
+  let stderr = "";
+  let from = 0;
+  const closed = new Promise<number | null>((done) => child.on("close", done));
+
+  child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+  yield* Effect.addFinalizer(() => Effect.sync(() => child.kill("SIGKILL")));
+
+  return {
+    says: (words: string) =>
+      Effect.suspend(() => {
+        const at = stderr.indexOf(words, from);
+        if (at === -1) {
+          return Effect.fail(`Never said "${words}":\n${stderr}`);
+        }
+        from = at + words.length;
+        return Effect.void;
+      }).pipe(Effect.retry({ times: 200, schedule: Schedule.spaced("50 millis") }), Effect.orDie),
+    stop: Effect.promise(() => {
+      child.kill("SIGTERM");
+      return closed;
+    }),
+    ended: Effect.promise(() => closed),
+  };
+});
+
+export const freePort = Effect.callback<number>((resume) => {
   const probe = createServer().listen(0, () => {
     const address = probe.address();
     probe.close(() =>
