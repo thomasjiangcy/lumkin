@@ -8,11 +8,17 @@ import { callsToRun } from "./calls.ts";
 import type { Event, NewEvent } from "./events.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
-  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
+  events.map((event, index) => ({
+    ...event,
+    id: String(index + 1),
+    seq: index + 1,
+    threadId: "main",
+    createdAt: 0,
+  }));
 
 const input = (text: string): NewEvent => ({
   type: "input",
-  data: { queueId: 1, authorId: 1, receivedAt: 0, content: [{ type: "text", text }] },
+  data: { queueId: "1", authorId: "1", receivedAt: 0, content: [{ type: "text", text }] },
 });
 
 it("drops the rest of a batch once a new input arrives", () => {

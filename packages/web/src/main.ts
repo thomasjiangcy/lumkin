@@ -1,7 +1,9 @@
 import { Router } from "@effect/ui";
 import { BrowserHost, BrowserRouter } from "@effect/ui/html";
-import { Clock, DateTime, Effect, Layer } from "effect";
+import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
+
+import { Id } from "@lumkin/api/ids.ts";
 
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
@@ -22,9 +24,9 @@ if (location.pathname !== "/setup" && location.hash !== "") {
 }
 
 const askAt = (path: string) => {
-  const id = /^\/asks\/([1-9]\d*)$/.exec(path)?.[1];
+  const id = /^\/asks\/(.+)$/.exec(path)?.[1];
 
-  return id === undefined ? null : Number(id);
+  return Schema.is(Id)(id) ? id : null;
 };
 
 const page = (root: HTMLElement) => {

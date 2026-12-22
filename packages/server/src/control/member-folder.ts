@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { Control } from "./control.ts";
 
-const Member = Schema.Struct({ id: Schema.Int });
+const Member = Schema.Struct({ id: Id });
 
 export const ownerMember = Effect.gen(function* () {
   const control = yield* Control;
@@ -23,7 +24,7 @@ export class MemberFolder extends Context.Service<MemberFolder, string>()("lumki
   static readonly layerOwner = Layer.effect(
     MemberFolder,
     Effect.gen(function* () {
-      return join(yield* dataDirectory, "people", String(yield* ownerMember));
+      return join(yield* dataDirectory, "people", yield* ownerMember);
     }),
   );
 }

@@ -2,6 +2,7 @@ import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import {
   ConnectSearch,
@@ -14,7 +15,7 @@ import {
 
 const props = {
   id: "ask-call-search",
-  thread: 3,
+  thread: uuid(3),
   toolCallId: "call-search",
 };
 
@@ -179,14 +180,14 @@ it.live("goes on without searching when the owner says not now", () =>
 
     scene
       .click(notNow)
-      .expectExact(DeclineAsk.make({ thread: 3, toolCallId: "call-search" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-search" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
       .resolve(DeclineAsk, SearchAskMessage.FailedDeclineAsk())
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineAsk.make({ thread: 3, toolCallId: "call-search" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-search" }))
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .resolve(DeclineAsk, SearchAskMessage.SucceededDeclineAsk());

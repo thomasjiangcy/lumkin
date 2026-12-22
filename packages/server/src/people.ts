@@ -1,11 +1,15 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+
+import { Id } from "@lumkin/api/ids.ts";
 
 export const ownerId = Effect.fn("people.owner")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: () => sql`select id from people where owner = 1`,
   });
 
@@ -37,7 +41,7 @@ export const ownerAccount = Effect.fn("people.ownerAccount")(function* (provider
       select identities.external_id as externalId
       from identities join people on people.id = identities.person_id
       where people.owner = 1 and identities.provider = ${provider}
-      order by identities.id desc limit 1
+      order by identities.created_at desc, identities.id limit 1
     `,
   });
 
@@ -51,7 +55,7 @@ export const personFor = Effect.fn("people.personFor")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const Person = Schema.Struct({ id: Schema.Int });
+  const Person = Schema.Struct({ id: Id });
   const rename = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Person,
@@ -64,7 +68,8 @@ export const personFor = Effect.fn("people.personFor")(function* (
   const add = SqlSchema.findOne({
     Request: Schema.Void,
     Result: Person,
-    execute: () => sql`insert into people (created_at) values (${now}) returning id`,
+    execute: () =>
+      sql`insert into people ${sql.insert({ id: randomUUID(), created_at: now })} returning id`,
   });
 
   return yield* sql.withTransaction(
@@ -77,6 +82,7 @@ export const personFor = Effect.fn("people.personFor")(function* (
       const { id } = yield* add(undefined);
 
       yield* sql`insert into identities ${sql.insert({
+        id: randomUUID(),
         person_id: id,
         provider,
         external_id: externalId,
@@ -89,14 +95,15 @@ export const personFor = Effect.fn("people.personFor")(function* (
   );
 });
 
-export const guestName = Effect.fn("people.guestName")(function* (personId: number) {
+export const guestName = Effect.fn("people.guestName")(function* (personId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({ name: Schema.String }),
     execute: (id) => sql`
       select coalesce(
-        (select name from identities where person_id = people.id order by id desc limit 1), ''
+        (select name from identities where person_id = people.id
+          order by created_at desc, id limit 1), ''
       ) as name
       from people where id = ${id} and owner is null
     `,

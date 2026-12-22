@@ -6,6 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { Ask, type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
 import { StoredFile as FilePart } from "@lumkin/api/content.ts";
+import { Id } from "@lumkin/api/ids.ts";
 
 import {
   dayOf,
@@ -51,12 +52,12 @@ import {
 import { ThreadViewMessage } from "./thread-view-message.ts";
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
-  OpenedThread: { id: Schema.Int },
-  OpenedReply: { eventId: Schema.Int },
-  StartedThread: { id: Schema.Int },
+  OpenedThread: { id: Id },
+  OpenedReply: { eventId: Id },
+  StartedThread: { id: Id },
 });
 
-const SendTo = Schema.Union([ThreadId, Schema.Struct({ on: Schema.Int })]);
+const SendTo = Schema.Union([ThreadId, Schema.Struct({ on: Id })]);
 
 export class SendMessage extends Command.Service<SendMessage>()("thread/SendMessage", {
   args: {
@@ -100,7 +101,7 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
             })
             .pipe(
               Effect.map(({ id: queueId, createdAt: time }) =>
-                typeof thread === "object" && typeof id === "number"
+                typeof thread === "object" && id !== "main"
                   ? ThreadViewMessage.StartedThread({ key: shown, queueId, time, id })
                   : ThreadViewMessage.SucceededSendMessage({ key: shown, queueId, time }),
               ),
@@ -186,7 +187,7 @@ export class StopTurn extends Command.Service<StopTurn>()("thread/StopTurn", {
 }
 
 export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
-  args: { thread: Schema.Int, upTo: Schema.Int },
+  args: { thread: Id, upTo: Schema.Int },
   success: Schema.Void,
 }) {
   static readonly layer = this.toLayer(
@@ -224,8 +225,8 @@ export const ThreadView = Html.component({
   name: "ThreadView",
   props: Schema.Struct({
     thread: Schema.NullOr(ThreadId),
-    on: Schema.NullOr(Schema.Int),
-    open: Schema.NullOr(Schema.Int),
+    on: Schema.NullOr(Id),
+    open: Schema.NullOr(Id),
     showing: Schema.NullOr(Schema.Int),
     now: Schema.Number,
     timeZone: Schema.String,
@@ -242,7 +243,7 @@ export const ThreadView = Html.component({
         key: Schema.String,
         text: Schema.String,
         files: Schema.Array(FilePart),
-        queueId: Schema.NullOr(Schema.Int),
+        queueId: Schema.NullOr(Id),
         time: Schema.NullOr(Schema.Number),
       }),
     ),
@@ -418,7 +419,7 @@ export const ThreadView = Html.component({
             count: (count) => count + 1,
           }).run(
             SendMessage.make({
-              thread: $.props.thread ?? { on: $.props.on ?? 0 },
+              thread: $.props.thread ?? { on: $.props.on ?? "" },
               key,
               text,
               files,
@@ -494,19 +495,25 @@ export const ThreadView = Html.component({
       const showing = $.props.showing;
       const seen = visible ?? $.model.visible;
 
-      if (!seen || showing === null || typeof id !== "number" || !AsyncResult.isSuccess(thread)) {
+      if (
+        !seen ||
+        showing === null ||
+        id === null ||
+        id === "main" ||
+        !AsyncResult.isSuccess(thread)
+      ) {
         return $.evolve({ visible: seen });
       }
       const { readUpTo, events } = thread.value;
       const before = readUpTo ?? 0;
-      const last = events.at(-1)?.id ?? 0;
+      const last = events.at(-1)?.seq ?? 0;
       const looked = $.evolve({
         visible: seen,
         ruleFor: showing,
         newAfter: (newAfter) =>
           $.model.ruleFor === showing
             ? newAfter
-            : events.some((event) => event.id > before && isAnswer(event))
+            : events.some((event) => event.seq > before && isAnswer(event))
               ? before
               : null,
         marked: (marked) => Math.max(marked, last),
@@ -633,7 +640,7 @@ export const ThreadView = Html.component({
       return on !== undefined && ThreadLine(h, on, on.id === h.props.open);
     };
     const replyAt =
-      loaded && h.props.thread === "main" ? replyKeys(events) : new Map<string, number>();
+      loaded && h.props.thread === "main" ? replyKeys(events) : new Map<string, string>();
     const reply = (key: string): Replies => {
       const on = lines.get(key);
       const eventId = replyAt.get(key);

@@ -126,7 +126,7 @@ const make = (chatGptUrl: string) =>
 
         yield* Stream.runDrain(LanguageModel.streamText({ prompt: "Say ok." })).pipe(
           Effect.provide(layer),
-          Effect.provideService(CurrentThread, 0),
+          Effect.provideService(CurrentThread, "check"),
           Effect.mapError((error) => `${model} didn't answer: ${error.message}`),
         );
       }).pipe(Effect.provide(services), Effect.withSpan("models.check"));
@@ -173,7 +173,7 @@ export const refusedProvider = Effect.fn("models.refusedProvider")(function* () 
   }>`
     select json_extract(data, '$.error.reason') as reason,
       json_extract(data, '$.error.provider') as provider, created_at as createdAt
-    from events where type = 'model-responded' order by id desc limit 1
+    from events where type = 'model-responded' order by seq desc limit 1
   `;
   const [chosen] = yield* sql<{ readonly changedAt: number }>`
     select changed_at as changedAt from settings where key = 'model.provider'

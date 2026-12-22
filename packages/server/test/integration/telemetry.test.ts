@@ -16,6 +16,7 @@ import {
 } from "effect/http";
 import { SqlClient } from "effect/sql";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -197,7 +198,7 @@ describe("telemetry", { concurrent: false }, () => {
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
           const token = new URL(link).hash.slice(1);
-          const session = yield* newSession(1);
+          const session = yield* newSession(yield* ownerMember);
           const cookie = `__Host-lumkin_session=${session}`;
           const response = {
             id: "a",

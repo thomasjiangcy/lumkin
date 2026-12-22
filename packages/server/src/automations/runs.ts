@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { ownerId } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
@@ -30,6 +33,7 @@ const startRun = Effect.fnUntraced(function* (
   const threadId = yield* startThread();
 
   yield* sql`insert into automation_runs ${sql.insert({
+    id: randomUUID(),
     automation_id: id,
     thread_id: threadId,
     due_at: dueAt,
@@ -61,9 +65,10 @@ const sendReminder = Effect.fnUntraced(function* (
   const sql = yield* SqlClient.SqlClient;
   const insert = SqlSchema.findOneOption({
     Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: () =>
       sql`insert into automation_runs ${sql.insert({
+        id: randomUUID(),
         automation_id: id,
         due_at: dueAt,
         cause: starting === undefined ? "" : causeOf(starting.event),
@@ -103,7 +108,7 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
   const { threads, sent, later } = yield* sql.withTransaction(
     Effect.gen(function* () {
       const zone = yield* ownersZone;
-      const threads: Array<number> = [];
+      const threads: Array<string> = [];
       const later: Array<number> = [];
       let sent = false;
 

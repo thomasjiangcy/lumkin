@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { Updates } from "#updates.ts";
 
@@ -10,19 +13,19 @@ const Level = Schema.Literals(["busy", "details", "edit"]);
 export type Level = typeof Level.Type;
 
 const Calendar = Schema.Struct({
-  id: Schema.Int,
+  id: Id,
   name: Schema.String,
   addsHere: Schema.BooleanFromBit,
   level: Level,
 });
 export type Calendar = typeof Calendar.Type;
 
-const Place = Schema.Struct({ id: Schema.Int, title: Schema.NullOr(Schema.String) });
+const Place = Schema.Struct({ id: Id, title: Schema.NullOr(Schema.String) });
 
-const placeOf = Effect.fnUntraced(function* (threadId: number) {
+const placeOf = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
-    Request: Schema.Int,
+    Request: Id,
     Result: Place,
     execute: (id) => sql`
       with place as (
@@ -33,7 +36,7 @@ const placeOf = Effect.fnUntraced(function* (threadId: number) {
       select place.id, (select json_extract(payload, '$.chat.title') from external_messages
         join external_threads on external_threads.id = external_messages.external_thread_id
         where external_threads.thread_id = place.id and direction = 'in'
-        order by external_messages.id desc limit 1) as title
+        order by external_messages.seq desc limit 1) as title
       from place
     `,
   });
@@ -41,7 +44,7 @@ const placeOf = Effect.fnUntraced(function* (threadId: number) {
   return yield* find(threadId);
 });
 
-export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId: number) {
+export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
 
   if (inGroup(yield* kindOf(threadId))) {
@@ -54,7 +57,7 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
           calendar_access.adds_here is not null as addsHere
         from calendar_access join calendars on calendars.id = calendar_access.calendar_id
         where calendar_access.thread_id = ${place.id}
-        order by calendars.id
+        order by calendars.main is null, calendars.created_at, calendars.id
       `,
     });
 
@@ -64,22 +67,23 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
     Request: Schema.Void,
     Result: Calendar,
     execute: () => sql`
-      select id, name, main is not null as addsHere, 'edit' as level from calendars order by id
+      select id, name, main is not null as addsHere, 'edit' as level from calendars
+      order by main is null, created_at, id
     `,
   });
 
   return yield* find(undefined);
 });
 
-const startCalendar = Effect.fnUntraced(function* (threadId: number) {
+const startCalendar = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
   const place = yield* placeOf(threadId);
   const insert = SqlSchema.findOne({
     Request: Schema.String,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: (name) =>
-      sql`insert into calendars ${sql.insert({ name, created_at: now })} returning id`,
+      sql`insert into calendars ${sql.insert({ id: randomUUID(), name, created_at: now })} returning id`,
   });
   const name = place.title ?? "Group";
   const { id } = yield* insert(name);
@@ -96,7 +100,7 @@ const startCalendar = Effect.fnUntraced(function* (threadId: number) {
 });
 
 const Group = Schema.Struct({
-  id: Schema.Int,
+  id: Id,
   name: Schema.String,
   started: Schema.BooleanFromBit,
 });
@@ -111,24 +115,24 @@ export const groups = Effect.fn("calendar.groups")(function* () {
       select thread_id as id, coalesce((select json_extract(payload, '$.chat.title')
           from external_messages
           where external_thread_id = external_threads.id and direction = 'in'
-          order by external_messages.id desc limit 1), 'Group') as name,
+          order by external_messages.seq desc limit 1), 'Group') as name,
         exists (select 1 from calendar_access
           where calendar_access.thread_id = external_threads.thread_id
             and adds_here = 1) as started
       from external_threads where audience = 'shared' and blocked_at is null
-      order by thread_id
+      order by created_at, id
     `,
   });
 
   return yield* find(undefined);
 });
 
-type Named = { readonly id: number; readonly name: string };
+type Named = { readonly id: string; readonly name: string };
 
 const called = <A extends Named>(all: ReadonlyArray<A>, name: string) => {
   const wanted = name.trim().toLowerCase();
 
-  return all.filter((each) => each.name.toLowerCase() === wanted || String(each.id) === wanted);
+  return all.filter((each) => each.name.toLowerCase() === wanted || each.id === wanted);
 };
 
 const only = <A extends Named>(what: string, all: ReadonlyArray<A>, name: string) => {
@@ -142,13 +146,13 @@ const only = <A extends Named>(what: string, all: ReadonlyArray<A>, name: string
           why:
             first === undefined
               ? `There's no ${what} called ${name} here. There's ${all.map((each) => each.name).join(", ") || "none yet"}.`
-              : `More than one ${what} is called ${name}. Give the number of one instead: ${found.map(({ id }) => id).join(", ")}.`,
+              : `More than one ${what} is called ${name}. Give the id of one instead: ${found.map(({ id }) => id).join(", ")}.`,
         }),
       );
 };
 
 export const calendarFor = Effect.fn("calendar.calendarFor")(function* (
-  threadId: number,
+  threadId: string,
   name?: string,
 ) {
   const calendars = (yield* calendarsIn(threadId)).filter(({ level }) => level === "edit");
@@ -171,8 +175,8 @@ export const calendarFor = Effect.fn("calendar.calendarFor")(function* (
 });
 
 const Access = Schema.Struct({
-  calendarId: Schema.Int,
-  groupId: Schema.Int,
+  calendarId: Id,
+  groupId: Id,
   level: Level,
   addsHere: Schema.BooleanFromBit,
 });
@@ -185,7 +189,7 @@ export const accessGiven = Effect.fn("calendar.accessGiven")(function* () {
     execute: () => sql`
       select calendar_id as calendarId, thread_id as groupId, level,
         adds_here is not null as addsHere
-      from calendar_access order by thread_id, calendar_id
+      from calendar_access order by created_at, thread_id
     `,
   });
 
@@ -193,7 +197,7 @@ export const accessGiven = Effect.fn("calendar.accessGiven")(function* () {
 });
 
 export const shareCalendar = Effect.fn("calendar.share")(function* (
-  threadId: number,
+  threadId: string,
   given: {
     readonly calendar: string;
     readonly group: string;

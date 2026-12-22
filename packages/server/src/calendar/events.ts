@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { endingByDay, problemWith, ruleFrom } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { latestAuthor } from "#thread/events.ts";
@@ -60,7 +61,7 @@ type Details = {
 
 export const mostListed = 50;
 
-export const knownZone = Effect.fnUntraced(function* (threadId: number) {
+export const knownZone = Effect.fnUntraced(function* (threadId: string) {
   const zone = (yield* readSettings())["locale.time_zone"];
 
   return Option.isNone(DateTime.zoneMakeNamed(zone))
@@ -68,7 +69,7 @@ export const knownZone = Effect.fnUntraced(function* (threadId: number) {
     : zone;
 });
 
-const zoneFor = Effect.fnUntraced(function* (threadId: number, given: string | undefined) {
+const zoneFor = Effect.fnUntraced(function* (threadId: string, given: string | undefined) {
   const owners = yield* knownZone(threadId);
 
   return given !== undefined && Option.isNone(DateTime.zoneMakeNamed(given))
@@ -118,7 +119,7 @@ const repeatingFrom = Effect.fnUntraced(function* (times: Times, given: string) 
     : yield* new CantSchedule({ why: `Can't repeat by ${given}: ${problem}.` });
 });
 
-const oneEvent = Effect.fnUntraced(function* (threadId: number, id: number) {
+const oneEvent = Effect.fnUntraced(function* (threadId: string, id: string) {
   const sql = yield* SqlClient.SqlClient;
   const group = inGroup(yield* kindOf(threadId));
   const { calendars, kept } = yield* keptIn(threadId, sql`id = ${id}`);
@@ -136,7 +137,7 @@ const oneEvent = Effect.fnUntraced(function* (threadId: number, id: number) {
   );
 });
 
-const nextTwo = Effect.fnUntraced(function* (threadId: number, id: number, from?: string) {
+const nextTwo = Effect.fnUntraced(function* (threadId: string, id: string, from?: string) {
   const kept = yield* oneEvent(threadId, id);
   const series = seriesOf(kept.event);
 
@@ -152,13 +153,13 @@ const nextTwo = Effect.fnUntraced(function* (threadId: number, id: number, from?
 const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "calendar-changed" }));
 
 type NewRow = Times & {
-  readonly calendarId: number;
+  readonly calendarId: string;
   readonly uid: string;
   readonly title: string;
   readonly place: string;
   readonly notes: string;
   readonly busy: boolean;
-  readonly addedBy: number | null;
+  readonly addedBy: string | null;
   readonly rule: string | null;
 };
 
@@ -167,9 +168,10 @@ const insertEvent = Effect.fnUntraced(function* (row: NewRow) {
   const now = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: () => sql`
       insert into calendar_events ${sql.insert({
+        id: randomUUID(),
         calendar_id: row.calendarId,
         uid: row.uid,
         title: row.title,
@@ -191,7 +193,7 @@ const insertEvent = Effect.fnUntraced(function* (row: NewRow) {
 });
 
 export const createEvent = Effect.fn("calendar.create")(function* (
-  threadId: number,
+  threadId: string,
   given: Details & { readonly title: string; readonly starts: string },
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -271,7 +273,7 @@ const onlyBusy = (event: Occurrence): Occurrence => ({
 });
 
 const seenIn = Effect.fnUntraced(function* (
-  threadId: number,
+  threadId: string,
   which: Statement.Fragment,
   from: number,
   to: number,
@@ -297,8 +299,8 @@ const seenIn = Effect.fnUntraced(function* (
 export type Starting = { readonly event: Occurrence; readonly from: number; readonly to: number };
 
 export const startingIn = Effect.fn("calendar.startingIn")(function* (
-  threadId: number,
-  ids: ReadonlyArray<number> | null,
+  threadId: string,
+  ids: ReadonlyArray<string> | null,
   after: number,
   upTo: number,
   zone: string,
@@ -316,12 +318,12 @@ export const startingIn = Effect.fn("calendar.startingIn")(function* (
     .filter((event) => !event.hidden && (ids !== null || event.busy))
     .map((event): Starting => ({ event, ...spanOf(event, zone) }))
     .filter(({ from }) => from > after)
-    .toSorted((a, b) => a.from - b.from || a.event.id - b.event.id);
+    .toSorted((a, b) => a.from - b.from || a.event.title.localeCompare(b.event.title));
 });
 
 export const eventCalled = Effect.fn("calendar.eventCalled")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { kept } = yield* keptIn(threadId, sql`id = ${id}`);
@@ -330,7 +332,7 @@ export const eventCalled = Effect.fn("calendar.eventCalled")(function* (
 });
 
 export const listEvents = Effect.fn("calendar.list")(function* (
-  threadId: number,
+  threadId: string,
   given: { readonly from?: string; readonly to?: string; readonly search?: string },
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -360,7 +362,7 @@ export const listEvents = Effect.fn("calendar.list")(function* (
       ),
     )
     .map((event) => ({ event, at: spanOf(event, zone).from }))
-    .toSorted((a, b) => a.at - b.at || a.event.id - b.event.id)
+    .toSorted((a, b) => a.at - b.at || a.event.title.localeCompare(b.event.title))
     .map(({ event }) => event);
 
   return { zone, calendars, events: found.slice(0, mostListed), more: found.length > mostListed };
@@ -370,7 +372,7 @@ const spelled = (time: number, zone: string) =>
   localTo(time, zone).toString({ smallestUnit: "second" }).replace("T", " ");
 
 export const everyDate = Effect.fn("calendar.everyDate")(function* (
-  threadId: number,
+  threadId: string,
   zone: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -446,6 +448,7 @@ const changeOne = Effect.fnUntraced(function* (
 
   yield* sql`
     insert into calendar_events ${sql.insert({
+      id: randomUUID(),
       calendar_id: kept.event.calendarId,
       uid: kept.event.uid,
       series_id: kept.event.id,
@@ -480,7 +483,7 @@ const retimed = (before: Times, given: Details, zone: string) => {
 
 const saveEvent = Effect.fnUntraced(function* (
   { id, calendarId }: Row,
-  threadId: number,
+  threadId: string,
   details: Pick<Row, "title" | "place" | "notes" | "busy">,
   times: Times & { readonly rule: string | null },
   calendar: string | undefined,
@@ -501,7 +504,7 @@ const saveEvent = Effect.fnUntraced(function* (
 });
 
 const changeSeries = Effect.fnUntraced(function* (
-  threadId: number,
+  threadId: string,
   { event, changes }: Kept,
   series: Series,
   on: string,
@@ -617,8 +620,8 @@ const splitSeries = Effect.fnUntraced(function* (kept: Kept, series: Series, on:
 });
 
 export const updateEvent = Effect.fn("calendar.change")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
   given: Details & { readonly on?: string; readonly which?: Which },
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -664,8 +667,8 @@ export const updateEvent = Effect.fn("calendar.change")(function* (
 });
 
 export const deleteEvent = Effect.fn("calendar.delete")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
   given: { readonly on?: string; readonly which?: Which } = {},
 ) {
   const sql = yield* SqlClient.SqlClient;

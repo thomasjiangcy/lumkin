@@ -8,7 +8,7 @@ import { localIn } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
 import { threadFor } from "#external/threads.ts";
-import { NewDatabase } from "../new-database.ts";
+import { main, NewDatabase, owner } from "../new-database.ts";
 
 const Local = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -28,13 +28,14 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const sent = (
   files: ReadonlyArray<{ hash: string; mediaType: string; size: number; name?: string }>,
 ): Event => ({
-  id: 1,
-  threadId: 1,
+  id: "event",
+  seq: 1,
+  threadId: main,
   createdAt: 0,
   type: "input",
   data: {
-    queueId: 1,
-    authorId: 1,
+    queueId: "queued",
+    authorId: owner,
     receivedAt: 0,
     content: files.map((file) => ({ type: "file", ...file })),
   },
@@ -83,7 +84,7 @@ it.live("copies the files a message has into the thread's workspace, under their
       { ...unnamed, mediaType: "text/plain" },
     ];
 
-    yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
+    yield* copyAttachments(main, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
 
     expect(files.map(workspacePath)).toEqual([
       `attachments/${notes.hash.slice(0, 8)}/notes.md`,

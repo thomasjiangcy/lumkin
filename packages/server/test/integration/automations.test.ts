@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -19,19 +21,21 @@ import { mainThread, readThread, startThread, startThreadOn } from "#thread/thre
 import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewDatabase, NewWorkspace } from "./new-database.ts";
+import { inNewDataDirectory, NewDatabase, NewWorkspace, owner, side } from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
 const automation = (
   instructions: string,
   start: number,
-  state: { readonly enabled?: boolean; readonly deleted?: boolean; readonly home?: number } = {},
+  state: { readonly enabled?: boolean; readonly deleted?: boolean; readonly home?: string } = {},
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const [row] = yield* sql<{ readonly id: number }>`
+    const id = randomUUID();
+    yield* sql`
       insert into automations ${sql.insert({
+        id,
         thread_id: state.home ?? (yield* mainThread()),
         name: "Reminder",
         instructions,
@@ -41,22 +45,21 @@ const automation = (
         created_at: 0,
         changed_at: 0,
       })}
-      returning id
     `;
 
-    return row?.id ?? 0;
+    return id;
   });
 
 const runs = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql<{
-    readonly automationId: number;
-    readonly threadId: number;
+    readonly automationId: string;
+    readonly threadId: string;
     readonly dueAt: number;
   }>`
     select automation_id as automationId, thread_id as threadId, due_at as dueAt
-    from automation_runs order by id
+    from automation_runs order by rowid
   `;
 });
 
@@ -79,7 +82,7 @@ it.live("runs an automation once when it's due, in a thread of its own", () =>
     expect(others).toEqual([]);
     expect(run).toMatchObject({ automationId: id, dueAt: at("2026-12-21T10:00:00Z") });
 
-    const threadId = run?.threadId ?? 0;
+    const threadId = run?.threadId ?? "";
     expect(yield* kindOf(threadId)).toBe("automation");
     expect((yield* waitingInputs(threadId)).map(({ data }) => data)).toEqual([
       {
@@ -125,11 +128,11 @@ it.live("never changes or removes a deleted automation", () =>
     yield* sql`update automations set enabled_at = null where id = ${kept}`;
     yield* Effect.flip(sql`update automations set deleted_at = null where id = ${deleted}`);
     yield* Effect.flip(sql`update automations set enabled_at = 5 where id = ${deleted}`);
-    yield* Effect.flip(sql`update automations set thread_id = 2 where id = ${kept}`);
+    yield* Effect.flip(sql`update automations set thread_id = ${side} where id = ${kept}`);
     yield* Effect.flip(sql`delete from automations`);
 
     expect(
-      yield* sql`select id, enabled_at as enabledAt, deleted_at as deletedAt from automations order by id`,
+      yield* sql`select id, enabled_at as enabledAt, deleted_at as deletedAt from automations order by rowid`,
     ).toEqual([
       { id: kept, enabledAt: null, deletedAt: null },
       { id: deleted, enabledAt: 0, deletedAt: 0 },
@@ -137,15 +140,17 @@ it.live("never changes or removes a deleted automation", () =>
   }).pipe(Effect.provide(NewDatabase)),
 );
 
-const runOf = (automationId: number) =>
+let due = 0;
+const runOf = (automationId: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const threadId = yield* startThread();
 
     yield* sql`insert into automation_runs ${sql.insert({
+      id: randomUUID(),
       automation_id: automationId,
       thread_id: threadId,
-      due_at: threadId,
+      due_at: ++due,
       created_at: 0,
     })}`;
 
@@ -196,7 +201,7 @@ it.live("holds a message back until the turn it would land in is over", () =>
 
     yield* addInput({
       threadId: main,
-      data: { authorId: 1, content: [{ type: "text", text: "Hi." }] },
+      data: { authorId: owner, content: [{ type: "text", text: "Hi." }] },
     });
     const claim = yield* claimed;
     yield* runIteration(claim, () =>
@@ -219,7 +224,7 @@ it.live("shows the model a message that came just before the owner wrote", () =>
     yield* sendFromRun(run, "call-1", "Call Mum.");
     yield* addInput({
       threadId: main,
-      data: { authorId: 1, content: [{ type: "text", text: "Why?" }] },
+      data: { authorId: owner, content: [{ type: "text", text: "Why?" }] },
     });
     yield* runIteration(yield* claimed, () =>
       Effect.as(
@@ -241,7 +246,7 @@ it.live("sends nothing that's empty, from a deleted automation, or to a chat it 
     const blocked = yield* runOf(yield* automation("Bins.", 0, { home: group.threadId }));
     yield* setBlocked("telegram", "-100", true);
 
-    const why = (threadId: number, text = "Hello.") =>
+    const why = (threadId: string, text = "Hello.") =>
       sendFromRun(threadId, "call-1", text).pipe(
         Effect.flip,
         Effect.map((error) => (error._tag === "CantSend" ? error.why : error)),
@@ -259,7 +264,7 @@ it.live("gives a group's automation the group's kind, and the owner's its own", 
   Effect.gen(function* () {
     const group = yield* threadFor("telegram", "-100", "shared");
     const own = yield* threadFor("telegram", "42", "private");
-    const kindIn = (home: number) =>
+    const kindIn = (home: string) =>
       automation("Remind us.", 0, { home }).pipe(Effect.flatMap(runOf), Effect.flatMap(kindOf));
 
     expect(yield* kindIn(group.threadId)).toBe("shared-automation");
@@ -299,7 +304,7 @@ it.live("can be answered in a thread, and counts as unread in one it was sent to
     yield* runIteration(claim, neverSteps);
     yield* releaseClaim(claim);
     const [sent] = yield* readEvents(main);
-    const thread = yield* startThreadOn(sent?.id ?? 0);
+    const thread = yield* startThreadOn(sent?.id ?? "");
     const second = yield* runOf(yield* automation("And here.", 0, { home: thread }));
 
     yield* sendFromRun(second, "call-1", "Dad too.");
@@ -319,11 +324,11 @@ const outOfPlan = {
   provider: "claude_plan" as const,
 };
 
-const failing = (runThreadId: number, error?: typeof outOfPlan) =>
+const failing = (runThreadId: string, error?: typeof outOfPlan) =>
   Effect.gen(function* () {
     yield* addInput({
       threadId: runThreadId,
-      data: { authorId: 1, content: [{ type: "text", text: "It's time." }] },
+      data: { authorId: owner, content: [{ type: "text", text: "It's time." }] },
     });
     const claim = yield* claimed;
     expect(claim.threadId).toBe(runThreadId);
@@ -385,7 +390,7 @@ it.live("holds a failure back until the turn it would land in is over", () =>
     yield* failing(run);
     yield* addInput({
       threadId: main,
-      data: { authorId: 1, content: [{ type: "text", text: "Hi." }] },
+      data: { authorId: owner, content: [{ type: "text", text: "Hi." }] },
     });
     const claim = yield* claimed;
     yield* runIteration(claim, () => Effect.succeed("continue" as const));
@@ -393,7 +398,7 @@ it.live("holds a failure back until the turn it would land in is over", () =>
     yield* releaseClaim(claim);
     yield* addInput({
       threadId: second,
-      data: { authorId: 1, content: [{ type: "text", text: "It's time." }] },
+      data: { authorId: owner, content: [{ type: "text", text: "It's time." }] },
     });
     expect(yield* inMain).toEqual(["run-failed", "input"]);
 
@@ -439,6 +444,7 @@ it.live("goes out on Telegram as just its words when it's a reminder", () =>
     const sql = yield* SqlClient.SqlClient;
     const { threadId } = yield* threadFor("telegram", "-100", "shared");
     yield* sql`insert into automations ${sql.insert({
+      id: randomUUID(),
       thread_id: threadId,
       message: "Bins go **out** today.",
       trigger: JSON.stringify({ kind: "time", start: 1 }),

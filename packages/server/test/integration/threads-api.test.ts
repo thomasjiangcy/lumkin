@@ -5,7 +5,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { declineAsk, openAsk } from "#thread/asks.ts";
+import { declineAsk, openAsk, openCards } from "#thread/asks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
 import { handOff } from "#thread/threads.ts";
@@ -17,7 +17,14 @@ import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { updateSetting } from "#settings.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import {
+  eventAt,
+  inNewDataDirectory,
+  nothing,
+  owner,
+  ServerDatabase,
+  side,
+} from "./new-database.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
@@ -49,6 +56,14 @@ const post = (url: string, body: unknown) =>
 
 const start = (parentEventId: unknown) => post("/threads", { parentEventId });
 
+const startOn = Effect.fnUntraced(function* (seq: number) {
+  const { status, body } = yield* start(yield* eventAt(seq));
+
+  expect(status).toBe(200);
+
+  return (yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))(body)).id;
+});
+
 const message = (text: string) => ({ content: [{ type: "text", text }] });
 
 type Responded = Extract<NewEvent, { type: "model-responded" }>;
@@ -78,7 +93,7 @@ const aTurnInMain = Effect.gen(function* () {
   );
   yield* appendEvent(main, responded([{ type: "text", text: "Where would you like to start?" }]));
 
-  yield* post("/threads/2/messages", message("Hi."));
+  yield* post(`/threads/${side}/messages`, message("Hi."));
   yield* takeInputs(Option.getOrThrow(yield* claimThread()));
 
   return main;
@@ -88,8 +103,9 @@ it.live("starts a thread on the owner's message, and on Lumkin's reply, in main"
   Effect.gen(function* () {
     yield* aTurnInMain;
 
-    expect(yield* start(1)).toEqual({ status: 200, body: { id: 3 } });
-    expect(yield* start(3)).toEqual({ status: 200, body: { id: 4 } });
+    const threads = [yield* startOn(1), yield* startOn(3)];
+
+    expect(yield* read("main")).toMatchObject({ threads: threads.map((id) => ({ id })) });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -97,8 +113,7 @@ it.live("gives the thread a message already has", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
 
-    expect(yield* start(3)).toEqual({ status: 200, body: { id: 3 } });
-    expect(yield* start(3)).toEqual({ status: 200, body: { id: 3 } });
+    expect(yield* startOn(3)).toBe(yield* startOn(3));
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -106,8 +121,8 @@ it.live("refuses what isn't a message in main", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
 
-    for (const eventId of [2, 4, 99]) {
-      expect(yield* start(eventId)).toEqual({ status: 422, body: undefined });
+    for (const seq of [2, 4, 99]) {
+      expect(yield* start(yield* eventAt(seq))).toEqual({ status: 422, body: undefined });
     }
     expect((yield* start("one")).status).toBe(400);
   }).pipe(Effect.provide(TestServer)),
@@ -117,21 +132,22 @@ it.live("gives one message of a thread, and nothing that isn't one", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
 
-    const found = yield* HttpClient.get("/threads/main/messages/3");
-    expect(yield* found.json).toMatchObject({ id: 3, type: "model-responded" });
+    const found = yield* HttpClient.get(`/threads/main/messages/${yield* eventAt(3)}`);
+    expect(yield* found.json).toMatchObject({ seq: 3, type: "model-responded" });
 
-    for (const path of ["/threads/main/messages/2", "/threads/main/messages/4"]) {
+    for (const seq of [2, 4, 99]) {
+      const path = `/threads/main/messages/${yield* eventAt(seq)}`;
+
       expect((yield* HttpClient.get(path)).status).toBe(404);
     }
-    expect((yield* HttpClient.get("/threads/main/messages/99")).status).toBe(404);
+    expect((yield* HttpClient.get("/threads/main/messages/3")).status).toBe(400);
   }).pipe(Effect.provide(TestServer)),
 );
 
 it.live("takes messages in the thread it starts", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
-    const thread = 3;
-    expect(yield* start(3)).toEqual({ status: 200, body: { id: thread } });
+    const thread = yield* startOn(3);
 
     expect((yield* post(`/threads/${thread}/messages`, message("Where to stay?"))).status).toBe(
       202,
@@ -145,7 +161,7 @@ it.live("takes messages in the thread it starts", () =>
   }).pipe(Effect.provide(TestServer)),
 );
 
-const read = (threadId: number | "main") =>
+const read = (threadId: string) =>
   Effect.flatMap(HttpClient.get(`/threads/${threadId}/events`), (response) => response.json);
 
 it.live("lists main's threads, with their replies, the latest, and whether Lumkin is busy", () =>
@@ -153,8 +169,8 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
 
-    expect(yield* start(3)).toEqual({ status: 200, body: { id: 3 } });
-    yield* post("/threads/3/messages", message("Book the 9:00."));
+    const booked = yield* startOn(3);
+    yield* post(`/threads/${booked}/messages`, message("Book the 9:00."));
     const booking = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(booking);
     yield* appendEvent(
@@ -167,29 +183,41 @@ it.live("lists main's threads, with their replies, the latest, and whether Lumki
         "toolUse",
       ),
     );
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, working: true }] });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id: booked, working: true }] });
 
     yield* appendEvent(booking, responded([{ type: "text", text: "Booked." }]));
     yield* appendEvent(booking, { type: turnFinished, data: { reason: "done" } });
     expect(yield* read("main")).toMatchObject({
-      threads: [{ id: 3, replies: 2, latest: "Booked.", working: false }],
+      threads: [{ id: booked, replies: 2, latest: "Booked.", working: false }],
     });
 
-    yield* post("/threads/3/messages", message("Cancel it."));
+    yield* post(`/threads/${booked}/messages`, message("Cancel it."));
     yield* takeInputs(booking);
     yield* appendEvent(booking, responded([{ type: "text", text: "Sorry," }], "error"));
     yield* appendEvent(booking, { type: turnFinished, data: { reason: "failed" } });
 
-    yield* start(1);
-    yield* post("/threads/4/messages", message("Where   to\nstay?"));
+    const staying = yield* startOn(1);
+    yield* post(`/threads/${staying}/messages`, message("Where   to\nstay?"));
 
     expect(yield* read("main")).toMatchObject({
       threads: [
-        { id: 4, parentEventId: 1, replies: 1, latest: "Where   to\nstay?", working: true },
-        { id: 3, parentEventId: 3, replies: 3, latest: "Cancel it.", working: false },
+        {
+          id: staying,
+          parentEventId: yield* eventAt(1),
+          replies: 1,
+          latest: "Where   to\nstay?",
+          working: true,
+        },
+        {
+          id: booked,
+          parentEventId: yield* eventAt(3),
+          replies: 3,
+          latest: "Cancel it.",
+          working: false,
+        },
       ],
     });
-    expect(yield* read(3)).toMatchObject({ threads: [] });
+    expect(yield* read(booked)).toMatchObject({ threads: [] });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -197,31 +225,31 @@ it.live("marks how far the owner has read a thread, only ever further on", () =>
   Effect.gen(function* () {
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
-    yield* start(3);
-    yield* post("/threads/3/messages", message("Book the 9:00."));
+    const id = yield* startOn(3);
+    yield* post(`/threads/${id}/messages`, message("Book the 9:00."));
     const thread = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(thread);
     const booked = yield* appendEvent(thread, responded([{ type: "text", text: "Booked." }]));
 
-    expect(yield* read(3)).toMatchObject({ readUpTo: null });
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
+    expect(yield* read(id)).toMatchObject({ readUpTo: null });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: true }] });
 
-    expect(yield* post("/threads/3/read", { upTo: booked.id })).toMatchObject({ status: 204 });
-    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
+    expect(yield* post(`/threads/${id}/read`, { upTo: booked.seq })).toMatchObject({ status: 204 });
+    expect(yield* read(id)).toMatchObject({ readUpTo: booked.seq });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: false }] });
 
-    yield* post("/threads/3/read", { upTo: booked.id - 1 });
-    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
-    yield* post("/threads/3/read", { upTo: booked.id + 100 });
-    expect(yield* read(3)).toMatchObject({ readUpTo: booked.id });
+    yield* post(`/threads/${id}/read`, { upTo: booked.seq - 1 });
+    expect(yield* read(id)).toMatchObject({ readUpTo: booked.seq });
+    yield* post(`/threads/${id}/read`, { upTo: booked.seq + 100 });
+    expect(yield* read(id)).toMatchObject({ readUpTo: booked.seq });
 
-    yield* post("/threads/3/messages", message("And a hotel?"));
+    yield* post(`/threads/${id}/messages`, message("And a hotel?"));
     yield* takeInputs(thread);
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: false }] });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: false }] });
     yield* appendEvent(thread, responded([{ type: "text", text: "Found one." }]));
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, unread: true }] });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: true }] });
 
-    expect(yield* post("/threads/9/read", { upTo: 1 })).toMatchObject({ status: 404 });
+    expect(yield* post(`/threads/${nothing}/read`, { upTo: 1 })).toMatchObject({ status: 404 });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -229,20 +257,20 @@ it.live("says which threads wait for the owner to answer a card", () =>
   Effect.gen(function* () {
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
-    yield* start(3);
-    yield* post("/threads/3/messages", message("Check my calendar."));
+    const id = yield* startOn(3);
+    yield* post(`/threads/${id}/messages`, message("Check my calendar."));
     const thread = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(thread);
 
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, asking: false }] });
 
     yield* openAsk(thread.threadId, "call_1", { kind: "google" });
     expect(yield* read("main")).toMatchObject({
-      threads: [{ id: 3, working: true, asking: true }],
+      threads: [{ id, working: true, asking: true }],
     });
 
     yield* declineAsk(thread.threadId, "call_1");
-    expect(yield* read("main")).toMatchObject({ threads: [{ id: 3, asking: false }] });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, asking: false }] });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -250,14 +278,25 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
   Effect.gen(function* () {
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
-    yield* start(3);
-    yield* post("/threads/3/messages", message("Check my calendar and the news."));
+    const id = yield* startOn(3);
+    yield* post(`/threads/${id}/messages`, message("Check my calendar and the news."));
     const thread = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(thread);
+    for (const toolCallId of ["call_1", "call_2", "call_3"]) {
+      yield* appendEvent(thread, {
+        type: "tool-started",
+        data: { toolCallId, name: "connect", arguments: {} },
+      });
+    }
     expect(yield* openAsk(thread.threadId, "call_1", { kind: "google" })).toBe(true);
     expect(yield* openAsk(thread.threadId, "call_2", { kind: "search" })).toBe(true);
     expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(false);
-    const ask = (id: number) =>
+    const idOf = (toolCallId: string) =>
+      Effect.map(
+        openCards(id),
+        (cards) => cards.find(({ ask }) => ask.toolCallId === toolCallId)?.id ?? nothing,
+      );
+    const ask = (id: string) =>
       Effect.flatMap(HttpClient.get(`/open-asks/${id}`), (response) =>
         Effect.map(response.status === 200 ? response.json : Effect.succeed(undefined), (body) => ({
           status: response.status,
@@ -266,17 +305,21 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
       );
     const google = (toolCallId: string) => ({ toolCallId, kind: "google" });
 
-    expect(yield* ask(1)).toEqual({ status: 200, body: { thread: 3, ask: google("call_1") } });
-    expect(yield* ask(2)).toEqual({
+    const first = yield* idOf("call_1");
+    expect(yield* ask(first)).toEqual({ status: 200, body: { thread: id, ask: google("call_1") } });
+    expect(yield* ask(yield* idOf("call_2"))).toEqual({
       status: 200,
-      body: { thread: 3, ask: { toolCallId: "call_2", kind: "search" } },
+      body: { thread: id, ask: { toolCallId: "call_2", kind: "search" } },
     });
 
     yield* declineAsk(thread.threadId, "call_1");
-    expect(yield* ask(1)).toEqual({ status: 404, body: undefined });
+    expect(yield* ask(first)).toEqual({ status: 404, body: undefined });
     expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(true);
-    expect(yield* ask(3)).toEqual({ status: 200, body: { thread: 3, ask: google("call_3") } });
-    expect(yield* ask(9)).toEqual({ status: 404, body: undefined });
+    expect(yield* ask(yield* idOf("call_3"))).toEqual({
+      status: 200,
+      body: { thread: id, ask: google("call_3") },
+    });
+    expect(yield* ask(nothing)).toEqual({ status: 404, body: undefined });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -288,11 +331,11 @@ it.live("hands the owner's message to a thread only from main, while its turn an
 
     const handed = yield* handOff(main.threadId, 1);
     expect(yield* handOff(main.threadId, 1)).toBe(handed);
-    expect(yield* read(handed)).toMatchObject({ parent: { id: 1 }, events: [] });
+    expect(yield* read(handed)).toMatchObject({ parent: { seq: 1 }, events: [] });
     expect(yield* read("main")).toMatchObject({
-      threads: [{ id: handed, parentEventId: 1, replies: 0, working: true }],
+      threads: [{ id: handed, parentEventId: yield* eventAt(1), replies: 0, working: true }],
     });
-    expect((yield* readHistory(handed)).map(({ id }) => id)).toEqual([1]);
+    expect((yield* readHistory(handed)).map(({ seq }) => seq)).toEqual([1]);
 
     const why = (messageId: number, from = main.threadId) =>
       Effect.map(Effect.flip(handOff(from, messageId)), (error) =>
@@ -310,7 +353,7 @@ it.live("hands the owner's message to a thread only from main, while its turn an
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
     yield* post("/threads/main/messages", message("And a car."));
     yield* takeInputs(main);
-    yield* start(7);
+    yield* startOn(7);
 
     expect(yield* why(4)).toBe("Message 4 was answered in an earlier turn.");
     expect(yield* why(7)).toBe("Message 7 has a thread already.");
@@ -320,9 +363,9 @@ it.live("hands the owner's message to a thread only from main, while its turn an
 it.live("says which message a thread is on, and nothing for main", () =>
   Effect.gen(function* () {
     yield* aTurnInMain;
-    yield* start(3);
+    const thread = yield* startOn(3);
 
-    expect(yield* read(3)).toMatchObject({ parent: { id: 3 } });
+    expect(yield* read(thread)).toMatchObject({ parent: { seq: 3 } });
     expect(yield* read("main")).toMatchObject({ parent: null });
   }).pipe(Effect.provide(TestServer)),
 );
@@ -331,14 +374,14 @@ it.live("previews a long reply cut short, and a message of files by their names"
   Effect.gen(function* () {
     const main = yield* aTurnInMain;
     yield* appendEvent(main, { type: turnFinished, data: { reason: "done" } });
-    yield* start(3);
-    yield* start(1);
+    const long = yield* startOn(3);
+    const files = yield* startOn(1);
 
-    yield* post("/threads/3/messages", message("Kyoto ".repeat(200)));
+    yield* post(`/threads/${long}/messages`, message("Kyoto ".repeat(200)));
     yield* addInput({
-      threadId: 4,
+      threadId: files,
       data: {
-        authorId: 1,
+        authorId: owner,
         content: [
           {
             type: "file",
@@ -363,7 +406,7 @@ const Listed = Schema.Struct({
   threads: Schema.Array(Schema.Struct({ latest: Schema.NullOr(Schema.String) })),
 });
 
-const takeTurns = Effect.fnUntraced(function* (thread: number | "main", count: number) {
+const takeTurns = Effect.fnUntraced(function* (thread: string, count: number) {
   yield* post(`/threads/${thread}/messages`, message("Hi."));
   const claim = Option.getOrThrow(yield* claimThread());
 
@@ -378,7 +421,7 @@ const takeTurns = Effect.fnUntraced(function* (thread: number | "main", count: n
 });
 
 const Page = Schema.Struct({
-  events: Schema.Array(Schema.Struct({ id: Schema.Int, type: Schema.String })),
+  events: Schema.Array(Schema.Struct({ seq: Schema.Int, type: Schema.String })),
   earlier: Schema.NullOr(Schema.Int),
 });
 
@@ -388,9 +431,9 @@ const page = (path: string) =>
     Effect.flatMap(Schema.decodeUnknownEffect(Page)),
     Effect.map(({ events, ...rest }) => ({
       ...rest,
-      from: events[0]?.id,
+      from: events[0]?.seq,
       starts: events[0]?.type,
-      to: events.at(-1)?.id,
+      to: events.at(-1)?.seq,
       turns: events.filter(({ type }) => type === turnFinished).length,
     })),
   );
@@ -426,21 +469,21 @@ it.live("opens on the latest turns, and gives the earlier ones in whole turns", 
     expect(yield* page("/threads/main/events?after=160")).toMatchObject({ from: 161, to: 161 });
 
     expect(
-      (yield* HttpClient.get("/threads/99/events/earlier?before=5&showSteps=true")).status,
+      (yield* HttpClient.get(`/threads/${nothing}/events/earlier?before=5&showSteps=true`)).status,
     ).toBe(404);
   }).pipe(Effect.provide(TestServer)),
 );
 
 it.live("opens a thread far enough back to show all that's unread", () =>
   Effect.gen(function* () {
-    yield* takeTurns(2, 53);
-    expect(yield* page("/threads/2/events")).toMatchObject({ from: 11, turns: 50 });
+    yield* takeTurns(side, 53);
+    expect(yield* page(`/threads/${side}/events`)).toMatchObject({ from: 11, turns: 50 });
 
-    yield* post("/threads/2/read", { upTo: 6 });
-    expect(yield* page("/threads/2/events")).toMatchObject({ from: 5, turns: 52 });
+    yield* post(`/threads/${side}/read`, { upTo: 6 });
+    expect(yield* page(`/threads/${side}/events`)).toMatchObject({ from: 5, turns: 52 });
 
-    yield* post("/threads/2/read", { upTo: 160 });
-    expect(yield* page("/threads/2/events")).toMatchObject({ from: 11, turns: 50 });
+    yield* post(`/threads/${side}/read`, { upTo: 160 });
+    expect(yield* page(`/threads/${side}/events`)).toMatchObject({ from: 11, turns: 50 });
   }).pipe(Effect.provide(TestServer)),
 );
 
@@ -479,9 +522,9 @@ it.live("sends steps without what they gave back or what's private to the model"
     const output = yield* HttpClient.get(`/threads/main/outputs/${finished.id}`);
     expect(yield* output.json).toEqual({ content });
     for (const path of [
-      `/threads/main/outputs/${finished.id - 1}`,
-      `/threads/2/outputs/${finished.id}`,
-      "/threads/main/outputs/99",
+      `/threads/main/outputs/${yield* eventAt(finished.seq - 1)}`,
+      `/threads/${side}/outputs/${finished.id}`,
+      `/threads/main/outputs/${nothing}`,
     ]) {
       expect((yield* HttpClient.get(path)).status).toBe(404);
     }

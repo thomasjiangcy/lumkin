@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { guestName } from "#people.ts";
@@ -11,7 +14,7 @@ import { addInput, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
-  readonly threadId: number;
+  readonly threadId: string;
 }> {}
 
 export const startThread = Effect.fn("threads.start")(function* () {
@@ -19,8 +22,9 @@ export const startThread = Effect.fn("threads.start")(function* () {
   const createdAt = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.Int }),
-    execute: () => sql`insert into threads (created_at) values (${createdAt}) returning id`,
+    Result: Schema.Struct({ id: Id }),
+    execute: () =>
+      sql`insert into threads ${sql.insert({ id: randomUUID(), created_at: createdAt })} returning id`,
   });
 
   const { id } = yield* insert(undefined);
@@ -29,7 +33,7 @@ export const startThread = Effect.fn("threads.start")(function* () {
 });
 
 export class NotAMessage extends Data.TaggedError("NotAMessage")<{
-  readonly eventId: number;
+  readonly eventId: string;
 }> {}
 
 const isMessage = (event: Event) =>
@@ -38,8 +42,8 @@ const isMessage = (event: Event) =>
   (event.type === "model-responded" && event.data.content.some((part) => part.type === "text"));
 
 export const readMessage = Effect.fn("threads.readMessage")(function* (
-  threadId: number,
-  eventId: number,
+  threadId: string,
+  eventId: string,
 ) {
   const event = yield* readEvent(eventId);
 
@@ -47,8 +51,8 @@ export const readMessage = Effect.fn("threads.readMessage")(function* (
 });
 
 export const readOutput = Effect.fn("threads.readOutput")(function* (
-  threadId: number,
-  eventId: number,
+  threadId: string,
+  eventId: string,
 ) {
   const event = yield* readEvent(eventId);
 
@@ -59,19 +63,23 @@ export const readOutput = Effect.fn("threads.readOutput")(function* (
   );
 });
 
-export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: number) {
+export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEventId: string) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const existing = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id }),
     execute: (id) => sql`select id from threads where parent_event_id = ${id}`,
   });
   const insert = SqlSchema.findOne({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id }),
     execute: (id) => sql`
-      insert into threads (parent_event_id, created_at) values (${id}, ${createdAt}) returning id
+      insert into threads ${sql.insert({
+        id: randomUUID(),
+        parent_event_id: id,
+        created_at: createdAt,
+      })} returning id
     `,
   });
 
@@ -93,8 +101,8 @@ export const startThreadOn = Effect.fn("threads.startOn")(function* (parentEvent
 export class CantHandOff extends Data.TaggedError("CantHandOff")<{ readonly why: string }> {}
 
 export const handOff = Effect.fn("threads.handOff")(function* (
-  fromThread: number,
-  messageId: number,
+  fromThread: string,
+  messageSeq: number,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -102,27 +110,31 @@ export const handOff = Effect.fn("threads.handOff")(function* (
   const main = yield* mainThread();
   const message = SqlSchema.findOneOption({
     Request: Schema.Int,
-    Result: Schema.Struct({ answered: Schema.Int }),
-    execute: (id) => sql`
-      select exists (
+    Result: Schema.Struct({ id: Id, answered: Schema.Int }),
+    execute: (seq) => sql`
+      select id, exists (
         select 1 from events as later where later.thread_id = events.thread_id
-        and later.type = ${turnFinished} and later.id > events.id
+        and later.type = ${turnFinished} and later.seq > events.seq
       ) as answered
-      from events where id = ${id} and thread_id = ${main} and type = 'input'
+      from events where seq = ${seq} and thread_id = ${main} and type = 'input'
     `,
   });
   const existing = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int, handedOff: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id, handedOff: Schema.Int }),
     execute: (id) =>
       sql`select id, handed_off as handedOff from threads where parent_event_id = ${id}`,
   });
   const insert = SqlSchema.findOne({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id }),
     execute: (id) => sql`
-      insert into threads (parent_event_id, handed_off, created_at)
-      values (${id}, 1, ${createdAt}) returning id
+      insert into threads ${sql.insert({
+        id: randomUUID(),
+        parent_event_id: id,
+        handed_off: 1,
+        created_at: createdAt,
+      })} returning id
     `,
   });
 
@@ -132,25 +144,25 @@ export const handOff = Effect.fn("threads.handOff")(function* (
 
   const id = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const found = yield* existing(messageId);
+      const event = yield* message(messageSeq);
+      if (Option.isNone(event)) {
+        return yield* new CantHandOff({
+          why: `There's no message of the owner's with id ${messageSeq}.`,
+        });
+      }
+      const found = yield* existing(event.value.id);
       if (Option.isSome(found)) {
         return found.value.handedOff === 1
           ? found.value.id
-          : yield* new CantHandOff({ why: `Message ${messageId} has a thread already.` });
-      }
-      const event = yield* message(messageId);
-      if (Option.isNone(event)) {
-        return yield* new CantHandOff({
-          why: `There's no message of the owner's with id ${messageId}.`,
-        });
+          : yield* new CantHandOff({ why: `Message ${messageSeq} has a thread already.` });
       }
       if (event.value.answered === 1) {
         return yield* new CantHandOff({
-          why: `Message ${messageId} was answered in an earlier turn.`,
+          why: `Message ${messageSeq} was answered in an earlier turn.`,
         });
       }
 
-      return (yield* insert(messageId)).id;
+      return (yield* insert(event.value.id)).id;
     }),
   );
 
@@ -160,14 +172,13 @@ export const handOff = Effect.fn("threads.handOff")(function* (
   return id;
 });
 
-export const threadNumber = (id: number | "main") =>
-  id === "main" ? mainThread() : Effect.succeed(id);
+export const threadIn = (id: string) => (id === "main" ? mainThread() : Effect.succeed(id));
 
 export const mainThread = Effect.fn("threads.main")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: () => sql`select id from threads where main = 1`,
   });
 
@@ -176,11 +187,11 @@ export const mainThread = Effect.fn("threads.main")(function* () {
   return id;
 });
 
-const ensureExists = Effect.fnUntraced(function* (threadId: number) {
+const ensureExists = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ id: Id }),
     execute: (id) => sql`select id from threads where id = ${id}`,
   });
 
@@ -190,15 +201,15 @@ const ensureExists = Effect.fnUntraced(function* (threadId: number) {
 });
 
 export class KeyUsedElsewhere extends Data.TaggedError("KeyUsedElsewhere")<{
-  readonly threadId: number;
+  readonly threadId: string;
 }> {}
 
 const sentBefore = (idempotencyKey: string | undefined) =>
   idempotencyKey === undefined ? Effect.succeedNone : findSent(idempotencyKey);
 
 const receive = Effect.fnUntraced(function* (
-  threadId: number,
-  authorId: number,
+  threadId: string,
+  authorId: string,
   content: typeof Content.Type,
   idempotencyKey: string | undefined,
 ) {
@@ -220,8 +231,8 @@ const receive = Effect.fnUntraced(function* (
 });
 
 export const sendMessage = Effect.fn("threads.send")(function* (
-  threadId: number,
-  authorId: number,
+  threadId: string,
+  authorId: string,
   content: typeof Content.Type,
   idempotencyKey?: string,
 ) {
@@ -270,13 +281,13 @@ const preview = (parts: typeof Parts.Type) => {
   return said.length > previewLength ? `${said.slice(0, previewLength - 1)}…` : said;
 };
 
-const threadsOn = Effect.fnUntraced(function* (threadId: number) {
+const threadsOn = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({
-      id: Schema.Int,
-      parentEventId: Schema.Int,
+      id: Id,
+      parentEventId: Id,
       replies: Schema.Int,
       latest: Schema.NullOr(Parts),
       working: Schema.Int,
@@ -290,24 +301,24 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
           + (select count(*) from queue where queue.thread_id = threads.id) as replies,
         coalesce(
           (select json_extract(data, '$.content') from queue
-            where queue.thread_id = threads.id order by id desc limit 1),
+            where queue.thread_id = threads.id order by seq desc limit 1),
           (select case when json_array_length(data, '$.content') = 0
               then json_array(json_object('type', 'text', 'text', json_extract(data, '$.event.title')))
               else json_extract(data, '$.content') end
             from events where events.thread_id = threads.id
             and (type in ('input', 'sent') or json_extract(data, '$.stopReason') = 'stop')
-            order by id desc limit 1)
+            order by seq desc limit 1)
         ) as latest,
         exists (select 1 from queue where queue.thread_id = threads.id)
           or coalesce((select type from events where events.thread_id = threads.id
-            order by id desc limit 1) <> ${turnFinished}, threads.handed_off) as working,
+            order by seq desc limit 1) <> ${turnFinished}, threads.handed_off) as working,
         exists (select 1 from events where events.thread_id = threads.id
-          and events.id > coalesce(threads.read_up_to, 0)
+          and events.seq > coalesce(threads.read_up_to, 0)
           and (type = 'sent' or json_extract(data, '$.stopReason') = 'stop')) as unread,
         exists (select 1 from asks where asks.thread_id = threads.id and answer is null) as asking
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}
-      order by threads.parent_event_id
+      order by parent.seq
     `,
   });
 
@@ -320,12 +331,12 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
   }));
 });
 
-const threadRow = Effect.fnUntraced(function* (threadId: number) {
+const threadRow = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({
-      parentEventId: Schema.NullOr(Schema.Int),
+      parentEventId: Schema.NullOr(Id),
       readUpTo: Schema.NullOr(Schema.Int),
     }),
     execute: (id) => sql`
@@ -336,20 +347,20 @@ const threadRow = Effect.fnUntraced(function* (threadId: number) {
   return yield* find(threadId);
 });
 
-export const forkOf = Effect.fnUntraced(function* (threadId: number) {
+export const forkOf = Effect.fnUntraced(function* (threadId: string) {
   const { parentEventId } = yield* threadRow(threadId);
 
   return parentEventId === null ? undefined : { threadId, parentEventId };
 });
 
-export const markRead = Effect.fn("threads.markRead")(function* (threadId: number, upTo: number) {
+export const markRead = Effect.fn("threads.markRead")(function* (threadId: string, upTo: number) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* ensureExists(threadId);
   const moved = yield* sql`
-    with last as (select coalesce(max(id), 0) as id from events where thread_id = ${threadId})
-    update threads set read_up_to = min(${upTo}, (select id from last))
-    where id = ${threadId} and coalesce(read_up_to, 0) < min(${upTo}, (select id from last))
+    with last as (select coalesce(max(seq), 0) as seq from events where thread_id = ${threadId})
+    update threads set read_up_to = min(${upTo}, (select seq from last))
+    where id = ${threadId} and coalesce(read_up_to, 0) < min(${upTo}, (select seq from last))
     returning id
   `;
 
@@ -360,11 +371,11 @@ export const markRead = Effect.fn("threads.markRead")(function* (threadId: numbe
 
 const turnsPerPage = 50;
 
-const earlierThan = Effect.fnUntraced(function* (threadId: number, [first]: ReadonlyArray<Event>) {
-  return first === undefined || first.id === (yield* firstEvent(threadId)) ? null : first.id;
+const earlierThan = Effect.fnUntraced(function* (threadId: string, [first]: ReadonlyArray<Event>) {
+  return first === undefined || first.seq === (yield* firstEvent(threadId)) ? null : first.seq;
 });
 
-export const readThread = Effect.fn("threads.read")(function* (threadId: number, after?: number) {
+export const readThread = Effect.fn("threads.read")(function* (threadId: string, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql.withTransaction(
@@ -393,7 +404,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: number,
 });
 
 export const readEarlier = Effect.fn("threads.readEarlier")(function* (
-  threadId: number,
+  threadId: string,
   before: number,
 ) {
   yield* ensureExists(threadId);

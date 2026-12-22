@@ -7,6 +7,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
+import { Id } from "./ids.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
@@ -66,18 +67,18 @@ export const Upload = Schema.Struct({
 });
 
 const thread = {
-  id: Schema.Union([Schema.Literal("main"), Schema.NumberFromString.check(Schema.isInt())]),
+  id: Schema.Union([Schema.Literal("main"), Id]),
 };
 
 const idempotent = { "idempotency-key": Schema.optionalKey(IdempotencyKey) };
 
-const Received = Schema.Struct({ id: Schema.Int, createdAt: Schema.Int });
+const Received = Schema.Struct({ id: Id, createdAt: Schema.Int });
 
-export const Waiting = Schema.Struct({ id: Schema.Int, content: Content, createdAt: Schema.Int });
+export const Waiting = Schema.Struct({ id: Id, content: Content, createdAt: Schema.Int });
 
 export const ThreadOn = Schema.Struct({
-  id: Schema.Int,
-  parentEventId: Schema.Int,
+  id: Id,
+  parentEventId: Id,
   replies: Schema.Int,
   latest: Schema.NullOr(Schema.String),
   working: Schema.Boolean,
@@ -106,7 +107,7 @@ export const Disconnecting = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("machine"), id: Schema.Int, name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
 ]);
 
 export const Ask = Schema.Union([
@@ -131,8 +132,8 @@ export const EarlierEvents = Schema.Struct({
 const ThreadsGroup = HttpApiGroup.make("threads")
   .add(
     HttpApiEndpoint.post("start", "/threads", {
-      payload: Schema.Struct({ parentEventId: Schema.Int }),
-      success: Schema.Struct({ id: Schema.Int }),
+      payload: Schema.Struct({ parentEventId: Id }),
+      success: Schema.Struct({ id: Id }),
       error: HttpApiError.UnprocessableEntityNoContent,
     }),
   )
@@ -175,14 +176,14 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   )
   .add(
     HttpApiEndpoint.get("message", "/threads/:id/messages/:eventId", {
-      params: { ...thread, eventId: Schema.NumberFromString.check(Schema.isInt()) },
+      params: { ...thread, eventId: Id },
       success: ThreadEvent,
       error: HttpApiError.NotFoundNoContent,
     }),
   )
   .add(
     HttpApiEndpoint.get("output", "/threads/:id/outputs/:eventId", {
-      params: { ...thread, eventId: Schema.NumberFromString.check(Schema.isInt()) },
+      params: { ...thread, eventId: Id },
       success: Schema.Struct({ content: Content }),
       error: HttpApiError.NotFoundNoContent,
     }),
@@ -197,8 +198,8 @@ const ThreadsGroup = HttpApiGroup.make("threads")
   .add(HttpApiEndpoint.post("stop", "/threads/:id/stop", { params: thread }))
   .add(
     HttpApiEndpoint.get("ask", "/open-asks/:id", {
-      params: { id: Schema.NumberFromString.check(Schema.isInt()) },
-      success: Schema.Struct({ thread: Schema.Int, ask: Ask }),
+      params: { id: Id },
+      success: Schema.Struct({ thread: Id, ask: Ask }),
       error: HttpApiError.NotFoundNoContent,
     }),
   )
@@ -235,7 +236,7 @@ const FilesGroup = HttpApiGroup.make("files")
 
 export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("listening") }),
-  Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Schema.Int }),
+  Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Id }),
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
   Schema.Struct({ type: Schema.Literal("automations-changed") }),

@@ -11,7 +11,7 @@ import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, main, nothing, owner, ServerDatabase, side } from "./new-database.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
@@ -40,7 +40,7 @@ const post = (url: string, body: unknown, idempotencyKey?: string) =>
 
 const message = (text: string) => ({ content: [{ type: "text", text }] });
 
-const read = (threadId: number | "main", query = "") =>
+const read = (threadId: string, query = "") =>
   Effect.flatMap(HttpClient.get(`/threads/${threadId}/events${query}`), (response) =>
     Effect.map(response.json, (body) => ({ status: response.status, body })),
   );
@@ -52,7 +52,13 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
       status: 200,
       body: {
         events: [],
-        waiting: [{ id: 1, content: message("Hi.").content, createdAt: expect.any(Number) }],
+        waiting: [
+          {
+            id: expect.any(String),
+            content: message("Hi.").content,
+            createdAt: expect.any(Number),
+          },
+        ],
         asks: [],
         parent: null,
         earlier: null,
@@ -64,8 +70,8 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
 
     expect(sent.status).toBe(202);
     expect(yield* read("main")).toEqual(waiting);
-    expect(yield* read(1)).toEqual(waiting);
-    expect((yield* read(2)).body).toEqual({
+    expect(yield* read(main)).toEqual(waiting);
+    expect((yield* read(side)).body).toEqual({
       parent: null,
       earlier: null,
       showSteps: false,
@@ -80,25 +86,26 @@ it.live("adds a message to the main thread by name, where it waits to be taken",
 
 it.live("adds a message to a thread, from the owner, and shows it once taken", () =>
   Effect.gen(function* () {
-    const sent = yield* post("/threads/1/messages", message("Hello."));
+    const sent = yield* post(`/threads/${main}/messages`, message("Hello."));
 
     expect(sent.status).toBe(202);
-    expect(yield* sent.json).toEqual({ id: 1, createdAt: expect.any(Number) });
+    expect(yield* sent.json).toEqual({ id: expect.any(String), createdAt: expect.any(Number) });
 
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
 
-    expect(yield* read(1)).toEqual({
+    expect(yield* read(main)).toEqual({
       status: 200,
       body: {
         events: [
           {
-            id: 1,
-            threadId: 1,
+            id: expect.any(String),
+            seq: 1,
+            threadId: main,
             type: "input",
             data: {
-              queueId: 1,
-              authorId: 1,
+              queueId: expect.any(String),
+              authorId: owner,
               receivedAt: expect.any(Number),
               content: message("Hello.").content,
             },
@@ -124,11 +131,13 @@ it.live("gives a reader only the events after the last it has, and all that's wa
     yield* takeInputs(Option.getOrThrow(yield* claimThread()));
     yield* post("/threads/main/messages", message("Three."));
 
-    const waiting = [{ id: 3, content: message("Three.").content, createdAt: expect.any(Number) }];
+    const waiting = [
+      { id: expect.any(String), content: message("Three.").content, createdAt: expect.any(Number) },
+    ];
 
-    expect((yield* read("main")).body).toMatchObject({ events: [{ id: 1 }, { id: 2 }], waiting });
+    expect((yield* read("main")).body).toMatchObject({ events: [{ seq: 1 }, { seq: 2 }], waiting });
     expect((yield* read("main", "?after=1")).body).toMatchObject({
-      events: [{ id: 2, data: { authorId: 1, content: message("Two.").content } }],
+      events: [{ seq: 2, data: { authorId: owner, content: message("Two.").content } }],
       waiting,
     });
     expect((yield* read("main", "?after=2")).body).toEqual({
@@ -147,26 +156,26 @@ it.live("gives a reader only the events after the last it has, and all that's wa
 
 it.live("adds a message sent again with the same idempotency key only once", () =>
   Effect.gen(function* () {
-    const sent = yield* (yield* post("/threads/1/messages", message("Hello."), "b")).json;
+    const sent = yield* (yield* post(`/threads/${main}/messages`, message("Hello."), "b")).json;
     yield* takeInputs(Option.getOrThrow(yield* claimThread()));
 
-    const again = yield* post("/threads/1/messages", message("Hello."), "b");
+    const again = yield* post(`/threads/${main}/messages`, message("Hello."), "b");
     expect(again.status).toBe(202);
     expect(yield* again.json).toEqual(sent);
-    expect((yield* read(1)).body).toMatchObject({ events: [{ type: "input" }], waiting: [] });
-    expect((yield* post("/threads/2/messages", message("Hello."), "b")).status).toBe(422);
+    expect((yield* read(main)).body).toMatchObject({ events: [{ type: "input" }], waiting: [] });
+    expect((yield* post(`/threads/${side}/messages`, message("Hello."), "b")).status).toBe(422);
   }).pipe(Effect.provide(TestServer)),
 );
 
 it.live("refuses a thread that doesn't exist, and a message with no text or an unknown file", () =>
   Effect.gen(function* () {
-    expect((yield* post("/threads/9/messages", message("Hello."))).status).toBe(404);
-    expect((yield* read(9)).status).toBe(404);
-    expect((yield* post("/threads/1/messages", { content: [] })).status).toBe(400);
-    expect((yield* post("/threads/1/messages", message("Hi."), "")).status).toBe(400);
+    expect((yield* post(`/threads/${nothing}/messages`, message("Hello."))).status).toBe(404);
+    expect((yield* read(nothing)).status).toBe(404);
+    expect((yield* post(`/threads/${main}/messages`, { content: [] })).status).toBe(400);
+    expect((yield* post(`/threads/${main}/messages`, message("Hi."), "")).status).toBe(400);
     expect((yield* post("/threads/other/messages", message("Hi."))).status).toBe(400);
     expect(
-      (yield* post("/threads/1/messages", { content: [{ type: "file", hash: "x" }] })).status,
+      (yield* post(`/threads/${main}/messages`, { content: [{ type: "file", hash: "x" }] })).status,
     ).toBe(422);
   }).pipe(Effect.provide(TestServer)),
 );

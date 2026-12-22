@@ -17,7 +17,7 @@ export const sessionCookieOptions = {
   maxAge: sessionLasts,
 } as const;
 
-export const newSession = Effect.fn("login.newSession")(function* (memberId: number) {
+export const newSession = Effect.fn("login.newSession")(function* (memberId: string) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const token = randomBytes(32).toString("base64url");

@@ -15,13 +15,14 @@ import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { query } from "#tools/query.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { main, NewDatabase, side } from "./new-database.ts";
+import { rowId } from "./row-numbers.ts";
 
 const Services = Layer.mergeAll(NewDatabase, toListeners, inProcess);
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-const talk = (threadId: number, authorId: number, said: string, answered: string) =>
+const talk = (threadId: string, authorId: string, said: string, answered: string) =>
   Effect.gen(function* () {
     yield* addInput({ threadId, data: { authorId, content: [{ type: "text", text: said }] } });
     const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
@@ -53,9 +54,9 @@ const talk = (threadId: number, authorId: number, said: string, answered: string
     yield* releaseClaim(claim);
   });
 
-const rows = (sql: string) => Effect.map(runQuery(1, sql), ({ rows }) => rows);
+const rows = (sql: string) => Effect.map(runQuery(main, sql), ({ rows }) => rows);
 const refusal = (sql: string) =>
-  Effect.map(Effect.flip(runQuery(1, sql)), (error) =>
+  Effect.map(Effect.flip(runQuery(main, sql)), (error) =>
     error._tag === "QueryFailed" ? error.message : String(error),
   );
 
@@ -88,9 +89,7 @@ it.live(
         ["group", "Family", "lumkin", "Noted."],
       ]);
       expect(
-        yield* rows(
-          "select name, input ->> 'url', result, failed from tool_calls order by thread_id",
-        ),
+        yield* rows("select name, input ->> 'url', result, failed from tool_calls order by input"),
       ).toEqual([
         ["web_fetch", "Book the dentist", "A page.", 0],
         ["web_fetch", "Dinner at eight?", "A page.", 0],
@@ -126,7 +125,7 @@ it.live(
         starts: `${on(0)}T17:00`,
         repeats: "FREQ=WEEKLY;COUNT=4",
       });
-      yield* updateEvent(main, 1, {
+      yield* updateEvent(main, yield* rowId("calendar_events", 1), {
         on: on(7),
         which: "this",
         starts: `${on(8)}T18:00`,
@@ -219,12 +218,14 @@ const numbers = (most: number) =>
 it.live("stops one that takes too long, and cuts off one that says too much", () =>
   Effect.gen(function* () {
     const slow = `${numbers(100_000)} select count(*) from n a, n b, n c`;
-    const [took, error] = yield* Effect.timed(Effect.flip(runQuery(1, slow, Duration.seconds(1))));
+    const [took, error] = yield* Effect.timed(
+      Effect.flip(runQuery(main, slow, Duration.seconds(1))),
+    );
 
     expect(error).toMatchObject({ message: expect.stringContaining("so it was stopped") });
     expect(Duration.toMillis(took)).toBeLessThan(3000);
 
-    const { rows, more } = yield* runQuery(1, `${numbers(5000)} select x from n`);
+    const { rows, more } = yield* runQuery(main, `${numbers(5000)} select x from n`);
     expect(rows).toHaveLength(1000);
     expect(more).toBe(true);
   }).pipe(Effect.provide(Services)),
@@ -245,12 +246,15 @@ it.live(
   "tells the model its rows, or what to fix",
   () =>
     Effect.gen(function* () {
-      const run = (sql: string) => query.run({ sql }, { threadId: 1, callId: "call" });
+      const run = (sql: string) => query.run({ sql }, { threadId: main, callId: "call" });
 
-      expect(yield* run("select id, kind from threads order by id;")).toEqual([
-        { type: "text", text: 'Times are in UTC.\n["id","kind"]\n[1,"main"]\n[2,"group"]' },
+      expect(yield* run("select id, kind from threads order by kind desc;")).toEqual([
+        {
+          type: "text",
+          text: `Times are in UTC.\n["id","kind"]\n["${main}","main"]\n["${side}","group"]`,
+        },
       ]);
-      expect(yield* run("select id from threads where id = 99")).toEqual([
+      expect(yield* run("select id from threads where id = 'missing'")).toEqual([
         { type: "text", text: "No rows." },
       ]);
       expect(yield* run("select hex(zeroblob(2000000))")).toEqual([

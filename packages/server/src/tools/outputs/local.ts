@@ -20,8 +20,7 @@ export const local = Effect.fn("outputs.local")(function* (directory: string) {
 
   yield* fs.makeDirectory(root, { recursive: true, mode: 0o700 });
 
-  const resolve = ({ threadId, callId }: OutputKey) =>
-    path.join(root, String(threadId), fileName(callId));
+  const resolve = ({ threadId, callId }: OutputKey) => path.join(root, threadId, fileName(callId));
 
   const write = <E>(key: OutputKey, contents: Stream.Stream<Uint8Array, E>) =>
     Effect.gen(function* () {

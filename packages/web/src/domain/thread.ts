@@ -57,7 +57,7 @@ export type Item =
       readonly key: string;
       readonly words: ToolWords;
       readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
-      readonly outputIn: number | null;
+      readonly outputIn: string | null;
       readonly failed: boolean;
     }
   | { readonly kind: "connected"; readonly key: string; readonly words: string }
@@ -352,7 +352,7 @@ export const project = (
     }
   };
 
-  const you = (queueId: number, content: Content, time: number) => {
+  const you = (queueId: string, content: Content, time: number) => {
     onDay(time);
     items.push({
       kind: "you",
@@ -528,7 +528,7 @@ export interface Sent {
   readonly key: string;
   readonly text: string;
   readonly files: ReadonlyArray<typeof StoredFile.Type>;
-  readonly queueId: number | null;
+  readonly queueId: string | null;
   readonly time: number | null;
 }
 
@@ -686,9 +686,9 @@ const lastWordsOf = (event: ThreadEvent) => {
   return last === -1 ? undefined : saidKey(event, last);
 };
 
-export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<string, number> =>
+export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<string, string> =>
   new Map(
-    events.flatMap((event): Array<[string, number]> => {
+    events.flatMap((event): Array<[string, string]> => {
       const key = lastWordsOf(event);
       return key === undefined ? [] : [[key, event.id]];
     }),
@@ -702,30 +702,31 @@ export const firstNew = (
   events: ReadonlyArray<ThreadEvent>,
   after: number,
 ): string | null => {
+  const order = new Map(events.map(({ id, seq }) => [id, seq]));
   const calls = new Map(
     events.flatMap((event) =>
       event.type === "model-responded"
         ? event.data.content.flatMap((part) =>
-            part.type === "toolCall" ? [[part.id, event.id] as const] : [],
+            part.type === "toolCall" ? [[part.id, event.seq] as const] : [],
           )
         : [],
     ),
   );
-  const eventOf = (key: string): number | undefined => {
-    const own = /^(?:said|sent|thought|failed|stopped)-(\d+)/.exec(key);
+  const orderOf = (key: string): number | undefined => {
+    const own = /^(?:said|sent|thought|failed|stopped)-([\da-f-]{36})/.exec(key);
     const tool = /^tool-(.+)$/.exec(key);
     const steps = /^steps-(.+)$/.exec(key);
 
     return own !== null
-      ? Number(own[1])
+      ? order.get(own[1] ?? "")
       : tool !== null
         ? calls.get(tool[1] ?? "")
         : steps !== null
-          ? eventOf(steps[1] ?? "")
+          ? orderOf(steps[1] ?? "")
           : undefined;
   };
 
-  return items.find((item) => (eventOf(item.key) ?? 0) > after)?.key ?? null;
+  return items.find((item) => (orderOf(item.key) ?? 0) > after)?.key ?? null;
 };
 
 export const threadLines = (

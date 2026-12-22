@@ -3,7 +3,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { openAsks } from "#thread/asks.ts";
-import { threadNumber } from "#thread/threads.ts";
+import { threadIn } from "#thread/threads.ts";
 import { JoinCodes } from "./join-codes.ts";
 
 export const MachineHandlers = HttpApiBuilder.group(
@@ -14,7 +14,7 @@ export const MachineHandlers = HttpApiBuilder.group(
 
     return handlers.handle("joinCode", ({ params: { id, toolCallId } }) =>
       Effect.gen(function* () {
-        const threadId = yield* Effect.orDie(threadNumber(id));
+        const threadId = yield* Effect.orDie(threadIn(id));
         const asks = yield* Effect.orDie(openAsks(threadId));
 
         if (!asks.some((ask) => ask.kind === "machine" && ask.toolCallId === toolCallId)) {

@@ -8,7 +8,7 @@ import { AskOwner, makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const machines = Effect.orDie(allMachines());
 
-const withId = Effect.fnUntraced(function* (id: number) {
+const withId = Effect.fnUntraced(function* (id: string) {
   const all = yield* machines;
   const machine = all.find((each) => each.id === id);
 
@@ -23,7 +23,7 @@ const withId = Effect.fnUntraced(function* (id: number) {
   return machine;
 });
 
-const id = Schema.Int.annotate({ description: "The machine's id, from list_machines." });
+const id = Schema.String.annotate({ description: "The machine's id, from list_machines." });
 
 const timeIn = (zone: string) => (time: number) => {
   const at = DateTime.makeUnsafe(time);

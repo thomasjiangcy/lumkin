@@ -105,7 +105,7 @@ type Ran =
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
 
-const runTool = (tool: RegisteredTool, args: unknown, threadId: number, callId: string) =>
+const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: string) =>
   tool.run(args, { threadId, callId }).pipe(
     Effect.timeout(toolLasts),
     Effect.map((content): Ran => ({ content, isError: false })),

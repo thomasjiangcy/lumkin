@@ -6,6 +6,7 @@ import { HtmlCommand } from "@effect/ui/html";
 import { Effect } from "effect";
 
 import type { ModelFailure } from "@lumkin/api/events.ts";
+import { uuid } from "#workbench/uuid.ts";
 
 import { Counting, FollowLatest, NearEarlier, latest } from "./follow-latest.ts";
 import {
@@ -38,8 +39,8 @@ const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const asked = {
   type: "input" as const,
   data: {
-    queueId: 1,
-    authorId: 1,
+    queueId: uuid(1),
+    authorId: uuid(1),
     receivedAt: props.now,
     content: [{ type: "text" as const, text: "What's in my notes?" }],
   },
@@ -56,7 +57,7 @@ const thread = {
   showSteps: true,
   connected: true,
   events: [
-    { ...asked, id: 1, threadId: 1, createdAt: props.now },
+    { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
     {
       type: "model-responded" as const,
       data: {
@@ -69,8 +70,9 @@ const thread = {
         usage,
         stopReason: "toolUse" as const,
       },
-      id: 2,
-      threadId: 1,
+      id: uuid(2),
+      seq: 2,
+      threadId: uuid(1),
       createdAt: props.now,
     },
     {
@@ -80,8 +82,9 @@ const thread = {
         content: [{ type: "text" as const, text: "trip.md" }],
         isError: false,
       },
-      id: 3,
-      threadId: 1,
+      id: uuid(3),
+      seq: 3,
+      threadId: uuid(1),
       createdAt: props.now,
     },
   ],
@@ -145,7 +148,7 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
       .click(tool)
       .expect(tool)
       .toHaveAttributes({ "aria-expanded": "true" })
-      .check(() => expect(outputs()).toEqual([{ thread: "main", eventId: 3 }]))
+      .check(() => expect(outputs()).toEqual([{ thread: "main", eventId: uuid(3) }]))
       .click(tool)
       .check(() => expect(outputs()).toEqual([]));
   }),
@@ -160,8 +163,9 @@ it.live("says the running call on the turn's line, and opens a step before it's 
     const started = (id: number, toolCallId: string, name: string) => ({
       type: "tool-started" as const,
       data: { toolCallId, name, arguments: {} },
-      id,
-      threadId: 1,
+      id: uuid(id),
+      seq: id,
+      threadId: uuid(1),
       createdAt: props.now,
     });
 
@@ -170,7 +174,7 @@ it.live("says the running call on the turn's line, and opens a step before it's 
       .loaded("thread", {
         ...thread,
         events: [
-          { ...asked, id: 1, threadId: 1, createdAt: props.now },
+          { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
           {
             type: "model-responded" as const,
             data: {
@@ -184,8 +188,9 @@ it.live("says the running call on the turn's line, and opens a step before it's 
               usage,
               stopReason: "toolUse" as const,
             },
-            id: 2,
-            threadId: 1,
+            id: uuid(2),
+            seq: 2,
+            threadId: uuid(1),
             createdAt: props.now,
           },
           started(3, "call-1", "shell"),
@@ -215,8 +220,9 @@ it.live(
       };
       const event = <E>(data: E, id: number) => ({
         ...data,
-        id,
-        threadId: 1,
+        id: uuid(id),
+        seq: id,
+        threadId: uuid(1),
         createdAt: props.now,
       });
       const asking = [
@@ -307,7 +313,7 @@ it.live(
         .loaded("thread", {
           ...thread,
           events: [
-            { ...asked, id: 1, threadId: 1, createdAt: props.now },
+            { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
             {
               type: "model-responded" as const,
               data: {
@@ -323,8 +329,9 @@ it.live(
                 usage,
                 stopReason: "stop" as const,
               },
-              id: 2,
-              threadId: 1,
+              id: uuid(2),
+              seq: 2,
+              threadId: uuid(1),
               createdAt: props.now,
             },
           ],
@@ -395,7 +402,7 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
 
 it.live("greets only in main, and sends and stops in the thread it shows", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: uuid(3) });
 
     scene
       .expectMount(PastedFiles())
@@ -406,14 +413,20 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
       .toBeAbsent()
       .type(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Book the 9:00")
       .keydown(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Enter")
-      .expectExact(SendMessage.make({ thread: 3, key: "sent-1", text: "Book the 9:00", files: [] }))
+      .expectExact(
+        SendMessage.make({ thread: uuid(3), key: "sent-1", text: "Book the 9:00", files: [] }),
+      )
       .resolve(
         SendMessage,
-        ThreadViewMessage.SucceededSendMessage({ key: "sent-1", queueId: 1, time: props.now }),
+        ThreadViewMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: uuid(1),
+          time: props.now,
+        }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .click(HtmlLocator.role("button", { name: "Stop" }))
-      .expectExact(StopTurn.make({ thread: 3 }))
+      .expectExact(StopTurn.make({ thread: uuid(3) }))
       .resolve(StopTurn, ThreadViewMessage.FinishedStop({ stopped: true }));
   }),
 );
@@ -424,13 +437,14 @@ const kyoto = {
     {
       type: "input" as const,
       data: {
-        queueId: 1,
-        authorId: 1,
+        queueId: uuid(1),
+        authorId: uuid(1),
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Plan Kyoto." }],
       },
-      id: 1,
-      threadId: 1,
+      id: uuid(1),
+      seq: 1,
+      threadId: uuid(1),
       createdAt: props.now,
     },
     {
@@ -443,22 +457,24 @@ const kyoto = {
         usage,
         stopReason: "stop" as const,
       },
-      id: 2,
-      threadId: 1,
+      id: uuid(2),
+      seq: 2,
+      threadId: uuid(1),
       createdAt: props.now,
     },
     {
       type: "turn-finished" as const,
       data: { reason: "done" as const },
-      id: 3,
-      threadId: 1,
+      id: uuid(3),
+      seq: 3,
+      threadId: uuid(1),
       createdAt: props.now,
     },
   ],
   threads: [
     {
-      id: 2,
-      parentEventId: 1,
+      id: uuid(2),
+      parentEventId: uuid(1),
       replies: 2,
       latest: "Booked **two nights**:\n\n- Shiraume",
       working: false,
@@ -466,8 +482,8 @@ const kyoto = {
       asking: false,
     },
     {
-      id: 3,
-      parentEventId: 2,
+      id: uuid(3),
+      parentEventId: uuid(2),
       replies: 1,
       latest: "Gardens.",
       working: true,
@@ -479,7 +495,7 @@ const kyoto = {
 
 it.live("says under a message what its thread has, in plain words, and opens it", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(2) });
     const booked = HtmlLocator.role("button", {
       name: "2 replies. Latest: Booked two nights: Shiraume",
     });
@@ -495,7 +511,7 @@ it.live("says under a message what its thread has, in plain words, and opens it"
       .expect(HtmlLocator.role("button", { name: "1 reply. Lumkin is replying" }))
       .toHaveCount(1)
       .click(booked)
-      .emitted(ThreadViewEvents.OpenedThread({ id: 2 }));
+      .emitted(ThreadViewEvents.OpenedThread({ id: uuid(2) }));
   }),
 );
 
@@ -510,8 +526,8 @@ it.live("cuts a long latest reply short in plain words, without its markdown", (
         ...kyoto,
         threads: [
           {
-            id: 2,
-            parentEventId: 1,
+            id: uuid(2),
+            parentEventId: uuid(1),
             replies: 1,
             latest: `**${gardens}**`,
             working: false,
@@ -528,7 +544,7 @@ it.live("cuts a long latest reply short in plain words, without its markdown", (
 
 it.live("starts a thread with the message it's on and how many replies follow", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: uuid(3) });
 
     scene
       .expectMount(PastedFiles())
@@ -546,7 +562,7 @@ it.live("starts a thread with the message it's on and how many replies follow", 
 
 it.live("marks a thread's line while it has answers not yet read, unless it's the one open", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: 2 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(2) });
     const unread = (thread: (typeof kyoto.threads)[number]) => ({
       ...thread,
       unread: true,
@@ -570,7 +586,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
   Effect.gen(function* () {
     const asking = (thread: (typeof kyoto.threads)[number]) => ({
       ...thread,
-      asking: thread.id === 3,
+      asking: thread.id === uuid(3),
     });
     const waiting = HtmlLocator.role("button", { name: "1 reply. Waiting for you" });
 
@@ -586,7 +602,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
       .expect(Locator.text("Waiting for you"))
       .toHaveCount(1);
 
-    const open = yield* HtmlScene.make(ThreadView, { ...props, open: 3 });
+    const open = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(3) });
     open
       .expectMount(PastedFiles())
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
@@ -605,13 +621,14 @@ const gardens = {
     {
       type: "input" as const,
       data: {
-        queueId: 3,
-        authorId: 1,
+        queueId: uuid(3),
+        authorId: uuid(1),
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Gardens?" }],
       },
-      id: 10,
-      threadId: 3,
+      id: uuid(10),
+      seq: 10,
+      threadId: uuid(3),
       createdAt: props.now,
     },
     {
@@ -624,15 +641,17 @@ const gardens = {
         usage,
         stopReason: "stop" as const,
       },
-      id: 11,
-      threadId: 3,
+      id: uuid(11),
+      seq: 11,
+      threadId: uuid(3),
       createdAt: props.now,
     },
     {
       type: "turn-finished" as const,
       data: { reason: "done" as const },
-      id: 12,
-      threadId: 3,
+      id: uuid(12),
+      seq: 12,
+      threadId: uuid(3),
       createdAt: props.now,
     },
   ],
@@ -640,7 +659,7 @@ const gardens = {
 
 it.live("reads a thread as far as it shows, and opens at what's new since it was last read", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: 3, showing: 1 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: uuid(3), showing: 1 });
     const later = {
       ...gardens,
       readUpTo: 12,
@@ -649,8 +668,9 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
         {
           type: "turn-finished" as const,
           data: { reason: "done" as const },
-          id: 13,
-          threadId: 3,
+          id: uuid(13),
+          seq: 13,
+          threadId: uuid(3),
           createdAt: props.now,
         },
       ],
@@ -659,9 +679,9 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
     scene
       .expectMount(PastedFiles())
       .loaded("thread", gardens)
-      .expectExact(MarkRead.make({ thread: 3, upTo: 12 }))
+      .expectExact(MarkRead.make({ thread: uuid(3), upTo: 12 }))
       .resolve(MarkRead, undefined)
-      .expectMount(FollowLatest({ sent: null, unread: "said-11-1" }))
+      .expectMount(FollowLatest({ sent: null, unread: `said-${uuid(11)}-1` }))
       .loaded("main", kyoto)
       .expect(Locator.text("New"))
       .toHaveCount(1)
@@ -671,7 +691,7 @@ it.live("reads a thread as far as it shows, and opens at what's new since it was
       .visibility(false)
       .loaded("thread", later)
       .visibility(true)
-      .expectExact(MarkRead.make({ thread: 3, upTo: 13 }))
+      .expectExact(MarkRead.make({ thread: uuid(3), upTo: 13 }))
       .resolve(MarkRead, undefined);
   }),
 );
@@ -686,8 +706,9 @@ const itamiReply = {
     usage,
     stopReason: "stop" as const,
   },
-  id: 5,
-  threadId: 1,
+  id: uuid(5),
+  seq: 5,
+  threadId: uuid(1),
   createdAt: props.now,
 };
 const itami = {
@@ -697,21 +718,23 @@ const itami = {
     {
       type: "input" as const,
       data: {
-        queueId: 2,
-        authorId: 1,
+        queueId: uuid(2),
+        authorId: uuid(1),
         receivedAt: props.now,
         content: [{ type: "text" as const, text: "Fly?" }],
       },
-      id: 4,
-      threadId: 1,
+      id: uuid(4),
+      seq: 4,
+      threadId: uuid(1),
       createdAt: props.now,
     },
     itamiReply,
     {
       type: "turn-finished" as const,
       data: { reason: "done" as const },
-      id: 6,
-      threadId: 1,
+      id: uuid(6),
+      seq: 6,
+      threadId: uuid(1),
       createdAt: props.now,
     },
   ],
@@ -738,21 +761,21 @@ it.live(
         .loaded("thread", itami)
         .expectMount(FollowLatest({ sent: null, unread: null }))
         .fire(Locator.text("Where would you like to start?"), "click", tap)
-        .emitted(ThreadViewEvents.OpenedThread({ id: 3 }))
+        .emitted(ThreadViewEvents.OpenedThread({ id: uuid(3) }))
         .fire(Locator.text("Fly into "), "click", tap)
-        .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }))
+        .emitted(ThreadViewEvents.OpenedReply({ eventId: uuid(5) }))
         .fire(Locator.text("Fly into "), "click", { ...tap, pointerType: "mouse" })
         .expectIgnored()
         .fire(HtmlLocator.role("link", { name: "Itami" }), "click", tap)
         .expectIgnored()
         .click(HtmlLocator.role("button", { name: "Reply in thread" }))
-        .emitted(ThreadViewEvents.OpenedReply({ eventId: 5 }));
+        .emitted(ThreadViewEvents.OpenedReply({ eventId: uuid(5) }));
     }),
 );
 
 it.live("starts a thread on the reply it's opened on with the first message, and says so", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: null, on: 5 });
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: null, on: uuid(5) });
     const replyBox = HtmlLocator.role("textbox", { name: "Reply in thread" });
 
     scene
@@ -765,13 +788,18 @@ it.live("starts a thread on the reply it's opened on with the first message, and
       .type(replyBox, "Book it")
       .keydown(replyBox, "Enter")
       .expectExact(
-        SendMessage.make({ thread: { on: 5 }, key: "sent-1", text: "Book it", files: [] }),
+        SendMessage.make({ thread: { on: uuid(5) }, key: "sent-1", text: "Book it", files: [] }),
       )
       .resolve(
         SendMessage,
-        ThreadViewMessage.StartedThread({ key: "sent-1", queueId: 9, time: props.now, id: 4 }),
+        ThreadViewMessage.StartedThread({
+          key: "sent-1",
+          queueId: uuid(9),
+          time: props.now,
+          id: uuid(4),
+        }),
       )
-      .emitted(ThreadViewEvents.StartedThread({ id: 4 }))
+      .emitted(ThreadViewEvents.StartedThread({ id: uuid(4) }))
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(Locator.text("Book it"))
       .toHaveCount(1);
@@ -887,7 +915,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
         SendMessage,
         ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
-          queueId: 1,
+          queueId: uuid(1),
           time: props.now,
         }),
       )
@@ -963,7 +991,7 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
         SendMessage,
         ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
-          queueId: 1,
+          queueId: uuid(1),
           time: props.now,
         }),
       );
@@ -979,7 +1007,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
     const scene = yield* HtmlScene.make(ThreadView, props);
     const sent = {
       events: [],
-      waiting: [{ id: 1, content: asked.data.content, createdAt: props.now }],
+      waiting: [{ id: uuid(1), content: asked.data.content, createdAt: props.now }],
       asks: [],
       parent: null,
       earlier: null,
@@ -1010,7 +1038,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
         SendMessage,
         ThreadViewMessage.SucceededSendMessage({
           key: "sent-1",
-          queueId: 1,
+          queueId: uuid(1),
           time: props.now,
         }),
       )
@@ -1042,8 +1070,9 @@ const stopped = {
     {
       type: "turn-finished" as const,
       data: { reason: "stopped" as const },
-      id: 4,
-      threadId: 1,
+      id: uuid(4),
+      seq: 4,
+      threadId: uuid(1),
       createdAt: props.now,
     },
   ],
@@ -1099,7 +1128,10 @@ const heading = HtmlLocator.role("heading");
 it.live("keeps the message box closed until a model is connected", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
-    const waits = { ...empty, events: [{ ...asked, id: 1, threadId: 1, createdAt: props.now }] };
+    const waits = {
+      ...empty,
+      events: [{ ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now }],
+    };
 
     scene
       .expectMount(PastedFiles())
@@ -1174,19 +1206,21 @@ const failedWith = (
 ) => ({
   ...empty,
   events: [
-    { ...asked, id: 1, threadId: 1, createdAt: props.now },
+    { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
     {
       type: "model-responded" as const,
       data: { api, provider, model: "m", content: [], usage, stopReason: "error" as const, error },
-      id: 2,
-      threadId: 1,
+      id: uuid(2),
+      seq: 2,
+      threadId: uuid(1),
       createdAt: props.now,
     },
     {
       type: "turn-finished" as const,
       data: { reason: "failed" as const },
-      id: 3,
-      threadId: 1,
+      id: uuid(3),
+      seq: 3,
+      threadId: uuid(1),
       createdAt: props.now,
     },
   ],
@@ -1236,9 +1270,10 @@ it.live("says which reminder didn't finish and why, without asking for a message
         events: [
           {
             type: "run-failed" as const,
-            data: { automationId: 1, name: "Bins reminder", runThreadId: 9, error },
-            id: 1,
-            threadId: 1,
+            data: { automationId: uuid(1), name: "Bins reminder", runThreadId: uuid(9), error },
+            id: uuid(1),
+            seq: 1,
+            threadId: uuid(1),
             createdAt: props.now,
           },
         ],
@@ -1373,8 +1408,9 @@ const searching = {
 
 const logged = <E extends object>(id: number, event: E) => ({
   ...event,
-  id,
-  threadId: 1,
+  id: uuid(id),
+  seq: id,
+  threadId: uuid(1),
   createdAt: props.now,
 });
 
@@ -1620,16 +1656,18 @@ it.live(
 const turn = (id: number, text: string) => [
   {
     ...asked,
-    data: { ...asked.data, queueId: id, content: [{ type: "text" as const, text }] },
-    id,
-    threadId: 1,
+    data: { ...asked.data, queueId: uuid(id), content: [{ type: "text" as const, text }] },
+    id: uuid(id),
+    seq: id,
+    threadId: uuid(1),
     createdAt: props.now,
   },
   {
     type: "turn-finished" as const,
     data: { reason: "done" as const },
-    id: id + 1,
-    threadId: 1,
+    id: uuid(id + 1),
+    seq: id + 1,
+    threadId: uuid(1),
     createdAt: props.now,
   },
 ];

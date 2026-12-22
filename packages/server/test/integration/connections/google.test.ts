@@ -32,7 +32,13 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { startMcpServer } from "../mcp-server.ts";
-import { inNewDataDirectory, NewDatabase, ServerDatabase, NewWorkspace } from "../new-database.ts";
+import {
+  inNewDataDirectory,
+  main,
+  NewDatabase,
+  NewWorkspace,
+  ServerDatabase,
+} from "../new-database.ts";
 
 const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
 const returnAddress = "http://localhost/connections/google/finish";
@@ -136,7 +142,7 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
     );
   }).pipe(Effect.scoped);
 
-const context = { threadId: 1, callId: "call_0" };
+const context = { threadId: main, callId: "call_0" };
 
 const run = (code: string) =>
   codemode

@@ -33,7 +33,7 @@ export class Model extends Context.Service<
   }
 >()("lumkin/Model") {}
 
-export class CurrentThread extends Context.Service<CurrentThread, number>()(
+export class CurrentThread extends Context.Service<CurrentThread, string>()(
   "lumkin/CurrentThread",
 ) {}
 

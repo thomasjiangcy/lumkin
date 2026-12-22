@@ -3,13 +3,14 @@ import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { Ask, LumkinApi } from "@lumkin/api";
+import { Id } from "@lumkin/api/ids.ts";
 
 import { keepConnected } from "./keep-connected.ts";
 
-export const OpenAsk = Schema.NullOr(Schema.Struct({ thread: Schema.Int, ask: Ask }));
+export const OpenAsk = Schema.NullOr(Schema.Struct({ thread: Id, ask: Ask }));
 
 export class ReadAsk extends Query.StreamService<ReadAsk>()("asks/ReadAsk", {
-  args: { id: Schema.Int },
+  args: { id: Id },
   success: OpenAsk,
 }) {
   static readonly layer = this.toLayer(

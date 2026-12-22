@@ -37,7 +37,7 @@ const busy = Schema.Boolean.annotate({
   description:
     "Whether it takes up the owner's time. A new event does unless this is false, as for a birthday or a bill.",
 });
-const id = Schema.Int.annotate({ description: "Its id, from list_events." });
+const id = Schema.String.annotate({ description: "Its id, from list_events." });
 
 const repeats =
   "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month, with COUNT or UNTIL if it ends. It counts from starts.";
@@ -95,7 +95,7 @@ const line = (event: Occurrence, zone: string, calendars: ReadonlyArray<Calendar
 
 const shown = Effect.fnUntraced(function* (
   [first, second]: ReadonlyArray<Occurrence>,
-  threadId: number,
+  threadId: string,
 ) {
   const zone = yield* knownZone(threadId);
 

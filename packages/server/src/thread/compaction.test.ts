@@ -4,7 +4,13 @@ import { cutPoint, promptSize } from "./compaction.ts";
 import type { Event, NewEvent } from "./events.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
-  events.map((event, index) => ({ ...event, id: index + 1, threadId: 1, createdAt: 0 }));
+  events.map((event, index) => ({
+    ...event,
+    id: String(index + 1),
+    seq: index + 1,
+    threadId: "main",
+    createdAt: 0,
+  }));
 
 const usage = { input: 1000, output: 100, cacheRead: 500, cacheWrite: 0 };
 const text = (text: string) => ({ type: "text", text }) as const;
@@ -12,7 +18,7 @@ const long = "word ".repeat(200);
 
 const input = (queueId: number, said: string): NewEvent => ({
   type: "input",
-  data: { queueId, authorId: 1, receivedAt: 0, content: [text(said)] },
+  data: { queueId: String(queueId), authorId: "1", receivedAt: 0, content: [text(said)] },
 });
 
 const responded = (

@@ -5,7 +5,7 @@ import type { Page } from "playwright-core";
 
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
-import { freePort, run, serve } from "./lumkin.ts";
+import { freePort, ownersFolder, run, serve } from "./lumkin.ts";
 
 const Events = Schema.Struct({ events: Schema.Array(Schema.Struct({ type: Schema.String })) });
 
@@ -78,10 +78,12 @@ it.live(
       expect([health.status, events.status, updates.status]).toEqual([200, 401, 401]);
       const thread = yield* Effect.promise(() => fetch(`${url}/`, { redirect: "manual" }));
       expect([thread.status, thread.headers.get("location")]).toEqual([302, "/sign-in"]);
-      const linked = yield* Effect.promise(() => fetch(`${url}/asks/1`, { redirect: "manual" }));
+      const linked = yield* Effect.promise(() =>
+        fetch(`${url}/asks/00000000-0000-4000-8000-000000000001`, { redirect: "manual" }),
+      );
       expect([linked.status, linked.headers.get("location")]).toEqual([
         302,
-        "/sign-in?next=%2Fasks%2F1",
+        "/sign-in?next=%2Fasks%2F00000000-0000-4000-8000-000000000001",
       ]);
       const unknown = yield* Effect.promise(() => fetch(`${url}/asks/nothing`));
       expect(unknown.status).toBe(404);
@@ -122,10 +124,10 @@ it.live(
       });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
       yield* Effect.promise(async () => {
-        await page.goto(`${url}/asks/1`);
-        await page.waitForURL(`${url}/sign-in?next=%2Fasks%2F1`);
+        await page.goto(`${url}/asks/00000000-0000-4000-8000-000000000001`);
+        await page.waitForURL(`${url}/sign-in?next=%2Fasks%2F00000000-0000-4000-8000-000000000001`);
         await page.getByRole("button", { name: "Sign in" }).click();
-        await page.waitForURL(`${url}/asks/1`);
+        await page.waitForURL(`${url}/asks/00000000-0000-4000-8000-000000000001`);
         await page.getByText("This was already answered").waitFor();
       });
 
@@ -159,7 +161,9 @@ it.live(
         "model-responded",
         "turn-finished",
       ]);
-      expect(yield* fs.readFileString(`${directory}/people/1/workspace/note.txt`)).toBe("hi\n");
+      expect(yield* fs.readFileString(`${ownersFolder(directory)}/workspace/note.txt`)).toBe(
+        "hi\n",
+      );
 
       yield* setRules(emulator.url, [
         { id: "thanks", match: {}, reply: [{ type: "text", text: "Any time." }] },

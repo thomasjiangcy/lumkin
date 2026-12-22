@@ -31,7 +31,7 @@ import { toolsFor } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { toListeners, type Updates } from "#updates.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -46,7 +46,7 @@ const Workspace = Effect.gen(function* () {
 
 const Local = Layer.merge(Workspace, inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)));
 
-const context = { threadId: 1, callId: "call_0" };
+const context = { threadId: main, callId: "call_0" };
 
 const shown = <E, R>(result: Effect.Effect<ReadonlyArray<{ readonly type: string }>, E, R>) =>
   Effect.map(result, (content) =>
@@ -196,7 +196,7 @@ it.live("reads and searches a kept output", () =>
     const store = yield* OutputStore;
     const kept = { call_id: "call_1" };
 
-    yield* store.write({ threadId: 1, callId: "call_1" }, Stream.make(encode(numbered(300))));
+    yield* store.write({ threadId: main, callId: "call_1" }, Stream.make(encode(numbered(300))));
 
     expect(yield* shown(readOutput.run({ ...kept, offset: 299 }, context))).toBe(
       "line 299\nline 300",
@@ -220,7 +220,7 @@ it.live("reads only the thread's own outputs", () =>
   Effect.gen(function* () {
     const store = yield* OutputStore;
 
-    yield* store.write({ threadId: 2, callId: "call_1" }, Stream.make(encode("secret\n")));
+    yield* store.write({ threadId: side, callId: "call_1" }, Stream.make(encode("secret\n")));
 
     expect(yield* failure(readOutput.run({ call_id: "call_1" }, context))).toBe(
       'No output is kept for call_id "call_1".',
@@ -435,21 +435,21 @@ it.live("says when a file comes from a source Lumkin can't fetch from", () =>
         origin: { source: "elsewhere", ref: "map-1" },
       },
     ];
-    const [{ id } = { id: 0 }] = yield* sql<{ readonly id: number }>`
-      insert into events (thread_id, type, data, created_at)
-      values (${threadId}, 'input', ${JSON.stringify({ queueId: 1, authorId: 1, receivedAt: 0, content })}, 0)
-      returning id
+    const [{ seq } = { seq: 0 }] = yield* sql<{ readonly seq: number }>`
+      insert into events (id, thread_id, type, data, created_at)
+      values ('sent', ${threadId}, 'input', ${JSON.stringify({ queueId: "queued", authorId: owner, receivedAt: 0, content })}, 0)
+      returning seq
     `;
 
     expect(
       yield* Effect.flip(
         fetchFiles
-          .run({ from_messages: [id] }, { threadId, callId: "call" })
+          .run({ from_messages: [seq] }, { threadId, callId: "call" })
           .pipe(Effect.provideService(FileSources, new Map())),
       ),
     ).toMatchObject({
       _tag: "ToolFailed",
-      message: `Message ${id}:\nCouldn't get "map.png": Lumkin can't fetch files from elsewhere.`,
+      message: `Message ${seq}:\nCouldn't get "map.png": Lumkin can't fetch files from elsewhere.`,
     });
   }).pipe(Effect.provide(Local)),
 );

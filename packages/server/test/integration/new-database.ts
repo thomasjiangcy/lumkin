@@ -3,7 +3,7 @@ import { telegramFiles } from "#telegram/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
@@ -18,7 +18,6 @@ import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
-import { startThread } from "#thread/threads.ts";
 import { Control } from "#control/control.ts";
 import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
@@ -27,7 +26,27 @@ import * as LocalSecrets from "#secrets/local.ts";
 
 export const Owner = MemberFolder.layerOwner.pipe(Layer.provideMerge(Control.layer));
 
-const anotherThread = Layer.effectDiscard(startThread());
+export const main = "00000000-0000-4000-8000-000000000001";
+export const side = "00000000-0000-4000-8000-000000000002";
+export const owner = "00000000-0000-4000-8000-000000000003";
+export const nothing = "00000000-0000-4000-8000-000000000009";
+
+export const eventAt = Effect.fnUntraced(function* (seq: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const [found] = yield* sql<{ readonly id: string }>`select id from events where seq = ${seq}`;
+
+  return found?.id ?? nothing;
+});
+
+const knownIds = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`update threads set id = ${main} where main = 1`;
+    yield* sql`update people set id = ${owner} where owner = 1`;
+    yield* sql`insert into threads ${sql.insert({ id: side, created_at: 0 })}`;
+  }),
+);
 
 export const inNewDataDirectory = <A, E, R>(
   layer: Layer.Layer<A | SqlClient.SqlClient, E, R>,
@@ -37,7 +56,7 @@ export const inNewDataDirectory = <A, E, R>(
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
-    return Layer.provideMerge(anotherThread, layer).pipe(
+    return Layer.provideMerge(knownIds, layer).pipe(
       Layer.provideMerge(Owner),
       Layer.provideMerge(
         ConfigProvider.layerAdd(

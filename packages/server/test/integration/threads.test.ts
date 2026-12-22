@@ -7,21 +7,22 @@ import { databaseIn } from "#database/open.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 import { addInput } from "#thread/queue.ts";
-import { startThread } from "#thread/threads.ts";
+import { mainThread, startThread } from "#thread/threads.ts";
+import { nothing } from "./new-database.ts";
 
 const open = (directory: string, migrations: ReadonlyArray<Migration>) =>
   databaseIn(directory, "lumkin.db", migrations);
 
-const say = (threadId: number, text: string) =>
-  addInput({ threadId, data: { authorId: 1, content: [{ type: "text", text }] } });
+const say = (threadId: string, text: string) =>
+  addInput({ threadId, data: { authorId: nothing, content: [{ type: "text", text }] } });
 
-it.live("numbers new threads in order", () =>
+it.live("gives each new thread an id of its own", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
     yield* Effect.gen(function* () {
-      expect([yield* startThread(), yield* startThread()]).toEqual([2, 3]);
+      expect(yield* startThread()).not.toBe(yield* startThread());
     }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
@@ -34,10 +35,11 @@ it.live("refuses events and inputs for a thread that doesn't exist", () =>
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
 
-      expect(yield* Effect.flip(say(2, "Hi."))).toMatchObject({ _tag: "SqlError" });
+      expect(yield* Effect.flip(say(nothing, "Hi."))).toMatchObject({ _tag: "SqlError" });
       expect(
         yield* Effect.flip(
-          sql`insert into events (thread_id, type, data, created_at) values (2, 'input', '{}', 0)`,
+          sql`insert into events (id, thread_id, type, data, created_at)
+            values ('event', ${nothing}, 'input', '{}', 0)`,
         ),
       ).toMatchObject({ _tag: "SqlError" });
     }).pipe(Effect.provide(open(directory, migrations)));
@@ -54,10 +56,11 @@ it.live("always has one main thread, which stays the main one", () =>
       const main = sql`select id from threads where main = 1`;
       const other = yield* startThread();
 
-      expect(yield* main).toEqual([{ id: 1 }]);
+      const before = yield* main;
+      expect(before).toHaveLength(1);
 
       for (const change of [
-        sql`insert into threads (main, created_at) values (1, 0)`,
+        sql`insert into threads (id, main, created_at) values ('second', 1, 0)`,
         sql`update threads set main = 1 where id = ${other}`,
         sql`update threads set main = null where main = 1`,
         sql`delete from threads where main = 1`,
@@ -65,7 +68,7 @@ it.live("always has one main thread, which stays the main one", () =>
         expect(yield* Effect.flip(change)).toMatchObject({ _tag: "SqlError" });
       }
 
-      expect(yield* main).toEqual([{ id: 1 }]);
+      expect(yield* main).toEqual(before);
     }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
@@ -77,22 +80,25 @@ it.live("keeps the message a thread is on, and gives a message one thread at mos
 
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* sql`insert into events (thread_id, type, data, created_at) values (1, 'input', '{}', 0)`;
-      yield* sql`insert into events (thread_id, type, data, created_at) values (1, 'input', '{}', 0)`;
-      yield* sql`insert into threads (parent_event_id, created_at) values (1, 0)`;
+      const main = yield* mainThread();
+      for (const id of ["one", "two"]) {
+        yield* sql`insert into events (id, thread_id, type, data, created_at)
+          values (${id}, ${main}, 'input', '{}', 0)`;
+      }
+      yield* sql`insert into threads (id, parent_event_id, created_at) values ('on one', 'one', 0)`;
 
       for (const change of [
-        sql`insert into threads (parent_event_id, created_at) values (1, 0)`,
-        sql`update threads set parent_event_id = 2 where parent_event_id = 1`,
-        sql`update threads set parent_event_id = null where parent_event_id = 1`,
-        sql`update threads set parent_event_id = 2 where main = 1`,
+        sql`insert into threads (id, parent_event_id, created_at) values ('again', 'one', 0)`,
+        sql`update threads set parent_event_id = 'two' where parent_event_id = 'one'`,
+        sql`update threads set parent_event_id = null where parent_event_id = 'one'`,
+        sql`update threads set parent_event_id = 'two' where main = 1`,
       ]) {
         expect(yield* Effect.flip(change)).toMatchObject({ _tag: "SqlError" });
       }
 
-      expect(yield* sql`select id, parent_event_id as parent from threads order by id`).toEqual([
-        { id: 1, parent: null },
-        { id: 2, parent: 1 },
+      expect(yield* sql`select id, parent_event_id as parent from threads order by rowid`).toEqual([
+        { id: main, parent: null },
+        { id: "on one", parent: "one" },
       ]);
     }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),

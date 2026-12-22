@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { latestAuthor } from "#thread/events.ts";
@@ -19,7 +22,7 @@ type AtTimes = typeof AtTimes.Type;
 const BeforeEvent = Schema.Struct({
   kind: Schema.Literal("before-event"),
   minutes: Schema.Int,
-  events: Schema.NullOr(Schema.Array(Schema.Int)),
+  events: Schema.NullOr(Schema.Array(Id)),
 });
 
 export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent]);
@@ -28,8 +31,8 @@ const TriggerJson = Schema.fromJsonString(Trigger);
 const stored = Schema.encodeSync(TriggerJson);
 
 const Automation = Schema.Struct({
-  id: Schema.Int,
-  threadId: Schema.Int,
+  id: Id,
+  threadId: Id,
   name: Schema.NullOr(Schema.String),
   instructions: Schema.NullOr(Schema.String),
   message: Schema.NullOr(Schema.String),
@@ -60,19 +63,19 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
         coalesce((select latest.thread_id is not null
             and (exists (select 1 from queue where queue.thread_id = latest.thread_id)
               or coalesce((select type from events where events.thread_id = latest.thread_id
-                order by events.id desc limit 1), '') <> ${turnFinished})
+                order by events.seq desc limit 1), '') <> ${turnFinished})
           from automation_runs latest where latest.automation_id = automations.id
-          order by latest.id desc limit 1), 0) as running,
+          order by latest.created_at desc limit 1), 0) as running,
         (select json_extract(payload, '$.chat.title') from external_messages
           where external_thread_id = external_threads.id and direction = 'in'
-          order by external_messages.id desc limit 1) as chat,
+          order by external_messages.seq desc limit 1) as chat,
         threads.main is not null as main,
         external_threads.audience, external_threads.provider
       from automations
       join threads on threads.id = automations.thread_id
       left join external_threads on external_threads.thread_id = automations.thread_id
       where automations.deleted_at is null
-      order by automations.id
+      order by automations.created_at, automations.id
     `,
   });
 
@@ -151,7 +154,7 @@ export const ownersZone = Effect.map(
 
 const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
 
-const onlyOwner = Effect.fnUntraced(function* (threadId: number) {
+const onlyOwner = Effect.fnUntraced(function* (threadId: string) {
   const asked = yield* latestAuthor(threadId);
 
   if (Option.getOrUndefined(asked) !== (yield* ownerId())) {
@@ -163,7 +166,7 @@ const onlyOwner = Effect.fnUntraced(function* (threadId: number) {
 
 const localTime = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 
-const timeFrom = Effect.fnUntraced(function* (threadId: number, at: string) {
+const timeFrom = Effect.fnUntraced(function* (threadId: string, at: string) {
   const zone = (yield* readSettings())["locale.time_zone"];
 
   if (Option.isNone(DateTime.zoneMakeNamed(zone))) {
@@ -200,7 +203,7 @@ const repeating = Effect.fnUntraced(function* (start: string, given: string) {
     : yield* new CantAutomate({ why: `Can't repeat by ${given}: ${problem}.` });
 });
 
-const automationsIn = Effect.fnUntraced(function* (threadId: number) {
+const automationsIn = Effect.fnUntraced(function* (threadId: string) {
   const all = yield* keptAutomations();
 
   return (yield* kindOf(threadId)) === "main"
@@ -211,13 +214,13 @@ const automationsIn = Effect.fnUntraced(function* (threadId: number) {
 export const calledBy = ({ name, message }: Pick<Automation, "name" | "message">) =>
   name ?? (message === null || message === "" ? "The reminder" : `“${message}”`);
 
-export const listScheduled = Effect.fn("automations.list")(function* (threadId: number) {
+export const listScheduled = Effect.fn("automations.list")(function* (threadId: string) {
   yield* onlyOwner(threadId);
 
   return yield* automationsIn(threadId);
 });
 
-const oneIn = Effect.fnUntraced(function* (threadId: number, id: number) {
+const oneIn = Effect.fnUntraced(function* (threadId: string, id: string) {
   const all = yield* automationsIn(threadId);
   const found = all.find((automation) => automation.id === id);
 
@@ -237,7 +240,7 @@ type Timing = { readonly at: string; readonly repeats?: string };
 type Does = Pick<Automation, "name" | "instructions" | "message">;
 
 const save = Effect.fnUntraced(function* (
-  threadId: number,
+  threadId: string,
   does: Does,
   trigger: typeof Trigger.Type,
 ) {
@@ -245,9 +248,10 @@ const save = Effect.fnUntraced(function* (
   const now = yield* Clock.currentTimeMillis;
   const insert = SqlSchema.findOne({
     Request: TriggerJson,
-    Result: Schema.Struct({ id: Schema.Int }),
+    Result: Schema.Struct({ id: Id }),
     execute: (trigger) =>
       sql`insert into automations ${sql.insert({
+        id: randomUUID(),
         thread_id: threadId,
         ...does,
         trigger,
@@ -263,7 +267,7 @@ const save = Effect.fnUntraced(function* (
   return { id, threadId, trigger, enabledAt: now, lastDue: null };
 });
 
-const create = Effect.fnUntraced(function* (threadId: number, does: Does, { at, repeats }: Timing) {
+const create = Effect.fnUntraced(function* (threadId: string, does: Does, { at, repeats }: Timing) {
   yield* onlyOwner(threadId);
   const start = yield* timeFrom(threadId, at);
 
@@ -277,14 +281,14 @@ const create = Effect.fnUntraced(function* (threadId: number, does: Does, { at, 
 export const farthest = 366 * day;
 
 const checkInTime = Effect.fnUntraced(function* (
-  threadId: number,
+  threadId: string,
   minutes: number,
-  events: ReadonlyArray<number>,
+  events: ReadonlyArray<string>,
 ) {
   const now = yield* Clock.currentTimeMillis;
   const trigger = { kind: "before-event" as const, minutes, events };
   const { next } = yield* eventsDue(
-    { id: 0, trigger, enabledAt: now, threadId },
+    { id: randomUUID(), trigger, enabledAt: now, threadId },
     yield* ownersZone,
     now,
     farthest,
@@ -298,8 +302,8 @@ const checkInTime = Effect.fnUntraced(function* (
 });
 
 export const createEventReminder = Effect.fn("automations.createEventReminder")(function* (
-  threadId: number,
-  given: { readonly minutes: number; readonly event?: number; readonly message?: string },
+  threadId: string,
+  given: { readonly minutes: number; readonly event?: string; readonly message?: string },
 ) {
   yield* onlyOwner(threadId);
   const events = given.event === undefined ? null : [given.event];
@@ -321,13 +325,13 @@ export const createEventReminder = Effect.fn("automations.createEventReminder")(
 });
 
 export const createReminder = Effect.fn("automations.createReminder")(
-  (threadId: number, { message, ...timing }: Timing & { readonly message: string }) =>
+  (threadId: string, { message, ...timing }: Timing & { readonly message: string }) =>
     create(threadId, { name: null, instructions: null, message }, timing),
 );
 
 export const createAutomation = Effect.fn("automations.create")(
   (
-    threadId: number,
+    threadId: string,
     {
       name,
       instructions,
@@ -354,7 +358,7 @@ const resave = Effect.fnUntraced(function* (after: Automation) {
 });
 
 const update = Effect.fnUntraced(function* (
-  threadId: number,
+  threadId: string,
   before: Timed,
   does: Does,
   given: Changes,
@@ -397,8 +401,8 @@ const update = Effect.fnUntraced(function* (
   return yield* resave({ ...after, ...does });
 });
 export const updateReminder = Effect.fn("automations.updateReminder")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
   { message, ...given }: Changes & { readonly message?: string },
 ) {
   yield* onlyOwner(threadId);
@@ -426,8 +430,8 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
 });
 
 export const updateAutomation = Effect.fn("automations.update")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
   {
     name,
     instructions,
@@ -461,8 +465,8 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
 });
 
 export const updateEventReminder = Effect.fn("automations.updateEventReminder")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
   given: { readonly minutes?: number; readonly message?: string; readonly paused?: boolean },
 ) {
   yield* onlyOwner(threadId);
@@ -495,8 +499,8 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
 });
 
 export const deleteScheduled = Effect.fn("automations.delete")(function* (
-  threadId: number,
-  id: number,
+  threadId: string,
+  id: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
 

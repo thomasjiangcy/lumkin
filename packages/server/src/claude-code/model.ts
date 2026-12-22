@@ -15,7 +15,7 @@ interface Mark {
   readonly session: string;
   readonly uuid: string;
   readonly seen: string;
-  readonly thread: number | undefined;
+  readonly thread: string | undefined;
 }
 
 const markKey = "claudeCode";
@@ -132,7 +132,7 @@ const markOf = (message: Prompt.AssistantMessage): Mark | undefined => {
       typeof mark.uuid === "string" &&
       typeof mark.seen === "string"
     ) {
-      const thread = "thread" in mark && typeof mark.thread === "number" ? mark.thread : undefined;
+      const thread = "thread" in mark && typeof mark.thread === "string" ? mark.thread : undefined;
       return { session: mark.session, uuid: mark.uuid, seen: mark.seen, thread };
     }
   }
@@ -297,7 +297,7 @@ interface Conversation {
   readonly instructions: string;
   readonly tools: string;
   readonly held: Held;
-  readonly thread: number;
+  readonly thread: string;
   session: string | undefined;
   last: string | undefined;
   idle: Fiber.Fiber<void> | undefined;
@@ -391,7 +391,7 @@ export class ClaudeConversations extends Context.Service<
   ClaudeConversations,
   {
     readonly reply: (
-      thread: number,
+      thread: string,
       model: string,
       effort: Effort | undefined,
       options: LanguageModel.ProviderOptions,
@@ -410,7 +410,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
   const claudeCode = yield* ClaudeCode;
   const scope = yield* Effect.scope;
   const cwd = resolve(yield* MemberFolder, "claude-code");
-  const conversations = new Map<number, Conversation>();
+  const conversations = new Map<string, Conversation>();
   const windows = new Map<string, number>();
 
   const shut = (conversation: Conversation) =>
@@ -422,7 +422,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       yield* Effect.promise(() => conversation.query.return(undefined));
     });
 
-  const close = (thread: number) =>
+  const close = (thread: string) =>
     Effect.uninterruptible(
       Effect.gen(function* () {
         const conversation = conversations.get(thread);
@@ -443,7 +443,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     instructions: string,
     tools: ReadonlyArray<Tool.Any>,
     mark: Mark | undefined,
-    thread: number,
+    thread: string,
     copy: Copy = "none",
   ) {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
@@ -794,7 +794,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     );
 
   const reply = (
-    thread: number,
+    thread: string,
     model: string,
     effort: Effort | undefined,
     options: LanguageModel.ProviderOptions,

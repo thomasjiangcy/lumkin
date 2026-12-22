@@ -1,12 +1,15 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ClaimLost } from "./events.ts";
 
 export const claimLasts = Duration.seconds(30);
 
-const Claim = Schema.Struct({ id: Schema.Int, threadId: Schema.Int });
+const Claim = Schema.Struct({ id: Id, threadId: Id });
 
 export type Claim = typeof Claim.Type;
 
@@ -23,7 +26,7 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
     Result: Claim,
     execute: () => sql`
       with latest as (
-        select thread_id, max(id) as id from events group by thread_id
+        select thread_id, max(seq) as seq from events group by thread_id
       ),
       ready as (
         select thread_id from queue
@@ -40,14 +43,14 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         join automations on automations.id = automation_runs.automation_id
         where automation_failures.event_id is null
         union
-        select latest.thread_id from latest join events on events.id = latest.id
+        select latest.thread_id from latest join events on events.seq = latest.seq
         where events.type <> ${turnFinished}
         union
         select id from threads
         where handed_off = 1 and not exists (select 1 from events where events.thread_id = threads.id)
       )
-      insert or replace into claims (thread_id, expires_at)
-      select ready.thread_id, ${expiresAt}
+      insert or replace into claims (id, thread_id, expires_at)
+      select ${randomUUID()}, ready.thread_id, ${expiresAt}
       from ready left join latest on latest.thread_id = ready.thread_id
       where not exists (
         select 1 from claims
@@ -59,10 +62,10 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         and not exists (
           select 1 from events
           where events.thread_id = parent.thread_id and events.type = ${turnFinished}
-          and events.id > parent.id
+          and events.seq > parent.seq
         )
       )
-      order by latest.id
+      order by latest.seq
       limit 1
       returning id, thread_id as threadId
     `,

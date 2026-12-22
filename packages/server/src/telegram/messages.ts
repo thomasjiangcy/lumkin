@@ -269,7 +269,7 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
     return;
   }
   const { id: externalThreadId, threadId } = external.value;
-  const record = (queueId?: number) =>
+  const record = (queueId?: string) =>
     recordReceived({
       externalThreadId,
       externalId: String(message_id),

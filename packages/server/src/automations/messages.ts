@@ -1,13 +1,14 @@
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 
 export class CantSend extends Data.TaggedError("CantSend")<{ readonly why: string }> {}
 
 export const sendFromRun = Effect.fn("automations.send")(function* (
-  runThreadId: number,
+  runThreadId: string,
   toolCallId: string,
   text: string,
 ) {
@@ -15,9 +16,9 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
   const { wake } = yield* Wakeup;
   const createdAt = yield* Clock.currentTimeMillis;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({
-      id: Schema.Int,
+      id: Id,
       deleted: Schema.BooleanFromBit,
       blocked: Schema.BooleanFromBit,
     }),
@@ -63,28 +64,30 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
 });
 
 export const waitingMessages = Effect.fn("automations.waitingMessages")(function* (
-  threadId: number,
+  threadId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Schema.Struct({
-      id: Schema.Int,
-      automationId: Schema.Int,
+      runId: Id,
+      toolCallId: Schema.String,
+      automationId: Id,
       name: Schema.NullOr(Schema.String),
-      runThreadId: Schema.NullOr(Schema.Int),
+      runThreadId: Schema.NullOr(Id),
       text: Schema.String,
       about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
     }),
     execute: (id) => sql`
-      select automation_messages.id, automations.id as automationId, automations.name,
+      select automation_messages.run_id as runId,
+        automation_messages.tool_call_id as toolCallId, automations.id as automationId, automations.name,
         automation_runs.thread_id as runThreadId, automation_messages.text,
         automation_messages.about
       from automation_messages
       join automation_runs on automation_runs.id = automation_messages.run_id
       join automations on automations.id = automation_runs.automation_id
       where automations.thread_id = ${id} and automation_messages.event_id is null
-      order by automation_messages.id
+      order by automation_messages.seq
     `,
   });
 
@@ -92,10 +95,12 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
 });
 
 export const messageSent = Effect.fn("automations.messageSent")(function* (
-  id: number,
-  eventId: number,
+  runId: string,
+  toolCallId: string,
+  eventId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
-  yield* sql`update automation_messages set event_id = ${eventId} where id = ${id}`;
+  yield* sql`update automation_messages set event_id = ${eventId}
+    where run_id = ${runId} and tool_call_id = ${toolCallId}`;
 });

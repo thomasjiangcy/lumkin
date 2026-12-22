@@ -8,6 +8,7 @@ import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { MarkRead } from "#thread/components/thread-view.ts";
+import { uuid } from "#workbench/uuid.ts";
 import { PageRoute, ThreadPage } from "./thread-page.ts";
 
 type ThreadEvent = typeof ThreadEventSchema.Type;
@@ -18,15 +19,22 @@ const at = (minutes: number) => now - minutes * minute;
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
 const input = (id: number, threadId: number, text: string, time: number): ThreadEvent => ({
-  id,
-  threadId,
+  id: uuid(id),
+  seq: id,
+  threadId: uuid(threadId),
   type: "input",
-  data: { queueId: id, authorId: 1, receivedAt: time, content: [{ type: "text", text }] },
+  data: {
+    queueId: uuid(id),
+    authorId: uuid(1),
+    receivedAt: time,
+    content: [{ type: "text", text }],
+  },
   createdAt: time,
 });
 const replied = (id: number, threadId: number, text: string, time: number): ThreadEvent => ({
-  id,
-  threadId,
+  id: uuid(id),
+  seq: id,
+  threadId: uuid(threadId),
   type: "model-responded",
   data: {
     api: "a",
@@ -39,8 +47,9 @@ const replied = (id: number, threadId: number, text: string, time: number): Thre
   createdAt: time,
 });
 const finished = (id: number, threadId: number, time: number): ThreadEvent => ({
-  id,
-  threadId,
+  id: uuid(id),
+  seq: id,
+  threadId: uuid(threadId),
   type: "turn-finished",
   data: { reason: "done" },
   createdAt: time,
@@ -84,18 +93,24 @@ const plan = [
   finished(16, 4, at(11)),
 ];
 
-const message = (id: number) => main.find((event) => event.id === id) ?? null;
+const message = (id: number) => main.find(({ seq }) => seq === id) ?? null;
 
-const reads = {
+interface ReadOf {
+  readonly parent: ThreadEvent | null;
+  readonly earlier: number | null;
+  readonly readUpTo: number | null;
+  readonly events: ReadonlyArray<ThreadEvent>;
+}
+const reads: Record<string, ReadOf> & { readonly main: ReadOf } = {
   main: { parent: null, earlier: null, readUpTo: null, events: main },
-  2: { parent: message(4), earlier: null, readUpTo: 12, events: flights },
-  3: { parent: message(5), earlier: null, readUpTo: 13, events: ryokans },
-  4: { parent: message(2), earlier: null, readUpTo: 14, events: plan },
+  [uuid(2)]: { parent: message(4), earlier: null, readUpTo: 12, events: flights },
+  [uuid(3)]: { parent: message(5), earlier: null, readUpTo: 13, events: ryokans },
+  [uuid(4)]: { parent: message(2), earlier: null, readUpTo: 14, events: plan },
 };
 const threads = [
   {
-    id: 4,
-    parentEventId: 2,
+    id: uuid(4),
+    parentEventId: uuid(2),
     replies: 2,
     latest: "Then early mornings, before the crowds",
     working: false,
@@ -103,8 +118,8 @@ const threads = [
     asking: false,
   },
   {
-    id: 2,
-    parentEventId: 4,
+    id: uuid(2),
+    parentEventId: uuid(4),
     replies: 3,
     latest: "Booked ANA 15 on the 12th, seat 12A.",
     working: false,
@@ -112,8 +127,8 @@ const threads = [
     asking: false,
   },
   {
-    id: 3,
-    parentEventId: 5,
+    id: uuid(3),
+    parentEventId: uuid(5),
     replies: 1,
     latest: "somewhere quiet, by the canal if possible",
     working: true,
@@ -127,11 +142,7 @@ const layer = (url: string) =>
     MarkRead.toLayer(Effect.succeed(() => Effect.void)),
     ReadThread.toLayer(({ thread }) =>
       Stream.make({
-        ...(thread === "main"
-          ? reads.main
-          : thread === 2 || thread === 4
-            ? reads[thread]
-            : reads[3]),
+        ...(reads[thread] ?? reads.main),
         waiting: [],
         asks: [],
         threads: thread === "main" ? threads : [],
@@ -148,7 +159,7 @@ const layer = (url: string) =>
     ),
     ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null })),
     ReadMessage.toLayer(({ eventId }) =>
-      Effect.fromNullishOr(message(eventId)).pipe(
+      Effect.fromNullishOr(main.find(({ id }) => id === eventId)).pipe(
         Effect.mapError(() => ({ _tag: "Missing" as const })),
       ),
     ),
@@ -169,8 +180,8 @@ const opened = (url: string) => ({
 
 export const ThreadPageCases = Case.make(ThreadPage, {
   main: opened("/"),
-  open: opened("/?thread=2"),
-  replying: opened("/?thread=3"),
-  "new-replies": opened("/?thread=4"),
-  start: opened("/?on=6"),
+  open: opened(`/?thread=${uuid(2)}`),
+  replying: opened(`/?thread=${uuid(3)}`),
+  "new-replies": opened(`/?thread=${uuid(4)}`),
+  start: opened(`/?on=${uuid(6)}`),
 });

@@ -1,4 +1,5 @@
 import { Case } from "@effect/ui/testing";
+import { uuid } from "#workbench/uuid.ts";
 
 import { ConfirmAskNoDeps } from "./confirm-ask.ts";
 
@@ -31,7 +32,7 @@ const from = (
     | typeof google
     | { kind: "search"; withKey: boolean }
     | { kind: "telegram"; account: string }
-    | { kind: "machine"; id: number; name: string },
+    | { kind: "machine"; id: string; name: string },
 ) => ({
   ...ask,
   asked: { kind: "disconnect" as const, from: account },
@@ -56,9 +57,9 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   disconnecting: { props: from(google), model: { ...model, accepting: true } },
   "disconnect-failed": { props: from(google), model: { ...model, failed: true } },
   disconnected: { props: from(google), model: { ...model, accepted: true } },
-  "remove-machine": { props: from({ kind: "machine", id: 1, name: "optiplex" }), model },
+  "remove-machine": { props: from({ kind: "machine", id: uuid(1), name: "optiplex" }), model },
   "removed-machine": {
-    props: from({ kind: "machine", id: 1, name: "optiplex" }),
+    props: from({ kind: "machine", id: uuid(1), name: "optiplex" }),
     model: { ...model, accepted: true },
   },
   "disconnect-model-in-use": modelOf("chatgpt_plan", true, "claude_plan"),

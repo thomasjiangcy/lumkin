@@ -1,13 +1,14 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { uuid } from "#workbench/uuid.ts";
 
 import { AskPageNoDeps } from "./ask-page.ts";
 
 const status = HtmlLocator.role("status");
-const props = { id: 7, origin: "https://lumkin.example" };
+const props = { id: uuid(7), origin: "https://lumkin.example" };
 const open = {
-  thread: 3,
+  thread: uuid(3),
   ask: { toolCallId: "call_1", kind: "search" },
 } as const;
 

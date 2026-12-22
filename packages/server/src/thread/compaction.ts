@@ -64,7 +64,7 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
       event.type === "model-responded" &&
       event.data.stopReason !== "error" &&
       event.data.stopReason !== "aborted" &&
-      event.id > (latest?.id ?? 0),
+      event.seq > (latest?.seq ?? 0),
   );
   const measured = kept[last];
 
@@ -109,12 +109,12 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
       latest ??= index;
 
       if (size >= keep) {
-        return kept[index - 1]?.id;
+        return kept[index - 1]?.seq;
       }
     }
   }
 
-  return latest === undefined ? undefined : kept[latest - 1]?.id;
+  return latest === undefined ? undefined : kept[latest - 1]?.seq;
 };
 
 export interface Request {
@@ -139,7 +139,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
   request: Request,
 ) {
   const { provider, model } = yield* Model;
-  const covered = events.filter((event) => event.id <= upTo || event.type === "compacted");
+  const covered = events.filter((event) => event.seq <= upTo || event.type === "compacted");
   const after = covered.findLast((event) => event.type === "compacted")?.id;
   const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(covered, request.instructions, {
@@ -190,7 +190,7 @@ const record = Effect.fnUntraced(function* (
 });
 
 export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
-  threadId: number,
+  threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
 ) {

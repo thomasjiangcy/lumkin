@@ -5,6 +5,7 @@ import { ConfigProvider, Effect, Exit, FileSystem, Layer, Ref, Schedule, Stream 
 import { HttpServer } from "effect/http";
 import { HttpClient } from "effect/http";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { ClaudeCode, type SignInTerminal } from "#claude-code/program.ts";
 import { newSession } from "#login/sessions.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -202,7 +203,7 @@ const openSignIn = (headers: Record<string, string>) =>
     return { socket, shown, closed };
   });
 
-const asOwner = Effect.map(newSession(1), (token) => ({
+const asOwner = Effect.map(Effect.flatMap(ownerMember, newSession), (token) => ({
   origin: "http://localhost",
   cookie: `__Host-lumkin_session=${token}`,
 }));

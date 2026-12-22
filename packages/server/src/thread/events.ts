@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import {
   Answered,
   Compacted,
@@ -49,6 +52,7 @@ const project = Effect.fn("events.project")(function* (event: Event) {
     case "input":
       yield* sql`insert into message_text ${sql.insert({
         event_id: event.id,
+        seq: event.seq,
         thread_id: event.threadId,
         author_id: event.data.authorId,
         sent_at: event.data.receivedAt,
@@ -65,6 +69,7 @@ const project = Effect.fn("events.project")(function* (event: Event) {
       if (text !== "") {
         yield* sql`insert into message_text ${sql.insert({
           event_id: event.id,
+          seq: event.seq,
           thread_id: event.threadId,
           author_id: null,
           sent_at: event.createdAt,
@@ -95,7 +100,7 @@ const project = Effect.fn("events.project")(function* (event: Event) {
 });
 
 export class ClaimLost extends Data.TaggedError("ClaimLost")<{
-  readonly threadId: number;
+  readonly threadId: string;
 }> {}
 
 const insertAndProject = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
@@ -105,9 +110,9 @@ const insertAndProject = Effect.fnUntraced(function* ({ id, threadId }: Claim, e
     Request: NewEvent,
     Result: Event,
     execute: ({ type, data }) => sql`
-      insert into events (thread_id, type, data, created_at)
-      select thread_id, ${type}, ${data}, ${createdAt} from claims where id = ${id}
-      returning id, thread_id as threadId, type, data, created_at as createdAt
+      insert into events (id, thread_id, type, data, created_at)
+      select ${randomUUID()}, thread_id, ${type}, ${data}, ${createdAt} from claims where id = ${id}
+      returning id, seq, thread_id as threadId, type, data, created_at as createdAt
     `,
   });
 
@@ -124,7 +129,7 @@ const insertAndProject = Effect.fnUntraced(function* ({ id, threadId }: Claim, e
 const insertEvent = (claim: Claim, event: NewEvent) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(insertAndProject(claim, event)));
 
-export const threadChanged = (threadId: number) =>
+export const threadChanged = (threadId: string) =>
   Effect.flatMap(Updates, ({ send }) => send({ type: "thread-changed", threadId }));
 
 export const appendInTransaction = Effect.fn("events.append")(insertEvent);
@@ -137,14 +142,14 @@ export const appendEvent = Effect.fn("events.append")(function* (claim: Claim, e
   return appended;
 });
 
-export const readEvents = Effect.fn("events.read")(function* (threadId: number, after = 0) {
+export const readEvents = Effect.fn("events.read")(function* (threadId: string, after = 0) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Event,
     execute: (id) => sql`
-      select id, thread_id as threadId, type, data, created_at as createdAt
-      from events where thread_id = ${id} and id > ${after} order by id
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} and seq > ${after} order by seq
     `,
   });
 
@@ -152,7 +157,7 @@ export const readEvents = Effect.fn("events.read")(function* (threadId: number, 
 });
 
 export const readTurns = Effect.fn("events.readTurns")(function* (
-  threadId: number,
+  threadId: string,
   {
     turns,
     before = Number.MAX_SAFE_INTEGER,
@@ -161,45 +166,45 @@ export const readTurns = Effect.fn("events.readTurns")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Event,
     execute: (id) => sql`
       with finished as (
-        select id from events where thread_id = ${id} and type = ${turnFinished} and id < ${before}
+        select seq from events where thread_id = ${id} and type = ${turnFinished} and seq < ${before}
       ),
       cut as (
         select min(
-          coalesce((select id from finished order by id desc limit 1 offset ${turns}), 0),
-          coalesce((select max(id) from finished where id <= ${reaching}), 0)
-        ) as id
+          coalesce((select seq from finished order by seq desc limit 1 offset ${turns}), 0),
+          coalesce((select max(seq) from finished where seq <= ${reaching}), 0)
+        ) as seq
       )
-      select id, thread_id as threadId, type, data, created_at as createdAt
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
       from events
-      where thread_id = ${id} and id < ${before} and id > (select id from cut) order by id
+      where thread_id = ${id} and seq < ${before} and seq > (select seq from cut) order by seq
     `,
   });
 
   return yield* find(threadId);
 });
 
-export const firstEvent = Effect.fn("events.first")(function* (threadId: number) {
+export const firstEvent = Effect.fn("events.first")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
-    Request: Schema.Int,
-    Result: Schema.Struct({ id: Schema.NullOr(Schema.Int) }),
-    execute: (id) => sql`select min(id) as id from events where thread_id = ${id}`,
+    Request: Id,
+    Result: Schema.Struct({ seq: Schema.NullOr(Schema.Int) }),
+    execute: (id) => sql`select min(seq) as seq from events where thread_id = ${id}`,
   });
 
-  return (yield* find(threadId)).id;
+  return (yield* find(threadId)).seq;
 });
 
-export const readEvent = Effect.fn("events.readOne")(function* (eventId: number) {
+export const readEvent = Effect.fn("events.readOne")(function* (eventId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
+    Request: Id,
     Result: Event,
     execute: (id) => sql`
-      select id, thread_id as threadId, type, data, created_at as createdAt
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
       from events where id = ${id}
     `,
   });
@@ -207,58 +212,58 @@ export const readEvent = Effect.fn("events.readOne")(function* (eventId: number)
   return yield* find(eventId);
 });
 
-export const lastEvent = Effect.fn("events.last")(function* (threadId: number) {
+export const lastEvent = Effect.fn("events.last")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
+    Request: Id,
     Result: Event,
     execute: (id) => sql`
-      select id, thread_id as threadId, type, data, created_at as createdAt
-      from events where thread_id = ${id} order by id desc limit 1
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} order by seq desc limit 1
     `,
   });
 
   return Option.getOrUndefined(yield* find(threadId));
 });
 
-export const latestAuthor = Effect.fn("events.latestAuthor")(function* (threadId: number) {
+export const latestAuthor = Effect.fn("events.latestAuthor")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: Schema.Struct({ authorId: Schema.Int }),
+    Request: Id,
+    Result: Schema.Struct({ authorId: Id }),
     execute: (id) => sql`
       select json_extract(data, '$.authorId') as authorId from events
-      where thread_id = ${id} and type = 'input' order by id desc limit 1
+      where thread_id = ${id} and type = 'input' order by seq desc limit 1
     `,
   });
 
   return Option.map(yield* find(threadId), ({ authorId }) => authorId);
 });
 
-export const readHistory = Effect.fn("events.readHistory")(function* (threadId: number) {
+export const readHistory = Effect.fn("events.readHistory")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
-    Request: Schema.Int,
+    Request: Id,
     Result: Event,
     execute: (id) => sql`
       with parent as (
-        select events.thread_id, events.id, threads.handed_off from threads
+        select events.thread_id, events.seq, threads.handed_off from threads
         join events on events.id = threads.parent_event_id
         where threads.id = ${id}
       ),
       cut as (
-        select case when parent.handed_off = 1 then parent.id else (
-          select min(events.id) from events
+        select case when parent.handed_off = 1 then parent.seq else (
+          select min(events.seq) from events
           where events.thread_id = parent.thread_id and events.type = ${turnFinished}
-          and events.id > parent.id
-        ) end as id from parent
+          and events.seq > parent.seq
+        ) end as seq from parent
       )
-      select id, thread_id as threadId, type, data, created_at as createdAt from events
-      where thread_id = (select thread_id from parent) and id <= (select id from cut)
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt from events
+      where thread_id = (select thread_id from parent) and seq <= (select seq from cut)
       union all
-      select id, thread_id as threadId, type, data, created_at as createdAt from events
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt from events
       where thread_id = ${id}
-      order by id
+      order by seq
     `,
   });
 

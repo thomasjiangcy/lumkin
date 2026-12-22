@@ -6,7 +6,7 @@ import { downloadTime, FileSources, SourceUnavailable } from "#files/sources.ts"
 import { upload } from "#files/uploads.ts";
 import { makeTool, ToolFailed } from "./tool.ts";
 
-const Row = Schema.Struct({ id: Schema.Int, content: Schema.fromJsonString(Content) });
+const Row = Schema.Struct({ seq: Schema.Int, content: Schema.fromJsonString(Content) });
 
 type Part = (typeof Content.Type)[number];
 
@@ -28,10 +28,10 @@ export const fetchFiles = makeTool({
       const sql = yield* SqlClient.SqlClient;
       const sources = yield* FileSources;
       const rows = yield* sql`
-        select id, json_extract(data, '$.content') as content from events
-        where thread_id = ${threadId} and type = 'input' and id in ${sql.in(from_messages)}
+        select seq, json_extract(data, '$.content') as content from events
+        where thread_id = ${threadId} and type = 'input' and seq in ${sql.in(from_messages)}
       `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Row))), Effect.orDie);
-      const contents = new Map(rows.map(({ id, content }) => [id, content]));
+      const contents = new Map(rows.map(({ seq, content }) => [seq, content]));
 
       const fetched = (file: typeof MissingFile.Type) => {
         const source = sources.get(file.origin.source);

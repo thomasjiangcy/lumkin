@@ -25,7 +25,7 @@ export const closeAnswered = Effect.fn("telegram.closeAnswered")(
           Number(card.externalId),
           closedText(card),
         );
-        yield* recordEdited(card.id);
+        yield* recordEdited(id, card.externalId);
       }
     }
   },

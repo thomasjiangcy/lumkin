@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
@@ -40,7 +40,13 @@ import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, serverDatabase, NewWorkspace } from "../new-database.ts";
+import {
+  inNewDataDirectory,
+  NewWorkspace,
+  nothing,
+  owner,
+  serverDatabase,
+} from "../new-database.ts";
 import {
   givingUpOnStalls,
   type Hosted,
@@ -145,7 +151,7 @@ const finishedTurn = soon(
   log.pipe(Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished")),
 );
 
-const firstOpenAsk = (threadId: number) =>
+const firstOpenAsk = (threadId: string) =>
   Effect.map(openCards(threadId), (cards) => Option.fromUndefinedOr(cards[0]));
 
 const asked = soon(
@@ -388,7 +394,7 @@ it.live(
           expect(yield* answer(bot.username, update)).toEqual(Option.none());
         }
 
-        const threads = yield* sql<{ readonly id: number; readonly threadId: number }>`
+        const threads = yield* sql<{ readonly id: string; readonly threadId: string }>`
         select id, thread_id as threadId from external_threads
         where provider = 'telegram' and external_id = '42' and audience = 'private'
       `;
@@ -400,26 +406,26 @@ it.live(
         ).toBe(1);
 
         const [external] = threads;
-        const { id, threadId } = external ?? { id: 0, threadId: 0 };
-        const said = yield* sql<{ readonly author: number; readonly text: string }>`
+        const { id, threadId } = external ?? { id: "", threadId: "" };
+        const said = yield* sql<{ readonly author: string; readonly text: string }>`
         select author, text from (
-          select id, json_extract(data, '$.authorId') as author,
-            json_extract(data, '$.content[0].text') as text, json_extract(data, '$.queueId') as queued
+          select 0 as waits, seq, json_extract(data, '$.authorId') as author,
+            json_extract(data, '$.content[0].text') as text
           from events where thread_id = ${threadId} and type = 'input'
           union all
-          select id, json_extract(data, '$.authorId'), json_extract(data, '$.content[0].text'), id
+          select 1, seq, json_extract(data, '$.authorId'), json_extract(data, '$.content[0].text')
           from queue where thread_id = ${threadId}
-        ) order by queued
+        ) order by waits, seq
       `;
         expect(said).toEqual([
-          { author: 1, text: "Can you check Thursday?" },
-          { author: 1, text: "[sent a voice message] Listen to this" },
-          { author: 1, text: "[sent a sticker]" },
+          { author: owner, text: "Can you check Thursday?" },
+          { author: owner, text: "[sent a voice message] Listen to this" },
+          { author: owner, text: "[sent a sticker]" },
         ]);
 
         const recorded = yield* sql<{ readonly externalId: string; readonly payload: string }>`
         select external_id as externalId, payload from external_messages
-        where external_thread_id = ${id} and direction = 'in' order by queue_id
+        where external_thread_id = ${id} and direction = 'in' order by seq
       `;
         expect(recorded.map(({ externalId }) => externalId)).toEqual(["10", "11", "12"]);
         expect(JSON.parse(recorded[0]?.payload ?? "")).toEqual({
@@ -467,7 +473,7 @@ it.live(
             json_extract(payload, '$.from.id') as writer, json_extract(payload, '$.text') as text
           from external_messages
           join external_threads on external_threads.id = external_messages.external_thread_id
-          order by external_messages.id
+          order by external_messages.seq
         `,
         ).toEqual([
           {
@@ -588,19 +594,18 @@ it.live(
           expect(yield* answer(bot.username, update)).toEqual(Option.none());
         }
 
-        const [external] = yield* sql<{ readonly threadId: number }>`
+        const [external] = yield* sql<{ readonly threadId: string }>`
           select thread_id as threadId from external_threads where external_id = '-100'
         `;
         const said = yield* sql<{ readonly name: string | null; readonly text: string }>`
           select name, text from (
-            select json_extract(data, '$.authorName') as name,
-              json_extract(data, '$.content[0].text') as text,
-              json_extract(data, '$.queueId') as queued
-            from events where thread_id = ${external?.threadId ?? 0} and type = 'input'
+            select 0 as waits, seq, json_extract(data, '$.authorName') as name,
+              json_extract(data, '$.content[0].text') as text
+            from events where thread_id = ${external?.threadId ?? ""} and type = 'input'
             union all
-            select json_extract(data, '$.authorName'), json_extract(data, '$.content[0].text'), id
-            from queue where thread_id = ${external?.threadId ?? 0}
-          ) order by queued
+            select 1, seq, json_extract(data, '$.authorName'), json_extract(data, '$.content[0].text')
+            from queue where thread_id = ${external?.threadId ?? ""}
+          ) order by waits, seq
         `;
 
         expect(said).toEqual([
@@ -629,7 +634,7 @@ it.live(
         expect(
           yield* sql`
             select external_id as message from external_messages
-            where direction = 'in' and queue_id is null order by id
+            where direction = 'in' and queue_id is null order by seq
           `,
         ).toEqual([{ message: "2" }]);
       }),
@@ -655,15 +660,15 @@ const Called = Schema.Struct({
   ),
 });
 
-const inputsOf = (threadId: number) =>
+const inputsOf = (threadId: string) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql<{ readonly content: string }>`
       select content from (
-        select json_extract(data, '$.content') as content, json_extract(data, '$.queueId') as queued
+        select 0 as waits, seq, json_extract(data, '$.content') as content
         from events where thread_id = ${threadId} and type = 'input'
         union all
-        select json_extract(data, '$.content'), id from queue where thread_id = ${threadId}
-      ) order by queued
+        select 1, seq, json_extract(data, '$.content') from queue where thread_id = ${threadId}
+      ) order by waits, seq
     `.pipe(Effect.map((rows) => rows.map(({ content }) => JSON.parse(content)))),
   );
 
@@ -722,10 +727,10 @@ it.live(
               );
             }
 
-            const [linked] = yield* sql<{ readonly threadId: number }>`
+            const [linked] = yield* sql<{ readonly threadId: string }>`
               select thread_id as threadId from external_threads where external_id = '42'
             `;
-            const inputs = yield* inputsOf(linked?.threadId ?? 0);
+            const inputs = yield* inputsOf(linked?.threadId ?? "");
             const origin = (message: number, file: string) => ({
               source: "telegram",
               ref: { chat: 42, message, file },
@@ -852,10 +857,10 @@ it.live(
         yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
         yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
 
-        const [linked] = yield* sql<{ readonly threadId: number }>`
+        const [linked] = yield* sql<{ readonly threadId: string }>`
         select thread_id as threadId from external_threads where external_id = '42'
       `;
-        const threadId = linked?.threadId ?? 0;
+        const threadId = linked?.threadId ?? "";
         const next = nextPart(threadId);
         const replied = soon(
           next.pipe(
@@ -902,7 +907,7 @@ it.live(
 
         yield* answer(bot.username, membership("kicked", "member"));
         const third = yield* replied;
-        expect(third.eventId).toBeGreaterThan(first.eventId);
+        expect(third.eventId).not.toBe(first.eventId);
         expect(third.index).toBe(0);
       }),
       [{ id: "reply", match: { hasToolResult: false }, reply: [{ type: "text", text: long }] }],
@@ -922,10 +927,10 @@ it.live(
         yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
         yield* answer(bot.username, message(10, { text: "What's the weather today?" }));
 
-        const [linked] = yield* sql<{ readonly id: number; readonly threadId: number }>`
+        const [linked] = yield* sql<{ readonly id: string; readonly threadId: string }>`
         select id, thread_id as threadId from external_threads where external_id = '42'
       `;
-        const { id: externalThreadId, threadId } = linked ?? { id: 0, threadId: 0 };
+        const { id: externalThreadId, threadId } = linked ?? { id: "", threadId: "" };
         const ask = yield* soon(
           firstOpenAsk(threadId).pipe(
             Effect.filterOrFail(Option.isSome),
@@ -973,7 +978,7 @@ it.live(
           Option.some({ kind: "acknowledge", id: "press-22" }),
         );
 
-        yield* recordEdited(answered?.id ?? 0);
+        yield* recordEdited(externalThreadId, answered?.externalId ?? "");
         expect(yield* answeredCards(externalThreadId)).toEqual([]);
       }),
       [
@@ -1040,10 +1045,10 @@ it.live(
           yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
           yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
 
-          const [linked] = yield* sql<{ readonly threadId: number }>`
+          const [linked] = yield* sql<{ readonly threadId: string }>`
           select thread_id as threadId from external_threads where external_id = '42'
         `;
-          const threadId = linked?.threadId ?? 0;
+          const threadId = linked?.threadId ?? "";
           const notice = yield* soon(
             nextPart(threadId).pipe(
               Effect.filterOrFail(Option.isSome),
@@ -1087,10 +1092,10 @@ it.live("closes the card of the last model disconnected, though nothing can repl
       yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
       yield* answer(bot.username, message(10, { text: "Disconnect OpenAI." }));
 
-      const [linked] = yield* sql<{ readonly id: number; readonly threadId: number }>`
+      const [linked] = yield* sql<{ readonly id: string; readonly threadId: string }>`
         select id, thread_id as threadId from external_threads where external_id = '42'
       `;
-      const { id: externalThreadId, threadId } = linked ?? { id: 0, threadId: 0 };
+      const { id: externalThreadId, threadId } = linked ?? { id: "", threadId: "" };
       const ask = yield* soon(
         firstOpenAsk(threadId).pipe(
           Effect.filterOrFail(Option.isSome),
@@ -1134,10 +1139,10 @@ it.live("disconnects web search when the owner presses its button on Telegram", 
       yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
       yield* answer(bot.username, message(10, { text: "Disconnect web search." }));
 
-      const [linked] = yield* sql<{ readonly threadId: number }>`
+      const [linked] = yield* sql<{ readonly threadId: string }>`
         select thread_id as threadId from external_threads where external_id = '42'
       `;
-      const threadId = linked?.threadId ?? 0;
+      const threadId = linked?.threadId ?? "";
       const { id, ask } = yield* soon(
         firstOpenAsk(threadId).pipe(
           Effect.filterOrFail(Option.isSome),
@@ -1179,10 +1184,10 @@ it.live("searches with Parallel's free tier when the owner presses its button on
       yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
       yield* answer(bot.username, message(10, { text: "What's new in Lisbon?" }));
 
-      const [linked] = yield* sql<{ readonly threadId: number }>`
+      const [linked] = yield* sql<{ readonly threadId: string }>`
         select thread_id as threadId from external_threads where external_id = '42'
       `;
-      const threadId = linked?.threadId ?? 0;
+      const threadId = linked?.threadId ?? "";
       const ask = yield* soon(
         firstOpenAsk(threadId).pipe(
           Effect.filterOrFail(Option.isSome),
@@ -1255,19 +1260,19 @@ it.live(
             ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
-            const inputs = yield* sql<{ readonly id: number; readonly threadId: number }>`
-            select id, thread_id as threadId from events where type = 'input' order by id
+            const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
+            select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
             const [late, gone, slow, text] = inputs;
-            const threadId = late?.threadId ?? 0;
+            const threadId = late?.threadId ?? "";
             const fetch = (ids: ReadonlyArray<number>, at = threadId) =>
               fetchFiles.run(
                 { from_messages: [ids[0] ?? 0, ...ids.slice(1)] },
                 { threadId: at, callId: "call" },
               );
 
-            expect(yield* fetch([late?.id ?? 0, gone?.id ?? 0, text?.id ?? 0, 999])).toEqual([
-              { type: "text", text: `Message ${late?.id}:` },
+            expect(yield* fetch([late?.seq ?? 0, gone?.seq ?? 0, text?.seq ?? 0, 999])).toEqual([
+              { type: "text", text: `Message ${late?.seq}:` },
               {
                 type: "file",
                 hash: sha256("%PDF-1.4 late"),
@@ -1276,31 +1281,31 @@ it.live(
                 name: "late.pdf",
                 origin: { source: "telegram", ref: { chat: 42, message: 21, file: "late" } },
               },
-              { type: "text", text: `Message ${gone?.id}:` },
+              { type: "text", text: `Message ${gone?.seq}:` },
               {
                 type: "text",
                 text: 'Telegram can\'t give Lumkin "old.zip". Ask the owner to send it another way.',
               },
               {
                 type: "text",
-                text: `Message ${text?.id}: nothing to fetch. Its files are already here.`,
+                text: `Message ${text?.seq}: nothing to fetch. Its files are already here.`,
               },
               { type: "text", text: "Message 999: there's no such message in this thread." },
             ]);
-            expect(yield* Effect.flip(fetch([late?.id ?? 0], threadId + 1))).toMatchObject({
+            expect(yield* Effect.flip(fetch([late?.seq ?? 0], nothing))).toMatchObject({
               _tag: "ToolFailed",
-              message: `Message ${late?.id}: there's no such message in this thread.`,
+              message: `Message ${late?.seq}: there's no such message in this thread.`,
             });
-            expect(yield* Effect.flip(fetch([gone?.id ?? 0]))).toMatchObject({
+            expect(yield* Effect.flip(fetch([gone?.seq ?? 0]))).toMatchObject({
               _tag: "ToolFailed",
-              message: `Message ${gone?.id}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,
+              message: `Message ${gone?.seq}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,
             });
-            expect(yield* Effect.flip(givingUpOnStalls(api, fetch([slow?.id ?? 0])))).toMatchObject(
-              {
-                _tag: "ToolFailed",
-                message: `Message ${slow?.id}:\nCouldn't get "big.bin": Telegram didn't answer. Try again later.`,
-              },
-            );
+            expect(
+              yield* Effect.flip(givingUpOnStalls(api, fetch([slow?.seq ?? 0]))),
+            ).toMatchObject({
+              _tag: "ToolFailed",
+              message: `Message ${slow?.seq}:\nCouldn't get "big.bin": Telegram didn't answer. Try again later.`,
+            });
             expect(yield* storedText(sha256("%PDF-1.4 late"))).toBe("%PDF-1.4 late");
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
@@ -1323,6 +1328,7 @@ const remindGroup = Effect.gen(function* () {
   const { threadId } = yield* threadFor("telegram", "-100", "shared");
 
   yield* sql`insert into automations ${sql.insert({
+    id: randomUUID(),
     thread_id: threadId,
     name: "Bins reminder",
     instructions: "Remind us about the bins.",
@@ -1500,10 +1506,10 @@ it.live("disconnects from its own button, then comes back without what it missed
         const telegram = yield* Telegram;
         const sql = yield* SqlClient.SqlClient;
         const eventsOf = Effect.gen(function* () {
-          const [linked] = yield* sql<{ readonly threadId: number }>`
+          const [linked] = yield* sql<{ readonly threadId: string }>`
             select thread_id as threadId from external_threads where external_id = '42'
           `;
-          return yield* readEvents(linked?.threadId ?? 0);
+          return yield* readEvents(linked?.threadId ?? "");
         });
 
         yield* pairUp(1);

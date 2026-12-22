@@ -1,15 +1,16 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { calendarsIn } from "./calendars.ts";
 import { type Series, timesOn } from "./series.ts";
 import type { Times } from "./times.ts";
 
 const Row = Schema.Struct({
-  id: Schema.Int,
-  calendarId: Schema.Int,
+  id: Id,
+  calendarId: Id,
   uid: Schema.String,
-  seriesId: Schema.NullOr(Schema.Int),
+  seriesId: Schema.NullOr(Id),
   originalStart: Schema.NullOr(Schema.String),
   title: Schema.String,
   starts: Schema.String,
@@ -19,7 +20,7 @@ const Row = Schema.Struct({
   status: Schema.Literals(["confirmed", "tentative", "cancelled"]),
   place: Schema.String,
   notes: Schema.String,
-  addedBy: Schema.NullOr(Schema.Int),
+  addedBy: Schema.NullOr(Id),
   guest: Schema.NullOr(Schema.String),
   busy: Schema.BooleanFromBit,
   private: Schema.BooleanFromBit,
@@ -28,8 +29,8 @@ const Row = Schema.Struct({
 export type Row = typeof Row.Type;
 
 export type Occurrence = Times & {
-  readonly id: number;
-  readonly calendarId: number;
+  readonly id: string;
+  readonly calendarId: string;
   readonly title: string;
   readonly place: string;
   readonly notes: string;
@@ -78,11 +79,11 @@ export const occurrenceOn = ({ event, changes }: Kept, on: string): Occurrence =
     : { ...change, id: event.id, guest: event.guest, on, rule, changed: true, hidden: false };
 };
 
-export const keptIn = Effect.fnUntraced(function* (threadId: number, which: Statement.Fragment) {
+export const keptIn = Effect.fnUntraced(function* (threadId: string, which: Statement.Fragment) {
   const sql = yield* SqlClient.SqlClient;
   const calendars = yield* calendarsIn(threadId);
   const find = SqlSchema.findAll({
-    Request: Schema.Array(Schema.Int),
+    Request: Schema.Array(Id),
     Result: Row,
     execute: (ids) => sql`
       with found as (
@@ -100,7 +101,7 @@ export const keptIn = Effect.fnUntraced(function* (threadId: number, which: Stat
         recurrence, status, place, notes, busy, private, added_by as addedBy,
         changed_at as changedAt,
         (select coalesce((select name from identities where person_id = people.id
-            order by identities.id desc limit 1), '')
+            order by identities.created_at desc, identities.id limit 1), '')
           from people where people.id = added_by and people.owner is null) as guest
       from wanted
     `,

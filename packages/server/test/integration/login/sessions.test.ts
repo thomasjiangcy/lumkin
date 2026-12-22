@@ -4,6 +4,7 @@ import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -28,9 +29,9 @@ const TestServer = Server.pipe(
 const status = (request: HttpClientRequest.HttpClientRequest, headers: Record<string, string>) =>
   Effect.map(HttpClient.execute(HttpClientRequest.setHeaders(request, headers)), (r) => r.status);
 
-const read = HttpClientRequest.get("/threads/1/events");
+const read = HttpClientRequest.get("/threads/main/events");
 
-const send = HttpClientRequest.post("/threads/1/messages").pipe(
+const send = HttpClientRequest.post("/threads/main/messages").pipe(
   HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
 );
 
@@ -41,8 +42,8 @@ const fromLumkin = (session: string) => ({
 
 it.live("refuses the API without a session, or once it has ended or expired", () =>
   Effect.gen(function* () {
-    const ended = yield* newSession(1);
-    const expired = yield* newSession(1);
+    const ended = yield* newSession(yield* ownerMember);
+    const expired = yield* newSession(yield* ownerMember);
 
     expect(yield* status(read, { origin: "http://localhost" })).toBe(401);
     expect(yield* status(read, fromLumkin(ended))).toBe(200);
@@ -57,7 +58,7 @@ it.live("refuses the API without a session, or once it has ended or expired", ()
 
 it.live("refuses a change from another site, or from no page at all", () =>
   Effect.gen(function* () {
-    const { cookie } = fromLumkin(yield* newSession(1));
+    const { cookie } = fromLumkin(yield* newSession(yield* ownerMember));
 
     expect(
       yield* Effect.all([

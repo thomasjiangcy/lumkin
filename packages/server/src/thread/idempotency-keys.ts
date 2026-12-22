@@ -1,7 +1,9 @@
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-const Sent = Schema.Struct({ threadId: Schema.Int, id: Schema.Int, createdAt: Schema.Int });
+import { Id } from "@lumkin/api/ids.ts";
+
+const Sent = Schema.Struct({ threadId: Id, id: Id, createdAt: Schema.Int });
 
 export const findSent = Effect.fn("idempotencyKeys.find")(function* (key: string) {
   const sql = yield* SqlClient.SqlClient;

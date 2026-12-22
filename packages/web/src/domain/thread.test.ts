@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Connected as ConnectedSchema } from "@lumkin/api/providers.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
+import { uuid } from "#workbench/uuid.ts";
 import {
   dayOf,
   firstNew,
@@ -22,7 +23,7 @@ type ThreadEvent = typeof ThreadEventSchema.Type;
 type Connected = typeof ConnectedSchema.Type;
 type Unlogged = ThreadEvent extends infer E
   ? E extends ThreadEvent
-    ? Omit<E, "id" | "threadId" | "createdAt">
+    ? Omit<E, "id" | "seq" | "threadId" | "createdAt">
     : never
   : never;
 
@@ -33,16 +34,20 @@ const hour = 3_600_000;
 const midnight = Date.UTC(2026, 10, 30, 15);
 const morning = midnight + 8 * hour;
 
-let id = 0;
+let seq = 0;
 const logged = (event: Unlogged): ThreadEvent => ({
   ...event,
-  id: ++id,
-  threadId: 1,
+  id: uuid(++seq),
+  seq,
+  threadId: uuid(1),
   createdAt: morning,
 });
 
 const input = (queueId: number, said: string, receivedAt = morning) =>
-  logged({ type: "input", data: { queueId, authorId: 1, receivedAt, content: text(said) } });
+  logged({
+    type: "input",
+    data: { queueId: uuid(queueId), authorId: uuid(1), receivedAt, content: text(said) },
+  });
 
 const responded = (
   content: Extract<ThreadEvent, { type: "model-responded" }>["data"]["content"],
@@ -83,14 +88,20 @@ describe("project", () => {
     expect(project(events, [], zone)).toEqual({
       items: [
         { kind: "day", key: `day-${midnight}`, day: midnight },
-        { kind: "you", key: "you-1", text: "What's in my notes?", files: [], time: morning },
-        { kind: "thought", key: "thought-2-0", heading: null, text: "Let me look." },
+        {
+          kind: "you",
+          key: `you-${uuid(1)}`,
+          text: "What's in my notes?",
+          files: [],
+          time: morning,
+        },
+        { kind: "thought", key: `thought-${uuid(2)}-0`, heading: null, text: "Let me look." },
         {
           kind: "tool",
           key: "tool-call-1",
           words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
           state: "done",
-          outputIn: expect.any(Number),
+          outputIn: uuid(4),
           failed: false,
         },
         { kind: "said", key: expect.stringMatching(/^said-/), text: "Just `trip.md`." },
@@ -264,7 +275,7 @@ describe("project", () => {
   });
 
   it("shows a waiting message as taken in, under the same key, and that Lumkin is working", () => {
-    const waiting = { id: 7, content: text("Hello"), createdAt: morning };
+    const waiting = { id: uuid(7), content: text("Hello"), createdAt: morning };
 
     const before = project([], [waiting], zone);
     const after = project([input(7, "Hello")], [], zone);
@@ -539,7 +550,7 @@ describe("runningStep", () => {
 });
 
 describe("threadLines", () => {
-  const on = (id: number, parentEventId: number) => ({
+  const on = (id: string, parentEventId: string) => ({
     id,
     parentEventId,
     replies: 1,
@@ -557,21 +568,21 @@ describe("threadLines", () => {
       { type: "text", text: "Shall I book one?" },
       { type: "text", text: " " },
     ]);
-    const lines = threadLines([asked, said], [on(2, asked.id), on(3, said.id)], []);
+    const lines = threadLines([asked, said], [on(uuid(2), asked.id), on(uuid(3), said.id)], []);
 
     expect([...lines].map(([key, { id }]) => [key, id])).toEqual([
-      ["you-1", 2],
-      [`said-${said.id}-2`, 3],
+      [`you-${uuid(1)}`, uuid(2)],
+      [`said-${said.id}-2`, uuid(3)],
     ]);
   });
 
   it("puts it under your message by the key this page sent it with", () => {
     const asked = input(7, "Find me flights.");
     const sent = [
-      { key: "sent-1", text: "Find me flights.", files: [], queueId: 7, time: morning },
+      { key: "sent-1", text: "Find me flights.", files: [], queueId: uuid(7), time: morning },
     ];
 
-    expect([...threadLines([asked], [on(2, asked.id)], sent).keys()]).toEqual(["sent-1"]);
+    expect([...threadLines([asked], [on(uuid(2), asked.id)], sent).keys()]).toEqual(["sent-1"]);
   });
 });
 
@@ -584,7 +595,7 @@ describe("handing a message to a thread", () => {
           type: "toolCall",
           id: "call-9",
           name: "reply_in_thread",
-          arguments: { messageId: asked.id },
+          arguments: { messageId: asked.seq },
         },
       ],
       "toolUse",
@@ -607,9 +618,11 @@ describe("firstNew", () => {
     const events = [asked, called, ran, said];
     const items = folded(project(events, [], zone).items, false);
 
-    expect(firstNew(items, events, asked.id)).toBe(items.find(({ kind }) => kind === "steps")?.key);
-    expect(firstNew(items, events, ran.id)).toBe(`said-${said.id}-1`);
-    expect(firstNew(items, events, said.id)).toBeNull();
+    expect(firstNew(items, events, asked.seq)).toBe(
+      items.find(({ kind }) => kind === "steps")?.key,
+    );
+    expect(firstNew(items, events, ran.seq)).toBe(`said-${said.id}-1`);
+    expect(firstNew(items, events, said.seq)).toBeNull();
   });
 });
 
@@ -760,7 +773,7 @@ describe("a message from an automation", () => {
   const sent = (said: string) =>
     logged({
       type: "sent",
-      data: { automationId: 1, name: "Calls", runThreadId: 9, content: text(said) },
+      data: { automationId: uuid(1), name: "Calls", runThreadId: uuid(9), content: text(said) },
     });
 
   it("stands on its own, under its day, and can be replied to", () => {
@@ -783,7 +796,7 @@ describe("a message from an automation", () => {
     ]);
     expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
     expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });
-    expect(firstNew(items, events, message.id - 1)).toBe(`sent-${message.id}`);
+    expect(firstNew(items, events, message.seq - 1)).toBe(`sent-${message.id}`);
   });
 
   it("stays when finished steps are left out", () => {
@@ -798,7 +811,7 @@ it("shows a run that failed on its own, under its day, even with steps left out"
   const before = [input(1, "Hi.", midnight - hour), responded(text("Hello.")), finished("done")];
   const failure = logged({
     type: "run-failed",
-    data: { automationId: 1, name: "Calls", runThreadId: 9, error },
+    data: { automationId: uuid(1), name: "Calls", runThreadId: uuid(9), error },
   });
   const events = [...before, failure, finished("done")];
   const { items, working } = project(events, [], zone);
@@ -809,5 +822,5 @@ it("shows a run that failed on its own, under its day, even with steps left out"
     { kind: "run-failed", key: `failed-${failure.id}`, name: "Calls", why: error },
   ]);
   expect(withoutFinishedSteps(events)).toContain(failure);
-  expect(firstNew(items, events, failure.id - 1)).toBe(`failed-${failure.id}`);
+  expect(firstNew(items, events, failure.seq - 1)).toBe(`failed-${failure.id}`);
 });

@@ -12,7 +12,7 @@ import { updateSetting } from "#tools/update-setting.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { toListeners, Updates } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, main, ServerDatabase } from "./new-database.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
@@ -61,7 +61,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
     expect(
       yield* updateSetting.run(
         { key: "ui.show_steps", value: true },
-        { threadId: 1, callId: "call" },
+        { threadId: main, callId: "call" },
       ),
     ).toEqual([{ type: "text", text: "ui.show_steps is now true." }]);
     expect(yield* settings).toEqual({
@@ -76,7 +76,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
     expect(
       yield* updateSetting.run(
         { key: "ui.show_steps", value: "false" },
-        { threadId: 1, callId: "c" },
+        { threadId: main, callId: "c" },
       ),
     ).toEqual([{ type: "text", text: "ui.show_steps is now false." }]);
     expect(yield* settings).toEqual({
@@ -109,7 +109,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
 
 it.live("gives the time in the owner's time zone, and asks where they are until it's known", () =>
   Effect.gen(function* () {
-    const time = currentTime.run({}, { threadId: 1, callId: "call" });
+    const time = currentTime.run({}, { threadId: main, callId: "call" });
 
     expect(yield* time).toEqual([
       {
@@ -125,7 +125,7 @@ it.live("gives the time in the owner's time zone, and asks where they are until 
     expect(
       yield* updateSetting.run(
         { key: "locale.time_zone", value: "Asia/Tokyo" },
-        { threadId: 1, callId: "call" },
+        { threadId: main, callId: "call" },
       ),
     ).toEqual([{ type: "text", text: 'locale.time_zone is now "Asia/Tokyo".' }]);
     expect(yield* time).toEqual([

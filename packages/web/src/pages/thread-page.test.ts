@@ -5,6 +5,7 @@ import { it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 
 import { ThreadView, ThreadViewEvents } from "#thread/components/thread-view.ts";
+import { uuid } from "#workbench/uuid.ts";
 import { PageRoute, ThreadPage, ThreadPageMessage } from "./thread-page.ts";
 
 const at = (url: string) => Option.getOrThrow(PageRoute.parse(url));
@@ -28,12 +29,17 @@ it.live("opens a thread from its line in main, and goes back to main when it's c
     scene
       .expect(panel)
       .toBeAbsent()
-      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }))
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: uuid(2) }))
       .expectExact(
-        Router.patchSearch(PageRoute, main, { thread: 2, on: undefined }, { history: "push" }),
+        Router.patchSearch(
+          PageRoute,
+          main,
+          { thread: uuid(2), on: undefined },
+          { history: "push" },
+        ),
       )
       .resolve(Router.PatchSearch, "navigated")
-      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?thread=2") }))
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at(`/?thread=${uuid(2)}`) }))
       .expect(panel)
       .toHaveCount(1)
       .expect(away)
@@ -49,14 +55,17 @@ it.live("opens a thread from its line in main, and goes back to main when it's c
 
 it.live("opens the thread its address names, and closes it in place", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props("/?thread=3"));
+    const scene = yield* HtmlScene.make(ThreadPage, props(`/?thread=${uuid(3)}`));
 
     scene
       .expect(panel)
       .toHaveCount(1)
       .click(close)
       .expectExact(
-        Router.patchSearch(PageRoute, at("/?thread=3"), { thread: undefined, on: undefined }),
+        Router.patchSearch(PageRoute, at(`/?thread=${uuid(3)}`), {
+          thread: undefined,
+          on: undefined,
+        }),
       )
       .resolve(Router.PatchSearch, "navigated");
   }),
@@ -64,20 +73,20 @@ it.live("opens the thread its address names, and closes it in place", () =>
 
 it.live("swaps one open thread for another in the same place in history", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadPage, props("/?thread=2"));
+    const scene = yield* HtmlScene.make(ThreadPage, props(`/?thread=${uuid(2)}`));
 
     scene
-      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 3 }))
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: uuid(3) }))
       .expectExact(
         Router.patchSearch(
           PageRoute,
-          at("/?thread=2"),
-          { thread: 3, on: undefined },
+          at(`/?thread=${uuid(2)}`),
+          { thread: uuid(3), on: undefined },
           { history: "replace" },
         ),
       )
       .resolve(Router.PatchSearch, "navigated")
-      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: 2 }));
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: uuid(2) }));
   }),
 );
 
@@ -87,19 +96,26 @@ it.live("opens a reply with no thread empty, and starts it in the same place in 
     const [route] = scene.subscriptions;
 
     scene
-      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedReply({ eventId: 6 }))
+      .childEmit(ThreadView, "main", ThreadViewEvents.OpenedReply({ eventId: uuid(6) }))
       .expectExact(
-        Router.patchSearch(PageRoute, at("/"), { thread: undefined, on: 6 }, { history: "push" }),
+        Router.patchSearch(
+          PageRoute,
+          at("/"),
+          { thread: undefined, on: uuid(6) },
+          { history: "push" },
+        ),
       )
       .resolve(Router.PatchSearch, "navigated")
-      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?on=6") }))
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at(`/?on=${uuid(6)}`) }))
       .expect(panel)
       .toHaveCount(1)
-      .childEmit(ThreadView, "on-6", ThreadViewEvents.StartedThread({ id: 4 }))
-      .expectExact(Router.patchSearch(PageRoute, at("/?on=6"), { thread: 4, on: undefined }))
+      .childEmit(ThreadView, `on-${uuid(6)}`, ThreadViewEvents.StartedThread({ id: uuid(4) }))
+      .expectExact(
+        Router.patchSearch(PageRoute, at(`/?on=${uuid(6)}`), { thread: uuid(4), on: undefined }),
+      )
       .resolve(Router.PatchSearch, "navigated")
-      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at("/?thread=4") }))
-      .childEmit(ThreadView, "on-6", ThreadViewEvents.StartedThread({ id: 4 }))
+      .subscription(route!, ThreadPageMessage.ChangedRoute({ route: at(`/?thread=${uuid(4)}`) }))
+      .childEmit(ThreadView, `on-${uuid(6)}`, ThreadViewEvents.StartedThread({ id: uuid(4) }))
       .click(close)
       .expectExact(Router.Back.make({}))
       .resolve(Router.Back, "navigated");

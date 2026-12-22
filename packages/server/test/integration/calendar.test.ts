@@ -13,7 +13,8 @@ import { recordReceived, threadFor } from "#external/threads.ts";
 import { calendarTools, listCalendars, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { main, NewDatabase } from "./new-database.ts";
+import { rowId, withRowNumbers } from "./row-numbers.ts";
 
 const start = Effect.gen(function* () {
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-22T07:00:00Z")));
@@ -23,29 +24,38 @@ const start = Effect.gen(function* () {
 const said = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
+const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
+  Effect.flatMap(ran, (content) => withRowNumbers(said(content)));
+
+type Numbered<Given> = Omit<Given, "id"> & { readonly id: number };
+
 const toolsOf = (where: "own" | "group") => {
   const [createEvent, listEvents, updateEvent, deleteEvent] = calendarTools(where);
 
-  return (threadId: number) => {
+  return (threadId: string) => {
     const context = { threadId, callId: "call" };
 
     return {
       add: (given: Parameters<typeof createEvent.run>[0]) =>
-        Effect.map(createEvent.run(given, context), said),
+        Effect.andThen(TestClock.adjust("1 millis"), shown(createEvent.run(given, context))),
       list: (given: Parameters<typeof listEvents.run>[0] = {}) =>
-        Effect.map(listEvents.run(given, context), said),
-      change: (given: Parameters<typeof updateEvent.run>[0]) =>
-        Effect.map(updateEvent.run(given, context), said),
+        shown(listEvents.run(given, context)),
+      change: ({ id, ...given }: Numbered<Parameters<typeof updateEvent.run>[0]>) =>
+        Effect.flatMap(rowId("calendar_events", id), (id) =>
+          shown(updateEvent.run({ id, ...given }, context)),
+        ),
       remove: (id: number, which: Omit<Parameters<typeof deleteEvent.run>[0], "id"> = {}) =>
-        Effect.map(deleteEvent.run({ id, ...which }, context), said),
+        Effect.flatMap(rowId("calendar_events", id), (id) =>
+          shown(deleteEvent.run({ id, ...which }, context)),
+        ),
     };
   };
 };
 const ownIn = toolsOf("own");
 const groupIn = toolsOf("group");
-const { add, list, change, remove } = ownIn(1);
+const { add, list, change, remove } = ownIn(main);
 
-const speaks = (threadId: number, authorId: number) =>
+const speaks = (threadId: string, authorId: string) =>
   Effect.gen(function* () {
     yield* addInput({ threadId, data: { authorId, content: [{ type: "text", text: "Hi." }] } });
     const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
@@ -55,6 +65,7 @@ const speaks = (threadId: number, authorId: number) =>
 
 const group = (chat: string, title: string) =>
   Effect.gen(function* () {
+    yield* TestClock.adjust("1 millis");
     const { id, threadId } = yield* threadFor("telegram", chat, "shared");
 
     yield* recordReceived({
@@ -74,8 +85,8 @@ const titles = (listed: string) =>
     .map((line) => line.replace(/^\d+: /, "").split(",")[0]);
 
 const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
-  Effect.map(Effect.flip(effect), (error) =>
-    error instanceof Error ? error.message : String(error),
+  Effect.flatMap(Effect.flip(effect), (error) =>
+    withRowNumbers(error instanceof Error ? error.message : String(error)),
   );
 
 const moveTo = (zone: string) =>
@@ -253,30 +264,28 @@ it.live("keeps a group to its own calendar, and shows the owner every one", () =
   }).pipe(Effect.provide(Services)),
 );
 
-it.live(
-  "lets the owner put an event on another calendar, by name, or by number when names clash",
-  () =>
-    Effect.gen(function* () {
-      yield* start;
-      const family = yield* group("-100", "Family");
-      const other = yield* group("-200", "Family");
-      yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-26T19:00" });
-      yield* add({ title: "Play", starts: "2026-12-27T14:00", calendar: "family" });
-      expect(titles(yield* groupIn(family).list())).toEqual(["Dinner", "Play"]);
+it.live("lets the owner put an event on another calendar, by name, or by id when names clash", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    const other = yield* group("-200", "Family");
+    yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-26T19:00" });
+    yield* add({ title: "Play", starts: "2026-12-27T14:00", calendar: "family" });
+    expect(titles(yield* groupIn(family).list())).toEqual(["Dinner", "Play"]);
 
-      yield* change({ id: 2, calendar: "Personal" });
-      expect(titles(yield* groupIn(family).list())).toEqual(["Dinner"]);
-      expect(yield* why(change({ id: 2, calendar: "Work" }))).toBe(
-        "There's no calendar called Work here. There's Personal, Family.",
-      );
+    yield* change({ id: 2, calendar: "Personal" });
+    expect(titles(yield* groupIn(family).list())).toEqual(["Dinner"]);
+    expect(yield* why(change({ id: 2, calendar: "Work" }))).toBe(
+      "There's no calendar called Work here. There's Personal, Family.",
+    );
 
-      yield* groupIn(other).add({ title: "Lunch", starts: "2026-12-26T12:00" });
-      expect(yield* why(change({ id: 2, calendar: "Family" }))).toContain(
-        "Give the number of one instead: 2, 3.",
-      );
-      yield* change({ id: 2, calendar: "3" });
-      expect(titles(yield* groupIn(other).list())).toEqual(["Lunch", "Play"]);
-    }).pipe(Effect.provide(Services)),
+    yield* groupIn(other).add({ title: "Lunch", starts: "2026-12-26T12:00" });
+    expect(yield* why(change({ id: 2, calendar: "Family" }))).toContain(
+      "Give the id of one instead: 2, 3.",
+    );
+    yield* change({ id: 2, calendar: yield* rowId("calendars", 3) });
+    expect(titles(yield* groupIn(other).list())).toEqual(["Lunch", "Play"]);
+  }).pipe(Effect.provide(Services)),
 );
 
 it.live(
@@ -286,19 +295,21 @@ it.live(
       yield* start;
       const sql = yield* SqlClient.SqlClient;
       const family = yield* group("-100", "Family");
-      const runFor = (home: number) =>
+      const runFor = (home: string) =>
         Effect.gen(function* () {
           const run = yield* startThread();
-          const [row] = yield* sql<{ readonly id: number }>`insert into automations ${sql.insert({
+          yield* sql`insert into automations ${sql.insert({
+            id: home,
             thread_id: home,
             name: "Summary",
             instructions: "Say what's on.",
             trigger: "{}",
             created_at: 0,
             changed_at: 0,
-          })} returning id`;
+          })}`;
           yield* sql`insert into automation_runs ${sql.insert({
-            automation_id: row?.id ?? 0,
+            id: run,
+            automation_id: home,
             thread_id: run,
             due_at: 0,
             created_at: 0,
@@ -312,7 +323,7 @@ it.live(
       yield* groupIn(inFamily).add({ title: "Dinner", starts: "2026-12-26T19:00" });
       expect(titles(yield* groupIn(family).list())).toEqual(["Dinner"]);
       expect(titles(yield* groupIn(inFamily).list())).toEqual(["Dinner"]);
-      expect(titles(yield* ownIn(yield* runFor(1)).list())).toEqual(["Dentist", "Dinner"]);
+      expect(titles(yield* ownIn(yield* runFor(main)).list())).toEqual(["Dentist", "Dinner"]);
     }).pipe(Effect.provide(Services)),
 );
 
@@ -610,8 +621,11 @@ it.live("sets an event by another place's clock, and keeps it there when clocks 
 );
 
 const share = (given: Parameters<typeof shareCalendar.run>[0]) =>
-  Effect.map(shareCalendar.run(given, { threadId: 1, callId: "call" }), said);
-const calendars = Effect.map(listCalendars.run({}, { threadId: 1, callId: "call" }), said);
+  Effect.andThen(
+    TestClock.adjust("1 millis"),
+    shown(shareCalendar.run(given, { threadId: main, callId: "call" })),
+  );
+const calendars = shown(listCalendars.run({}, { threadId: main, callId: "call" }));
 
 it.live("shows a group only as much of a calendar as the owner shares", () =>
   Effect.gen(function* () {
@@ -665,7 +679,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
     expect(yield* why(groupIn(family).remove(2))).toContain("There's no event 2 here");
 
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`update calendar_events set private = 1 where id = 1`;
+    yield* sql`update calendar_events set private = 1 where rowid = 1`;
     expect(yield* groupIn(family).list()).not.toMatch(/Therapy|Ebisu|Room/);
 
     yield* share({ calendar: "Personal", group: "Family", level: "edit" });

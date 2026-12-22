@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { ownerMember } from "#control/member-folder.ts";
 import { claimThread } from "#thread/claims.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -12,7 +13,7 @@ import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
 import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase, NewWorkspace } from "./new-database.ts";
+import { inNewDataDirectory, main, NewWorkspace, ServerDatabase, side } from "./new-database.ts";
 
 const NotSignedIn = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
@@ -29,7 +30,7 @@ const NotSignedIn = Server.pipe(
 
 const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(NotSignedIn));
 
-const send = (threadId: number) =>
+const send = (threadId: string) =>
   HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
     HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
     HttpClient.execute,
@@ -55,15 +56,15 @@ it.live("tells a listener which thread has something new, each time it does", ()
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toBe("text/event-stream");
 
-    yield* send(1);
-    yield* send(2);
+    yield* send(main);
+    yield* send(side);
     const claim = Option.getOrThrow(yield* claimThread());
     yield* runIteration(claim, () => Effect.succeed("done" as const));
 
     expect(yield* Fiber.join(listener)).toEqual([
       { type: "listening" },
-      { type: "thread-changed", threadId: 1 },
-      { type: "thread-changed", threadId: 2 },
+      { type: "thread-changed", threadId: main },
+      { type: "thread-changed", threadId: side },
       { type: "thread-changed", threadId: claim.threadId },
       { type: "thread-changed", threadId: claim.threadId },
     ]);
@@ -81,19 +82,19 @@ it.live("ends what a session hears once it signs out, and only what that session
           cookie: `__Host-lumkin_session=${session}`,
         }),
       );
-    const leaving = signedIn(yield* newSession(1));
-    const staying = signedIn(yield* newSession(1));
+    const leaving = signedIn(yield* newSession(yield* ownerMember));
+    const staying = signedIn(yield* newSession(yield* ownerMember));
 
     const left = yield* heard((yield* leaving.get("/updates")).stream);
     const stayed = yield* heard((yield* staying.get("/updates")).stream, 2);
 
     expect((yield* leaving.post("/sign-out")).status).toBe(204);
-    yield* send(1).pipe(Effect.provideService(HttpClient.HttpClient, staying));
+    yield* send(main).pipe(Effect.provideService(HttpClient.HttpClient, staying));
 
     expect(yield* Fiber.join(left)).toEqual([{ type: "listening" }]);
     expect(yield* Fiber.join(stayed)).toEqual([
       { type: "listening" },
-      { type: "thread-changed", threadId: 1 },
+      { type: "thread-changed", threadId: main },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NotSignedIn)),
 );

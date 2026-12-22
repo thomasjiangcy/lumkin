@@ -2,9 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
+import { Id } from "@lumkin/api/ids.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
@@ -88,7 +89,7 @@ const mainThread = Effect.flatMap(signedIn, (yes) =>
 const ask = Effect.gen(function* () {
   const { id = "" } = yield* HttpRouter.params;
 
-  if (!/^[1-9]\d*$/.test(id)) {
+  if (!Schema.is(Id)(id)) {
     return HttpServerResponse.empty({ status: 404 });
   }
   return (yield* signedIn)

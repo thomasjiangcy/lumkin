@@ -33,10 +33,11 @@ import { startPlatform } from "./parallel/platform.ts";
 import { freePort } from "../system/lumkin.ts";
 import {
   inNewDataDirectory,
+  main,
   NewDatabase,
+  NewWorkspace,
   searchAt,
   ServerDatabase,
-  NewWorkspace,
 } from "./new-database.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
@@ -63,7 +64,7 @@ const startParallel = Effect.gen(function* () {
   return url;
 });
 
-const context = { threadId: 1, callId: "call_0" };
+const context = { threadId: main, callId: "call_0" };
 
 const request = {
   objective: "Find out what Parallel Web Systems has released lately.",

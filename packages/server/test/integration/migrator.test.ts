@@ -5,7 +5,6 @@ import { Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { databaseIn } from "#database/open.ts";
-import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
 const Files = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
@@ -184,34 +183,5 @@ it.live("backs up existing data so that an older version can use it again", () =
       expect(yield* appliedNames).toEqual(["0001_person"]);
       expect(yield* sql`select id from person`).toEqual([{ id: 1 }]);
     }).pipe(Effect.provide(open(restored, [person])));
-  }).pipe(Effect.provide(Files)),
-);
-
-it.live("puts automations made before they had a thread in main, with their runs", () =>
-  Effect.gen(function* () {
-    const directory = yield* temporaryDirectory;
-
-    yield* Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-
-      yield* sql`insert into threads (created_at) values (0)`;
-      yield* sql`insert into automations (instructions, trigger, deleted_at, created_at, changed_at)
-        values ('Kept.', '{}', null, 0, 0), ('Deleted.', '{}', 5, 0, 0)`;
-      yield* sql`insert into automation_runs (automation_id, thread_id, due_at, created_at)
-        values (1, 2, 0, 0)`;
-    }).pipe(Effect.provide(open(directory, migrations.slice(0, 4))));
-
-    yield* Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-
-      expect(
-        yield* sql`select id, thread_id, name, deleted_at from automations order by id`,
-      ).toEqual([
-        { id: 1, thread_id: 1, name: "Kept.", deleted_at: null },
-        { id: 2, thread_id: 1, name: "Deleted.", deleted_at: 5 },
-      ]);
-      expect(yield* sql`select automation_id from automation_runs`).toEqual([{ automation_id: 1 }]);
-      yield* Effect.flip(sql`delete from automations`);
-    }).pipe(Effect.provide(open(directory, migrations)));
   }).pipe(Effect.provide(Files)),
 );

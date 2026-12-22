@@ -14,18 +14,18 @@ import {
 
 const origin = "https://lumkin.example";
 const google = cardFor(
-  { id: 4, ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+  { id: "4", ask: { toolCallId: "call", kind: "google" }, ranOut: false },
   42,
   origin,
 );
 const search = cardFor(
-  { id: 7, ask: { toolCallId: "call", kind: "search" }, ranOut: false },
+  { id: "7", ask: { toolCallId: "call", kind: "search" }, ranOut: false },
   42,
   origin,
 );
 const switching = cardFor(
   {
-    id: 5,
+    id: "5",
     ask: { toolCallId: "call", kind: "switch-model", to: { provider: "claude_plan", name: null } },
     ranOut: false,
   },
@@ -64,7 +64,7 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
 
 it("sends the owner to Lumkin's page to add a machine, with no code in the chat", () => {
   expect(
-    cardFor({ id: 8, ask: { toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
+    cardFor({ id: "8", ask: { toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
   ).toEqual({
     chat_id: 42,
     text: "You can add the machine from Lumkin's page.",
@@ -83,7 +83,7 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
     cardFor(
-      { id: 4, ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+      { id: "4", ask: { toolCallId: "call", kind: "google" }, ranOut: false },
       42,
       origin,
       "text",
@@ -111,7 +111,7 @@ it("asks before searching with Parallel's free tier, and offers a key once it ru
     },
   });
   expect(
-    cardFor({ id: 7, ask: { toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
+    cardFor({ id: "7", ask: { toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
   ).toEqual({
     chat_id: 42,
     text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
@@ -131,7 +131,7 @@ it("escapes what the card says", () => {
   expect(
     cardFor(
       {
-        id: 6,
+        id: "6",
         ask: {
           toolCallId: "call",
           kind: "switch-model",
@@ -164,7 +164,7 @@ it("says how a card was answered, from the recorded answer", () => {
 
 const disconnecting = (from: typeof Disconnecting.Type) =>
   cardFor(
-    { id: 9, ask: { toolCallId: "call", kind: "disconnect", from }, ranOut: false },
+    { id: "9", ask: { toolCallId: "call", kind: "disconnect", from }, ranOut: false },
     42,
     origin,
   );
@@ -198,7 +198,7 @@ it("says what disconnecting changes, with a Disconnect button", () => {
 });
 
 it("asks before removing a machine, with a Remove button", () => {
-  const card = disconnecting({ kind: "machine", id: 3, name: "optiplex" });
+  const card = disconnecting({ kind: "machine", id: "3", name: "optiplex" });
 
   expect(card.text).toBe(
     "Remove optiplex? It disconnects now, and can't connect again unless you add it again.",
@@ -213,10 +213,10 @@ it("asks before removing a machine, with a Remove button", () => {
 });
 
 it("reads which button was pressed for which ask", () => {
-  expect(pressed("no:4")).toEqual({ answer: "decline", askId: 4 });
-  expect(pressed("switch:5")).toEqual({ answer: "switch", askId: 5 });
-  expect(pressed("search:7")).toEqual({ answer: "search", askId: 7 });
-  expect(pressed("disconnect:9")).toEqual({ answer: "disconnect", askId: 9 });
+  expect(pressed("no:4")).toEqual({ answer: "decline", askId: "4" });
+  expect(pressed("switch:5")).toEqual({ answer: "switch", askId: "5" });
+  expect(pressed("search:7")).toEqual({ answer: "search", askId: "7" });
+  expect(pressed("disconnect:9")).toEqual({ answer: "disconnect", askId: "9" });
   expect(pressed("constructor:9")).toBeNull();
   expect(pressed("switch:")).toBeNull();
   expect(pressed(undefined)).toBeNull();

@@ -3,10 +3,11 @@ import { hostname } from "node:os";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
-import { run, runUntil, serve } from "./lumkin.ts";
+import { inDatabase, run, runUntil, serve } from "./lumkin.ts";
 
 it.live(
   "adds a machine from a card, whose code the model never sees, and removes it from another",
@@ -74,12 +75,16 @@ it.live(
       expect(seen).toContain("The owner added ");
       expect(seen).not.toContain(code);
 
+      const machine = yield* inDatabase(
+        directory,
+        Effect.flatMap(SqlClient.SqlClient, (sql) => sql`select id from machines`),
+      );
       yield* setRules(emulator.url, [
         {
           id: "remove",
           match: {},
           times: 1,
-          reply: [{ type: "tool_call", name: "remove_machine", arguments: { id: 1 } }],
+          reply: [{ type: "tool_call", name: "remove_machine", arguments: machine[0] ?? {} }],
         },
         { id: "check", match: {}, reply: [{ type: "text", text: "Are you sure?" }] },
       ]);

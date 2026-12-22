@@ -4,14 +4,15 @@ import { Layer, Stream } from "effect";
 import type { Ask } from "@lumkin/api";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadAsk } from "#queries/read-ask.ts";
+import { uuid } from "#workbench/uuid.ts";
 import { AskPageNoDeps } from "./ask-page.ts";
 
-const props = { id: 7, origin: "https://lumkin.example" };
+const props = { id: uuid(7), origin: "https://lumkin.example" };
 
 const showing = (ask: typeof Ask.Type | null) =>
   Layer.merge(
     ReadAsk.toLayer(() =>
-      Stream.concat(Stream.make(ask === null ? null : { thread: 3, ask }), Stream.never),
+      Stream.concat(Stream.make(ask === null ? null : { thread: uuid(3), ask }), Stream.never),
     ),
     statuses(),
   );

@@ -61,7 +61,7 @@ const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"
   );
 
 export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
-  threadId: number,
+  threadId: string,
   events: ReadonlyArray<Event>,
 ) {
   if (inGroup(yield* kindOf(threadId))) {

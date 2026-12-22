@@ -29,7 +29,7 @@ import {
   readThread,
   sendMessage,
   startThreadOn,
-  threadNumber,
+  threadIn,
 } from "#thread/threads.ts";
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
@@ -150,7 +150,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("send", ({ params, headers, payload }) =>
-      Effect.all([threadNumber(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
+      Effect.all([threadIn(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
         Effect.flatMap(([id, author, content]) =>
           sendMessage(id, author, content, headers["idempotency-key"]),
         ),
@@ -164,7 +164,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
     )
     .handle("read", ({ params, query }) =>
       Effect.all([
-        Effect.flatMap(threadNumber(params.id), (id) => readThread(id, query.after)),
+        Effect.flatMap(threadIn(params.id), (id) => readThread(id, query.after)),
         readSettings(),
       ]).pipe(
         Effect.map(([{ waiting, events, ...thread }, { "ui.show_steps": showSteps }]) => ({
@@ -182,7 +182,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("earlier", ({ params, query }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => readEarlier(id, query.before)).pipe(
+      Effect.flatMap(threadIn(params.id), (id) => readEarlier(id, query.before)).pipe(
         Effect.map(({ events, earlier }) => ({
           events: query.showSteps ? events : withoutFinishedSteps(events),
           earlier,
@@ -192,26 +192,26 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       ),
     )
     .handle("message", ({ params }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => readMessage(id, params.eventId)).pipe(
+      Effect.flatMap(threadIn(params.id), (id) => readMessage(id, params.eventId)).pipe(
         Effect.orDie,
         orNotFound,
       ),
     )
     .handle("output", ({ params }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => readOutput(id, params.eventId)).pipe(
+      Effect.flatMap(threadIn(params.id), (id) => readOutput(id, params.eventId)).pipe(
         Effect.orDie,
         orNotFound,
       ),
     )
     .handle("markRead", ({ params, payload }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => markRead(id, payload.upTo)).pipe(
+      Effect.flatMap(threadIn(params.id), (id) => markRead(id, payload.upTo)).pipe(
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),
     )
     .handle("stop", ({ params }) =>
       Effect.gen(function* () {
-        const id = yield* threadNumber(params.id);
+        const id = yield* threadIn(params.id);
         const { stop } = yield* Stops;
 
         yield* stop(id);
@@ -228,7 +228,7 @@ const ThreadHandlers = HttpApiBuilder.group(LumkinApi, "threads", (handlers) =>
       }),
     )
     .handle("decline", ({ params }) =>
-      Effect.flatMap(Effect.orDie(threadNumber(params.id)), (id) =>
+      Effect.flatMap(Effect.orDie(threadIn(params.id)), (id) =>
         Effect.orDie(decline(id, params.toolCallId)),
       ).pipe(Effect.flatMap((declined) => (declined ? Effect.void : new HttpApiError.NotFound()))),
     ),
@@ -295,7 +295,7 @@ const ConnectionHandlers = HttpApiBuilder.group(LumkinApi, "connections", (handl
   handlers
     .handle("list", () => Effect.orDie(connections()))
     .handle("acceptDisconnect", ({ params }) =>
-      Effect.flatMap(threadNumber(params.id), (id) => disconnect(id, params.toolCallId)).pipe(
+      Effect.flatMap(threadIn(params.id), (id) => disconnect(id, params.toolCallId)).pipe(
         Effect.catchTag("GoogleUnreachable", () =>
           Effect.fail(new HttpApiError.ServiceUnavailable()),
         ),

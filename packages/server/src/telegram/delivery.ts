@@ -46,9 +46,9 @@ const backoff = Schedule.min([
 ]);
 
 type Next = {
-  readonly externalThreadId: number;
+  readonly externalThreadId: string;
   readonly chatId: number;
-  readonly eventId: number;
+  readonly eventId: string;
 } & (
   | { readonly kind: "failed"; readonly name: string | null; readonly why: Why | null }
   | {
@@ -59,7 +59,7 @@ type Next = {
     }
 );
 
-export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: number, since = 0) {
+export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: string, since = 0) {
   const linked = yield* linkedState(provider, threadId);
 
   if (Option.isNone(linked)) {
@@ -109,7 +109,7 @@ type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>
 const typingChat = ({ externalId, working, asking }: Linked) =>
   working && !asking ? Option.some(Number(externalId)) : Option.none();
 
-export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: number) {
+export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: string) {
   return Option.flatMap(yield* linkedState(provider, threadId), typingChat);
 });
 
@@ -158,7 +158,7 @@ const persist = <A, R>(
 const closeCards = Effect.fn("telegram.closeCards")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
-  externalThreadId: number,
+  externalThreadId: string,
   chatId: number,
 ) {
   for (const card of yield* answeredCards(externalThreadId)) {
@@ -178,7 +178,7 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
     if (Option.isNone(closed)) {
       return false;
     }
-    yield* recordEdited(card.id);
+    yield* recordEdited(externalThreadId, card.externalId);
   }
   return true;
 });
@@ -212,8 +212,8 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
   origin: string,
-  group: { readonly externalThreadId: number; readonly chatId: number },
-  failed: { readonly eventId: number; readonly name: string | null; readonly why: Why | null },
+  group: { readonly externalThreadId: string; readonly chatId: number },
+  failed: { readonly eventId: string; readonly name: string | null; readonly why: Why | null },
 ) {
   const owner = yield* ownerAccount(provider);
 
@@ -242,8 +242,8 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
   origin: string,
-  threadId: number,
-  externalThreadId: number,
+  threadId: string,
+  externalThreadId: string,
   chatId: number,
 ) {
   for (const card of yield* openCards(threadId)) {
@@ -277,7 +277,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
   origin: string,
-  threadId: number,
+  threadId: string,
 ) {
   const linked = yield* linkedState(provider, threadId);
 
@@ -368,11 +368,11 @@ const typing = (telegram: typeof Telegram.Service, bot: Bot, chatId: number) =>
 const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.Service, bot: Bot) {
   const { origin } = yield* Effect.orDie(publicUrl);
   const updates = yield* (yield* Updates).listen("telegram-delivery");
-  const typingLoops = yield* FiberMap.make<number>();
-  const deliveries = yield* FiberMap.make<number>();
-  const mailboxes = new Map<number, Queue.Queue<void>>();
+  const typingLoops = yield* FiberMap.make<string>();
+  const deliveries = yield* FiberMap.make<string>();
+  const mailboxes = new Map<string, Queue.Queue<void>>();
 
-  const mailboxFor = Effect.fnUntraced(function* (threadId: number) {
+  const mailboxFor = Effect.fnUntraced(function* (threadId: string) {
     const existing = mailboxes.get(threadId);
 
     if (existing !== undefined) {
@@ -394,7 +394,7 @@ const run = Effect.fn("telegram.delivery")(function* (telegram: typeof Telegram.
   });
 
   const changed = Effect.fnUntraced(
-    function* (threadId: number) {
+    function* (threadId: string) {
       const linked = yield* linkedState(provider, threadId);
       const chat = Option.flatMap(linked, typingChat);
 
