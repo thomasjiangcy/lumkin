@@ -8,6 +8,7 @@ import { AskFlag, AskHead, Connected } from "./ask.ts";
 export const ClaudeState = Schema.Struct({
   state: Schema.Literals([
     "checking",
+    "absent",
     "downloading",
     "download-failed",
     "signed-out",
@@ -27,7 +28,7 @@ export type Claude = typeof ClaudeState.Type;
 
 export interface ClaudeAskMessages<M> {
   readonly checkAgain: M;
-  readonly retryDownload: M;
+  readonly download: M;
   readonly signIn: M;
   readonly closedSignIn: (code: number) => M;
   readonly cancelSignIn: M;
@@ -85,15 +86,16 @@ export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
-  checking: "Checking Claude Code…",
-  downloading: "Downloading Claude Code…",
-  "download-failed": "Couldn't download Claude Code",
-  "signed-out": "Claude Code here isn't signed in",
-  "signing-in": "Signing in to Claude Code here",
-  "signed-in": "Signed in to Claude Code here",
-  connecting: "Signed in to Claude Code here",
-  unavailable: "Couldn't check Claude Code",
-  "no-sign-in": "Couldn't open Claude Code's sign-in",
+  checking: "Checking…",
+  absent: "Needs a 150 MB download",
+  downloading: "Downloading…",
+  "download-failed": "Couldn't download",
+  "signed-out": "Not signed in",
+  "signing-in": "Signing in…",
+  "signed-in": "Signed in",
+  connecting: "Signed in",
+  unavailable: "Couldn't check your sign-in",
+  "no-sign-in": "Couldn't open the sign-in",
 };
 
 export const ClaudeAsk = <M>(
@@ -119,7 +121,7 @@ export const ClaudeAsk = <M>(
         .children(
           download === undefined
             ? claudeStatus[claude.state]
-            : `Downloading Claude Code · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
+            : `Downloading · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
         ),
     ),
   );
@@ -128,34 +130,40 @@ export const ClaudeAsk = <M>(
       ? h.progress.class("download").attrs({
           max: String(download?.total ?? 1),
           ...(download === undefined ? {} : { value: String(download.received) }),
-          "aria-label": "Claude Code's download",
+          "aria-label": "Download",
         })
       : claude.state === "unavailable" || claude.state === "download-failed"
         ? h.button
             .class("button")
             .attr("type", "button")
-            .on("click", claude.state === "unavailable" ? on.checkAgain : on.retryDownload)
+            .on("click", claude.state === "unavailable" ? on.checkAgain : on.download)
             .children("Try again")
-        : claude.state === "no-sign-in"
+        : claude.state === "absent"
           ? h.button
-              .class("button")
+              .class("button", "primary")
               .attr("type", "button")
-              .on("click", on.signIn)
-              .children("Try again")
-          : claude.state === "signed-out"
+              .on("click", on.download)
+              .children("Continue")
+          : claude.state === "no-sign-in"
             ? h.button
-                .class("button", "primary")
+                .class("button")
                 .attr("type", "button")
                 .on("click", on.signIn)
-                .children("Sign in")
-            : (claude.state === "signed-in" || claude.state === "connecting") &&
-              !done &&
-              h.button
-                .class("button", "primary")
-                .attr("type", "button")
-                .disabled(claude.state === "connecting")
-                .on("click", on.use)
-                .children(claude.state === "connecting" ? "Connecting…" : "Use it");
+                .children("Try again")
+            : claude.state === "signed-out"
+              ? h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .on("click", on.signIn)
+                  .children("Sign in")
+              : (claude.state === "signed-in" || claude.state === "connecting") &&
+                !done &&
+                h.button
+                  .class("button", "primary")
+                  .attr("type", "button")
+                  .disabled(claude.state === "connecting")
+                  .on("click", on.use)
+                  .children(claude.state === "connecting" ? "Connecting…" : "Use it");
 
   return h.form
     .key("model-ask")
@@ -178,28 +186,14 @@ export const ClaudeAsk = <M>(
             AskFlag(h, flag),
           ),
           h.div.class("ask-row").children(plan, action),
-          claude.state === "downloading" &&
-            h.p
-              .class("ask-note")
-              .children("Only the first time, about 140 MB. Lumkin keeps it with its own data."),
           claude.state === "download-failed" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Lumkin gets it from Anthropic, at downloads.claude.ai. Check that this server can reach it.",
-              ),
+            h.p.class("ask-note").children("Check that your server can reach downloads.claude.ai."),
           done && Connected(h),
-          claude.state === "signed-out" &&
-            h.p
-              .class("ask-note")
-              .children(
-                "Sign in opens Claude Code's own sign-in, running on your server. What you type there goes to Claude Code, and Lumkin keeps none of it.",
-              ),
           signingIn && [
             h.div
               .key("claude-sign-in")
               .class("terminal")
-              .attr("aria-label", "Claude Code's sign-in")
+              .attr("aria-label", "Claude's sign-in")
               .onMount(ClaudeSignIn().pipe(Mount.map(on.closedSignIn))),
             h.div
               .class("ask-actions")

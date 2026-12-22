@@ -39,10 +39,12 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   RequestedCheckClaude: {},
   CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
   FailedCheckClaude: {},
+  FoundNoClaude: {},
+  CancelledClaudeDownload: {},
   DownloadingClaude: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
   WaitedForClaudeDownload: {},
   FailedClaudeDownload: {},
-  RequestedRetryClaudeDownload: {},
+  RequestedClaudeDownload: {},
   RequestedClaudeSignIn: {},
   ClosedClaudeSignIn: { code: Schema.Int },
   RequestedCancelClaudeSignIn: {},
@@ -161,6 +163,8 @@ export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey
 
 const heardOf = (status: typeof ClaudeStatus.Type) => {
   switch (status._tag) {
+    case "Absent":
+      return ModelCardMessage.FoundNoClaude();
     case "Ready":
       return ModelCardMessage.CheckedClaude({
         signedIn: status.signedIn,
@@ -194,8 +198,26 @@ export class CheckClaude extends Command.Service<CheckClaude>()("thread/CheckCla
   );
 }
 
-export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
-  "thread/RetryClaudeDownload",
+export class DownloadClaude extends Command.Service<DownloadClaude>()("thread/DownloadClaude", {
+  success: ModelCardMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.claudePlan.startDownload().pipe(
+          Effect.match({
+            onSuccess: heardOf,
+            onFailure: () => ModelCardMessage.FailedClaudeDownload(),
+          }),
+        );
+    }),
+  );
+}
+
+export class CancelClaudeDownload extends Command.Service<CancelClaudeDownload>()(
+  "thread/CancelClaudeDownload",
   { success: ModelCardMessage },
 ) {
   static readonly layer = this.toLayer(
@@ -203,12 +225,9 @@ export class RetryClaudeDownload extends Command.Service<RetryClaudeDownload>()(
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.claudePlan.retryDownload().pipe(
-          Effect.match({
-            onSuccess: heardOf,
-            onFailure: () => ModelCardMessage.FailedClaudeDownload(),
-          }),
-        );
+        lumkin.claudePlan
+          .cancelDownload()
+          .pipe(Effect.ignore, Effect.as(ModelCardMessage.CancelledClaudeDownload()));
     }),
   );
 }
@@ -308,7 +327,7 @@ const signInWords = {
 
 const onClaude: ClaudeAskMessages<typeof ModelCardMessage.Type> = {
   checkAgain: ModelCardMessage.RequestedCheckClaude(),
-  retryDownload: ModelCardMessage.RequestedRetryClaudeDownload(),
+  download: ModelCardMessage.RequestedClaudeDownload(),
   signIn: ModelCardMessage.RequestedClaudeSignIn(),
   closedSignIn: (code) => ModelCardMessage.ClosedClaudeSignIn({ code }),
   cancelSignIn: ModelCardMessage.RequestedCancelClaudeSignIn(),
@@ -591,8 +610,20 @@ export const ModelCardNoDeps = Html.component({
       provider === "anthropic"
         ? $.evolve({ provider, claude: checking, flag: null }).run(CheckClaude.make())
         : $.evolve({ provider, flag: null }),
-    RequestedProviders: ($) =>
-      $.evolve({ provider: null, signingIn: null, claude: null, keying: null, flag: null }),
+    RequestedProviders: ($) => {
+      const back = $.evolve({
+        provider: null,
+        signingIn: null,
+        claude: null,
+        keying: null,
+        flag: null,
+      });
+
+      return $.model.claude?.state === "downloading" ? back.run(CancelClaudeDownload.make()) : back;
+    },
+    CancelledClaudeDownload: ($) => $.model,
+    FoundNoClaude: ($) =>
+      $.evolve({ claude: (claude) => claude && { state: "absent", plan: null } }),
     RequestedSignIn: ($) =>
       $.evolve({
         flag: null,
@@ -628,8 +659,15 @@ export const ModelCardNoDeps = Html.component({
           signingIn && { ...signingIn, url: null, answer: "", finishing: false, failed: true },
       }).run(StartSignIn.make()),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
-    RequestedKey: ($) =>
-      $.evolve({ keying: { key: "", connecting: false, failed: false }, flag: null }),
+    RequestedKey: ($) => {
+      const keying = { key: "", connecting: false, failed: false };
+
+      return $.model.claude?.state === "downloading"
+        ? $.evolve({ keying, flag: null, claude: { state: "absent", plan: null } }).run(
+            CancelClaudeDownload.make(),
+          )
+        : $.evolve({ keying, flag: null });
+    },
     UpdatedKey: ($, { text }) =>
       $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
     RequestedConnectKey: ($) => {
@@ -666,8 +704,8 @@ export const ModelCardNoDeps = Html.component({
       $.model.claude?.state === "downloading" ? $.run(CheckClaude.make()) : $.model,
     FailedClaudeDownload: ($) =>
       $.evolve({ claude: (claude) => claude && { state: "download-failed", plan: null } }),
-    RequestedRetryClaudeDownload: ($) =>
-      $.evolve({ claude: { state: "downloading", plan: null } }).run(RetryClaudeDownload.make()),
+    RequestedClaudeDownload: ($) =>
+      $.evolve({ claude: { state: "downloading", plan: null } }).run(DownloadClaude.make()),
     RequestedClaudeSignIn: ($) =>
       $.evolve({ claude: (claude) => claude && { ...claude, state: "signing-in" } }),
     ClosedClaudeSignIn: ($, { code }) =>
@@ -728,7 +766,8 @@ export const ModelCard = ModelCardNoDeps.pipe(
     FinishSignIn.layer,
     ConnectKey.layer,
     CheckClaude.layer,
-    RetryClaudeDownload.layer,
+    CancelClaudeDownload.layer,
+    DownloadClaude.layer,
     UseClaude.layer,
     DeclineModelAsk.layer,
   ]),

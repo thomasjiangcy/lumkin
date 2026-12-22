@@ -48,6 +48,7 @@ export const ModelCardCases = Case.make(ModelCardNoDeps, {
   openai: { props, model: model({ provider: "openai" }) },
   "anthropic-key": { props, model: model({ provider: "anthropic", keying: keying({}) }) },
   "claude-checking": anthropic({ state: "checking", plan: null }),
+  "claude-absent": anthropic({ state: "absent", plan: null }),
   "claude-downloading-starting": anthropic({ state: "downloading", plan: null }),
   "claude-downloading": anthropic({
     state: "downloading",

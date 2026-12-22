@@ -70,11 +70,9 @@ export const failureWords = (
     case "AuthenticationError":
       return {
         ...just(
-          provider === "claude_plan"
-            ? "Claude Code isn't signed in to your Claude plan any more."
-            : plan
-              ? `Lumkin isn't signed in to your ${name} plan any more.`
-              : `${name} didn't accept Lumkin's connection.`,
+          plan
+            ? `Lumkin isn't signed in to your ${name} plan any more.`
+            : `${name} didn't accept Lumkin's connection.`,
           null,
         ),
         reconnect: provider,

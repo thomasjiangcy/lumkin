@@ -5,7 +5,7 @@ import { zstdCompressSync } from "node:zlib";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule } from "effect";
+import { ConfigProvider, Duration, Effect, Fiber, FileSystem, Layer, Ref, Schedule } from "effect";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { downloader, type Release } from "#claude-code/download.ts";
@@ -67,14 +67,17 @@ const until = <A, E, R>(effect: Effect.Effect<A, E, R>, done: (value: A) => bool
 
 const newFolder = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped());
 
-it.live("downloads Claude Code the first time it's wanted, and keeps it", () =>
+it.live("downloads Claude Code only once asked to, and keeps it", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const folder = yield* newFolder;
     const { url, requests } = yield* startServer(program);
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    expect(yield* download.state).toEqual({ _tag: "Downloading", received: 0, total: null });
+    expect(yield* download.state).toEqual({ _tag: "Absent" });
+    expect(yield* download.state).toEqual({ _tag: "Absent" });
+    expect(yield* Ref.get(requests)).toBe(0);
+    expect(yield* download.start).toEqual({ _tag: "Downloading", received: 0, total: null });
     const ready = yield* until(download.state, ({ _tag }) => _tag === "Ready");
     const path = join(folder, "2.0.0", "claude");
 
@@ -94,7 +97,7 @@ it.live("says how much has come while it downloads", () =>
     const { url, release } = yield* startServer(program, true);
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    yield* download.state;
+    yield* download.start;
     const partway = yield* until(
       download.state,
       (state) => state._tag === "Downloading" && state.received > 0,
@@ -117,7 +120,7 @@ it.live("refuses a download that isn't the release, until asked to try again", (
     const right = yield* startServer(program);
 
     const failing = yield* downloader(releaseOf("2.0.0", program), folder, wrong.url);
-    yield* failing.state;
+    yield* failing.start;
     const failed = yield* until(failing.state, ({ _tag }) => _tag !== "Downloading");
 
     expect(failed).toEqual({
@@ -129,8 +132,31 @@ it.live("refuses a download that isn't the release, until asked to try again", (
     expect(yield* Ref.get(wrong.requests)).toBe(1);
 
     const retried = yield* downloader(releaseOf("2.0.0", program), folder, right.url);
-    yield* retried.retry;
+    yield* retried.start;
     expect((yield* until(retried.state, ({ _tag }) => _tag === "Ready"))._tag).toBe("Ready");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("stops a download when cancelled, keeping nothing, and can start again", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const folder = yield* newFolder;
+    const { url, release, requests } = yield* startServer(program, true);
+    const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
+
+    yield* download.start;
+    yield* until(download.state, (state) => state._tag === "Downloading" && state.received > 0);
+    const waiting = yield* Effect.forkChild(download.finished, { startImmediately: true });
+    yield* download.cancel;
+
+    expect(yield* download.state).toEqual({ _tag: "Absent" });
+    expect((yield* Fiber.join(waiting))._tag).not.toBe("Ready");
+    expect(yield* fs.readDirectory(folder)).toEqual([]);
+
+    yield* release;
+    yield* download.start;
+    expect((yield* until(download.state, ({ _tag }) => _tag === "Ready"))._tag).toBe("Ready");
+    expect(yield* Ref.get(requests)).toBe(2);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -143,7 +169,7 @@ it.live("deletes an older release once a newer one is downloaded", () =>
     yield* fs.writeFileString(join(folder, "1.0.0", "claude"), "Old.");
     const download = yield* downloader(releaseOf("2.0.0", program), folder, url);
 
-    yield* download.state;
+    yield* download.start;
     yield* until(download.state, ({ _tag }) => _tag === "Ready");
 
     expect(yield* fs.readDirectory(folder)).toEqual(["2.0.0"]);
@@ -169,23 +195,37 @@ const Released = (url: string, release: Release) =>
 it.live("tells the owner how the download goes before Claude Code can be asked", () =>
   Effect.gen(function* () {
     const { url, release } = yield* startServer(program, true);
-    const releaseInfo = releaseOf("2.0.0", program);
 
-    const [first, partway, executable] = yield* Effect.gen(function* () {
+    const [absent, first, partway, after] = yield* Effect.gen(function* () {
       const claudeCode = yield* ClaudeCode;
-      const first = yield* claudeCode.status;
+      const absent = yield* claudeCode.status;
+      const first = yield* claudeCode.startDownload;
       const partway = yield* until(
         claudeCode.status,
         (status) => status._tag === "Downloading" && status.received > 0,
       );
-      const executable = yield* Effect.flip(claudeCode.executable);
+      yield* claudeCode.cancelDownload;
+      const after = yield* claudeCode.status;
       yield* release;
-      return [first, partway, executable] as const;
-    }).pipe(Effect.provide(Released(url, releaseInfo)));
+      return [absent, first, partway, after] as const;
+    }).pipe(Effect.provide(Released(url, releaseOf("2.0.0", program))));
 
+    expect(absent).toEqual({ _tag: "Absent" });
     expect(first).toEqual({ _tag: "Downloading", received: 0, total: null });
     expect(partway).toMatchObject({ _tag: "Downloading", total: expect.any(Number) });
-    expect(executable.message).toBe("Claude Code isn't downloaded yet");
+    expect(after).toEqual({ _tag: "Absent" });
+  }).pipe(Effect.scoped),
+);
+
+it.live("waits for the download when a connected plan needs Claude Code", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startServer(program);
+
+    const executable = yield* Effect.flatMap(ClaudeCode, ({ executable }) => executable).pipe(
+      Effect.provide(Released(url, releaseOf("2.0.0", program))),
+    );
+
+    expect(executable).toMatch(/2\.0\.0\/claude$/);
   }).pipe(Effect.scoped),
 );
 
@@ -195,9 +235,9 @@ it.live("says when the download failed, and downloads again when asked", () =>
 
     const [failed, retried] = yield* Effect.gen(function* () {
       const claudeCode = yield* ClaudeCode;
-      yield* claudeCode.status;
+      yield* claudeCode.startDownload;
       const failed = yield* until(claudeCode.status, ({ _tag }) => _tag !== "Downloading");
-      const retried = yield* claudeCode.retryDownload;
+      const retried = yield* claudeCode.startDownload;
       yield* until(Ref.get(wrong.requests), (count) => count === 2);
       return [failed, retried] as const;
     }).pipe(Effect.provide(Released(wrong.url, releaseOf("2.0.0", program))));

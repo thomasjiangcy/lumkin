@@ -145,14 +145,20 @@ export const make = Effect.fn("claudeCode.make")(function* (
     state._tag === "Ready"
       ? signedIn
       : Effect.succeed(
-          state._tag === "Downloading"
-            ? ClaudeStatus.cases.Downloading.make({ received: state.received, total: state.total })
-            : ClaudeStatus.cases.DownloadFailed.make({}),
+          state._tag === "Absent"
+            ? ClaudeStatus.cases.Absent.make({})
+            : state._tag === "Downloading"
+              ? ClaudeStatus.cases.Downloading.make({
+                  received: state.received,
+                  total: state.total,
+                })
+              : ClaudeStatus.cases.DownloadFailed.make({}),
         );
 
   const status = download === undefined ? signedIn : Effect.flatMap(download.state, statusOf);
-  const retryDownload =
-    download === undefined ? signedIn : Effect.flatMap(download.retry, statusOf);
+  const startDownload =
+    download === undefined ? signedIn : Effect.flatMap(download.start, statusOf);
+  const cancelDownload = download === undefined ? Effect.void : download.cancel;
 
   const signIn = Effect.fn("claudeCode.signIn")(function* (size: {
     readonly columns: number;
@@ -209,7 +215,7 @@ export const make = Effect.fn("claudeCode.make")(function* (
     } satisfies SignInTerminal;
   });
 
-  return ClaudeCode.of({ executable, env, status, retryDownload, signIn });
+  return ClaudeCode.of({ executable, env, status, startDownload, cancelDownload, signIn });
 });
 
 export class ClaudeCode extends Context.Service<
@@ -218,7 +224,8 @@ export class ClaudeCode extends Context.Service<
     readonly executable: Effect.Effect<string, ClaudeCodeUnavailable>;
     readonly env: Readonly<Record<string, string>>;
     readonly status: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
-    readonly retryDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
+    readonly startDownload: Effect.Effect<typeof ClaudeStatus.Type, ClaudeCodeUnavailable>;
+    readonly cancelDownload: Effect.Effect<void>;
     readonly signIn: (size: {
       readonly columns: number;
       readonly rows: number;
@@ -235,10 +242,10 @@ export class ClaudeCode extends Context.Service<
       ClaudeCode,
       Effect.gen(function* () {
         const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
-        const executable = Effect.flatMap(download.state, (state) =>
+        const executable = Effect.flatMap(download.finished, (state) =>
           state._tag === "Ready"
             ? Effect.succeed(state.path)
-            : Effect.fail(unavailable("Claude Code isn't downloaded yet")),
+            : Effect.fail(unavailable("Claude Code couldn't be downloaded")),
         );
         return yield* make(executable, download);
       }),

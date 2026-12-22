@@ -1297,7 +1297,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
       .loaded("thread", failedWith(lapsed))
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(
-        Locator.text("Claude Code isn't signed in to your Claude plan any more.", { exact: false }),
+        Locator.text("Lumkin isn't signed in to your Claude plan any more.", { exact: false }),
       )
       .toHaveCount(1)
       .click(reconnect)

@@ -75,8 +75,8 @@ export const ClaudePlanHandlers = HttpApiBuilder.group(
           ),
         ),
       )
-      .handle("retryDownload", () =>
-        claudeCode.retryDownload.pipe(
+      .handle("startDownload", () =>
+        claudeCode.startDownload.pipe(
           Effect.catchTag("ClaudeCodeUnavailable", ({ message }) =>
             Effect.andThen(
               Effect.logWarning(`Couldn't check Claude Code: ${message}`),
@@ -85,6 +85,7 @@ export const ClaudePlanHandlers = HttpApiBuilder.group(
           ),
         ),
       )
+      .handle("cancelDownload", () => claudeCode.cancelDownload)
       .handleRaw("signIn", ({ query }) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
