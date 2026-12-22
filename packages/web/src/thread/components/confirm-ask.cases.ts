@@ -8,7 +8,7 @@ const props = {
   ...ask,
   asked: { kind: "switch-model" as const, to: { provider: "openai_api" as const, name: null } },
 };
-const google = { kind: "google" as const, account: "ana@example.com" };
+const google = { kind: "google" as const, account: "ana@example.com", usedByOthers: false };
 
 const model = { accepting: false, accepted: false, declining: false, failed: false };
 
@@ -54,6 +54,7 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   failed: { props, model: { ...model, failed: true } },
   switched: { props, model: { ...model, accepted: true } },
   "disconnect-google": { props: from(google), model },
+  "disconnect-shared-google": { props: from({ ...google, usedByOthers: true }), model },
   disconnecting: { props: from(google), model: { ...model, accepting: true } },
   "disconnect-failed": { props: from(google), model: { ...model, failed: true } },
   disconnected: { props: from(google), model: { ...model, accepted: true } },

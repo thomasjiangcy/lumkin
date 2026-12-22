@@ -1,9 +1,21 @@
 import { Effect, Option, Schema } from "effect";
 
+import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
 import { pairedBot } from "#telegram/pairing.ts";
 import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
+
+const canSignIn = Effect.gen(function* () {
+  const client = yield* Effect.orDie(Effect.flatMap(GoogleSetup, ({ client }) => client));
+
+  if (Option.isNone(client) && !(yield* Effect.orDie(isOperator))) {
+    return yield* new ToolFailed({
+      message:
+        "Google isn't set up here yet. Only the person who runs this Lumkin can set it up, once for everyone.",
+    });
+  }
+});
 
 const canPair = Effect.gen(function* () {
   if (yield* Effect.orDie(isOperator)) {
@@ -33,8 +45,13 @@ export const connect = makeTool({
   parameters: Schema.Struct({ service: Schema.Literals(["google", "model", "telegram"]) }),
   replay: "safe",
   run: ({ service }) =>
-    Effect.andThen(
-      service === "telegram" ? canPair : Effect.void,
-      Effect.fail(new AskOwner({ asking: { kind: service } })),
-    ),
+    Effect.gen(function* () {
+      if (service === "google") {
+        yield* canSignIn;
+      }
+      if (service === "telegram") {
+        yield* canPair;
+      }
+      return yield* new AskOwner({ asking: { kind: service } });
+    }),
 });

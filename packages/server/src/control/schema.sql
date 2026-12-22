@@ -73,6 +73,16 @@ CREATE TABLE linked_groups (
 
 CREATE INDEX linked_groups_by_member on linked_groups (member_id);
 
+CREATE TABLE connected_accounts (
+      provider text not null,
+      external_id text not null,
+      member_id text not null references members (id),
+      created_at integer not null,
+      primary key (provider, external_id, member_id)
+    ) strict;
+
+CREATE INDEX connected_accounts_by_member on connected_accounts (member_id);
+
 CREATE TABLE secrets (
       name text primary key,
       nonce blob not null,

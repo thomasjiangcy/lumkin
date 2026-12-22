@@ -29,7 +29,11 @@ const google = Effect.fnUntraced(function* (asked: string | undefined) {
     return yield* new ToolFailed({ message: `Say which account: ${accounts.join(" or ")}.` });
   }
   return yield* account !== undefined && accounts.includes(account)
-    ? ask({ kind: "google", account })
+    ? ask({
+        kind: "google",
+        account,
+        usedByOthers: yield* Effect.flatMap(Google, ({ usedByOthers }) => usedByOthers(account)),
+      })
     : notConnected(account ?? "Google", accounts);
 });
 

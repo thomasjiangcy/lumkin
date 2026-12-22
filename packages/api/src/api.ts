@@ -103,7 +103,11 @@ export const ModelSwitch = Schema.Struct({
 });
 
 export const Disconnecting = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("google"),
+    account: Schema.String,
+    usedByOthers: Schema.Boolean,
+  }),
   Schema.Struct({
     kind: Schema.Literal("model"),
     provider: ModelProvider,

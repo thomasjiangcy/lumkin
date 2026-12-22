@@ -159,8 +159,8 @@ it.live("lets only whoever runs Lumkin invite", () =>
       const his = yield* connected(
         home,
         ben,
-        [says("google", "Connect Google.", "connect", { service: "google" }), otherwise],
-        "Connect Google.",
+        [says("model", "Connect a model.", "connect", { service: "model" }), otherwise],
+        "Connect a model.",
       );
       const [toHer] = yield* calls(hers.model.url);
       const [toHim] = yield* calls(his.model.url);

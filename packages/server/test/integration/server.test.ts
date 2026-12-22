@@ -11,7 +11,6 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { Google } from "#connections/google.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -19,6 +18,7 @@ import { Models } from "#model/models.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import {
+  LocalGoogle,
   BundledClaudeCode,
   Owner,
   ServerDatabase,
@@ -58,7 +58,7 @@ const DefaultModel = Models.layer.pipe(
       ServerSearch,
       Online.layerMemory,
       withTelegramFiles(Telegram.layer),
-      McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
+      McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
       BundledClaudeCode,
     ),
   ),
