@@ -3,7 +3,8 @@ import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { RunAutomations, runDue, Trigger } from "#automations/runs.ts";
+import { Trigger } from "#automations/automations.ts";
+import { RunAutomations, runDue } from "#automations/runs.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { Database } from "#database/database.ts";
 import { none } from "#environment/environments.ts";
@@ -278,7 +279,11 @@ it.live("goes out on Telegram once when that's where it was set up", () =>
     yield* runIteration(yield* claimed, neverSteps);
 
     const next = yield* Effect.flatMap(nextPart(threadId), Effect.fromOption);
-    expect(next).toMatchObject({ kind: "reply", chatId: -100, html: "Bins go <b>out</b> today." });
+    expect(next).toMatchObject({
+      kind: "reply",
+      chatId: -100,
+      html: "⏰ <b>Reminder</b>\n\nBins go <b>out</b> today.",
+    });
 
     yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
     expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });

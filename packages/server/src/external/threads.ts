@@ -294,12 +294,14 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     Result: Schema.Struct({
       eventId: Schema.Int,
       kind: Schema.Literals(["reply", "failed"]),
+      name: Schema.NullOr(Schema.String),
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
       sent: Schema.Int,
     }),
     execute: (id) => sql`
       select events.id as eventId, 'reply' as kind,
+        case when events.type = 'sent' then json_extract(events.data, '$.name') end as name,
         json_extract(events.data, '$.content') as content, null as why,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
@@ -310,7 +312,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
       union all
-      select events.id, 'failed', null,
+      select events.id, 'failed', null, null,
         (select json_extract(responded.data, '$.error')
           from events responded
           where responded.thread_id = events.thread_id and responded.type = 'model-responded'
@@ -330,13 +332,14 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     `,
   });
 
-  return (yield* find(externalThreadId)).map(({ eventId, kind, content, why, sent }) =>
+  return (yield* find(externalThreadId)).map(({ eventId, kind, name, content, why, sent }) =>
     kind === "failed"
       ? { kind, eventId, sent, why }
       : {
           kind,
           eventId,
           sent,
+          name,
           text: (content ?? [])
             .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
             .join("\n\n"),

@@ -17,6 +17,12 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
+import {
+  changeAutomation,
+  createAutomation,
+  deleteAutomation,
+  listAutomations,
+} from "./automations.ts";
 import { changeSetting } from "./change-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -89,13 +95,18 @@ export const toolsFor = (
   const searchWeb = withService(webSearch, Search, search);
   const fetchAgain = withContext(withService(fetchFiles, FileSources, sources), services);
 
-  const sends =
+  const scheduling =
     kind === "automation" || kind === "shared-automation"
       ? [withContext(sendMessage, services)]
-      : [];
+      : [
+          withContext(createAutomation, services),
+          withContext(listAutomations, services),
+          withContext(changeAutomation, services),
+          withContext(deleteAutomation, services),
+        ];
 
   if (inGroup(kind)) {
-    return [...noEnvironment, searchWeb, fetchAgain, ...sends];
+    return [...noEnvironment, searchWeb, fetchAgain, ...scheduling];
   }
 
   return [
@@ -111,7 +122,7 @@ export const toolsFor = (
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),
     fetchAgain,
-    ...sends,
+    ...scheduling,
     ...Option.match(environment, {
       onNone: () => [],
       onSome: (environment) => [

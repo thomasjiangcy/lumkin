@@ -150,3 +150,6 @@ export const parts = (markdown: string): ReadonlyArray<Part> =>
     }),
     "\n\n",
   ).filter(({ plain }) => plain.trim() !== "");
+
+export const headed = (name: string, text: string) =>
+  `⏰ **${name.replace(/[\\`*_[\]<>#~|]/g, "\\$&")}**\n\n${text}`;

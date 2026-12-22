@@ -219,6 +219,18 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Answered in a thread",
         tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
       };
+    case "create_automation":
+      return { doing: `Setting up ${arg("name")}`, did: `Set up ${arg("name")}` };
+    case "list_automations":
+      return {
+        doing: "Checking what's set up",
+        did: "Checked what's set up",
+        tally: counted("checked what's set up", () => "checked what's set up"),
+      };
+    case "change_automation":
+      return { doing: "Changing what's set up", did: "Changed what's set up" };
+    case "delete_automation":
+      return { doing: "Deleting what was set up", did: "Deleted what was set up" };
     case "send_message":
       return {
         doing: "Sending a message",

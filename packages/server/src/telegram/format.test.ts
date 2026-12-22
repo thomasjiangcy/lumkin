@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { parts } from "./format.ts";
+import { headed, parts } from "./format.ts";
 
 it("turns Markdown into Telegram's HTML, with a plain copy", () => {
   const markdown = [
@@ -61,4 +61,10 @@ it("sends Markdown the page can't read as it is, the way the page shows it", () 
 it("sends nothing for a reply with no text", () => {
   expect(parts("")).toEqual([]);
   expect(parts("  \n\n ")).toEqual([]);
+});
+
+it("heads a message with its name, whatever characters the name has", () => {
+  expect(parts(headed("Mum's *5_star* <b> plan", "Call **now**."))[0]?.html).toBe(
+    "⏰ <b>Mum's *5_star* &lt;b&gt; plan</b>\n\nCall <b>now</b>.",
+  );
 });

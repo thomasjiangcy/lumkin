@@ -381,6 +381,10 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "reply_in_thread",
       "change_setting",
       "fetch_files",
+      "create_automation",
+      "list_automations",
+      "change_automation",
+      "delete_automation",
     ]);
 
     const tools = toolsFor("main", search, mcp, Option.some(yield* Environment), sources, services);
@@ -402,6 +406,10 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "reply_in_thread",
       "change_setting",
       "fetch_files",
+      "create_automation",
+      "list_automations",
+      "change_automation",
+      "delete_automation",
       "read_file",
       "write_file",
       "edit_file",
