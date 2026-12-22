@@ -83,6 +83,14 @@ CREATE TABLE connected_accounts (
 
 CREATE INDEX connected_accounts_by_member on connected_accounts (member_id);
 
+CREATE TABLE machine_keys (
+      public_key blob primary key check (length(public_key) = 32),
+      member_id text not null references members (id),
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX machine_keys_by_member on machine_keys (member_id);
+
 CREATE TABLE secrets (
       name text primary key,
       nonce blob not null,

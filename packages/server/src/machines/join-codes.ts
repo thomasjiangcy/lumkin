@@ -13,7 +13,11 @@ const newCode = () => {
 
 const plain = (code: string) => code.toUpperCase().replaceAll("-", "");
 
-type Card = { readonly threadId: string; readonly toolCallId: string };
+export type Card = {
+  readonly memberId: string;
+  readonly threadId: string;
+  readonly toolCallId: string;
+};
 
 type Issued = { readonly code: string; readonly expiresAt: number; readonly card: Card };
 

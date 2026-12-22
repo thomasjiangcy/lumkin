@@ -66,6 +66,12 @@ export const members: Migration = {
       primary key (provider, external_id, member_id)
     ) strict`,
     "create index connected_accounts_by_member on connected_accounts (member_id)",
+    `create table machine_keys (
+      public_key blob primary key check (length(public_key) = 32),
+      member_id text not null references members (id),
+      created_at integer not null
+    ) strict`,
+    "create index machine_keys_by_member on machine_keys (member_id)",
     `create table secrets (
       name text primary key,
       nonce blob not null,

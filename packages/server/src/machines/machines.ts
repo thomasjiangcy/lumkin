@@ -4,10 +4,11 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { recordKey } from "#control/machine-keys.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
-import { JoinCodes } from "./join-codes.ts";
+import type { Card } from "./join-codes.ts";
 import { Online } from "./online.ts";
 import { type Admission, Facts, type Hello } from "./protocol.ts";
 
@@ -55,20 +56,16 @@ export const systemOf = ({ os, osVersion, arch }: Omit<typeof Facts.Type, "versi
 
 const join = Effect.fn("machines.join")(function* (
   { publicKey, facts }: typeof Hello.Type,
-  { code, hostName }: NonNullable<(typeof Hello.Type)["join"]>,
+  { hostName }: NonNullable<(typeof Hello.Type)["join"]>,
+  { memberId, threadId, toolCallId }: Card,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const card = yield* Effect.flatMap(JoinCodes, ({ cardWith }) => cardWith(code));
 
-  if (Option.isNone(card)) {
-    return turnedAway({ type: "refused", reason: "code" });
-  }
   if (facts.version !== version) {
     return turnedAway({ type: "update", version });
   }
 
-  const { threadId, toolCallId } = card.value;
   const name = yield* freeName(hostName);
   const accepted = yield* acceptAsk(
     threadId,
@@ -100,7 +97,11 @@ const join = Effect.fn("machines.join")(function* (
     `,
   });
 
-  return welcome(yield* add(undefined), Option.some(threadId));
+  const added = yield* add(undefined);
+
+  yield* recordKey(publicKey, memberId);
+
+  return welcome(added, Option.some(threadId));
 });
 
 const comeBack = Effect.fn("machines.comeBack")(function* ({
@@ -135,10 +136,12 @@ const comeBack = Effect.fn("machines.comeBack")(function* ({
   return turnedAway({ type: "refused", reason: removed.length > 0 ? "removed" : "unknown" });
 });
 
-export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.Type) {
+export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.Type, card?: Card) {
   const sql = yield* SqlClient.SqlClient;
   const { id, admission, answeredIn } = yield* sql.withTransaction(
-    hello.join === undefined ? comeBack(hello) : join(hello, hello.join),
+    hello.join === undefined || card === undefined
+      ? comeBack(hello)
+      : join(hello, hello.join, card),
   );
 
   if (Option.isSome(answeredIn)) {

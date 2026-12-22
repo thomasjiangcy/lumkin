@@ -19,6 +19,7 @@ import { Delivery } from "#telegram/delivery.ts";
 import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
+import { MachineSessions } from "#machines/sessions.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -33,6 +34,7 @@ export const MemberLumkin = Layer.mergeAll(
   Workers,
   WatchQueue,
   Inbox.layer,
+  MachineSessions.layer,
   Delivery,
   RunAutomations,
 ).pipe(

@@ -6,9 +6,11 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { recordKey } from "#control/machine-keys.ts";
+import { operatorId } from "#control/members.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { inDatabase, run, runUntil, serve } from "./lumkin.ts";
+import { inControl, inDatabase, run, runUntil, serve } from "./lumkin.ts";
 
 it.live(
   "says what's wrong when it hasn't joined, or the code isn't right",
@@ -38,6 +40,7 @@ it.live(
       const home = { HOME: yield* fs.makeTempDirectoryScoped() };
       const lumkin = yield* serve({ LUMKIN_DATA_DIR: directory });
       const privateKey = newKey();
+      const { publicKey } = answer(privateKey, lumkin.url, "");
       const file = identityFile(home.HOME);
 
       yield* fs.makeDirectory(dirname(file), { recursive: true });
@@ -53,7 +56,7 @@ it.live(
             sql`insert into machines ${sql.insert({
               id: randomUUID(),
               name: "optiplex",
-              public_key: Buffer.from(answer(privateKey, lumkin.url, "").publicKey, "base64url"),
+              public_key: Buffer.from(publicKey, "base64url"),
               os: "linux",
               os_version: "Debian 13",
               arch: "x64",
@@ -62,6 +65,11 @@ it.live(
               created_at: 0,
             })}`,
         ),
+      );
+
+      yield* inControl(
+        directory,
+        Effect.flatMap(operatorId, (owner) => recordKey(publicKey, owner)),
       );
 
       const node = yield* runUntil(["node"], home);

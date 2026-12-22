@@ -16,7 +16,7 @@ import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/s
 import { LinkNotUsable, register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
 import { InstallRoute } from "#machines/install.ts";
-import { path as machinePath } from "#machines/protocol.ts";
+import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
 import { Pages } from "./pages.ts";
@@ -156,7 +156,6 @@ const ToMembers = Layer.mergeAll(
   HttpRouter.add("GET", "/connections/google/start", orSignIn),
   HttpRouter.add("GET", "/connections/google/finish", orSignIn),
   HttpRouter.add("GET", "/connections/parallel/start", orSignIn),
-  HttpRouter.add("GET", machinePath, Effect.flatMap(Effect.orDie(operatorId), appOf)),
   HttpRouter.add("*", "/*", appOfWhoeverIsSignedIn(HttpServerResponse.empty({ status: 401 }))),
 );
 
@@ -166,6 +165,7 @@ const Routes = Layer.mergeAll(
   ),
   Pages,
   InstallRoute,
+  MachineRoute,
   ToMembers,
   SameOrigin,
 );

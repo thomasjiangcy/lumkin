@@ -6,9 +6,10 @@ import { basename, join, resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { Effect, Layer, Schedule } from "effect";
+import { ConfigProvider, Effect, Layer, Schedule } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { Control } from "#control/control.ts";
 import { Database } from "#database/database.ts";
 import { Member } from "#member/member.ts";
 
@@ -152,6 +153,18 @@ export const ownersFolder = (directory: string) => {
 
   return join(people, readdirSync(people)[0] ?? "");
 };
+
+export const inControl = <A, E>(directory: string, effect: Effect.Effect<A, E, Control>) =>
+  Effect.provide(
+    effect,
+    Layer.fresh(Control.layer).pipe(
+      Layer.provide(
+        ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }), {
+          asPrimary: true,
+        }),
+      ),
+    ),
+  );
 
 export const inDatabase = <A, E>(
   directory: string,
