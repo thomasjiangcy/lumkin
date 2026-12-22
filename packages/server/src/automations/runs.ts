@@ -7,7 +7,7 @@ import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { type Automation, keptAutomations, nextDue } from "./automations.ts";
+import { type Automation, dueIn, keptAutomations, ownersZone } from "./automations.ts";
 
 const startRun = Effect.fnUntraced(function* (
   { id, instructions }: Automation,
@@ -47,17 +47,18 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
 
   const { started, upcoming } = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const scheduled = (yield* keptAutomations()).flatMap((automation) =>
-        Option.match(nextDue(automation), {
-          onNone: () => [],
-          onSome: (dueAt) => [{ automation, dueAt }],
-        }),
-      );
+      const zone = yield* ownersZone;
+      const scheduled = (yield* keptAutomations()).map((automation) => ({
+        automation,
+        ...dueIn(automation, zone, now),
+      }));
       const started = yield* Effect.forEach(
-        scheduled.filter(({ dueAt }) => dueAt <= now),
-        ({ automation, dueAt }) => startRun(automation, dueAt, now),
+        scheduled.flatMap(({ automation, due }) =>
+          due === undefined || automation.running ? [] : [{ automation, due }],
+        ),
+        ({ automation, due }) => startRun(automation, due, now),
       );
-      const later = scheduled.flatMap(({ dueAt }) => (dueAt > now ? [dueAt] : []));
+      const later = scheduled.flatMap(({ next }) => (next === undefined ? [] : [next]));
 
       return {
         started,
@@ -81,7 +82,7 @@ const timer = Effect.gen(function* () {
   const changes = yield* Queue.sliding<void>(1);
 
   yield* updates.pipe(
-    Stream.filter(({ type }) => type === "automations-changed"),
+    Stream.filter(({ type }) => type === "automations-changed" || type === "settings-changed"),
     Stream.runForEach(() => Queue.offer(changes, undefined)),
     Effect.forkScoped,
   );

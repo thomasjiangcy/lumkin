@@ -8,7 +8,7 @@
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,
     "isolatedModules": true,
-    "lib": ["ES2024"],
+    "lib": ["ES2024", "ESNext.Temporal"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "noEmit": true,
