@@ -550,7 +550,7 @@ const splitSeries = Effect.fnUntraced(function* (kept: Kept, series: Series, on:
   return { kept: { event: { ...kept.event, ...later, id, uid }, changes }, series: later };
 });
 
-export const changeEvent = Effect.fn("calendar.change")(function* (
+export const updateEvent = Effect.fn("calendar.change")(function* (
   threadId: number,
   id: number,
   given: Details & { readonly on?: string; readonly which?: Which },

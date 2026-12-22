@@ -34,7 +34,7 @@ import { startIssuer } from "./issuer.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { connectedProviders, connectedResult } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
-import { changeSetting, readSettings } from "#settings.ts";
+import { updateSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";
 
 const Working = Layer.merge(Server, Workers);
@@ -368,7 +368,7 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
       yield* send;
       yield* finishedTurns(3);
 
-      yield* changeSetting("model.provider", "openai_api");
+      yield* updateSetting("model.provider", "openai_api");
       yield* send;
       yield* finishedTurns(4);
 
@@ -475,7 +475,7 @@ it.live("switches to another connected model once the owner says so, and not bef
           reply: [
             {
               type: "tool_call",
-              name: "change_setting",
+              name: "update_setting",
               arguments: { key: "model.provider", value: "chatgpt_plan" },
             },
           ],
@@ -535,7 +535,7 @@ it.live("switches to another connected model once the owner says so, and not bef
         switchedResult("chatgpt_plan", null),
       );
 
-      yield* changeSetting("model.provider", "openai_api");
+      yield* updateSetting("model.provider", "openai_api");
       yield* send;
       const [second] = yield* asked;
       yield* finishedTurns(3);
@@ -573,7 +573,7 @@ it.live(
             reply: [
               {
                 type: "tool_call",
-                name: "change_setting",
+                name: "update_setting",
                 arguments: { key: "model.name", value: "gpt-5.4-mini" },
               },
             ],
@@ -627,7 +627,7 @@ it.live(
         });
         expect(JSON.stringify(made.at(-1))).toContain(switchedResult("openai_api", "gpt-5.4-mini"));
 
-        yield* changeSetting("model.reasoning_effort", "high");
+        yield* updateSetting("model.reasoning_effort", "high");
         expect((yield* settings).effort).toBe("high");
 
         expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
@@ -647,7 +647,7 @@ it.live("tells a call that asked to switch models when the owner connects anothe
           reply: [
             {
               type: "tool_call",
-              name: "change_setting",
+              name: "update_setting",
               arguments: { key: "model.name", value: "gpt-5.4-mini" },
             },
           ],

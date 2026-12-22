@@ -1,5 +1,5 @@
-import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from "effect";
-import { SqlClient } from "effect/sql";
+import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
 
 import { ownerId } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
@@ -10,7 +10,7 @@ import { Updates } from "#updates.ts";
 import { type Automation, dueIn, keptAutomations, ownersZone } from "./automations.ts";
 
 const startRun = Effect.fnUntraced(function* (
-  { id, instructions }: Automation,
+  { id, instructions }: Pick<Automation, "id" | "instructions">,
   dueAt: number,
   now: number,
 ) {
@@ -31,13 +31,40 @@ const startRun = Effect.fnUntraced(function* (
       content: [
         {
           type: "text",
-          text: `It's time for automation ${id}. Its instructions:\n\n${instructions}`,
+          text: `It's time for automation ${id}. Its instructions:\n\n${instructions ?? ""}`,
         },
       ],
     },
   });
 
   return threadId;
+});
+
+const sendReminder = Effect.fnUntraced(function* (
+  id: number,
+  message: string,
+  dueAt: number,
+  now: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const insert = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ id: Schema.Int }),
+    execute: () =>
+      sql`insert into automation_runs ${sql.insert({
+        automation_id: id,
+        due_at: dueAt,
+        created_at: now,
+      })} returning id`,
+  });
+  const run = yield* insert(undefined);
+
+  yield* sql`insert into automation_messages ${sql.insert({
+    run_id: run.id,
+    tool_call_id: "",
+    text: message,
+    created_at: now,
+  })}`;
 });
 
 export const runDue = Effect.fn("automations.runDue")(function* () {
@@ -56,7 +83,13 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
         scheduled.flatMap(({ automation, due }) =>
           due === undefined || automation.running ? [] : [{ automation, due }],
         ),
-        ({ automation, due }) => startRun(automation, due, now),
+        ({ automation, due }) =>
+          automation.message === null
+            ? Effect.map(startRun(automation, due, now), Option.some)
+            : Effect.as(
+                sendReminder(automation.id, automation.message, due, now),
+                Option.none<number>(),
+              ),
       );
       const later = scheduled.flatMap(({ next }) => (next === undefined ? [] : [next]));
 
@@ -69,7 +102,7 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
 
   if (started.length > 0) {
     yield* wake;
-    yield* Effect.forEach(started, threadChanged, { discard: true });
+    yield* Effect.forEach(started.flatMap(Option.toArray), threadChanged, { discard: true });
   }
 
   return upcoming;

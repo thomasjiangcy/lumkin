@@ -10,7 +10,7 @@ import {
   type Provider,
   providerNames,
 } from "#model/providers.ts";
-import { changeSetting } from "#settings.ts";
+import { updateSetting } from "#settings.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
 import { closeAnswered } from "#telegram/closing.ts";
@@ -38,7 +38,7 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
       const { inUse, next } = yield* withoutProvider(from.provider);
 
       if (inUse && next !== null) {
-        yield* changeSetting("model.provider", next);
+        yield* updateSetting("model.provider", next);
       }
       return yield* forgetProvider(from.provider);
     }

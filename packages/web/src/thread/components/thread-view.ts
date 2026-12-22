@@ -662,7 +662,7 @@ export const ThreadView = Html.component({
           });
         }
         case "sent":
-          return Bubble(h, item, NameLine(h, item.name), {
+          return Bubble(h, item, NameLine(h, item.name ?? "Reminder"), {
             last: true,
             working: false,
             thread: threadLine(item.key),

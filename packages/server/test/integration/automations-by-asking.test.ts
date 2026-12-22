@@ -9,16 +9,21 @@ import { recordReceived, threadFor } from "#external/threads.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
-import { appendEvent } from "#thread/events.ts";
+import { none } from "#environment/environments.ts";
+import * as LocalFiles from "#files/local.ts";
+import { appendEvent, readEvents } from "#thread/events.ts";
+import { runIteration } from "#thread/worker.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import {
-  changeAutomation,
   createAutomation,
-  deleteAutomation,
-  listAutomations,
+  createReminder,
+  deleteScheduled,
+  listScheduled,
+  updateAutomation,
+  updateReminder,
 } from "#tools/automations.ts";
 import { toListeners, Updates } from "#updates.ts";
 import { NewDatabase } from "./new-database.ts";
@@ -46,11 +51,11 @@ const said = (content: typeof Content.Type) =>
 const context = (threadId: number) => ({ threadId, callId: "call" });
 const create = (threadId: number, given: Parameters<typeof createAutomation.run>[0]) =>
   Effect.map(createAutomation.run(given, context(threadId)), said);
-const list = (threadId: number) => Effect.map(listAutomations.run({}, context(threadId)), said);
-const change = (threadId: number, given: Parameters<typeof changeAutomation.run>[0]) =>
-  Effect.map(changeAutomation.run(given, context(threadId)), said);
+const list = (threadId: number) => Effect.map(listScheduled.run({}, context(threadId)), said);
+const change = (threadId: number, given: Parameters<typeof updateAutomation.run>[0]) =>
+  Effect.map(updateAutomation.run(given, context(threadId)), said);
 const remove = (threadId: number, id: number) =>
-  Effect.map(deleteAutomation.run({ id }, context(threadId)), said);
+  Effect.map(deleteScheduled.run({ id }, context(threadId)), said);
 
 const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
   Effect.map(Effect.flip(effect), (error) =>
@@ -88,7 +93,9 @@ it.live("sets something up at a time where the owner is, then lists, changes and
 
     expect(yield* remove(main, 1)).toBe("Rubbish is deleted.");
     expect(yield* list(main)).toBe("Nothing's set up.");
-    expect(yield* why(remove(main, 1))).toBe("There's no automation 1 here. There's none.");
+    expect(yield* why(remove(main, 1))).toBe(
+      "There's nothing set up with the id 1 here. There's nothing.",
+    );
   }).pipe(Effect.provide(Services)),
 );
 
@@ -328,4 +335,87 @@ it.live("follows the owner to another time zone", () =>
     yield* settle;
     expect(yield* dueTimes).toEqual(["2026-12-23T01:00:00.000Z"]);
   }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+const remind = (threadId: number, given: Parameters<typeof createReminder.run>[0]) =>
+  Effect.map(createReminder.run(given, context(threadId)), said);
+const changeReminder = (threadId: number, given: Parameters<typeof updateReminder.run>[0]) =>
+  Effect.map(updateReminder.run(given, context(threadId)), said);
+
+const deliver = Effect.gen(function* () {
+  while (true) {
+    const claim = yield* claimThread();
+
+    if (claim._tag === "None") {
+      return;
+    }
+    yield* runIteration(claim.value, () => Effect.die(new Error("The model was called")));
+    yield* releaseClaim(claim.value);
+  }
+});
+
+const sentIn = (threadId: number) =>
+  Effect.map(readEvents(threadId), (events) =>
+    events.flatMap((event) => (event.type === "sent" ? [event.data] : [])),
+  );
+
+it.live("sends a reminder's words each time without the model or a thread of its own", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const sql = yield* SqlClient.SqlClient;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* finishRuns;
+    const threads = yield* sql`select id from threads`;
+
+    expect(
+      yield* remind(main, {
+        message: "Bins go out today.",
+        at: "2026-12-23T09:00",
+        repeats: "FREQ=DAILY",
+      }),
+    ).toBe(
+      "The reminder is set for 2026-12-23T09:00:00.000+09:00[Asia/Tokyo], then 2026-12-24T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
+    );
+    expect(yield* list(main)).toContain(
+      'repeats FREQ=DAILY from 2026-12-23T09:00, in main. Message: "Bins go out today."',
+    );
+
+    yield* TestClock.setTime(at("2026-12-23T00:00:00Z"));
+    yield* runDue();
+    yield* runDue();
+    yield* deliver;
+    yield* TestClock.setTime(at("2026-12-24T00:00:00Z"));
+    expect(yield* runDue()).toMatchObject({ value: at("2026-12-25T00:00:00Z") });
+    yield* deliver;
+
+    const words = { automationId: 1, content: [{ type: "text", text: "Bins go out today." }] };
+    expect(yield* sentIn(main)).toEqual([words, words]);
+    expect(yield* sql`select id from threads`).toEqual(threads);
+    expect((yield* readEvents(main)).at(-1)?.type).toBe(turnFinished);
+  }).pipe(Effect.provide([Services, none, LocalFiles.layer.pipe(Layer.provide(NewDatabase))])),
+);
+
+it.live("changes and deletes reminders, and keeps them apart from work", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* remind(main, { message: "Bins.", at: "2026-12-25T09:00" });
+    yield* create(main, bins);
+
+    expect(yield* changeReminder(main, { id: 1, message: "Bins, blue ones too." })).toBe(
+      "“Bins, blue ones too.” is set for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo].",
+    );
+    expect(yield* changeReminder(main, { id: 1, paused: true })).toContain("is paused.");
+    expect(yield* why(change(main, { id: 1, name: "x" }))).toContain("so use update_reminder.");
+    expect(yield* why(changeReminder(main, { id: 2, message: "x" }))).toBe(
+      "Bins reminder isn't a reminder, so use update_automation.",
+    );
+    expect(yield* why(changeReminder(main, { id: 9 }))).toBe(
+      "There's nothing set up with the id 9 here. There's 1 (“Bins, blue ones too.”), 2 (Bins reminder).",
+    );
+    expect(yield* remove(main, 1)).toBe("“Bins, blue ones too.” is deleted.");
+    expect(yield* list(main)).not.toContain("blue");
+  }).pipe(Effect.provide(Services)),
 );

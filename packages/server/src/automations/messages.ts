@@ -70,8 +70,8 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
     Result: Schema.Struct({
       id: Schema.Int,
       automationId: Schema.Int,
-      name: Schema.String,
-      runThreadId: Schema.Int,
+      name: Schema.NullOr(Schema.String),
+      runThreadId: Schema.NullOr(Schema.Int),
       text: Schema.String,
     }),
     execute: (id) => sql`

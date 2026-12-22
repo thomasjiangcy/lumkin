@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { createEvent, changeEvent } from "#calendar/events.ts";
+import { createEvent, updateEvent } from "#calendar/events.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import { ownerId, personFor } from "#people.ts";
 import { answer } from "#query/answer.ts";
@@ -117,7 +117,7 @@ it.live("has a row for each date on the calendar, as it's been changed", () =>
       starts: `${on(0)}T17:00`,
       repeats: "FREQ=WEEKLY;COUNT=4",
     });
-    yield* changeEvent(main, 1, {
+    yield* updateEvent(main, 1, {
       on: on(7),
       which: "this",
       starts: `${on(8)}T18:00`,

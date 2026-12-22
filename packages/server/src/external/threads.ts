@@ -301,7 +301,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     }),
     execute: (id) => sql`
       select events.id as eventId, 'reply' as kind,
-        case when events.type = 'sent' then json_extract(events.data, '$.name') end as name,
+        case when events.type = 'sent' then coalesce(json_extract(events.data, '$.name'), '') end as name,
         json_extract(events.data, '$.content') as content, null as why,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent

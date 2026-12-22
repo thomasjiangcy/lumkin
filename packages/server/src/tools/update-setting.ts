@@ -4,7 +4,7 @@ import { ModelProvider } from "@lumkin/api/providers.ts";
 import { currentProvider, Models } from "#model/models.ts";
 import { connectedProviders } from "#model/providers.ts";
 import {
-  changeSetting as change,
+  updateSetting as change,
   keys,
   namespaces,
   readSettings,
@@ -23,8 +23,8 @@ const listed = Object.entries(namespaces)
   )
   .join("\n\n");
 
-export const changeSetting = makeTool({
-  name: "change_setting",
+export const updateSetting = makeTool({
+  name: "update_setting",
   description: `Changes one of the owner's settings, when they ask. The settings:\n${listed}`,
   parameters: Schema.Struct({
     key: Schema.Literals(keys),

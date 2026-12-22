@@ -16,7 +16,7 @@ export const namespaces = {
 export const unknownZone = (inGroup: boolean) =>
   inGroup
     ? "The owner's time zone isn't known. Ask them to tell you where they're based in their own chat with you, then to ask again."
-    : "The owner's time zone isn't known. Ask them where they're based, save it with change_setting, then try again.";
+    : "The owner's time zone isn't known. Ask them where they're based, save it with update_setting, then try again.";
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
@@ -142,7 +142,7 @@ export const guessTimeZone = Effect.fn("settings.guessTimeZone")(function* (zone
   `;
 });
 
-export const changeSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {
+export const updateSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {
   const setting = keys.find((each) => each === key);
   if (setting === undefined) {
     return yield* new CantChange({ why: `There's no setting called ${key}.` });

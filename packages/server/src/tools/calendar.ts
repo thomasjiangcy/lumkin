@@ -10,7 +10,7 @@ import {
   shareCalendar as share,
 } from "#calendar/calendars.ts";
 import {
-  changeEvent,
+  updateEvent,
   createEvent,
   deleteEvent,
   knownZone,
@@ -189,7 +189,7 @@ export const calendarTools = (where: keyof typeof whose) =>
         ),
     }),
     makeTool({
-      name: "change_event",
+      name: "update_event",
       description: `Changes an event on the calendar. Give only what changes. Moving its start keeps how long it is. For a repeating event, starts and ends are the new times of the date in on, and the other dates move with it. ${whose[where]}`,
       parameters: Schema.Struct({
         id,
@@ -213,7 +213,7 @@ export const calendarTools = (where: keyof typeof whose) =>
       run: ({ id, time_zone, ...given }, { threadId }) =>
         told(
           Effect.gen(function* () {
-            const now = yield* changeEvent(threadId, id, { ...given, ...inTimeZone(time_zone) });
+            const now = yield* updateEvent(threadId, id, { ...given, ...inTimeZone(time_zone) });
 
             return text(`Now ${yield* shown(now, threadId)}`);
           }),

@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 
 import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
-import { changeSetting } from "#settings.ts";
+import { updateSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
 import { threadChanged } from "./events.ts";
@@ -43,7 +43,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   const { provider, name } = switchTo.value;
 
   yield* Effect.orDie(
-    name === null ? changeSetting("model.provider", provider) : changeSetting("model.name", name),
+    name === null ? updateSetting("model.provider", provider) : updateSetting("model.name", name),
   );
   yield* acceptAsk(threadId, toolCallId, switchedResult(provider, name));
   yield* carryOn(threadId);
@@ -51,7 +51,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
 });
 
 export const modelConnected = Effect.fn("answers.modelConnected")(function* (provider: Provider) {
-  yield* changeSetting("model.provider", provider);
+  yield* updateSetting("model.provider", provider);
   const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
     connectedAsks(kind, { kind: "model", provider }, connectedResult(provider)),
   );
