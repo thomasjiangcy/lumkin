@@ -8,6 +8,7 @@ import { facts, hostName } from "./facts.ts";
 import { Releases } from "./install.ts";
 import { forgetIdentity, type Identity, readIdentity, saveIdentity } from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
+import { forgetService } from "./service.ts";
 import { Dropped, FromLumkin, FromMachine, type Hello, over, path, silentFor } from "./protocol.ts";
 
 const refusals = {
@@ -15,8 +16,9 @@ const refusals = {
     "Lumkin couldn't check this machine's key. Is its address the one it shows on its page?",
   code: "That code has been used, has expired, or isn't right. Ask Lumkin for a new one.",
   unknown: "Lumkin doesn't know this machine. Ask it to add this machine again.",
-  removed: "This machine was removed from Lumkin, so its key was deleted.",
 };
+
+class Removed extends Data.TaggedError("Removed") {}
 
 export class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
 
@@ -52,7 +54,7 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
 
   if (admission.type === "refused") {
     if (admission.reason === "removed") {
-      yield* forgetIdentity(identity);
+      return yield* new Removed();
     }
     return yield* new Stopped({ message: refusals[admission.reason] });
   }
@@ -77,8 +79,7 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
               message: "Another lumkin node on this machine took over.",
             });
           case "removed":
-            yield* forgetIdentity(identity);
-            return yield* new Stopped({ message: refusals.removed });
+            return yield* new Removed();
         }
       }),
     ),
@@ -111,9 +112,18 @@ const connect = (identity: Identity) =>
 const keepConnected = (identity: Identity) =>
   Effect.repeat(connect(identity), Schedule.jittered(Schedule.spaced(Duration.seconds(1))));
 
-export const node = Effect.flatMap(readIdentity, keepConnected).pipe(
-  Effect.provide(NodeSocket.layerWebSocketConstructor),
-);
+export const node = Effect.flatMap(readIdentity, (identity) =>
+  keepConnected(identity).pipe(
+    Effect.catchTag("Removed", () =>
+      Effect.gen(function* () {
+        if (yield* forgetIdentity(identity)) {
+          yield* forgetService;
+        }
+        yield* Effect.logWarning("This machine was removed from Lumkin, so its key was deleted.");
+      }),
+    ),
+  ),
+).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor));
 
 export const joinWith = Effect.fnUntraced(function* (address: string, code: string) {
   const url = Option.getOrUndefined(Option.liftThrowable(() => new URL(address))());
@@ -134,12 +144,10 @@ export const joinWith = Effect.fnUntraced(function* (address: string, code: stri
       Effect.andThen(
         saveIdentity(identity),
         Effect.logInfo(
-          `Joined ${identity.address} as ${name}. It stays connected while this runs. To connect again later, run lumkin node.`,
+          `Joined ${identity.address} as ${name}. To keep this machine connected in the background, run lumkin node install. To connect it only while a command runs, run lumkin node.`,
         ),
       ),
     ),
-    Effect.flatMap(({ stay }) => stay),
     Effect.scoped,
   );
-  yield* keepConnected(identity);
 }, Effect.provide(NodeSocket.layerWebSocketConstructor));

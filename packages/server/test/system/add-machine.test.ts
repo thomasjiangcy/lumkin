@@ -60,6 +60,9 @@ it.live(
       ]);
       const joining = yield* runUntil(["node", "join", url, code], { HOME: home });
       yield* joining.says(`Joined ${url} as `);
+      expect(yield* joining.ended).toBe(0);
+      const node = yield* runUntil(["node"], { HOME: home });
+      yield* node.says(`Connected to ${url} as `);
 
       yield* Effect.promise(async () => {
         await page.getByText(`Added ${hostname().replace(/\.local$/, "")}`).waitFor();
@@ -93,8 +96,8 @@ it.live(
         await page.getByRole("button", { name: "Remove", exact: true }).click();
         await page.getByText("It's gone.", { exact: true }).waitFor();
       });
-      yield* joining.says("This machine was removed from Lumkin, so its key was deleted");
-      expect(yield* joining.ended).toBe(1);
+      yield* node.says("This machine was removed from Lumkin, so its key was deleted");
+      expect(yield* node.ended).toBe(0);
 
       const again = yield* run(["node"], { HOME: home });
       expect(again.stderr).toContain("hasn't joined a Lumkin yet");

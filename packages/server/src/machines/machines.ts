@@ -70,7 +70,7 @@ const join = Effect.fn("machines.join")(function* (
   const accepted = yield* acceptAsk(
     threadId,
     toolCallId,
-    `The owner added ${name}. It's connected now, and runs ${systemOf(facts)}.`,
+    `The owner added ${name}, which runs ${systemOf(facts)}.`,
     { kind: "machine", name },
   );
 

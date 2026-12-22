@@ -8,7 +8,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Schema } from "effect";
+import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -28,16 +28,18 @@ import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/
 import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
+import { remove } from "#machines/machines.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
 import { builds } from "#machines/builds.ts";
 import { Releases, script } from "#machines/install.ts";
 import { Server } from "#server.ts";
 import { disconnect } from "#connections/disconnect.ts";
+import { Online } from "#machines/online.ts";
 import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
-import { freePort, runShell, runUntil } from "../system/lumkin.ts";
+import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
 const TestServer = Server.pipe(
@@ -144,7 +146,7 @@ it.live("answers the card whose code was used, and tells its thread who joined",
         toolCallId,
         answer: "connected",
         connected: { kind: "machine", name: "optiplex" },
-        result: "The owner added optiplex. It's connected now, and runs Debian 13 on x64.",
+        result: "The owner added optiplex, which runs Debian 13 on x64.",
       },
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
@@ -382,7 +384,7 @@ it.live("joins with the command, and keeps a key only its user can read", () =>
       const joining = yield* runUntil(["node", "join", url, code], { HOME: home });
 
       yield* joining.says(`Joined ${url} as `);
-      expect(yield* joining.stop).toBe(0);
+      expect(yield* joining.ended).toBe(0);
 
       const file = identityFile(home);
       const { address, privateKey } = yield* Effect.flatMap(
@@ -420,6 +422,15 @@ const sumsOf = (contents: string) =>
     .map(({ file }) => `${createHash("sha256").update(contents).digest("hex")}  ${file}\n`)
     .join("");
 
+const isOnline = (expected: boolean) =>
+  Effect.gen(function* () {
+    const online = yield* Effect.flatMap(Online, ({ ids }) => ids);
+
+    if (online.has(1) !== expected) {
+      return yield* Effect.fail(`Still ${expected ? "offline" : "online"}`);
+    }
+  }).pipe(Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }));
+
 const installing = (sums: string) =>
   Effect.gen(function* () {
     const [port, releasesPort] = [yield* freePort, yield* freePort];
@@ -440,6 +451,7 @@ const installing = (sums: string) =>
       ),
     );
     const { code } = yield* Effect.provideContext(newJoinCode, server);
+    yield* Effect.addFinalizer(() => run(["node", "uninstall"], { HOME: home }));
     const installing = yield* runShell(`curl -fsSL ${url}/join | sh -s ${code}`, { HOME: home });
 
     return { fs, home, installing, server, url };
@@ -455,17 +467,50 @@ it("has an install script ShellCheck finds nothing wrong with", () => {
 });
 
 it.live(
-  "installs Lumkin and joins with the card's one command",
+  "installs Lumkin, joins and stays connected in the background with the card's one command",
   () =>
     Effect.gen(function* () {
       const { fs, home, installing: script, server, url } = yield* installing(sumsOf(fromSource));
 
       yield* script.says(`Downloading Lumkin ${version}`);
       yield* script.says(`Joined ${url} as `);
+      yield* script.says(`This machine now connects to ${url} in the background`);
+      expect(yield* script.ended).toBe(0);
+      yield* Effect.provideContext(isOnline(true), server);
       expect(yield* fs.readFileString(`${home}/.local/bin/lumkin`)).toBe(fromSource);
       expect(yield* Effect.provideContext(machines, server)).toHaveLength(1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30_000,
+);
+
+it.live(
+  "stops connecting in the background when told to, and once it's removed",
+  () =>
+    Effect.gen(function* () {
+      const { fs, home, installing: script, server } = yield* installing(sumsOf(fromSource));
+      const services = Effect.map(fs.readDirectory(home, { recursive: true }), (files) =>
+        files.filter((file) => /lumkin-node.*\.(plist|service)$/.test(file)),
+      );
+
+      expect(yield* script.ended).toBe(0);
+      yield* Effect.provideContext(isOnline(true), server);
+      expect(yield* services).toHaveLength(1);
+
+      expect(yield* run(["node", "uninstall"], { HOME: home })).toMatchObject({ code: 0 });
+      yield* Effect.provideContext(isOnline(false), server);
+      expect(yield* services).toHaveLength(0);
+
+      expect(yield* run(["node", "install"], { HOME: home })).toMatchObject({ code: 0 });
+      yield* Effect.provideContext(isOnline(true), server);
+      yield* Effect.provideContext(remove(1), server);
+      yield* Effect.provideContext(isOnline(false), server);
+      yield* services.pipe(
+        Effect.filterOrFail((files) => files.length === 0),
+        Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
+      );
+      expect(yield* fs.exists(identityFile(home))).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  60_000,
 );
 
 it.live(
