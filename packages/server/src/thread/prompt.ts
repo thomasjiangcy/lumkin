@@ -15,8 +15,14 @@ const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
 
 export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
+const notDownloaded = (messageId?: number) =>
+  `isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
+
+const tooLarge = (limit: number) =>
+  `is too large to download from where it was sent, which allows up to ${Math.floor(limit / 1024 ** 2)} MB. Ask the owner to attach it on Lumkin's page instead.`;
+
 const missing = (file: typeof MissingFile.Type, messageId?: number) =>
-  `${nameOf(file)} isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
+  `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
 const describeFile = (file: typeof File.Type) =>
   "hash" in file ? `${nameOf(file)} can't be shown yet.` : missing(file);

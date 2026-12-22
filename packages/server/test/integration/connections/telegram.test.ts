@@ -768,6 +768,7 @@ it.live(
                   mediaType: "video/quicktime",
                   size: 25 * 1024 ** 2,
                   name: "trip.mov",
+                  overLimit: 20 * 1024 ** 2,
                   origin: origin(14, "film"),
                 },
               ],
@@ -828,6 +829,10 @@ it.live(
               text: expect.stringMatching(
                 /^<message id="(\d+)">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
               ),
+            });
+            expect(parts).toContainEqual({
+              type: "text",
+              text: `The file "trip.mov" (video/quicktime, 26214400 bytes) is too large to download from where it was sent, which allows up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>`,
             });
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],

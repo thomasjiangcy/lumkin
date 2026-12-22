@@ -134,16 +134,18 @@ const contentOf = Effect.fn("telegram.content")(function* (
   }
   const { fileId, size, mediaType, name } = attachment.value;
   const origin: Origin = { source, ref: { ...at, file: fileId } };
+  const tooLarge = size !== undefined && size > largestDownload;
   const missing = {
     type: "file" as const,
     mediaType,
     ...(size === undefined ? {} : { size }),
     name,
+    ...(tooLarge ? { overLimit: largestDownload } : {}),
     origin,
   };
   const caption = captionOf(message);
   const file =
-    !download || (size !== undefined && size > largestDownload)
+    !download || tooLarge
       ? missing
       : yield* Effect.gen(function* () {
           const telegram = yield* telegramFiles;

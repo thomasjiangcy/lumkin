@@ -25,6 +25,7 @@ export const MissingFile = Schema.Struct({
   mediaType: Schema.String,
   size: Schema.optionalKey(Schema.Int),
   name: Schema.optionalKey(Schema.String),
+  overLimit: Schema.optionalKey(Schema.Int),
   origin: Origin,
 });
 
