@@ -8,7 +8,7 @@ export class CantSchedule extends Data.TaggedError("CantSchedule")<{ readonly wh
 const Calendar = Schema.Struct({
   id: Schema.Int,
   name: Schema.String,
-  home: Schema.BooleanFromBit,
+  addsHere: Schema.BooleanFromBit,
 });
 export type Calendar = typeof Calendar.Type;
 
@@ -45,7 +45,7 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
       Request: Schema.Void,
       Result: Calendar,
       execute: () => sql`
-        select calendars.id, calendars.name, calendar_access.home is not null as home
+        select calendars.id, calendars.name, calendar_access.adds_here is not null as addsHere
         from calendar_access join calendars on calendars.id = calendar_access.calendar_id
         where calendar_access.thread_id = ${place.id} and calendar_access.level = 'edit'
         order by calendars.id
@@ -57,7 +57,7 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Calendar,
-    execute: () => sql`select id, name, main is not null as home from calendars order by id`,
+    execute: () => sql`select id, name, main is not null as addsHere from calendars order by id`,
   });
 
   return yield* find(undefined);
@@ -80,11 +80,11 @@ const startCalendar = Effect.fnUntraced(function* (threadId: number) {
     calendar_id: id,
     thread_id: place.id,
     level: "edit",
-    home: 1,
+    adds_here: 1,
     created_at: now,
   })}`;
 
-  return { id, name, home: true };
+  return { id, name, addsHere: true };
 });
 
 export const calendarFor = Effect.fn("calendar.calendarFor")(function* (
@@ -94,7 +94,7 @@ export const calendarFor = Effect.fn("calendar.calendarFor")(function* (
   const calendars = yield* calendarsIn(threadId);
 
   if (name === undefined) {
-    return calendars.find(({ home }) => home) ?? (yield* startCalendar(threadId));
+    return calendars.find(({ addsHere }) => addsHere) ?? (yield* startCalendar(threadId));
   }
   const wanted = name.trim().toLowerCase();
   const found = calendars.filter(

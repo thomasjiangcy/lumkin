@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Clock, DateTime, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { readSettings, unknownZone } from "#settings.ts";
 import { latestAuthor } from "#thread/events.ts";
@@ -73,7 +73,7 @@ const timesFrom = Effect.fnUntraced(function* (
     : times;
 });
 
-const eventsIn = Effect.fnUntraced(function* (threadId: number, endingFrom = "") {
+const eventsIn = Effect.fnUntraced(function* (threadId: number, which: Statement.Fragment) {
   const sql = yield* SqlClient.SqlClient;
   const calendars = yield* calendarsIn(threadId);
   const find = SqlSchema.findAll({
@@ -86,7 +86,7 @@ const eventsIn = Effect.fnUntraced(function* (threadId: number, endingFrom = "")
             order by identities.id desc limit 1), '')
           from people where people.id = added_by and people.owner is null) as guest
       from calendar_events
-      where ${sql.in("calendar_id", ids)} and deleted_at is null and ends >= ${endingFrom}
+      where ${sql.in("calendar_id", ids)} and deleted_at is null and ${which}
     `,
   });
 
@@ -97,8 +97,9 @@ const eventsIn = Effect.fnUntraced(function* (threadId: number, endingFrom = "")
 });
 
 const oneEvent = Effect.fnUntraced(function* (threadId: number, id: number) {
-  const { events } = yield* eventsIn(threadId);
-  const found = events.find((event) => event.id === id);
+  const sql = yield* SqlClient.SqlClient;
+  const { events } = yield* eventsIn(threadId, sql`id = ${id}`);
+  const [found] = events;
 
   return (
     found ??
@@ -152,6 +153,7 @@ export const listEvents = Effect.fn("calendar.list")(function* (
   threadId: number,
   given: { readonly from?: string; readonly to?: string; readonly search?: string },
 ) {
+  const sql = yield* SqlClient.SqlClient;
   const zone = yield* knownZone(threadId);
   const first = given.from ?? today(yield* Clock.currentTimeMillis, zone);
 
@@ -163,7 +165,7 @@ export const listEvents = Effect.fn("calendar.list")(function* (
   const from = startOfDay(first, zone);
   const to = given.to === undefined ? Infinity : startOfDay(dayAfter(given.to), zone);
   const earliest = Temporal.PlainDate.from(first).subtract({ days: 2 }).toString();
-  const { calendars, events } = yield* eventsIn(threadId, earliest);
+  const { calendars, events } = yield* eventsIn(threadId, sql`ends >= ${earliest}`);
   const words = (given.search ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const found = events
     .map((event) => ({ event, span: spanOf(event, zone) }))

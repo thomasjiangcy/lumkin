@@ -81,15 +81,17 @@ export const automationsAndCalendar: Migration = {
     `insert into calendars (name, main, created_at)
       select 'Personal', 1, created_at from threads where main = 1`,
     `create table calendar_access (
-      calendar_id integer not null references calendars (id),
       thread_id integer not null references threads (id),
+      calendar_id integer not null references calendars (id),
       level text not null check (level in ('busy', 'details', 'edit')),
-      home integer check (home = 1),
+      adds_here integer check (adds_here = 1),
       created_at integer not null,
-      primary key (calendar_id, thread_id),
-      check (home is null or level = 'edit')
+      primary key (thread_id, calendar_id),
+      check (adds_here is null or level = 'edit')
     ) strict`,
-    "create unique index calendar_access_home on calendar_access (thread_id) where home = 1",
+    "create index calendar_access_by_calendar on calendar_access (calendar_id)",
+    `create unique index calendar_access_adds_here on calendar_access (thread_id)
+      where adds_here = 1`,
     `create table calendar_events (
       id integer primary key autoincrement,
       calendar_id integer not null references calendars (id),
@@ -107,7 +109,8 @@ export const automationsAndCalendar: Migration = {
         check (status in ('confirmed', 'tentative', 'cancelled')),
       busy integer not null default 1 check (busy in (0, 1)),
       private integer not null default 0 check (private in (0, 1)),
-      response text check (response in ('needsAction', 'declined', 'tentative', 'accepted')),
+      owner_response text
+        check (owner_response in ('needsAction', 'declined', 'tentative', 'accepted')),
       place text not null default '',
       notes text not null default '',
       details text,
