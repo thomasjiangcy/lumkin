@@ -34,6 +34,7 @@ export class NotAMessage extends Data.TaggedError("NotAMessage")<{
 
 const isMessage = (event: Event) =>
   event.type === "input" ||
+  event.type === "sent" ||
   (event.type === "model-responded" && event.data.content.some((part) => part.type === "text"));
 
 export const readMessage = Effect.fn("threads.readMessage")(function* (
@@ -285,14 +286,14 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
     execute: (id) => sql`
       select threads.id, threads.parent_event_id as parentEventId,
         (select count(*) from events where events.thread_id = threads.id
-          and (type = 'input' or json_extract(data, '$.stopReason') = 'stop'))
+          and (type in ('input', 'sent') or json_extract(data, '$.stopReason') = 'stop'))
           + (select count(*) from queue where queue.thread_id = threads.id) as replies,
         coalesce(
           (select json_extract(data, '$.content') from queue
             where queue.thread_id = threads.id order by id desc limit 1),
           (select json_extract(data, '$.content') from events
             where events.thread_id = threads.id
-            and (type = 'input' or json_extract(data, '$.stopReason') = 'stop')
+            and (type in ('input', 'sent') or json_extract(data, '$.stopReason') = 'stop')
             order by id desc limit 1)
         ) as latest,
         exists (select 1 from queue where queue.thread_id = threads.id)
@@ -300,7 +301,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
             order by id desc limit 1) <> ${turnFinished}, threads.handed_off) as working,
         exists (select 1 from events where events.thread_id = threads.id
           and events.id > coalesce(threads.read_up_to, 0)
-          and json_extract(data, '$.stopReason') = 'stop') as unread,
+          and (type = 'sent' or json_extract(data, '$.stopReason') = 'stop')) as unread,
         exists (select 1 from asks where asks.thread_id = threads.id and answer is null) as asking
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}

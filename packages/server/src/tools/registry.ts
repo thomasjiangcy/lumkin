@@ -12,7 +12,7 @@ import type { ModelConnections } from "#model/providers.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
-import type { Kind } from "#thread/kind.ts";
+import { inGroup, type Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
@@ -29,6 +29,7 @@ import { listMachines, removeMachine, renameMachine } from "./machines.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { replyInThread } from "./reply-in-thread.ts";
+import { sendMessage } from "./send-message.ts";
 import { shell } from "./shell.ts";
 import { webFetch } from "./web-fetch.ts";
 import { webSearch } from "./web-search.ts";
@@ -88,8 +89,13 @@ export const toolsFor = (
   const searchWeb = withService(webSearch, Search, search);
   const fetchAgain = withContext(withService(fetchFiles, FileSources, sources), services);
 
-  if (kind === "shared") {
-    return [...noEnvironment, searchWeb, fetchAgain];
+  const sends =
+    kind === "automation" || kind === "shared-automation"
+      ? [withContext(sendMessage, services)]
+      : [];
+
+  if (inGroup(kind)) {
+    return [...noEnvironment, searchWeb, fetchAgain, ...sends];
   }
 
   return [
@@ -105,6 +111,7 @@ export const toolsFor = (
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),
     fetchAgain,
+    ...sends,
     ...Option.match(environment, {
       onNone: () => [],
       onSome: (environment) => [

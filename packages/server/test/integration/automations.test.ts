@@ -4,24 +4,36 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { RunAutomations, runDue, Trigger } from "#automations/runs.ts";
+import { sendFromRun } from "#automations/messages.ts";
+import { Database } from "#database/database.ts";
+import { none } from "#environment/environments.ts";
+import { recordSent, setBlocked, threadFor } from "#external/threads.ts";
+import * as LocalFiles from "#files/local.ts";
+import { nextPart } from "#telegram/delivery.ts";
 import { ownerId } from "#people.ts";
+import { claimThread, releaseClaim } from "#thread/claims.ts";
+import { readEvents } from "#thread/events.ts";
 import { kindOf } from "#thread/kind.ts";
-import { waitingInputs } from "#thread/queue.ts";
+import { addInput, waitingInputs } from "#thread/queue.ts";
+import { mainThread, readThread, startThread, startThreadOn } from "#thread/threads.ts";
+import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase } from "./new-database.ts";
+import { inNewDataDirectory, NewDatabase } from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
 const automation = (
   instructions: string,
   start: number,
-  state: { readonly enabled?: boolean; readonly deleted?: boolean } = {},
+  state: { readonly enabled?: boolean; readonly deleted?: boolean; readonly home?: number } = {},
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [row] = yield* sql<{ readonly id: number }>`
       insert into automations ${sql.insert({
+        thread_id: state.home ?? (yield* mainThread()),
+        name: "Reminder",
         instructions,
         trigger: Schema.encodeSync(Schema.fromJsonString(Trigger))({ kind: "time", start }),
         enabled_at: state.enabled === false ? null : 0,
@@ -113,6 +125,7 @@ it.live("never changes or removes a deleted automation", () =>
     yield* sql`update automations set enabled_at = null where id = ${kept}`;
     yield* Effect.flip(sql`update automations set deleted_at = null where id = ${deleted}`);
     yield* Effect.flip(sql`update automations set enabled_at = 5 where id = ${deleted}`);
+    yield* Effect.flip(sql`update automations set thread_id = 2 where id = ${kept}`);
     yield* Effect.flip(sql`delete from automations`);
 
     expect(
@@ -122,4 +135,174 @@ it.live("never changes or removes a deleted automation", () =>
       { id: deleted, enabledAt: 0, deletedAt: 0 },
     ]);
   }).pipe(Effect.provide(NewDatabase)),
+);
+
+const runOf = (automationId: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = yield* startThread();
+
+    yield* sql`insert into automation_runs ${sql.insert({
+      automation_id: automationId,
+      thread_id: threadId,
+      due_at: threadId,
+      created_at: 0,
+    })}`;
+
+    return threadId;
+  });
+
+const claimed = Effect.flatMap(claimThread(), Effect.fromOption);
+
+const neverSteps = () => Effect.die(new Error("The model was called"));
+
+const inMain = Effect.map(Effect.flatMap(mainThread(), readEvents), (events) =>
+  events.map((event) => (event.type === "sent" ? event.data.content[0]?.text : event.type)),
+);
+
+const Services = Layer.mergeAll(
+  inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
+  toListeners,
+  inProcess,
+  none,
+);
+
+it.live(
+  "delivers each message once, without calling the model, however often it's sent again",
+  () =>
+    Effect.gen(function* () {
+      const run = yield* runOf(yield* automation("Remind me.", 0));
+
+      yield* sendFromRun(run, "call-1", "Call Mum.");
+      yield* sendFromRun(run, "call-1", "Call Mum.");
+      yield* sendFromRun(run, "call-2", "Then Dad.");
+
+      const claim = yield* claimed;
+      expect(claim.threadId).toBe(yield* mainThread());
+      yield* runIteration(claim, neverSteps);
+      yield* releaseClaim(claim);
+      expect(yield* inMain).toEqual(["Call Mum.", "Then Dad.", "turn-finished"]);
+
+      yield* sendFromRun(run, "call-1", "Call Mum.");
+      expect(yield* claimThread()).toMatchObject({ _tag: "None" });
+      expect(yield* inMain).toHaveLength(3);
+    }).pipe(Effect.provide(Services)),
+);
+
+it.live("holds a message back until the turn it would land in is over", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+    const run = yield* runOf(yield* automation("Remind me.", 0));
+
+    yield* addInput({
+      threadId: main,
+      data: { authorId: 1, content: [{ type: "text", text: "Hi." }] },
+    });
+    const claim = yield* claimed;
+    yield* runIteration(claim, () =>
+      Effect.as(sendFromRun(run, "call-1", "Call Mum."), "continue" as const),
+    );
+    yield* runIteration(claim, () => Effect.succeed("done" as const));
+    expect(yield* inMain).toEqual(["input", "turn-finished"]);
+
+    yield* runIteration(claim, neverSteps);
+    expect(yield* inMain).toEqual(["input", "turn-finished", "Call Mum.", "turn-finished"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("shows the model a message that came just before the owner wrote", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+    const run = yield* runOf(yield* automation("Remind me.", 0));
+    const seen: Array<ReadonlyArray<unknown>> = [];
+
+    yield* sendFromRun(run, "call-1", "Call Mum.");
+    yield* addInput({
+      threadId: main,
+      data: { authorId: 1, content: [{ type: "text", text: "Why?" }] },
+    });
+    yield* runIteration(yield* claimed, () =>
+      Effect.as(
+        Effect.map(inMain, (events) => seen.push(events)),
+        "done" as const,
+      ),
+    );
+
+    expect(seen).toEqual([["Call Mum.", "input"]]);
+    expect(yield* inMain).toEqual(["Call Mum.", "input", "turn-finished"]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("sends nothing that's empty, from a deleted automation, or to a chat it can't reach", () =>
+  Effect.gen(function* () {
+    const group = yield* threadFor("telegram", "-100", "shared");
+    const run = yield* runOf(yield* automation("Remind me.", 0));
+    const deleted = yield* runOf(yield* automation("Deleted.", 0, { deleted: true }));
+    const blocked = yield* runOf(yield* automation("Bins.", 0, { home: group.threadId }));
+    yield* setBlocked("telegram", "-100", true);
+
+    const why = (threadId: number, text = "Hello.") =>
+      sendFromRun(threadId, "call-1", text).pipe(
+        Effect.flip,
+        Effect.map((error) => (error._tag === "CantSend" ? error.why : error)),
+      );
+
+    expect(yield* why(run, " \n")).toBe("There's no text to send.");
+    expect(yield* why(yield* mainThread())).toBe("send_message works only in an automation's run.");
+    expect(yield* why(deleted)).toBe("This automation was deleted, so nothing was sent.");
+    expect(yield* why(blocked)).toMatch(/^You can't message that chat anymore/);
+    expect(yield* claimThread()).toMatchObject({ _tag: "None" });
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("gives a group's automation the group's kind, and the owner's its own", () =>
+  Effect.gen(function* () {
+    const group = yield* threadFor("telegram", "-100", "shared");
+    const own = yield* threadFor("telegram", "42", "private");
+    const kindIn = (home: number) =>
+      automation("Remind us.", 0, { home }).pipe(Effect.flatMap(runOf), Effect.flatMap(kindOf));
+
+    expect(yield* kindIn(group.threadId)).toBe("shared-automation");
+    expect(yield* kindIn(own.threadId)).toBe("automation");
+    expect(yield* kindIn(yield* mainThread())).toBe("automation");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("goes out on Telegram once when that's where it was set up", () =>
+  Effect.gen(function* () {
+    const { id, threadId } = yield* threadFor("telegram", "-100", "shared");
+    const run = yield* runOf(yield* automation("Bins.", 0, { home: threadId }));
+
+    yield* sendFromRun(run, "call-1", "Bins go **out** today.");
+    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
+    yield* runIteration(yield* claimed, neverSteps);
+
+    const next = yield* Effect.flatMap(nextPart(threadId), Effect.fromOption);
+    expect(next).toMatchObject({ kind: "reply", chatId: -100, html: "Bins go <b>out</b> today." });
+
+    yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
+    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("can be answered in a thread, and counts as unread in one it was sent to", () =>
+  Effect.gen(function* () {
+    const main = yield* mainThread();
+    const first = yield* runOf(yield* automation("Remind me.", 0));
+
+    yield* sendFromRun(first, "call-1", "Call Mum.");
+    const claim = yield* claimed;
+    yield* runIteration(claim, neverSteps);
+    yield* releaseClaim(claim);
+    const [sent] = yield* readEvents(main);
+    const thread = yield* startThreadOn(sent?.id ?? 0);
+    const second = yield* runOf(yield* automation("And here.", 0, { home: thread }));
+
+    yield* sendFromRun(second, "call-1", "Dad too.");
+    yield* runIteration(yield* claimed, neverSteps);
+
+    expect((yield* readThread(main)).threads).toMatchObject([
+      { id: thread, replies: 1, latest: "Dad too.", unread: true, working: false },
+    ]);
+  }).pipe(Effect.provide(Services)),
 );

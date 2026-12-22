@@ -3,7 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { Claim } from "#thread/claims.ts";
 import { instructionsFor } from "#thread/instructions.ts";
-import { kindOf } from "#thread/kind.ts";
+import { inGroup, kindOf } from "#thread/kind.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { work } from "#thread/worker.ts";
@@ -40,14 +40,13 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const { name, provider } = model.value;
-  const about =
-    kind === "shared"
-      ? [`You think with ${name}.`]
-      : [
-          `You think with ${name}, through the owner's ${providerNames[provider]}.`,
-          yield* servicesIndex,
-          yield* telegramInstructions,
-        ];
+  const about = inGroup(kind)
+    ? [`You think with ${name}.`]
+    : [
+        `You think with ${name}, through the owner's ${providerNames[provider]}.`,
+        yield* servicesIndex,
+        yield* telegramInstructions,
+      ];
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     | SqlClient.SqlClient

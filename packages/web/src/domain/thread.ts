@@ -39,6 +39,12 @@ export type Item =
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
   | {
+      readonly kind: "sent";
+      readonly key: string;
+      readonly name: string;
+      readonly text: string;
+    }
+  | {
       readonly kind: "thought";
       readonly key: string;
       readonly heading: string | null;
@@ -213,6 +219,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Answered in a thread",
         tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
       };
+    case "send_message":
+      return {
+        doing: "Sending a message",
+        did: "Sent a message",
+        tally: counted("sent a message", (n) => `sent ${n} messages`),
+      };
     case "read_output":
       return { doing: "Reading the output", did: "Read the output" };
     case "grep_output":
@@ -250,6 +262,8 @@ type Responded = Extract<ThreadEvent, { type: "model-responded" }>;
 const saidKey = ({ id, data }: Responded, index: number) =>
   `said-${id}-${data.content.length - index}`;
 
+const sentKey = ({ id }: ThreadEvent) => `sent-${id}`;
+
 export const project = (
   events: ReadonlyArray<ThreadEvent>,
   waiting: ReadonlyArray<Waiting>,
@@ -262,11 +276,15 @@ export const project = (
   let working = false;
   let why: Why | null = null;
 
-  const you = (queueId: number, content: Content, time: number) => {
+  const onDay = (time: number) => {
     if (dayOf(time, timeZone) !== day) {
       day = dayOf(time, timeZone);
       items.push({ kind: "day", key: `day-${day}`, day });
     }
+  };
+
+  const you = (queueId: number, content: Content, time: number) => {
+    onDay(time);
     items.push({
       kind: "you",
       key: `you-${queueId}`,
@@ -364,6 +382,15 @@ export const project = (
         }
         break;
       }
+      case "sent":
+        onDay(event.createdAt);
+        items.push({
+          kind: "sent",
+          key: sentKey(event),
+          name: event.data.name,
+          text: textOf(event.data.content),
+        });
+        break;
       case "turn-finished":
         working = false;
         if (event.data.reason === "failed") {
@@ -502,7 +529,12 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
   let stretch: Array<Item> = [];
 
   for (const item of items) {
-    if (item.kind === "you" || item.kind === "day" || item.kind === "connected") {
+    if (
+      item.kind === "you" ||
+      item.kind === "day" ||
+      item.kind === "connected" ||
+      item.kind === "sent"
+    ) {
       all.push(...fold(stretch, false), item);
       stretch = [];
     } else {
@@ -561,6 +593,9 @@ export const summaryOf = (steps: ReadonlyArray<Step>) => {
 };
 
 const lastWordsOf = (event: ThreadEvent) => {
+  if (event.type === "sent") {
+    return sentKey(event);
+  }
   if (event.type !== "model-responded") {
     return undefined;
   }
@@ -579,7 +614,7 @@ export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<strin
   );
 
 export const isAnswer = (event: ThreadEvent) =>
-  event.type === "model-responded" && event.data.stopReason === "stop";
+  event.type === "sent" || (event.type === "model-responded" && event.data.stopReason === "stop");
 
 export const firstNew = (
   items: ReadonlyArray<Item>,
@@ -596,7 +631,7 @@ export const firstNew = (
     ),
   );
   const eventOf = (key: string): number | undefined => {
-    const own = /^(?:said|thought|failed|stopped)-(\d+)/.exec(key);
+    const own = /^(?:said|sent|thought|failed|stopped)-(\d+)/.exec(key);
     const tool = /^tool-(.+)$/.exec(key);
     const steps = /^steps-(.+)$/.exec(key);
 
@@ -634,5 +669,5 @@ export const threadLines = (
 
 export const parentOf = (parent: ThreadEvent, timeZone: string): ReadonlyArray<Item> =>
   project([parent], [], timeZone).items.filter(
-    (item) => item.kind === "you" || item.kind === "said",
+    (item) => item.kind === "you" || item.kind === "said" || item.kind === "sent",
   );

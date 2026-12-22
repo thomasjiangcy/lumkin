@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Reply } from "lucide";
+import { AlarmClock, Check, ChevronRight, Reply } from "lucide";
 import { Mount, type View } from "@effect/ui";
 import { Markdown } from "@effect/ui/html";
 import { Option } from "effect";
@@ -281,6 +281,7 @@ export const Line = (
         .children(Icon(h, Check), item.words);
     case "pending":
     case "steps":
+    case "sent":
       return null;
     case "failed":
       return h.p
@@ -292,6 +293,9 @@ export const Line = (
   }
 };
 
+export const NameLine = (h: H, name: string) =>
+  h.div.class("name-line").children(Icon(h, AlarmClock), h.span(name));
+
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
   readonly start: number | null;
@@ -299,8 +303,8 @@ export type Replies = {
 
 export const Bubble = (
   h: H,
-  item: Extract<Item, { kind: "said" }>,
-  steps: ReturnType<typeof StepsLine> | false,
+  item: Extract<Item, { kind: "said" | "sent" }>,
+  head: ReturnType<typeof StepsLine> | ReturnType<typeof NameLine> | false,
   options: {
     readonly last: boolean;
     readonly working: boolean;
@@ -324,7 +328,7 @@ export const Bubble = (
             : bubble.on("click", ({ pointerType }) =>
                 pointerType === "touch" ? reply.tap : undefined,
               )
-          ).children(steps, Said(h, item.text)),
+          ).children(head, Said(h, item.text)),
           thread === false && reply?.start != null && ReplyButton(h, reply.start),
           thread,
         ),

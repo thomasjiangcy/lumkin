@@ -40,6 +40,7 @@ import {
   EarlierFailed,
   isBubble,
   Line,
+  NameLine,
   type Replies,
   StepsBubble,
   StepsLine,
@@ -660,6 +661,13 @@ export const ThreadView = Html.component({
             reply: reply(item.key),
           });
         }
+        case "sent":
+          return Bubble(h, item, NameLine(h, item.name), {
+            last: true,
+            working: false,
+            thread: threadLine(item.key),
+            reply: reply(item.key),
+          });
         case "connected":
         case "failed":
         case "stopped":

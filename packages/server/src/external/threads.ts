@@ -304,8 +304,9 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
-      where external_threads.id = ${id} and events.type = 'model-responded'
-        and json_extract(events.data, '$.stopReason') = 'stop' and events.created_at >= ${since}
+      where external_threads.id = ${id} and events.created_at >= ${since}
+        and (events.type = 'sent' or (events.type = 'model-responded'
+          and json_extract(events.data, '$.stopReason') = 'stop'))
         and events.id >= coalesce((select max(event_id) from external_messages
           where external_thread_id = ${id}), 0)
       union all

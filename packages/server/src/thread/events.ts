@@ -7,6 +7,7 @@ import {
   Input,
   logged,
   ModelResponded,
+  Sent,
   ToolFinished,
   ToolStarted,
   TurnFinished,
@@ -24,6 +25,7 @@ const NewEvent = Schema.Union([
   kind("tool-started", ToolStarted),
   kind("tool-finished", ToolFinished),
   kind("answered", Answered),
+  kind("sent", Sent),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
 ]);
@@ -51,7 +53,8 @@ const project = Effect.fn("events.project")(function* (event: Event) {
         text: textOf(event.data.content),
       })}`;
       break;
-    case "model-responded": {
+    case "model-responded":
+    case "sent": {
       const text = textOf(event.data.content);
 
       if (text !== "") {
