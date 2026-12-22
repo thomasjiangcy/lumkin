@@ -1,4 +1,4 @@
-import { Context, Effect, Option } from "effect";
+import { Context, Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { Google } from "#connections/google.ts";
@@ -50,7 +50,7 @@ import type { Arguments, Tool } from "./tool.ts";
 
 export type RegisteredTool = Tool<Arguments, OutputStore | SqlClient.SqlClient>;
 
-const noEnvironment: ReadonlyArray<RegisteredTool> = [
+const inEveryThread: ReadonlyArray<RegisteredTool> = [
   currentTime,
   readOutput,
   grepOutput,
@@ -59,7 +59,7 @@ const noEnvironment: ReadonlyArray<RegisteredTool> = [
 
 export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   "lumkin/ToolRegistry",
-  { defaultValue: () => noEnvironment },
+  { defaultValue: () => inEveryThread },
 );
 
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
@@ -83,7 +83,7 @@ export const toolsFor = (
   kind: Kind,
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
-  environment: Option.Option<Context.Service.Shape<typeof Environment>>,
+  environment: Context.Service.Shape<typeof Environment>,
   sources: Context.Service.Shape<typeof FileSources>,
   services: Context.Context<
     | SqlClient.SqlClient
@@ -126,11 +126,11 @@ export const toolsFor = (
   ];
 
   if (inGroup(kind)) {
-    return [...noEnvironment, searchWeb, ...calendar, fetchAgain, ...scheduling];
+    return [...inEveryThread, searchWeb, ...calendar, fetchAgain, ...scheduling];
   }
 
   return [
-    ...noEnvironment,
+    ...inEveryThread,
     searchWeb,
     withService(codemode, McpServers, mcp),
     connect,
@@ -148,14 +148,9 @@ export const toolsFor = (
       : [withContext(listCalendars, services), withContext(shareCalendar, services)]),
     fetchAgain,
     ...scheduling,
-    ...Option.match(environment, {
-      onNone: () => [],
-      onSome: (environment) => [
-        withContext(withService(readFile, Environment, environment), services),
-        withService(writeFile, Environment, environment),
-        withService(editFile, Environment, environment),
-        withService(shell, Environment, environment),
-      ],
-    }),
+    withContext(withService(readFile, Environment, environment), services),
+    withService(writeFile, Environment, environment),
+    withService(editFile, Environment, environment),
+    withService(shell, Environment, environment),
   ];
 };

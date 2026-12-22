@@ -1,4 +1,4 @@
-import { Effect, Option, Stream } from "effect";
+import { Effect, Stream } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
 import { Environments } from "#environment/environments.ts";
@@ -68,19 +68,19 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
     return;
   }
 
-  const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
   const files = filesIn(events, ["input"]);
 
-  if (Option.isNone(environment) || files.size === 0) {
+  if (files.size === 0) {
     return;
   }
 
+  const environment = yield* Effect.flatMap(Environments, ({ forThread }) => forThread(threadId));
   const store = yield* FileStore;
 
   yield* Effect.forEach(
     files.values(),
     (file) =>
-      environment.value.writeFile(workspacePath(file), store.get(file.hash)).pipe(
+      environment.writeFile(workspacePath(file), store.get(file.hash)).pipe(
         Effect.catchTag("FileError", (error) =>
           Effect.logWarning("Couldn't copy an attached file to the workspace", {
             hash: file.hash,

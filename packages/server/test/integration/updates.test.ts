@@ -10,17 +10,16 @@ import { toWorkers } from "#thread/stops.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
-import { none } from "#environment/environments.ts";
 import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, ServerDatabase, NewWorkspace } from "./new-database.ts";
 
 const NotSignedIn = Server.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(
     Layer.mergeAll(
       inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-      none,
+      NewWorkspace,
       inProcess,
       toListeners,
       toWorkers,

@@ -7,7 +7,6 @@ import { Trigger } from "#automations/automations.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { Database } from "#database/database.ts";
-import { none } from "#environment/environments.ts";
 import { recordSent, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { nextPart } from "#telegram/delivery.ts";
@@ -20,7 +19,7 @@ import { mainThread, readThread, startThread, startThreadOn } from "#thread/thre
 import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewDatabase } from "./new-database.ts";
+import { inNewDataDirectory, NewDatabase, NewWorkspace } from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
@@ -165,7 +164,7 @@ const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
   toListeners,
   inProcess,
-  none,
+  NewWorkspace,
 );
 
 it.live(

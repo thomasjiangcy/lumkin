@@ -4,7 +4,7 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
-import { localIn, none } from "#environment/environments.ts";
+import { localIn } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
 import { threadFor } from "#external/threads.ts";
@@ -95,7 +95,6 @@ it.live("copies the files a message has into the thread's workspace, under their
         fs.readFileString(`${workspace}/${workspacePath(file)}`),
       ),
     ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
-    yield* copyAttachments(1, [sent(files)]).pipe(Effect.provide(none));
   }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
 );
 

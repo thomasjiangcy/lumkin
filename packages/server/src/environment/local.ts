@@ -42,6 +42,9 @@ const toExecError = (error: PlatformError.PlatformError) =>
 
 export class NoJail extends Data.TaggedError("NoJail")<{ readonly message: string }> {}
 
+const isMissing = (error: PlatformError.PlatformError | FileError) =>
+  !(error instanceof FileError) && error.reason._tag === "NotFound";
+
 const missing = 44;
 
 const reads = `if [ -d "$1" ]; then echo "It's a folder." >&2; exit 1; fi
@@ -61,7 +64,9 @@ export const local = Effect.fn("environment.local")(function* (directory: string
   const jail = jailFor(process.platform, cwd, temporary);
 
   if (jail === undefined) {
-    return yield* new NoJail({ message: `Lumkin can't lock a folder on ${process.platform}.` });
+    return yield* new NoJail({
+      message: "Lumkin runs on Linux and macOS, where it can lock its workspace.",
+    });
   }
   const env = {
     PATH: yield* Config.String("PATH"),
@@ -98,7 +103,13 @@ export const local = Effect.fn("environment.local")(function* (directory: string
 
   yield* Effect.scoped(Effect.flatMap(start("true"), (handle) => ended(handle, cwd))).pipe(
     Effect.mapError(
-      ({ message }) => new NoJail({ message: `Lumkin couldn't lock a folder: ${message}` }),
+      (error) =>
+        new NoJail({
+          message: [
+            "Lumkin couldn't lock its workspace, so it didn't start.",
+            isMissing(error) ? jail.install : `${jail.allow} It said: ${error.message}`,
+          ].join(" "),
+        }),
     ),
   );
 

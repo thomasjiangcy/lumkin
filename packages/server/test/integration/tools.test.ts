@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Fiber, FileSystem, Layer, Option, Schedule, Stream } from "effect";
+import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -346,7 +346,7 @@ it.live("finds text that differs only in trailing spaces or typographic quotes a
   }).pipe(Effect.provide(Local)),
 );
 
-it.live("offers the tools that act in an environment only when there is one", () =>
+it.live("offers the tools that act in the workspace in every thread but a group's", () =>
   Effect.gen(function* () {
     const search = yield* Search;
     const mcp = yield* McpServers;
@@ -363,42 +363,13 @@ it.live("offers the tools that act in an environment only when there is one", ()
       | Telegram
     >();
     const sources = FileSources.of(new Map());
-    expect(
-      toolsFor("main", search, mcp, Option.none(), sources, services).map(({ name }) => name),
-    ).toEqual([
-      "current_time",
-      "read_output",
-      "grep_output",
-      "web_fetch",
-      "web_search",
-      "codemode",
-      "connect",
-      "add_machine",
-      "list_machines",
-      "rename_machine",
-      "remove_machine",
-      "disconnect",
-      "reply_in_thread",
-      "update_setting",
-      "query",
-      "create_event",
-      "list_events",
-      "update_event",
-      "delete_event",
-      "list_calendars",
-      "share_calendar",
-      "fetch_files",
-      "create_reminder",
-      "create_event_reminder",
-      "create_automation",
-      "list_scheduled",
-      "update_reminder",
-      "update_event_reminder",
-      "update_automation",
-      "delete_scheduled",
-    ]);
+    const environment = yield* Environment;
+    const inGroups = toolsFor("shared", search, mcp, environment, sources, services);
+    const acting = ["read_file", "write_file", "edit_file", "shell"];
 
-    const tools = toolsFor("main", search, mcp, Option.some(yield* Environment), sources, services);
+    expect(inGroups.filter(({ name }) => acting.includes(name))).toEqual([]);
+
+    const tools = toolsFor("main", search, mcp, environment, sources, services);
     const run = tools.find(({ name }) => name === "shell");
 
     expect(tools.map(({ name }) => name)).toEqual([

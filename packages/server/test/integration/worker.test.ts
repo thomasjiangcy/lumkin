@@ -11,10 +11,9 @@ import { toListeners } from "#updates.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { looks, runIteration, work } from "#thread/worker.ts";
-import { none } from "#environment/environments.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
-import { inNewDataDirectory } from "./new-database.ts";
+import { inNewDataDirectory, NewWorkspace } from "./new-database.ts";
 
 const NewData = inNewDataDirectory(Layer.merge(Database, LocalFiles.layer));
 
@@ -46,7 +45,7 @@ it.live("takes the input, runs a step and finishes the turn", () =>
     yield* runIteration(yield* claim, reply);
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, none])),
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
 it.live("adds an input that arrives during a step to the same turn", () =>
@@ -67,7 +66,7 @@ it.live("adds an input that arrives during a step to the same turn", () =>
       "model-responded",
       turnFinished,
     ]);
-  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, none])),
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
@@ -81,7 +80,7 @@ it.live("leaves the turn unfinished while there is more to do, or when a step fa
     const error = yield* Effect.flip(runIteration(claimed, () => Effect.fail("stopped")));
     expect(error).toBe("stopped");
     expect(yield* types).toEqual(["input"]);
-  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, none])),
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
 it.live("works on several threads at a time", () =>
@@ -108,7 +107,10 @@ it.live("works on several threads at a time", () =>
     yield* Effect.repeat(Effect.delay(types, "10 millis"), { until: (all) => all.length === 3 });
 
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
-  }).pipe(Effect.scoped, Effect.provide([NewData, inProcess, toListeners, toWorkers, none])),
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace]),
+  ),
 );
 
 it.live("starts at once when woken, without waiting for its next look", () =>
@@ -133,7 +135,7 @@ it.live("starts at once when woken, without waiting for its next look", () =>
     yield* Deferred.await(replied);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -188,7 +190,7 @@ it.live("looks when woken, when a claim runs out, or after a minute; traces look
   }).pipe(
     Effect.scoped,
     Effect.provideService(Metric.MetricRegistry, new Map()),
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -204,7 +206,7 @@ it.live("releases the claim when it is stopped", () =>
     yield* Fiber.interrupt(worker);
 
     expect((yield* claim).threadId).toBe(1);
-  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, none])),
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
 it.live("keeps its claim during a long step", () =>
@@ -234,7 +236,7 @@ it.live("keeps its claim during a long step", () =>
     expect(yield* types).toEqual(["input", "model-responded", turnFinished]);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -263,7 +265,7 @@ it.live("stops a step whose claim is lost", () =>
     expect(yield* types).toEqual(["input", "model-responded"]);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -305,7 +307,7 @@ it.live("tries a step that fails again 2 seconds later, also when the failure is
     expect(yield* reasons).toEqual(["done"]);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -333,7 +335,7 @@ it.live("ends the turn as failed when a step fails four times in a row", () =>
     expect(yield* Queue.size(attempts)).toBe(4);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );
 
@@ -360,6 +362,6 @@ it.live("doesn't try a step again when its claim is lost", () =>
     expect(yield* types).toEqual(["input"]);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewData, inProcess, toListeners, toWorkers, none, TestClock.layer()]),
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
   ),
 );

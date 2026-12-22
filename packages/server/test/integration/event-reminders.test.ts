@@ -9,7 +9,6 @@ import { RunAutomations, runDue } from "#automations/runs.ts";
 import { shareCalendar } from "#calendar/calendars.ts";
 import { createEvent, deleteEvent, updateEvent } from "#calendar/events.ts";
 import { Database } from "#database/database.ts";
-import { none } from "#environment/environments.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ownerId, personFor } from "#people.ts";
@@ -28,13 +27,13 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory } from "./new-database.ts";
+import { inNewDataDirectory, NewWorkspace } from "./new-database.ts";
 
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
   toListeners,
   inProcess,
-  none,
+  NewWorkspace,
   TestClock.layer(),
 );
 

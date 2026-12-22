@@ -18,7 +18,6 @@ import {
 } from "#connections/google.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
-import { none } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalSecrets from "#secrets/local.ts";
@@ -33,7 +32,7 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { startMcpServer } from "../mcp-server.ts";
-import { inNewDataDirectory, NewDatabase, ServerDatabase } from "../new-database.ts";
+import { inNewDataDirectory, NewDatabase, ServerDatabase, NewWorkspace } from "../new-database.ts";
 
 const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "secret" };
 const returnAddress = "http://localhost/connections/google/finish";
@@ -330,7 +329,7 @@ const serving = <A, E, R>(
                 Layer.fresh(McpServers.layer).pipe(
                   Layer.provideMerge(googleAt(googleUrl, mcp.url)),
                 ),
-                none,
+                NewWorkspace,
                 inProcess,
                 toListeners,
                 toWorkers,
