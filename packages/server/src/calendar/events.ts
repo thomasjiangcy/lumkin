@@ -205,7 +205,13 @@ export const createEvent = Effect.fn("calendar.create")(function* (
   return yield* nextTwo(threadId, id);
 });
 
-const occurrencesIn = (kept: Kept, from: number, to: number, zone: string) => {
+const occurrencesIn = (
+  kept: Kept,
+  from: number,
+  to: number,
+  zone: string,
+  most = mostListed + 1,
+) => {
   const during = (times: Times) => {
     const span = spanOf(times, zone);
 
@@ -226,7 +232,7 @@ const occurrencesIn = (kept: Kept, from: number, to: number, zone: string) => {
     .filter((date) => !kept.changes.has(date))
     .map((date) => occurrenceOn(kept, date))
     .filter(during)
-    .take(mostListed + 1);
+    .take(most);
   const changed = kept.changes
     .values()
     .filter((change) => change.status !== "cancelled" && during(change))
@@ -270,6 +276,45 @@ export const listEvents = Effect.fn("calendar.list")(function* (
     .map(({ event }) => event);
 
   return { zone, calendars, events: found.slice(0, mostListed), more: found.length > mostListed };
+});
+
+const spelled = (time: number, zone: string) =>
+  localTo(time, zone).toString({ smallestUnit: "second" }).replace("T", " ");
+
+export const everyDate = Effect.fn("calendar.everyDate")(function* (
+  threadId: number,
+  zone: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = localTo(yield* Clock.currentTimeMillis, zone).toZonedDateTime(zone);
+  const from = now.subtract({ years: 2 }).epochMilliseconds;
+  const to = now.add({ years: 2 }).epochMilliseconds;
+  const { calendars, kept } = yield* keptIn(threadId, sql`1 = 1`);
+  const names = new Map(calendars.map(({ id, name }) => [id, name]));
+
+  return kept
+    .flatMap((each) =>
+      seriesOf(each.event) === undefined
+        ? [single(each.event)]
+        : occurrencesIn(each, from, to, zone, 2000),
+    )
+    .map((event) => {
+      const span = spanOf(event, zone);
+
+      return {
+        id: event.id,
+        on_date: event.on,
+        title: event.title,
+        starts: spelled(span.from, zone),
+        ends: spelled(span.to, zone),
+        all_day: event.timeZone === null ? 1 : 0,
+        calendar: names.get(event.calendarId) ?? "",
+        place: event.place,
+        notes: event.notes,
+        repeats: event.rule,
+        added_by: event.guest ?? "owner",
+      };
+    });
 });
 
 const pick = Effect.fnUntraced(function* (

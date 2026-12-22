@@ -261,6 +261,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Deleted an event",
         tally: counted("deleted an event", (n) => `deleted ${n} events`),
       };
+    case "query":
+      return {
+        doing: "Looking through your history",
+        did: "Looked through your history",
+        tally: counted("looked through your history", () => "looked through your history"),
+      };
     case "send_message":
       return {
         doing: "Sending a message",

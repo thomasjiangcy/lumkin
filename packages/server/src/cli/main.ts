@@ -60,11 +60,22 @@ const node = Command.make("node", {}, () =>
   Command.withSubcommands([join, install, uninstall]),
 );
 
+const query = Command.make("query", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#query/process.ts")),
+    ({ answerFromStdin }) => answerFromStdin,
+  ),
+).pipe(
+  Command.withDescription("Answers one of the server's own questions. Not for running yourself."),
+);
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
-const cli = Command.make("lumkin").pipe(Command.withSubcommands([serve, init, node, printVersion]));
+const cli = Command.make("lumkin").pipe(
+  Command.withSubcommands([serve, init, node, query, printVersion]),
+);
 
 const teardown: Runtime.Teardown = (exit, onExit) =>
   Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)

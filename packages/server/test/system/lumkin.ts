@@ -1,7 +1,7 @@
 import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
-import type { Readable } from "node:stream";
+import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { Effect, Schedule } from "effect";
@@ -12,15 +12,19 @@ export const target = executable === undefined ? "source" : "executable";
 
 const serverPackage = fileURLToPath(new URL("../..", import.meta.url));
 
-const start = (args: ReadonlyArray<string>, env: Record<string, string>) => {
+const start = (args: ReadonlyArray<string>, env: Record<string, string>, input?: string) => {
   const [file, ...first] =
     executable === undefined ? [process.execPath, "src/cli/main.ts"] : [resolve(executable)];
 
-  return spawn(file ?? "", [...first, ...args], {
+  const child = spawn(file ?? "", [...first, ...args], {
     cwd: serverPackage,
     env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "", ...env },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"],
   });
+
+  child.stdin.end(input);
+
+  return child;
 };
 
 export interface Exited {
@@ -29,9 +33,13 @@ export interface Exited {
   readonly stderr: string;
 }
 
-export const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
+export const run = (
+  args: ReadonlyArray<string>,
+  env: Record<string, string> = {},
+  input?: string,
+) =>
   Effect.callback<Exited>((resume) => {
-    const child = start(args, env);
+    const child = start(args, env, input);
     let stdout = "";
     let stderr = "";
 
@@ -43,7 +51,7 @@ export const run = (args: ReadonlyArray<string>, env: Record<string, string> = {
   });
 
 const watching = Effect.fnUntraced(function* (
-  child: ChildProcessByStdio<null, Readable, Readable>,
+  child: ChildProcessByStdio<Writable | null, Readable, Readable>,
 ) {
   let stderr = "";
   let from = 0;
