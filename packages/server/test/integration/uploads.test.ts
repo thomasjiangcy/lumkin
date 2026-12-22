@@ -15,7 +15,7 @@ import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 
-const TestServer = SignedInAsOwner.pipe(
+const AnyUpload = SignedInAsOwner.pipe(
   Layer.provideMerge(
     Server.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
@@ -27,10 +27,11 @@ const TestServer = SignedInAsOwner.pipe(
           toWorkers,
         ),
       ),
-      Layer.provide(Layer.succeed(MaxUploadBytes, 10)),
     ),
   ),
 );
+
+const TestServer = AnyUpload.pipe(Layer.provide(Layer.succeed(MaxUploadBytes, 10)));
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -77,6 +78,17 @@ it.live("refuses an upload over the limit, and keeps none of it", () =>
       reason: "NotFound",
     });
   }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("refuses more than 1 MB of anything but an upload", () =>
+  Effect.gen(function* () {
+    const big = "a".repeat(1024 ** 2 + 1);
+    const message = { content: [{ type: "text", text: big }] };
+
+    expect((yield* post("/setup/options", { token: big })).status).toBe(413);
+    expect((yield* post("/threads/main/messages", message)).status).toBe(413);
+    expect((yield* upload(big, "text/plain")).status).toBe(201);
+  }).pipe(Effect.provide(AnyUpload)),
 );
 
 it.live("fills in an uploaded file's media type and size in a message", () =>

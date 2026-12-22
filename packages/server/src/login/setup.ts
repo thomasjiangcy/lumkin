@@ -45,8 +45,10 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
 ) {
   yield* ensureUsable(token);
 
+  const challenge = yield* (yield* Challenges).issue;
   const options: PublicKeyCredentialCreationOptionsJSON = yield* Effect.promise(() =>
     generateRegistrationOptions({
+      challenge,
       rpName: "Lumkin",
       rpID: publicUrl.hostname,
       userID: owner.id,
@@ -56,8 +58,6 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
       timeout: Duration.toMillis(challengeLasts),
     }),
   );
-
-  yield* (yield* Challenges).keep(options.challenge);
 
   return options;
 });
@@ -78,10 +78,6 @@ export const register = Effect.fn("login.register")(function* (
     catch: () => new PasskeyNotVerified(),
   });
 
-  if (!(yield* challenges.take(challenge))) {
-    return yield* new PasskeyNotVerified();
-  }
-
   const verification = yield* Effect.tryPromise({
     try: () =>
       verifyRegistrationResponse({
@@ -100,7 +96,7 @@ export const register = Effect.fn("login.register")(function* (
     catch: () => new PasskeyNotVerified(),
   });
 
-  if (!verification.verified) {
+  if (!verification.verified || !(yield* challenges.take(challenge))) {
     return yield* new PasskeyNotVerified();
   }
 

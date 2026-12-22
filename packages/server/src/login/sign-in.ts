@@ -35,11 +35,15 @@ export const authenticationOptions = Effect.fn("login.authenticationOptions")(fu
 ) {
   const rpId = publicUrl.hostname;
   const timeout = Duration.toMillis(challengeLasts);
+  const issued = yield* (yield* Challenges).issue;
   const { challenge } = yield* Effect.promise(() =>
-    generateAuthenticationOptions({ rpID: rpId, userVerification: "required", timeout }),
+    generateAuthenticationOptions({
+      challenge: issued,
+      rpID: rpId,
+      userVerification: "required",
+      timeout,
+    }),
   );
-
-  yield* (yield* Challenges).keep(challenge);
 
   return { challenge, rpId, timeout, userVerification: "required" as const };
 });
@@ -55,10 +59,6 @@ export const signIn = Effect.fn("login.signIn")(function* (
     try: () => decodeClientDataJSON(response.response.clientDataJSON),
     catch: () => new PasskeyNotVerified(),
   });
-
-  if (!(yield* challenges.take(challenge))) {
-    return yield* new PasskeyNotVerified();
-  }
 
   const passkey = yield* findPasskey(response.id).pipe(
     Effect.flatMap(
@@ -88,7 +88,7 @@ export const signIn = Effect.fn("login.signIn")(function* (
     catch: () => new PasskeyNotVerified(),
   });
 
-  if (!verification.verified) {
+  if (!verification.verified || !(yield* challenges.take(challenge))) {
     return yield* new PasskeyNotVerified();
   }
 
