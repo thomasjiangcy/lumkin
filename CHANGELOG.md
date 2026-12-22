@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.0 (2026-12-22)
+
+### Added
+
+- Lock workspaces to their own folder ([#223](https://github.com/thomasjiangcy/lumkin/pull/223))
+- Download Claude Code only once asked to ([#224](https://github.com/thomasjiangcy/lumkin/pull/224))
+- Always give threads a workspace ([#226](https://github.com/thomasjiangcy/lumkin/pull/226))
+- Keep sign-ins apart from each person's own data ([#228](https://github.com/thomasjiangcy/lumkin/pull/228))
+- Give everything an id of its own, apart from its order ([#230](https://github.com/thomasjiangcy/lumkin/pull/230))
+- Take each request to its own person's Lumkin ([#229](https://github.com/thomasjiangcy/lumkin/pull/229))
+- Give each person their own Claude sign-in ([#231](https://github.com/thomasjiangcy/lumkin/pull/231))
+- Invite someone by asking ([#232](https://github.com/thomasjiangcy/lumkin/pull/232))
+- Share one Telegram bot between everyone ([#233](https://github.com/thomasjiangcy/lumkin/pull/233))
+- Share one Google setup between everyone ([#234](https://github.com/thomasjiangcy/lumkin/pull/234))
+- Let everyone add their own computers ([#235](https://github.com/thomasjiangcy/lumkin/pull/235))
+
+### Fixed
+
+- Let Claude say which models a plan has ([#225](https://github.com/thomasjiangcy/lumkin/pull/225))
+
 ## 0.13.0 (2026-12-22)
 
 ### Added
