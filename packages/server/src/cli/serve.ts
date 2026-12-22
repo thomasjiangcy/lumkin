@@ -7,6 +7,7 @@ import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { JoinCodes } from "#machines/join-codes.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
 import { Polling } from "#telegram/polling.ts";
@@ -22,7 +23,7 @@ export const lumkinWith = ({ telegram = Telegram.layer, google = GoogleSetup.lay
   Layer.merge(Server, Polling).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide([telegram, google]),
+    Layer.provide([telegram, google, JoinCodes.layerMemory]),
     Layer.provide(ClaudeExecutable.layerHere),
     Layer.provide(NodeHttpServer.layerHttpServices),
     Layer.provide(Control.layer),

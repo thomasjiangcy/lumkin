@@ -37,9 +37,7 @@ import {
 import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { InviteHandlers } from "#invites.ts";
-import { MachineRoutes } from "#machines/connect.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
-import { JoinCodes } from "#machines/join-codes.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
 import { readSettings } from "#settings.ts";
 import { Updates } from "#updates.ts";
@@ -244,7 +242,6 @@ const Routes = Layer.mergeAll(
   ),
   GoogleRoutes,
   ParallelRoutes,
-  MachineRoutes,
 );
 
 type Needs = Exclude<
@@ -268,5 +265,5 @@ export class MemberApp extends Context.Service<
 
       return app.pipe(Effect.catchTag("ConfigError", Effect.die), Effect.provideContext(services));
     }),
-  ).pipe(Layer.provide(JoinCodes.layerMemory));
+  );
 }

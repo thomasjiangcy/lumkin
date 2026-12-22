@@ -16,7 +16,6 @@ import {
   HttpServer,
   HttpServerResponse,
 } from "effect/http";
-import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -30,7 +29,7 @@ import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { allMachines, remove } from "#machines/machines.ts";
-import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
+import type { Hello } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
 import { script } from "#machines/install.ts";
 import { builds } from "#releases/builds.ts";
@@ -42,6 +41,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
+import { connectTo, facts, greetAt } from "./machine-client.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const TestServer = ServerForOne.pipe(
@@ -67,33 +67,30 @@ const newJoinCode = Effect.gen(function* () {
 
   yield* showCard(toolCallId);
 
-  return { toolCallId, ...(yield* codeFor({ threadId: main, toolCallId })) };
+  return {
+    toolCallId,
+    ...(yield* codeFor({
+      memberId: yield* operatorId,
+      threadId: main,
+      toolCallId,
+    })),
+  };
 });
 
-const open = Effect.gen(function* () {
+const address = Effect.gen(function* () {
   const { address } = yield* HttpServer.HttpServer;
-  const port = address._tag === "InetAddressV4" ? address.port : 0;
-  const socket = yield* Socket.makeWebSocket(`ws://127.0.0.1:${port}${path}`);
 
-  return yield* over(socket, FromLumkin, FromMachine);
+  return `ws://127.0.0.1:${address._tag === "InetAddressV4" ? address.port : 0}`;
 });
 
-const facts = { version, os: "linux", osVersion: "Debian 13", arch: "x64" } as const;
+const open = Effect.flatMap(address, connectTo);
 
 const greet = Effect.fnUntraced(function* (
   key: string,
-  hello: Partial<Pick<typeof Hello.Type, "facts" | "join">> = {},
+  about: Parameters<typeof greetAt>[2] = {},
   origin = "http://localhost",
 ) {
-  const { receive, send } = yield* open;
-  const [first] = yield* receive;
-  const challenge = first.type === "challenge" ? first.challenge : "";
-
-  yield* send({ type: "hello", ...answer(key, origin, challenge), facts, ...hello });
-
-  const [admission] = yield* receive;
-
-  return { admission, receive, send };
+  return yield* greetAt(yield* address, key, about, origin);
 });
 
 const join = (key: string, code: string, about: typeof Hello.Type.facts = facts) =>
