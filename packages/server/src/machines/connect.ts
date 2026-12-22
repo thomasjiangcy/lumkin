@@ -37,14 +37,14 @@ const connect = Effect.gen(function* () {
 
   const machine = id.value;
   const { enter } = yield* Online;
-  const replaced = yield* enter(machine);
+  const ended = yield* enter(machine);
   const ping = Effect.andThen(Effect.sleep(pingEvery), socket.send({ type: "ping" }));
 
   yield* Effect.logInfo("A machine connected").pipe(Effect.annotateLogs({ machine }));
   yield* Effect.raceAllFirst([
     Effect.forever(Effect.timeout(socket.receive, silentFor)),
     Effect.forever(ping),
-    Effect.andThen(replaced, socket.send({ type: "replaced" })),
+    Effect.flatMap(ended, (type) => socket.send({ type })),
   ]).pipe(
     Effect.ensuring(
       Effect.andThen(

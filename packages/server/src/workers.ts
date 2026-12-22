@@ -17,6 +17,7 @@ import type { FileStore } from "#files/store.ts";
 import { CurrentThread } from "#model/model.ts";
 import { connected, Models } from "#model/models.ts";
 import { type ModelConnections, providerNames } from "#model/providers.ts";
+import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { telegramInstructions } from "#telegram/instructions.ts";
@@ -56,6 +57,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | ModelConnections
     | Models
     | Google
+    | Online
     | Parallel
     | Telegram
   >();

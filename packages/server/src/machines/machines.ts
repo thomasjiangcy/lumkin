@@ -5,7 +5,8 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
 import { JoinCodes } from "./join-codes.ts";
-import type { Admission, Hello } from "./protocol.ts";
+import { Online } from "./online.ts";
+import { type Admission, Facts, type Hello } from "./protocol.ts";
 
 const freeName = Effect.fnUntraced(function* (hostName: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -46,7 +47,7 @@ const welcome = (
   answeredIn,
 });
 
-const systemOf = ({ os, osVersion, arch }: (typeof Hello.Type)["facts"]) =>
+export const systemOf = ({ os, osVersion, arch }: Omit<typeof Facts.Type, "version">) =>
   `${{ macos: "macOS ", windows: "Windows ", linux: "" }[os]}${osVersion} on ${arch}`;
 
 const join = Effect.fn("machines.join")(function* (
@@ -115,11 +116,19 @@ const comeBack = Effect.fn("machines.comeBack")(function* ({
     `,
   });
 
-  return Option.match(yield* update(undefined), {
-    onNone: () => turnedAway({ type: "refused", reason: "unknown" }),
-    onSome: (known) =>
-      facts.version === version ? welcome(known) : turnedAway({ type: "update", version }),
-  });
+  const known = yield* update(undefined);
+
+  if (Option.isSome(known)) {
+    return facts.version === version
+      ? welcome(known.value)
+      : turnedAway({ type: "update", version });
+  }
+
+  const removed = yield* sql`
+    select 1 from machines where public_key = ${Buffer.from(publicKey, "base64url")}
+  `;
+
+  return turnedAway({ type: "refused", reason: removed.length > 0 ? "removed" : "unknown" });
 });
 
 export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.Type) {
@@ -140,4 +149,43 @@ export const seen = Effect.fn("machines.seen")(function* (id: number) {
   const now = yield* Clock.currentTimeMillis;
 
   yield* sql`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
+});
+
+const Machine = Schema.Struct({
+  id: Schema.Int,
+  name: Schema.String,
+  lastSeenAt: Schema.Int,
+  ...Facts.fields,
+});
+
+export const allMachines = Effect.fn("machines.all")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const online = yield* Effect.flatMap(Online, ({ ids }) => ids);
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Machine,
+    execute: () => sql`
+      select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
+      from machines where removed_at is null order by name
+    `,
+  });
+
+  return (yield* find(undefined)).map((machine) => ({
+    ...machine,
+    online: online.has(machine.id),
+  }));
+});
+
+export const rename = Effect.fn("machines.rename")(function* (id: number, name: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update machines set name = ${name} where id = ${id} and removed_at is null`;
+});
+
+export const remove = Effect.fn("machines.remove")(function* (id: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* sql`update machines set removed_at = ${now} where id = ${id} and removed_at is null`;
+  yield* Effect.flatMap(Online, ({ end }) => end(id));
 });

@@ -127,6 +127,19 @@ it.live("says what disconnecting a Google account ends, and disconnects it once 
   }),
 );
 
+it.live("asks before removing a machine, and removes it once told to", () =>
+  Effect.gen(function* () {
+    (yield* disconnecting({ kind: "machine", id: 3, name: "optiplex" }))
+      .expect(HtmlLocator.role("form", { name: "Remove optiplex?" }))
+      .toHaveCount(1)
+      .click(HtmlLocator.role("button", { name: "Remove" }))
+      .expectExact(AcceptAsk.make({ ...calls, kind: "disconnect" }))
+      .resolve(AcceptAsk, ConfirmAskMessage.SucceededAccept())
+      .expect(HtmlLocator.role("status"))
+      .toHaveText("Removed");
+  }),
+);
+
 it.live("says what Lumkin thinks with once a model is disconnected", () =>
   Effect.gen(function* () {
     const model = { kind: "model" as const, provider: "openai_api" as const };

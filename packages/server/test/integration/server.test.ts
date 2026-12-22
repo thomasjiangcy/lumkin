@@ -14,6 +14,7 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Google } from "#connections/google.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import { Database } from "#database/database.ts";
@@ -40,6 +41,7 @@ const DefaultModel = Models.layer.pipe(
       AnthropicApi.layer,
       ClaudePlan.layer,
       ServerSearch,
+      Online.layerMemory,
       withTelegramFiles(Telegram.layer),
       McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
       ClaudeCode.layer,

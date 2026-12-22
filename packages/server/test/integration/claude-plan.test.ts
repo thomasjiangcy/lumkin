@@ -35,6 +35,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { Google } from "#connections/google.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
@@ -387,6 +388,7 @@ const LumkinOnClaude = (
                     AnthropicApi.layer,
                     ClaudePlan.layer,
                     ServerSearch,
+                    Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
                     Layer.fresh(ClaudeCode.layer),

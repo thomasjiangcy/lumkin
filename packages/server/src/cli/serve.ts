@@ -23,6 +23,7 @@ import { Delivery } from "#telegram/delivery.ts";
 import { Polling } from "#telegram/polling.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
@@ -57,6 +58,7 @@ export const Lumkin = Layer.mergeAll(
     inProcess,
     toListeners,
     toWorkers,
+    Online.layerMemory,
   ]),
   Layer.provide(ClaudeConversations.layer()),
   Layer.provide([

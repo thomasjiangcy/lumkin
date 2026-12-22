@@ -46,6 +46,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
       return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
     case "telegram":
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.`;
+    case "machine":
+      return `Remove ${from.name}? It disconnects now, and can't connect again unless you add it again.`;
   }
 };
 
@@ -74,7 +76,15 @@ export const cardFor = (
       text: escape(disconnectQuestion(ask.from)),
       parse_mode: "HTML",
       reply_markup: {
-        inline_keyboard: [[notNow, { text: "Disconnect", callback_data: `disconnect:${id}` }]],
+        inline_keyboard: [
+          [
+            notNow,
+            {
+              text: ask.from.kind === "machine" ? "Remove" : "Disconnect",
+              callback_data: `disconnect:${id}`,
+            },
+          ],
+        ],
       },
     };
   }
@@ -132,7 +142,9 @@ const Sent = Schema.fromJsonString(
     text: Schema.String,
     reply_markup: Schema.Struct({
       inline_keyboard: Schema.Array(
-        Schema.Array(Schema.Struct({ callback_data: Schema.optionalKey(Schema.String) })),
+        Schema.Array(
+          Schema.Struct({ text: Schema.String, callback_data: Schema.optionalKey(Schema.String) }),
+        ),
       ),
     }),
   }),
@@ -144,15 +156,19 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
     sent.reply_markup.inline_keyboard
       .flat()
       .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
+  const offered = (words: string) =>
+    sent.reply_markup.inline_keyboard.flat().some(({ text }) => text === words);
   const said = !card.accepted
     ? "Not now."
     : pressedWith("switch")
       ? "Switched."
       : pressedWith("search")
         ? "Searching with Parallel."
-        : pressedWith("disconnect")
-          ? "Disconnected."
-          : "Connected.";
+        : offered("Remove")
+          ? "Removed."
+          : pressedWith("disconnect")
+            ? "Disconnected."
+            : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

@@ -9,7 +9,7 @@ import { newPage } from "./browser.ts";
 import { run, runUntil, serve } from "./lumkin.ts";
 
 it.live(
-  "adds a machine from the card, whose code the model never sees",
+  "adds a machine from a card, whose code the model never sees, and removes it from another",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -70,6 +70,34 @@ it.live(
       const seen = JSON.stringify(yield* calls(emulator.url));
       expect(seen).toContain("The owner added ");
       expect(seen).not.toContain(code);
+
+      yield* setRules(emulator.url, [
+        {
+          id: "remove",
+          match: {},
+          times: 1,
+          reply: [{ type: "tool_call", name: "remove_machine", arguments: { id: 1 } }],
+        },
+        { id: "check", match: {}, reply: [{ type: "text", text: "Are you sure?" }] },
+      ]);
+      yield* Effect.promise(async () => {
+        await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Remove it.");
+        await page.getByRole("button", { name: "Send" }).click();
+        await page.getByText("Are you sure?", { exact: true }).waitFor();
+        await page.getByRole("button", { name: /^Remove .+\?$/ }).click();
+      });
+      yield* setRules(emulator.url, [
+        { id: "gone", match: {}, reply: [{ type: "text", text: "It's gone." }] },
+      ]);
+      yield* Effect.promise(async () => {
+        await page.getByRole("button", { name: "Remove", exact: true }).click();
+        await page.getByText("It's gone.", { exact: true }).waitFor();
+      });
+      yield* joining.says("This machine was removed from Lumkin, so its key was deleted");
+      expect(yield* joining.ended).toBe(1);
+
+      const again = yield* run(["node"], { HOME: home });
+      expect(again.stderr).toContain("hasn't joined a Lumkin yet");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   60_000,
 );

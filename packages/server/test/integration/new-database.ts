@@ -14,6 +14,7 @@ import { Google } from "#connections/google.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
@@ -75,6 +76,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
         ClaudeCode.layer,
+        Online.layerMemory,
         withTelegramFiles(
           telegramUrl === undefined
             ? Telegram.layer

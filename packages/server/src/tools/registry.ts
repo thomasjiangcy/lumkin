@@ -9,6 +9,7 @@ import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
+import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import type { Kind } from "#thread/kind.ts";
@@ -24,6 +25,7 @@ import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
+import { listMachines, removeMachine, renameMachine } from "./machines.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { replyInThread } from "./reply-in-thread.ts";
@@ -78,6 +80,7 @@ export const toolsFor = (
     | ModelConnections
     | Models
     | Google
+    | Online
     | Parallel
     | Telegram
   >,
@@ -95,6 +98,9 @@ export const toolsFor = (
     withService(codemode, McpServers, mcp),
     connect,
     addMachine,
+    withContext(listMachines, services),
+    withContext(renameMachine, services),
+    withContext(removeMachine, services),
     withContext(disconnect, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(changeSetting, services),

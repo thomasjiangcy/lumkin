@@ -33,6 +33,9 @@ import { newSession } from "#login/sessions.ts";
 import { builds } from "#machines/builds.ts";
 import { Releases, script } from "#machines/install.ts";
 import { Server } from "#server.ts";
+import { disconnect } from "#connections/disconnect.ts";
+import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
+import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
@@ -249,6 +252,82 @@ it.live("keeps only a machine's newest connection", () =>
     expect(after.admission).toMatchObject({ type: "welcome" });
     expect(yield* before.receive).toEqual([{ type: "replaced" }]);
     expect(yield* Effect.flip(before.receive)).toMatchObject({ _tag: "Dropped" });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
+  Effect.map(ran, (content) =>
+    content.map((part) => (part.type === "text" ? part.text : "")).join(),
+  );
+
+const context = { threadId: 1, callId: "call" };
+const list = shown(listMachines.run({}, context));
+
+it.live("lists each machine, whether it's online, and which are out of date", () =>
+  Effect.gen(function* () {
+    expect(yield* list).toBe("The owner hasn't added any machines.");
+
+    const old = newKey();
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* join(old, (yield* newJoinCode).code);
+        yield* TestClock.adjust("1 hour");
+      }),
+    );
+    yield* greet(old, { facts: { ...facts, version: "0.0.1" } });
+    yield* greet(newKey());
+    const { code } = yield* newJoinCode;
+    yield* join(newKey(), code, { ...facts, os: "macos", osVersion: "27.2.1", arch: "arm64" });
+
+    expect((yield* list).split("\n")).toEqual([
+      `1: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect until it's updated to ${version}`,
+      `2: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("renames a machine, unless the name is taken or there's no such machine", () =>
+  Effect.gen(function* () {
+    yield* join(newKey(), (yield* newJoinCode).code);
+    yield* join(newKey(), (yield* newJoinCode).code);
+
+    expect(yield* shown(renameMachine.run({ id: 2, name: "attic" }, context))).toBe(
+      "optiplex 2 is now called attic.",
+    );
+    expect(yield* Effect.flip(renameMachine.run({ id: 1, name: "attic" }, context))).toMatchObject({
+      message: "Machine 2 is already called attic.",
+    });
+    expect(yield* Effect.flip(renameMachine.run({ id: 7, name: "cellar" }, context))).toMatchObject(
+      {
+        message: "There's no machine 7. The owner's machines: 2 (attic), 1 (optiplex).",
+      },
+    );
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("removes a machine once the owner confirms, tells it, and never lets its key back", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const { receive } = yield* join(key, (yield* newJoinCode).code);
+    const asked = yield* Effect.flip(removeMachine.run({ id: 1 }, context));
+
+    expect(asked).toMatchObject({
+      asking: { kind: "disconnect", from: { kind: "machine", id: 1, name: "optiplex" } },
+    });
+    expect(yield* list).toContain("optiplex, online");
+
+    if (asked._tag === "AskOwner") {
+      yield* openAsk(1, "remove", asked.asking);
+    }
+    expect(yield* disconnect(1, "remove")).toBe(true);
+
+    expect(yield* receive).toEqual([{ type: "removed" }]);
+    expect((yield* greet(key)).admission).toEqual({ type: "refused", reason: "removed" });
+    expect(yield* list).toBe("The owner hasn't added any machines.");
+    expect((yield* join(newKey(), (yield* newJoinCode).code)).admission).toEqual({
+      type: "welcome",
+      name: "optiplex",
+    });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

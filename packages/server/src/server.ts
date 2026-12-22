@@ -36,7 +36,6 @@ import { MachineRoutes } from "#machines/connect.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { InstallRoute } from "#machines/install.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
-import { Online } from "#machines/online.ts";
 import { Challenges } from "#login/challenges.ts";
 import { SameOrigin, SignedInWithSession } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
@@ -351,5 +350,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, JoinCodes.layerMemory, Online.layerMemory]),
+  Layer.provide([Challenges.layerMemory, JoinCodes.layerMemory]),
 );

@@ -1,4 +1,4 @@
-import { Check } from "lucide";
+import { Check, PcCase } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -130,6 +130,12 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: "Your Telegram messages won't reach Lumkin, and Lumkin can't reply there.",
         note: "The bot itself stays yours, in BotFather.",
       };
+    case "machine":
+      return {
+        title: `Remove ${from.name}?`,
+        facts: "It disconnects now, and can't connect again unless you add it again.",
+        note: null,
+      };
   }
 };
 
@@ -145,9 +151,13 @@ export const wordsFor = (asked: typeof Asked.Type) =>
       }
     : {
         ...disconnectWords(asked.from),
-        accept: "Disconnect",
-        accepting: "Disconnecting…",
-        accepted: "Disconnected",
+        ...(asked.from.kind === "machine"
+          ? { accept: "Remove", accepting: "Removing…", accepted: "Removed" }
+          : {
+              accept: "Disconnect",
+              accepting: "Disconnecting…",
+              accepted: "Disconnected",
+            }),
       };
 
 export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
@@ -163,6 +173,8 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return ParallelMark(h);
     case "telegram":
       return TelegramMark(h);
+    case "machine":
+      return Icon(h, PcCase);
   }
 };
 
