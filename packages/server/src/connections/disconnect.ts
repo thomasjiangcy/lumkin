@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
-import { unpair } from "#control/telegram.ts";
+import { unlinkMember } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { remove } from "#machines/machines.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -50,7 +50,7 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
     case "telegram":
       return (yield* isOperator)
         ? yield* Effect.flatMap(Telegram, ({ forget }) => forget)
-        : yield* Effect.flatMap(Member, ({ id }) => unpair(id));
+        : yield* Effect.flatMap(Member, ({ id }) => unlinkMember("telegram", id));
     case "machine":
       return yield* remove(from.id);
   }

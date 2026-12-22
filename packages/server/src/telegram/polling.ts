@@ -1,13 +1,7 @@
 import { Context, Duration, Effect, Layer, Option, Stream } from "effect";
 
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
-import {
-  giveGroup,
-  memberWithAccount,
-  memberWithGroup,
-  pairAccount,
-  pairingLinkWith,
-} from "#control/telegram.ts";
+import { accountOwner, giveGroup, groupOwner, linkAccount, pairingWith } from "#control/linked.ts";
 import { Members } from "#member/members.ts";
 import { type Action, Inbox } from "./inbox.ts";
 
@@ -19,6 +13,7 @@ export const expiredWords = "That link has expired. Open the new one from Lumkin
 export const takenWords =
   "Someone else here already uses this Telegram account with Lumkin. Open the link from another one.";
 
+const provider = "telegram";
 const away = new Set(["left", "kicked"]);
 const groups = new Set(["group", "supergroup"]);
 
@@ -34,7 +29,7 @@ const pair = Effect.fn("telegram.pair")(function* (
   user: { readonly id: number; readonly name: string },
 ) {
   const account = String(user.id);
-  const link = yield* pairingLinkWith(code);
+  const link = yield* pairingWith(provider, code);
 
   if (Option.isNone(link)) {
     return null;
@@ -44,28 +39,28 @@ const pair = Effect.fn("telegram.pair")(function* (
   if (expired) {
     return expiredWords;
   }
-  if (Option.exists(yield* memberWithAccount(account), (other) => other !== memberId)) {
+  if (Option.exists(yield* accountOwner(provider, account), (other) => other !== memberId)) {
     return takenWords;
   }
   const inbox = yield* inboxOf(memberId);
 
   yield* inbox.knowOwner(account, user.name);
-  yield* pairAccount(memberId, account);
+  yield* linkAccount(provider, account, memberId);
   yield* inbox.connected(username);
 
   return pairedWords;
 });
 
-const groupOwner = Effect.fnUntraced(function* (chatId: number, upgradedFrom?: number) {
-  const owner = yield* memberWithGroup(String(chatId));
+const ownerOfGroup = Effect.fnUntraced(function* (chatId: number, upgradedFrom?: number) {
+  const owner = yield* groupOwner(provider, String(chatId));
 
   if (Option.isSome(owner) || upgradedFrom === undefined) {
     return owner;
   }
-  const before = yield* memberWithGroup(String(upgradedFrom));
+  const before = yield* groupOwner(provider, String(upgradedFrom));
 
   if (Option.isSome(before)) {
-    yield* giveGroup(String(chatId), before.value);
+    yield* giveGroup(provider, String(chatId), before.value);
   }
   return before;
 });
@@ -81,12 +76,12 @@ const route = Effect.fn("telegram.route")(function* (username: string, update: U
   const { callback_query: query, my_chat_member: membership, message } = update;
 
   if (query !== undefined) {
-    const memberId = yield* memberWithAccount(String(query.from.id));
+    const memberId = yield* accountOwner(provider, String(query.from.id));
 
     return { memberId, action: { kind: "acknowledge", id: query.id } } satisfies Route;
   }
   if (membership !== undefined && membership.chat.type === "private") {
-    return { memberId: yield* memberWithAccount(String(membership.chat.id)) };
+    return { memberId: yield* accountOwner(provider, String(membership.chat.id)) };
   }
   if (membership !== undefined) {
     const { chat, from, old_chat_member: before, new_chat_member: after } = membership;
@@ -94,7 +89,7 @@ const route = Effect.fn("telegram.route")(function* (username: string, update: U
     if (!away.has(before.status) || away.has(after.status)) {
       return nobody;
     }
-    const memberId = yield* memberWithAccount(String(from.id));
+    const memberId = yield* accountOwner(provider, String(from.id));
 
     if (Option.isNone(memberId)) {
       return { memberId, action: { kind: "leave", chatId: chat.id } } satisfies Route;
@@ -102,12 +97,12 @@ const route = Effect.fn("telegram.route")(function* (username: string, update: U
     if (!groups.has(chat.type)) {
       return nobody;
     }
-    yield* giveGroup(String(chat.id), memberId.value);
+    yield* giveGroup(provider, String(chat.id), memberId.value);
 
     return { memberId };
   }
   if (message !== undefined && groups.has(message.chat.type)) {
-    return { memberId: yield* groupOwner(message.chat.id, message.migrate_from_chat_id) };
+    return { memberId: yield* ownerOfGroup(message.chat.id, message.migrate_from_chat_id) };
   }
   if (message === undefined || message.chat.type !== "private" || message.from === undefined) {
     return nobody;
@@ -116,7 +111,9 @@ const route = Effect.fn("telegram.route")(function* (username: string, update: U
   const code = /^\/start (\S+)$/.exec(message.text ?? "")?.[1];
 
   if (code === undefined) {
-    return message.text === "/start" ? nobody : { memberId: yield* memberWithAccount(String(id)) };
+    return message.text === "/start"
+      ? nobody
+      : { memberId: yield* accountOwner(provider, String(id)) };
   }
   const text = yield* pair(username, code, { id, name });
 

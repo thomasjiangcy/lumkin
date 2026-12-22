@@ -45,6 +45,7 @@ CREATE INDEX passkeys_by_member on passkeys (member_id);
 
 CREATE TABLE pairing_links (
       token_hash text primary key,
+      provider text not null,
       member_id text not null references members (id),
       expires_at integer not null,
       created_at integer not null
@@ -52,21 +53,25 @@ CREATE TABLE pairing_links (
 
 CREATE INDEX pairing_links_by_member on pairing_links (member_id);
 
-CREATE TABLE telegram_accounts (
-      account text primary key,
+CREATE TABLE linked_accounts (
+      provider text not null,
+      external_id text not null,
       member_id text not null references members (id),
-      created_at integer not null
+      created_at integer not null,
+      primary key (provider, external_id)
     ) strict;
 
-CREATE INDEX telegram_accounts_by_member on telegram_accounts (member_id);
+CREATE INDEX linked_accounts_by_member on linked_accounts (member_id);
 
-CREATE TABLE telegram_groups (
-      chat text primary key,
+CREATE TABLE linked_groups (
+      provider text not null,
+      external_id text not null,
       member_id text not null references members (id),
-      created_at integer not null
+      created_at integer not null,
+      primary key (provider, external_id)
     ) strict;
 
-CREATE INDEX telegram_groups_by_member on telegram_groups (member_id);
+CREATE INDEX linked_groups_by_member on linked_groups (member_id);
 
 CREATE TABLE secrets (
       name text primary key,

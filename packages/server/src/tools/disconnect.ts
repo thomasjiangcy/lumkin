@@ -7,7 +7,7 @@ import { Google } from "#connections/google.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
-import { othersPaired } from "#control/telegram.ts";
+import { othersLinked } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { connectedProviders, type Provider, providerNames } from "#model/providers.ts";
 import { pairedBot } from "#telegram/pairing.ts";
@@ -56,7 +56,9 @@ const telegram = Effect.gen(function* () {
   const bot = operator
     ? yield* Effect.orDie(Effect.flatMap(Telegram, ({ bot }) => bot))
     : yield* pairedBot;
-  const others = yield* Effect.orDie(Effect.flatMap(Member, ({ id }) => othersPaired(id)));
+  const others = yield* Effect.orDie(
+    Effect.flatMap(Member, ({ id }) => othersLinked("telegram", id)),
+  );
 
   return yield* Option.isSome(bot)
     ? ask({

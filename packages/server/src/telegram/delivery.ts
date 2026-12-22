@@ -34,7 +34,7 @@ import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { accountOf, hasChat } from "#control/telegram.ts";
+import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
@@ -121,9 +121,13 @@ const reachable = Effect.fnUntraced(function* (threadId: string) {
   const { id } = yield* Member;
   const linked = yield* linkedState(provider, threadId);
 
-  return Option.isSome(linked) && (yield* hasChat(id, linked.value.externalId))
-    ? linked
-    : Option.none();
+  if (Option.isNone(linked)) {
+    return linked;
+  }
+  const { audience, externalId } = linked.value;
+  const owner = yield* (audience === "private" ? accountOwner : groupOwner)(provider, externalId);
+
+  return Option.contains(owner, id) ? linked : Option.none();
 });
 
 type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>>;
@@ -237,7 +241,7 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   group: { readonly externalThreadId: string; readonly chatId: number },
   failed: { readonly eventId: string; readonly name: string | null; readonly why: Why | null },
 ) {
-  const owner = yield* Effect.flatMap(Member, ({ id }) => accountOf(id));
+  const owner = yield* Effect.flatMap(Member, ({ id }) => accountOf(provider, id));
 
   if (Option.isNone(owner)) {
     return;

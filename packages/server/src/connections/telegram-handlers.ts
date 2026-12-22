@@ -3,10 +3,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
-import { newPairingLink } from "#control/telegram.ts";
-import { Member } from "#member/member.ts";
 import { telegramConnected } from "#telegram/inbox.ts";
-import { pairedBot } from "#telegram/pairing.ts";
+import { newPairingLink, pairedBot } from "#telegram/pairing.ts";
 import { Telegram } from "./telegram.ts";
 
 export const TelegramHandlers = HttpApiBuilder.group(
@@ -14,7 +12,6 @@ export const TelegramHandlers = HttpApiBuilder.group(
   "telegram",
   Effect.fn(function* (handlers) {
     const telegram = yield* Telegram;
-    const { id } = yield* Member;
 
     return handlers
       .handle("status", () =>
@@ -66,7 +63,7 @@ export const TelegramHandlers = HttpApiBuilder.group(
         Effect.flatMap(Effect.orDie(telegram.bot), (bot) =>
           Option.isNone(bot)
             ? Effect.fail(new HttpApiError.NotFound())
-            : Effect.orDie(newPairingLink(id, bot.value.username)),
+            : Effect.orDie(newPairingLink(bot.value.username)),
         ),
       );
   }),

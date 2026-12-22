@@ -14,6 +14,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { Control } from "#control/control.ts";
+import { unlinkEveryone } from "#control/linked.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
@@ -174,7 +175,10 @@ export const make = Effect.fn(function* (url: string) {
       Effect.catchTag("SchemaError", Effect.die),
     );
 
-  const unpairEveryone = Effect.orDie(control`delete from telegram_accounts`);
+  const unpairEveryone = unlinkEveryone("telegram").pipe(
+    Effect.orDie,
+    Effect.provideService(Control, control),
+  );
 
   return Telegram.of({
     botUsername: Effect.fn("telegram.getMe")(function* (token) {
