@@ -224,8 +224,6 @@ export const readHistory = Effect.fn("events.readHistory")(function* (threadId: 
         join events on events.id = threads.parent_event_id
         where threads.id = ${id}
       ),
-      -- Handed its message, it answers it, so it reads up to there. Otherwise, up to the end of the
-      -- message's turn, with main's answer.
       cut as (
         select case when parent.handed_off = 1 then parent.id else (
           select min(events.id) from events

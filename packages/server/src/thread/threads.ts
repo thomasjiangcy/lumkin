@@ -284,7 +284,6 @@ const threadsOn = Effect.fnUntraced(function* (threadId: number) {
     }),
     execute: (id) => sql`
       select threads.id, threads.parent_event_id as parentEventId,
-        -- A reply is the owner's message, or Lumkin's answer: the response that ends its turn.
         (select count(*) from events where events.thread_id = threads.id
           and (type = 'input' or json_extract(data, '$.stopReason') = 'stop'))
           + (select count(*) from queue where queue.thread_id = threads.id) as replies,
