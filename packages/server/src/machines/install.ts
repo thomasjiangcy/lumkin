@@ -1,13 +1,10 @@
-import { Context, Effect } from "effect";
+import { Effect } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { publicUrl } from "#login/public-url.ts";
 import { version } from "#version.ts";
-import { builds } from "./builds.ts";
-
-export const Releases = Context.Reference<string>("lumkin/Releases", {
-  defaultValue: () => "https://github.com/thomasjiangcy/lumkin/releases",
-});
+import { builds } from "#releases/builds.ts";
+import { Releases } from "#releases/releases.ts";
 
 const choices = builds
   .map(
@@ -68,9 +65,9 @@ add "$@"
 
 const install = Effect.gen(function* () {
   const { origin } = yield* publicUrl;
-  const releases = yield* Releases;
+  const { address } = yield* Releases;
 
-  return HttpServerResponse.text(script(`${releases}/download/v${version}`, origin), {
+  return HttpServerResponse.text(script(`${address}/download/v${version}`, origin), {
     contentType: "text/plain; charset=utf-8",
     headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });

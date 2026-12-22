@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { allMachines, rename, systemOf } from "#machines/machines.ts";
+import { isNewer } from "#releases/releases.ts";
 import { readSettings } from "#settings.ts";
 import { version } from "#version.ts";
 import { AskOwner, makeTool, noArguments, text, ToolFailed } from "./tool.ts";
@@ -51,7 +52,9 @@ export const listMachines = makeTool({
           systemOf(machine),
           machine.version === version
             ? `Lumkin ${version}`
-            : `Lumkin ${machine.version}, which can't connect until it's updated to ${version}`,
+            : isNewer(version, machine.version)
+              ? `Lumkin ${machine.version}, and updates itself to ${version} when it connects`
+              : `Lumkin ${machine.version}, which can't connect to this one, ${version}`,
         ].join(", "),
       );
 
