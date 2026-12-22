@@ -20,6 +20,7 @@ import { Server } from "#server.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { Google } from "#connections/google.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { readEvents } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -55,6 +56,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     AnthropicApi.layerNoDeps,
                     ClaudePlan.layer,
                     ServerSearch,
+                    Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
                     ClaudeCode.layer,

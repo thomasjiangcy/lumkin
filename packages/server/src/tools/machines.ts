@@ -1,0 +1,99 @@
+import { DateTime, Effect, Option, Schema } from "effect";
+
+import { allMachines, rename, systemOf } from "#machines/machines.ts";
+import { readSettings } from "#settings.ts";
+import { version } from "#version.ts";
+import { AskOwner, makeTool, noArguments, text, ToolFailed } from "./tool.ts";
+
+const machines = Effect.orDie(allMachines());
+
+const withId = Effect.fnUntraced(function* (id: number) {
+  const all = yield* machines;
+  const machine = all.find((each) => each.id === id);
+
+  if (machine === undefined) {
+    const known = all.map((each) => `${each.id} (${each.name})`).join(", ");
+
+    return yield* new ToolFailed({
+      message: `There's no machine ${id}. The owner's machines: ${known || "none"}.`,
+    });
+  }
+
+  return machine;
+});
+
+const id = Schema.Int.annotate({ description: "The machine's id, from list_machines." });
+
+const timeIn = (zone: string) => (time: number) => {
+  const at = DateTime.makeUnsafe(time);
+
+  return Option.match(DateTime.setZoneNamed(at, zone), {
+    onNone: () => DateTime.formatIso(at),
+    onSome: DateTime.formatIsoZoned,
+  });
+};
+
+export const listMachines = makeTool({
+  name: "list_machines",
+  description:
+    "Lists the computers the owner added, with each one's id, name, whether it's online, its system, and the Lumkin release it runs.",
+  parameters: noArguments,
+  replay: "safe",
+  execution: "parallel",
+  run: () =>
+    Effect.gen(function* () {
+      const all = yield* machines;
+      const shown = timeIn((yield* Effect.orDie(readSettings()))["locale.time_zone"]);
+      const lines = all.map((machine) =>
+        [
+          `${machine.id}: ${machine.name}`,
+          machine.online ? "online" : `offline, last seen ${shown(machine.lastSeenAt)}`,
+          systemOf(machine),
+          machine.version === version
+            ? `Lumkin ${version}`
+            : `Lumkin ${machine.version}, which can't connect until it's updated to ${version}`,
+        ].join(", "),
+      );
+
+      return text(lines.join("\n") || "The owner hasn't added any machines.");
+    }),
+});
+
+export const renameMachine = makeTool({
+  name: "rename_machine",
+  description: "Renames one of the owner's machines, when they ask. No two share a name.",
+  parameters: Schema.Struct({
+    id,
+    name: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  }),
+  replay: "safe",
+  run: ({ id, name }) =>
+    Effect.gen(function* () {
+      const machine = yield* withId(id);
+      const taken = (yield* machines).find((each) => each.name === name && each.id !== id);
+
+      if (taken !== undefined) {
+        return yield* new ToolFailed({
+          message: `Machine ${taken.id} is already called ${name}.`,
+        });
+      }
+
+      yield* Effect.orDie(rename(id, name));
+
+      return text(`${machine.name} is now called ${name}.`);
+    }),
+});
+
+export const removeMachine = makeTool({
+  name: "remove_machine",
+  description:
+    "Removes one of the owner's machines, when they ask. It shows them a card in the thread to confirm, and waits for their answer. A removed machine can't connect again unless they add it again.",
+  parameters: Schema.Struct({ id }),
+  replay: "safe",
+  run: ({ id }) =>
+    Effect.flatMap(withId(id), ({ name }) =>
+      Effect.fail(
+        new AskOwner({ asking: { kind: "disconnect", from: { kind: "machine", id, name } } }),
+      ),
+    ),
+});

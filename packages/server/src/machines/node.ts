@@ -6,7 +6,7 @@ import { problemWith } from "#login/public-url.ts";
 import { version } from "#version.ts";
 import { facts, hostName } from "./facts.ts";
 import { Releases } from "./install.ts";
-import { type Identity, readIdentity, saveIdentity } from "./identity.ts";
+import { forgetIdentity, type Identity, readIdentity, saveIdentity } from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
 import { Dropped, FromLumkin, FromMachine, type Hello, over, path, silentFor } from "./protocol.ts";
 
@@ -15,14 +15,13 @@ const refusals = {
     "Lumkin couldn't check this machine's key. Is its address the one it shows on its page?",
   code: "That code has been used, has expired, or isn't right. Ask Lumkin for a new one.",
   unknown: "Lumkin doesn't know this machine. Ask it to add this machine again.",
+  removed: "This machine was removed from Lumkin, so its key was deleted.",
 };
 
 export class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
 
-const greet = Effect.fnUntraced(function* (
-  { address, privateKey }: Identity,
-  join?: (typeof Hello.Type)["join"],
-) {
+const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof Hello.Type)["join"]) {
+  const { address, privateKey } = identity;
   const url = new URL(path, address);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
@@ -52,6 +51,9 @@ const greet = Effect.fnUntraced(function* (
   const [admission] = yield* next;
 
   if (admission.type === "refused") {
+    if (admission.reason === "removed") {
+      yield* forgetIdentity(identity);
+    }
     return yield* new Stopped({ message: refusals[admission.reason] });
   }
   if (admission.type === "update") {
@@ -65,12 +67,20 @@ const greet = Effect.fnUntraced(function* (
 
   const answerPings = Effect.flatMap(
     next,
-    Effect.forEach((message): Effect.Effect<void, Dropped | Stopped> =>
-      message.type === "ping"
-        ? send({ type: "pong" })
-        : message.type === "replaced"
-          ? Effect.fail(new Stopped({ message: "Another lumkin node on this machine took over." }))
-          : Effect.void,
+    Effect.forEach(
+      Effect.fnUntraced(function* (message) {
+        switch (message.type) {
+          case "ping":
+            return yield* send({ type: "pong" });
+          case "replaced":
+            return yield* new Stopped({
+              message: "Another lumkin node on this machine took over.",
+            });
+          case "removed":
+            yield* forgetIdentity(identity);
+            return yield* new Stopped({ message: refusals.removed });
+        }
+      }),
     ),
   );
 

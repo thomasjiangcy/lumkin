@@ -15,6 +15,7 @@ import { FileStore } from "#files/store.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import * as LocalEnvironment from "#environment/local.ts";
+import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
 import { startThread } from "#thread/threads.ts";
@@ -357,6 +358,7 @@ it.live("offers the tools that act in an environment only when there is one", ()
       | ModelConnections
       | Models
       | Google
+      | Online
       | Parallel
       | Telegram
     >();
@@ -372,6 +374,9 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "codemode",
       "connect",
       "add_machine",
+      "list_machines",
+      "rename_machine",
+      "remove_machine",
       "disconnect",
       "reply_in_thread",
       "change_setting",
@@ -390,6 +395,9 @@ it.live("offers the tools that act in an environment only when there is one", ()
       "codemode",
       "connect",
       "add_machine",
+      "list_machines",
+      "rename_machine",
+      "remove_machine",
       "disconnect",
       "reply_in_thread",
       "change_setting",

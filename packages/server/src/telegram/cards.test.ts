@@ -189,6 +189,21 @@ it("says what disconnecting changes, with a Disconnect button", () => {
   );
 });
 
+it("asks before removing a machine, with a Remove button", () => {
+  const card = disconnecting({ kind: "machine", id: 3, name: "optiplex" });
+
+  expect(card.text).toBe(
+    "Remove optiplex? It disconnects now, and can't connect again unless you add it again.",
+  );
+  expect(card.reply_markup?.inline_keyboard).toEqual([
+    [
+      { text: "Not now", callback_data: "no:9" },
+      { text: "Remove", callback_data: "disconnect:9" },
+    ],
+  ]);
+  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/\n\nRemoved\.$/);
+});
+
 it("reads which button was pressed for which ask", () => {
   expect(pressed("no:4")).toEqual({ answer: "decline", askId: 4 });
   expect(pressed("switch:5")).toEqual({ answer: "switch", askId: 5 });

@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { Data, Effect, FileSystem, Schema } from "effect";
+import { Data, Effect, FileSystem, Option, Schema } from "effect";
 
 const folders: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Library/Application Support/Lumkin/node",
@@ -45,4 +45,13 @@ export const saveIdentity = Effect.fnUntraced(function* (identity: Identity) {
     mode: 0o600,
   });
   yield* fs.rename(partial, file);
+});
+
+export const forgetIdentity = Effect.fnUntraced(function* ({ privateKey }: Identity) {
+  const fs = yield* FileSystem.FileSystem;
+  const saved = yield* Effect.option(readIdentity);
+
+  if (Option.isSome(saved) && saved.value.privateKey === privateKey) {
+    yield* fs.remove(file);
+  }
 });

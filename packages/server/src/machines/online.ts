@@ -1,37 +1,49 @@
 import { Context, Deferred, Effect, Layer, Option, Ref, type Scope } from "effect";
 
+type Ending = "replaced" | "removed";
+
 export class Online extends Context.Service<
   Online,
   {
-    readonly enter: (id: number) => Effect.Effect<Effect.Effect<void>, never, Scope.Scope>;
+    readonly ids: Effect.Effect<ReadonlySet<number>>;
+    readonly enter: (id: number) => Effect.Effect<Effect.Effect<Ending>, never, Scope.Scope>;
+    readonly end: (id: number) => Effect.Effect<void>;
   }
 >()("lumkin/machines/Online") {
   static readonly layerMemory = Layer.effect(
     Online,
     Effect.gen(function* () {
-      const online = yield* Ref.make<ReadonlyMap<number, Deferred.Deferred<void>>>(new Map());
+      const online = yield* Ref.make<ReadonlyMap<number, Deferred.Deferred<Ending>>>(new Map());
+      const tell = (machine: Option.Option<Deferred.Deferred<Ending>>, ending: Ending) =>
+        Option.match(machine, {
+          onNone: () => Effect.void,
+          onSome: (ended) => Effect.asVoid(Deferred.succeed(ended, ending)),
+        });
 
       return {
+        ids: Effect.map(Ref.get(online), (all) => new Set(all.keys())),
         enter: (id) =>
           Effect.acquireRelease(
             Effect.gen(function* () {
-              const replaced = yield* Deferred.make<void>();
+              const ended = yield* Deferred.make<Ending>();
               const before = yield* Ref.modify(online, (all) => [
                 Option.fromUndefinedOr(all.get(id)),
-                new Map(all).set(id, replaced),
+                new Map(all).set(id, ended),
               ]);
 
-              if (Option.isSome(before)) {
-                yield* Deferred.succeed(before.value, undefined);
-              }
+              yield* tell(before, "replaced");
 
-              return replaced;
+              return ended;
             }),
-            (replaced) =>
+            (ended) =>
               Ref.update(online, (all) =>
-                all.get(id) === replaced ? new Map([...all].filter(([each]) => each !== id)) : all,
+                all.get(id) === ended ? new Map([...all].filter(([each]) => each !== id)) : all,
               ),
           ).pipe(Effect.map(Deferred.await)),
+        end: (id) =>
+          Effect.flatMap(Ref.get(online), (all) =>
+            tell(Option.fromUndefinedOr(all.get(id)), "removed"),
+          ),
       };
     }),
   );

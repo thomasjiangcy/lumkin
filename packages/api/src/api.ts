@@ -106,6 +106,7 @@ export const Disconnecting = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("machine"), id: Schema.Int, name: Schema.String }),
 ]);
 
 export const Ask = Schema.Union([

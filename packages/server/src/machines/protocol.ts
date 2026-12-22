@@ -22,7 +22,7 @@ export const Hello = Schema.Struct({
   join: Schema.optionalKey(Schema.Struct({ code: Schema.String, hostName: Fact })),
 });
 
-export const Refusal = Schema.Literals(["signature", "code", "unknown"]);
+export const Refusal = Schema.Literals(["signature", "code", "unknown", "removed"]);
 
 export const Admission = Schema.Union([
   Schema.Struct({ type: Schema.Literal("welcome"), name: Schema.String }),
@@ -36,6 +36,7 @@ export const FromLumkin = Schema.fromJsonString(
     ...Admission.members,
     Schema.Struct({ type: Schema.Literal("ping") }),
     Schema.Struct({ type: Schema.Literal("replaced") }),
+    Schema.Struct({ type: Schema.Literal("removed") }),
   ]),
 );
 

@@ -179,6 +179,16 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
           : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
+    case "list_machines":
+      return {
+        doing: "Checking your machines",
+        did: "Checked your machines",
+        tally: counted("checked your machines", () => "checked your machines"),
+      };
+    case "rename_machine":
+      return { doing: "Renaming a machine", did: "Renamed a machine" };
+    case "remove_machine":
+      return { doing: "Removing a machine", did: "Removed a machine" };
     case "disconnect":
       return disconnectWords(arg("service"), arg("account"));
     case "codemode":
