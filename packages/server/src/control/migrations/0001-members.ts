@@ -5,6 +5,7 @@ export const members: Migration = {
   statements: [
     `create table members (
       id text primary key,
+      name text,
       operator integer check (operator = 1),
       created_at integer not null
     ) strict`,
@@ -16,6 +17,14 @@ export const members: Migration = {
       created_at integer not null
     ) strict`,
     "create index passkey_links_by_member on passkey_links (member_id)",
+    `create table invites (
+      id text primary key,
+      ask_id text not null unique,
+      token_hash text not null unique,
+      name text not null,
+      expires_at integer not null,
+      created_at integer not null
+    ) strict`,
     `create table passkeys (
       credential_id text primary key,
       member_id text not null references members (id),

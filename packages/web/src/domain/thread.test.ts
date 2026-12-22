@@ -201,6 +201,21 @@ describe("project", () => {
     expect(items.find(({ kind }) => kind === "connected")).toMatchObject({
       words: "Added optiplex",
     });
+
+    const invited = project(
+      [
+        input(1, "Invite Ana."),
+        responded([{ ...connect, name: "invite_person", arguments: { name: "Ana" } }], "toolUse"),
+        asked,
+        answered({ kind: "invite", name: "Ana" }),
+      ],
+      [],
+      zone,
+    ).items;
+
+    expect(invited.find(({ kind }) => kind === "tool")).toMatchObject({
+      words: { doing: "Inviting Ana", did: "Ana joined" },
+    });
   });
 
   it("waits on a card it asked with, then says how the owner answered", () => {

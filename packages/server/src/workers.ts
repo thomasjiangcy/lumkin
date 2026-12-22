@@ -20,6 +20,7 @@ import { type ModelConnections, providerNames } from "#model/providers.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Search } from "#search/search.ts";
+import { isOperator } from "#control/members.ts";
 import { telegramInstructions } from "#telegram/instructions.ts";
 import { FileSources } from "#files/sources.ts";
 import { servicesIndex } from "#tools/codemode.ts";
@@ -64,7 +65,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   return yield* step(claim).pipe(
     Effect.provideService(
       ToolRegistry,
-      toolsFor(kind, search, mcp, environment, sources, services),
+      toolsFor(kind, yield* isOperator, search, mcp, environment, sources, services),
     ),
     Effect.provideService(
       Instructions,

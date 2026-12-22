@@ -19,7 +19,7 @@ import { ReadThread } from "#queries/read-thread.ts";
 
 const root = document.getElementById("root");
 
-if (location.pathname !== "/setup" && location.hash !== "") {
+if (!["/setup", "/invite"].includes(location.pathname) && location.hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
 
@@ -82,9 +82,10 @@ const page = (root: HTMLElement) => {
   }
 
   const token = location.hash.slice(1);
+  const invited = location.pathname === "/invite";
   history.replaceState(null, "", location.pathname);
 
-  return BrowserHost.mount(SetupPage, { token }, root).pipe(
+  return BrowserHost.mount(SetupPage, { token, invited }, root).pipe(
     Layer.provide([CreatePasskey.layer, OpenThread.layer]),
   );
 };

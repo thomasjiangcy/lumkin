@@ -90,7 +90,12 @@ export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh"
 
 export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search", "machine"]);
 
-export const AskKind = Schema.Literals([...ConnectionKind.literals, "switch-model", "disconnect"]);
+export const AskKind = Schema.Literals([
+  ...ConnectionKind.literals,
+  "invite",
+  "switch-model",
+  "disconnect",
+]);
 
 export const ModelSwitch = Schema.Struct({
   provider: ModelProvider,
@@ -112,6 +117,11 @@ export const Disconnecting = Schema.Union([
 
 export const Ask = Schema.Union([
   Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
+  Schema.Struct({
+    toolCallId: Schema.String,
+    kind: Schema.Literal("invite"),
+    name: Schema.String,
+  }),
   Schema.Struct({
     toolCallId: Schema.String,
     kind: Schema.Literal("switch-model"),
@@ -330,6 +340,16 @@ const MachinesGroup = HttpApiGroup.make("machines")
   )
   .middleware(SignedIn);
 
+const InvitesGroup = HttpApiGroup.make("invites")
+  .add(
+    HttpApiEndpoint.post("link", "/threads/:id/asks/:toolCallId/invite-link", {
+      params: { ...thread, toolCallId: Schema.String },
+      success: Schema.Struct({ url: Schema.String, expiresAt: Schema.Int }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(SignedIn);
+
 export const Settings = Schema.Struct({
   "ui.show_steps": Schema.Boolean,
   "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
@@ -358,6 +378,7 @@ export const MemberApi = HttpApi.make("member")
   .add(TelegramGroup)
   .add(GoogleGroup)
   .add(MachinesGroup)
+  .add(InvitesGroup)
   .add(SettingsGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

@@ -1,26 +1,26 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 import { expect, it } from "@effect/vitest";
 import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
 import { calls, setRules, startEmulator } from "./emulator.ts";
-import { eventually, type Home, type Person, savedBy, twoPeople, using } from "./home.ts";
+import {
+  eventually,
+  type Home,
+  inDatabase,
+  type Person,
+  savedBy,
+  twoPeople,
+  using,
+} from "./home.ts";
 
 interface ToolCall {
   readonly name: string;
   readonly arguments: Record<string, unknown>;
 }
-
-const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => new DatabaseSync(join(folder, "lumkin.db"), { timeout: 5000 })),
-    (database) => Effect.sync(() => use(database)),
-    (database) => Effect.sync(() => database.close()),
-  );
 
 const rows = (person: Person, sql: string) =>
   inDatabase(person, (database) => database.prepare(sql).all());
@@ -96,6 +96,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   },
   { name: "connect", arguments: { service: "google" } },
   { name: "add_machine", arguments: {} },
+  { name: "invite_person", arguments: { name: word } },
   { name: "disconnect", arguments: { service: "openai_api" } },
   { name: "update_setting", arguments: { key: "model.provider", value: "openai_api" } },
 ];
@@ -124,6 +125,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     asksFor: {
       google: yield* ask("google"),
       machine: yield* ask("machine"),
+      invite: yield* ask("invite"),
       disconnect: yield* ask("disconnect"),
       switchModel: yield* ask("switch-model"),
     },
@@ -183,6 +185,12 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
     {
       to: "POST /threads/:id/asks/:toolCallId/join-code",
       params: { id: "main", toolCallId: ids.asksFor.machine },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/invite-link",
+      params: { id: "main", toolCallId: ids.asksFor.invite },
       body: {},
       refused: 404,
     },

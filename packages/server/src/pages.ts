@@ -100,6 +100,7 @@ const ask = Effect.gen(function* () {
 export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/", mainThread),
   HttpRouter.add("GET", "/setup", setup),
+  HttpRouter.add("GET", "/invite", page),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/asks/:id", ask),
   HttpRouter.add("GET", "/assets/:name", asset),

@@ -146,7 +146,7 @@ export const MachineAskNoDeps = Html.component({
     }
 
     return h.div
-      .class("ask", "machine-ask", "paper")
+      .class("ask", "copy-ask", "paper")
       .attrs({ "aria-labelledby": title })
       .children(
         AskHead(

@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { Member } from "#member/member.ts";
 import { Control } from "./control.ts";
 
 const Row = Schema.Struct({ id: Id });
@@ -15,6 +16,12 @@ export const operatorId = Effect.gen(function* () {
   });
 
   return (yield* find(undefined)).id;
+});
+
+export const isOperator = Effect.gen(function* () {
+  const { id } = yield* Member;
+
+  return (yield* operatorId) === id;
 });
 
 export const memberIds = Effect.gen(function* () {

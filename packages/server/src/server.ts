@@ -6,17 +6,19 @@ import { SqlClient } from "effect/sql";
 import { ControlApi } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
+import { inviteWith } from "#control/invites.ts";
 import { operatorId } from "#control/members.ts";
+import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/sessions.ts";
-import { register, registrationOptions } from "#login/setup.ts";
+import { LinkNotUsable, register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, signIn } from "#login/sign-in.ts";
 import { InstallRoute } from "#machines/install.ts";
 import { path as machinePath } from "#machines/protocol.ts";
 import { MemberApp } from "#member/app.ts";
-import { Members } from "#member/members.ts";
+import { Members, type Opened } from "#member/members.ts";
 import { Pages } from "./pages.ts";
 import { guessTimeZone } from "./settings.ts";
 import { Updates } from "./updates.ts";
@@ -55,19 +57,36 @@ const SetupHandlers = HttpApiBuilder.group(
     const url = yield* publicUrl;
     const { open } = yield* Members;
 
+    const asOperator = <A, E>(effect: Effect.Effect<A, E, Opened>) =>
+      Effect.gen(function* () {
+        return yield* Effect.provideContext(effect, yield* open(yield* operatorId));
+      }).pipe(Effect.scoped);
+
+    const checkInvite = Effect.fnUntraced(function* (token: string) {
+      const invite = yield* inviteWith(token);
+
+      if (Option.isSome(invite) && !(yield* asOperator(isWaitingFor(invite.value)))) {
+        return yield* new LinkNotUsable();
+      }
+    });
+
     return handlers
       .handle("options", ({ payload }) =>
-        registrationOptions(url, payload.token).pipe(
+        Effect.andThen(checkInvite(payload.token), registrationOptions(url, payload.token)).pipe(
           Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.Forbidden())),
           Effect.orDie,
         ),
       )
       .handle("register", ({ payload: { token, response, timeZone } }) =>
         Effect.gen(function* () {
-          const { memberId, session } = yield* register(url, token, response);
+          yield* checkInvite(token);
+          const { memberId, invite, session } = yield* register(url, token, response);
 
           if (timeZone !== undefined) {
             yield* guessTimeZone(timeZone).pipe(Effect.provideContext(yield* open(memberId)));
+          }
+          if (Option.isSome(invite)) {
+            yield* asOperator(joined(invite.value));
           }
           yield* HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions);
         }).pipe(

@@ -2,12 +2,13 @@ import { Context, Duration, Effect, Layer, LayerMap, Option, RcMap, Scope } from
 import type { SqlClient } from "effect/sql";
 
 import { memberIds } from "#control/members.ts";
+import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { MemberApp } from "./app.ts";
 import { MemberLumkin } from "./lumkin.ts";
 import { Member } from "./member.ts";
 
-export type Opened = MemberApp | SqlClient.SqlClient | Updates;
+export type Opened = MemberApp | SqlClient.SqlClient | Updates | Wakeup;
 
 export class Members extends Context.Service<
   Members,

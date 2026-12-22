@@ -36,6 +36,7 @@ import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
+import { invitePerson } from "./invite-person.ts";
 import { listMachines, removeMachine, renameMachine } from "./machines.ts";
 import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
@@ -81,6 +82,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 
 export const toolsFor = (
   kind: Kind,
+  operator: boolean,
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Context.Service.Shape<typeof Environment>,
@@ -135,6 +137,7 @@ export const toolsFor = (
     withService(codemode, McpServers, mcp),
     connect,
     addMachine,
+    ...(operator ? [invitePerson] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),
     withContext(removeMachine, services),
