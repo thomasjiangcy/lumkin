@@ -1,0 +1,209 @@
+import { expect, it } from "@effect/vitest";
+import { DateTime, Effect, Layer, Schema } from "effect";
+import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
+
+import type { Content } from "@lumkin/api/content.ts";
+import { RunAutomations } from "#automations/runs.ts";
+import { recordReceived, threadFor } from "#external/threads.ts";
+import { ownerId, personFor } from "#people.ts";
+import { guessTimeZone } from "#settings.ts";
+import { claimThread, releaseClaim } from "#thread/claims.ts";
+import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
+import { mainThread } from "#thread/threads.ts";
+import { inProcess } from "#thread/wakeup.ts";
+import {
+  changeAutomation,
+  createAutomation,
+  deleteAutomation,
+  listAutomations,
+} from "#tools/automations.ts";
+import { toListeners } from "#updates.ts";
+import { NewDatabase } from "./new-database.ts";
+
+const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
+
+const start = Effect.gen(function* () {
+  yield* TestClock.setTime(at("2026-12-22T07:00:00Z"));
+  yield* guessTimeZone("Asia/Tokyo");
+});
+
+const says = (threadId: number, authorId: number) =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId, data: { authorId, content: [{ type: "text", text: "Hi." }] } });
+    const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
+    yield* takeInputs(claim);
+    yield* releaseClaim(claim);
+  });
+
+const ownerSays = (threadId: number) => Effect.flatMap(ownerId(), (owner) => says(threadId, owner));
+
+const said = (content: typeof Content.Type) =>
+  content.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+const context = (threadId: number) => ({ threadId, callId: "call" });
+const create = (threadId: number, given: { name: string; instructions: string; at: string }) =>
+  Effect.map(createAutomation.run(given, context(threadId)), said);
+const list = (threadId: number) => Effect.map(listAutomations.run({}, context(threadId)), said);
+const change = (threadId: number, given: Parameters<typeof changeAutomation.run>[0]) =>
+  Effect.map(changeAutomation.run(given, context(threadId)), said);
+const remove = (threadId: number, id: number) =>
+  Effect.map(deleteAutomation.run({ id }, context(threadId)), said);
+
+const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
+  Effect.map(Effect.flip(effect), (error) =>
+    error instanceof Error && error.message !== "" ? error.message : String(error),
+  );
+
+const bins = {
+  name: "Bins reminder",
+  instructions: "Say the bins go out today.",
+  at: "2026-12-25T09:00",
+};
+
+const Services = Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer());
+
+it.live("sets something up at a time where the owner is, then lists, changes and deletes it", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+
+    expect(yield* list(main)).toBe("Nothing's set up.");
+    expect(yield* create(main, bins)).toBe(
+      "Bins reminder is set for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
+    );
+    expect(yield* list(main)).toBe(
+      "1: Bins reminder, for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo], in main. Instructions: Say the bins go out today.",
+    );
+
+    expect(yield* change(main, { id: 1, name: "Rubbish", at: "2026-12-26T08:30" })).toBe(
+      "Rubbish is set for 2026-12-26T08:30:00.000+09:00[Asia/Tokyo].",
+    );
+    expect(yield* change(main, { id: 1, paused: true })).toBe("Rubbish is paused.");
+    expect(yield* list(main)).toContain("1: Rubbish, paused, was for 2026-12-26T08:30");
+    expect(yield* change(main, { id: 1, paused: false })).toContain("Rubbish is set for");
+
+    expect(yield* remove(main, 1)).toBe("Rubbish is deleted.");
+    expect(yield* list(main)).toBe("Nothing's set up.");
+    expect(yield* why(remove(main, 1))).toBe("There's no automation 1 here. There's none.");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("turns down a time that isn't one, or has passed, and asks where the owner is", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(at("2026-12-22T07:00:00Z"));
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    const refused = (time: string) => why(create(main, { ...bins, at: time }));
+
+    expect(yield* refused("2026-12-25T09:00")).toContain("Ask them where they're based");
+    yield* guessTimeZone("Asia/Tokyo");
+    expect(yield* refused("2026-12-22T15:59")).toContain("has passed");
+    expect(yield* refused("2026-02-30T09:00")).toContain("isn't a time in Asia/Tokyo");
+    expect(yield* refused("tomorrow")).toContain("isn't a time in Asia/Tokyo");
+    expect(yield* refused("2026-12-25T09:00:00Z")).toContain("isn't a time in Asia/Tokyo");
+    expect(yield* list(main)).toBe("Nothing's set up.");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("keeps a group's to the group and the owner, and shows them all in main", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    const group = yield* threadFor("telegram", "-100", "shared");
+    const own = yield* threadFor("telegram", "42", "private");
+    const guest = yield* personFor("telegram", "7", "Mei");
+    yield* recordReceived({
+      externalThreadId: group.id,
+      externalId: "1",
+      payload: { chat: { title: "Family" } },
+    });
+
+    yield* says(group.threadId, guest);
+    expect(yield* why(create(group.threadId, bins))).toContain("Only the owner can do that");
+    expect(yield* why(list(group.threadId))).toContain("Only the owner can do that");
+    yield* ownerSays(group.threadId);
+    yield* create(group.threadId, bins);
+    yield* ownerSays(own.threadId);
+    yield* create(own.threadId, { ...bins, name: "Call Mum" });
+
+    expect(yield* list(group.threadId)).toMatch(/^1: Bins reminder, for [^,]+\. Instructions/);
+    expect(yield* list(own.threadId)).toMatch(/^2: Call Mum, for [^,]+\. Instructions/);
+    yield* ownerSays(main);
+    expect((yield* list(main)).split("\n")).toEqual([
+      expect.stringContaining("in the group Family"),
+      expect.stringContaining("in the owner's own telegram chat"),
+    ]);
+
+    expect(yield* why(remove(own.threadId, 1))).toContain("There's 2 (Call Mum)");
+    yield* says(group.threadId, guest);
+    expect(yield* why(change(group.threadId, { id: 1, paused: true }))).toContain("Only the owner");
+    expect(yield* why(remove(group.threadId, 1))).toContain("Only the owner");
+    yield* ownerSays(main);
+    expect(yield* remove(main, 1)).toBe("Bins reminder is deleted.");
+  }).pipe(Effect.provide(Services)),
+);
+
+const settle = Effect.repeat(Effect.yieldNow, { times: 200 });
+
+const instructionsRun = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const runs = yield* sql`select thread_id as threadId from automation_runs order by id`.pipe(
+    Effect.flatMap(
+      Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ threadId: Schema.Int }))),
+    ),
+  );
+
+  return (yield* Effect.forEach(runs, ({ threadId }) => waitingInputs(threadId)))
+    .flat()
+    .map(({ data }) => said(data.content).split("\n").at(-1));
+});
+
+it.live("runs one set up or moved while Lumkin waits for a later one, when it's due", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* create(main, { ...bins, instructions: "Later." });
+    yield* Layer.build(RunAutomations);
+    yield* settle;
+
+    yield* create(main, { ...bins, instructions: "Soon.", at: "2026-12-22T16:05" });
+    yield* settle;
+    yield* TestClock.adjust("4 minutes");
+    yield* settle;
+    expect(yield* instructionsRun).toEqual([]);
+    yield* TestClock.adjust("1 minute");
+    yield* settle;
+    expect(yield* instructionsRun).toEqual(["Soon."]);
+
+    yield* change(main, { id: 1, at: "2026-12-22T16:10" });
+    yield* settle;
+    yield* TestClock.adjust("5 minutes");
+    yield* settle;
+    expect(yield* instructionsRun).toEqual(["Soon.", "Later."]);
+    expect(yield* list(main)).toBe("Nothing's set up.");
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+it.live("doesn't run what was paused when its time came, until it's given a new one", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+    yield* Layer.build(RunAutomations);
+    yield* create(main, { ...bins, at: "2026-12-22T16:05" });
+    yield* change(main, { id: 1, paused: true });
+    yield* TestClock.adjust("10 minutes");
+    yield* settle;
+    expect(yield* instructionsRun).toEqual([]);
+
+    expect(yield* why(change(main, { id: 1, paused: false }))).toContain("give a new one with at");
+    yield* change(main, { id: 1, paused: false, at: "2026-12-22T16:20" });
+    yield* settle;
+    yield* TestClock.adjust("10 minutes");
+    yield* settle;
+    expect(yield* instructionsRun).toEqual([bins.instructions]);
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);

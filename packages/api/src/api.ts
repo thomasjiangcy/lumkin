@@ -238,6 +238,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Schema.Int }),
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
+  Schema.Struct({ type: Schema.Literal("automations-changed") }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")

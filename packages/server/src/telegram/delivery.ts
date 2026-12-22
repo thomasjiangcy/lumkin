@@ -34,7 +34,7 @@ import {
   groupFailureNotice,
 } from "./cards.ts";
 import { refused } from "./polling.ts";
-import { parts } from "./format.ts";
+import { headed, parts } from "./format.ts";
 
 const provider = "telegram";
 
@@ -78,7 +78,9 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: numb
       }
       continue;
     }
-    const part = parts(unsent.text)[unsent.sent];
+    const part = parts(unsent.name === null ? unsent.text : headed(unsent.name, unsent.text))[
+      unsent.sent
+    ];
 
     if (part !== undefined) {
       return Option.some<Next>({

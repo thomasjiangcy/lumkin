@@ -1,45 +1,16 @@
-import { Clock, Duration, Effect, Layer, Option, Schedule, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { ownerId } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 import { Wakeup } from "#thread/wakeup.ts";
-
-export const Trigger = Schema.Struct({ kind: Schema.Literal("time"), start: Schema.Int });
-
-const Enabled = Schema.Struct({
-  id: Schema.Int,
-  instructions: Schema.String,
-  trigger: Schema.fromJsonString(Trigger),
-  lastDue: Schema.NullOr(Schema.Int),
-});
-
-const nextDue = ({ trigger, lastDue }: typeof Enabled.Type) =>
-  lastDue === null ? Option.some(trigger.start) : Option.none();
-
-const enabledAutomations = Effect.fnUntraced(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Enabled,
-    execute: () => sql`
-      select automations.id, automations.instructions, automations.trigger,
-        max(automation_runs.due_at) as lastDue
-      from automations
-      left join automation_runs on automation_runs.automation_id = automations.id
-      where automations.enabled_at is not null and automations.deleted_at is null
-      group by automations.id
-      order by automations.id
-    `,
-  });
-
-  return yield* find(undefined);
-});
+import { Updates } from "#updates.ts";
+import { type Automation, keptAutomations, nextDue } from "./automations.ts";
 
 const startRun = Effect.fnUntraced(function* (
-  { id, instructions }: typeof Enabled.Type,
+  { id, instructions }: Automation,
   dueAt: number,
   now: number,
 ) {
@@ -76,7 +47,7 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
 
   const { started, upcoming } = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const scheduled = (yield* enabledAutomations()).flatMap((automation) =>
+      const scheduled = (yield* keptAutomations()).flatMap((automation) =>
         Option.match(nextDue(automation), {
           onNone: () => [],
           onSome: (dueAt) => [{ automation, dueAt }],
@@ -103,15 +74,29 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
   return upcoming;
 });
 
-const timer = Effect.gen(function* () {
-  const upcoming = yield* runDue();
-  const now = yield* Clock.currentTimeMillis;
+const longestSleep = Duration.days(1);
 
-  yield* Option.match(upcoming, {
-    onNone: () => Effect.never,
-    onSome: (dueAt) => Effect.sleep(Duration.millis(dueAt - now)),
-  });
-}).pipe(Effect.forever);
+const timer = Effect.gen(function* () {
+  const updates = yield* (yield* Updates).listen("automations");
+  const changes = yield* Queue.sliding<void>(1);
+
+  yield* updates.pipe(
+    Stream.filter(({ type }) => type === "automations-changed"),
+    Stream.runForEach(() => Queue.offer(changes, undefined)),
+    Effect.forkScoped,
+  );
+
+  while (true) {
+    const upcoming = yield* runDue();
+    const now = yield* Clock.currentTimeMillis;
+    const due = Option.match(upcoming, {
+      onNone: () => Effect.never,
+      onSome: (dueAt) => Effect.sleep(Duration.min(Duration.millis(dueAt - now), longestSleep)),
+    });
+
+    yield* Effect.raceFirst(due, Queue.take(changes));
+  }
+}).pipe(Effect.scoped);
 
 export const RunAutomations = Layer.effectDiscard(
   timer.pipe(
