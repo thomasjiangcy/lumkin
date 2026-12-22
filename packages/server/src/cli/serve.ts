@@ -13,6 +13,8 @@ import { Google } from "#connections/google.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
+import { Control } from "#control/control.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
 import { localInData } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -72,5 +74,7 @@ export const Lumkin = Layer.mergeAll(
     ClaudeCode.layerHere,
   ]),
   Layer.provide(Database),
+  Layer.provide(MemberFolder.layerOwner),
+  Layer.provide(Control.layer),
   Layer.provide(Telemetry.layer),
 );

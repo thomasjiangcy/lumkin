@@ -2,7 +2,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Path, type PlatformError, Random, Sink, Stream } from "effect";
 
-import { dataDirectory } from "#database/database.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { OutputError, type OutputKey, OutputStore } from "./outputs.ts";
 
 const toOutputError = (error: PlatformError.PlatformError) =>
@@ -47,5 +47,5 @@ export const layerAt = (directory: string) => Layer.effect(OutputStore, local(di
 export const layer = Effect.gen(function* () {
   const path = yield* Path.Path;
 
-  return layerAt(path.join(yield* dataDirectory, "outputs"));
+  return layerAt(path.join(yield* MemberFolder, "outputs"));
 }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));

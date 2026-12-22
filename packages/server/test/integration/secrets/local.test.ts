@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option, Path, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { dataDirectory } from "#database/database.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
 import { NewDatabase } from "../new-database.ts";
@@ -15,7 +15,7 @@ const withKey = (name: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
 
-    return LocalSecrets.layerAt(path.join(yield* dataDirectory, name));
+    return LocalSecrets.layerAt(path.join(yield* MemberFolder, name));
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
 const getWith = <E, R>(store: Layer.Layer<SecretStore, E, R>, name: string) =>
@@ -29,7 +29,7 @@ it.live("makes a key only its user can read, and keeps no value in the clear", (
     const store = yield* SecretStore;
     yield* store.set("gateway-key", Redacted.make("sk-plain-value"));
 
-    const info = yield* fs.stat(path.join(yield* dataDirectory, "secret.key"));
+    const info = yield* fs.stat(path.join(yield* MemberFolder, "secret.key"));
     const rows = yield* sql<{
       readonly nonce: Uint8Array;
       readonly ciphertext: Uint8Array;

@@ -26,7 +26,7 @@ import type * as NodePty from "node-pty";
 import type { IPty } from "node-pty";
 
 import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
-import { dataDirectory } from "#database/database.ts";
+import { dataDirectory } from "#data-directory.ts";
 import { version } from "#version.ts";
 import { type Download, type Downloader, downloader, type Release, release } from "./download.ts";
 

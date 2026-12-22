@@ -19,9 +19,13 @@ import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { startThread } from "#thread/threads.ts";
+import { Control } from "#control/control.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { Database } from "#database/database.ts";
 import { localIn } from "#environment/environments.ts";
 import * as LocalSecrets from "#secrets/local.ts";
+
+export const Owner = MemberFolder.layerOwner.pipe(Layer.provideMerge(Control.layer));
 
 const anotherThread = Layer.effectDiscard(startThread());
 
@@ -34,6 +38,7 @@ export const inNewDataDirectory = <A, E, R>(
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return Layer.provideMerge(anotherThread, layer).pipe(
+      Layer.provideMerge(Owner),
       Layer.provideMerge(
         ConfigProvider.layerAdd(
           ConfigProvider.fromUnknown({

@@ -1,36 +1,9 @@
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import * as NodePath from "@effect/platform-node/NodePath";
-import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
-import { Config, Effect, FileSystem, Layer, Path } from "effect";
-import { SqlClient } from "effect/sql";
+import { Effect, Layer } from "effect";
 
+import { MemberFolder } from "#control/member-folder.ts";
 import { migrations } from "#database/migrations/index.ts";
-import { type Migration, migrate } from "./migrator.ts";
+import { databaseIn } from "./open.ts";
 
-export const dataDirectory = Config.NonEmptyString("LUMKIN_DATA_DIR").pipe(
-  Config.withDefault(".lumkin"),
-);
-
-const configure = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`pragma synchronous = full`;
-  yield* sql`pragma recursive_triggers = on`;
-});
-
-export const databaseWith = (migrations: ReadonlyArray<Migration>) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* dataDirectory;
-
-    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-
-    const prepare = Effect.andThen(configure, migrate(migrations, path.join(directory, "backups")));
-
-    return Layer.effectDiscard(prepare).pipe(
-      Layer.provideMerge(SqliteClient.layer({ filename: path.join(directory, "lumkin.db") })),
-    );
-  }).pipe(Layer.unwrap, Layer.provide([NodeFileSystem.layer, NodePath.layer]));
-
-export const Database = databaseWith(migrations);
+export const Database = Effect.map(MemberFolder, (folder) =>
+  databaseIn(folder, "lumkin.db", migrations),
+).pipe(Layer.unwrap);

@@ -55,7 +55,7 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 | `LUMKIN_URL`                  | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made                                                                                |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none                            | Where to send traces, logs and metrics, over OTLP/HTTP. The other standard `OTEL_*` settings work too, such as `OTEL_EXPORTER_OTLP_HEADERS` for a key, or `OTEL_METRICS_EXPORTER=none` for a backend that takes no metrics |
 
-Threads, except those in groups, use files and run commands in `workspace` under the data folder, and nowhere else. They're locked to it, with [bubblewrap](https://github.com/containers/bubblewrap) on Linux and Seatbelt on macOS. They can't read anything else of yours, and have no internet. Lumkin doesn't start if it can't lock the folder, and says why. On Linux, install bubblewrap first (`apt install bubblewrap`). Ubuntu 24.04 also blocks it until you allow it, such as with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
+Threads, except those in groups, use files and run commands in the owner's `workspace` folder, and nowhere else. They're locked to it, with [bubblewrap](https://github.com/containers/bubblewrap) on Linux and Seatbelt on macOS. They can't read anything else of yours, and have no internet. Lumkin doesn't start if it can't lock the folder, and says why. On Linux, install bubblewrap first (`apt install bubblewrap`). Ubuntu 24.04 also blocks it until you allow it, such as with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
 
 > [!NOTE]
 > This keeps a model that's been tricked away from your files and keys. It shares your system's kernel, so it isn't meant for running code from people you don't trust. Keep the system updated.
@@ -77,13 +77,23 @@ The one connected last is used, and the other is forgotten. Keys and sign-ins ar
 
 Everything is in `LUMKIN_DATA_DIR`:
 
-| Path         | What it holds                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| `lumkin.db`  | Threads, their events and messages waiting to be taken. The owner's passkeys and sessions |
-| `files/`     | Uploaded files, each kept once under the SHA-256 of its contents                          |
-| `outputs/`   | Tool results too long to give the model whole                                             |
-| `backups/`   | A copy of the database from before each migration                                         |
-| `workspace/` | Where threads use files and run commands                                                  |
+| Path         | What it holds                                           |
+| ------------ | ------------------------------------------------------- |
+| `control.db` | Who has a Lumkin here, with their passkeys and sessions |
+| `people/1/`  | Everything of the owner's                               |
+| `backups/`   | A copy of `control.db` from before each migration       |
+| `runtime/`   | Programs Lumkin downloaded or unpacked for itself       |
+
+A person's folder has:
+
+| Path         | What it holds                                                     |
+| ------------ | ----------------------------------------------------------------- |
+| `lumkin.db`  | Threads, their events and messages waiting to be taken            |
+| `secret.key` | What the keys and sign-ins kept in `lumkin.db` are encrypted with |
+| `files/`     | Uploaded files, each kept once under the SHA-256 of its contents  |
+| `outputs/`   | Tool results too long to give the model whole                     |
+| `backups/`   | A copy of `lumkin.db` from before each migration                  |
+| `workspace/` | Where threads use files and run commands                          |
 
 ### Checking and stopping it
 

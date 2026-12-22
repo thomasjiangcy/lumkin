@@ -6,7 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
 
 import { Lumkin } from "#cli/serve.ts";
-import { Database } from "#database/database.ts";
+import { Control } from "#control/control.ts";
 import { newSession } from "#login/sessions.ts";
 import { freePort } from "../system/lumkin.ts";
 import { calls, startEmulator } from "./emulator.ts";
@@ -42,8 +42,8 @@ const savedBy = (folder: string): string =>
 
 const using = Effect.fnUntraced(function* (person: Person) {
   const url = `http://localhost:${person.port}`;
-  const token = yield* newSession().pipe(
-    Effect.provide(Layer.fresh(Database).pipe(Layer.provide(configOf(person)))),
+  const token = yield* newSession(1).pipe(
+    Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(person)))),
   );
   const cookie = `__Host-lumkin_session=${token}`;
   const ask = (path: string, body?: unknown, as = cookie) =>
@@ -131,7 +131,7 @@ it.live(
                     type: "tool_call",
                     name: "shell",
                     arguments: {
-                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/workspace/mine.txt ${them.folder}/lumkin.db; ls`,
+                      command: `echo ${me.word} > mine.txt; cat ${them.folder}/people/1/workspace/mine.txt ${them.folder}/people/1/lumkin.db; ls`,
                     },
                   },
                 ],
@@ -180,7 +180,10 @@ it.live(
             expect(text).toContain(me.word);
             expect(text.replaceAll(them.folder, "").includes(them.word)).toBe(false);
           }
-          const kept = readdirSync(join(me.folder, "files"), { recursive: true, encoding: "utf8" });
+          const kept = readdirSync(join(me.folder, "people/1/files"), {
+            recursive: true,
+            encoding: "utf8",
+          });
 
           expect(kept.some((name) => name.endsWith(file.hash))).toBe(true);
           expect(kept.some((name) => name.endsWith(other?.file.hash))).toBe(false);
@@ -226,7 +229,7 @@ it.live(
 
           yield* Effect.all([mine.send("Wait."), hers.send("Wait.")]);
           yield* Effect.forEach([first, second], ({ folder }) =>
-            eventually(Effect.try(() => statSync(join(folder, "workspace/going")))),
+            eventually(Effect.try(() => statSync(join(folder, "people/1/workspace/going")))),
           );
           expect((yield* mine.ask("/threads/main/stop", {})).status).toBe(204);
           expect(yield* how(mine)).toEqual({ reason: "stopped" });

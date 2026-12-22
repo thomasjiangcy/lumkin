@@ -8,7 +8,7 @@ import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from
 import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
-import { dataDirectory } from "#database/database.ts";
+import { MemberFolder } from "#control/member-folder.ts";
 import { CurrentThread, type Effort, Model } from "#model/model.ts";
 
 interface Mark {
@@ -409,7 +409,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 ) {
   const claudeCode = yield* ClaudeCode;
   const scope = yield* Effect.scope;
-  const cwd = resolve(yield* dataDirectory, "claude-code");
+  const cwd = resolve(yield* MemberFolder, "claude-code");
   const conversations = new Map<number, Conversation>();
   const windows = new Map<string, number>();
 

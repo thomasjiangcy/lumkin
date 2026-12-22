@@ -5,10 +5,13 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { Cookies } from "effect/http";
+import { SqlClient } from "effect/sql";
 
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
+import { ownerMember } from "#control/member-folder.ts";
 import { newSession, sessionCookieOptions } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
@@ -28,7 +31,9 @@ const page = `<!doctype html><meta charset="utf-8"><title>Local Lumkin</title>
 </script>`;
 
 export async function loginLink(filename: string) {
-  const db = SqliteClient.layer({ filename });
+  const db = Layer.effect(Control, SqlClient.SqlClient).pipe(
+    Layer.provide(SqliteClient.layer({ filename })),
+  );
   if (!(await Effect.runPromise(hasOwner().pipe(Effect.provide(db))))) {
     throw new Error("Set up your local Lumkin owner first.");
   }
@@ -63,7 +68,7 @@ export async function loginLink(filename: string) {
     }
     used = true;
     server.close();
-    void Effect.runPromise(newSession().pipe(Effect.provide(db))).then(
+    void Effect.runPromise(Effect.flatMap(ownerMember, newSession).pipe(Effect.provide(db))).then(
       (token) => {
         const cookie = Cookies.makeCookieUnsafe(SessionCookie.key, token, sessionCookieOptions);
         response.writeHead(204, { "Set-Cookie": Cookies.serializeCookie(cookie) }).end();
@@ -81,7 +86,7 @@ export async function loginLink(filename: string) {
 
 if (import.meta.main) {
   const { LUMKIN_URL, LUMKIN_HOST, LUMKIN_PORT, LUMKIN_DATA_DIR } = process.env;
-  const filename = join(import.meta.dirname, "../.lumkin/lumkin.db");
+  const filename = join(import.meta.dirname, "../.lumkin/control.db");
   if (
     (LUMKIN_URL ?? app) !== app ||
     (LUMKIN_HOST ?? "127.0.0.1") !== "127.0.0.1" ||

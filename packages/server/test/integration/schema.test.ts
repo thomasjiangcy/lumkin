@@ -1,11 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { databaseWith } from "#database/database.ts";
+import { migrations as controlMigrations } from "#control/migrations/index.ts";
+import { databaseIn } from "#database/open.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -14,11 +15,7 @@ const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
-    return databaseWith(migrations).pipe(
-      Layer.provide(
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory })),
-      ),
-    );
+    return databaseIn(directory, "lumkin.db", migrations);
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const find = <A>(Result: Schema.Codec<A, unknown>, query: string) =>
@@ -84,29 +81,32 @@ const hasOneStatement = (database: DatabaseSync, statement: string) => {
   return prepared.trim() === statement.trim();
 };
 
-it.live("follows the schema rules", () =>
-  Effect.gen(function* () {
-    expect(yield* problems).toEqual([]);
-  }).pipe(Effect.provide(inNewDatabase(migrations))),
-);
+describe.each([
+  { name: "lumkin.db", migrations, file: "../../src/database/schema.sql" },
+  { name: "control.db", migrations: controlMigrations, file: "../../src/control/schema.sql" },
+])("$name", ({ migrations, file }) => {
+  it.live("follows the schema rules", () =>
+    Effect.gen(function* () {
+      expect(yield* problems).toEqual([]);
+    }).pipe(Effect.provide(inNewDatabase(migrations))),
+  );
 
-it.live("matches schema.sql", ({ expect }) =>
-  Effect.gen(function* () {
-    const statements = (yield* schema).map(({ sql }) => `${sql.trim()};\n`);
+  it.live("matches schema.sql", ({ expect }) =>
+    Effect.gen(function* () {
+      const statements = (yield* schema).map(({ sql }) => `${sql.trim()};\n`);
 
-    yield* Effect.promise(() =>
-      expect(statements.join("\n")).toMatchFileSnapshot("../../src/database/schema.sql"),
-    );
-  }).pipe(Effect.provide(inNewDatabase(migrations))),
-);
+      yield* Effect.promise(() => expect(statements.join("\n")).toMatchFileSnapshot(file));
+    }).pipe(Effect.provide(inNewDatabase(migrations))),
+  );
 
-it("has one statement in each migration string", () => {
-  const database = new DatabaseSync(":memory:");
-  database.exec("create table migrations (applied_at integer not null) strict");
-  database.exec("insert into migrations (applied_at) values (0)");
-  const statements = migrations.flatMap((migration) => migration.statements);
+  it("has one statement in each migration string", () => {
+    const database = new DatabaseSync(":memory:");
+    database.exec("create table migrations (applied_at integer not null) strict");
+    database.exec("insert into migrations (applied_at) values (0)");
+    const statements = migrations.flatMap((migration) => migration.statements);
 
-  expect(statements.filter((statement) => !hasOneStatement(database, statement))).toEqual([]);
+    expect(statements.filter((statement) => !hasOneStatement(database, statement))).toEqual([]);
+  });
 });
 
 it("recognises more than one statement", () => {

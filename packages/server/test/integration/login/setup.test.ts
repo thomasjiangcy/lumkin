@@ -10,6 +10,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
+import { Control } from "#control/control.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
@@ -69,14 +70,15 @@ it.live("gives passkey options only for the newest link, until it expires", () =
 
 it.live("shows the setup page until there's an owner, then goes to the thread", () =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
+    const control = yield* Control;
     const before = yield* HttpClient.get("/setup");
 
     expect(before.status).toBe(200);
     expect(before.headers["content-type"]).toContain("text/html");
 
-    yield* sql`insert into passkeys ${sql.insert({
+    yield* control`insert into passkeys ${control.insert({
       credential_id: "a",
+      member_id: 1,
       public_key: new Uint8Array([1]),
       counter: 0,
       transports: "[]",

@@ -9,6 +9,7 @@ import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
+import { Control } from "#control/control.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
@@ -50,10 +51,12 @@ const SystemHandlers = HttpApiBuilder.group(
   LumkinApi,
   "system",
   Effect.fn(function* (handlers) {
-    const sql = yield* SqlClient.SqlClient;
+    const databases = [yield* SqlClient.SqlClient, yield* Control];
 
     const health = Effect.fn("system.health")(function* () {
-      yield* sql`select count(*) from sqlite_schema`.pipe(
+      yield* Effect.forEach(databases, (sql) => sql`select count(*) from sqlite_schema`, {
+        discard: true,
+      }).pipe(
         Effect.tapCause((cause) => Effect.logError("Database check failed", cause)),
         Effect.mapError(() => new HttpApiError.ServiceUnavailable()),
       );

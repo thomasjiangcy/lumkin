@@ -81,8 +81,8 @@ it.live("ends what a session hears once it signs out, and only what that session
           cookie: `__Host-lumkin_session=${session}`,
         }),
       );
-    const leaving = signedIn(yield* newSession());
-    const staying = signedIn(yield* newSession());
+    const leaving = signedIn(yield* newSession(1));
+    const staying = signedIn(yield* newSession(1));
 
     const left = yield* heard((yield* leaving.get("/updates")).stream);
     const stayed = yield* heard((yield* staying.get("/updates")).stream, 2);

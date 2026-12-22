@@ -136,27 +136,7 @@ CREATE TABLE files (
       created_at integer not null
     ) strict;
 
-CREATE TABLE passkey_links (
-      token_hash text primary key,
-      expires_at integer not null,
-      created_at integer not null
-    ) strict;
-
 CREATE TABLE pairing_links (
-      token_hash text primary key,
-      expires_at integer not null,
-      created_at integer not null
-    ) strict;
-
-CREATE TABLE passkeys (
-      credential_id text primary key,
-      public_key blob not null,
-      counter integer not null,
-      transports text not null,
-      created_at integer not null
-    ) strict;
-
-CREATE TABLE sessions (
       token_hash text primary key,
       expires_at integer not null,
       created_at integer not null

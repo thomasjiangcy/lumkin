@@ -20,7 +20,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { Database } from "#database/database.ts";
-import { ServerDatabase } from "./new-database.ts";
+import { Owner, ServerDatabase } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { newSession } from "#login/sessions.ts";
@@ -159,6 +159,7 @@ describe("telemetry", { concurrent: false }, () => {
             Server.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
+              Layer.provide(Owner),
               Layer.provide(AsJson),
               Layer.provide(sendingTo(endpoint)),
             ),
@@ -196,7 +197,7 @@ describe("telemetry", { concurrent: false }, () => {
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
           const token = new URL(link).hash.slice(1);
-          const session = yield* newSession();
+          const session = yield* newSession(1);
           const cookie = `__Host-lumkin_session=${session}`;
           const response = {
             id: "a",
@@ -238,6 +239,7 @@ describe("telemetry", { concurrent: false }, () => {
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge(ServerDatabase),
               Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
+              Layer.provideMerge(Owner),
               Layer.provide(Telemetry.layer),
               Layer.provide(sendingTo(endpoint)),
             ),
@@ -285,7 +287,11 @@ describe("telemetry", { concurrent: false }, () => {
           );
         }).pipe(
           Effect.provide(
-            Database.pipe(Layer.provideMerge(AsJson), Layer.provide(sendingTo(endpoint))),
+            Database.pipe(
+              Layer.provide(Owner),
+              Layer.provideMerge(AsJson),
+              Layer.provide(sendingTo(endpoint)),
+            ),
           ),
         ),
       );

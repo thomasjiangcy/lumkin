@@ -177,7 +177,7 @@ const askForCode = (toolCallId: string, headers: Record<string, string>) =>
 it.live("gives a card one code at a time, only to the owner, and only while it's open", () =>
   Effect.gen(function* () {
     const origin = "http://localhost";
-    const owner = { origin, cookie: `__Host-lumkin_session=${yield* newSession()}` };
+    const owner = { origin, cookie: `__Host-lumkin_session=${yield* newSession(1)}` };
 
     yield* showCard("card");
 
