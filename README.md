@@ -86,14 +86,15 @@ Everything is in `LUMKIN_DATA_DIR`:
 
 A person's folder has:
 
-| Path         | What it holds                                                     |
-| ------------ | ----------------------------------------------------------------- |
-| `lumkin.db`  | Threads, their events and messages waiting to be taken            |
-| `secret.key` | What the keys and sign-ins kept in `lumkin.db` are encrypted with |
-| `files/`     | Uploaded files, each kept once under the SHA-256 of its contents  |
-| `outputs/`   | Tool results too long to give the model whole                     |
-| `backups/`   | A copy of `lumkin.db` from before each migration                  |
-| `workspace/` | Where threads use files and run commands                          |
+| Path           | What it holds                                                     |
+| -------------- | ----------------------------------------------------------------- |
+| `lumkin.db`    | Threads, their events and messages waiting to be taken            |
+| `secret.key`   | What the keys and sign-ins kept in `lumkin.db` are encrypted with |
+| `files/`       | Uploaded files, each kept once under the SHA-256 of its contents  |
+| `outputs/`     | Tool results too long to give the model whole                     |
+| `backups/`     | A copy of `lumkin.db` from before each migration                  |
+| `workspace/`   | Where threads use files and run commands                          |
+| `claude-code/` | Their Claude sign-in, and what Claude Code keeps while it answers |
 
 ### Checking and stopping it
 

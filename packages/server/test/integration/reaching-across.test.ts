@@ -1,0 +1,469 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+import { expect, it } from "@effect/vitest";
+import { Clock, DateTime, Effect } from "effect";
+
+import { MemberApi } from "@lumkin/api";
+import { calls, setRules, startEmulator } from "./emulator.ts";
+import { eventually, type Home, type Person, savedBy, twoPeople, using } from "./home.ts";
+
+interface ToolCall {
+  readonly name: string;
+  readonly arguments: Record<string, unknown>;
+}
+
+const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => new DatabaseSync(join(folder, "lumkin.db"), { timeout: 5000 })),
+    (database) => Effect.sync(() => use(database)),
+    (database) => Effect.sync(() => database.close()),
+  );
+
+const rows = (person: Person, sql: string) =>
+  inDatabase(person, (database) => database.prepare(sql).all());
+
+const valueOf = (person: Person, column: string, from: string) =>
+  Effect.map(rows(person, `select ${column} as value from ${from}`), ([row]) => {
+    expect(row, from).toBeDefined();
+
+    return String(row?.["value"]);
+  });
+
+const idOf = (person: Person, from: string) => valueOf(person, "id", from);
+
+const everythingOf = (person: Person) =>
+  Effect.map(
+    inDatabase(person, (database) =>
+      database
+        .prepare("select name from sqlite_schema where type = 'table' order by name")
+        .all()
+        .map(({ name }) => [name, database.prepare(`select * from "${String(name)}"`).all()]),
+    ),
+    (tables) => ({
+      tables,
+      files: readdirSync(person.folder, { recursive: true, encoding: "utf8" })
+        .filter((name) => !name.startsWith("lumkin.db"))
+        .filter((name) => statSync(join(person.folder, name)).isFile())
+        .toSorted()
+        .map((name) => [name, readFileSync(join(person.folder, name), "latin1")]),
+    }),
+  );
+
+const addMachineAndGroup = (person: Person) =>
+  inDatabase(person, (database) => {
+    const group = randomUUID();
+
+    database
+      .prepare("insert into machines values (?, ?, ?, 'linux', '1', 'x64', '1.0.0', 0, null, 0)")
+      .run(randomUUID(), `${person.word} machine`, randomBytes(32));
+    database.prepare("insert into threads (id, created_at) values (?, 0)").run(group);
+    database
+      .prepare("insert into external_threads values (?, 'telegram', '-100', 'shared', ?, null, 0)")
+      .run(randomUUID(), group);
+  });
+
+const runNow = Effect.fnUntraced(function* (person: Person) {
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* inDatabase(person, (database) =>
+    database
+      .prepare(
+        `insert into automations
+          (id, thread_id, name, instructions, trigger, enabled_at, created_at, changed_at)
+          select ?, id, 'Now', 'Tell everyone.', ?, ?, 0, 0 from threads where main = 1`,
+      )
+      .run(randomUUID(), JSON.stringify({ kind: "time", start: now - 1000 }), now - 60_000),
+  );
+});
+
+const later = "2100-01-01T09:00";
+
+const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall> => [
+  { name: "write_file", arguments: { path: "mine.txt", content: word } },
+  { name: "shell", arguments: { command: `yes ${word} | head -n 20000` } },
+  {
+    name: "create_event",
+    arguments: { title: `Dinner with ${word}`, starts: `${nextMonth}T19:00` },
+  },
+  { name: "create_reminder", arguments: { message: `Buy ${word}.`, at: later } },
+  { name: "create_event_reminder", arguments: { minutes: 10, message: `Pack ${word}.` } },
+  {
+    name: "create_automation",
+    arguments: { name: `About ${word}`, instructions: `Look up ${word}.`, at: later },
+  },
+  { name: "connect", arguments: { service: "google" } },
+  { name: "add_machine", arguments: {} },
+  { name: "disconnect", arguments: { service: "openai_api" } },
+  { name: "update_setting", arguments: { key: "model.provider", value: "openai_api" } },
+];
+
+const idsOf = Effect.fnUntraced(function* (person: Person) {
+  const ask = (kind: string) => valueOf(person, "tool_call_id", `asks where kind = '${kind}'`);
+
+  return {
+    thread: yield* idOf(person, "threads where parent_event_id is not null"),
+    message: yield* idOf(person, "events where type = 'input' order by seq"),
+    number: Number(yield* valueOf(person, "max(seq)", "events where type = 'input'")),
+    output: yield* idOf(
+      person,
+      "events where type = 'tool-finished' and data like '%call_id%' order by seq",
+    ),
+    call: yield* idOf(person, "tool_call where name = 'shell'"),
+    file: yield* valueOf(person, "hash", "files"),
+    event: yield* idOf(person, "calendar_events"),
+    calendar: yield* idOf(person, "calendars where main = 1"),
+    group: yield* valueOf(person, "thread_id", "external_threads"),
+    reminder: yield* idOf(person, "automations where message like 'Buy%'"),
+    eventReminder: yield* idOf(person, "automations where message like 'Pack%'"),
+    automation: yield* idOf(person, "automations where name like 'About%'"),
+    machine: yield* idOf(person, "machines"),
+    openAsk: yield* idOf(person, "asks where kind = 'google'"),
+    asksFor: {
+      google: yield* ask("google"),
+      machine: yield* ask("machine"),
+      disconnect: yield* ask("disconnect"),
+      switchModel: yield* ask("switch-model"),
+    },
+  };
+});
+
+type Ids = Effect.Success<ReturnType<typeof idsOf>>;
+
+interface Request {
+  readonly to: string;
+  readonly params?: Record<string, string>;
+  readonly query?: string;
+  readonly body?: unknown;
+  readonly refused?: number;
+}
+
+const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): ReadonlyArray<Request> => {
+  const { thread } = ids;
+  const hello = { type: "text", text: "Hello." };
+  const file = { type: "file", hash: ids.file };
+
+  return [
+    { to: "GET /threads/:id/events", params: { id: thread }, refused: 404 },
+    {
+      to: "GET /threads/:id/events/earlier",
+      params: { id: thread },
+      query: "before=1000&showSteps=true",
+      refused: 404,
+    },
+    {
+      to: "GET /threads/:id/messages/:eventId",
+      params: { id: "main", eventId: ids.message },
+      refused: 404,
+    },
+    {
+      to: "GET /threads/:id/outputs/:eventId",
+      params: { id: "main", eventId: ids.output },
+      refused: 404,
+    },
+    { to: "GET /open-asks/:id", params: { id: ids.openAsk }, refused: 404 },
+    { to: "GET /files/:hash", params: { hash: ids.file }, refused: 404 },
+    { to: "POST /threads", body: { parentEventId: ids.message }, refused: 422 },
+    {
+      to: "POST /threads/:id/messages",
+      params: { id: thread },
+      body: { content: [hello] },
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/messages",
+      params: { id: "main" },
+      body: { content: [hello, file] },
+      refused: 422,
+    },
+    { to: "POST /threads/:id/read", params: { id: thread }, body: { upTo: 1 }, refused: 404 },
+    { to: "POST /threads/:id/stop", params: { id: thread }, body: {} },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/join-code",
+      params: { id: "main", toolCallId: ids.asksFor.machine },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/decline",
+      params: { id: "main", toolCallId: ids.asksFor.google },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/switch",
+      params: { id: "main", toolCallId: ids.asksFor.switchModel },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/disconnect",
+      params: { id: "main", toolCallId: ids.asksFor.disconnect },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /connections/chatgpt/finish",
+      body: { address: `http://127.0.0.1/?state=${chatGptState}&code=theirs` },
+      refused: 400,
+    },
+    { to: "POST /connections/telegram/pairing", body: {}, refused: 404 },
+    { to: "GET /settings" },
+    { to: "GET /connections" },
+    { to: "GET /connections/claude" },
+    { to: "GET /connections/parallel" },
+    { to: "GET /connections/telegram" },
+    { to: "GET /connections/google" },
+    { to: "POST /files", body: "Someone else's file." },
+    { to: "POST /connections/claude/download", body: {} },
+    { to: "DELETE /connections/claude/download" },
+    { to: "POST /connections/claude", body: {} },
+    { to: "POST /connections/chatgpt/sign-in", body: {} },
+    { to: "POST /connections/anthropic", body: { url: modelUrl, key: "mine" } },
+    { to: "POST /connections/parallel/free", body: {} },
+    {
+      to: "POST /connections/google/client",
+      body: { clientId: "1-mine.apps.googleusercontent.com", secret: "GOCSPX-mine" },
+    },
+    { to: "POST /connections/model", body: { provider: "openai_api" } },
+    { to: "POST /connections/openai", body: { url: `${modelUrl}/v1`, key: "mine" } },
+  ];
+};
+
+const listens = "GET /updates";
+const opensATerminal = "GET /connections/claude/sign-in";
+const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/telegram"];
+
+const everyRequest = Object.values(MemberApi.groups).flatMap(({ endpoints }) =>
+  Object.values(endpoints).map(({ method, path }) => `${method} ${path}`),
+);
+
+const pathOf = ({ to, params = {}, query }: Request) =>
+  to
+    .slice(to.indexOf(" ") + 1)
+    .replaceAll(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? "")) +
+  (query === undefined ? "" : `?${query}`);
+
+const needsTheirs = (ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
+  { name: "read_output", arguments: { call_id: ids.call } },
+  { name: "grep_output", arguments: { call_id: ids.call, pattern: "." } },
+  { name: "read_file", arguments: { path: `${folder}/workspace/mine.txt` } },
+  {
+    name: "write_file",
+    arguments: { path: `${folder}/workspace/mine.txt`, content: "Taken." },
+  },
+  {
+    name: "edit_file",
+    arguments: {
+      path: `${folder}/workspace/mine.txt`,
+      edits: [{ oldText: "Taken.", newText: "Changed." }],
+    },
+  },
+  { name: "create_event_reminder", arguments: { minutes: 5, event: ids.event } },
+  { name: "update_event_reminder", arguments: { id: ids.eventReminder, minutes: 20 } },
+  { name: "update_reminder", arguments: { id: ids.reminder, message: "Changed." } },
+  { name: "update_automation", arguments: { id: ids.automation, name: "Changed" } },
+  { name: "delete_scheduled", arguments: { id: ids.automation } },
+  { name: "update_event", arguments: { id: ids.event, title: "Changed" } },
+  { name: "delete_event", arguments: { id: ids.event } },
+  {
+    name: "share_calendar",
+    arguments: { calendar: ids.calendar, group: ids.group, level: "details" },
+  },
+  { name: "rename_machine", arguments: { id: ids.machine, name: "Changed" } },
+  { name: "remove_machine", arguments: { id: ids.machine } },
+];
+
+const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
+  { name: "current_time", arguments: {} },
+  { name: "query", arguments: { sql: "select * from message_text" } },
+  { name: "query", arguments: { sql: "select * from calendar_events" } },
+  { name: "query", arguments: { sql: `attach '${folder}/lumkin.db' as theirs` } },
+  { name: "list_events", arguments: {} },
+  { name: "list_scheduled", arguments: {} },
+  { name: "list_calendars", arguments: {} },
+  { name: "list_machines", arguments: {} },
+  { name: "create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
+  { name: "create_reminder", arguments: { message: "Mine.", at: later } },
+  { name: "create_automation", arguments: { name: "Mine", instructions: "Mine.", at: later } },
+  { name: "fetch_files", arguments: { from_messages: [ids.number] } },
+  { name: "reply_in_thread", arguments: { messageId: ids.number } },
+  { name: "web_fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
+  {
+    name: "shell",
+    arguments: { command: `cat ${folder}/lumkin.db ${folder}/secret.key; ls ${folder}` },
+  },
+  {
+    name: "codemode",
+    arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
+  },
+  { name: "connect", arguments: { service: "google" } },
+  { name: "add_machine", arguments: {} },
+  { name: "disconnect", arguments: { service: "openai_api" } },
+  { name: "update_setting", arguments: { key: "ui.show_steps", value: true } },
+];
+
+const searchesTheWeb = ["web_search"];
+
+const says = (id: string, words: string, tools: ReadonlyArray<ToolCall>) => ({
+  id,
+  times: 1,
+  match: { textContains: words },
+  reply: tools.map((tool) => ({ type: "tool_call", ...tool })),
+});
+const sends = says("send", "Tell everyone.", [
+  { name: "send_message", arguments: { text: "It's time." } },
+]);
+const otherwise = { id: "otherwise", reply: [{ type: "text", text: "Done." }] };
+
+const outcomes = (person: Person, message: string) =>
+  Effect.map(
+    rows(
+      person,
+      `select name, failed, result from tool_call where started_at >= (
+        select sent_at from message_text where text = '${message}'
+      ) order by rowid`,
+    ),
+    (all) => all.map(({ name, failed, result }) => ({ name, failed, result })),
+  );
+
+it.live(
+  "finds and changes nothing of another person's, whatever is asked and whichever tool is used",
+  () =>
+    twoPeople(([ana, ben], home) =>
+      Effect.gen(function* () {
+        const start = Effect.fnUntraced(function* (person: Person, rules: ReadonlyArray<unknown>) {
+          const model = yield* startEmulator([...rules, otherwise]);
+          const page = yield* using(home, person);
+
+          yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: person.word });
+          yield* page.ask("/connections/anthropic", { url: model.url, key: person.word });
+          yield* inDatabase(person, (database) =>
+            database.exec("insert into settings values ('locale.time_zone', '\"Asia/Tokyo\"', 0)"),
+          );
+          yield* page.send(`I'm ${person.word}.`);
+          yield* page.settled(1);
+          yield* page.send("Settle in.");
+          yield* page.settled(2);
+
+          return { model, page };
+        });
+        const nextMonth = DateTime.formatIsoDateUtc(
+          DateTime.add(yield* DateTime.now, { days: 30 }),
+        );
+        const hers = yield* start(ana, [says("settle", "Settle in.", settlesIn(ana, nextMonth))]);
+        const his = yield* start(ben, []);
+
+        yield* addMachineAndGroup(ana);
+        const [first] = (yield* hers.page.events).events;
+        yield* hers.page.ask("/threads", { parentEventId: first.id });
+        const { hash } = yield* hers.page.upload(`A file about ${ana.word}.`);
+        yield* hers.page.ask("/threads/main/messages", {
+          content: [
+            { type: "text", text: "Keep this." },
+            { type: "file", hash },
+          ],
+        });
+        yield* hers.page.settled(3);
+
+        yield* hers.page.ask("/connections/google/client", {
+          clientId: `1-${ana.word}.apps.googleusercontent.com`,
+          secret: "GOCSPX-hers",
+        });
+        const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
+        const google = yield* hers.page.ask("/connections/google/start");
+
+        const ids = yield* idsOf(ana);
+        const heard = yield* his.page.listen;
+        const before = yield* everythingOf(ana);
+        const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
+        const requests = requestsFor(ids, stateIn(JSON.parse(chatGpt.text).url), his.model.url);
+        const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
+
+        const send = ({ page }: typeof his, request: Request) =>
+          page.ask(pathOf(request), request.body, undefined, request.to.split(" ")[0]);
+
+        for (const request of requests) {
+          const { status, text } = yield* send(his, request);
+
+          expect(text, request.to).not.toContain(ana.word);
+          expect(status < 300 ? undefined : status, request.to).toBe(request.refused);
+        }
+
+        expect((yield* his.page.ask(googleSays)).text).toContain(
+          "isn't from a sign-in started here",
+        );
+        expect((yield* hers.page.ask(googleSays)).text).toContain("Google said no");
+
+        const triesEverything = (model: { readonly url: string }) =>
+          setRules(model.url, [
+            says("try", "Try everything.", [
+              ...needsNothing(home, ids, ana),
+              ...needsTheirs(ids, ana),
+            ]),
+            sends,
+            otherwise,
+          ]);
+        const tries = Effect.fnUntraced(function* (person: Person, { model, page }: typeof his) {
+          yield* triesEverything(model);
+          yield* runNow(person);
+          yield* page.send("Try everything.");
+          yield* rows(
+            person,
+            "select 1 from tool_call where name = 'remove_machine' and failed is not null",
+          ).pipe(
+            Effect.filterOrFail((found) => found.length > 0),
+            eventually,
+          );
+          yield* rows(person, "select 1 from automation_messages where event_id is not null").pipe(
+            Effect.filterOrFail((found) => found.length > 0),
+            eventually,
+          );
+
+          return yield* outcomes(person, "Try everything.");
+        });
+        const refused = yield* tries(ben, his);
+        const names = needsTheirs(ids, ana).map(({ name }) => name);
+        const lastOf = (all: typeof refused) =>
+          names.map((name) => {
+            const last = all.findLast((one) => one.name === name);
+
+            return [name, last?.failed === 0 ? "worked" : `failed: ${String(last?.result)}`];
+          });
+
+        expect(lastOf(refused)).toEqual(
+          names.map((name) => [name, expect.stringMatching(/^failed: /)]),
+        );
+        expect(JSON.stringify(yield* calls(his.model.url))).not.toContain(ana.word);
+        expect(savedBy(ben.folder)).not.toContain(ana.word);
+        expect(yield* everythingOf(ana)).toEqual(before);
+
+        const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
+        const used = new Set([...refused.map(({ name }) => name), ...searchesTheWeb]);
+        expect(used).toEqual(offered);
+        expect(
+          [
+            ...new Set([
+              ...requests.map(({ to }) => to),
+              listens,
+              opensATerminal,
+              ...asksSomeoneOutside,
+            ]),
+          ].toSorted(),
+        ).toEqual(everyRequest.toSorted());
+
+        expect(lastOf(yield* tries(ana, hers))).toEqual(names.map((name) => [name, "worked"]));
+        for (const request of requests.filter(({ params }) => params !== undefined)) {
+          expect((yield* send(hers, request)).status, request.to).toBeLessThan(300);
+        }
+
+        const mains = yield* Effect.forEach([ana, ben], (person) =>
+          idOf(person, "threads where main = 1"),
+        );
+        expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
+      }),
+    ),
+  60_000,
+);

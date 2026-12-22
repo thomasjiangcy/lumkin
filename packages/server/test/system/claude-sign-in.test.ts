@@ -27,7 +27,6 @@ it.live(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped();
-      const claude = yield* fs.makeTempDirectoryScoped();
 
       if (target === "executable") {
         const { version, binary } = sdkClaudeCode();
@@ -37,7 +36,7 @@ it.live(
         yield* fs.chmod(join(folder, "claude"), 0o755);
       }
 
-      const { url } = yield* serve({ LUMKIN_DATA_DIR: directory, CLAUDE_CONFIG_DIR: claude });
+      const { url } = yield* serve({ LUMKIN_DATA_DIR: directory });
       const link = (yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url })).stdout;
       const page = yield* newPage;
 

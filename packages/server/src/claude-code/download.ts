@@ -105,18 +105,23 @@ export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
   );
 
   let running: Fiber.Fiber<Download> | undefined;
+  const wantedBy = new Set<string>();
 
-  const start = Effect.gen(function* () {
+  const start = Effect.fnUntraced(function* (memberId: string) {
     if (state?._tag !== "Downloading") {
+      wantedBy.clear();
       state = { _tag: "Downloading", received: 0, total: null };
       running = yield* Effect.forkIn(download, scope);
     }
+    wantedBy.add(memberId);
 
     return state;
   });
 
-  const cancel = Effect.gen(function* () {
-    if (state?._tag !== "Downloading" || running === undefined) {
+  const cancel = Effect.fnUntraced(function* (memberId: string) {
+    wantedBy.delete(memberId);
+
+    if (wantedBy.size > 0 || state?._tag !== "Downloading" || running === undefined) {
       return;
     }
     yield* Fiber.interrupt(running);
@@ -140,13 +145,13 @@ export const downloader = Effect.fn("claudeCodeDownload.make")(function* (
     return state ?? ({ _tag: "Absent" } satisfies Download);
   });
 
-  const finished = Effect.gen(function* () {
+  const finished = Effect.fnUntraced(function* (memberId: string) {
     const now = yield* look;
 
     if (now._tag === "Ready") {
       return now;
     }
-    yield* start;
+    yield* start(memberId);
 
     if (running !== undefined) {
       yield* Fiber.await(running);

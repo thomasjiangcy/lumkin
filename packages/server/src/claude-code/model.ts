@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
 
 import type { ModelInfo, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -8,7 +7,6 @@ import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from
 import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
-import { Member } from "#member/member.ts";
 import { CurrentThread, type Effort, Model } from "#model/model.ts";
 
 interface Mark {
@@ -409,7 +407,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 ) {
   const claudeCode = yield* ClaudeCode;
   const scope = yield* Effect.scope;
-  const cwd = resolve((yield* Member).folder, "claude-code");
+  const cwd = claudeCode.directory;
   const conversations = new Map<string, Conversation>();
   const windows = new Map<string, number>();
 

@@ -59,7 +59,7 @@ export const MemberLumkin = Layer.mergeAll(
     ClaudePlan.layer,
     Parallel.layer,
     Telegram.layer,
-    ClaudeCode.layerHere,
+    ClaudeCode.layer,
   ]),
   Layer.provideMerge(Database),
 );

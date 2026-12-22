@@ -1,0 +1,154 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
+
+import { operatorId } from "#control/members.ts";
+import { Lumkin } from "#cli/serve.ts";
+import { Control } from "#control/control.ts";
+import { newSession } from "#login/sessions.ts";
+import { freePort } from "../system/lumkin.ts";
+
+export interface Person {
+  readonly id: string;
+  readonly word: string;
+  readonly folder: string;
+}
+
+export interface Home {
+  readonly root: string;
+  readonly url: string;
+}
+
+const configOf = ({ root, url }: Home) =>
+  ConfigProvider.layerAdd(
+    ConfigProvider.fromUnknown({
+      LUMKIN_DATA_DIR: root,
+      LUMKIN_PORT: new URL(url).port,
+      LUMKIN_URL: url,
+    }),
+    { asPrimary: true },
+  );
+
+export const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.retry(Schedule.spaced(Duration.millis(50))),
+    Effect.timeout(Duration.seconds(20)),
+  );
+
+export const savedBy = (folder: string): string =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .map((name) => join(folder, name))
+    .filter((path) => statSync(path).isFile())
+    .map((path) => readFileSync(path, "latin1"))
+    .join("\n");
+
+const inControl = <A, E>(home: Home, effect: Effect.Effect<A, E, Control>) =>
+  effect.pipe(Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(home)))));
+
+export const addMember = (home: Home, id: string) =>
+  inControl(
+    home,
+    Effect.flatMap(
+      Control,
+      (control) => control`insert into members (id, created_at) values (${id}, 0)`,
+    ),
+  );
+
+export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
+  const { url } = home;
+  const token = yield* inControl(home, newSession(person.id));
+  const cookie = `__Host-lumkin_session=${token}`;
+  const ask = (
+    path: string,
+    body?: unknown,
+    as = cookie,
+    method = body === undefined ? "GET" : "POST",
+  ) =>
+    Effect.promise(async () => {
+      const response = await fetch(`${url}${path}`, {
+        method,
+        redirect: "manual",
+        headers: { cookie: as, origin: url, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+
+      return {
+        status: response.status,
+        text: await response.text(),
+        location: response.headers.get("location"),
+      };
+    });
+
+  const events = Effect.map(ask("/threads/main/events"), ({ text }) => JSON.parse(text));
+
+  return {
+    ask,
+    cookie,
+    events,
+    listen: Effect.gen(function* () {
+      const stop = yield* Effect.acquireRelease(
+        Effect.sync(() => new AbortController()),
+        (stop) => Effect.sync(() => stop.abort()),
+      );
+      const response = yield* Effect.promise(() =>
+        fetch(`${url}/updates`, { headers: { cookie }, signal: stop.signal }),
+      );
+      let heard = "";
+      yield* Effect.promise(async () => {
+        for await (const text of (response.body ?? new ReadableStream()).pipeThrough(
+          new TextDecoderStream(),
+        )) {
+          heard += text;
+        }
+      }).pipe(Effect.ignoreCause, Effect.forkScoped);
+
+      return () => heard;
+    }),
+    send: (text: string) => ask("/threads/main/messages", { content: [{ type: "text", text }] }),
+    upload: (text: string) =>
+      Effect.promise(async () => {
+        const response = await fetch(`${url}/files`, {
+          method: "POST",
+          headers: { cookie, origin: url, "content-type": "text/plain" },
+          body: text,
+        });
+
+        return JSON.parse(await response.text());
+      }),
+    settled: (turns: number) =>
+      events.pipe(
+        Effect.filterOrFail(
+          ({ events, waiting }) =>
+            waiting.length === 0 &&
+            events.filter(({ type }: { type: string }) => type === "turn-finished").length >=
+              turns &&
+            events.at(-1).type === "turn-finished",
+        ),
+        eventually,
+      ),
+  };
+});
+
+export const second = "00000000-0000-4000-8000-000000000002";
+export const third = "00000000-0000-4000-8000-000000000003";
+
+export const twoPeople = <A, E>(
+  test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const home = { root, url: `http://localhost:${yield* freePort}` };
+    const operator = yield* inControl(home, operatorId);
+    const people = [
+      { id: operator, word: "apricot", folder: join(root, "people", operator) },
+      { id: second, word: "walnut", folder: join(root, "people", second) },
+    ] as const;
+
+    yield* addMember(home, second);
+    yield* Layer.build(Layer.fresh(Lumkin).pipe(Layer.provide(configOf(home))));
+
+    return yield* test(people, home);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));

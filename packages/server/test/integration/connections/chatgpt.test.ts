@@ -7,7 +7,6 @@ import { TestClock } from "effect/testing";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -28,6 +27,7 @@ import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
+  BundledClaudeCode,
   inNewDataDirectory,
   ServerSearch,
   withTelegramFiles,
@@ -63,7 +63,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     Online.layerMemory,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(Google.layer)),
-                    ClaudeCode.layer,
+                    BundledClaudeCode,
                   ),
                 ),
                 Layer.provide(LocalSecrets.layer),
