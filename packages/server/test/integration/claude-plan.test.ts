@@ -25,11 +25,10 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { MemberFolder } from "#control/member-folder.ts";
+import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Models } from "#model/models.ts";
-import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -52,6 +51,7 @@ import {
   withTelegramFiles,
 } from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const ClaudeCodeAt = (
   url: string,
@@ -60,7 +60,7 @@ const ClaudeCodeAt = (
 ) =>
   ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url }).pipe(
     Layer.provide(Layer.fresh(ClaudeCode.layer)),
-    Layer.provide(Layer.succeed(MemberFolder, home)),
+    Layer.provide(Layer.succeed(Member, { id: "someone", folder: home })),
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
@@ -380,7 +380,7 @@ const LumkinOnClaude = (
 ) =>
   SignedInAsOwner.pipe(
     Layer.provideMerge(
-      Layer.merge(Server, Workers).pipe(
+      Layer.merge(ServerForOne, Workers).pipe(
         Layer.provideMerge(NodeHttpServer.layerTest),
         Layer.provide([NewWorkspace, inProcess, toListeners, toWorkers]),
         Layer.provideMerge(

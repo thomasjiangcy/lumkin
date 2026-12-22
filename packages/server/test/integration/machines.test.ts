@@ -20,7 +20,7 @@ import { Socket } from "effect/socket";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -35,7 +35,6 @@ import { newSession } from "#login/sessions.ts";
 import { script } from "#machines/install.ts";
 import { builds } from "#releases/builds.ts";
 import { Releases } from "#releases/releases.ts";
-import { Server } from "#server.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Online } from "#machines/online.ts";
 import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
@@ -43,8 +42,9 @@ import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
-const TestServer = Server.pipe(
+const TestServer = ServerForOne.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -179,7 +179,7 @@ it.live("gives a card one code at a time, only to the owner, and only while it's
     const origin = "http://localhost";
     const owner = {
       origin,
-      cookie: `__Host-lumkin_session=${yield* newSession(yield* ownerMember)}`,
+      cookie: `__Host-lumkin_session=${yield* newSession(yield* operatorId)}`,
     };
 
     yield* showCard("card");
@@ -370,7 +370,7 @@ it.live("pings a machine, and lets go of one that stops answering", () =>
 );
 
 const serverOn = (port: number, url: string) =>
-  Server.pipe(
+  ServerForOne.pipe(
     Layer.provideMerge(NodeHttpServer.layer(createServer, { port, host: "127.0.0.1" })),
     Layer.provideMerge(
       Layer.mergeAll(

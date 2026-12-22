@@ -11,13 +11,13 @@ import { toWorkers } from "#thread/stops.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
 import { MaxUploadBytes } from "#files/uploads.ts";
-import { Server } from "#server.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const AnyUpload = SignedInAsOwner.pipe(
   Layer.provideMerge(
-    Server.pipe(
+    ServerForOne.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(

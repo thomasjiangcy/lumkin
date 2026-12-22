@@ -4,7 +4,6 @@ import { Effect, Fiber, Layer, Stream } from "effect";
 import { HttpClient } from "effect/http";
 
 import * as LocalFiles from "#files/local.ts";
-import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { updateSetting as setting } from "#settings.ts";
@@ -13,10 +12,11 @@ import { currentTime } from "#tools/current-time.ts";
 import { toListeners, Updates } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { inNewDataDirectory, main, ServerDatabase } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
-    Server.pipe(
+    ServerForOne.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(

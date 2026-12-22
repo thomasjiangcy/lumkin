@@ -7,11 +7,11 @@ CREATE TABLE migrations (
 
 CREATE TABLE members (
       id text primary key,
-      owner integer check (owner = 1),
+      operator integer check (operator = 1),
       created_at integer not null
     ) strict;
 
-CREATE UNIQUE INDEX one_owner on members (owner);
+CREATE UNIQUE INDEX one_operator on members (operator);
 
 CREATE TABLE passkey_links (
       token_hash text primary key,

@@ -11,14 +11,14 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
-import { Server } from "#server.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 import { newPasskey } from "./passkey.ts";
+import { ServerForOne } from "../one-person.ts";
 
 const TestServer = FromLumkinPages.pipe(
   Layer.provideMerge(
-    Server.pipe(
+    ServerForOne.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(

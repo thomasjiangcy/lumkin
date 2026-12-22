@@ -19,12 +19,16 @@ import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { Control } from "#control/control.ts";
-import { MemberFolder } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
+import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import { localIn } from "#environment/environments.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 
-export const Owner = MemberFolder.layerOwner.pipe(Layer.provideMerge(Control.layer));
+export const Owner = Effect.map(operatorId, Member.layer).pipe(
+  Layer.unwrap,
+  Layer.provideMerge(Control.layer),
+);
 
 export const main = "00000000-0000-4000-8000-000000000001";
 export const side = "00000000-0000-4000-8000-000000000002";

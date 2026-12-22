@@ -1,14 +1,14 @@
 import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { newPairingLink } from "#telegram/pairing.ts";
 import { telegramConnected } from "#telegram/polling.ts";
 import { Updates } from "#updates.ts";
 import { Telegram } from "./telegram.ts";
 
 export const TelegramHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "telegram",
   Effect.fn(function* (handlers) {
     const telegram = yield* Telegram;

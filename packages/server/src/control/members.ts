@@ -1,0 +1,29 @@
+import { Effect, Schema } from "effect";
+import { SqlSchema } from "effect/sql";
+
+import { Id } from "@lumkin/api/ids.ts";
+import { Control } from "./control.ts";
+
+const Row = Schema.Struct({ id: Id });
+
+export const operatorId = Effect.gen(function* () {
+  const control = yield* Control;
+  const find = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Row,
+    execute: () => control`select id from members where operator = 1`,
+  });
+
+  return (yield* find(undefined)).id;
+});
+
+export const memberIds = Effect.gen(function* () {
+  const control = yield* Control;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Row,
+    execute: () => control`select id from members order by created_at`,
+  });
+
+  return (yield* find(undefined)).map(({ id }) => id);
+});

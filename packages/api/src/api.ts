@@ -342,10 +342,9 @@ const SettingsGroup = HttpApiGroup.make("settings")
   .add(HttpApiEndpoint.get("read", "/settings", { success: Settings }))
   .middleware(SignedIn);
 
-export const LumkinApi = HttpApi.make("lumkin")
-  .add(SystemGroup)
-  .add(SetupGroup)
-  .add(SignInGroup)
+export const ControlApi = HttpApi.make("control").add(SystemGroup).add(SetupGroup).add(SignInGroup);
+
+export const MemberApi = HttpApi.make("member")
   .add(ThreadsGroup)
   .add(UpdatesGroup)
   .add(FilesGroup)
@@ -360,3 +359,5 @@ export const LumkinApi = HttpApi.make("lumkin")
   .add(GoogleGroup)
   .add(MachinesGroup)
   .add(SettingsGroup);
+
+export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

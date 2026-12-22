@@ -10,7 +10,6 @@ import { SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
-import { guessTimeZone } from "#settings.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
 import { newSession } from "./sessions.ts";
@@ -74,7 +73,6 @@ export const register = Effect.fn("login.register")(function* (
   publicUrl: URL,
   token: string,
   response: typeof RegistrationResponse.Type,
-  timeZone: string | undefined,
 ) {
   const control = yield* Control;
   const challenges = yield* Challenges;
@@ -111,7 +109,7 @@ export const register = Effect.fn("login.register")(function* (
   const { credential } = verification.registrationInfo;
   const now = yield* Clock.currentTimeMillis;
 
-  const session = yield* control.withTransaction(
+  return yield* control.withTransaction(
     Effect.gen(function* () {
       const { memberId } = yield* usableLink(token);
 
@@ -125,13 +123,7 @@ export const register = Effect.fn("login.register")(function* (
       })}`;
       yield* control`delete from passkey_links`;
 
-      return yield* newSession(memberId);
+      return { memberId, session: yield* newSession(memberId) };
     }),
   );
-
-  if (timeZone !== undefined) {
-    yield* guessTimeZone(timeZone);
-  }
-
-  return session;
 });

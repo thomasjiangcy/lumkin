@@ -4,16 +4,16 @@ import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
-import { Server } from "#server.ts";
 import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
+import { ServerForOne } from "../one-person.ts";
 
-const TestServer = Server.pipe(
+const TestServer = ServerForOne.pipe(
   Layer.provideMerge(NodeHttpServer.layerTest),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -42,8 +42,8 @@ const fromLumkin = (session: string) => ({
 
 it.live("refuses the API without a session, or once it has ended or expired", () =>
   Effect.gen(function* () {
-    const ended = yield* newSession(yield* ownerMember);
-    const expired = yield* newSession(yield* ownerMember);
+    const ended = yield* newSession(yield* operatorId);
+    const expired = yield* newSession(yield* operatorId);
 
     expect(yield* status(read, { origin: "http://localhost" })).toBe(401);
     expect(yield* status(read, fromLumkin(ended))).toBe(200);
@@ -58,7 +58,7 @@ it.live("refuses the API without a session, or once it has ended or expired", ()
 
 it.live("refuses a change from another site, or from no page at all", () =>
   Effect.gen(function* () {
-    const { cookie } = fromLumkin(yield* newSession(yield* ownerMember));
+    const { cookie } = fromLumkin(yield* newSession(yield* operatorId));
 
     expect(
       yield* Effect.all([

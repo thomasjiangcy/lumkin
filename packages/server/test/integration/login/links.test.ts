@@ -4,7 +4,7 @@ import { SqlSchema } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Control } from "#control/control.ts";
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { AlreadySetUp, hashOf, newPasskeyLink } from "#login/links.ts";
 import { NewDatabase } from "../new-database.ts";
 
@@ -44,7 +44,7 @@ it.live("makes no link once there's an owner", () =>
 
     yield* control`insert into passkeys ${control.insert({
       credential_id: "a",
-      member_id: yield* ownerMember,
+      member_id: yield* operatorId,
       public_key: new Uint8Array([1]),
       counter: 0,
       transports: "[]",

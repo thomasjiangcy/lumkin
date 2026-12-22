@@ -16,7 +16,7 @@ import {
 } from "effect/http";
 import { SqlClient } from "effect/sql";
 
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -25,8 +25,8 @@ import { Owner, ServerDatabase } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { newSession } from "#login/sessions.ts";
-import { Server } from "#server.ts";
 import * as Telemetry from "#telemetry.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const Value = Schema.Struct({
   stringValue: Schema.optionalKey(Schema.String),
@@ -157,7 +157,7 @@ describe("telemetry", { concurrent: false }, () => {
       yield* HttpServer.addressFormattedWith((endpoint) =>
         HttpClient.get("/health").pipe(
           Effect.provide(
-            Server.pipe(
+            ServerForOne.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([ServerDatabase, LocalFiles.layer, inProcess, toListeners, toWorkers]),
               Layer.provide(Owner),
@@ -198,7 +198,7 @@ describe("telemetry", { concurrent: false }, () => {
         Effect.gen(function* () {
           const link = yield* newPasskeyLink(new URL("http://localhost"));
           const token = new URL(link).hash.slice(1);
-          const session = yield* newSession(yield* ownerMember);
+          const session = yield* newSession(yield* operatorId);
           const cookie = `__Host-lumkin_session=${session}`;
           const response = {
             id: "a",
@@ -236,7 +236,7 @@ describe("telemetry", { concurrent: false }, () => {
         }).pipe(
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           Effect.provide(
-            Server.pipe(
+            ServerForOne.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge(ServerDatabase),
               Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
@@ -257,7 +257,7 @@ describe("telemetry", { concurrent: false }, () => {
       for (const name of [
         "login.registrationOptions",
         "login.register",
-        "login.isSession",
+        "login.memberWith",
         "login.endSession",
       ]) {
         expect(spans).toContain(name);

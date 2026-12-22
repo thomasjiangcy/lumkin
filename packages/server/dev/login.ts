@@ -11,7 +11,7 @@ import { SqlClient } from "effect/sql";
 
 import { SessionCookie } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
-import { ownerMember } from "#control/member-folder.ts";
+import { operatorId } from "#control/members.ts";
 import { newSession, sessionCookieOptions } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
@@ -68,7 +68,7 @@ export async function loginLink(filename: string) {
     }
     used = true;
     server.close();
-    void Effect.runPromise(Effect.flatMap(ownerMember, newSession).pipe(Effect.provide(db))).then(
+    void Effect.runPromise(Effect.flatMap(operatorId, newSession).pipe(Effect.provide(db))).then(
       (token) => {
         const cookie = Cookies.makeCookieUnsafe(SessionCookie.key, token, sessionCookieOptions);
         response.writeHead(204, { "Set-Cookie": Cookies.serializeCookie(cookie) }).end();

@@ -32,7 +32,6 @@ import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
-import { Server } from "#server.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -53,6 +52,7 @@ import {
   startTelegramApi,
   startTelegramBot,
 } from "./telegram-api.ts";
+import { ServerForOne } from "../one-person.ts";
 
 const Read = Schema.Struct({
   asks: Schema.Array(
@@ -173,7 +173,7 @@ const connecting = [
   { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
 ];
 
-const Served = Layer.merge(Server, Workers);
+const Served = Layer.merge(ServerForOne, Workers);
 const ServedWithTelegram = Layer.mergeAll(Served, Polling, Delivery);
 
 const serving = <A, E, R>(

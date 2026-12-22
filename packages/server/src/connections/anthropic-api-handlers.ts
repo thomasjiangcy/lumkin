@@ -1,12 +1,12 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { modelConnected } from "#thread/answers.ts";
 import { AnthropicApi } from "./anthropic-api.ts";
 
 export const AnthropicApiHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "anthropicApi",
   Effect.fn(function* (handlers) {
     const anthropicApi = yield* AnthropicApi;

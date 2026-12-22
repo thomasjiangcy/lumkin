@@ -14,7 +14,6 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
-import { Server } from "#server.ts";
 import { updateSetting } from "#settings.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import {
@@ -25,10 +24,11 @@ import {
   ServerDatabase,
   side,
 } from "./new-database.ts";
+import { ServerForOne } from "./one-person.ts";
 
 const TestServer = SignedInAsOwner.pipe(
   Layer.provideMerge(
-    Server.pipe(
+    ServerForOne.pipe(
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provideMerge(
         Layer.mergeAll(

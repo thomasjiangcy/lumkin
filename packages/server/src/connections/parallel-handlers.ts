@@ -3,9 +3,8 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
-import { LumkinApi } from "@lumkin/api";
+import { MemberApi } from "@lumkin/api";
 import { publicUrl } from "#login/public-url.ts";
-import { signedIn } from "#login/sessions.ts";
 import { Search } from "#search/search.ts";
 import { searchConnected, useFreeSearch } from "#thread/answers.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -13,7 +12,7 @@ import { Updates } from "#updates.ts";
 import { Parallel } from "./parallel.ts";
 
 export const ParallelHandlers = HttpApiBuilder.group(
-  LumkinApi,
+  MemberApi,
   "parallel",
   Effect.fn(function* (handlers) {
     const parallel = yield* Parallel;
@@ -43,10 +42,6 @@ export const ParallelHandlers = HttpApiBuilder.group(
 );
 
 const startSignIn = Effect.gen(function* () {
-  if (!(yield* signedIn)) {
-    return HttpServerResponse.redirect("/sign-in");
-  }
-
   const parallel = yield* Parallel;
   const { origin } = yield* publicUrl;
   const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();

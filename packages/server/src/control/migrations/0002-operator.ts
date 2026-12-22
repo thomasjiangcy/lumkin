@@ -1,10 +1,10 @@
 import type { Migration } from "#database/migrator.ts";
 import { uuidInSql } from "#database/uuid.ts";
 
-export const owner: Migration = {
-  name: "0002_owner",
+export const operator: Migration = {
+  name: "0002_operator",
   statements: [
-    `insert into members (id, owner, created_at)
+    `insert into members (id, operator, created_at)
       select ${uuidInSql}, 1, max(applied_at) from migrations`,
   ],
 };
