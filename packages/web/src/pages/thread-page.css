@@ -542,11 +542,6 @@
   }
 
   @media (max-width: 600px) {
-    .top {
-      padding-inline: max(1.375rem, env(safe-area-inset-left))
-        max(1.375rem, env(safe-area-inset-right));
-    }
-
     .column {
       padding-inline: max(1.25rem, env(safe-area-inset-left))
         max(1.25rem, env(safe-area-inset-right));

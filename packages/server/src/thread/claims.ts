@@ -33,7 +33,6 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         select latest.thread_id from latest join events on events.id = latest.id
         where events.type <> ${turnFinished}
         union
-        -- Handed a message, before it has answered.
         select id from threads
         where handed_off = 1 and not exists (select 1 from events where events.thread_id = threads.id)
       )
@@ -44,8 +43,6 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         select 1 from claims
         where claims.thread_id = ready.thread_id and claims.expires_at > ${now}
       )
-      -- A thread waits for main to finish the turn its message is in, which it then reads, unless
-      -- it was handed the message, and reads only up to it.
       and not exists (
         select 1 from threads join events as parent on parent.id = threads.parent_event_id
         where threads.id = ready.thread_id and threads.handed_off = 0
