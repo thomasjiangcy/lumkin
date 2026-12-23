@@ -55,9 +55,12 @@ it.live("invites someone from a card, who gets a Lumkin of their own on the page
     yield* Effect.promise(async () => {
       await hers.goto(link);
       await hers.getByRole("heading", { name: "You're invited to Lumkin" }).waitFor();
-      expect(hers.url()).toBe(`${url}/invite`);
+      await hers.reload();
       await hers.getByRole("button", { name: "Create a passkey" }).click();
       await hers.getByText("Which provider should Lumkin use?").waitFor();
+      expect(hers.url()).toBe(`${url}/`);
+      await hers.goBack();
+      expect(hers.url()).toBe("about:blank");
       expect(await hers.getByText("Invite Ana.").count()).toBe(0);
 
       await mine.getByText("Ana joined", { exact: true }).waitFor();

@@ -22,7 +22,7 @@ it.live("makes a passkey once at a time, and again when none was made", () =>
       .expectExact(CreatePasskey.make({ token: "token" }))
       .resolve(CreatePasskey, completed("cancelled"))
       .expect(status)
-      .toHaveText("No passkey was made. Try again.")
+      .toHaveText("No passkey was made. Try again, or open this page in Safari or Chrome.")
       .click(create)
       .resolve(CreatePasskey, completed("done"))
       .expectExact(OpenThread.make())
