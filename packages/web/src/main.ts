@@ -11,6 +11,7 @@ import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/
 import { ReadAgain } from "#thread/components/tool-output.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
+import { ExpiredPage } from "#pages/shared/expired-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
@@ -77,6 +78,12 @@ const page = (root: HTMLElement) => {
       },
       root,
     );
+  }
+
+  if (location.pathname.startsWith("/shared/")) {
+    document.title = "Lumkin";
+
+    return BrowserHost.mount(ExpiredPage, {}, root);
   }
 
   if (location.pathname === "/sign-in") {

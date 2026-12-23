@@ -35,7 +35,7 @@ const policy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const page = read("index.html").pipe(
+export const page = read("index.html").pipe(
   Effect.flatMap(
     Option.match({
       onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),

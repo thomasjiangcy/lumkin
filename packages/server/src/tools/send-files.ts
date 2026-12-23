@@ -1,10 +1,16 @@
 import { Effect, Option, Schema, Stream } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { filesPerMessage } from "@lumkin/api";
+import { StoredFile } from "@lumkin/api/content.ts";
 import { Environment } from "#environment/environment.ts";
 import { mediaTypeNamed, mediaTypeOf } from "#files/media-type.ts";
+import { FileStore } from "#files/store.ts";
 import { upload } from "#files/uploads.ts";
+import { workspacePath } from "#thread/attachments.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
+
+const Sent = Schema.Struct({ file: Schema.fromJsonString(StoredFile) });
 
 const nameIn = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
@@ -21,7 +27,22 @@ const whyNot = (path: string, { reason, message }: { reason: string; message: st
   }
 };
 
-const kept = Effect.fnUntraced(function* (path: string) {
+const sentBefore = Effect.fnUntraced(function* (threadId: string, path: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const store = yield* FileStore;
+  const rows = yield* sql`
+    select file.value as file from events, json_each(events.data, '$.sent') as file
+    where events.thread_id = ${threadId} and events.type = 'tool-finished'
+    order by events.seq desc
+  `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Sent))), Effect.orDie);
+  const file = rows.map(({ file }) => file).find((file) => workspacePath(file) === path);
+
+  return file !== undefined && Option.isSome(yield* store.has(file.hash))
+    ? Option.some(file)
+    : Option.none();
+});
+
+const kept = Effect.fnUntraced(function* (threadId: string, path: string) {
   const { readFile } = yield* Environment;
   const name = nameIn(path);
 
@@ -32,7 +53,16 @@ const kept = Effect.fnUntraced(function* (path: string) {
     Effect.flatMap((mediaType) => upload(readFile(path), mediaType)),
     Effect.map((stored) => ({ type: "file" as const, ...stored, name })),
     Effect.catchTags({
-      FileError: (error) => Effect.fail(whyNot(path, error)),
+      FileError: (error) =>
+        error.reason === "NotFound"
+          ? sentBefore(threadId, path).pipe(
+              Effect.flatMap(Effect.fromOption),
+              Effect.catchTags({
+                NoSuchElementError: () => Effect.fail(whyNot(path, error)),
+                FileError: (unreachable) => Effect.fail(whyNot(path, unreachable)),
+              }),
+            )
+          : Effect.fail(whyNot(path, error)),
       UploadTooLarge: ({ maxBytes }) =>
         Effect.fail(
           `${path} is over ${Math.floor(maxBytes / 1024 ** 2)} MB, the most you can send.`,
@@ -58,10 +88,15 @@ export const sendFiles = makeTool({
     }),
   }),
   replay: "safe",
-  run: ({ files, originals }) =>
-    Effect.map(Effect.forEach([...new Set(files)], kept), (sent) => ({
-      content: text(`Sent ${sent.map(({ name }) => name).join(", ")}.`),
-      sent,
-      ...(originals === true ? { originals } : {}),
-    })),
+  run: ({ files, originals }, { threadId }) =>
+    Effect.map(
+      Effect.forEach([...new Set(files)], (path) => kept(threadId, path)),
+      (sent) => ({
+        content: text(
+          `Sent. To send the same files again, even if they've changed since, use: ${sent.map(workspacePath).join(", ")}`,
+        ),
+        sent,
+        ...(originals === true ? { originals } : {}),
+      }),
+    ),
 });

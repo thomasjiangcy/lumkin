@@ -1,5 +1,4 @@
 import type { StoredFile } from "@lumkin/api/content.ts";
-import type { Audience } from "#external/threads.ts";
 import { escape, type Part, sizeOf } from "./format.ts";
 
 type File = typeof StoredFile.Type;
@@ -11,22 +10,26 @@ export const fileLost = (file: File): Part => ({
   plain: `${nameOf(file)} couldn't be sent. Ask for it again.`,
 });
 
-export const fileElsewhere = (file: File, audience: Audience, origin: string): Part => {
-  const size = sizeOf(file.size);
+const linked = (file: File, link: string, words: string, note = ""): Part => {
+  return {
+    html: `<b>${escape(nameOf(file))}</b> · ${sizeOf(file.size)}\n<a href="${escape(link)}">${words}</a>${note && `\n${note}`}`,
+    plain: `${nameOf(file)} · ${sizeOf(file.size)}\n${words}: ${link}${note && `\n${note}`}`,
+  };
+};
 
-  if (audience === "shared") {
-    return {
-      html: `<b>${escape(nameOf(file))}</b> · ${size}\nThis couldn't be sent here.`,
-      plain: `${nameOf(file)} · ${size}\nThis couldn't be sent here.`,
-    };
-  }
+export const ownersLink = (file: File, origin: string) => {
   const link = new URL(`/download/${file.hash}`, origin);
 
   if (file.name !== undefined) {
     link.searchParams.set("name", file.name);
   }
-  return {
-    html: `<b>${escape(nameOf(file))}</b> · ${size}\n<a href="${escape(link.href)}">Open in Lumkin</a>`,
-    plain: `${nameOf(file)} · ${size}\nOpen in Lumkin: ${link.href}`,
-  };
+  return linked(file, link.href, "Open in Lumkin");
 };
+
+export const groupsLink = (file: File, origin: string, token: string) =>
+  linked(
+    file,
+    new URL(`/shared/${token}`, origin).href,
+    "Download",
+    "Anyone with this link can open it for 24 hours.",
+  );

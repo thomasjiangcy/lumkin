@@ -142,6 +142,9 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       const download = await downloading;
       expect(download.suggestedFilename()).toBe("Trip & list.txt");
       await page.getByText("Signed in.").waitFor();
+
+      expect((await page.goto(`${url}/shared/nothing`))?.status()).toBe(404);
+      await page.getByRole("heading", { name: "This link has expired." }).waitFor();
     });
 
     yield* Effect.promise(async () => {

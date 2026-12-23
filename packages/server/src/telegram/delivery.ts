@@ -43,6 +43,7 @@ import {
   unsentQuestions,
 } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
@@ -60,7 +61,7 @@ import {
   newSignInCard,
   runFailureNotice,
 } from "./cards.ts";
-import { fileElsewhere, fileLost } from "./files-sent.ts";
+import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts } from "./format.ts";
 
@@ -236,12 +237,12 @@ const sendNotice = (
     );
 };
 
-const sendFile = Effect.fn("telegram.sendFile")(function* (
+const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
   telegram: typeof Telegram.Service,
   bot: Bot,
   chatId: number,
   { file, original }: Extract<Next, { kind: "file" }>,
-  elsewhere: Part,
+  linkTo: Effect.Effect<Part, never, R>,
 ) {
   const store = yield* FileStore;
   const kept = yield* Effect.mapError(store.has(file.hash), () => new TelegramUnavailable({}));
@@ -250,7 +251,7 @@ const sendFile = Effect.fn("telegram.sendFile")(function* (
     return yield* sendNotice(telegram, bot, chatId, fileLost(file));
   }
   if (file.size > largestSent) {
-    return yield* sendNotice(telegram, bot, chatId, elsewhere);
+    return yield* sendNotice(telegram, bot, chatId, yield* linkTo);
   }
 
   return yield* telegram
@@ -263,7 +264,9 @@ const sendFile = Effect.fn("telegram.sendFile")(function* (
     })
     .pipe(
       Effect.catchTag("MessageRefused", (refused) =>
-        refused.chatGone ? Effect.fail(refused) : sendNotice(telegram, bot, chatId, elsewhere),
+        refused.chatGone
+          ? Effect.fail(refused)
+          : Effect.flatMap(linkTo, (link) => sendNotice(telegram, bot, chatId, link)),
       ),
     );
 });
@@ -425,6 +428,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   origin: string,
   threadId: string,
 ) {
+  const { id: memberId } = yield* Member;
   const linked = yield* reachable(threadId);
 
   if (Option.isNone(linked)) {
@@ -484,17 +488,19 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
     if (next.value.kind === "file") {
       const { eventId, index, file } = next.value;
+      const linkTo = yield* Effect.cachedWithTTL(
+        linked.value.audience === "shared"
+          ? Effect.map(Effect.orDie(shareFile(memberId, file)), (token) =>
+              groupsLink(file, origin, token),
+            )
+          : Effect.succeed(ownersLink(file, origin)),
+        Duration.hours(1),
+      );
       const sent = yield* persist(
         telegram,
         bot,
         chatId,
-        sendFile(
-          telegram,
-          bot,
-          chatId,
-          next.value,
-          fileElsewhere(file, linked.value.audience, origin),
-        ),
+        sendFile(telegram, bot, chatId, next.value, linkTo),
       );
 
       if (Option.isNone(sent)) {

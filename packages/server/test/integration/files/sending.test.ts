@@ -92,7 +92,9 @@ for (const place of ["server", "bucket"]) {
           yield* say("Send the other");
           expect(yield* finished).toHaveLength(1);
           const asked = JSON.stringify(yield* calls(model.url));
-          expect(asked).toContain("Sent packing.csv, shibuya.txt.");
+          expect(asked).toContain(
+            `use: attachments/${list.hash.slice(0, 8)}/packing.csv, attachments/${photo.hash.slice(0, 8)}/shibuya.txt`,
+          );
           expect(asked).toContain("Nothing was sent. missing.pdf doesn't exist.");
           expect(asked).not.toContain("image/png");
 

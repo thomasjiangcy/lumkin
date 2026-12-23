@@ -50,6 +50,7 @@ export const MemberLumkin = Layer.mergeAll(
   WatchProblem,
 ).pipe(
   Layer.provideMerge(CalendarSync.layer),
+  Layer.provideMerge(PlacedFiles.layer),
   Layer.provide(Calendars),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
@@ -58,7 +59,6 @@ export const MemberLumkin = Layer.mergeAll(
     ConnectedTranscription.layer,
     McpServers.layer,
     LocalOutputs.layer,
-    PlacedFiles.layer,
     FileSources.layerFrom(telegramFiles),
     localInData,
     toWorkers,

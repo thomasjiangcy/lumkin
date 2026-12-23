@@ -5,6 +5,7 @@ import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { operatorId } from "#control/members.ts";
+import { shareFile } from "#control/shared-files.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -58,94 +59,109 @@ describe("telemetry", { concurrent: false }, () => {
     }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 
-  it.live("never sends a setup link's token, a session's, or a sign-in code or state", () =>
-    Effect.gen(function* () {
-      const envelopes = yield* collect;
-      const post = (url: string, body: unknown, cookie = "") =>
-        HttpClientRequest.post(url).pipe(
-          HttpClientRequest.setHeaders({ origin: "http://localhost", cookie }),
-          HttpClientRequest.bodyJsonUnsafe(body),
-          HttpClient.execute,
-        );
-
-      const code = "ac_never-sent";
-      const googleCode = "4/google-code-never-sent";
-      const googleState = "google-state-never-sent";
-      const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
-        Effect.gen(function* () {
-          const link = yield* newPasskeyLink(new URL("http://localhost"));
-          const token = new URL(link).hash.slice(1);
-          const session = yield* newSession(yield* operatorId);
-          const cookie = `__Host-lumkin_session=${session}`;
-          const response = {
-            id: "a",
-            rawId: "a",
-            type: "public-key",
-            response: { clientDataJSON: "a", attestationObject: "a" },
-            clientExtensionResults: {},
-          };
-
-          yield* post("/setup/options", { token });
-          yield* post("/setup/options", { token: `${token}x` });
-          yield* post("/setup", { token, response });
-          yield* post("/setup", { token, response: { ...response, response: {} } });
-          yield* post(
-            "/threads/main/messages",
-            { content: [{ type: "text", text: "Hi." }] },
-            cookie,
-          );
-          yield* post(
-            "/connections/chatgpt/finish",
-            { address: `http://127.0.0.1:1455/auth/callback?code=${code}&state=a` },
-            cookie,
-          );
-          yield* HttpClientRequest.get(
-            `/connections/google/finish?code=${encodeURIComponent(googleCode)}&state=${googleState}`,
-          ).pipe(HttpClientRequest.setHeaders({ cookie }), HttpClient.execute);
-          yield* post("/sign-out", {}, cookie);
-          yield* post(
-            "/threads/main/messages",
-            { content: [{ type: "text", text: "Hi." }] },
-            cookie,
+  it.live(
+    "never sends a setup link's token, a shared file's, a session's, or a sign-in code or state",
+    () =>
+      Effect.gen(function* () {
+        const envelopes = yield* collect;
+        const post = (url: string, body: unknown, cookie = "") =>
+          HttpClientRequest.post(url).pipe(
+            HttpClientRequest.setHeaders({ origin: "http://localhost", cookie }),
+            HttpClientRequest.bodyJsonUnsafe(body),
+            HttpClient.execute,
           );
 
-          return [token, session, code, googleCode, encodeURIComponent(googleCode), googleState];
-        }).pipe(
-          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-          Effect.provide(
-            ServerForOne.pipe(
-              Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provideMerge(ServerDatabase),
-              Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
-              Layer.provideMerge(Owner),
-              Layer.provide(Telemetry.layer),
-              Layer.provide(sendingTo(endpoint)),
+        const code = "ac_never-sent";
+        const googleCode = "4/google-code-never-sent";
+        const googleState = "google-state-never-sent";
+        const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
+          Effect.gen(function* () {
+            const link = yield* newPasskeyLink(new URL("http://localhost"));
+            const token = new URL(link).hash.slice(1);
+            const session = yield* newSession(yield* operatorId);
+            const cookie = `__Host-lumkin_session=${session}`;
+            const response = {
+              id: "a",
+              rawId: "a",
+              type: "public-key",
+              response: { clientDataJSON: "a", attestationObject: "a" },
+              clientExtensionResults: {},
+            };
+
+            yield* post("/setup/options", { token });
+            yield* post("/setup/options", { token: `${token}x` });
+            yield* post("/setup", { token, response });
+            yield* post("/setup", { token, response: { ...response, response: {} } });
+            yield* post(
+              "/threads/main/messages",
+              { content: [{ type: "text", text: "Hi." }] },
+              cookie,
+            );
+            yield* post(
+              "/connections/chatgpt/finish",
+              { address: `http://127.0.0.1:1455/auth/callback?code=${code}&state=a` },
+              cookie,
+            );
+            yield* HttpClientRequest.get(
+              `/connections/google/finish?code=${encodeURIComponent(googleCode)}&state=${googleState}`,
+            ).pipe(HttpClientRequest.setHeaders({ cookie }), HttpClient.execute);
+            yield* post("/sign-out", {}, cookie);
+            yield* post(
+              "/threads/main/messages",
+              { content: [{ type: "text", text: "Hi." }] },
+              cookie,
+            );
+
+            const shared = yield* shareFile(yield* operatorId, { hash: "0".repeat(64) });
+            const { status } = yield* HttpClient.get(`/shared/${shared}`);
+
+            expect(status).toBe(404);
+
+            return [
+              token,
+              shared,
+              session,
+              code,
+              googleCode,
+              encodeURIComponent(googleCode),
+              googleState,
+            ];
+          }).pipe(
+            Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+            Effect.provide(
+              ServerForOne.pipe(
+                Layer.provideMerge(NodeHttpServer.layerTest),
+                Layer.provideMerge(ServerDatabase),
+                Layer.provide([LocalFiles.layer, inProcess, toListeners, toWorkers]),
+                Layer.provideMerge(Owner),
+                Layer.provide(Telemetry.layer),
+                Layer.provide(sendingTo(endpoint)),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      const received = yield* Ref.get(envelopes);
-      const spans = received
-        .filter(({ path }) => path === "/v1/traces")
-        .map(({ body }) => new TextDecoder("latin1").decode(body))
-        .join("\n");
+        const received = yield* Ref.get(envelopes);
+        const spans = received
+          .filter(({ path }) => path === "/v1/traces")
+          .map(({ body }) => new TextDecoder("latin1").decode(body))
+          .join("\n");
 
-      for (const name of [
-        "login.registrationOptions",
-        "login.register",
-        "login.memberWith",
-        "login.endSession",
-      ]) {
-        expect(spans).toContain(name);
-      }
+        for (const name of [
+          "login.registrationOptions",
+          "login.register",
+          "login.memberWith",
+          "login.endSession",
+        ]) {
+          expect(spans).toContain(name);
+        }
 
-      const everything = everythingIn(received);
+        const everything = everythingIn(received);
 
-      for (const token of tokens) {
-        expect(everything).not.toContain(token);
-      }
-    }).pipe(Effect.scoped, Effect.provide(Collector)),
+        for (const token of tokens) {
+          expect(everything).not.toContain(token);
+        }
+      }).pipe(Effect.scoped, Effect.provide(Collector)),
   );
 
   it.live("sends the reason for a failure with its annotations", () =>
