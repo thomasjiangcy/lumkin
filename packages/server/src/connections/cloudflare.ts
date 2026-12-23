@@ -1,4 +1,15 @@
-import { Context, Data, Duration, Effect, Layer, Option, Redacted, Schedule, Schema } from "effect";
+import {
+  Clock,
+  Context,
+  Data,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schedule,
+  Schema,
+} from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
@@ -23,15 +34,22 @@ const Refusal = Schema.Struct({ errors: Schema.Array(Schema.Struct({ code: Schem
 
 const model = "@cf/openai/whisper-large-v3-turbo";
 const dailyAllowanceUsed = 3036;
+const accountProblems = new Set([3023, 5035]);
+const modelGone = new Set([5007, 5028, 3042]);
+const day = Duration.toMillis(Duration.days(1));
 
 const whyNot = (status: number, codes: ReadonlyArray<number>) =>
   codes.includes(dailyAllowanceUsed)
     ? "used-up"
-    : status === 401 || status === 403 || status === 404
-      ? "refused"
-      : status === 408 || status === 429 || status >= 500
-        ? "unavailable"
-        : "unusable";
+    : codes.some((code) => accountProblems.has(code))
+      ? "account"
+      : codes.some((code) => modelGone.has(code))
+        ? "outdated"
+        : status === 401 || status === 403 || status === 404
+          ? "refused"
+          : status === 408 || status === 429 || status >= 500
+            ? "unavailable"
+            : "unusable";
 
 const accountShape = /^[0-9a-f]{32}$/;
 
@@ -76,7 +94,12 @@ const make = Effect.fn("cloudflare.make")(function* (url: string) {
             Effect.orElseSucceed(() => []),
           );
 
-          return yield* new NotTranscribed({ why: whyNot(response.status, codes) });
+          const why = whyNot(response.status, codes);
+          const now = yield* Clock.currentTimeMillis;
+
+          return yield* new NotTranscribed(
+            why === "used-up" ? { why, until: (Math.floor(now / day) + 1) * day } : { why },
+          );
         }
         const { result } = yield* HttpClientResponse.schemaBodyJson(Heard)(response);
 

@@ -237,6 +237,7 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
       body: { clientId: "1-mine.apps.googleusercontent.com", secret: "GOCSPX-mine" },
       refused: 403,
     },
+    { to: "POST /connections/transcription/check", body: {}, refused: 403 },
     {
       to: "POST /connections/cloudflare",
       body: { accountId: "0123456789abcdef0123456789abcdef", token: "mine" },

@@ -21,6 +21,8 @@ export const lengthOf = (seconds: number) =>
 export const NoTranscript = Schema.Literals([
   "not-connected",
   "refused",
+  "account",
+  "outdated",
   "used-up",
   "unavailable",
   "unusable",
@@ -28,7 +30,7 @@ export const NoTranscript = Schema.Literals([
 
 export const Transcript = Schema.Union([
   Schema.Struct({ text: Schema.String }),
-  Schema.Struct({ missing: NoTranscript }),
+  Schema.Struct({ missing: NoTranscript, until: Schema.optionalKey(Schema.Int) }),
 ]);
 
 export const StoredFile = Schema.Struct({

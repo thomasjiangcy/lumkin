@@ -3,6 +3,7 @@ import { Effect, Layer, Option } from "effect";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { Control } from "#control/control.ts";
 import { sharedSetting } from "#control/settings.ts";
+import { TranscriptionProblem } from "./problem.ts";
 import { NotTranscribed, Transcription } from "./transcription.ts";
 
 export const layer = Layer.effect(
@@ -10,6 +11,13 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const cloudflare = yield* Cloudflare;
     const control = yield* Control;
+    const { became } = yield* TranscriptionProblem;
+    const learn = ({ why }: NotTranscribed) =>
+      why === "refused" || why === "account"
+        ? became(why)
+        : why === "used-up" || why === "unusable"
+          ? became(null)
+          : Effect.void;
 
     return {
       transcribe: Effect.fn("transcription.transcribe")(function* (audio) {
@@ -23,7 +31,10 @@ export const layer = Layer.effect(
         }
         switch (provider.value) {
           case "cloudflare_workers_ai":
-            return yield* cloudflare.transcribe(audio);
+            return yield* cloudflare.transcribe(audio).pipe(
+              Effect.tap(() => became(null)),
+              Effect.tapError(learn),
+            );
         }
       }),
     };

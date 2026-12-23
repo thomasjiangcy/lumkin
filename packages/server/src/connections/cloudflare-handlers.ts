@@ -5,6 +5,7 @@ import { MemberApi } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
 import { setShared } from "#control/settings.ts";
 import { transcriptionConnected } from "#thread/answers.ts";
+import { TranscriptionProblem } from "#transcription/problem.ts";
 import { Cloudflare } from "./cloudflare.ts";
 
 export const CloudflareHandlers = HttpApiBuilder.group(
@@ -12,6 +13,7 @@ export const CloudflareHandlers = HttpApiBuilder.group(
   "cloudflare",
   Effect.fn(function* (handlers) {
     const cloudflare = yield* Cloudflare;
+    const { became } = yield* TranscriptionProblem;
 
     return handlers.handle("connect", ({ payload }) =>
       Effect.gen(function* () {
@@ -30,6 +32,7 @@ export const CloudflareHandlers = HttpApiBuilder.group(
         );
         yield* Effect.orDie(cloudflare.save(payload));
         yield* Effect.orDie(setShared("transcription.provider", "cloudflare_workers_ai"));
+        yield* became(null);
         yield* Effect.orDie(transcriptionConnected());
       }),
     );

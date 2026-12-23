@@ -4,6 +4,7 @@ import type { NoTranscript } from "@lumkin/api/content.ts";
 
 export class NotTranscribed extends Data.TaggedError("NotTranscribed")<{
   readonly why: typeof NoTranscript.Type;
+  readonly until?: number;
 }> {}
 
 export type Transcribe = (audio: Uint8Array) => Effect.Effect<string, NotTranscribed>;

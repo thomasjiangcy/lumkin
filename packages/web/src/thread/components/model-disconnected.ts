@@ -68,7 +68,7 @@ export const ModelDisconnectedNoDeps = Html.component({
     return Disconnected(h, {
       key: "model-disconnected",
       mark: Logo(h, providerOf[provider]),
-      name: connectionNames[provider],
+      title: `${connectionNames[provider]} is disconnected`,
       meaning:
         others.length === 0
           ? "Lumkin can't reply anywhere until you reconnect."

@@ -1,27 +1,43 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
-import { TranscriptionProvider } from "@lumkin/api/providers.ts";
+import { TranscriptionProblem, TranscriptionProvider } from "@lumkin/api/providers.ts";
 import { Control } from "./control.ts";
 
-const Settings = { "transcription.provider": TranscriptionProvider } as const;
+type Values = {
+  readonly "transcription.provider": typeof TranscriptionProvider.Type;
+  readonly "transcription.problem": typeof TranscriptionProblem.Type;
+};
 
-type Key = keyof typeof Settings;
+type Key = keyof Values;
 
-export const sharedSetting = Effect.fn("sharedSettings.read")(function* (key: Key) {
+const Settings: { readonly [K in Key]: Schema.Codec<Values[K], string> } = {
+  "transcription.provider": TranscriptionProvider,
+  "transcription.problem": TranscriptionProblem,
+};
+
+const find = Effect.fnUntraced(function* (key: Key) {
   const control = yield* Control;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: Schema.Struct({ value: Schema.fromJsonString(Settings[key]) }),
-    execute: (key) => control`select value from settings where key = ${key}`,
-  });
 
-  return Option.map(yield* find(key), ({ value }) => value);
+  return yield* SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({ value: Schema.String }),
+    execute: (key) => control`select value from settings where key = ${key}`,
+  })(key);
+});
+
+export const sharedSetting = Effect.fn("sharedSettings.read")(function* <K extends Key>(key: K) {
+  const decode = Schema.decodeEffect(Schema.fromJsonString(Settings[key]));
+
+  return yield* Option.match(yield* find(key), {
+    onNone: () => Effect.succeedNone,
+    onSome: ({ value }) => Effect.asSome(decode(value)),
+  });
 });
 
 export const setShared = Effect.fn("sharedSettings.set")(function* <K extends Key>(
   key: K,
-  value: (typeof Settings)[K]["Type"],
+  value: Values[K],
 ) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;

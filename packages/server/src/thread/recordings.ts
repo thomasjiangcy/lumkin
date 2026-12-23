@@ -19,7 +19,10 @@ export const transcriptOf = Effect.fn("recordings.transcriptOf")(function* (hash
     Effect.flatMap((chunks) => transcribe(join(chunks))),
     Effect.match({
       onSuccess: (text) => ({ text }),
-      onFailure: ({ why }) => ({ missing: why }),
+      onFailure: ({ why, until }) => ({
+        missing: why,
+        ...(until === undefined ? {} : { until }),
+      }),
     }),
   );
 });

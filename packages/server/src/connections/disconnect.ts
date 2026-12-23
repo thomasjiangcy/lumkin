@@ -18,6 +18,7 @@ import { updateSetting } from "#settings.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
 import { closeAnswered } from "#telegram/closing.ts";
+import { TranscriptionProblem } from "#transcription/problem.ts";
 import { Updates } from "#updates.ts";
 import { Cloudflare } from "./cloudflare.ts";
 import { Google } from "./google.ts";
@@ -51,6 +52,7 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
       return yield* Effect.flatMap(Parallel, ({ forget }) => forget);
     case "cloudflare":
       yield* clearShared("transcription.provider");
+      yield* Effect.flatMap(TranscriptionProblem, ({ became }) => became(null));
       return yield* Effect.flatMap(Cloudflare, ({ forget }) => forget);
     case "telegram":
       return (yield* isOperator)

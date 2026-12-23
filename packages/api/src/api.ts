@@ -25,7 +25,7 @@ import {
   RequestOptions,
   SignedIn,
 } from "./login.ts";
-import { ModelProvider } from "./providers.ts";
+import { ModelProvider, TranscriptionProblem, TranscriptionProvider } from "./providers.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -325,6 +325,11 @@ export const Connection = Schema.Union([
     canReconnect: Schema.Boolean,
     ...refused,
   }),
+  Schema.Struct({
+    kind: Schema.Literal("transcription"),
+    provider: TranscriptionProvider,
+    problem: Schema.NullOr(TranscriptionProblem),
+  }),
 ]);
 
 const ConnectionsGroup = HttpApiGroup.make("connections")
@@ -333,6 +338,12 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
     HttpApiEndpoint.post("acceptDisconnect", "/threads/:id/asks/:toolCallId/disconnect", {
       params: { ...thread, toolCallId: Schema.String },
       error: [HttpApiError.NotFoundNoContent, HttpApiError.ServiceUnavailableNoContent],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("checkTranscription", "/connections/transcription/check", {
+      success: Schema.Struct({ works: Schema.Boolean }),
+      error: [HttpApiError.ForbiddenNoContent, HttpApiError.ServiceUnavailableNoContent],
     }),
   )
   .middleware(SignedIn);
