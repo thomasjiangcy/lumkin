@@ -27,19 +27,20 @@
     width: 100%;
     max-width: 38.75rem;
     margin: 0 auto;
-    padding-block: 0.5rem 2rem;
-    padding-inline: max(1.5rem, env(safe-area-inset-left)) max(1.5rem, env(safe-area-inset-right));
+    padding-block: var(--space-8) var(--space-32);
+    padding-inline: max(var(--space-24), env(safe-area-inset-left))
+      max(var(--space-24), env(safe-area-inset-right));
   }
 
   .day {
     align-self: center;
-    margin: 2rem 0 0.25rem;
+    margin: var(--space-32) 0 var(--space-4);
     color: var(--ink-2);
     font-size: var(--text-note);
     font-variant-numeric: tabular-nums;
 
     .exchange:first-child > &:first-child {
-      margin-top: 0.5rem;
+      margin-top: var(--space-8);
     }
   }
 
@@ -53,20 +54,20 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.375rem;
+    gap: var(--space-6);
     max-width: 80%;
-    margin-top: 2rem;
+    margin-top: var(--space-32);
 
     .day + & {
-      margin-top: 1rem;
+      margin-top: var(--space-16);
     }
 
     & + & {
-      margin-top: 0.25rem;
+      margin-top: var(--space-4);
     }
 
     &:has(> .threaded, > .thread-line) + & {
-      margin-top: 1rem;
+      margin-top: var(--space-16);
     }
 
     &:not(:has(+ .you)) > .bubble {
@@ -77,7 +78,7 @@
   .bubble {
     position: relative;
     min-width: 0;
-    padding: 0.5625rem 0.875rem;
+    padding: var(--space-8) var(--space-12);
     border-radius: var(--corner-bubble);
     font-size: var(--text-body);
     line-height: var(--leading-message);
@@ -118,7 +119,7 @@
     overflow-wrap: anywhere;
 
     :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4) {
-      margin: 0 0 0.5rem;
+      margin: 0 0 var(--space-8);
       font: inherit;
     }
 
@@ -127,11 +128,11 @@
     }
 
     :is(ul, ol) {
-      padding-left: 1.25rem;
+      padding-left: var(--space-20);
     }
 
     li {
-      margin: 0.25rem 0;
+      margin: var(--space-4) 0;
 
       &::marker {
         color: var(--ink-3);
@@ -154,13 +155,13 @@
     }
 
     code {
-      padding: 1px 0.375rem;
+      padding: 1px var(--space-6);
       border-radius: var(--corner-small);
       background: var(--bg);
     }
 
     pre {
-      padding: 0.625rem 0.75rem;
+      padding: var(--space-12) var(--space-12);
       border-radius: var(--corner-control);
       background: var(--bg);
       overflow-x: auto;
@@ -176,16 +177,16 @@
   .lumkin {
     display: grid;
     grid-template-columns: 1.75rem minmax(0, 1fr);
-    column-gap: 0.5rem;
+    column-gap: var(--space-8);
     justify-items: start;
-    margin-top: 1rem;
+    margin-top: var(--space-16);
 
     & + & {
-      margin-top: 0.25rem;
+      margin-top: var(--space-4);
     }
 
     &:has(> .message.threaded) + & {
-      margin-top: 1rem;
+      margin-top: var(--space-16);
     }
 
     > :not(.avatar) {
@@ -197,7 +198,7 @@
     }
 
     &.aside {
-      margin-top: 0.5rem;
+      margin-top: var(--space-8);
 
       > .ask {
         justify-self: stretch;
@@ -205,7 +206,7 @@
     }
 
     .you + &.aside {
-      margin-top: 1rem;
+      margin-top: var(--space-16);
     }
   }
 
@@ -227,7 +228,7 @@
   .message {
     display: flex;
     align-items: flex-end;
-    gap: 0.375rem;
+    gap: var(--space-6);
     max-width: 85%;
     min-width: 0;
   }
@@ -251,11 +252,11 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: calc(100% + 1.75rem);
+    gap: var(--space-8);
+    width: calc(100% + 2 * var(--space-12));
     min-height: 2.25rem;
-    margin: -0.5625rem -0.875rem 0.5625rem;
-    padding: 0 0.875rem;
+    margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-12)) var(--space-8);
+    padding: 0 var(--space-12);
     border-radius: var(--corner-bubble) var(--corner-bubble) 0 0;
     background: var(--flame-tint);
     box-shadow:
@@ -281,11 +282,11 @@
 
   .lumkin + .lumkin:has(.name-line),
   .lumkin:has(.name-line) + .lumkin {
-    margin-top: 1rem;
+    margin-top: var(--space-16);
   }
 
   .said > .steps {
-    margin: 0 0 0.375rem;
+    margin: 0 0 var(--space-6);
   }
 
   code {
@@ -294,10 +295,10 @@
   }
 
   .tool {
-    margin-top: 1rem;
+    margin-top: var(--space-16);
 
     & + & {
-      margin-top: 0.125rem;
+      margin-top: var(--space-4);
     }
 
     .flag {
@@ -312,9 +313,9 @@
   .tool-head {
     display: inline-flex;
     align-items: center;
-    gap: 0.4375rem;
+    gap: var(--space-8);
     max-width: 100%;
-    padding-block: 0.1875rem;
+    padding-block: var(--space-4);
     border-radius: var(--corner-small);
     color: var(--ink-2);
     font-size: var(--text-small);
@@ -346,7 +347,7 @@
       }
 
       .chevron {
-        margin-top: 0.25rem;
+        margin-top: var(--space-4);
       }
     }
   }
@@ -370,6 +371,7 @@
 
   .steps > .tool-head {
     min-height: 1.75rem;
+    padding-block: 0;
 
     .open > & {
       align-items: center;
@@ -386,7 +388,7 @@
     .flame {
       width: 1.5rem;
       height: 1.5rem;
-      margin-block: -0.375rem;
+      margin-block: calc(-1 * var(--space-6));
       translate: 0 -0.25rem;
     }
   }
@@ -394,15 +396,13 @@
   .steps-list {
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    margin: 0.375rem 0 0.25rem;
-    padding-left: 0.875rem;
+    margin: var(--space-6) 0 var(--space-4);
+    padding-left: var(--space-12);
     border-left: 1px solid var(--line);
     animation: rise var(--time-arrive) var(--ease) both;
 
     @media (pointer: coarse) {
-      gap: 0;
-      margin-top: 0.5rem;
+      margin-top: var(--space-8);
     }
 
     > .tool {
@@ -410,7 +410,7 @@
     }
 
     > .said {
-      margin: 0.25rem 0;
+      margin: var(--space-4) 0;
       color: var(--ink-2);
       font-size: var(--text-small);
       line-height: var(--leading-text);
@@ -422,8 +422,8 @@
   }
 
   .thought-text {
-    margin: 0.375rem 0 0.25rem;
-    padding: 0.125rem 0 0.125rem 0.875rem;
+    margin: var(--space-6) 0 var(--space-4);
+    padding: 0 0 0 var(--space-12);
     border-left: 1px solid var(--line);
     color: var(--ink-2);
     font-size: var(--text-small);
@@ -431,7 +431,7 @@
     animation: rise var(--time-arrive) var(--ease) both;
 
     p {
-      margin: 0 0 0.5rem;
+      margin: 0 0 var(--space-8);
     }
 
     > :last-child {
@@ -440,7 +440,7 @@
   }
 
   .tool-waits {
-    margin: 0.375rem 0 0.25rem;
+    margin: var(--space-6) 0 var(--space-4);
     color: var(--ink-2);
     font-size: var(--text-note);
     animation: arrive var(--time-arrive) var(--time-wait) var(--ease) both;
@@ -448,8 +448,8 @@
 
   .tool-output {
     max-height: 15rem;
-    margin: 0.375rem 0 0.25rem;
-    padding: 0.75rem 0.875rem;
+    margin: var(--space-6) 0 var(--space-4);
+    padding: var(--space-12) var(--space-12);
     overflow-y: auto;
     border-radius: var(--corner-control);
     background: var(--surface);
@@ -466,14 +466,14 @@
   .ask {
     .hello + & {
       margin-top: 0;
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--space-24);
     }
   }
 
   .connected-line {
     display: flex;
     align-items: center;
-    gap: 0.4375rem;
+    gap: var(--space-8);
     margin: 0;
     color: var(--ink-2);
     font-size: var(--text-small);
@@ -516,7 +516,7 @@
 
     .said-why {
       display: block;
-      margin-top: 0.25rem;
+      margin-top: var(--space-4);
       color: var(--ink-2);
       font-size: var(--text-note);
     }
@@ -524,7 +524,7 @@
 
   .earlier-failed {
     align-self: center;
-    margin-top: 1.25rem;
+    margin-top: var(--space-20);
     font-size: var(--text-note);
   }
 
@@ -532,7 +532,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.375rem;
+    gap: var(--space-6);
   }
 
   .drop {
@@ -561,13 +561,15 @@
 
   .hello {
     margin: auto 0 0;
-    padding: 0 2px 1.75rem;
+    padding: 0 2px var(--space-24);
 
     .flame {
       display: block;
       width: 3rem;
       height: 3rem;
-      margin: 0 0 0.75rem -0.6rem;
+      margin: 0 0 var(--space-12);
+      position: relative;
+      left: -0.6rem;
     }
 
     p {
@@ -592,8 +594,8 @@
 
   @media (max-width: 600px) {
     .column {
-      padding-inline: max(1.25rem, env(safe-area-inset-left))
-        max(1.25rem, env(safe-area-inset-right));
+      padding-inline: max(var(--space-20), env(safe-area-inset-left))
+        max(var(--space-20), env(safe-area-inset-right));
     }
 
     .hello p {
@@ -604,12 +606,12 @@
   .thread-line {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-6);
     width: fit-content;
     max-width: 100%;
     min-height: 1.75rem;
-    margin: 0.125rem -0.5rem 0;
-    padding: 0 0.5rem;
+    margin: var(--space-4) calc(-1 * var(--space-8)) 0;
+    padding: 0 var(--space-8);
     border: 0;
     border-radius: var(--corner-small);
     background: none;
@@ -682,7 +684,7 @@
   }
 
   .you > .thread-line {
-    margin: -0.25rem -0.5rem 0 0;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-8)) 0 0;
   }
 
   .threaded {
@@ -702,7 +704,7 @@
       min-width: 100%;
       min-height: 2rem;
       margin: 0;
-      padding: 0 0.875rem;
+      padding: 0 var(--space-12);
       border-radius: 0 0 var(--corner-bubble) var(--corner-bubble);
     }
   }
@@ -830,14 +832,14 @@
   }
 
   .on > :first-child {
-    margin-top: 1.25rem;
+    margin-top: var(--space-20);
   }
 
   .new-rule {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 1.5rem 0 -0.5rem;
+    gap: var(--space-12);
+    margin: var(--space-24) 0 calc(-1 * var(--space-8));
     color: var(--accent);
     font-size: var(--text-note);
     font-weight: 600;
@@ -852,8 +854,8 @@
   .replies-rule {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 1.5rem 0 0;
+    gap: var(--space-12);
+    margin: var(--space-24) 0 0;
     color: var(--ink-2);
     font-size: var(--text-note);
 

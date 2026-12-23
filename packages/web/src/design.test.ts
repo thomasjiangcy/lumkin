@@ -15,7 +15,7 @@ it("has the tokens that DESIGN.md describes; run pnpm tokens after changing it",
   expect(at("tokens.css")).toBe(stylesheet(tokens));
 });
 
-it("takes every colour, text size, corner and timing from DESIGN.md", () => {
+it("takes every colour, text size, space, corner and timing from DESIGN.md", () => {
   const styles = sources("**/*.css").filter((path) => !["tokens.css", "fonts.css"].includes(path));
   const set = [...styles, ...sources("**/*.ts")].flatMap((path) =>
     [...at(path).matchAll(/(--[\w-]+)(?=["']?\s*[:,\]])/g)].map(([name]) => name),
@@ -29,7 +29,8 @@ it("takes every colour, text size, corner and timing from DESIGN.md", () => {
 
 it("catches a value that isn't in DESIGN.md, and says what to use", () => {
   const css = `.card {
-    padding: 1rem;
+    padding: 1px 0.875rem;
+    margin: calc(-1 * var(--space-8)) 0;
     border-radius: 12px;
     color: #ff0000;
     transition: opacity 220ms var(--ease);
@@ -43,6 +44,7 @@ it("catches a value that isn't in DESIGN.md, and says what to use", () => {
     "color: var(--ink-3) is too faint for words. Use var(--ink-2).",
     "color: var(--ink-3) is too faint for words. Use var(--placeholder).",
     "color: var(--ink-9) uses --ink-9, which doesn't exist.",
+    "padding: 1px 0.875rem should use a space, such as var(--space-8).",
     "border-radius: 12px should use a corner, such as var(--corner-control).",
     "color: #ff0000 should use a colour from DESIGN.md.",
     "transition: opacity 220ms var(--ease) should use a duration, such as var(--time-change).",

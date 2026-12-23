@@ -8,6 +8,7 @@ const Design = Schema.Struct({
   fonts: Values,
   text: Values,
   leading: Schema.Record(Schema.String, Schema.Finite),
+  space: Values,
   corners: Values,
   shadows: Values,
   durations: Values,
@@ -34,6 +35,7 @@ export const tokensIn = (document: string): ReadonlyArray<readonly [string, stri
     ...named("font-", design.fonts),
     ...named("text-", design.text),
     ...named("leading-", design.leading),
+    ...named("space-", design.space),
     ...named("corner-", design.corners),
     ...named(
       "",
@@ -66,6 +68,11 @@ ${tokens.map(([name, value]) => `  ${name}: ${value};`).join("\n")}
 `;
 
 const rules = [
+  {
+    what: /(?<!calc\([^;]*)(?<![\w.-])-?(?!0(?:rem|em|px)|[12]px)[\d.]+(?:rem|em|px)\b/,
+    in: /^(padding|margin|gap|row-gap|column-gap)/,
+    use: "a space, such as var(--space-8)",
+  },
   {
     what: /#[\da-f]{3,8}\b|\b(?:rgb|hsl|oklch|color-mix|light-dark)\(/i,
     in: /./,

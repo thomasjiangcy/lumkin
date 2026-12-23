@@ -22,11 +22,11 @@
   .attached.file {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: var(--space-12);
     box-sizing: border-box;
     max-width: 16rem;
     height: 3.25rem;
-    padding: 0 0.875rem 0 0.5rem;
+    padding: 0 var(--space-12) 0 var(--space-8);
     border-radius: var(--corner-control);
     color: inherit;
     text-decoration: none;

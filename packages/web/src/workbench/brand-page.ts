@@ -96,6 +96,18 @@ const Type = (h: H) =>
       ),
     );
 
+const Spaces = (h: H) =>
+  h.div
+    .class("spaces")
+    .children(
+      ["4", "6", "8", "12", "16", "20", "24", "32", "64"].map((name) =>
+        h.figure.children(
+          h.span.class("space").style({ width: `var(--space-${name})` }),
+          h.figcaption.children(name),
+        ),
+      ),
+    );
+
 const Corners = (h: H) =>
   h.div
     .class("corners")
@@ -211,6 +223,7 @@ export const BrandPage = Html.component({
         Section(h, "The mark", Mark),
         Section(h, "Colours", Colours),
         Section(h, "Type", Type),
+        Section(h, "Space", Spaces),
         Section(h, "Corners", Corners),
         Section(h, "Parts", Parts),
         Section(h, "Motion", Motion),
