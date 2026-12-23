@@ -1,6 +1,7 @@
-import { Duration, Effect, Option, Redacted, Schedule, Schema } from "effect";
+import { Duration, Effect, Option, Redacted, Result, Schedule, Schema } from "effect";
 import {
   HttpClient,
+  type HttpClientError,
   HttpClientRequest,
   type HttpClientResponse,
   HttpIncomingMessage,
@@ -84,11 +85,35 @@ const whyNot = (reason: string, message: string) => {
 
 const canEdit = new Set(["owner", "writer"]);
 
+const tracedWithoutAddress = HttpClient.transform(
+  (
+    sent: Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>,
+    request,
+  ) =>
+    sent.pipe(
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+      Effect.result,
+      Effect.tap((answer) =>
+        Effect.annotateCurrentSpan(
+          Result.isSuccess(answer)
+            ? { "http.response.status_code": answer.success.status }
+            : { "error.type": answer.failure.reason._tag },
+        ),
+      ),
+      Effect.withSpan("google.request", {
+        kind: "client",
+        attributes: { "http.request.method": request.method },
+      }),
+      Effect.flatMap(Effect.fromResult),
+    ),
+);
+
 export const googleCalendars = Effect.gen(function* () {
   const google = yield* Google;
   const { urls } = yield* GoogleSetup;
   const { origin, protocol } = yield* Effect.orDie(publicUrl);
   const client = (yield* HttpClient.HttpClient).pipe(
+    tracedWithoutAddress,
     HttpClient.retryTransient({ times: 2, schedule: Schedule.exponential("300 millis") }),
   );
 

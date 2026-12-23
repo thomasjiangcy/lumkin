@@ -228,6 +228,13 @@ const make = Effect.gen(function* () {
             Option.isNone(done) ? null : undefined,
           ),
           Effect.catch((error) => Effect.succeed(error)),
+          Effect.tap((because) =>
+            because === undefined
+              ? Effect.void
+              : Effect.logWarning(
+                  `Couldn't check a ${service.name} calendar: ${because?._tag ?? "no answer in time"}`,
+                ),
+          ),
           Effect.flatMap((because) =>
             because === undefined
               ? Effect.succeed([])

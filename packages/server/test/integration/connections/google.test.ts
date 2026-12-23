@@ -1,7 +1,17 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import {
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Redacted,
+  Ref,
+  Schedule,
+  Schema,
+} from "effect";
+import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
@@ -28,6 +38,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
+import { AsJson, collect, Collector, everythingIn, sendingTo, spansIn } from "../collector.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
 import { startMcpServer } from "../mcp-server.ts";
 import {
@@ -163,6 +174,38 @@ it.live("turns down what didn't come from a sign-in started here, or came twice"
       );
     }),
   ),
+);
+
+it.live("keeps the account out of what it records about Gmail", () =>
+  Effect.gen(function* () {
+    const received = yield* collect;
+
+    yield* HttpServer.addressFormattedWith((endpoint) =>
+      withGoogle(
+        Effect.gen(function* () {
+          yield* setUp;
+          yield* signInAs("ana@example.com");
+          yield* run("return await gmail.whoami({})");
+
+          const { list, tools } = yield* McpServers;
+          const [gmail] = yield* list;
+          const signedOut = { name: "gmail", url: gmail?.url ?? "", account: "cy@example.com" };
+
+          expect((yield* Effect.flip(tools(signedOut))).message).toBe(
+            "Google no longer lets Lumkin into that account. The owner can sign in again with connect.",
+          );
+        }),
+      ).pipe(Effect.provide(AsJson.pipe(Layer.provide(sendingTo(endpoint))))),
+    );
+
+    const all = yield* Ref.get(received);
+    const names = (yield* spansIn(all)).map(({ name }) => name);
+    const everything = everythingIn(all);
+
+    expect(names).toEqual(expect.arrayContaining(["mcp.call", "mcp.tools"]));
+    expect(everything).toContain("no longer lets Lumkin into that account");
+    expect(everything).not.toMatch(/(ana|cy)(@|%40)example/);
+  }).pipe(Effect.scoped, Effect.provide(Collector)),
 );
 
 it.live("refreshes a token about to expire", () =>

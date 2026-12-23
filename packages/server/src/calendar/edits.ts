@@ -417,7 +417,15 @@ export const editing = <A extends Where, E, R>(
 
     const pushed = Effect.fnUntraced(function* ({ planned }: NotYet) {
       const touched = new Set(planned.map(({ calendar }) => calendar.id));
-      const check = Effect.forEach(touched, (id) => Effect.ignore(catchUp(id)), { discard: true });
+      const check = Effect.forEach(
+        touched,
+        (id) =>
+          Effect.ignore(catchUp(id), {
+            log: "Warn",
+            message: "Couldn't check a calendar after a change",
+          }),
+        { discard: true },
+      );
       const accepted = yield* push(planned, asked).pipe(
         Effect.tapError(() => check),
         Effect.asSome,
