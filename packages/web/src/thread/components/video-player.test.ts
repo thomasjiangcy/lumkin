@@ -31,7 +31,7 @@ it.live("plays and pauses, showing how far it is", () =>
   }),
 );
 
-it.live("goes to where the flame is dragged", () =>
+it.live("goes to where the timeline is dragged", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(VideoPlayer, props);
 

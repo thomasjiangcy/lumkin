@@ -4,7 +4,6 @@ import { Duration, Effect, Queue, Schema, Stream } from "effect";
 import { Film, Maximize2, Minimize2, Pause, Play } from "lucide";
 
 import { lengthOf } from "@lumkin/api/content.ts";
-import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { DownloadCard } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
@@ -190,12 +189,12 @@ export const VideoPlayer = Html.component({
             .on("click", VideoMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),
           h.div
-            .class("timeline", playing && "working")
+            .class("timeline", playing && "moving")
             .style({
               "--at": String(total === null || total === 0 ? 0 : Math.min(1, at / total)),
             })
             .children(
-              Flame(h),
+              h.span.class("handle"),
               h.input
                 .attrs({
                   type: "range",

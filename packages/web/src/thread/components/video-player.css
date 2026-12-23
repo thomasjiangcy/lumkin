@@ -75,8 +75,8 @@
   }
 
   .timeline {
-    --rider: 1.5rem;
-    --place: calc(var(--at) * (100% - var(--rider)));
+    --handle: 0.75rem;
+    --place: calc(var(--at) * (100% - var(--handle)));
 
     position: relative;
     flex: 1;
@@ -87,14 +87,14 @@
     &::after {
       content: "";
       position: absolute;
-      bottom: 0.4375rem;
-      left: calc(var(--rider) / 2);
+      top: calc(50% - 1.5px);
+      left: calc(var(--handle) / 2);
       height: 3px;
       border-radius: 2px;
     }
 
     &::before {
-      right: calc(var(--rider) / 2);
+      right: calc(var(--handle) / 2);
       background: var(--line);
     }
 
@@ -103,11 +103,11 @@
       background: linear-gradient(to right, var(--flame-heart), var(--flame));
     }
 
-    &.working::after {
+    &.moving::after {
       transition: width 260ms linear;
     }
 
-    &.working .flame {
+    &.moving .handle {
       transition: left 260ms linear;
     }
 
@@ -118,13 +118,15 @@
     }
   }
 
-  .flame {
+  .handle {
     position: absolute;
-    bottom: 0.4375rem;
+    top: calc(50% - var(--handle) / 2);
     left: var(--place);
     z-index: 1;
-    width: var(--rider);
-    height: var(--rider);
+    width: var(--handle);
+    height: var(--handle);
+    border-radius: 50%;
+    background: var(--flame);
     pointer-events: none;
   }
 
@@ -139,13 +141,13 @@
     touch-action: none;
 
     &::-webkit-slider-thumb {
-      width: 1.5rem;
-      height: 1.5rem;
+      width: 0.75rem;
+      height: 0.75rem;
     }
 
     &::-moz-range-thumb {
-      width: 1.5rem;
-      height: 1.5rem;
+      width: 0.75rem;
+      height: 0.75rem;
     }
   }
 
