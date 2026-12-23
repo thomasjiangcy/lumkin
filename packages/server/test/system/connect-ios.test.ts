@@ -3,16 +3,16 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
-import { connectingIPhone, showIPhoneCode, signedUpPage } from "./browser.ts";
+import { connectingIOS, showIOSCode, signedUpPage } from "./browser.ts";
 import { serve } from "./lumkin.ts";
 
 const Connected = Schema.Struct({ session: Schema.String });
 
-it.live("connects an iPhone from a card, whose code the model never sees", () =>
+it.live("connects the app from a card, whose code the model never sees", () =>
   Effect.gen(function* () {
     const directory = yield* FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped());
     const [{ url }, model] = yield* Effect.all(
-      [serve({ LUMKIN_DATA_DIR: directory }), startEmulator(connectingIPhone)],
+      [serve({ LUMKIN_DATA_DIR: directory }), startEmulator(connectingIOS)],
       { concurrency: "unbounded" },
     );
     const page = yield* signedUpPage(directory, url, model.url);
@@ -20,7 +20,7 @@ it.live("connects an iPhone from a card, whose code the model never sees", () =>
     const link = yield* Effect.promise(async () => {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.emulateMedia({ colorScheme: "dark" });
-      await showIPhoneCode(page);
+      await showIOSCode(page);
       expect(
         await page.evaluate(
           "[...document.querySelectorAll('.qr-code path')].map((path) => getComputedStyle(path).fill)",
@@ -38,7 +38,7 @@ it.live("connects an iPhone from a card, whose code the model never sees", () =>
       { id: "connected", match: {}, reply: [{ type: "text", text: "It's on your phone." }] },
     ]);
     const answer = yield* Effect.promise(() =>
-      fetch(`${url}/sign-in/iphone`, {
+      fetch(`${url}/sign-in/ios`, {
         method: "POST",
         headers: { origin: url, "content-type": "application/json" },
         body: JSON.stringify({ code }),
@@ -52,12 +52,12 @@ it.live("connects an iPhone from a card, whose code the model never sees", () =>
 
     yield* Effect.promise(async () => {
       await page.getByText("It's on your phone.", { exact: true }).waitFor();
-      await page.getByText("Connected your iPhone", { exact: true }).first().waitFor();
-      expect(await page.getByRole("button", { name: "Connect your iPhone" }).count()).toBe(0);
+      await page.getByText("Connected the Lumkin app", { exact: true }).first().waitFor();
+      expect(await page.getByRole("button", { name: "Connect the Lumkin app" }).count()).toBe(0);
     });
 
     const seen = JSON.stringify(yield* calls(model.url));
-    expect(seen).toContain("The owner connected their iPhone.");
+    expect(seen).toContain("The owner connected the Lumkin app.");
     expect(seen).not.toContain(code);
     expect(seen).not.toContain(session);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

@@ -4,15 +4,15 @@ import { Effect, FileSystem } from "effect";
 
 import { simulatorNamed, workbench, workbenchOn, xcrun } from "./simulator.ts";
 
-const looks = ["light", "dark", "large-text"];
+const looks = ["light", "dark", "large-text", "duo-closed", "duo-open", "ipad"];
 
 const page = (states: ReadonlyArray<string>) => `<!doctype html>
 <meta charset="utf-8">
-<title>Lumkin on iPhone</title>
+<title>Lumkin on iPhone and iPad</title>
 <style>
   body { margin: 2rem; background: #8a939e; font: 1rem system-ui; }
-  section { display: flex; gap: 1.5rem; margin-bottom: 3rem; }
-  img { width: 18rem; border-radius: 1.5rem; }
+  section { display: flex; align-items: start; gap: 1.5rem; margin-bottom: 3rem; }
+  img { zoom: 0.5; border-radius: 3rem; }
 </style>
 ${states
   .map(

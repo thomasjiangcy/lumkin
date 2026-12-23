@@ -6,7 +6,7 @@ import { Effect, FileSystem } from "effect";
 import type { Page } from "playwright-core";
 
 import { startEmulator } from "../server/test/integration/emulator.ts";
-import { connectingIPhone, showIPhoneCode, signedUpPage } from "../server/test/system/browser.ts";
+import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
 import { CommandFailed, simulatorNamed, xcrun } from "./simulator.ts";
 
@@ -20,7 +20,7 @@ const cardOn = Effect.fnUntraced(function* (page: Page) {
           response.writeHead(302, { location: "/card" }).end();
           return;
         }
-        void showIPhoneCode(page)
+        void showIOSCode(page)
           .then(() => page.locator(".qr").screenshot())
           .then(
             (picture) => response.end(picture),
@@ -51,7 +51,7 @@ const test = Effect.gen(function* () {
     [
       simulatorNamed("Lumkin tests"),
       serve({ LUMKIN_DATA_DIR: directory }),
-      startEmulator(connectingIPhone),
+      startEmulator(connectingIOS),
     ],
     { concurrency: "unbounded" },
   );

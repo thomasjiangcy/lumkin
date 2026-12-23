@@ -80,11 +80,11 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
   });
 });
 
-it("sends the owner to Lumkin's page to connect an iPhone, with no code in the chat", () => {
+it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
   expect(
-    cardFor({ id: "8", ask: { toolCallId: "call", kind: "iphone" }, ranOut: false }, 42, origin),
+    cardFor({ id: "8", ask: { toolCallId: "call", kind: "ios" }, ranOut: false }, 42, origin),
   ).toMatchObject({
-    text: "You can connect your iPhone from Lumkin's page.",
+    text: "You can connect the Lumkin app from Lumkin's page.",
     reply_markup: {
       inline_keyboard: [
         [{ text: "Not now" }, { text: "Set it up", url: "https://lumkin.example/asks/8" }],

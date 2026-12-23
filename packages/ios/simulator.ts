@@ -42,23 +42,23 @@ const Simulators = Schema.fromJsonString(
   }),
 );
 
-export const simulatorNamed = Effect.fnUntraced(function* (wanted: string) {
+export const simulatorNamed = Effect.fnUntraced(function* (wanted: string, model = "iPhone") {
   const listed = yield* xcrun(["simctl", "list", "devices", "available", "--json"]);
   const { devices } = yield* Schema.decodeEffect(Simulators)(listed);
   const all = Object.entries(devices).flatMap(([runtime, on]) =>
     on.map((device) => ({ ...device, runtime })),
   );
   const own = all.find(({ name }) => name === wanted);
-  const iPhone = all
-    .filter(({ name }) => name.startsWith("iPhone"))
+  const like = all
+    .filter(({ name }) => name.startsWith(model))
     .toSorted((a, b) => b.runtime.localeCompare(a.runtime, "en", { numeric: true }))[0];
 
   if (own !== undefined) {
     return own.udid;
   }
-  if (iPhone === undefined) {
+  if (like === undefined) {
     return yield* new CommandFailed({
-      message: "Xcode has no iPhone simulator. Add one in Xcode.",
+      message: `Xcode has no ${model} simulator. Add one in Xcode.`,
     });
   }
 
@@ -66,12 +66,14 @@ export const simulatorNamed = Effect.fnUntraced(function* (wanted: string) {
     "simctl",
     "create",
     wanted,
-    iPhone.deviceTypeIdentifier,
-    iPhone.runtime,
+    like.deviceTypeIdentifier,
+    like.runtime,
   ])).trim();
 });
 
 export const workbenchOn = Effect.fnUntraced(function* (device: string) {
+  const build = `dist/build/${device}`;
+
   yield* xcrun([
     "xcodebuild",
     "build",
@@ -83,14 +85,14 @@ export const workbenchOn = Effect.fnUntraced(function* (device: string) {
     "-destination",
     `platform=iOS Simulator,id=${device}`,
     "-derivedDataPath",
-    "dist/build",
+    build,
   ]);
   yield* xcrun(["simctl", "bootstatus", device, "-b"]);
   yield* xcrun([
     "simctl",
     "install",
     device,
-    "dist/build/Build/Products/Debug-iphonesimulator/Workbench.app",
+    `${build}/Build/Products/Debug-iphonesimulator/Workbench.app`,
   ]);
 });
 

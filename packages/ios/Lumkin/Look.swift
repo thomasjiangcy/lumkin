@@ -90,6 +90,8 @@ struct TitledPage<Actions: View>: View {
   let problem: String?
   @ViewBuilder let actions: Actions
 
+  @ScaledMetric(relativeTo: .body) private var widest = 448
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .space24) {
@@ -111,7 +113,8 @@ struct TitledPage<Actions: View>: View {
         }
         VStack(spacing: .space8) { actions }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: widest, alignment: .leading)
+      .frame(maxWidth: .infinity)
       .padding(.horizontal, .space20)
       .padding(.top, .space64)
     }

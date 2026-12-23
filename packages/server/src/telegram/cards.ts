@@ -97,8 +97,8 @@ export const cardFor = (
       ? escape(ranOutWords)
       : ask.kind === "machine"
         ? "You can add the machine from Lumkin's page"
-        : ask.kind === "iphone"
-          ? "You can connect your iPhone from Lumkin's page"
+        : ask.kind === "ios"
+          ? "You can connect the Lumkin app from Lumkin's page"
           : ask.kind === "invite"
             ? `The link to send ${escape(ask.name)} is on Lumkin's page`
             : ask.kind === "transcription"

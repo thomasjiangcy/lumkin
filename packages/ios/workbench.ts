@@ -4,7 +4,10 @@ import { Effect } from "effect";
 import { simulatorNamed, workbench, workbenchOn, xcrun } from "./simulator.ts";
 
 const show = Effect.gen(function* () {
-  const device = yield* simulatorNamed("Lumkin workbench");
+  const [, , model] = process.argv;
+  const device = yield* model === undefined
+    ? simulatorNamed("Lumkin workbench")
+    : simulatorNamed(`Lumkin workbench, ${model}`, model);
 
   yield* workbenchOn(device);
   yield* xcrun(["simctl", "launch", "--terminate-running-process", device, workbench]);

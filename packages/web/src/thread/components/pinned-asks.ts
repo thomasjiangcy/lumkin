@@ -1,4 +1,4 @@
-import { AudioLines, ChevronRight, PcCase, Smartphone, UserPlus } from "lucide";
+import { AudioLines, ChevronRight, PcCase, TabletSmartphone, UserPlus } from "lucide";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
@@ -23,8 +23,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return { mark: Icon(h, AudioLines), title: "Let Lumkin listen to audio" };
     case "machine":
       return { mark: Icon(h, PcCase), title: "Add a machine" };
-    case "iphone":
-      return { mark: Icon(h, Smartphone), title: "Connect your iPhone" };
+    case "ios":
+      return { mark: Icon(h, TabletSmartphone), title: "Connect the Lumkin app" };
     case "invite":
       return { mark: Icon(h, UserPlus), title: `Invite ${ask.name}` };
     case "switch-model":

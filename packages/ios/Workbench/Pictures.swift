@@ -2,14 +2,20 @@ import SwiftUI
 
 private struct Look {
   let name: String
-  let style: UIUserInterfaceStyle
-  let size: DynamicTypeSize
+  var style = UIUserInterfaceStyle.light
+  var text = DynamicTypeSize.large
+  var width: CGFloat = 402
+  var height: CGFloat = 874
+  var clockBeside: CGFloat = 0
 }
 
 private let looks = [
-  Look(name: "light", style: .light, size: .large),
-  Look(name: "dark", style: .dark, size: .large),
-  Look(name: "large-text", style: .light, size: .accessibility3),
+  Look(name: "light"),
+  Look(name: "dark", style: .dark),
+  Look(name: "large-text", text: .accessibility3),
+  Look(name: "duo-closed", width: 466, height: 678, clockBeside: 84),
+  Look(name: "duo-open", width: 951, height: 669, clockBeside: 84),
+  Look(name: "ipad", width: 834, height: 1210),
 ]
 
 func takePictures() async {
@@ -23,8 +29,10 @@ func takePictures() async {
     for shown in cases {
       for look in looks {
         window.overrideUserInterfaceStyle = look.style
-        window.rootViewController = UIHostingController(
-          rootView: shown.screen.dynamicTypeSize(look.size))
+        window.frame = CGRect(x: 0, y: 0, width: look.width, height: look.height)
+        let screen = UIHostingController(rootView: shown.screen.dynamicTypeSize(look.text))
+        screen.additionalSafeAreaInsets.right = look.clockBeside
+        window.rootViewController = screen
         try await Task.sleep(for: .milliseconds(200))
 
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).pngData { _ in

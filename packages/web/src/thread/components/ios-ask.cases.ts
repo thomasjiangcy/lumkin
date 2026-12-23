@@ -1,15 +1,15 @@
 import { Case } from "@effect/ui/testing";
 
-import { IPhoneAskNoDeps } from "./iphone-ask.ts";
+import { IOSAskNoDeps } from "./ios-ask.ts";
 
-const props = { id: "ask-call-iphone", thread: "main" as const, toolCallId: "call-iphone" };
+const props = { id: "ask-call-ios", thread: "main" as const, toolCallId: "call-ios" };
 const ready = { link: null, getting: false, copied: false, declining: false, problem: null };
 const link = {
   url: "https://lumkin.example.com/#hV3qkP0sR8mYtW2xNcA7eLzB5uJdF9gQ1iKoT4vXnCw",
   expiresAt: 4102444800000,
 };
 
-export const IPhoneAskCases = Case.make(IPhoneAskNoDeps, {
+export const IOSAskCases = Case.make(IOSAskNoDeps, {
   ready: { props, model: ready },
   "using-passkey": { props, model: { ...ready, getting: true } },
   code: { props, model: { ...ready, link } },

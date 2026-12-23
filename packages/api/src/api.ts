@@ -97,7 +97,7 @@ export const ConnectionKind = Schema.Literals([
   "search",
   "transcription",
   "machine",
-  "iphone",
+  "ios",
 ]);
 
 export const AskKind = Schema.Literals([
@@ -314,7 +314,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     }),
   )
   .add(
-    HttpApiEndpoint.post("iphoneLink", "/sign-in/iphone/link", {
+    HttpApiEndpoint.post("iosLink", "/sign-in/ios/link", {
       payload: Schema.Struct({
         response: AuthenticationResponse,
         thread: thread.id,
@@ -325,7 +325,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     }),
   )
   .add(
-    HttpApiEndpoint.post("connectIPhone", "/sign-in/iphone", {
+    HttpApiEndpoint.post("connectIOS", "/sign-in/ios", {
       payload: Schema.Struct({ code: Schema.String }),
       success: Schema.Struct({ session: Schema.String }),
       error: HttpApiError.BadRequestNoContent,

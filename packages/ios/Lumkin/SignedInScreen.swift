@@ -18,7 +18,7 @@ struct SignedInScreen: View {
         .buttonStyle(.lumkin(.plain, busy: signingOut))
         .disabled(signingOut)
       if signOutFailed {
-        Button("Sign out on this iPhone only", action: forget)
+        Button("Sign out on this device only", action: forget)
           .buttonStyle(.lumkin(.quiet))
       }
     }

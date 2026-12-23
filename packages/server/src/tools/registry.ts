@@ -21,7 +21,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
-import { connectIPhone } from "./connect-iphone.ts";
+import { connectIOS } from "./connect-ios.ts";
 import {
   updateAutomation,
   updateEventReminder,
@@ -149,7 +149,7 @@ export const toolsFor = (
     withService(codemode, McpServers, mcp),
     withContext(connect, services),
     addMachine,
-    connectIPhone,
+    connectIOS,
     ...(operator ? [invitePerson] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),

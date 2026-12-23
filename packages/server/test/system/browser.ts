@@ -29,11 +29,11 @@ export const newPage = Effect.gen(function* () {
   return page;
 });
 
-export const connectingIPhone = [
+export const connectingIOS = [
   {
     id: "ask",
-    match: { textContains: "Connect my iPhone.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "connect_iphone", arguments: {} }],
+    match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
+    reply: [{ type: "tool_call", name: "connect_ios", arguments: {} }],
   },
   { id: "wait", match: {}, reply: [{ type: "text", text: "Ready when you are." }] },
 ];
@@ -66,10 +66,12 @@ export const signedUpPage = Effect.fnUntraced(function* (
   return page;
 });
 
-export const showIPhoneCode = async (page: Page) => {
-  await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Connect my iPhone.");
+export const showIOSCode = async (page: Page) => {
+  await page
+    .getByRole("textbox", { name: "Write to Lumkin" })
+    .fill("Connect the app on my iPhone.");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.getByRole("button", { name: "Connect your iPhone" }).click();
+  await page.getByRole("button", { name: "Connect the Lumkin app" }).click();
   await page.getByRole("button", { name: "Use passkey" }).click();
   const code = page.getByRole("img", { name: "The code for the Lumkin app" });
   await code.waitFor();

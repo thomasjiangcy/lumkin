@@ -20,6 +20,6 @@ export const Connected = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("search") }),
   Schema.Struct({ kind: Schema.Literal("transcription") }),
   Schema.Struct({ kind: Schema.Literal("machine"), name: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("iphone") }),
+  Schema.Struct({ kind: Schema.Literal("ios") }),
   Schema.Struct({ kind: Schema.Literal("invite"), name: Schema.String }),
 ]);

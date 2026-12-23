@@ -25,7 +25,7 @@ struct ConnectScreen: View {
   var body: some View {
     TitledPage(
       title: "Connect to Lumkin",
-      words: "Ask Lumkin to connect your iPhone, then \(canScan ? "scan" : "paste") the code.",
+      words: "Ask Lumkin to connect the app, then \(canScan ? "scan" : "paste") the code.",
       problem: problem?.words
     ) {
       if canScan {

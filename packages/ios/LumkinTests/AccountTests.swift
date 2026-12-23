@@ -54,7 +54,7 @@ import Testing
     }
   }
 
-  @Test func aCodeConnectsOnlyOneIPhone() async throws {
+  @Test func aCodeConnectsOnlyOneDevice() async throws {
     let link = try await Self.shownCode()
     try await Account(saved: saved).connect(with: link)
     let another = Account(saved: SavedSession(service: "test-\(UUID().uuidString)"))

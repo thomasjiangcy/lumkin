@@ -10,8 +10,8 @@ import { inviteWith } from "#control/invites.ts";
 import { operatorId } from "#control/members.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
-import { IPhoneCodes } from "#login/iphone-codes.ts";
-import { connectWith, linkFor } from "#login/iphone.ts";
+import { IOSCodes } from "#login/ios-codes.ts";
+import { connectWith, linkFor } from "#login/ios.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
 import {
@@ -128,7 +128,7 @@ const SignInHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("iphoneLink", ({ payload: { response, thread, toolCallId } }) =>
+      .handle("iosLink", ({ payload: { response, thread, toolCallId } }) =>
         linkFor(url, thread, toolCallId, response).pipe(
           Effect.flatMap(
             Option.match({
@@ -140,7 +140,7 @@ const SignInHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("connectIPhone", ({ payload: { code } }) =>
+      .handle("connectIOS", ({ payload: { code } }) =>
         connectWith(code).pipe(
           Effect.flatMap(
             Option.match({
@@ -223,5 +223,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, IPhoneCodes.layerMemory]),
+  Layer.provide([Challenges.layerMemory, IOSCodes.layerMemory]),
 );

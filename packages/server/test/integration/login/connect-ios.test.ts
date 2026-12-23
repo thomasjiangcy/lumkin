@@ -9,8 +9,8 @@ import { newPasskey } from "./passkey.ts";
 const rules = [
   {
     id: "ask",
-    match: { textContains: "Connect my iPhone.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "connect_iphone", arguments: {} }],
+    match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
+    reply: [{ type: "tool_call", name: "connect_ios", arguments: {} }],
   },
   { id: "otherwise", reply: [{ type: "text", text: "Done." }] },
 ];
@@ -28,7 +28,7 @@ const asking = Effect.fnUntraced(function* (home: Home, person: Person) {
   expect((yield* page.ask("/setup", { token, response })).status).toBe(204);
 
   yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
-  yield* page.send("Connect my iPhone.");
+  yield* page.send("Connect the app on my iPhone.");
   yield* page.settled(1);
   const [{ toolCallId }] = (yield* page.events).asks;
 
@@ -36,19 +36,19 @@ const asking = Effect.fnUntraced(function* (home: Home, person: Person) {
     Effect.gen(function* () {
       const response = passkey.signIn(yield* challenge("/sign-in/options", {}));
       const { status, text } = yield* page.ask(
-        "/sign-in/iphone/link",
+        "/sign-in/ios/link",
         { response, thread: "main", toolCallId: call },
         cookie,
       );
 
       return { status, code: status === 200 ? new URL(JSON.parse(text).url).hash.slice(1) : "" };
     });
-  const connect = (code: string) => page.ask("/sign-in/iphone", { code }, "");
+  const connect = (code: string) => page.ask("/sign-in/ios", { code }, "");
 
   return { model, page, toolCallId, linkAs, connect };
 });
 
-it.live("connects one iPhone with the newest code, as whoever used their passkey", () =>
+it.live("connects one device with the newest code, as whoever used their passkey", () =>
   twoPeople(([ana], home) =>
     Effect.gen(function* () {
       const { model, page, linkAs, connect } = yield* asking(home, ana);
@@ -60,13 +60,13 @@ it.live("connects one iPhone with the newest code, as whoever used their passkey
       expect(connected.status).toBe(200);
       const cookie = `__Host-lumkin_session=${JSON.parse(connected.text).session}`;
       const hers = yield* page.ask("/threads/main/events", undefined, cookie);
-      expect(hers.text).toContain("Connect my iPhone.");
+      expect(hers.text).toContain("Connect the app on my iPhone.");
 
       const told = yield* page.settled(2);
       expect(told.asks).toEqual([]);
       expect(
         told.events.find(({ type }: { type: string }) => type === "answered").data,
-      ).toMatchObject({ answer: "connected", connected: { kind: "iphone" } });
+      ).toMatchObject({ answer: "connected", connected: { kind: "ios" } });
       expect(JSON.stringify(yield* calls(model.url))).not.toContain(newer.code);
 
       expect((yield* connect(newer.code)).status).toBe(400);

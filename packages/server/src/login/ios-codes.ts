@@ -16,15 +16,15 @@ interface Issued {
   readonly card: Card;
 }
 
-export class IPhoneCodes extends Context.Service<
-  IPhoneCodes,
+export class IOSCodes extends Context.Service<
+  IOSCodes,
   {
     readonly codeFor: (card: Card) => Effect.Effect<Issued>;
     readonly take: (code: string) => Effect.Effect<Option.Option<Card>>;
   }
->()("lumkin/login/IPhoneCodes") {
+>()("lumkin/login/IOSCodes") {
   static readonly layerMemory = Layer.effect(
-    IPhoneCodes,
+    IOSCodes,
     Effect.gen(function* () {
       const issued = yield* Ref.make<ReadonlyArray<Issued>>([]);
 
