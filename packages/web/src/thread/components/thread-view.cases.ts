@@ -2,7 +2,7 @@ import { Case } from "@effect/ui/testing";
 import { Duration, Effect, Layer, Schedule, Stream, type Schema } from "effect";
 
 import type { Ask, Connection, Waiting } from "@lumkin/api";
-import type { Connected, ModelProvider } from "@lumkin/api/providers.ts";
+import type { Connected, ModelProvider, TranscriptionProblem } from "@lumkin/api/providers.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Content, StoredFile } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
@@ -844,6 +844,8 @@ const spoken = [
   ...replied(12, "Saturday from 4 is in, and I'll remind you about the cake on Friday."),
   said(15, 14, { text: "" }),
   ...replied(15, "I couldn't hear anyone speaking in that one."),
+  said(17, 9, { missing: "used-up", until: today + 32 * hours }),
+  ...replied(17, "I can't listen to any more audio today. It works again at 8 in the morning."),
   said(18, 6, { missing: "unavailable" }),
   ...replied(18, "I couldn't listen to that just now. Could you type it?"),
 ];
@@ -870,6 +872,11 @@ const using = (provider: typeof ModelProvider.Type, refused = false) => ({
   kind: "model" as const,
   provider,
   refused,
+});
+const listening = (problem: typeof TranscriptionProblem.Type) => ({
+  kind: "transcription" as const,
+  provider: "cloudflare_workers_ai" as const,
+  problem,
 });
 const refusedBot = {
   kind: "telegram" as const,
@@ -1149,6 +1156,14 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     model: model({ reconnectingTelegram: "lumkin_home_bot" }),
     layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
+  },
+  "transcription-disconnected": {
+    props,
+    layer: showing(history, true, true, [], true, [using("chatgpt_plan"), listening("refused")]),
+  },
+  "transcription-account": {
+    props,
+    layer: showing(history, true, true, [], true, [using("chatgpt_plan"), listening("account")]),
   },
   "search-connected": { props, layer: showing(searched) },
   "failed-plan-limit": { props, layer: showing(failedWith(limit(today + 15 * hours))) },

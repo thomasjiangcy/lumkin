@@ -40,6 +40,10 @@ const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
     "You can't listen to it, because transcribing audio isn't set up. The person who runs this Lumkin can turn it on for everyone, if they ask you in their own thread.",
   refused:
     "You can't listen to it, because the transcription service refused Lumkin's sign-in. The person who runs this Lumkin has to connect it again.",
+  account:
+    "You can't listen to it, because the transcription service won't serve the account Lumkin uses there. The person who runs this Lumkin has to sort that out with the service.",
+  outdated:
+    "You can't listen to it, because the transcription service no longer has the model Lumkin uses. The person who runs this Lumkin has to update it.",
   "used-up": "You can't listen to it, because today's allowance for transcribing is used up.",
   unavailable: "You can't listen to it, because the transcription service didn't answer.",
   unusable: "You can't listen to it, because the recording couldn't be transcribed.",
@@ -53,7 +57,7 @@ export const transcribed = (
   const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}`;
 
   return "missing" in transcript
-    ? `${head}. ${notTranscribed[transcript.missing]}`
+    ? `${head}. ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
     : transcript.text === ""
       ? `${head}. No speech was heard in it.`
       : `${head}, transcribed automatically:\n${untagged(transcript.text)}`;

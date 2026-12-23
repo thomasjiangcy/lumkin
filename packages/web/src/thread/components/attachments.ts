@@ -7,6 +7,7 @@ import { maxUploadBytes } from "@lumkin/api";
 import { awaitsWords, isAudio, isVideo } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { AudioPlayer } from "./audio-player.ts";
+import { type Clock, timeOf } from "./clock.ts";
 import { DownloadCard, FileWords, kindOf, sizeOf } from "./file-card.ts";
 import { VideoPlayer } from "./video-player.ts";
 
@@ -26,24 +27,32 @@ export const pictures = new Set(["image/png", "image/jpeg", "image/gif", "image/
 
 export const tooLarge = `Too large: at most ${maxUploadBytes / 1024 ** 3} GB`;
 
-const aboutWords = (file: Attachment, waiting: boolean) => {
+export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => {
   if (awaitsWords(file)) {
     return waiting ? "Listening…" : null;
   }
   const transcript = "hash" in file ? file.transcript : undefined;
 
-  return transcript === undefined
-    ? null
-    : "text" in transcript
-      ? transcript.text === ""
-        ? "No words in this"
-        : null
-      : transcript.missing === "not-connected"
-        ? "Not listened to yet"
-        : "Couldn't be listened to";
+  if (transcript === undefined) {
+    return null;
+  }
+  if ("text" in transcript) {
+    return transcript.text === "" ? "No words in this" : null;
+  }
+  const { missing, until } = transcript;
+
+  if (missing === "not-connected") {
+    return "Not listened to yet";
+  }
+  if (missing === "used-up" && until === undefined) {
+    return "Limit reached";
+  }
+  return until !== undefined && until > clock.now
+    ? `Can't listen until ${timeOf(until, clock)}`
+    : "Couldn't be listened to";
 };
 
-export const SentFile = <M>(h: Html.H<M>, file: Attachment, waiting = false) => {
+export const SentFile = <M>(h: Html.H<M>, file: Attachment, clock: Clock, waiting = false) => {
   const audio = isAudio(file.mediaType);
   const video = isVideo(file.mediaType);
   const name = file.name ?? (audio ? "Audio" : video ? "Video" : "Untitled");
@@ -69,7 +78,7 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment, waiting = false) => 
           file.transcript !== undefined && "text" in file.transcript && file.transcript.text !== ""
             ? file.transcript.text
             : null,
-        note: aboutWords(file, waiting),
+        note: aboutWords(file, waiting, clock),
       },
     });
   }

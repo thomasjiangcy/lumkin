@@ -10,7 +10,7 @@ export const Disconnected = <M>(
   card: {
     readonly key: string;
     readonly mark: View.Content<M, never>;
-    readonly name: string;
+    readonly title: string;
     readonly meaning: string;
     readonly reconnect: M | null;
     readonly flag?: string | null;
@@ -29,7 +29,7 @@ export const Disconnected = <M>(
           id: `${card.key}-title`,
           mark: card.mark,
           badge: h.span.class("ask-badge").attr("aria-hidden", "true").children("!"),
-          title: `${card.name} is disconnected`,
+          title: card.title,
         },
         h.p.class("ask-facts").children(card.meaning),
         AskFlag(h, card.flag ?? null),
@@ -70,7 +70,7 @@ export const TelegramDisconnected = <M>(
     : Disconnected(h, {
         key: "telegram-disconnected",
         mark: TelegramMark(h),
-        name: `@${options.username}`,
+        title: `@${options.username} is disconnected`,
         meaning:
           options.reconnect === null
             ? "Your Telegram messages won't reach Lumkin until whoever runs it reconnects the bot."

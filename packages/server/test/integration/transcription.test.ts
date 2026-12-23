@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
 
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
@@ -45,44 +45,52 @@ const answerTo = (said: string, again: boolean): [number, unknown] => {
 const startCloudflare = Effect.acquireRelease(
   Effect.promise(
     () =>
-      new Promise<{ url: string; down: boolean; runs: Array<string>; close: () => void }>(
-        (resolve) => {
-          const server = createServer(async (request, response) => {
-            if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
-              const { audio, vad_filter } = JSON.parse(await text(request));
-              const said = Buffer.from(audio, "base64").toString();
-              const [status, body] = answerTo(said, cloudflare.runs.includes(said));
+      new Promise<{
+        url: string;
+        down: boolean;
+        refusing: [number, number] | null;
+        runs: Array<string>;
+        close: () => void;
+      }>((resolve) => {
+        const server = createServer(async (request, response) => {
+          if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
+            const { audio, vad_filter } = JSON.parse(await text(request));
+            const said = Buffer.from(audio, "base64").toString();
+            const [status, body] =
+              cloudflare.refusing === null
+                ? answerTo(said, cloudflare.runs.includes(said))
+                : [cloudflare.refusing[0], failing(cloudflare.refusing[1])];
 
-              cloudflare.runs.push(said);
-              expect(vad_filter).toBe(true);
-              expect(request.headers.authorization).toBe(`Bearer ${account.token}`);
-              response.writeHead(status);
-              response.end(JSON.stringify(body));
-              return;
-            }
-            const known =
-              request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) ===
-                true && request.headers.authorization === `Bearer ${account.token}`;
+            cloudflare.runs.push(said);
+            expect(vad_filter).toBe(true);
+            expect(request.headers.authorization).toBe(`Bearer ${account.token}`);
+            response.writeHead(status);
+            response.end(JSON.stringify(body));
+            return;
+          }
+          const known =
+            request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) === true &&
+            request.headers.authorization === `Bearer ${account.token}`;
 
-            response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
-            response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
-          });
-          const cloudflare = {
-            url: "",
-            down: false,
-            runs: new Array<string>(),
-            close: () => server.close(),
-          };
+          response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
+          response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
+        });
+        const cloudflare = {
+          url: "",
+          down: false,
+          refusing: null,
+          runs: new Array<string>(),
+          close: () => server.close(),
+        };
 
-          server.listen(0, "127.0.0.1", () => {
-            const address = server.address();
-            const port = typeof address === "object" && address !== null ? address.port : 0;
+        server.listen(0, "127.0.0.1", () => {
+          const address = server.address();
+          const port = typeof address === "object" && address !== null ? address.port : 0;
 
-            cloudflare.url = `http://127.0.0.1:${port}`;
-            resolve(cloudflare);
-          });
-        },
-      ),
+          cloudflare.url = `http://127.0.0.1:${port}`;
+          resolve(cloudflare);
+        });
+      }),
   ),
   ({ close }) => Effect.sync(close),
 );
@@ -240,7 +248,12 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
           expect(yield* heard("Dinner at seven")).toEqual({ text: "Dinner at seven" });
           expect(yield* heard("A file", false)).toBeUndefined();
           expect(yield* heard("music")).toEqual({ text: "" });
-          expect(yield* heard("too much")).toEqual({ missing: "used-up" });
+          const usedUp = yield* heard("too much");
+          expect(usedUp).toEqual({ missing: "used-up", until: expect.any(Number) });
+          expect(usedUp.until % 86_400_000).toBe(0);
+          const left = usedUp.until - (yield* Clock.currentTimeMillis);
+          expect(left).toBeGreaterThan(0);
+          expect(left).toBeLessThanOrEqual(86_400_000);
           expect(yield* heard("noise")).toEqual({ missing: "unusable" });
           expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
           expect(cloudflare.runs).toEqual([
@@ -375,6 +388,84 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           expect(cloudflare.runs.toSorted()).toEqual(["Sent late", "The meeting is on Friday"]);
 
           expect(yield* transcribing([broken])).toContain("couldn't be transcribed");
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("shows only the operator what stopped transcription, until it works again", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const his = yield* open(home, ben);
+          const check = "/connections/transcription/check";
+          const problems = (cookie: string) =>
+            Effect.promise(async () => {
+              const response = await fetch(`${home.url}/connections`, {
+                headers: { cookie },
+              });
+              const all: ReadonlyArray<{ kind: string; problem?: string | null }> = JSON.parse(
+                await response.text(),
+              );
+
+              return all.flatMap(({ kind, problem }) =>
+                kind === "transcription" ? [problem] : [],
+              );
+            });
+          const heard = Effect.fnUntraced(function* (said: string) {
+            const stored = yield* upload(home, his.cookie, said);
+            yield* arrives(ben, [{ type: "file", ...stored, recorded: true }]);
+            yield* his.send("Well?");
+            yield* his.answered;
+
+            const { events } = yield* his.events;
+            const inputs = events.filter(({ type }: { type: string }) => type === "input");
+
+            return inputs.at(-2).data.content[0].transcript;
+          });
+
+          expect(yield* problems(hers.cookie)).toEqual([]);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          expect(yield* problems(hers.cookie)).toEqual([null]);
+
+          cloudflare.refusing = [401, 10000];
+          expect(yield* heard("One")).toEqual({ missing: "refused" });
+          expect(yield* problems(hers.cookie)).toEqual(["refused"]);
+          expect(yield* problems(his.cookie)).toEqual([]);
+
+          cloudflare.refusing = [403, 3023];
+          expect(yield* heard("Two")).toEqual({ missing: "account" });
+          expect(yield* problems(hers.cookie)).toEqual(["account"]);
+
+          cloudflare.refusing = [410, 5028];
+          expect(yield* heard("Three")).toEqual({ missing: "outdated" });
+          expect(yield* problems(hers.cookie)).toEqual(["account"]);
+
+          cloudflare.refusing = [403, 3023];
+          expect((yield* his.ask(check, {})).status).toBe(403);
+          expect(JSON.parse((yield* hers.ask(check, {})).text)).toEqual({ works: false });
+          expect(yield* problems(hers.cookie)).toEqual(["account"]);
+          cloudflare.refusing = null;
+          expect(JSON.parse((yield* hers.ask(check, {})).text)).toEqual({ works: true });
+          expect(yield* problems(hers.cookie)).toEqual([null]);
+
+          cloudflare.refusing = [401, 10000];
+          yield* heard("Four");
+          expect(yield* problems(hers.cookie)).toEqual(["refused"]);
+          cloudflare.refusing = null;
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          expect(yield* problems(hers.cookie)).toEqual([null]);
+
+          cloudflare.refusing = [401, 10000];
+          yield* heard("Five");
+          cloudflare.refusing = null;
+          expect(yield* heard("Six")).toEqual({ text: "Six" });
+          expect(yield* problems(hers.cookie)).toEqual([null]);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

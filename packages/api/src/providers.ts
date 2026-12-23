@@ -9,6 +9,8 @@ export const ModelProvider = Schema.Literals([
 
 export const TranscriptionProvider = Schema.Literals(["cloudflare_workers_ai"]);
 
+export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
+
 export const Connected = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider }),
   Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),

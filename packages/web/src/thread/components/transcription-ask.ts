@@ -18,9 +18,12 @@ export const TranscriptionAskMessage = UiSchema.TaggedEnum({
   SucceededConnectCloudflare: {},
   FailedConnectCloudflare: { failure: Failure },
   RequestedDecline: {},
+  RequestedCancel: {},
   SucceededDeclineTranscription: {},
   FailedDeclineTranscription: {},
 });
+
+export const TranscriptionAskEvents = UiSchema.TaggedEnum({ Cancelled: {} });
 
 export class ConnectCloudflare extends Command.Service<ConnectCloudflare>()(
   "thread/ConnectCloudflare",
@@ -83,7 +86,11 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
 
 export const TranscriptionAskNoDeps = Html.component({
   name: "TranscriptionAsk",
-  props: Schema.Struct({ id: Schema.String, thread: ThreadId, toolCallId: Schema.String }),
+  props: Schema.Struct({
+    id: Schema.String,
+    thread: ThreadId,
+    toolCallId: Schema.NullOr(Schema.String),
+  }),
   model: Schema.Struct({
     accountId: Schema.String,
     token: Schema.String,
@@ -92,6 +99,7 @@ export const TranscriptionAskNoDeps = Html.component({
     failure: Schema.NullOr(Failure),
   }),
   message: TranscriptionAskMessage,
+  events: TranscriptionAskEvents,
 }).make({
   init: () => ({ accountId: "", token: "", connecting: false, declining: false, failure: null }),
   update: {
@@ -108,12 +116,16 @@ export const TranscriptionAskNoDeps = Html.component({
     },
     SucceededConnectCloudflare: ($) => $.evolve({ accountId: "", token: "", connecting: false }),
     FailedConnectCloudflare: ($, { failure }) => $.evolve({ connecting: false, failure }),
-    RequestedDecline: ($) =>
-      $.model.declining
+    RequestedDecline: ($) => {
+      const { thread, toolCallId } = $.props;
+
+      return $.model.declining || toolCallId === null
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineTranscription.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
-          ),
+            DeclineTranscription.make({ thread, toolCallId }),
+          );
+    },
+    RequestedCancel: ($) => $.emit(TranscriptionAskEvents.Cancelled()),
     SucceededDeclineTranscription: ($) => $.evolve({ declining: false }),
     FailedDeclineTranscription: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
@@ -188,8 +200,13 @@ export const TranscriptionAskNoDeps = Html.component({
             .class("button", "quiet")
             .attr("type", "button")
             .disabled(busy)
-            .on("click", TranscriptionAskMessage.RequestedDecline())
-            .children(declining ? "Skipping…" : "Not now"),
+            .on(
+              "click",
+              h.props.toolCallId === null
+                ? TranscriptionAskMessage.RequestedCancel()
+                : TranscriptionAskMessage.RequestedDecline(),
+            )
+            .children(h.props.toolCallId === null ? "Cancel" : declining ? "Skipping…" : "Not now"),
           h.button
             .class("button", "primary")
             .attr("type", "submit")

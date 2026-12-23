@@ -14,6 +14,8 @@ import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
 import { disconnect } from "#connections/disconnect.ts";
+import { isOperator } from "#control/members.ts";
+import { checkTranscription } from "#transcription/check.ts";
 import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
@@ -234,6 +236,16 @@ const ConnectionHandlers = HttpApiBuilder.group(MemberApi, "connections", (handl
           (error) => Effect.die(error),
         ),
         Effect.flatMap((gone) => (gone ? Effect.void : new HttpApiError.NotFound())),
+      ),
+    )
+    .handle("checkTranscription", () =>
+      Effect.gen(function* () {
+        if (!(yield* Effect.orDie(isOperator))) {
+          return yield* new HttpApiError.Forbidden();
+        }
+        return yield* checkTranscription();
+      }).pipe(
+        Effect.catchTag("NotTranscribed", () => Effect.fail(new HttpApiError.ServiceUnavailable())),
       ),
     ),
 );

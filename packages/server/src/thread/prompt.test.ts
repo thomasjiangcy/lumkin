@@ -699,7 +699,10 @@ it("gives the model the words of a recorded message, or why there are none", () 
     seconds: 72,
     recorded: true,
   } as const;
-  const shown = (transcript: { text: string } | { missing: "used-up" }, workspace = true) =>
+  const shown = (
+    transcript: { text: string } | { missing: "used-up"; until?: number },
+    workspace = true,
+  ) =>
     JSON.stringify(
       buildPrompt(
         log([
@@ -723,4 +726,7 @@ it("gives the model the words of a recorded message, or why there are none", () 
   );
   expect(shown({ text: "" }, false)).toContain("11 bytes). No speech was heard in it.");
   expect(shown({ missing: "used-up" })).toContain("today's allowance for transcribing is used up.");
+  expect(shown({ missing: "used-up", until: Date.UTC(2026, 11, 24) })).toContain(
+    "used up. It works again from 2026-12-24T00:00:00.000Z.",
+  );
 });

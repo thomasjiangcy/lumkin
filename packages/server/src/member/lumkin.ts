@@ -27,6 +27,7 @@ import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import { toListeners } from "#updates.ts";
 import * as ConnectedTranscription from "#transcription/connected.ts";
+import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
 
@@ -38,6 +39,7 @@ export const MemberLumkin = Layer.mergeAll(
   MachineSessions.layer,
   Delivery,
   RunAutomations,
+  WatchProblem,
 ).pipe(
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([

@@ -12,6 +12,7 @@ import { JoinCodes } from "#machines/join-codes.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
 import { Polling } from "#telegram/polling.ts";
+import { TranscriptionProblem } from "#transcription/problem.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -28,7 +29,13 @@ export const lumkinWith = ({
   Layer.merge(Server, Polling).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide([telegram, google, cloudflare, JoinCodes.layerMemory]),
+    Layer.provide([
+      telegram,
+      google,
+      cloudflare,
+      TranscriptionProblem.layer,
+      JoinCodes.layerMemory,
+    ]),
     Layer.provide(ClaudeExecutable.layerHere),
     Layer.provide(NodeHttpServer.layerHttpServices),
     Layer.provide(Control.layer),

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { ModelProvider } from "@lumkin/api/providers.ts";
+import type { ModelProvider, TranscriptionProvider } from "@lumkin/api/providers.ts";
 
 export const Provider = Schema.Literals(["openai", "anthropic"]);
 export type Provider = typeof Provider.Type;
@@ -33,3 +33,9 @@ export const providerOf: Readonly<Record<Connection, Provider>> = {
 };
 
 export const onPlan: ReadonlySet<Connection> = new Set(["claude_plan", "chatgpt_plan"]);
+
+export const transcriptionServices: Readonly<
+  Record<typeof TranscriptionProvider.Type, { readonly name: string; readonly site: string }>
+> = {
+  cloudflare_workers_ai: { name: "Cloudflare", site: "https://dash.cloudflare.com" },
+};

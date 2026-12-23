@@ -29,6 +29,7 @@ import { Attached, pictures, tooLarge } from "./attachments.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { TelegramDisconnected } from "./disconnected.ts";
+import { TranscriptionStopped } from "./transcription-stopped.ts";
 import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
@@ -607,6 +608,7 @@ export const ThreadView = Html.component({
     const last = groups.at(-1);
     const connections = h.props.thread === "main" && loaded ? thread.value.connections : null;
     const bot = connections?.find((each) => each.kind === "telegram");
+    const transcription = connections?.find((each) => each.kind === "transcription");
     const telegram =
       connections === null
         ? null
@@ -774,7 +776,10 @@ export const ThreadView = Html.component({
         closed,
         h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
         onComposer,
-        model === undefined && telegram === null && asks.length === 0
+        model === undefined &&
+          telegram === null &&
+          (transcription?.problem ?? null) === null &&
+          asks.length === 0
           ? undefined
           : h.div.class("disconnections").children(
               at !== null &&
@@ -811,6 +816,12 @@ export const ThreadView = Html.component({
                       ? null
                       : ThreadViewMessage.RequestedTelegramReconnect({ username: telegram }),
                   cancel: ThreadViewMessage.CancelledTelegramReconnect(),
+                }),
+              transcription !== undefined &&
+                transcription.problem !== null &&
+                TranscriptionStopped(h, {
+                  key: "transcription-stopped",
+                  props: { provider: transcription.provider, problem: transcription.problem },
                 }),
             ),
       ),
