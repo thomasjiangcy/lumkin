@@ -6,6 +6,7 @@ import Testing
 
 @Observable private final class Shown {
   var conversation: Conversation
+  @ObservationIgnored var next: [ThreadItem]?
 
   init(_ items: [ThreadItem]) {
     conversation = Conversation(items: items)
@@ -17,6 +18,11 @@ private struct Showing: View {
 
   var body: some View {
     ConversationScreen(conversation: shown.conversation)
+      .onChange(of: shown.conversation.items) {
+        guard let next = shown.next else { return }
+        shown.next = nil
+        Task { shown.conversation.items = next }
+      }
   }
 }
 
@@ -45,6 +51,11 @@ private final class Screen {
     shown.conversation.items = items
   }
 
+  func show(_ items: [ThreadItem], thenAtOnce next: [ThreadItem]) {
+    shown.next = next
+    shown.conversation.items = items
+  }
+
   func showEarlier(_ items: [ThreadItem]) {
     shown.conversation.items = items
     shown.conversation.earlierShown += 1
@@ -52,6 +63,10 @@ private final class Screen {
 
   func narrow(by width: CGFloat) {
     window.frame.size.width -= width
+  }
+
+  func growMessageBox(by height: CGFloat) {
+    window.rootViewController?.additionalSafeAreaInsets.bottom += height
   }
 
   func settled() async throws -> (top: CGFloat, left: CGFloat, height: CGFloat) {
@@ -106,11 +121,27 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
   func followsALongReplyToItsStart(turnsBefore: Int, wait: Int) async throws {
     let screen = try Screen(talk(0..<turnsBefore))
     let before = try await screen.settled()
+    try await Task.sleep(for: .seconds(1))
     let asked = talk(0..<turnsBefore) + [you("last")]
 
     screen.show(asked + [ThreadItem(id: "reply", kind: .working(nil))])
     try await Task.sleep(for: .milliseconds(wait))
     screen.show(asked + [lumkin("reply", paragraphs: 60)])
+    let place = try await screen.settled()
+
+    #expect(place.top > before.top + 50)
+    #expect(place.left > place.height)
+  }
+
+  @Test(arguments: [1, 30])
+  func showsAReplyThatArrivesAsItStartsToScroll(turnsBefore: Int) async throws {
+    let screen = try Screen(talk(0..<turnsBefore))
+    let before = try await screen.settled()
+    let asked = talk(0..<turnsBefore) + [you("last")]
+
+    screen.show(
+      asked + [ThreadItem(id: "reply", kind: .working(nil))],
+      thenAtOnce: asked + [lumkin("reply", paragraphs: 60)])
     let place = try await screen.settled()
 
     #expect(place.top > before.top + 50)
@@ -133,8 +164,21 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     let screen = try Screen(talk(0..<30))
     _ = try await screen.settled()
 
+    try await Task.sleep(for: .seconds(1))
     screen.show(talk(0..<31))
     #expect(abs(try await screen.settled().left) < 1)
+  }
+
+  @Test func staysAtTheEndWhileTheMessageBoxGrows() async throws {
+    let screen = try Screen(talk(0..<20) + [you("last"), lumkin("reply", paragraphs: 14)])
+    _ = try await screen.settled()
+
+    for _ in 0..<4 {
+      screen.scroll?.contentOffset.y -= 12
+      try await Task.sleep(for: .milliseconds(100))
+      screen.growMessageBox(by: 100)
+      #expect(abs(try await screen.settled().left) < 1)
+    }
   }
 
   @Test func staysPutOnceScrolledUp() async throws {

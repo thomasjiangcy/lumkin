@@ -23,6 +23,11 @@ const reading = [
     match: { textContains: "And tomorrow?" },
     reply: [{ type: "text", text: "Dentist at eleven." }],
   },
+  {
+    id: "slowly",
+    match: { textContains: "Take your time.", hasToolResult: false },
+    reply: [{ type: "tool_call", name: "shell", arguments: { command: "sleep 60" } }],
+  },
   ...connectingIOS.slice(1),
 ];
 

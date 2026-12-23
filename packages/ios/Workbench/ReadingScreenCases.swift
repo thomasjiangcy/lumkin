@@ -4,13 +4,13 @@ private func day(_ name: String) -> ThreadItem {
   ThreadItem(id: "day-\(name)", kind: .day(name))
 }
 
-private func you(
+func you(
   _ id: String, _ text: String = "", files: [SentFile] = [], thread: ThreadOn? = nil
 ) -> ThreadItem {
   ThreadItem(id: id, kind: .you(Message(files: files, text: text, thread: thread)))
 }
 
-private func lumkin(
+func lumkin(
   _ id: String, _ text: String = "", from: String? = nil, steps: [Step] = [],
   about: String? = nil, thread: ThreadOn? = nil
 ) -> ThreadItem {
@@ -19,7 +19,7 @@ private func lumkin(
     kind: .lumkin(Message(from: from, steps: steps, text: text, about: about, thread: thread)))
 }
 
-private func did(_ tool: String, _ arguments: String = "{}", _ state: Step.State = .done) -> Step {
+func did(_ tool: String, _ arguments: String = "{}", _ state: Step.State = .done) -> Step {
   Step(id: "\(tool) \(arguments)", kind: .tool(words(tool, arguments), state))
 }
 
@@ -45,7 +45,7 @@ private let started = """
   **Things to do**. Tell me what to add whenever it comes up.
   """
 
-private let trip = [
+let trip = [
   day("Yesterday"),
   you("2", "Can you start a notes file for the Karuizawa trip?"),
   lumkin(
@@ -73,7 +73,7 @@ private let trip = [
     steps: [did("read_file", notes), did("write_file", notes)]),
 ]
 
-private let family = [
+let family = [
   lumkin("20", started),
   day("Yesterday"),
   you("22", "Where could the four of us stay, near the station?"),
@@ -230,12 +230,12 @@ private struct Scrolling: View {
 
 let readingScreen = [
   Case("ReadingScreen/main", Reading(main: trip)),
-  Case("ReadingScreen/side-thread", Reading(main: trip, opened: "side")),
+  Case("ReadingScreen/side-thread", Reading(main: trip, opened: "3")),
   Case(
-    "ReadingScreen/side-thread-lost", Reading(main: trip, connection: .lost, opened: "side")),
+    "ReadingScreen/side-thread-lost", Reading(main: trip, connection: .lost, opened: "3")),
   Case(
     "ReadingScreen/side-thread-unreachable",
-    Reading(main: trip, side: nil, connection: .lost, opened: "side")),
+    Reading(main: trip, side: nil, connection: .lost, opened: "3")),
   Case("ReadingScreen/kinds", Reading(main: kinds)),
   Case("ReadingScreen/markdown", Reading(main: markdown)),
   Case("ReadingScreen/lines", Reading(main: lines)),
@@ -245,7 +245,7 @@ let readingScreen = [
       main: trip,
       side: family.prefix(3) + [ThreadItem(id: "new", kind: .new)] + family.suffix(3)
         + trip.dropFirst(),
-      opened: "side")),
+      opened: "3")),
   Case(
     "ReadingScreen/arriving",
     Arriving(reply: "Hakutaka 555 leaves Tokyo at 9:04. Book seats by 5 December.")),
@@ -255,7 +255,7 @@ let readingScreen = [
   Case("ReadingScreen/scrolling", Scrolling()),
   Case("ReadingScreen/earlier-failed", Reading(main: Array(kinds.prefix(3)), earlier: .failed)),
   Case("ReadingScreen/loading", Reading(connection: .connecting)),
-  Case("ReadingScreen/loading-thread", Reading(main: trip, side: nil, opened: "side")),
+  Case("ReadingScreen/loading-thread", Reading(main: trip, side: nil, opened: "3")),
   Case("ReadingScreen/unreachable", Reading(connection: .lost)),
   Case("ReadingScreen/reconnecting", Reading(main: trip, connection: .lost)),
   Case("ReadingScreen/empty", Reading(main: [])),

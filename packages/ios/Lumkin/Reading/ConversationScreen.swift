@@ -6,17 +6,21 @@ struct Conversation {
   var earlier = LiveThread.Earlier.none
   var loadEarlier: () -> Void = {}
   var showEarlier: () -> Void = {}
+  var sent = 0
+  var writing: Writing?
 }
 
 struct ConversationScreen: View {
   let conversation: Conversation
   var opened: String?
-  var openThread: (String) -> Void = { _ in }
+  var openThread: ((String) -> Void)?
 
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var position = ScrollPosition()
   @State private var follows = true
   @State private var place = Place()
+  @State private var isAway = false
+  @State private var glides = 0
 
   private var items: [ThreadItem] { conversation.items }
 
@@ -51,6 +55,7 @@ struct ConversationScreen: View {
     .transaction(value: items) { $0.animation = nil }
     .defaultScrollAnchor(.bottom, for: .initialOffset)
     .scrollPosition($position)
+    .transaction(value: glides) { $0.animation = still ? nil : .arrive }
     .onScrollGeometryChange(for: Room.self, of: Room.init) { before, now in
       settle(from: before, to: now)
     }
@@ -65,25 +70,44 @@ struct ConversationScreen: View {
     } action: {
       place.top = $1
     }
+    .onScrollGeometryChange(for: Bool.self, of: \.isAway) { _, away in
+      if !away || place.isMovedByHand || !follows || still { isAway = away }
+    }
     .onScrollPhaseChange { before, now, scroll in
+      place.isMovedByHand = now != .idle && now != .animating
       place.isAtRest = now == .idle
       if now == .idle {
         noteWhere(scroll.geometry, movedByHand: before != .animating)
+        isAway = scroll.geometry.isAway
         seeToEarlier()
       }
     }
     .onChange(of: conversation.earlier) { seeToEarlier() }
+    .onChange(of: conversation.sent) { follows = true }
     .onChange(of: items) { before, now in
-      if before.last != now.last { place.changedAt = .now }
+      if before.last != now.last {
+        place.changedAt = .now
+        followReply()
+      }
     }
     .onAppear {
       if let new = items.first(where: { $0.kind == .new }) {
         Task {
           follows = place.tops[new.id].map { $0 - .space8 >= place.end } ?? true
           scroll(to: new.id)
+          isAway = !follows
         }
       }
     }
+    .overlay(alignment: .bottom) {
+      JumpButton(isShown: isAway, jump: jump).padding(.bottom, .space4)
+    }
+  }
+
+  private func jump() {
+    follows = true
+    glides += 1
+    scrollToEnd()
   }
 
   private func seeToEarlier() {
@@ -95,20 +119,19 @@ struct ConversationScreen: View {
   }
 
   private func settle(from before: Room, to now: Room) {
-    let wasAtEnd = place.top >= place.end - 1
     place.end = now.content - now.size.height
 
     if showsEarlier {
       place.earlierShown = conversation.earlierShown
       position.scrollTo(y: place.top + now.content - before.content)
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
-      if wasAtEnd {
-        position.scrollTo(y: place.end)
+      if place.isHeldAtEnd {
+        scrollToEnd()
       } else if let replyStart {
         Task { scroll(to: replyStart) }
       }
     } else if before.content != now.content, place.changedAt.duration(to: .now) < .seconds(1) {
-      Task { if follows { followReply() } }
+      followReply()
     }
   }
 
@@ -118,6 +141,7 @@ struct ConversationScreen: View {
     let top = scroll.contentOffset.y + scroll.contentInsets.top
     let movedUp = top < place.restedAt - 1
 
+    if movedByHand { place.isHeldAtEnd = isAtEnd }
     if isAtEnd {
       follows = true
     } else if movedByHand || movedUp {
@@ -127,17 +151,28 @@ struct ConversationScreen: View {
   }
 
   private func followReply() {
-    withAnimation(still ? nil : .arrive) {
+    Task {
+      guard follows else { return }
+
+      glides += 1
       if let replyStart, let top = place.tops[replyStart], top >= place.top {
         scroll(to: replyStart)
       } else {
-        position.scrollTo(y: place.end)
+        scrollToEnd()
       }
     }
   }
 
   private func scroll(to id: ThreadItem.ID) {
-    if let top = place.tops[id] { position.scrollTo(y: min(top - .space8, place.end)) }
+    guard let top = place.tops[id] else { return }
+
+    place.isHeldAtEnd = top - .space8 >= place.end
+    position.scrollTo(y: min(top - .space8, place.end))
+  }
+
+  private func scrollToEnd() {
+    place.isHeldAtEnd = true
+    position.scrollTo(y: place.end)
   }
 
   private var showsEarlier: Bool { place.earlierShown != conversation.earlierShown }
@@ -182,7 +217,8 @@ struct ConversationScreen: View {
   private func bubble(_ message: Message, mine: Bool, last: Bool) -> some View {
     Bubble(
       message: message, mine: mine, last: last,
-      selected: opened != nil && message.thread?.id == opened, openThread: openThread)
+      selected: opened != nil && message.event == opened,
+      open: message.event.flatMap { event in openThread.map { open in { open(event) } } })
   }
 
   private func isLast(_ index: Int) -> Bool {
@@ -212,11 +248,19 @@ private final class Place {
   var earlierShown = 0
   var isNearEarliest = false
   var isAtRest = true
+  var isMovedByHand = false
+  var isHeldAtEnd = false
   var top: CGFloat = 0
   var end: CGFloat = 0
   var restedAt: CGFloat = 0
   var changedAt = ContinuousClock.now
   var tops: [ThreadItem.ID: CGFloat] = [:]
+}
+
+nonisolated extension ScrollGeometry {
+  fileprivate var isAway: Bool {
+    visibleRect.maxY < contentSize.height + contentInsets.bottom - 96
+  }
 }
 
 nonisolated extension ThreadItem {
@@ -234,10 +278,6 @@ nonisolated extension ThreadItem {
     case .lumkin, .working: true
     default: false
     }
-  }
-
-  fileprivate var isWorking: Bool {
-    if case .working = kind { true } else { false }
   }
 }
 

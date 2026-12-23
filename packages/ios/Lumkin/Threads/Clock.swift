@@ -4,6 +4,14 @@ nonisolated struct Clock {
   var now = Date.now
   var calendar = Calendar.current
 
+  var greeting: String {
+    switch calendar.component(.hour, from: now) {
+    case 5..<12: "Good morning."
+    case 12..<18: "Good afternoon."
+    default: "Good evening."
+    }
+  }
+
   func day(of time: Date) -> Date { calendar.startOfDay(for: time) }
 
   func label(for time: Date) -> String {

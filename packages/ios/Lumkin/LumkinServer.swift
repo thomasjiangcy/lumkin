@@ -9,7 +9,7 @@ nonisolated private struct Update: Decodable {
   let type: String
 
   var isAboutThreads: Bool {
-    ["listening", "thread-changed", "settings-changed"].contains(type)
+    ["listening", "thread-changed", "settings-changed", "connections-changed"].contains(type)
   }
 }
 
@@ -49,13 +49,34 @@ nonisolated struct LumkinServer {
     return URLSession(configuration: configuration)
   }
 
+  struct Received: Decodable {
+    let id: String
+    let createdAt: Date
+  }
+
+  private struct Started: Decodable {
+    let id: String
+  }
+
+  private struct Words: Encodable {
+    struct Part: Encodable {
+      let type = "text"
+      let text: String
+    }
+
+    let content: [Part]
+  }
+
+  private struct Connection: Decodable {
+    let kind: String
+  }
+
   let address: ServerAddress
 
   func openSession(with code: String, on device: String) async throws -> Session {
     var request = request("POST", "sign-in/ios")
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("Lumkin (\(device))", forHTTPHeaderField: "User-Agent")
-    request.httpBody = try JSONEncoder().encode(Connecting(code: code))
+    try request.setBody(Connecting(code: code))
     let (body, status) = try await send(request)
 
     switch status {
@@ -86,11 +107,43 @@ nonisolated struct LumkinServer {
 
   func markRead(_ thread: String, upTo seq: Int, as session: Session) async throws {
     var request = request("POST", "threads/\(thread)/read", as: session)
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONEncoder().encode(["upTo": seq])
+    try request.setBody(["upTo": seq])
     let (_, status) = try await send(request)
 
     try Self.check(status, is: 204)
+  }
+
+  func startThread(on event: String, as session: Session) async throws -> String {
+    var request = request("POST", "threads", as: session)
+    try request.setBody(["parentEventId": event])
+    let (body, status) = try await send(request)
+    try Self.check(status, is: 200)
+
+    return try Self.decoder.decode(Started.self, from: body).id
+  }
+
+  func say(
+    _ text: String, key: String, in thread: String, as session: Session
+  ) async throws -> Received {
+    var request = request("POST", "threads/\(thread)/messages", as: session)
+    request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
+    try request.setBody(Words(content: [Words.Part(text: text)]))
+    let (body, status) = try await send(request)
+    try Self.check(status, is: 202)
+
+    return try Self.decoder.decode(Received.self, from: body)
+  }
+
+  func stop(_ thread: String, as session: Session) async throws {
+    let (_, status) = try await send(request("POST", "threads/\(thread)/stop", as: session))
+
+    try Self.check(status, is: 204)
+  }
+
+  func hasModel(as session: Session) async throws -> Bool {
+    let connections: [Connection] = try await get("connections", [], as: session)
+
+    return connections.contains { $0.kind == "model" }
   }
 
   func updates(as session: Session) async throws -> AsyncThrowingStream<Void, any Error> {
@@ -138,10 +191,14 @@ nonisolated struct LumkinServer {
     request.url?.append(queryItems: query.filter { $0.value != nil })
     let (body, status) = try await send(request)
     try Self.check(status, is: 200)
+
+    return try Self.decoder.decode(Answer.self, from: body)
+  }
+
+  private static var decoder: JSONDecoder {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .millisecondsSince1970
-
-    return try decoder.decode(Answer.self, from: body)
+    return decoder
   }
 
   private func send(_ request: URLRequest) async throws -> (Data, Int) {
@@ -160,5 +217,12 @@ nonisolated struct LumkinServer {
   private static func check(_ status: Int, is expected: Int) throws {
     if status == 401 { throw Failure.signedOut }
     if status != expected { throw Failure.unexpected(status: status) }
+  }
+}
+
+nonisolated extension URLRequest {
+  fileprivate mutating func setBody(_ body: some Encodable) throws {
+    setValue("application/json", forHTTPHeaderField: "Content-Type")
+    httpBody = try JSONEncoder().encode(body)
   }
 }

@@ -5,7 +5,7 @@ struct Bubble: View {
   let mine: Bool
   let last: Bool
   let selected: Bool
-  let openThread: (String) -> Void
+  let open: (() -> Void)?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -23,13 +23,26 @@ struct Bubble: View {
       .padding(.horizontal, .space12)
       .padding(.vertical, .space8)
       if let thread = message.thread {
-        ThreadLine(thread: thread, mine: mine, selected: selected) { openThread(thread.id) }
+        ThreadLine(thread: thread, mine: mine, selected: selected) { open?() }
       }
     }
     .foregroundStyle(mine ? .onAccent : .ink)
     .fixedSize(horizontal: false, vertical: true)
     .clipShape(shape)
     .background { paper }
+    .contentShape(.rect)
+    .onTapGesture { open?() }
+    .contentShape(.contextMenuPreview, shape)
+    .contextMenu {
+      if let open {
+        Button("Reply in thread", image: .reply, action: open)
+      }
+      if !message.text.isEmpty {
+        Button("Copy", systemImage: "document.on.document") {
+          UIPasteboard.general.string = message.text
+        }
+      }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(mine ? "You" : "Lumkin")
   }
@@ -82,7 +95,6 @@ private struct Words: View {
     Text(verbatim: text)
       .font(.lumkinBody)
       .lineHeight(.multiple(factor: .leadingMessage))
-      .textSelection(.enabled)
   }
 }
 
