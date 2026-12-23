@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, DateTime, Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import { Clock, DateTime, Effect, Option } from "effect";
+import { SqlClient, type Statement } from "effect/sql";
 
-import { Id } from "@lumkin/api/ids.ts";
 import { endingByDay, problemWith, ruleFrom } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { latestAuthor } from "#thread/events.ts";

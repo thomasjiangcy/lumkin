@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { CantSchedule } from "./calendars.ts";
 import { type Copied, copiedCalendars, keepChanges } from "./copies.ts";
-import { type Row, rowsAbout, seriesOf } from "./rows.ts";
+import { type Row, rowsAbout } from "./rows.ts";
 import { timesOn } from "./series.ts";
 import {
   type Besides,
@@ -64,7 +64,12 @@ const differing = (was: Fields, now: Fields): Partial<Fields> => ({
 
 const isEmpty = (given: object) => Object.keys(given).length === 0;
 
-const besidesOf = ({ emailGuests, ...besides }: Asked): Besides => besides;
+const besidesOf = ({ addGuests, removeGuests, videoCall, response }: Asked): Besides => ({
+  ...(addGuests === undefined ? {} : { addGuests }),
+  ...(removeGuests === undefined ? {} : { removeGuests }),
+  ...(videoCall === undefined ? {} : { videoCall }),
+  ...(response === undefined ? {} : { response }),
+});
 
 const datePlan = (
   calendar: Copied,

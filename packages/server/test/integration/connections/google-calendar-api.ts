@@ -2,7 +2,26 @@ import { createServer, type IncomingMessage } from "node:http";
 
 import { Effect, Schema } from "effect";
 
-type Json = Record<string, unknown>;
+interface When {
+  readonly date?: string | null;
+  readonly dateTime?: string | null;
+  readonly timeZone?: string | null;
+}
+
+interface Body {
+  readonly [key: string]: unknown;
+  readonly start?: When | undefined;
+  readonly end?: When | undefined;
+  readonly originalStartTime?: When | undefined;
+  readonly status?: string;
+  readonly etag?: string;
+  readonly recurringEventId?: string;
+  readonly recurrence?: ReadonlyArray<string>;
+  readonly organizer?: { readonly email: string };
+  readonly attendees?: ReadonlyArray<{ readonly [key: string]: unknown; readonly email: string }>;
+}
+
+type Known = Body & { readonly id: string };
 
 export interface Calendar {
   readonly id: string;
@@ -21,8 +40,8 @@ export interface Channel {
 }
 
 interface Kept {
-  body: Json & { id: string };
-  changed: number;
+  readonly body: Known;
+  readonly changed: number;
 }
 
 const UserInfo = Schema.Struct({ email: Schema.String });
@@ -36,42 +55,34 @@ const bodyOf = async (request: IncomingMessage) => {
   return body === "" ? {} : JSON.parse(body);
 };
 
-const merged = (before: Json, changes: Json): Json =>
-  Object.fromEntries(
-    Object.entries({ ...before, ...changes })
-      .filter(([, value]) => value !== null)
-      .map(([key, value]) => [
-        key,
-        typeof value === "object" && value !== null && !Array.isArray(value)
-          ? merged({}, value as Json)
-          : value,
-      ]),
+const merged = (before: Body, changes: Body): Body =>
+  JSON.parse(
+    JSON.stringify({ ...before, ...changes }, (_, value: unknown) =>
+      value === null ? undefined : value,
+    ),
   );
 
 const digits = (time: string) => time.replaceAll(/[-:]/g, "").replace(/\.\d+/, "");
 
-const whenOf = (value: unknown) =>
-  value as { date?: string; dateTime?: string; timeZone?: string } | undefined;
+const instantOf = ({ dateTime, timeZone }: When = {}) =>
+  /(Z|[+-]\d\d:\d\d)$/.test(dateTime ?? "")
+    ? Temporal.Instant.from(dateTime ?? "")
+    : Temporal.PlainDateTime.from(dateTime ?? "")
+        .toZonedDateTime(timeZone ?? "UTC")
+        .toInstant();
 
-const instantOf = (value: unknown) => {
-  const { dateTime = "", timeZone = "UTC" } = whenOf(value) ?? {};
+const withOffset = (when: When): When => {
+  if (typeof when.dateTime !== "string") {
+    return when;
+  }
+  const timeZone = when.timeZone ?? "UTC";
 
-  return /(Z|[+-]\d\d:\d\d)$/.test(dateTime)
-    ? Temporal.Instant.from(dateTime)
-    : Temporal.PlainDateTime.from(dateTime).toZonedDateTime(timeZone).toInstant();
-};
-
-const withOffset = (value: unknown) => {
-  const when = whenOf(value);
-
-  return when?.dateTime === undefined
-    ? when
-    : {
-        dateTime: instantOf(when)
-          .toZonedDateTimeISO(when.timeZone ?? "UTC")
-          .toString({ timeZoneName: "never", smallestUnit: "second" }),
-        timeZone: when.timeZone ?? "UTC",
-      };
+  return {
+    dateTime: instantOf(when)
+      .toZonedDateTimeISO(timeZone)
+      .toString({ timeZoneName: "never", smallestUnit: "second" }),
+    timeZone,
+  };
 };
 
 export const startGoogleCalendar = (googleUrl: string) =>
@@ -116,7 +127,7 @@ export class GoogleCalendarApi {
   readonly channels: Array<Channel> = [];
   readonly stopped: Array<string> = [];
   readonly asked: Array<string> = [];
-  readonly bodies: Array<Json> = [];
+  readonly bodies: Array<Body> = [];
   private readonly people = new Map<string, string>();
   private readonly calendars = new Map<string, Array<Calendar>>();
   private readonly events = new Map<string, Map<string, Kept>>();
@@ -154,17 +165,17 @@ export class GoogleCalendarApi {
       .filter(({ status }) => status !== "cancelled");
   }
 
-  put(calendar: string, given: Json & { id: string }) {
+  put(calendar: string, given: Known) {
     this.count += 1;
     const body = {
       status: "confirmed",
-      iCalUID: `${String(given["recurringEventId"] ?? given.id)}@google.com`,
+      iCalUID: `${given.recurringEventId ?? given.id}@google.com`,
       ...given,
-      ...(given["start"] === undefined ? {} : { start: withOffset(given["start"]) }),
-      ...(given["end"] === undefined ? {} : { end: withOffset(given["end"]) }),
-      ...(given["originalStartTime"] === undefined
+      ...(given.start === undefined ? {} : { start: withOffset(given.start) }),
+      ...(given.end === undefined ? {} : { end: withOffset(given.end) }),
+      ...(given.originalStartTime === undefined
         ? {}
-        : { originalStartTime: withOffset(given["originalStartTime"]) }),
+        : { originalStartTime: withOffset(given.originalStartTime) }),
       etag: `"${this.count}"`,
     };
     this.in(calendar).set(given.id, { body, changed: this.count });
@@ -173,17 +184,17 @@ export class GoogleCalendarApi {
   }
 
   private dates(calendar: string, id: string) {
-    return [...this.in(calendar).values()].filter(({ body }) => body["recurringEventId"] === id);
+    return [...this.in(calendar).values()].filter(({ body }) => body.recurringEventId === id);
   }
 
-  change(calendar: string, id: string, changes: Json) {
+  change(calendar: string, id: string, changes: Body) {
     const before = this.found(calendar, id);
 
     if (before === undefined) {
       throw new Error(`There's no ${id}`);
     }
-    const after = this.put(calendar, merged(before, changes) as Json & { id: string });
-    const lines = merged(before, changes)["recurrence"] as ReadonlyArray<string> | undefined;
+    const after = this.put(calendar, { ...merged(before, changes), id });
+    const lines = merged(before, changes).recurrence;
     const until = /UNTIL=(\d{8})/.exec(lines?.[0] ?? "")?.[1] ?? "99999999";
 
     for (const { body } of this.dates(calendar, id)) {
@@ -195,15 +206,15 @@ export class GoogleCalendarApi {
     return after;
   }
 
-  private cancelled(body: Json & { id: string }) {
+  private cancelled(body: Known) {
     return {
       id: body.id,
       status: "cancelled",
-      ...(body["recurringEventId"] === undefined
+      ...(body.recurringEventId === undefined
         ? {}
         : {
-            recurringEventId: body["recurringEventId"],
-            originalStartTime: body["originalStartTime"],
+            recurringEventId: body.recurringEventId,
+            originalStartTime: body.originalStartTime,
           }),
     };
   }
@@ -219,31 +230,27 @@ export class GoogleCalendarApi {
     }
   }
 
-  private found(calendar: string, id: string): (Json & { id: string }) | undefined {
+  private found(calendar: string, id: string): Known | undefined {
     const kept = this.event(calendar, id);
     const [, seriesId = "", on = ""] = /^(.+)_(\d{8}(?:T\d{6}Z)?)$/.exec(id) ?? [];
     const series = this.event(calendar, seriesId);
 
-    if (kept !== undefined || series === undefined || series["status"] === "cancelled") {
+    if (kept !== undefined || series === undefined || series.status === "cancelled") {
       return kept;
     }
     const allDay = on.length === 8;
     const iso = allDay
       ? `${on.slice(0, 4)}-${on.slice(4, 6)}-${on.slice(6)}`
       : `${on.slice(0, 4)}-${on.slice(4, 6)}-${on.slice(6, 8)}T${on.slice(9, 11)}:${on.slice(11, 13)}:00Z`;
-    const zone = whenOf(series["start"])?.timeZone ?? "UTC";
+    const zone = series.start?.timeZone ?? "UTC";
     const start = allDay ? { date: iso } : withOffset({ dateTime: iso, timeZone: zone });
     const lasts = allDay
       ? undefined
-      : instantOf(series["end"]).epochMilliseconds - instantOf(series["start"]).epochMilliseconds;
+      : instantOf(series.end).epochMilliseconds - instantOf(series.start).epochMilliseconds;
     const end = allDay
       ? {
           date: Temporal.PlainDate.from(iso)
-            .add(
-              Temporal.PlainDate.from(whenOf(series["start"])?.date ?? iso).until(
-                whenOf(series["end"])?.date ?? iso,
-              ),
-            )
+            .add(Temporal.PlainDate.from(series.start?.date ?? iso).until(series.end?.date ?? iso))
             .toString(),
         }
       : withOffset({
@@ -279,7 +286,7 @@ export class GoogleCalendarApi {
 
   async answer(request: IncomingMessage): Promise<{ status: number; body?: unknown }> {
     const url = new URL(request.url ?? "", "http://google");
-    const body: Json = await bodyOf(request);
+    const body: Body = await bodyOf(request);
     const method = request.method ?? "GET";
     const account = await this.whose(request);
 
@@ -343,7 +350,7 @@ export class GoogleCalendarApi {
 
       return this.event(calendarId, id) !== undefined
         ? no(409, "duplicate")
-        : { status: 200, body: this.put(calendarId, this.completed(account, { ...body, id })) };
+        : { status: 200, body: this.put(calendarId, { ...this.completed(account, body), id }) };
     }
     const id = eventId ?? "";
     const before = this.found(calendarId, id);
@@ -356,18 +363,18 @@ export class GoogleCalendarApi {
     }
     const matching = request.headers["if-match"];
 
-    if (matching !== undefined && matching !== before["etag"]) {
+    if (matching !== undefined && matching !== before.etag) {
       return no(412, "conditionNotMet");
     }
     if (method === "DELETE") {
-      if (before["status"] === "cancelled") {
+      if (before.status === "cancelled") {
         return no(410, "deleted");
       }
       this.remove(calendarId, id);
 
       return { status: 204 };
     }
-    const organizer = before["organizer"] as { email?: string } | undefined;
+    const organizer = before.organizer;
 
     if (
       organizer !== undefined &&
@@ -386,9 +393,9 @@ export class GoogleCalendarApi {
 
   expires = Temporal.Instant.from("2100-01-01T00:00:00Z").epochMilliseconds;
 
-  private completed<A extends Json>(account: string, body: A) {
+  private completed(account: string, body: Body): Body {
     const { conferenceData: conference, ...rest } = body;
-    const attendees = body["attendees"] as ReadonlyArray<Json> | undefined;
+    const attendees = body.attendees;
 
     return {
       ...rest,
@@ -401,10 +408,10 @@ export class GoogleCalendarApi {
             attendees: attendees.map((each) => ({
               responseStatus: "needsAction",
               ...each,
-              ...(each["email"] === account ? { self: true } : {}),
+              ...(each.email === account ? { self: true } : {}),
             })),
           }),
-    } as unknown as A;
+    };
   }
 
   private list(calendar: string, params: URLSearchParams) {
@@ -417,7 +424,7 @@ export class GoogleCalendarApi {
     const found = [...this.in(calendar).values()]
       .filter(({ body, changed }) =>
         token === null
-          ? body["status"] !== "cancelled" || body["recurringEventId"] !== undefined
+          ? body.status !== "cancelled" || body.recurringEventId !== undefined
           : changed > since,
       )
       .toSorted((a, b) => a.changed - b.changed)
