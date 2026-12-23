@@ -117,7 +117,6 @@ const page = (root: HTMLElement) => {
 
   const token = hash.slice(1);
   const invited = location.pathname === "/invite";
-  history.replaceState(null, "", location.pathname);
 
   return BrowserHost.mount(SetupPage, { token, invited }, root).pipe(
     Layer.provide([CreatePasskey.layer, OpenThread.layer]),

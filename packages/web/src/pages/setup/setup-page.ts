@@ -59,7 +59,7 @@ const said: Said = {
   unusable:
     "This link doesn't work. It may have expired or been used. Run lumkin init for a new one.",
   refused: "That passkey wasn't accepted. Try again.",
-  cancelled: "No passkey was made. Try again.",
+  cancelled: "No passkey was made. Try again, or open this page in Safari or Chrome.",
 };
 
 const saidToGuest: Said = {
