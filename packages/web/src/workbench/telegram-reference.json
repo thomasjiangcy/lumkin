@@ -2062,14 +2062,15 @@
               }
             }
           }
-        ]
+        ],
+        "forwardedFrom": "Chanel"
       }
     ],
     "prompt": {
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"429\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes):"
+          "text": "<message id=\"429\" forwarded_from=\"Chanel\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes):"
         },
         {
           "type": "file",
@@ -2085,7 +2086,7 @@
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"429\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/f405ede8/photo.jpg:"
+          "text": "<message id=\"429\" forwarded_from=\"Chanel\">\nThe file \"photo.jpg\" (image/jpeg, 19 bytes), at attachments/f405ede8/photo.jpg:"
         },
         {
           "type": "file",

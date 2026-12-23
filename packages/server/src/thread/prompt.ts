@@ -185,7 +185,7 @@ const sentWords = ({ content, event }: Extract<Event, { type: "sent" }>["data"])
         ]),
   ].join("\n");
 
-const fromGuest = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
+const fromOutside = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
   parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
 
 const tagged = (
@@ -193,15 +193,20 @@ const tagged = (
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
   guest?: { readonly id: string; readonly name: string },
   automationId?: string,
+  forwardedFrom?: string,
 ): Array<Prompt.UserMessagePartEncoded> => {
-  const open =
+  const by =
     guest !== undefined
-      ? `<message id="${seq}" from="${inAttribute(guest.name)}" person="${guest.id}">`
+      ? ` from="${inAttribute(guest.name)}" person="${guest.id}"`
       : automationId !== undefined
-        ? `<message id="${seq}" automation="${automationId}">`
-        : `<message id="${seq}">`;
+        ? ` automation="${automationId}"`
+        : "";
+  const forwarded =
+    forwardedFrom === undefined ? "" : ` forwarded_from="${inAttribute(forwardedFrom)}"`;
+  const open = `<message id="${seq}"${by}${forwarded}>`;
   const close = "</message>";
-  const wrapped = guest === undefined ? [...parts] : fromGuest(parts);
+  const wrapped =
+    guest === undefined && forwardedFrom === undefined ? [...parts] : fromOutside(parts);
   const first = wrapped[0];
 
   if (first?.type === "text") {
@@ -380,6 +385,7 @@ export const buildPrompt = (
               ? undefined
               : { id: event.data.authorId, name: event.data.authorName },
             event.data.automationId,
+            event.data.forwardedFrom,
           ),
         );
         break;

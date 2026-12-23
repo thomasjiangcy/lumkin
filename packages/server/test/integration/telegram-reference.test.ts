@@ -322,7 +322,10 @@ const asUpdate = (id: number, fields: Record<string, unknown>): Update => {
   };
 };
 
-const Queued = Schema.Struct({ content: Content });
+const Queued = Schema.Struct({
+  content: Content,
+  forwardedFrom: Schema.optionalKey(Schema.String),
+});
 
 const shown = (part: Prompt.UserMessagePart) =>
   part.type === "file"
@@ -364,17 +367,17 @@ it.live(
         return yield* Effect.forEach(scenarios, (scenario, at) =>
           Effect.gen(function* () {
             const stored = scenario.messages.map(() => {
-              const { content } = contents[index] ?? { content: [] };
+              const data = contents[index] ?? { content: [] };
               index += 1;
 
-              return { event: 400 + index, content };
+              return { event: 400 + index, ...data };
             });
-            const events = stored.map(({ event, content }): Event => ({
+            const events = stored.map(({ event, ...data }): Event => ({
               id: String(event),
               seq: event,
               threadId: side,
               type: "input",
-              data: { queueId: String(event), authorId: owner, receivedAt: 0, content },
+              data: { queueId: String(event), authorId: owner, receivedAt: 0, ...data },
               createdAt: 0,
             }));
             const files = yield* loadFiles(events);
