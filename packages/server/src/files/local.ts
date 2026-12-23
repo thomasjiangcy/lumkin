@@ -4,7 +4,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Path, type PlatformError, Random, Sink, Stream } from "effect";
 
-import { hasRoomFor } from "#disk.ts";
+import { DiskFull, whileRoomIn } from "#disk.ts";
 import { Member } from "#member/member.ts";
 import { FileError, FileStore, type Part } from "./store.ts";
 
@@ -13,6 +13,8 @@ const toFileError = (error: PlatformError.PlatformError) =>
     reason: error.reason._tag === "NotFound" ? "NotFound" : "Other",
     message: error.message,
   });
+
+const noRoom = new FileError({ reason: "NoRoom", message: "The disk is full." });
 
 const isHash = (hash: string) => /^[0-9a-f]{64}$/.test(hash);
 
@@ -30,7 +32,7 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
       const partial = path.join(root, `${yield* Random.nextIntBetween(0, 1e9)}.partial`);
       const hash = createHash("sha256");
       let size = 0;
-      const hashed = Stream.tap(contents, (chunk) =>
+      const hashed = Stream.tap(whileRoomIn(root, contents), (chunk) =>
         Effect.sync(() => {
           hash.update(chunk);
           size += chunk.length;
@@ -38,7 +40,12 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
       );
 
       return yield* Effect.gen(function* () {
-        yield* Stream.run(hashed, fs.sink(partial).pipe(Sink.mapError(toFileError)));
+        yield* Stream.run(hashed, fs.sink(partial).pipe(Sink.mapError(toFileError))).pipe(
+          Effect.catchIf(
+            (error) => error instanceof DiskFull,
+            () => Effect.fail(noRoom),
+          ),
+        );
         const stored = { hash: hash.digest("hex"), size };
         const target = resolve(stored.hash);
 
@@ -59,7 +66,6 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
   return FileStore.of({
     put,
     get,
-    hasRoomFor: (size) => Effect.promise(() => hasRoomFor(root, size)),
   });
 });
 

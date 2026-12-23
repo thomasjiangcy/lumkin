@@ -1,7 +1,7 @@
 import { Context, Data, type Duration, Effect, Stream } from "effect";
 
 export class FileError extends Data.TaggedError("FileError")<{
-  readonly reason: "NotFound" | "TooLarge" | "Other";
+  readonly reason: "NotFound" | "TooLarge" | "NoRoom" | "Other";
   readonly path: string;
   readonly message: string;
 }> {}

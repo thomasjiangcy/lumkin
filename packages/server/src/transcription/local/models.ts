@@ -50,12 +50,12 @@ export class TranscriptionModels extends Context.Service<
 
         return {
           ...download,
-          fits: Effect.promise(async () => {
-            await mkdir(directory, { recursive: true });
+          fits: Effect.gen(function* () {
+            yield* Effect.promise(() => mkdir(directory, { recursive: true }));
 
             return (
               totalmem() >= leastMemory &&
-              (await hasRoomFor(directory, detector.size + transcriber.size))
+              (yield* hasRoomFor(directory, detector.size + transcriber.size))
             );
           }),
           paths: {

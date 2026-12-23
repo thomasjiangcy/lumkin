@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { DiskSpare } from "#disk.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -78,6 +79,19 @@ it.live("refuses an upload over the limit, and keeps none of it", () =>
       reason: "NotFound",
     });
   }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("says when the disk has no room for an upload", () =>
+  Effect.gen(function* () {
+    expect(yield* upload("a picture", "image/png")).toEqual({
+      status: 507,
+      body: { _tag: "NoRoom" },
+    });
+  }).pipe(
+    Effect.provide(
+      TestServer.pipe(Layer.provide(Layer.succeed(DiskSpare, Number.MAX_SAFE_INTEGER))),
+    ),
+  ),
 );
 
 it.live("refuses more than 1 MB of anything but an upload", () =>

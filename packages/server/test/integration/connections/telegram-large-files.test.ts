@@ -15,6 +15,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Telegram } from "#connections/telegram.ts";
+import { DiskSpare } from "#disk.ts";
 import { Environment } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -132,6 +133,12 @@ const sizeOf = <E, R>(contents: Stream.Stream<Uint8Array, E, R>) =>
     () => 0,
     (size, { length }) => size + length,
   );
+
+const leftIn = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+
+  return yield* fs.readDirectory(`${folder}/files`, { recursive: true });
+});
 
 const whileTimePasses = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(
@@ -371,17 +378,20 @@ it.live("gets one large file at a time, without counting the wait as a stall", (
   }).pipe(Effect.provide(TestClock.layer()), Effect.scoped),
 );
 
-it.live("doesn't start on a file the disk has no room for, or keep one over the limit", () =>
+it.live("doesn't keep a file the disk has no room for, or one over the limit", () =>
   Effect.gen(function* () {
     const app = telegramForApps(bot.token, { "7/3": film });
 
     yield* Effect.gen(function* () {
       yield* connected;
-      const huge = yield* fetched([sending(3, "huge.mov", 1e15)]).pipe(
-        Effect.provideService(MaxUploadBytes, 2e15),
+      const huge = yield* fetched([sending(3, "huge.mov", 25 * megabyte)]).pipe(
+        Effect.provideService(DiskSpare, Number.MAX_SAFE_INTEGER),
       );
-      expect(huge.said[0]).toContain("there isn't enough room on the server's disk");
-      expect(app.opened).toEqual([]);
+      expect(huge.said).toEqual([
+        `Message ${huge.seq}:
+Couldn't get "huge.mov": there isn't enough room for it on the server's disk.`,
+      ]);
+      expect(yield* leftIn((yield* Member).folder)).toEqual([]);
 
       const over = yield* fetched([sending(3, "over.mov", 22 * megabyte)]).pipe(
         Effect.provideService(MaxUploadBytes, 23 * megabyte),
@@ -390,7 +400,7 @@ it.live("doesn't start on a file the disk has no room for, or keep one over the 
         `Message ${over.seq}:
 Couldn't get "over.mov": Lumkin takes files up to 23 MB.`,
       ]);
-      expect(app.opened).toEqual(["7/3"]);
+      expect(app.opened).toEqual(["7/3", "7/3"]);
     }).pipe(Effect.provide(lumkin("http://127.0.0.1:9", app)));
   }).pipe(Effect.scoped),
 );

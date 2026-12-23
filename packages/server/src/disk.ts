@@ -1,9 +1,36 @@
 import { statfs } from "node:fs/promises";
 
-const spare = 500 * 1000 ** 2;
+import { Context, Data, Effect, Stream } from "effect";
 
-export const hasRoomFor = async (directory: string, size: number) => {
-  const { bavail, bsize } = await statfs(directory);
+export class DiskFull extends Data.TaggedError("DiskFull") {}
+
+export const DiskSpare = Context.Reference<number>("lumkin/DiskSpare", {
+  defaultValue: () => 500 * 1000 ** 2,
+});
+
+const betweenChecks = 50 * 1000 ** 2;
+
+export const hasRoomFor = Effect.fnUntraced(function* (directory: string, size: number) {
+  const spare = yield* DiskSpare;
+  const { bavail, bsize } = yield* Effect.promise(() => statfs(directory));
 
   return bavail * bsize >= size + spare;
-};
+});
+
+export const whileRoomIn = <E, R>(directory: string, contents: Stream.Stream<Uint8Array, E, R>) =>
+  Stream.suspend(() => {
+    let unchecked = betweenChecks;
+
+    return Stream.mapEffect(contents, (chunk) => {
+      unchecked += chunk.length;
+
+      if (unchecked < betweenChecks) {
+        return Effect.succeed(chunk);
+      }
+      unchecked = 0;
+
+      return Effect.flatMap(hasRoomFor(directory, chunk.length), (fits) =>
+        fits ? Effect.succeed(chunk) : Effect.fail(new DiskFull()),
+      );
+    });
+  });

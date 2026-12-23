@@ -44,7 +44,13 @@ const copyToWorkspace = Effect.fn("files.copyToWorkspace")(function* (
           hash: file.hash,
           error,
         }),
-        [],
+        [
+          said(
+            error.reason === "NoRoom"
+              ? "It isn't in the workspace: there isn't enough room for it there."
+              : "It isn't in the workspace: it couldn't be copied there.",
+          ),
+        ],
       ),
     ),
   );
@@ -66,7 +72,6 @@ export const fetchFiles = makeTool({
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const sources = yield* FileSources;
-      const store = yield* FileStore;
       const largest = yield* MaxUploadBytes;
       const operator = yield* Effect.orDie(isOperator);
       const rows = yield* sql`
@@ -89,11 +94,6 @@ export const fetchFiles = makeTool({
 
         if (size > largest) {
           return failed(tooLarge);
-        }
-        if (size > largeFile && !(yield* store.hasRoomFor(2 * size))) {
-          return failed(
-            `Couldn't get ${name}: there isn't enough room on the server's disk for ${megabytes(size)}.`,
-          );
         }
 
         return yield* upload(source.fetch(file.origin.ref, file.size), file.mediaType).pipe(
@@ -141,8 +141,14 @@ export const fetchFiles = makeTool({
                 needsSetup: true,
               }),
             UploadTooLarge: () => Effect.succeed(failed(tooLarge)),
-            FileError: () =>
-              Effect.succeed(failed(`Couldn't get ${name}: it couldn't be saved on the server.`)),
+            FileError: ({ reason }) =>
+              Effect.succeed(
+                failed(
+                  reason === "NoRoom"
+                    ? `Couldn't get ${name}: there isn't enough room for it on the server's disk.`
+                    : `Couldn't get ${name}: it couldn't be saved on the server.`,
+                ),
+              ),
           }),
           Effect.catch(() =>
             Effect.succeed(
