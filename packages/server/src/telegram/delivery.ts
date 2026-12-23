@@ -34,6 +34,12 @@ import {
 import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "./failures.ts";
 import { Search } from "#search/search.ts";
+import {
+  answeredQuestions,
+  recordClosed,
+  recordQuestion,
+  unsentQuestions,
+} from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
@@ -41,11 +47,13 @@ import { openCards } from "#thread/asks.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import {
+  answeredSignInCard,
   cardFor,
   closedCard,
   failureNotice,
   groupFailedText,
   groupFailureNotice,
+  newSignInCard,
   runFailureNotice,
 } from "./cards.ts";
 import { pairedBot } from "./pairing.ts";
@@ -420,6 +428,37 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   yield* sendCard(telegram, bot, origin, threadId, externalThreadId, chatId);
 });
 
+const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
+  telegram: typeof Telegram.Service,
+  bot: PairedBot,
+) {
+  const { id: memberId } = yield* Member;
+  const chatId = Number(bot.account);
+
+  for (const { id, device } of yield* unsentQuestions(memberId, bot.pairedAt)) {
+    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(id, device, chatId));
+
+    if (Option.isNone(sent)) {
+      return;
+    }
+    yield* recordQuestion(id, bot.account, String(sent.value.messageId));
+  }
+  for (const question of yield* answeredQuestions(memberId, bot.pairedAt)) {
+    const askedIn = Number(question.chatId);
+    const card = answeredSignInCard(question.answer, question.device, askedIn);
+    const closed = yield* persist(
+      telegram,
+      bot,
+      askedIn,
+      editFirst(telegram, bot, Number(question.messageId), card),
+    );
+
+    if (Option.isSome(closed)) {
+      yield* recordClosed(question.id);
+    }
+  }
+});
+
 const typing = (telegram: typeof Telegram.Service, bot: Bot, chatId: number) =>
   telegram
     .typing(bot.token, chatId)
@@ -475,6 +514,22 @@ const run = Effect.fn("telegram.delivery")(function* (
     Effect.catchCause((cause) => Effect.logWarning("Couldn't check a thread for Telegram", cause)),
   );
 
+  const signInUpdates = yield* (yield* Updates).listen("telegram-delivery");
+
+  yield* signInUpdates.pipe(
+    Stream.filter(({ type }) => type === "sign-ins-changed"),
+    Stream.map(() => undefined),
+    Stream.merge(Stream.make(undefined)),
+    Stream.buffer({ capacity: 1, strategy: "sliding" }),
+    Stream.runForEach(() =>
+      askAboutSignIns(telegram, bot).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Couldn't ask about a sign-in on Telegram", cause),
+        ),
+      ),
+    ),
+    Effect.forkScoped,
+  );
   yield* Effect.forEach(yield* linkedThreads(provider), changed, { discard: true });
   yield* Stream.runForEach(updates, (update) =>
     update.type === "thread-changed" ? changed(update.threadId) : Effect.void,
@@ -486,6 +541,7 @@ const sameBot = (a: Option.Option<PairedBot>, b: Option.Option<PairedBot>) =>
     ? Option.isNone(a) && Option.isNone(b)
     : Redacted.value(a.value.token) === Redacted.value(b.value.token) &&
       a.value.refused === b.value.refused &&
+      a.value.account === b.value.account &&
       a.value.pairedAt === b.value.pairedAt;
 
 export const Delivery = Layer.effectDiscard(

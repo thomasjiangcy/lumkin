@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { HttpApiError, HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 
 import { Id } from "./ids.ts";
@@ -27,9 +27,13 @@ export const Device = Schema.Struct({
 export const SignIn = Schema.Struct({
   id: Id,
   device: Device,
+  signedInAt: Schema.Int,
   lastUsedAt: Schema.Int,
   here: Schema.Boolean,
+  unconfirmed: Schema.Boolean,
 });
+
+export const NewSignIn = SignIn.mapFields(Struct.pick(["id", "device", "signedInAt"]));
 
 const Descriptor = Schema.Struct({
   id: Schema.String,

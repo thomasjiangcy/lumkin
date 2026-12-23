@@ -56,6 +56,7 @@ const thread = {
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
   connected: true,
+  newSignIns: [],
   events: [
     { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
     {
@@ -121,6 +122,7 @@ it.live("greets the owner before anything has been said", () =>
         ],
         showSteps: true,
         connected: true,
+        newSignIns: [],
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("heading"))
@@ -434,6 +436,7 @@ const empty = {
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
   connected: true,
+  newSignIns: [],
 };
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
@@ -1118,6 +1121,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
       showSteps: true,
       connected: true,
+      newSignIns: [],
     };
 
     scene
@@ -1592,6 +1596,32 @@ const pinnedSearch = HtmlLocator.role("button", { name: "Turn on web search" });
 const connectedWords = Locator.inside(
   HtmlLocator.role("main"),
   Locator.text("Connected web search"),
+);
+
+const arrived = {
+  id: uuid(70),
+  device: { app: "chrome" as const, system: "windows" as const },
+  signedInAt: props.now,
+};
+const newSignIn = HtmlLocator.role("button", { name: "New sign-in: Chrome on Windows" });
+
+it.live("asks about a new sign-in above the message box, until it's answered", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...searchConnected, newSignIns: [arrived] })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(newSignIn)
+      .toHaveAttribute("aria-expanded", "false")
+      .click(newSignIn)
+      .expect(newSignIn)
+      .toHaveAttribute("aria-expanded", "true")
+      .loaded("thread", searchConnected)
+      .expect(newSignIn)
+      .toBeAbsent();
+  }),
 );
 
 it.live("pins a card above the message box, and puts a line in the thread once it's answered", () =>

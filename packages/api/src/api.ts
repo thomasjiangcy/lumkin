@@ -281,6 +281,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
   Schema.Struct({ type: Schema.Literal("automations-changed") }),
   Schema.Struct({ type: Schema.Literal("calendar-changed") }),
+  Schema.Struct({ type: Schema.Literal("sign-ins-changed") }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")
@@ -353,6 +354,12 @@ const SignInsGroup = HttpApiGroup.make("signIns")
     }),
   )
   .add(HttpApiEndpoint.delete("endOthers", "/sign-ins"))
+  .add(
+    HttpApiEndpoint.post("confirm", "/sign-ins/:id/confirm", {
+      params: { id: Id },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
   .add(
     HttpApiEndpoint.post("finish", "/threads/:id/asks/:toolCallId/sign-ins", {
       params: { ...thread, toolCallId: Schema.String },

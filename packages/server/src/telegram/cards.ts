@@ -7,6 +7,8 @@ import {
   type LocalTranscriptionStatus,
 } from "@lumkin/api/connections/local-transcription.ts";
 
+import { deviceName } from "@lumkin/api/device-names.ts";
+import type { Device } from "@lumkin/api/login.ts";
 import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
@@ -297,6 +299,39 @@ export const closedCard = (
   parse_mode: "HTML",
   link_preview_options: { is_disabled: true },
 });
+
+const newSignInWords = (device: typeof Device.Type) =>
+  `New sign-in: ${deviceName(device)}. Was it you?`;
+
+export const newSignInCard = (id: string, device: typeof Device.Type, chatId: number): Card => ({
+  chat_id: chatId,
+  text: newSignInWords(device),
+  parse_mode: "HTML",
+  reply_markup: {
+    inline_keyboard: [
+      [
+        { text: "No, sign it out", callback_data: `out:${id}` },
+        { text: "Yes, it was me", callback_data: `mine:${id}` },
+      ],
+    ],
+  },
+});
+
+export const answeredSignInCard = (
+  answer: "confirmed" | "ended",
+  device: typeof Device.Type,
+  chatId: number,
+): Card => ({
+  chat_id: chatId,
+  text: `${newSignInWords(device)}\n\n${answer === "ended" ? "Signed out." : "It was you."}`,
+  parse_mode: "HTML",
+});
+
+export const pressedOnSignIn = (data: string | undefined) => {
+  const [, answer, id] = /^(out|mine):(.+)$/.exec(data ?? "") ?? [];
+
+  return id === undefined ? null : { mine: answer === "mine", id };
+};
 
 const answers = {
   no: "decline",

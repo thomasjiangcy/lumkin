@@ -155,6 +155,7 @@ const layer = (url: string) =>
         ],
         showSteps: true,
         connected: true,
+        newSignIns: [],
       }),
     ),
     ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null })),

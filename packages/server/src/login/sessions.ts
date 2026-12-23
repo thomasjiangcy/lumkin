@@ -101,31 +101,64 @@ export const signInsOf = Effect.fn("login.signInsOf")(function* (memberId: strin
       ...SignIn.fields,
       device: Schema.fromJsonString(Device),
       here: Schema.BooleanFromBit,
+      unconfirmed: Schema.BooleanFromBit,
     }),
     execute: (id) => control`
-      select id, device, last_used_at as lastUsedAt, token_hash = ${hashOf(token)} as here
-      from sessions where member_id = ${id} and expires_at > ${now}
-      order by here desc, last_used_at desc, created_at desc
+      with
+        working as (select * from sessions where member_id = ${id} and expires_at > ${now}),
+        questions as (select session_id as id from new_sign_ins where answer is null),
+        viewer as (select id, seq from working where token_hash = ${hashOf(token)}),
+        trusted as (
+          select seq from viewer
+          where id not in (select id from questions) or seq = (select min(seq) from working)
+        )
+      select id, device, created_at as signedInAt, last_used_at as lastUsedAt,
+        id in (select id from viewer) as here,
+        id in (select id from questions)
+          and exists (select 1 from trusted where trusted.seq < working.seq) as unconfirmed
+      from working
+      order by here desc, last_used_at desc, seq desc
     `,
   });
 
   return yield* find(memberId);
 });
 
-const Ended = Schema.Struct({ tokenHash: Schema.String });
+const Ended = Schema.Struct({ id: Id, tokenHash: Schema.String });
+
+const ending = Effect.fnUntraced(function* <E, R>(
+  end: Effect.Effect<ReadonlyArray<typeof Ended.Type>, E, R>,
+) {
+  const control = yield* Control;
+
+  return yield* control.withTransaction(
+    Effect.gen(function* () {
+      const ended = yield* end;
+
+      yield* control`
+        update new_sign_ins set answer = 'ended'
+        where answer is null and ${control.in(
+          "session_id",
+          ended.map(({ id }) => id),
+        )}
+      `;
+      return ended.map(({ tokenHash }) => tokenHash);
+    }),
+  );
+});
 
 export const endSignIn = Effect.fn("login.endSignIn")(function* (memberId: string, id: string) {
   const control = yield* Control;
-  const end = SqlSchema.findOneOption({
+  const end = SqlSchema.findAll({
     Request: Id,
     Result: Ended,
     execute: (id) => control`
       delete from sessions where id = ${id} and member_id = ${memberId}
-      returning token_hash as tokenHash
+      returning id, token_hash as tokenHash
     `,
   });
 
-  return Option.map(yield* end(id), ({ tokenHash }) => tokenHash);
+  return Option.fromUndefinedOr((yield* ending(end(id)))[0]);
 });
 
 export const endOtherSignIns = Effect.fn("login.endOtherSignIns")(function* (
@@ -138,15 +171,22 @@ export const endOtherSignIns = Effect.fn("login.endOtherSignIns")(function* (
     Result: Ended,
     execute: (id) => control`
       delete from sessions where member_id = ${id} and token_hash <> ${hashOf(token)}
-      returning token_hash as tokenHash
+      returning id, token_hash as tokenHash
     `,
   });
 
-  return (yield* end(memberId)).map(({ tokenHash }) => tokenHash);
+  return yield* ending(end(memberId));
 });
 
 export const endSession = Effect.fn("login.endSession")(function* (token: string) {
   const control = yield* Control;
+  const end = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: Ended,
+    execute: (tokenHash) => control`
+      delete from sessions where token_hash = ${tokenHash} returning id, token_hash as tokenHash
+    `,
+  });
 
-  yield* control`delete from sessions where token_hash = ${hashOf(token)}`;
+  yield* ending(end(hashOf(token)));
 });

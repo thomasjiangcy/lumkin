@@ -6,7 +6,7 @@ import { setRules, startEmulator } from "../integration/emulator.ts";
 import { connectingIOS, showIOSCode, signedUpPage } from "./browser.ts";
 import { serve } from "./lumkin.ts";
 
-it.live("signs out the app, then this browser, from a card opened by asking", () =>
+it.live("asks about the app, then signs it and this browser out from a card opened by asking", () =>
   Effect.gen(function* () {
     const directory = yield* FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped());
     const [{ url }, model] = yield* Effect.all(
@@ -50,6 +50,12 @@ it.live("signs out the app, then this browser, from a card opened by asking", ()
       expect(await statusOnPhone()).toBe(200);
 
       await page.getByText("All set.", { exact: true }).waitFor();
+      const newSignIn = page.getByRole("button", { name: "New sign-in: Lumkin app on iPhone" });
+      await newSignIn.click();
+      await page.getByRole("button", { name: "Yes, it was me" }).click();
+      await newSignIn.waitFor({ state: "detached" });
+      expect(await statusOnPhone()).toBe(200);
+
       await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Where am I signed in?");
       await page.getByRole("button", { name: "Send" }).click();
       await page.getByRole("button", { name: "Where you're signed in" }).click();

@@ -1,0 +1,109 @@
+import { Clock, Effect, Schema } from "effect";
+import { SqlSchema } from "effect/sql";
+
+import { Id } from "@lumkin/api/ids.ts";
+import { Device } from "@lumkin/api/login.ts";
+import { Control } from "#control/control.ts";
+import { Updates } from "#updates.ts";
+import { hashOf } from "./links.ts";
+import { newSession } from "./sessions.ts";
+
+export const newUnconfirmedSession = Effect.fn("login.newUnconfirmedSession")(function* (
+  memberId: string,
+  userAgent?: string,
+) {
+  const control = yield* Control;
+
+  return yield* control.withTransaction(
+    Effect.tap(
+      newSession(memberId, userAgent),
+      (token) => control`
+        insert into new_sign_ins (session_id, member_id, device, created_at)
+        select id, member_id, device, created_at from sessions where token_hash = ${hashOf(token)}
+      `,
+    ),
+  );
+});
+
+export const confirmSignIn = Effect.fn("login.confirmSignIn")(function* (
+  memberId: string,
+  id: string,
+) {
+  const control = yield* Control;
+
+  yield* control`
+    update new_sign_ins set answer = 'confirmed'
+    where session_id = ${id} and member_id = ${memberId} and answer is null
+  `;
+  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
+});
+
+export const unsentQuestions = Effect.fn("login.unsentQuestions")(function* (
+  memberId: string,
+  since: number,
+) {
+  const control = yield* Control;
+  const now = yield* Clock.currentTimeMillis;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({ id: Id, device: Schema.fromJsonString(Device) }),
+    execute: (id) => control`
+      select new_sign_ins.session_id as id, new_sign_ins.device from new_sign_ins
+      join sessions on sessions.id = new_sign_ins.session_id
+      where new_sign_ins.member_id = ${id} and answer is null and telegram_message_id is null
+        and new_sign_ins.created_at >= ${since} and expires_at > ${now}
+      order by sessions.seq
+    `,
+  });
+
+  return yield* find(memberId);
+});
+
+export const recordQuestion = Effect.fn("login.recordQuestion")(function* (
+  id: string,
+  chatId: string,
+  messageId: string,
+) {
+  const control = yield* Control;
+
+  yield* control`
+    update new_sign_ins
+    set telegram_chat_id = ${chatId}, telegram_message_id = ${messageId}
+    where session_id = ${id}
+  `;
+});
+
+export const answeredQuestions = Effect.fn("login.answeredQuestions")(function* (
+  memberId: string,
+  since: number,
+) {
+  const control = yield* Control;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({
+      id: Id,
+      device: Schema.fromJsonString(Device),
+      answer: Schema.Literals(["confirmed", "ended"]),
+      chatId: Schema.String,
+      messageId: Schema.String,
+    }),
+    execute: (id) => control`
+      select session_id as id, device, answer,
+        telegram_chat_id as chatId, telegram_message_id as messageId
+      from new_sign_ins
+      where member_id = ${id} and answer is not null and created_at >= ${since}
+        and telegram_message_id is not null and closed_at is null
+      order by created_at
+    `,
+  });
+
+  return yield* find(memberId);
+});
+
+export const recordClosed = Effect.fn("login.recordClosed")(function* (id: string) {
+  const control = yield* Control;
+
+  yield* control`
+    update new_sign_ins set closed_at = ${yield* Clock.currentTimeMillis} where session_id = ${id}
+  `;
+});

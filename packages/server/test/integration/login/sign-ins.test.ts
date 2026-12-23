@@ -86,7 +86,7 @@ it.live("shows the card by asking, and tells Lumkin what's left once it's closed
       expect((yield* page.settled(2)).asks).toEqual([]);
       expect((yield* page.ask(finish, {})).status).toBe(404);
       expect(JSON.stringify(yield* calls(model.url))).toContain(
-        "They're still signed in on: other on other, chrome on windows.",
+        "They're still signed in on: Browser, Chrome on Windows.",
       );
     }),
   ),

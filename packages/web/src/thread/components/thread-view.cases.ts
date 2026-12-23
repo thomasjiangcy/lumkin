@@ -2,6 +2,7 @@ import { Case } from "@effect/ui/testing";
 import { Duration, Effect, Layer, Schedule, Stream, type Schema } from "effect";
 
 import type { Ask, Connection, Waiting } from "@lumkin/api";
+import type { NewSignIn } from "@lumkin/api/login.ts";
 import type { Connected, ModelProvider, TranscriptionProblem } from "@lumkin/api/providers.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Content, StoredFile } from "@lumkin/api/content.ts";
@@ -578,6 +579,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           ],
           showSteps,
           connected: true,
+          newSignIns: [],
         })),
         Stream.schedule(Schedule.spaced(Duration.millis(1400))),
         Stream.forever,
@@ -992,6 +994,7 @@ const showing = (
   showSteps = true,
   connections: ReadonlyArray<typeof Connection.Type> = model ? [using("chatgpt_plan")] : [],
   waiting: ReadonlyArray<typeof Waiting.Type> = [],
+  newSignIns: ReadonlyArray<typeof NewSignIn.Type> = [],
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1006,6 +1009,7 @@ const showing = (
         connections,
         showSteps,
         connected,
+        newSignIns,
       }),
     ),
     outputs(events),
@@ -1038,7 +1042,26 @@ const model = (changes: Partial<Model>): Model => ({
   ...changes,
 });
 
+const arrived = {
+  id: uuid(70),
+  device: { app: "chrome" as const, system: "windows" as const },
+  signedInAt: props.now - 5 * minute,
+};
+const withNewSignIn = (asks: ReadonlyArray<typeof Ask.Type> = []) =>
+  showing(history, true, true, asks, true, undefined, [], [arrived]);
+
 export const ThreadViewCases = Case.make(ThreadView, {
+  "new-sign-in": { props, layer: withNewSignIn() },
+  "new-sign-in-open": {
+    props,
+    model: model({ expandedAsk: `new-sign-in-${arrived.id}` }),
+    layer: withNewSignIn(),
+  },
+  "new-sign-in-and-ask": {
+    props,
+    model: model({ expandedAsk: `new-sign-in-${arrived.id}` }),
+    layer: withNewSignIn([{ toolCallId: "call-sign-ins", kind: "sign-ins" }]),
+  },
   empty: { props, layer: showing([]) },
   "needs-model": { props, layer: showing([], true, false) },
   thread: { props, layer: showing(history) },

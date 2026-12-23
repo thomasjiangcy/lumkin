@@ -6,7 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
-import { newSession } from "#login/sessions.ts";
+import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   eventually,
@@ -229,6 +229,7 @@ const requestsFor = (
       refused: 404,
     },
     { to: "GET /sign-ins" },
+    { to: "POST /sign-ins/:id/confirm", params: { id: signIn }, body: {}, refused: 404 },
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
     { to: "DELETE /sign-ins" },
     {
@@ -416,7 +417,7 @@ it.live(
         const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
         const google = yield* hers.page.ask("/connections/google/start");
 
-        yield* inControl(home, newSession(ana.id));
+        yield* inControl(home, newUnconfirmedSession(ana.id));
         const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
         const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
         const ids = yield* idsOf(ana);

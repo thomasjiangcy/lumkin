@@ -38,6 +38,15 @@ export const chatting = (bot: Bot, username: string) => {
           new_chat_member: { status: "member" },
         },
       }),
+    unblocks: (from: number) =>
+      arrives({
+        my_chat_member: {
+          chat: { id: from, type: "private" },
+          from: { id: from },
+          old_chat_member: { status: "kicked" },
+          new_chat_member: { status: "member" },
+        },
+      }),
     presses: (from: number, data: string) =>
       arrives({ callback_query: { id: `press-${last + 1}`, from: { id: from }, data } }),
     told: (chat: number) =>
