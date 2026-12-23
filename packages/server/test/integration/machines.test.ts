@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { userInfo } from "node:os";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -439,6 +440,17 @@ const isOnline = (expected: boolean) =>
     }
   }).pipe(Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }));
 
+const lingeringAsBefore = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const lingers = yield* fs.exists(`/var/lib/systemd/linger/${userInfo().username}`);
+
+  if (process.platform === "linux" && !lingers) {
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => spawnSync("loginctl", ["disable-linger", "--no-ask-password"])),
+    );
+  }
+});
+
 const installing = (sums: string) =>
   Effect.gen(function* () {
     const [port, releasesPort] = [yield* freePort, yield* freePort];
@@ -464,6 +476,7 @@ const installing = (sums: string) =>
       ),
     );
     const { code } = yield* Effect.provideContext(newJoinCode, server);
+    yield* lingeringAsBefore;
     yield* Effect.addFinalizer(() => run(["node", "uninstall"], { HOME: home }));
     const installing = yield* runShell(`curl -fsSL ${url}/join | sh -s ${code}`, { HOME: home });
 
