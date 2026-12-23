@@ -118,10 +118,26 @@ struct ConversationScreen: View {
     }
   }
 
+  private func toggle(_ id: ThreadItem.ID, folds: Bool, _ change: @escaping () -> Void) {
+    let start = place.tops[id] ?? 0
+    let startsAbove = folds && start < place.top
+
+    follows = false
+    if startsAbove { place.folding = (start, place.top) }
+    withAnimation(still || startsAbove ? nil : folds ? .change : .arrive, change) {
+      follows = place.top >= place.end - 24
+      place.isHeldAtEnd = follows
+    }
+  }
+
   private func settle(from before: Room, to now: Room) {
     place.end = now.content - now.size.height
 
-    if showsEarlier {
+    if let folding = place.folding {
+      place.folding = nil
+      let shrunk = before.content - now.content
+      position.scrollTo(y: min(folding.top - shrunk, folding.start - .space8))
+    } else if showsEarlier {
       place.earlierShown = conversation.earlierShown
       position.scrollTo(y: place.top + now.content - before.content)
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
@@ -194,7 +210,7 @@ struct ConversationScreen: View {
     case .you(let message):
       HStack(spacing: 0) {
         Spacer(minLength: .space64)
-        bubble(message, mine: true, last: last)
+        bubble(message, of: item.id, mine: true, last: last)
       }
     default:
       Beside(flame: last && item.hasFlame, working: item.isWorking) {
@@ -205,7 +221,7 @@ struct ConversationScreen: View {
 
   @ViewBuilder private func said(_ item: ThreadItem, last: Bool) -> some View {
     switch item.kind {
-    case .lumkin(let message): bubble(message, mine: false, last: last)
+    case .lumkin(let message): bubble(message, of: item.id, mine: false, last: last)
     case .working(let words): WorkingLine(words: words)
     case .connected(let words): ConnectedLine(words: words)
     case .failed(let words): FailedLine(words: words)
@@ -214,11 +230,14 @@ struct ConversationScreen: View {
     }
   }
 
-  private func bubble(_ message: Message, mine: Bool, last: Bool) -> some View {
+  private func bubble(
+    _ message: Message, of id: ThreadItem.ID, mine: Bool, last: Bool
+  ) -> some View {
     Bubble(
       message: message, mine: mine, last: last,
       selected: opened != nil && message.event == opened,
-      open: message.event.flatMap { event in openThread.map { open in { open(event) } } })
+      open: message.event.flatMap { event in openThread.map { open in { open(event) } } },
+      toggle: { folds, change in toggle(id, folds: folds, change) })
   }
 
   private func isLast(_ index: Int) -> Bool {
@@ -255,6 +274,7 @@ private final class Place {
   var restedAt: CGFloat = 0
   var changedAt = ContinuousClock.now
   var tops: [ThreadItem.ID: CGFloat] = [:]
+  var folding: (start: CGFloat, top: CGFloat)?
 }
 
 nonisolated extension ScrollGeometry {

@@ -64,6 +64,12 @@ export const FollowLatest = Mount.makeStream(
         let sent: string | null = null;
         let unread: string | null = null;
         let placing = false;
+        let toggled: {
+          readonly message: Element;
+          readonly still: Element;
+          readonly top: number;
+          readonly folds: boolean;
+        } | null = null;
         const firstMessage = () =>
           column.querySelector<HTMLElement>(":scope > .exchange > :not(.day, .new-rule)");
         const placeOf = (element: HTMLElement | null) =>
@@ -118,7 +124,35 @@ export const FollowLatest = Mount.makeStream(
           }
           report();
         };
+        const topInView = (element: Element) =>
+          element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        const toggleFold = ({ target }: Event) => {
+          const button =
+            target instanceof Element ? target.closest(".long-words > .show-all") : null;
+          const message = button?.closest(".you") ?? null;
+          if (button === null || message === null || !scroller.contains(message)) {
+            return;
+          }
+          const folds = button.getAttribute("aria-expanded") === "true";
+          const still = folds && topInView(message) < 0 ? button : message;
+          stuck = false;
+          held = null;
+          toggled = { message, still, top: topInView(still), folds };
+        };
+        const keepToggled = () => {
+          if (toggled === null) {
+            return;
+          }
+          const { message, still, top, folds } = toggled;
+          toggled = null;
+          scroller.scrollTop += topInView(still) - top;
+          if (folds) {
+            scroller.scrollTop += Math.min(0, topInView(message) - 8);
+          }
+          stuck = end() - scroller.scrollTop < near;
+        };
         const follow = () => {
+          keepToggled();
           catchUp();
           remember();
         };
@@ -172,12 +206,14 @@ export const FollowLatest = Mount.makeStream(
         });
         arrived.observe(column, { childList: true, subtree: true });
         scroller.addEventListener("scroll", settle, { passive: true });
+        window.addEventListener("click", toggleFold, { capture: true });
 
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             resized.disconnect();
             arrived.disconnect();
             scroller.removeEventListener("scroll", settle);
+            window.removeEventListener("click", toggleFold, { capture: true });
           }),
         );
 

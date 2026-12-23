@@ -15,9 +15,11 @@ import Testing
 
 private struct Showing: View {
   let shown: Shown
+  let still: Bool
 
   var body: some View {
     ConversationScreen(conversation: shown.conversation)
+      .environment(\._accessibilityReduceMotion, still)
       .onChange(of: shown.conversation.items) {
         guard let next = shown.next else { return }
         shown.next = nil
@@ -30,11 +32,11 @@ private final class Screen {
   let shown: Shown
   private let window: UIWindow
 
-  init(_ items: [ThreadItem]) throws {
+  init(_ items: [ThreadItem], still: Bool = false) throws {
     shown = Shown(items)
     let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
     window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: Showing(shown: shown))
+    window.rootViewController = UIHostingController(rootView: Showing(shown: shown, still: still))
     window.makeKeyAndVisible()
   }
 
@@ -69,6 +71,26 @@ private final class Screen {
     window.rootViewController?.additionalSafeAreaInsets.bottom += height
   }
 
+  func button(_ label: String) -> NSObject? {
+    var elements: [NSObject] = [window]
+    while let element = elements.popLast() {
+      if element.accessibilityLabel == label, element.accessibilityTraits.contains(.button) {
+        return element
+      }
+      elements += (element.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+      elements += (element as? UIView)?.subviews ?? []
+    }
+    return nil
+  }
+
+  func press(_ label: String) throws {
+    #expect(try #require(button(label)).accessibilityActivate())
+  }
+
+  func top(of label: String) throws -> CGFloat {
+    try #require(button(label)).accessibilityFrame.minY
+  }
+
   func settled() async throws -> (top: CGFloat, left: CGFloat, height: CGFloat) {
     var last = CGFloat.nan
     var still = 0
@@ -89,6 +111,11 @@ private final class Screen {
 
 private func you(_ id: String) -> ThreadItem {
   ThreadItem(id: id, kind: .you(Message(text: "And what about \(id)?")))
+}
+
+private func long(_ id: String) -> ThreadItem {
+  let text = (1...60).map { "Packing \($0)" }.joined(separator: "\n")
+  return ThreadItem(id: id, kind: .you(Message(text: text)))
 }
 
 private func lumkin(_ id: String, paragraphs: Int = 1) -> ThreadItem {
@@ -192,6 +219,65 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
 
     #expect(before.left > 100)
     #expect(abs(after.top - before.top) < 1)
+  }
+
+  @Test func keepsYourPlaceAsALongMessageOpensAndCloses() async throws {
+    let screen = try Screen(talk(0..<10) + [long("long")] + talk(10..<20))
+    _ = try await screen.settled()
+    let end = try #require(screen.scroll).contentSize.height
+
+    screen.scroll?.contentOffset.y += try screen.top(of: "Show all") - 400
+    let folded = try await screen.settled()
+    try screen.press("Show all")
+    let open = try await screen.settled()
+
+    #expect(abs(open.top - folded.top) < 1)
+    #expect(try #require(screen.scroll).contentSize.height > end + 500)
+
+    screen.scroll?.contentOffset.y += try screen.top(of: "Show less") - 400
+    _ = try await screen.settled()
+    try screen.press("Show less")
+    let closed = try await screen.settled()
+
+    #expect(abs(try screen.top(of: "Show all") - 400) < 1)
+    #expect(abs(closed.top - folded.top) < 1)
+    #expect(abs(try #require(screen.scroll).contentSize.height - end) < 1)
+  }
+
+  @Test(arguments: [false, true])
+  func followsAgainOnlyOnceALongMessageCloses(still: Bool) async throws {
+    let opened = talk(0..<10) + [long("long"), lumkin("reply")]
+    let screen = try Screen(opened, still: still)
+    let end = try await screen.settled()
+
+    try screen.press("Show all")
+    let open = try await screen.settled()
+    screen.show(opened + talk(10..<11))
+    let after = try await screen.settled()
+
+    #expect(abs(end.left) < 1)
+    #expect(open.left > 500)
+    #expect(abs(after.top - open.top) < 1)
+
+    screen.scroll?.contentOffset.y += try screen.top(of: "Show less") - 400
+    _ = try await screen.settled()
+    try screen.press("Show less")
+    _ = try await screen.settled()
+    screen.show(opened + talk(10..<14))
+    #expect(abs(try await screen.settled().left) < 1)
+  }
+
+  @Test func foldsOnlyYourOwnLongMessages() async throws {
+    let short = Array(repeating: "Milk", count: 13).joined(separator: "\n")
+    let screen = try Screen([
+      ThreadItem(id: "short", kind: .you(Message(text: short))), lumkin("reply", paragraphs: 60),
+    ])
+    _ = try await screen.settled()
+
+    #expect(screen.button("Show all") == nil)
+    screen.show([long("long")])
+    _ = try await screen.settled()
+    #expect(screen.button("Show all") != nil)
   }
 
   @Test func keepsThePlaceWhenEarlierMessagesComeIn() async throws {

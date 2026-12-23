@@ -163,6 +163,65 @@ const lastSaid =
 const asked = today + (8 * 60 + 14) * minute;
 const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
 
+const toPack = [
+  "Coats",
+  "Gloves",
+  "Scarves",
+  "Boots",
+  "Umbrella",
+  "Nappies",
+  "Wipes",
+  "Pram cover",
+  "Bottle",
+  "Snacks",
+  "Picture books",
+  "Phone charger",
+  "Camera",
+  "Swimwear",
+  "Towels",
+  "Thermos",
+].join("\n");
+
+const innEmail = `Can you pull the dates and the total out of this?
+
+From: Tombo-no-yu
+Subject: Your stay in Karuizawa
+
+Thank you for choosing Tombo-no-yu. We're happy to confirm your booking.
+
+Arrival: Friday 18 December, from 15:00
+Departure: Sunday 20 December, by 11:00
+Room: Family room on the ground floor, garden side
+Guests: 3 adults and 1 child
+
+Dinner is served between 17:30 and 19:30. Please tell us by Wednesday which sitting you'd like, and about any allergies. You mentioned nuts, and the kitchen has noted it for breakfast and dinner on both days.
+
+The road by the lake closes at noon while the bridge is repaired. If you arrive after that, please come by the north gate. There is space for a pram beside the front desk, and it stays dry.
+
+Room, two nights: ¥88,000
+Dinner, two evenings: ¥36,000
+Bath tax: ¥900
+Total: ¥124,900, to pay when you leave
+
+You can change or cancel without a fee until Monday 14 December. After that, we charge half of the room.
+
+We look forward to seeing you.`;
+const pastedEmail = [
+  ...history,
+  ...exchange(
+    today + (8 * 60 + 7) * minute,
+    `Add these to the packing list:\n${toPack}`,
+    [],
+    "Added all sixteen.",
+  ),
+  ...exchange(
+    today + (8 * 60 + 9) * minute,
+    innEmail,
+    [],
+    "Friday 18 to Sunday 20 December, two nights. The total is **¥124,900**, and you pay when you leave.",
+  ),
+];
+
 const waiting = [...history, input(99, "What's still missing from the notes?", asked)];
 
 const working = [
@@ -1171,6 +1230,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
       ),
     ]),
   },
+  "pasted-email": { props, layer: showing(pastedEmail) },
   "long-lines": { props, layer: showing(longLines) },
   "long-lines-open": {
     props,
