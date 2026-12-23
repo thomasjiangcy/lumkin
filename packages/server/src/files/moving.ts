@@ -139,15 +139,23 @@ const settle = Effect.fnUntraced(function* (
   did: "moved" | "deleted-old",
   result: string,
 ) {
-  const { forget, update } = yield* Places;
+  const { forget, leave, update } = yield* Places;
+  const left = to.step === "kept" && from.old.kind === "bucket" ? from.old.id : null;
 
-  if (yield* update((now) => (Equal.equals(now, from) ? to : null))) {
-    if (to.step === "kept" && from.old.kind === "bucket") {
-      yield* forget(from.old.id);
-    }
-    yield* asOperator(nowConnected({ kind: "files", did }, result));
+  if (left !== null) {
+    yield* leave(left);
   }
-}, Effect.uninterruptible);
+  yield* Effect.uninterruptible(
+    Effect.gen(function* () {
+      if (yield* update((now) => (Equal.equals(now, from) ? to : null))) {
+        if (left !== null) {
+          yield* forget(left);
+        }
+        yield* asOperator(nowConnected({ kind: "files", did }, result));
+      }
+    }),
+  );
+});
 
 const move = Effect.fn("files.move")(function* (kept: Extract<FilesKept, { step: "moving" }>) {
   const { progress } = yield* Places;

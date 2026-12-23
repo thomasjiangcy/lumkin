@@ -29,8 +29,9 @@ import {
   bucketRequests,
   type BucketUnreachable,
   s3,
+  toFileError,
 } from "./s3.ts";
-import type { FileStore } from "./store.ts";
+import type { FileError, FileStore } from "./store.ts";
 
 export interface Progress {
   readonly moved: number;
@@ -125,6 +126,11 @@ const make = Effect.gen(function* () {
         ),
       );
     }),
+    leave: Effect.fnUntraced(function* (id: string) {
+      const { send } = yield* requests(yield* bucketOf(id));
+
+      yield* Effect.mapError(send("DELETE", markFor(id)), toFileError);
+    }),
     rekey: (id, bucket) => Effect.andThen(save(id, bucket), changed),
     forget: (id) => Effect.orDie(secrets.remove(secretFor(id))),
     storeFor: (place, memberId) =>
@@ -145,6 +151,7 @@ export class Places extends Context.Service<
     readonly update: (next: (kept: FilesKept) => FilesKept | null) => Effect.Effect<boolean>;
     readonly keep: (bucket: Bucket) => Effect.Effect<Place, BucketFailure>;
     readonly isAt: (id: string, bucket: Bucket) => Effect.Effect<boolean, BucketFailure>;
+    readonly leave: (id: string) => Effect.Effect<void, FileError>;
     readonly rekey: (id: string, bucket: Bucket) => Effect.Effect<void>;
     readonly forget: (id: string) => Effect.Effect<void>;
     readonly storeFor: (

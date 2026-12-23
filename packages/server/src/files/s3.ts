@@ -118,7 +118,7 @@ export const bucketRequests = Effect.fnUntraced(function* (bucket: Bucket) {
   };
 });
 
-const toFileError = (error: BucketRefused | BucketUnreachable) =>
+export const toFileError = (error: BucketRefused | BucketUnreachable) =>
   error._tag === "BucketRefused" && error.status === 404 && error.code !== "NoSuchBucket"
     ? new FileError({ reason: "NotFound", message: "The bucket doesn't have this file." })
     : new FileError({

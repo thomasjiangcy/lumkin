@@ -32,6 +32,8 @@ const filesIn = (folder: string) =>
     .filter((entry) => entry.isFile() && /^[0-9a-f]{64}$/.test(entry.name))
     .map(({ name }) => name)
     .toSorted();
+const tagsIn = (folder: string) =>
+  existsSync(join(folder, "places")) ? readdirSync(join(folder, "places")) : [];
 const hashes = (...texts: ReadonlyArray<string>) => texts.map(hashOf).toSorted();
 
 const pageOf = Effect.fnUntraced(function* (home: Home, person: Person) {
@@ -349,9 +351,15 @@ it.live("moves back to the server, even partway", () =>
 
         expect((yield* hers.useServer).status).toBe(200);
         yield* hers.becomes({ _tag: "Moved", place: server, files: 3, lost: 0 });
+        expect(tagsIn(store.folder)).toHaveLength(1);
+        let refused = 0;
+        store.breaks.when = ({ method, path }) =>
+          method === "DELETE" && path.includes("/places/") && ++refused <= 3;
         yield* hers.deleteOld;
         yield* hers.becomes({ _tag: "Kept", place: server });
+        expect(refused).toBe(4);
         expect(filesIn(store.folder)).toEqual([]);
+        expect(tagsIn(store.folder)).toEqual([]);
         yield* Effect.forEach(["First", "Second", "Third"], hers.reads);
       }),
     );
@@ -375,6 +383,7 @@ it.live("knows a bucket it already uses under another address, so it never delet
           status: 200,
           body: { _tag: "Kept", place: inBucket(store.address) },
         });
+        expect(tagsIn(store.folder)).toHaveLength(1);
         expect(filesIn(store.folder)).toEqual(hashes("Her tickets"));
         yield* hers.reads("Her tickets");
       }),
