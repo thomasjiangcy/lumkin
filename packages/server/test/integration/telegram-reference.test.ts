@@ -325,6 +325,7 @@ const asUpdate = (id: number, fields: Record<string, unknown>): Update => {
 const Queued = Schema.Struct({
   content: Content,
   forwardedFrom: Schema.optionalKey(Schema.String),
+  receivedAt: Schema.Int,
 });
 
 const shown = (part: Prompt.UserMessagePart) =>
@@ -367,7 +368,7 @@ it.live(
         return yield* Effect.forEach(scenarios, (scenario, at) =>
           Effect.gen(function* () {
             const stored = scenario.messages.map(() => {
-              const data = contents[index] ?? { content: [] };
+              const data = contents[index] ?? { receivedAt: 0, content: [] };
               index += 1;
 
               return { event: 400 + index, ...data };
@@ -377,12 +378,16 @@ it.live(
               seq: event,
               threadId: side,
               type: "input",
-              data: { queueId: String(event), authorId: owner, receivedAt: 0, ...data },
+              data: { queueId: String(event), authorId: owner, ...data },
               createdAt: 0,
             }));
             const files = yield* loadFiles(events);
             const promptFor = (workspace: boolean) =>
-              buildPrompt(events, "", { files, workspace }).content.flatMap((message) =>
+              buildPrompt(events, "", {
+                files,
+                workspace,
+                timeZone: "Asia/Singapore",
+              }).content.flatMap((message) =>
                 message.role === "user" ? message.content.map(shown) : [],
               );
 

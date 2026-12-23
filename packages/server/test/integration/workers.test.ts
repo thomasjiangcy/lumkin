@@ -380,7 +380,7 @@ it.live("copies a message's files into the workspace, where the model reads on i
       expect(yield* fs.readFileString(`${directory}/${path}`)).toBe(rows);
       expect((yield* calls(url))[0].messages.at(-1).parts.at(-1).text).toMatch(
         new RegExp(
-          `^<message id="1">\nThe file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]\n</message>$`,
+          `^<message id="1" at="[^"]+">\nThe file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]\n</message>$`,
         ),
       );
       expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({

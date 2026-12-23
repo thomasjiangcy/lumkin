@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Option } from "effect";
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import {
@@ -188,8 +188,19 @@ const sentWords = ({ content, event }: Extract<Event, { type: "sent" }>["data"])
 const fromOutside = (parts: ReadonlyArray<Prompt.UserMessagePartEncoded>) =>
   parts.map((part) => (part.type === "text" ? { ...part, text: untagged(part.text) } : part));
 
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const timeIn = (zone: string, time: number) => {
+  const utc = DateTime.makeUnsafe(time);
+  const at = Option.getOrElse(DateTime.setZoneNamed(utc, zone), () => utc);
+  const iso = DateTime.formatIsoOffset(at);
+
+  return `${weekdays[DateTime.toParts(at).weekDay]} ${iso.slice(0, 16)}${iso.slice(23)}`;
+};
+
 const tagged = (
   seq: number,
+  at: string,
   parts: ReadonlyArray<Prompt.UserMessagePartEncoded>,
   guest?: { readonly id: string; readonly name: string },
   automationId?: string,
@@ -203,7 +214,7 @@ const tagged = (
         : "";
   const forwarded =
     forwardedFrom === undefined ? "" : ` forwarded_from="${inAttribute(forwardedFrom)}"`;
-  const open = `<message id="${seq}"${by}${forwarded}>`;
+  const open = `<message id="${seq}" at="${at}"${by}${forwarded}>`;
   const close = "</message>";
   const wrapped =
     guest === undefined && forwardedFrom === undefined ? [...parts] : fromOutside(parts);
@@ -292,11 +303,13 @@ export const buildPrompt = (
     ask,
     files = new Map(),
     workspace = false,
+    timeZone = "",
     fork,
   }: {
     readonly ask?: string;
     readonly files?: Loaded;
     readonly workspace?: boolean;
+    readonly timeZone?: string;
     readonly fork?: Fork | undefined;
   } = {},
 ): Prompt.Prompt => {
@@ -378,6 +391,7 @@ export const buildPrompt = (
         addUser(
           tagged(
             event.seq,
+            timeIn(timeZone, event.data.receivedAt),
             event.data.content.flatMap((part): Array<Prompt.UserMessagePartEncoded> =>
               part.type === "text" ? [part] : fileParts(part, files, workspace, event.seq),
             ),

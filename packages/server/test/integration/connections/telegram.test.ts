@@ -750,7 +750,7 @@ it.live(
     ),
 );
 
-it.live("keeps who a message was forwarded from, on its own and in a group", () =>
+it.live("keeps when a message was sent and who it was forwarded from", () =>
   serving(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -800,27 +800,31 @@ it.live("keeps who a message was forwarded from, on its own and in a group", () 
 
       expect(
         yield* sql`
-          select text, forwarded from (
+          select text, forwarded, at from (
             select 0 as waits, seq, json_extract(data, '$.content[0].text') as text,
-              json_extract(data, '$.forwardedFrom') as forwarded
+              json_extract(data, '$.forwardedFrom') as forwarded,
+              json_extract(data, '$.receivedAt') as at
             from events where type = 'input'
             union all
             select 1, seq, json_extract(data, '$.content[0].text'),
-              json_extract(data, '$.forwardedFrom')
+              json_extract(data, '$.forwardedFrom'),
+              json_extract(data, '$.receivedAt')
             from queue
           ) order by text
         `,
-      ).toEqual([
-        { text: `${handle} is it any good?`, forwarded: null },
-        { text: "Message 0", forwarded: "Mei Lin" },
-        { text: "Message 1", forwarded: "Ana" },
-        { text: "Message 2", forwarded: "Chanel" },
-        { text: "Message 3", forwarded: "Climbing" },
-        { text: "Message 4", forwarded: "News" },
-        { text: "Message 5", forwarded: "unknown" },
-        { text: "Message 6", forwarded: null },
-        { text: "Ryokan", forwarded: "Ken" },
-      ]);
+      ).toEqual(
+        [
+          { text: `${handle} is it any good?`, forwarded: null },
+          { text: "Message 0", forwarded: "Mei Lin" },
+          { text: "Message 1", forwarded: "Ana" },
+          { text: "Message 2", forwarded: "Chanel" },
+          { text: "Message 3", forwarded: "Climbing" },
+          { text: "Message 4", forwarded: "News" },
+          { text: "Message 5", forwarded: "unknown" },
+          { text: "Message 6", forwarded: null },
+          { text: "Ryokan", forwarded: "Ken" },
+        ].map((message) => ({ ...message, at: 1797500000000 })),
+      );
     }),
     [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
   ),
@@ -1108,7 +1112,7 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^<message id="(\d+)">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
+                /^<message id="(\d+)" at="Thu 2026-12-17T\d\d:33[+Z][^"]*">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({

@@ -262,6 +262,11 @@ const forwardedFrom = ({ forward_origin: origin }: Readonly<Record<string, unkno
                 : from.chat.title,
       });
 
+const arriving = (message: Readonly<Record<string, unknown>>) => ({
+  forwardedFrom: forwardedFrom(message),
+  receivedAt: typeof message.date === "number" ? message.date * 1000 : undefined,
+});
+
 export const received = Effect.fn("telegram.received")(function* (update: Update) {
   const sql = yield* SqlClient.SqlClient;
   const raw = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(Effect.orDie);
@@ -283,7 +288,7 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
         content,
         {
           idempotencyKey: `telegram:${update.update_id}`,
-          forwardedFrom: forwardedFrom(raw.message),
+          ...arriving(raw.message),
         },
       );
 
@@ -453,7 +458,7 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
           threadId,
           yield* personFor("telegram", String(from.id), from.first_name),
           yield* contentOf(payload, at(message_id), false),
-          { forwardedFrom: forwardedFrom(payload) },
+          arriving(payload),
         );
 
         yield* recordReceived({
@@ -469,7 +474,7 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
         content,
         {
           idempotencyKey: `telegram:${update.update_id}`,
-          forwardedFrom: forwardedFrom(payload),
+          ...arriving(payload),
         },
       );
 

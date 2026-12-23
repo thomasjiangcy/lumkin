@@ -13,6 +13,7 @@ const QueueData = Schema.Struct({
   authorName: Schema.optionalKey(Schema.String),
   forwardedFrom: Schema.optionalKey(Schema.String),
   automationId: Schema.optionalKey(Id),
+  receivedAt: Schema.optionalKey(Schema.Int),
   content: Content,
 });
 
@@ -85,7 +86,7 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendInTransaction(claim, {
           type: "input",
-          data: { ...data, queueId: id, receivedAt: createdAt },
+          data: { receivedAt: createdAt, ...data, queueId: id },
         }),
       );
 
