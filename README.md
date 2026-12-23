@@ -148,6 +148,19 @@ pnpm --filter @lumkin/web workbench
 
 Each state is a case in a `*.cases.ts` file next to the page.
 
+The iPhone app is in `packages/ios`. It needs a Mac with Xcode 27, chosen once with `sudo xcode-select --switch /Applications/Xcode.app`. Open `Lumkin.xcodeproj` to run it. This lints it, then tests it in a simulator against a real Lumkin with an empty data folder, and isn't part of `pnpm check`:
+
+```bash
+pnpm --filter @lumkin/ios check
+```
+
+`packages/ios/Workbench` is a second app, for the simulator only, with every screen in every state and made-up data. The first command shows it and redraws it whenever a file is saved. The second takes a picture of every state in light, dark and large text, and gathers them in one page:
+
+```bash
+pnpm --filter @lumkin/ios workbench
+pnpm --filter @lumkin/ios pictures
+```
+
 The system tests run Lumkin as a real process, from source by default, and use Chromium for its pages. Install it once, and again when `playwright-core` is upgraded:
 
 ```bash

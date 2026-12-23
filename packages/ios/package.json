@@ -1,0 +1,17 @@
+{
+  "name": "@lumkin/ios",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.ts",
+    "format": "xcrun swift-format format --in-place --recursive Lumkin LumkinTests Workbench",
+    "pictures": "node pictures.ts",
+    "workbench": "node --watch-path=Lumkin --watch-path=Workbench workbench.ts"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7",
+    "playwright-core": "1.65.1"
+  }
+}

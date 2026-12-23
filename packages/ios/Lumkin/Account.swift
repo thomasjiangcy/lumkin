@@ -1,0 +1,43 @@
+import Foundation
+import Observation
+
+@Observable
+final class Account {
+  private(set) var session: Session?
+
+  private let saved: SavedSession
+
+  init(saved: SavedSession) {
+    self.saved = saved
+    reopen()
+  }
+
+  func reopen() {
+    if session == nil { session = try? saved.read() }
+  }
+
+  func connect(with link: ConnectLink) async throws {
+    let lumkin = LumkinServer(address: link.address)
+    let opened = try await lumkin.openSession(with: link.code)
+
+    do {
+      try saved.save(opened)
+    } catch {
+      try? await lumkin.end(opened)
+      throw error
+    }
+    session = opened
+  }
+
+  func signOut() async throws {
+    guard let session else { return }
+
+    try await LumkinServer(address: session.address).end(session)
+    try forget()
+  }
+
+  func forget() throws {
+    try saved.forget()
+    session = nil
+  }
+}
