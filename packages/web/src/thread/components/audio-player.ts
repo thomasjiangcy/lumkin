@@ -1,7 +1,7 @@
 import { Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { Pause, Play } from "lucide";
+import { ChevronDown, Pause, Play } from "lucide";
 
 import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
@@ -12,6 +12,7 @@ export const AudioMessage = UiSchema.TaggedEnum({
   Played: { seconds: Schema.Finite },
   Stopped: { seconds: Schema.Finite },
   Failed: {},
+  ToggledWords: {},
 });
 
 export const Sound = Mount.makeStream(
@@ -64,37 +65,44 @@ export const Sound = Mount.makeStream(
     ),
 );
 
+const shownBeforeFolding = 180;
+
 export const AudioPlayer = Html.component({
   name: "AudioPlayer",
   props: Schema.Struct({
     hash: Schema.String,
     name: Schema.NullOr(Schema.String),
     seconds: Schema.NullOr(Schema.Int),
+    words: Schema.NullOr(Schema.String),
+    note: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
     playing: Schema.Boolean,
     at: Schema.Finite,
     measured: Schema.NullOr(Schema.Finite),
     failed: Schema.Boolean,
+    unfolded: Schema.Boolean,
   }),
   message: AudioMessage,
 }).make({
-  init: () => ({ playing: false, at: 0, measured: null, failed: false }),
+  init: () => ({ playing: false, at: 0, measured: null, failed: false, unfolded: false }),
   update: {
     Measured: ($, { seconds }) => $.evolve({ measured: seconds }),
     Toggled: ($) => $.evolve({ playing: !$.model.playing, failed: false }),
     Played: ($, { seconds }) => $.evolve({ at: seconds }),
     Stopped: ($, { seconds }) => $.evolve({ playing: false, at: seconds }),
+    ToggledWords: ($) => $.evolve({ unfolded: !$.model.unfolded }),
     Failed: ($) => $.evolve({ playing: false, at: 0, failed: true }),
   },
-  view: (h, { playing, at, measured, failed }) => {
-    const { hash, name, seconds } = h.props;
+  view: (h, { playing, at, measured, failed, unfolded }) => {
+    const { hash, name, seconds, words, note } = h.props;
+    const long = words !== null && words.length > shownBeforeFolding;
     const src = `/files/${hash}`;
     const total = seconds ?? measured;
     const length = total === null ? "" : lengthOf(Math.floor(total));
 
     return h.div
-      .class("bubble", "filled", "audio-player")
+      .class("bubble", "filled", "audio-player", words !== null && "worded")
       .attrs({ role: "group", "aria-label": name ?? "Audio" })
       .children(
         h.audio
@@ -125,6 +133,14 @@ export const AudioPlayer = Html.component({
             ),
           ),
         ),
+        words !== null && h.p.class("words", long && !unfolded && "folded").children(words),
+        long &&
+          h.button
+            .class("more", unfolded && "open")
+            .attrs({ type: "button", "aria-expanded": String(unfolded) })
+            .on("click", AudioMessage.ToggledWords())
+            .children(unfolded ? "Show less" : "Show all", Icon(h, ChevronDown)),
+        note !== null && h.p.class("note").children(note),
         failed && h.p.attr("role", "status").children("Couldn't play this."),
       );
   },

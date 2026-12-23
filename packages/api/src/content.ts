@@ -16,6 +16,19 @@ export const isAudio = (mediaType: string) => mediaType.startsWith("audio/");
 export const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
+export const NoTranscript = Schema.Literals([
+  "not-connected",
+  "refused",
+  "used-up",
+  "unavailable",
+  "unusable",
+]);
+
+export const Transcript = Schema.Union([
+  Schema.Struct({ text: Schema.String }),
+  Schema.Struct({ missing: NoTranscript }),
+]);
+
 export const StoredFile = Schema.Struct({
   type: Schema.Literal("file"),
   hash: Schema.String,
@@ -23,6 +36,8 @@ export const StoredFile = Schema.Struct({
   size: Schema.Int,
   name: Schema.optionalKey(Schema.String),
   seconds: Schema.optionalKey(Schema.Int),
+  recorded: Schema.optionalKey(Schema.Literal(true)),
+  transcript: Schema.optionalKey(Transcript),
   origin: Schema.optionalKey(Origin),
 });
 
@@ -33,6 +48,7 @@ export const MissingFile = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   overLimit: Schema.optionalKey(Schema.Int),
   seconds: Schema.optionalKey(Schema.Int),
+  recorded: Schema.optionalKey(Schema.Literal(true)),
   origin: Origin,
 });
 
@@ -40,3 +56,12 @@ export const File = Schema.Union([StoredFile, MissingFile]);
 
 export const Content = Schema.Array(Schema.Union([Text, File]));
 export type Content = typeof Content.Type;
+
+export const awaitsWords = (
+  part: Content[number],
+): part is typeof StoredFile.Type & { readonly recorded: true } =>
+  part.type === "file" &&
+  "hash" in part &&
+  isAudio(part.mediaType) &&
+  part.recorded === true &&
+  part.transcript === undefined;

@@ -92,7 +92,7 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   );
 });
 
-const join = (chunks: ReadonlyArray<Uint8Array>) => {
+export const join = (chunks: ReadonlyArray<Uint8Array>) => {
   const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
   let at = 0;
 

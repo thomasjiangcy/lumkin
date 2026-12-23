@@ -26,6 +26,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import { toListeners } from "#updates.ts";
+import * as ConnectedTranscription from "#transcription/connected.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
 
@@ -42,6 +43,7 @@ export const MemberLumkin = Layer.mergeAll(
   Layer.provide([
     Models.layer,
     ConnectedSearch.layer,
+    ConnectedTranscription.layer,
     McpServers.layer,
     LocalOutputs.layer,
     LocalFiles.layer,

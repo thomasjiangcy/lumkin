@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { Content, type MissingFile } from "@lumkin/api/content.ts";
 import { downloadTime, FileSources, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
+import { withWords } from "#thread/recordings.ts";
 import { makeTool, ToolFailed } from "./tool.ts";
 
 const Row = Schema.Struct({ seq: Schema.Int, content: Schema.fromJsonString(Content) });
@@ -52,16 +53,17 @@ export const fetchFiles = makeTool({
             duration: downloadTime,
             orElse: () => Effect.fail(new SourceUnavailable()),
           }),
-          Effect.map((stored) => ({
-            ok: true,
-            part: {
-              type: "file" as const,
+          Effect.flatMap((stored) =>
+            withWords({
+              type: "file",
               ...stored,
               ...(file.name === undefined ? {} : { name: file.name }),
               ...(file.seconds === undefined ? {} : { seconds: file.seconds }),
+              ...(file.recorded === undefined ? {} : { recorded: file.recorded }),
               origin: file.origin,
-            },
-          })),
+            }),
+          ),
+          Effect.map((part) => ({ ok: true, part })),
           Effect.catch((error) =>
             Effect.succeed({
               ok: false,

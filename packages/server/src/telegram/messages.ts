@@ -96,7 +96,7 @@ type Attachment = {
   readonly fileId: string;
   readonly size: number | undefined;
   readonly mediaType: string;
-  readonly about: { readonly name?: string; readonly seconds?: number };
+  readonly about: { readonly name?: string; readonly seconds?: number; readonly recorded?: true };
 };
 
 const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option<Attachment> =>
@@ -128,7 +128,11 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
           fileId: recording.file_id,
           size: recording.file_size,
           mediaType: recording.mime_type ?? ("voice" in sent ? "audio/ogg" : "audio/mpeg"),
-          about: { ...(name === undefined ? {} : { name }), seconds: recording.duration },
+          about: {
+            ...(name === undefined ? {} : { name }),
+            seconds: recording.duration,
+            ...("voice" in sent ? { recorded: true as const } : {}),
+          },
         };
       }),
     ),

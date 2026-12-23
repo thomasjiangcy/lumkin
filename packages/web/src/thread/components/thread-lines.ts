@@ -211,7 +211,9 @@ export const Line = (
         .class("you")
         .children(
           item.files.length > 0 &&
-            h.div.class("sent-files").children(item.files.map((file) => SentFile(h, file))),
+            h.div
+              .class("sent-files")
+              .children(item.files.map((file) => SentFile(h, file, item.waiting))),
           bubble !== false && thread !== false
             ? h.div.class("threaded").children(bubble, thread)
             : bubble,

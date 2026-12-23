@@ -7,6 +7,7 @@ import {
   isAudio,
   lengthOf,
   type MissingFile,
+  type NoTranscript,
   type StoredFile,
 } from "@lumkin/api/content.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
@@ -17,8 +18,8 @@ import type { Event } from "./events.ts";
 type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };
 
-const nameOf = ({ name, mediaType, size, seconds }: typeof File.Type) =>
-  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
+const nameOf = ({ name, mediaType, size, seconds, recorded }: typeof File.Type) =>
+  `${recorded === true ? "A recorded message" : name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
 
 export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
@@ -31,16 +32,44 @@ const tooLarge = (limit: number) =>
 const missing = (file: typeof MissingFile.Type, messageId?: number) =>
   `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
+const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
+  "not-connected": "You can't listen to it, because transcribing audio isn't set up.",
+  refused:
+    "You can't listen to it, because the transcription service refused Lumkin's sign-in. The person who runs this Lumkin has to connect it again.",
+  "used-up": "You can't listen to it, because today's allowance for transcribing is used up.",
+  unavailable: "You can't listen to it, because the transcription service didn't answer.",
+  unusable: "You can't listen to it, because the recording couldn't be transcribed.",
+};
+
+const transcribed = (
+  file: typeof StoredFile.Type,
+  transcript: NonNullable<(typeof StoredFile.Type)["transcript"]>,
+  workspace: boolean,
+) => {
+  const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}`;
+
+  return "missing" in transcript
+    ? `${head}. ${notTranscribed[transcript.missing]}`
+    : transcript.text === ""
+      ? `${head}. No speech was heard in it.`
+      : `${head}, transcribed automatically:\n${untagged(transcript.text)}`;
+};
+
 const describeFile = (file: typeof File.Type) =>
-  "hash" in file
-    ? `${nameOf(file)} can't be ${isAudio(file.mediaType) ? "listened to" : "shown"} yet.`
-    : missing(file);
+  "hash" in file && file.transcript !== undefined
+    ? transcribed(file, file.transcript, false)
+    : "hash" in file
+      ? `${nameOf(file)} can't be ${isAudio(file.mediaType) ? "listened to" : "shown"} yet.`
+      : missing(file);
 
 const storedParts = (
   file: typeof StoredFile.Type,
   files: Loaded,
   workspace: boolean,
 ): Array<Prompt.UserMessagePartEncoded> => {
+  if (file.transcript !== undefined) {
+    return [{ type: "text", text: transcribed(file, file.transcript, workspace) }];
+  }
   const loaded = files.get(file.hash);
   const head = workspace ? `${nameOf(file)}, at ${workspacePath(file)}:` : `${nameOf(file)}:`;
 

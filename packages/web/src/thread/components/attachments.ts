@@ -4,7 +4,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { maxUploadBytes } from "@lumkin/api";
-import { isAudio, lengthOf } from "@lumkin/api/content.ts";
+import { awaitsWords, isAudio, lengthOf } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { AudioPlayer } from "./audio-player.ts";
 
@@ -47,7 +47,24 @@ const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false)
       h.span.class("file-meta", failed && "unattached").children(below),
     );
 
-export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
+const aboutWords = (file: Attachment, waiting: boolean) => {
+  if (awaitsWords(file)) {
+    return waiting ? "Listening…" : null;
+  }
+  const transcript = "hash" in file ? file.transcript : undefined;
+
+  return transcript === undefined
+    ? null
+    : "text" in transcript
+      ? transcript.text === ""
+        ? "No words in this"
+        : null
+      : transcript.missing === "not-connected"
+        ? "Not listened to yet"
+        : "Couldn't be listened to";
+};
+
+export const SentFile = <M>(h: Html.H<M>, file: Attachment, waiting = false) => {
   const audio = isAudio(file.mediaType);
   const name = file.name ?? (audio ? "Audio" : "Untitled");
   const kind =
@@ -65,7 +82,16 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment) => {
   if (audio) {
     return AudioPlayer(h, {
       key: file.hash,
-      props: { hash: file.hash, name: file.name ?? null, seconds: file.seconds ?? null },
+      props: {
+        hash: file.hash,
+        name: file.name ?? null,
+        seconds: file.seconds ?? null,
+        words:
+          file.transcript !== undefined && "text" in file.transcript && file.transcript.text !== ""
+            ? file.transcript.text
+            : null,
+        note: aboutWords(file, waiting),
+      },
     });
   }
   const href = `/files/${file.hash}`;

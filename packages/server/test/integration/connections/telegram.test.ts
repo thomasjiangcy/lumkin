@@ -673,7 +673,13 @@ const inputsOf = (threadId: string) =>
         union all
         select 1, seq, json_extract(data, '$.content') from queue where thread_id = ${threadId}
       ) order by waits, seq
-    `.pipe(Effect.map((rows) => rows.map(({ content }) => JSON.parse(content)))),
+    `.pipe(
+      Effect.map((rows) =>
+        rows.map(({ content }) =>
+          JSON.parse(content, (key, value) => (key === "transcript" ? undefined : value)),
+        ),
+      ),
+    ),
   );
 
 const storedText = (hash: string) =>
@@ -797,6 +803,7 @@ it.live(
                   mediaType: "audio/ogg",
                   size: 11,
                   seconds: 72,
+                  recorded: true,
                   origin: origin(17, "voice"),
                 },
               ],
@@ -867,7 +874,7 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^A file \(audio\/ogg, 1:12 long, 11 bytes\) is at attachments\/[0-9a-f]{8}\/file\. You can't listen to audio yet\.\n<\/message>$/,
+                /^A recorded message \(audio\/ogg, 1:12 long, 11 bytes\), at attachments\/[0-9a-f]{8}\/file\. You can't listen to it, because transcribing audio isn't set up\.\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({
@@ -1348,6 +1355,8 @@ it.live(
                 mediaType: "audio/ogg",
                 size: 4,
                 seconds: 6,
+                recorded: true,
+                transcript: { missing: "not-connected" },
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
               },
             ]);
