@@ -162,6 +162,7 @@ nonisolated struct Connected: Decodable, Equatable {
   var provider: String?
   var account: String?
   var name: String?
+  var did: String?
 }
 
 nonisolated struct UpcomingEvent: Decodable, Equatable {

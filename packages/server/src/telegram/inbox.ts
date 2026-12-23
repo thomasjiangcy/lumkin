@@ -13,6 +13,8 @@ import { ownerId } from "#people.ts";
 import { decline, nowConnected, switchModel, useFreeSearch } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
+import { isOperator } from "#control/members.ts";
+import { deleteOldFiles } from "#files/status.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
@@ -90,6 +92,11 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
     case "stop":
       if (ask.kind === "transcription") {
         yield* cancelLocal();
+      }
+      return {};
+    case "deleteOldFiles":
+      if (ask.kind === "files" && (yield* isOperator)) {
+        yield* deleteOldFiles;
       }
       return {};
     case "switch":

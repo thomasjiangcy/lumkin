@@ -1,5 +1,6 @@
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
+import { Places } from "#files/places.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -129,6 +130,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         ClaudePlan.layer,
         Cloudflare.layer,
         TranscriptionProblem.layer,
+        Places.layer,
         TranscriptionModels.layer,
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),

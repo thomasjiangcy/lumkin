@@ -17,6 +17,7 @@ export interface Bucket {
 export class BucketRefused extends Data.TaggedError("BucketRefused")<{
   readonly status: number;
   readonly code: string;
+  readonly region: string;
 }> {}
 
 export class BucketUnreachable extends Data.TaggedError("BucketUnreachable") {}
@@ -50,6 +51,7 @@ export const bucketRequests = Effect.fnUntraced(function* (bucket: Bucket) {
       return yield* new BucketRefused({
         status: response.status < 300 ? 500 : response.status,
         code: inside(xml, "Code"),
+        region: inside(xml, "Region"),
       });
     }
     return { xml, headers: response.headers };

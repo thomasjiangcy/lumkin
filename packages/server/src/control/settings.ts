@@ -2,18 +2,21 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { TranscriptionProblem, TranscriptionProvider } from "@lumkin/api/providers.ts";
+import { FilesKept } from "#files/kept.ts";
 import { Control } from "./control.ts";
 
 type Values = {
   readonly "transcription.provider": typeof TranscriptionProvider.Type;
   readonly "transcription.problem": typeof TranscriptionProblem.Type;
+  readonly "files.kept": FilesKept;
 };
 
 type Key = keyof Values;
 
-const Settings: { readonly [K in Key]: Schema.Codec<Values[K], string> } = {
+const Settings: { readonly [K in Key]: Schema.Codec<Values[K], Schema.Json> } = {
   "transcription.provider": TranscriptionProvider,
   "transcription.problem": TranscriptionProblem,
+  "files.kept": FilesKept,
 };
 
 const find = Effect.fnUntraced(function* (key: Key) {

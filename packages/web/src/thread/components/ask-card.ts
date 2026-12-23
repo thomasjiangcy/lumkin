@@ -3,6 +3,7 @@ import type { Html } from "@effect/ui/html";
 import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
+import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
 import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
@@ -59,6 +60,8 @@ export const AskCard = <M>(
       });
     case "large-files":
       return TelegramLargeFilesAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "files":
+      return FileStoreAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "machine":
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "ios":

@@ -129,6 +129,7 @@ nonisolated struct ToolWords: Equatable {
       case "model": Self("Connecting a model", "Connected a model")
       case "telegram": Self("Connecting Telegram", "Connected Telegram")
       case "transcription": Self("Turning on transcription", "Turned on transcription")
+      case "files": Self("Choosing where files are kept", "Chose where files are kept")
       default: Self("Connecting Google", "Connected Google")
       }
   }
@@ -177,6 +178,12 @@ nonisolated extension Connected {
     case "machine": name.map { "Added \($0)" }
     case "ios": "Connected the Lumkin app"
     case "large-files": "Turned on big files"
+    case "files":
+      switch did {
+      case "moved": "Moved your files"
+      case "deleted-old": "Deleted the old copies"
+      default: "Changed the bucket's key"
+      }
     case "invite": name.map { "\($0) joined" }
     default: nil
     }

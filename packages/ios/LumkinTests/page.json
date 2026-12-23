@@ -959,6 +959,21 @@
     {
       "tool": "connect",
       "arguments": {
+        "service": "files"
+      },
+      "doing": "Choosing where files are kept",
+      "did": "Chose where files are kept",
+      "done": [
+        "Chose where files are kept",
+        "Chose where files are kept",
+        "Chose where files are kept"
+      ],
+      "waiting": "Asked about choosing where files are kept",
+      "skipped": "Skipped choosing where files are kept"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
         "service": "google"
       },
       "doing": "Connecting Google",
@@ -1226,6 +1241,27 @@
         "kind": "large-files"
       },
       "words": "Turned on big files"
+    },
+    {
+      "connected": {
+        "kind": "files",
+        "did": "moved"
+      },
+      "words": "Moved your files"
+    },
+    {
+      "connected": {
+        "kind": "files",
+        "did": "deleted-old"
+      },
+      "words": "Deleted the old copies"
+    },
+    {
+      "connected": {
+        "kind": "files",
+        "did": "changed-key"
+      },
+      "words": "Changed the bucket's key"
     },
     {
       "connected": {

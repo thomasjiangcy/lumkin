@@ -15,6 +15,7 @@ import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
+import { FileStoreGroup } from "./connections/file-store.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Dimensions, Text } from "./content.ts";
@@ -106,6 +107,7 @@ export const ConnectionKind = Schema.Literals([
   "machine",
   "ios",
   "large-files",
+  "files",
 ]);
 
 export const AskKind = Schema.Literals([
@@ -266,7 +268,7 @@ const FilesGroup = HttpApiGroup.make("files")
     HttpApiEndpoint.post("upload", "/files", {
       headers: { "content-type": Schema.String },
       success: Upload.pipe(HttpApiSchema.status(201)),
-      error: [TooLarge, NoRoom],
+      error: [TooLarge, NoRoom, HttpApiError.ServiceUnavailableNoContent],
     }),
   )
   .add(
@@ -471,6 +473,7 @@ export const MemberApi = HttpApi.make("member")
   .add(GoogleGroup)
   .add(CloudflareGroup)
   .add(LocalTranscriptionGroup)
+  .add(FileStoreGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SettingsGroup)

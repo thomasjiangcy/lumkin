@@ -1,0 +1,31 @@
+@scope (.file-store-ask) {
+  .ask-row {
+    justify-content: space-between;
+    min-height: 2.5rem;
+    padding: var(--space-4) var(--space-16);
+    border-radius: var(--corner-control);
+    background: var(--recessed);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .plan-status {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .download {
+    background: var(--surface);
+  }
+
+  .ask-other {
+    align-self: center;
+    margin-right: auto;
+  }
+
+  @media (max-width: 600px) {
+    .ask-other:has(~ .primary) {
+      margin-right: 0;
+      flex-basis: 100%;
+      text-align: left;
+    }
+  }
+}

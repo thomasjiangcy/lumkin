@@ -160,7 +160,9 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
                 ? tooLarge
                 : request.status === 507
                   ? "The server is out of room."
-                  : "Couldn't upload. Remove it, and try again.",
+                  : request.status === 503
+                    ? "Files can't be saved right now. Remove it, and try again in a moment."
+                    : "Couldn't upload. Remove it, and try again.",
             );
           });
           request.addEventListener("error", () =>

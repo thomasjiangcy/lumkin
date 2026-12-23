@@ -273,6 +273,14 @@ const requestsFor = (
     { to: "GET /connections/transcription/local", refused: 403 },
     { to: "POST /connections/transcription/local", body: {}, refused: 403 },
     { to: "DELETE /connections/transcription/local", refused: 403 },
+    { to: "GET /connections/files", refused: 403 },
+    {
+      to: "POST /connections/files/bucket",
+      body: { address: modelUrl, name: "mine", region: "", keyId: "mine", key: "mine" },
+      refused: 403,
+    },
+    { to: "POST /connections/files/server", body: {}, refused: 403 },
+    { to: "DELETE /connections/files/old", refused: 403 },
     { to: "POST /connections/model", body: { provider: "openai_api" } },
     { to: "POST /connections/openai", body: { url: `${modelUrl}/v1`, key: "mine" } },
   ];

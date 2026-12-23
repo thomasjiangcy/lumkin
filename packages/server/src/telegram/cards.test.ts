@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 
 import type { Disconnecting } from "@lumkin/api";
+import type { FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import type { Provider } from "#model/providers.ts";
 import {
@@ -516,4 +517,74 @@ it("says a key it forgets still works until it's deleted where it came from", ()
   ] as const) {
     expect(disconnecting(from).text).not.toContain("forget");
   }
+});
+
+const keepingFiles = (files: typeof FileStoreStatus.Type) =>
+  cardFor(
+    { id: "6", ask: { toolCallId: "call", kind: "files" }, ranOut: false, files },
+    42,
+    origin,
+  );
+const theServer = { kind: "server" } as const;
+const theBucket = { kind: "bucket", name: "family", host: "s3.example" } as const;
+const moving = {
+  _tag: "Moving",
+  place: theBucket,
+  old: theServer,
+  total: 9,
+  stopped: null,
+} as const;
+
+it("sends the owner to Lumkin's page to choose a bucket, and to see a move", () => {
+  const page = "https://lumkin.example/asks/6";
+
+  expect(keepingFiles({ _tag: "Kept", place: theServer })).toMatchObject({
+    text: "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page.",
+    reply_markup: { inline_keyboard: [[{ text: "Not now" }, { text: "Set it up", url: page }]] },
+  });
+  expect(keepingFiles({ ...moving, moved: 1 })).toEqual(keepingFiles({ ...moving, moved: 8 }));
+  expect(keepingFiles({ ...moving, moved: 1 })).toMatchObject({
+    text: "Moving your files to the bucket family. I'll tell you when it's done. You can see how far it is on Lumkin's page.",
+    reply_markup: { inline_keyboard: [[{ text: "Not now" }, { text: "See it", url: page }]] },
+  });
+  expect(keepingFiles({ ...moving, moved: 1, stopped: "unavailable" }).text).toMatch(
+    /^The bucket isn't answering, so I'll keep trying/,
+  );
+});
+
+it("asks before deleting old copies, and says when they're gone", () => {
+  const moved = {
+    _tag: "Moved",
+    place: theBucket,
+    old: theServer,
+    files: 9,
+    size: 9,
+    lost: 0,
+  } as const;
+  const asking = keepingFiles(moved);
+
+  expect(asking).toMatchObject({
+    text: "Your files are in the bucket family now. Delete the old copies from this server? This can't be undone.",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Keep them", callback_data: "no:6" },
+          { text: "Delete them", callback_data: "clear:6" },
+        ],
+      ],
+    },
+  });
+  expect(keepingFiles({ ...moved, lost: 2 }).text).toContain(
+    "2 couldn't be moved, because the old copy was damaged or missing.",
+  );
+  expect(pressed("clear:6")).toEqual({ answer: "deleteOldFiles", askId: "6" });
+  for (const card of [
+    asking,
+    keepingFiles({ _tag: "Deleting", place: theBucket, old: theServer }),
+  ]) {
+    expect(closedText({ payload: JSON.stringify(card), accepted: true })).toBe(
+      "The old copies of your files are deleted.",
+    );
+  }
+  expect(closedText({ payload: JSON.stringify(asking), accepted: false })).toMatch(/Not now\.$/);
 });

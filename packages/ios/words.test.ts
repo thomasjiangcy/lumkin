@@ -28,7 +28,7 @@ const values = {
 
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
-  ...["model", "telegram", "transcription", "google"].map((service) => ({
+  ...["model", "telegram", "transcription", "files", "google"].map((service) => ({
     tool: "connect",
     arguments: { service },
   })),
@@ -51,6 +51,10 @@ const connected = [
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
   { kind: "large-files" as const },
+  ...(["moved", "deleted-old", "changed-key"] as const).map((did) => ({
+    kind: "files" as const,
+    did,
+  })),
   { kind: "invite" as const, name: "Ana" },
 ];
 
