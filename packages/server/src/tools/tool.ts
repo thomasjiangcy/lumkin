@@ -25,6 +25,7 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
   readonly replay: "safe" | "unsafe";
   readonly execution?: "sequential" | "parallel";
   readonly skippable?: boolean;
+  readonly limitsItself?: boolean;
   run(
     args: Parameters["Type"],
     context: ToolContext,

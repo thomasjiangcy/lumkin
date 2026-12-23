@@ -2,10 +2,9 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { Content, Origin } from "@lumkin/api/content.ts";
-import type { Update } from "#connections/telegram.ts";
-import { downloadTime, SourceUnavailable } from "#files/sources.ts";
-import { upload } from "#files/uploads.ts";
-import { source, telegramFiles } from "./files.ts";
+import { Telegram, type Update } from "#connections/telegram.ts";
+import { MaxUploadBytes, upload } from "#files/uploads.ts";
+import { largestForBots, smallFile, source } from "./files.ts";
 import { findThread, recordReceived, threadFor, unpassed, wasPassed } from "#external/threads.ts";
 import { personFor } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -57,8 +56,6 @@ const Written = Schema.Struct({
 type Written = typeof Written.Type;
 
 const written = Schema.decodeUnknownOption(Written);
-
-const largestDownload = 20 * 1024 ** 2;
 
 const Sized = {
   file_id: Schema.String,
@@ -176,30 +173,21 @@ const contentOf = Effect.fn("telegram.content")(function* (
   }
   const { fileId, size, mediaType, about } = attachment.value;
   const origin: Origin = { source, ref: { ...at, file: fileId } };
-  const tooLarge = size !== undefined && size > largestDownload;
+  const largest = yield* MaxUploadBytes;
   const missing = {
     type: "file" as const,
     mediaType,
     ...(size === undefined ? {} : { size }),
     ...about,
-    ...(tooLarge ? { overLimit: largestDownload } : {}),
+    ...(size !== undefined && size > largest ? { overLimit: largest } : {}),
     origin,
   };
   const caption = captionOf(message);
   const file =
-    !download || tooLarge
+    !download || (size !== undefined && size > largestForBots)
       ? missing
-      : yield* Effect.gen(function* () {
-          const telegram = yield* telegramFiles;
-          const contents = yield* telegram.fetch(origin.ref);
-          const stored = yield* upload(contents, mediaType);
-
-          return { type: "file" as const, ...stored, ...about, origin };
-        }).pipe(
-          Effect.timeoutOrElse({
-            duration: downloadTime,
-            orElse: () => Effect.fail(new SourceUnavailable()),
-          }),
+      : yield* upload(smallFile(yield* Telegram, origin.ref), mediaType).pipe(
+          Effect.map((stored) => ({ type: "file" as const, ...stored, ...about, origin })),
           Effect.catch((error) =>
             Effect.as(
               Effect.logWarning("Couldn't download a file from Telegram", error._tag),

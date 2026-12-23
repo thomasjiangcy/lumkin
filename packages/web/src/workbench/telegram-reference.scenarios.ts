@@ -132,12 +132,10 @@ const pathOf = (f: FilePart) => `attachments/${(f.hash ?? "").slice(0, 8)}/${f.n
 export const human = (n: number) =>
   n >= MB ? `${(n / MB).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`;
 const tooBig =
-  "it's over the 20 MB that Telegram lets bots download. Ask the owner to send it another way.";
+  "Couldn't get \"trip.mov\": Telegram only gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.";
 
 const fileParts = (f: FilePart, ws: boolean): ReadonlyArray<Rendered> => {
   if (!f.hash) {
-    if ((f.size ?? 0) > 20 * MB)
-      return [{ k: "text", s: `${nameOf(f)} wasn't downloaded: ${tooBig}` }];
     return [{ k: "text", s: `${nameOf(f)} isn't downloaded yet. fetch_files can try to get it.` }];
   }
   const how = shown(f);
@@ -568,7 +566,7 @@ export const groups: ReadonlyArray<Group> = [
     id: "missing",
     title: "Files Lumkin doesn't get",
     intro:
-      "The part keeps its name, type, size and origin but has no hash. Nothing is lost: fetch_files can try again, except for files over 20 MB.",
+      "The part keeps its name, type, size and origin but has no hash. Nothing is lost: fetch_files can try again, except for files over 1 GB.",
     items: [
       {
         t: "Over 20 MB",
@@ -588,7 +586,7 @@ export const groups: ReadonlyArray<Group> = [
           "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip",
         n: [
           "Telegram says the size up front, so Lumkin never calls getFile.",
-          "Users can send up to 2 GB, or 4 GB with Premium. Only Telegram's own Bot API server, run beside Lumkin, would lift the 20 MB limit.",
+          "fetch_files gets it through the owner's Telegram API key, up to 1 GB. Without one, Lumkin says what's missing.",
         ],
       },
       {
@@ -821,13 +819,14 @@ export const groups: ReadonlyArray<Group> = [
                 hash: "e5f0a17c3d",
                 id: "BQACAgUAAxkB…d67",
               }),
-              T(`Message 426: "trip.mov" ${tooBig}`),
+              T("Message 426:"),
+              T(tooBig),
             ],
           },
         ],
         n: [
           "Each message gets its own entry. One failure doesn't sink the rest.",
-          "Files over 20 MB are refused without asking Telegram.",
+          "This is what comes back while there's no Telegram API key. With one, the file comes back like any other.",
         ],
       },
       {

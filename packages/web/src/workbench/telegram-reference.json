@@ -1344,7 +1344,6 @@
             "mediaType": "video/quicktime",
             "size": 327155712,
             "name": "trip.mov",
-            "overLimit": 20971520,
             "origin": {
               "source": "telegram",
               "ref": {
@@ -1365,7 +1364,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) is too large to download from where it was sent, which allows up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ],
       "workspace": [
@@ -1375,7 +1374,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) is too large to download from where it was sent, which allows up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ]
     }

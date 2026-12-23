@@ -1,9 +1,10 @@
-import { mkdir, statfs } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { join } from "node:path";
 
 import { Context, Effect, Layer } from "effect";
 
+import { hasRoomFor } from "#disk.ts";
 import { type Downloader, downloader, type Wanted } from "#downloads.ts";
 import { runtime } from "#unpacked.ts";
 import type { Models } from "./program.ts";
@@ -26,7 +27,6 @@ export const published: Published = {
 };
 
 const leastMemory = 1.8 * 1000 ** 3;
-const spareDisk = 500 * 1000 ** 2;
 
 export class TranscriptionModels extends Context.Service<
   TranscriptionModels,
@@ -52,11 +52,10 @@ export class TranscriptionModels extends Context.Service<
           ...download,
           fits: Effect.promise(async () => {
             await mkdir(directory, { recursive: true });
-            const { bavail, bsize } = await statfs(directory);
 
             return (
               totalmem() >= leastMemory &&
-              bavail * bsize >= detector.size + transcriber.size + spareDisk
+              (await hasRoomFor(directory, detector.size + transcriber.size))
             );
           }),
           paths: {

@@ -30,7 +30,7 @@ const notDownloaded = (messageId?: number) =>
   `isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
 
 const tooLarge = (limit: number) =>
-  `is too large to download from where it was sent, which allows up to ${Math.floor(limit / 1024 ** 2)} MB. Ask the owner to attach it on Lumkin's page instead.`;
+  `is too large. Lumkin takes files up to ${Math.floor(limit / 1024 ** 3)} GB.`;
 
 const missing = (file: typeof MissingFile.Type, messageId?: number) =>
   `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;

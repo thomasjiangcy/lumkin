@@ -544,7 +544,9 @@ const Summary = (h: H) =>
               h.code("origin"),
               " for where they can be fetched from.",
             ],
-            ["Downloads only up to Telegram's 20 MB bot limit, with 2 minutes each."],
+            [
+              "Files up to Telegram's 20 MB bot limit download at once, with 2 minutes each. Bigger ones wait for fetch_files.",
+            ],
             [
               h.code("fetch_files { from_messages: [...] }"),
               " retries missing files, checked against the calling thread.",

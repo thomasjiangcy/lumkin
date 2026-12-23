@@ -22,5 +22,6 @@ export class FileStore extends Context.Service<
       contents: Stream.Stream<Uint8Array, E>,
     ) => Effect.Effect<Stored, FileError | E>;
     readonly get: (hash: string, part?: Part) => Stream.Stream<Uint8Array, FileError>;
+    readonly hasRoomFor: (size: number) => Effect.Effect<boolean>;
   }
 >()("lumkin/FileStore") {}

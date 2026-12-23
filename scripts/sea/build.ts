@@ -47,6 +47,7 @@ for (const file of ptyFiles) {
 }
 
 assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
+assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
 
 const besides = (folder: string, name: string) => realpathSync(join(folder, "..", name));
 const transcribe = realpathSync(join(root, "packages/server/node_modules/transcribe-cpp"));
