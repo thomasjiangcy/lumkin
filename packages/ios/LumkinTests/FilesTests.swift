@@ -23,6 +23,27 @@ private final class Tests {}
     await #expect(throws: LumkinServer.Failure.self) { try await offline.fetch(file) }
   }
 
+  @Test func opensAFileLumkinSent() async throws {
+    let session = try await RealLumkin.session()
+    let words = try #require(
+      Bundle(for: Tests.self).url(forResource: "page", withExtension: "json"))
+
+    try await following(as: session) { threads in
+      @MainActor func sent() -> [SentFile] {
+        threads.main.items.compactMap { item in
+          if case .lumkin(let message) = item.kind { message.files } else { nil }
+        }.last { !$0.isEmpty } ?? []
+      }
+
+      try await RealLumkin.say("Send me the words.")
+      try await until("The file shows") { sent().map(\.shownName) == ["page.json"] }
+      let place = try await FileSource.lumkin(session, kept: .some()).fetch(sent()[0])
+      #expect(try Data(contentsOf: place) == Data(contentsOf: words))
+      try await until("The reply follows it") { threads.main.said.last == "Ready when you are." }
+      #expect(!sent().isEmpty)
+    }
+  }
+
   @Test func playsWhatTelegramRecordsStraightFromLumkin() async throws {
     let session = try await RealLumkin.session()
     let sample = try #require(

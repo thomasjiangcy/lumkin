@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { buffer } from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -32,6 +33,17 @@ const reading = [
     id: "calendar",
     match: { textContains: "Connect my calendar.", hasToolResult: false },
     reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+  },
+  {
+    id: "words",
+    match: { textContains: "Send me the words.", hasToolResult: false },
+    reply: [
+      {
+        type: "tool_call",
+        name: "send_files",
+        arguments: { files: [fileURLToPath(new URL("LumkinTests/page.json", import.meta.url))] },
+      },
+    ],
   },
   ...connectingIOS.slice(1),
 ];

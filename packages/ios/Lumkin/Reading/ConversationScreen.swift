@@ -16,6 +16,7 @@ struct ConversationScreen: View {
   var openThread: ((String) -> Void)?
 
   @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(FileShelf.self) private var shelf
   @State private var position = ScrollPosition()
   @State private var follows = true
   @State private var place = Place()
@@ -84,6 +85,9 @@ struct ConversationScreen: View {
       }
     }
     .onChange(of: conversation.earlier) { seeToEarlier() }
+    .onChange(of: shelf.shapes) {
+      if !place.isMovedByHand { followReply() }
+    }
     .onChange(of: conversation.sent) { follows = true }
     .onChange(of: items) { before, now in
       if before.last != now.last {

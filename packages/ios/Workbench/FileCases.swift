@@ -85,12 +85,24 @@ nonisolated private func sent(_ id: String, _ text: String, _ files: SentFile...
   ThreadItem(id: id, kind: .lumkin(Message(files: files, text: text)))
 }
 
+private let sending = ToolWords("Sending files", "Sent files")
+
 private let fromLumkin = [
   you("1", "Can you send me the quote and the picture of the lake?"),
-  sent("2", "Here are both.", dusk, quote),
-  you("3", "And read me the packing list"),
+  sent("2", "", dusk, quote),
+  lumkin("3", "Here are both. The quote is good until Friday."),
+  you("4", "And read me the packing list"),
   sent(
-    "4", "", spoken("a", 12, SentFile.Transcript(text: "Two jumpers, the blue coat, and boots."))),
+    "5", "", spoken("a", 12, SentFile.Transcript(text: "Two jumpers, the blue coat, and boots."))),
+]
+
+private let fromLumkinWithSteps = [
+  you("1", "Can you send me the quote and the picture of the lake?"),
+  ThreadItem(
+    id: "2",
+    kind: .lumkin(Message(steps: [Step(id: "2", kind: .tool(sending, .done))]))),
+  sent("3", "", dusk, quote),
+  ThreadItem(id: "4", kind: .working(nil)),
 ]
 
 private let replies = ThreadOn(
@@ -186,6 +198,31 @@ private struct Stuck: View {
   var body: some View { Shown(items: items).environment(shelf) }
 }
 
+private struct Sending: View {
+  @State private var arrived = 0
+
+  private static let asked = [
+    you("1", "Can you send me the quote and the picture of the lake?")
+  ]
+  private static let stages = [
+    asked + [ThreadItem(id: "1-0", kind: .working(sending))],
+    asked + [sent("2", "", dusk, quote), ThreadItem(id: "2-0", kind: .working(nil))],
+    asked + [
+      sent("2", "", dusk, quote), lumkin("2-0", "Here are both. The quote is good until Friday."),
+    ],
+  ]
+
+  var body: some View {
+    Shown(items: Self.stages[arrived])
+      .task {
+        while !Task.isCancelled {
+          try? await Task.sleep(for: .seconds(1.5))
+          arrived = (arrived + 1) % Self.stages.count
+        }
+      }
+  }
+}
+
 private struct Dropping: View {
   var body: some View { Shown().overlay { DropVeil(isShown: true) } }
 }
@@ -252,6 +289,8 @@ let files = [
   Case("Files/audio", Shown(items: heard)),
   Case("Files/spoken-video", Shown(items: spokenVideo)),
   Case("Files/from-lumkin", Shown(items: fromLumkin)),
+  Case("Files/from-lumkin-with-steps", Shown(items: fromLumkinWithSteps)),
+  Case("Files/from-lumkin-arriving", Sending()),
   Case("Files/with-thread", Shown(items: withThread)),
   Case("Files/dropping", Dropping()),
   Case("Files/no-words", Shown(items: noWords)),

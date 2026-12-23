@@ -72,6 +72,10 @@ nonisolated private struct Telling {
           finished.stopped == true
           ? .stopped : finished.asked == true ? .waiting : finished.isError ? .failed : .done
       }
+      if let files = finished.sent {
+        endTurn(running: false)
+        add("files-\(event.id)", .lumkin(Message(files: files)), event.seq)
+      }
     case .answered(let answered):
       tell(answered, in: event)
     case .sent(let sent):

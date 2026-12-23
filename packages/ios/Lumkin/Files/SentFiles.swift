@@ -63,9 +63,12 @@ private struct Picture: View {
         .fill(.line)
         .aspectRatio(shape, contentMode: .fit)
         .overlay {
-          if let image {
-            Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+          ZStack {
+            if let image {
+              Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+            }
           }
+          .animation(.change, value: image == nil)
         }
         .overlay {
           if more > 0 {
@@ -87,8 +90,8 @@ private struct Picture: View {
           }
         }
         .clipped()
+        .geometryGroup()
         .contentShape(.rect)
-        .animation(.change, value: loaded == nil)
     }
     .onScrollVisibilityChange(threshold: 0.01) { visible in
       isVisible = visible

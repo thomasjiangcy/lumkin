@@ -1,6 +1,6 @@
 import AVFoundation
 import ImageIO
-import UIKit
+import SwiftUI
 
 @Observable final class FileShelf {
   let audio: AudioPlayer
@@ -42,7 +42,13 @@ import UIKit
 
     let size = picture.size
     small.setObject(picture, forKey: hash as NSString, cost: Int(size.width * size.height) * 4)
-    if size.height > 0 { shapes[hash] = size.width / size.height }
+    guard size.height > 0 else { return }
+
+    let shape = size.width / size.height
+    let growsTheThread = shape < 1
+    withAnimation(growsTheThread || UIAccessibility.isReduceMotionEnabled ? nil : .change) {
+      shapes[hash] = shape
+    }
   }
 
   @concurrent nonisolated static func still(

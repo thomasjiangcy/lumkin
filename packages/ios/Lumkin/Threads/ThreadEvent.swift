@@ -34,6 +34,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     let isError: Bool
     var asked: Bool?
     var stopped: Bool?
+    var sent: [SentFile]?
   }
 
   struct Answered: Decodable, Equatable {
