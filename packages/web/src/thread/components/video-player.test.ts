@@ -9,6 +9,7 @@ const props = {
   hash: "h1",
   name: "walk.mov",
   seconds: 74,
+  dimensions: { width: 1080, height: 1920 },
   below: "1:14 · 8.8 MB",
   words: null,
   note: null,
@@ -35,6 +36,17 @@ it.live("plays and pauses, showing how far it is", () =>
       .mounted(Screen, VideoMessage.Stopped({ seconds: 6 }))
       .expect(Locator.text("0:06"))
       .toHaveCount(1);
+  }),
+);
+
+it.live("has its shape before it loads", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(VideoPlayer, props);
+
+    scene
+      .expectMount(Screen(still))
+      .expect(HtmlLocator.role("group", { name: "walk.mov" }))
+      .toHaveStyle({ "--width": "1080", "--height": "1920" });
   }),
 );
 

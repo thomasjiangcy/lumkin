@@ -4,7 +4,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { maxUploadBytes } from "@lumkin/api";
-import { awaitsWords, isAudio, isVideo } from "@lumkin/api/content.ts";
+import { awaitsWords, Dimensions, isAudio, isVideo } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { AudioPlayer } from "./audio-player.ts";
 import { type Clock, timeOf } from "./clock.ts";
@@ -20,6 +20,7 @@ export const Attached = Schema.Struct({
   progress: Schema.NullOr(Schema.Finite),
   hash: Schema.NullOr(Schema.String),
   failure: Schema.NullOr(Schema.String),
+  dimensions: Schema.optionalKey(Dimensions),
 });
 export type Attached = typeof Attached.Type;
 
@@ -104,6 +105,7 @@ export const SentFile = <M>(
         hash: file.hash,
         name: file.name ?? null,
         seconds: file.seconds ?? null,
+        dimensions: file.dimensions ?? null,
         below,
         ...said,
       },

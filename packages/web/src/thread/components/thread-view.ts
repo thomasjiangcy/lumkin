@@ -1,11 +1,11 @@
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
-import { Effect, Queue, Schedule, Schema, Stream } from "effect";
+import { Deferred, Effect, Queue, Schedule, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
 import { Ask, type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
-import { StoredFile as FilePart } from "@lumkin/api/content.ts";
+import { isVideo, StoredFile as FilePart } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 
 import {
@@ -36,6 +36,7 @@ import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
 import { greeting } from "./clock.ts";
 import { FollowLatest, latest, NearEarlier } from "./follow-latest.ts";
+import { dimensionsOf } from "./video-dimensions.ts";
 import {
   Bubble,
   countWords,
@@ -92,10 +93,11 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
               payload: {
                 content: [
                   ...(text === "" ? [] : [{ type: "text" as const, text }]),
-                  ...files.map(({ hash, name }) => ({
+                  ...files.map(({ hash, name, dimensions }) => ({
                     type: "file" as const,
                     hash,
                     ...(name === undefined ? {} : { name }),
+                    ...(dimensions === undefined ? {} : { dimensions }),
                   })),
                 ],
               },
@@ -130,6 +132,7 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
       Stream.callback<typeof ThreadViewMessage.Type>(
         Effect.fnUntraced(function* (queue) {
           const request = new XMLHttpRequest();
+          const uploaded = yield* Deferred.make<string>();
           const say = (message: typeof ThreadViewMessage.Type) => Queue.offerUnsafe(queue, message);
           const failed = (failure: string) => {
             say(ThreadViewMessage.FailedUpload({ key, failure }));
@@ -147,8 +150,10 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
           );
           request.addEventListener("load", () => {
             if (request.status === 201) {
-              say(ThreadViewMessage.Uploaded({ key, hash: JSON.parse(request.response).hash }));
-              return Queue.endUnsafe(queue);
+              return Deferred.doneUnsafe(
+                uploaded,
+                Effect.succeed(JSON.parse(request.response).hash),
+              );
             }
             failed(
               request.status === 413 ? tooLarge : "Couldn't upload. Remove it, and try again.",
@@ -162,6 +167,18 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
           request.send(file);
 
           yield* Effect.addFinalizer(() => Effect.sync(() => request.abort()));
+
+          const hash = yield* Deferred.await(uploaded);
+          const dimensions = isVideo(file.type) ? yield* dimensionsOf(hash) : undefined;
+
+          say(
+            ThreadViewMessage.Uploaded({
+              key,
+              hash,
+              ...(dimensions === undefined ? {} : { dimensions }),
+            }),
+          );
+          Queue.endUnsafe(queue);
         }),
       ),
     ),
@@ -382,7 +399,7 @@ export const ThreadView = Html.component({
         attached: (attached) =>
           attached.map((file) => (file.key === key ? { ...file, progress } : file)),
       }),
-    Uploaded: ($, { key, hash }) =>
+    Uploaded: ($, { key, hash, dimensions }) =>
       $.evolve({
         attached: (attached) =>
           attached.map((file) =>
@@ -390,6 +407,7 @@ export const ThreadView = Html.component({
               ? {
                   ...file,
                   hash,
+                  ...(dimensions === undefined ? {} : { dimensions }),
                   progress: null,
                   preview: pictures.has(file.mediaType) ? `/files/${hash}` : null,
                 }
@@ -406,8 +424,19 @@ export const ThreadView = Html.component({
     RequestedSend: ($) => {
       const text = $.model.draft.trim();
       const key = `sent-${$.model.count + 1}`;
-      const files = $.model.attached.flatMap(({ hash, name, mediaType, size }) =>
-        hash === null ? [] : [{ type: "file" as const, hash, name, mediaType, size }],
+      const files = $.model.attached.flatMap(({ hash, name, mediaType, size, dimensions }) =>
+        hash === null
+          ? []
+          : [
+              {
+                type: "file" as const,
+                hash,
+                name,
+                mediaType,
+                size,
+                ...(dimensions === undefined ? {} : { dimensions }),
+              },
+            ],
       );
 
       return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
@@ -448,6 +477,7 @@ export const ThreadView = Html.component({
             progress: null,
             hash: file.hash,
             failure: null,
+            ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
           })),
           ...attached,
         ],

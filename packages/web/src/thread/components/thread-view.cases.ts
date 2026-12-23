@@ -5,7 +5,7 @@ import type { Ask, Connection, Waiting } from "@lumkin/api";
 import type { NewSignIn } from "@lumkin/api/login.ts";
 import type { Connected, ModelProvider, TranscriptionProblem } from "@lumkin/api/providers.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
-import type { Content, StoredFile } from "@lumkin/api/content.ts";
+import type { Content, Dimensions, StoredFile } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
@@ -779,7 +779,15 @@ const audio = [
   } satisfies Unnumbered,
 ];
 
-const video = (minutes: number, hash: string, name?: string, seconds?: number) =>
+const wide = { width: 480, height: 270 };
+const tall = { width: 270, height: 480 };
+const video = (
+  minutes: number,
+  hash: string,
+  name?: string,
+  seconds?: number,
+  dimensions?: typeof Dimensions.Type,
+) =>
   ({
     type: "input",
     data: {
@@ -794,6 +802,7 @@ const video = (minutes: number, hash: string, name?: string, seconds?: number) =
           size: 8_812_345,
           ...(name === undefined ? {} : { name }),
           ...(seconds === undefined ? {} : { seconds }),
+          ...(dimensions === undefined ? {} : { dimensions }),
         },
       ],
     },
@@ -801,9 +810,15 @@ const video = (minutes: number, hash: string, name?: string, seconds?: number) =
   }) satisfies Unnumbered;
 const videos = [
   ...history,
+  video(9, "walk", "onsen-walk.mp4", 5, wide),
+  video(10, "steps", undefined, 5, tall),
+  video(11, "unplayable", "old-camera.avi", 95),
+];
+
+const videosOfUnknownShape = [
+  ...history,
   video(9, "walk", "onsen-walk.mp4", 5),
   video(10, "steps", undefined, 5),
-  video(11, "unplayable", "old-camera.avi", 95),
 ];
 
 const said = (
@@ -855,7 +870,7 @@ const recordedVideo = (
   hash: string,
   transcript?: (typeof StoredFile.Type)["transcript"],
 ) => {
-  const sent = video(minutes, hash, undefined, 5);
+  const sent = video(minutes, hash, undefined, 5, hash === "steps" ? tall : wide);
 
   return {
     ...sent,
@@ -1434,6 +1449,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "sent-files": { props, layer: showing(sentFiles) },
   audio: { props, layer: showing(audio) },
   videos: { props, layer: showing(videos) },
+  "videos-of-unknown-shape": { props, layer: showing(videosOfUnknownShape) },
   "audio-words": { props, layer: showing(spoken) },
   "video-words": { props, layer: showing(spokenVideos) },
   "audio-listening": {
