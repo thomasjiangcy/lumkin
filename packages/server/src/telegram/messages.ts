@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content, Origin } from "@lumkin/api/content.ts";
+import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
@@ -149,6 +149,25 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
     ),
   );
 
+const Filmed = Schema.Union([
+  Schema.Struct({ video: Dimensions }),
+  Schema.Struct({ animation: Dimensions }),
+  Schema.Struct({ video_note: Schema.Struct({ length: Dimensions.fields.width }) }),
+]);
+
+const shapeOf = (message: Readonly<Record<string, unknown>>) =>
+  Option.match(Schema.decodeUnknownOption(Filmed)(message), {
+    onNone: () => ({}),
+    onSome: (sent) => ({
+      dimensions:
+        "video" in sent
+          ? sent.video
+          : "animation" in sent
+            ? sent.animation
+            : { width: sent.video_note.length, height: sent.video_note.length },
+    }),
+  });
+
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
   typeof message.caption === "string" ? message.caption : "";
 
@@ -174,7 +193,8 @@ const contentOf = Effect.fn("telegram.content")(function* (
   if (Option.isNone(attachment)) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { fileId, size, mediaType, about } = attachment.value;
+  const { fileId, size, mediaType } = attachment.value;
+  const about = { ...attachment.value.about, ...shapeOf(message) };
   const origin: Origin = { source, ref: { ...at, file: fileId } };
   const tooLarge = size !== undefined && size > largestDownload;
   const missing = {

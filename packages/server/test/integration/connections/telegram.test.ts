@@ -653,6 +653,7 @@ const hosted = {
   song: { path: "music/file_10.mp3", bytes: bytes("a song") },
   walk: { path: "videos/file_11.mp4", bytes: bytes("a walk") },
   round: { path: "video_notes/file_12.mp4", bytes: bytes("a round one") },
+  wave: { path: "animations/file_13.mp4", bytes: bytes("a wave") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -741,6 +742,11 @@ it.live(
               }),
               message(19, { video: { file_id: "walk", duration: 14, width: 1080, height: 1920 } }),
               message(20, { video_note: { file_id: "round", duration: 9, length: 384 } }),
+              message(21, {
+                animation: { file_id: "wave", duration: 2, width: 320, height: 240 },
+                document: { file_id: "wave", file_name: "wave.mp4", mime_type: "video/mp4" },
+              }),
+              message(22, { video: { file_id: "walk", duration: 14, width: 0, height: 0 } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
@@ -824,6 +830,7 @@ it.live(
                   mediaType: "video/mp4",
                   size: 6,
                   seconds: 14,
+                  dimensions: { width: 1080, height: 1920 },
                   origin: origin(19, "walk"),
                 },
               ],
@@ -835,7 +842,29 @@ it.live(
                   size: 11,
                   seconds: 9,
                   recorded: true,
+                  dimensions: { width: 384, height: 384 },
                   origin: origin(20, "round"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a wave"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  name: "wave.mp4",
+                  dimensions: { width: 320, height: 240 },
+                  origin: origin(21, "wave"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a walk"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  seconds: 14,
+                  origin: origin(22, "walk"),
                 },
               ],
               [
@@ -857,6 +886,8 @@ it.live(
               "song",
               "walk",
               "round",
+              "wave",
+              "walk",
               "slow",
             ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");

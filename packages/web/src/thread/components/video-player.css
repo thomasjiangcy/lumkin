@@ -31,6 +31,9 @@
 
 @scope (.video) {
   :scope {
+    --width: 1920;
+    --height: 1080;
+
     position: relative;
     display: grid;
     place-items: center;
@@ -48,19 +51,15 @@
 
   video {
     display: block;
+    width: min(var(--width) * 1px, 24rem, 20rem * var(--width) / var(--height));
     max-width: 100%;
-    max-height: 20rem;
+    aspect-ratio: var(--width) / var(--height);
     opacity: 0;
     transition: opacity var(--time-change) var(--ease);
   }
 
   :scope.appeared video {
     opacity: 1;
-  }
-
-  :scope:not(.measured) video {
-    width: 24rem;
-    aspect-ratio: 16 / 9;
   }
 
   .controls {
@@ -247,7 +246,6 @@
     video {
       width: 100%;
       height: 100%;
-      max-height: none;
       object-fit: contain;
     }
 

@@ -3,7 +3,7 @@ import { Html } from "@effect/ui/html";
 import { Duration, Effect, Queue, Schema, Stream } from "effect";
 import { Film, Maximize2, Minimize2, Pause, Play } from "lucide";
 
-import { lengthOf } from "@lumkin/api/content.ts";
+import { Dimensions, lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
 import { DownloadCard } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
@@ -154,6 +154,7 @@ export const VideoPlayer = Html.component({
     hash: Schema.String,
     name: Schema.NullOr(Schema.String),
     seconds: Schema.NullOr(Schema.Int),
+    dimensions: Schema.NullOr(Dimensions),
     below: Schema.String,
     words: Schema.NullOr(Schema.String),
     note: Schema.NullOr(Schema.String),
@@ -205,7 +206,7 @@ export const VideoPlayer = Html.component({
     h,
     { playing, at, sought, measured, appeared, buffered, waiting, full, settled, failed },
   ) => {
-    const { hash, name, seconds, below, words, note } = h.props;
+    const { hash, name, seconds, dimensions, below, words, note } = h.props;
     const spoken = words !== null || note !== null;
     const total = measured ?? seconds;
     const part = (time: number) =>
@@ -217,10 +218,14 @@ export const VideoPlayer = Html.component({
       : h.div
           .class(
             "video",
-            measured !== null && "measured",
             appeared && "appeared",
             waiting && "waiting",
             playing && settled && "settled",
+          )
+          .style(
+            dimensions === null
+              ? {}
+              : { "--width": String(dimensions.width), "--height": String(dimensions.height) },
           )
           .attrs({ role: "group", "aria-label": name ?? "Video", "aria-busy": String(waiting) })
           .children(
