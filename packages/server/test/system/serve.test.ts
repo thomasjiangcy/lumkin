@@ -128,6 +128,21 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       await page.waitForURL(`${url}/asks/00000000-0000-4000-8000-000000000001`);
       await page.getByText("This was already answered").waitFor();
     });
+    yield* Effect.promise(async () => {
+      const kept = await page.request.post(`${url}/files`, {
+        headers: { origin: url, "content-type": "text/plain" },
+        data: "Pack socks.",
+      });
+      const { hash } = await kept.json();
+      await page.goto("about:blank");
+      await page.request.post(`${url}/sign-out`, { headers: { origin: url } });
+      await page.goto(`${url}/download/${hash}?name=Trip+%26+list.txt`);
+      const downloading = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      const download = await downloading;
+      expect(download.suggestedFilename()).toBe("Trip & list.txt");
+      await page.getByText("Signed in.").waitFor();
+    });
 
     yield* Effect.promise(async () => {
       await page.goto(`${url}/`);

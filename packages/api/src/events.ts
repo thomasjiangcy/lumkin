@@ -70,6 +70,7 @@ export const ToolFinished = Schema.Struct({
   asked: Schema.optionalKey(Schema.Boolean),
   stopped: Schema.optionalKey(Schema.Boolean),
   sent: Schema.optionalKey(Schema.Array(StoredFile)),
+  originals: Schema.optionalKey(Schema.Boolean),
 });
 
 export const Answered = Schema.Struct({

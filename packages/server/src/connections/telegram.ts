@@ -7,6 +7,7 @@ import {
   Option,
   Redacted,
   Schema,
+  Semaphore,
   Stream,
   SubscriptionRef,
 } from "effect";
@@ -15,8 +16,10 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
+import type { FileError } from "#files/store.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
+import { multipart } from "./multipart.ts";
 import { type App, makeApp, type NoApp } from "./telegram-app.ts";
 import {
   type AppKey,
@@ -50,11 +53,43 @@ export type Button =
 export interface Card {
   readonly chat_id: number;
   readonly text: string;
-  readonly parse_mode: "HTML";
+  readonly parse_mode?: "HTML";
   readonly reply_markup?: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
   readonly link_preview_options?: { readonly is_disabled: true };
   readonly reply_parameters?: { readonly chat_id: number; readonly message_id: number };
 }
+
+export interface Outgoing {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly size: number;
+  readonly contents: Stream.Stream<Uint8Array, FileError>;
+  readonly original: boolean;
+}
+
+export const largestSent = 50_000_000;
+
+const largestPhoto = 10_000_000;
+
+const uploadTime = Duration.minutes(10);
+
+const waysToSend: Readonly<Record<string, readonly [method: string, field: string]>> = {
+  "image/jpeg": ["sendPhoto", "photo"],
+  "image/png": ["sendPhoto", "photo"],
+  "image/webp": ["sendPhoto", "photo"],
+  "image/gif": ["sendAnimation", "animation"],
+  "video/mp4": ["sendVideo", "video"],
+  "audio/mpeg": ["sendAudio", "audio"],
+  "audio/mp4": ["sendAudio", "audio"],
+};
+
+const asDocument = ["sendDocument", "document"] as const;
+
+const wayToSend = ({ mediaType, size, original }: Outgoing) => {
+  const way = original ? undefined : waysToSend[mediaType];
+
+  return way === undefined || (way[0] === "sendPhoto" && size > largestPhoto) ? asDocument : way;
+};
 
 export interface Bot {
   readonly token: Redacted.Redacted<string>;
@@ -126,7 +161,13 @@ export const make = Effect.fn(function* (url: string) {
   const version = yield* SubscriptionRef.make(0);
   const app = yield* makeApp(secrets);
 
-  const call = (token: Redacted.Redacted<string>, method: string, body: object) =>
+  const uploading = yield* Semaphore.make(1);
+
+  const request = (
+    token: Redacted.Redacted<string>,
+    method: string,
+    withBody: (request: HttpClientRequest.HttpClientRequest) => HttpClientRequest.HttpClientRequest,
+  ) =>
     Effect.gen(function* () {
       const value = Redacted.value(token);
 
@@ -134,15 +175,15 @@ export const make = Effect.fn(function* (url: string) {
         return yield* new TokenRefused();
       }
       const response = yield* client
-        .execute(
-          HttpClientRequest.post(`${url}/bot${value}/${method}`).pipe(
-            HttpClientRequest.bodyJsonUnsafe(body),
-          ),
-        )
+        .execute(HttpClientRequest.post(`${url}/bot${value}/${method}`).pipe(withBody))
         .pipe(
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           Effect.mapError(() => new TelegramUnavailable({})),
         );
+
+      if (response.status === 413) {
+        return yield* new MessageRefused({ chatGone: false, fileTooLarge: true });
+      }
       const reply = yield* response.json.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Reply)),
         Effect.mapError(() => new TelegramUnavailable({})),
@@ -171,6 +212,15 @@ export const make = Effect.fn(function* (url: string) {
         retryAfter === undefined ? {} : { retryAfter: Duration.seconds(retryAfter) },
       );
     });
+
+  const call = (token: Redacted.Redacted<string>, method: string, body: object) =>
+    request(token, method, HttpClientRequest.bodyJsonUnsafe(body));
+
+  const messageId = (sent: unknown) =>
+    Schema.decodeUnknownEffect(Sent)(sent).pipe(
+      Effect.mapError(() => new TelegramUnavailable({})),
+      Effect.map(({ message_id }) => message_id),
+    );
 
   const bot = secrets.get(secretName).pipe(
     Effect.flatMap(
@@ -279,20 +329,32 @@ export const make = Effect.fn(function* (url: string) {
         ...(html ? { parse_mode: "HTML" } : {}),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
 
-      return yield* Schema.decodeUnknownEffect(Sent)(sent).pipe(
-        Effect.mapError(() => new TelegramUnavailable({})),
-        Effect.map(({ message_id }) => message_id),
+      return yield* messageId(sent);
+    }),
+    sendFile: Effect.fn("telegram.sendFile")(function* (token, chatId, file) {
+      const send = ([method, field]: readonly [string, string]) => {
+        const { contentType, body } = multipart({ chat_id: String(chatId) }, { ...file, field });
+
+        return request(token, method, HttpClientRequest.bodyStream(body, { contentType })).pipe(
+          Effect.timeoutOrElse({ duration: uploadTime, orElse: unavailable }),
+          (upload) => uploading.withPermit(upload),
+        );
+      };
+      const way = wayToSend(file);
+      const sent = yield* send(way).pipe(
+        Effect.catchTag("MessageRefused", (refused) =>
+          refused.chatGone || way === asDocument ? Effect.fail(refused) : send(asDocument),
+        ),
       );
+
+      return yield* messageId(sent);
     }),
     sendCard: Effect.fn("telegram.sendCard")(function* (token, card) {
       const sent = yield* call(token, "sendMessage", card).pipe(
         Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
       );
 
-      return yield* Schema.decodeUnknownEffect(Sent)(sent).pipe(
-        Effect.mapError(() => new TelegramUnavailable({})),
-        Effect.map(({ message_id }) => message_id),
-      );
+      return yield* messageId(sent);
     }),
     editCard: Effect.fn("telegram.editMessageText")(function* (token, messageId, card) {
       yield* call(token, "editMessageText", { ...card, message_id: messageId }).pipe(
@@ -360,6 +422,11 @@ export class Telegram extends Context.Service<
       chatId: number,
       text: string,
       html?: boolean,
+    ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly sendFile: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      file: Outgoing,
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendCard: (
       token: Redacted.Redacted<string>,

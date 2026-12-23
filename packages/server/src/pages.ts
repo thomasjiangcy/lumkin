@@ -3,9 +3,10 @@ import { join } from "node:path";
 import * as sea from "node:sea";
 
 import { Effect, Layer, Option, Schema } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { isHash } from "#files/store.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 
@@ -98,11 +99,28 @@ const ask = Effect.gen(function* () {
     : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(`/asks/${id}`)}`);
 });
 
+const download = Effect.gen(function* () {
+  const { hash = "" } = yield* HttpRouter.params;
+
+  if (!isHash(hash)) {
+    return HttpServerResponse.empty({ status: 404 });
+  }
+  const { url } = yield* HttpServerRequest.HttpServerRequest;
+  const query = url.includes("?") ? url.slice(url.indexOf("?")) : "";
+
+  return HttpServerResponse.redirect(
+    Option.isSome(yield* signedIn)
+      ? `/files/${hash}${query}`
+      : `/sign-in?next=${encodeURIComponent(`/download/${hash}${query}`)}`,
+  );
+});
+
 export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/", mainThread),
   HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/invite", page),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/asks/:id", ask),
+  HttpRouter.add("GET", "/download/:hash", download),
   HttpRouter.add("GET", "/assets/:name", asset),
 );

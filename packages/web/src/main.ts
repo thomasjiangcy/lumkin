@@ -84,7 +84,9 @@ const page = (root: HTMLElement) => {
     return BrowserHost.mount(SignInPage, {}, root).pipe(
       Layer.provide([
         UsePasskey.layer,
-        askAt(next) !== null ? OpenThread.layerTo(next) : OpenThread.layer,
+        askAt(next) !== null || /^\/download\/[0-9a-f]{64}(\?|$)/.test(next)
+          ? OpenThread.layerTo(next)
+          : OpenThread.layer,
       ]),
     );
   }
