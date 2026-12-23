@@ -44,6 +44,24 @@ it.live("goes to where the timeline is dragged", () =>
   }),
 );
 
+it.live("says when it's waiting for more of the video", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(VideoPlayer, props);
+    const player = HtmlLocator.role("group", { name: "walk.mov" });
+
+    scene
+      .expectMount(Screen(still))
+      .click(button("Play"))
+      .expectMount(Screen({ ...still, playing: true }))
+      .mounted(Screen, VideoMessage.Waited())
+      .expect(player)
+      .toHaveAttributes({ "aria-busy": "true" })
+      .mounted(Screen, VideoMessage.Resumed())
+      .expect(player)
+      .toHaveAttributes({ "aria-busy": "false" });
+  }),
+);
+
 it.live("fills the screen, until it's left", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(VideoPlayer, props);

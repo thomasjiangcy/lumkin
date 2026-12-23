@@ -10,6 +10,10 @@ import { pauseOthers } from "./pause-others.ts";
 
 export const VideoMessage = UiSchema.TaggedEnum({
   Measured: { seconds: Schema.Finite },
+  Appeared: {},
+  Buffered: { seconds: Schema.Finite },
+  Waited: {},
+  Resumed: {},
   Toggled: {},
   Played: { seconds: Schema.Finite },
   Stopped: { seconds: Schema.Finite },
@@ -20,6 +24,15 @@ export const VideoMessage = UiSchema.TaggedEnum({
   Settled: {},
   Failed: {},
 });
+
+const bufferedTo = ({ buffered, currentTime }: HTMLVideoElement) => {
+  for (let index = 0; index < buffered.length; index++) {
+    if (buffered.start(index) <= currentTime && currentTime <= buffered.end(index)) {
+      return buffered.end(index);
+    }
+  }
+  return 0;
+};
 
 type Phone = HTMLVideoElement & { readonly webkitEnterFullscreen?: () => void };
 
@@ -61,6 +74,15 @@ export const Screen = Mount.makeStream(
             tell(VideoMessage.Measured({ seconds: video.duration }));
           }
         });
+        on(video, "loadeddata", () => tell(VideoMessage.Appeared()));
+        for (const name of ["loadeddata", "progress", "suspend", "seeked"]) {
+          on(video, name, () => tell(VideoMessage.Buffered({ seconds: bufferedTo(video) })));
+        }
+        on(video, "waiting", () => tell(VideoMessage.Waited()));
+        on(video, "seeking", () => tell(VideoMessage.Waited()));
+        for (const name of ["playing", "canplay", "seeked"]) {
+          on(video, name, () => tell(VideoMessage.Resumed()));
+        }
         on(video, "timeupdate", () => {
           if (!video.paused) {
             tell(VideoMessage.Played({ seconds: video.currentTime }));
@@ -138,6 +160,9 @@ export const VideoPlayer = Html.component({
     at: Schema.Finite,
     sought: Schema.NullOr(Schema.Finite),
     measured: Schema.NullOr(Schema.Finite),
+    appeared: Schema.Boolean,
+    buffered: Schema.Finite,
+    waiting: Schema.Boolean,
     full: Schema.Boolean,
     settled: Schema.Boolean,
     failed: Schema.Boolean,
@@ -149,15 +174,23 @@ export const VideoPlayer = Html.component({
     at: 0,
     sought: null,
     measured: null,
+    appeared: false,
+    buffered: 0,
+    waiting: false,
     full: false,
     settled: false,
     failed: false,
   }),
   update: {
     Measured: ($, { seconds }) => $.evolve({ measured: seconds }),
+    Appeared: ($) => $.evolve({ appeared: true }),
+    Buffered: ($, { seconds }) => $.evolve({ buffered: seconds }),
+    Waited: ($) => $.evolve({ waiting: true }),
+    Resumed: ($) => $.evolve({ waiting: false }),
     Toggled: ($) => $.evolve({ playing: !$.model.playing, settled: false }),
     Played: ($, { seconds }) => $.evolve({ at: seconds, sought: null }),
-    Stopped: ($, { seconds }) => $.evolve({ playing: false, at: seconds, sought: null }),
+    Stopped: ($, { seconds }) =>
+      $.evolve({ playing: false, waiting: false, at: seconds, sought: null }),
     Sought: ($, { seconds }) => $.evolve({ at: seconds, sought: seconds }),
     ToggledFull: ($) => $.evolve({ full: !$.model.full }),
     LeftFull: ($) => $.evolve({ full: false }),
@@ -165,18 +198,29 @@ export const VideoPlayer = Html.component({
     Settled: ($) => $.evolve({ settled: true }),
     Failed: ($) => $.evolve({ failed: true, playing: false, full: false }),
   },
-  view: (h, { playing, at, sought, measured, full, settled, failed }) => {
+  view: (
+    h,
+    { playing, at, sought, measured, appeared, buffered, waiting, full, settled, failed },
+  ) => {
     const { hash, name, seconds, below } = h.props;
 
     if (failed) {
       return DownloadCard(h, { hash, name: name ?? "Video", below }, Film);
     }
     const total = measured ?? seconds;
+    const part = (time: number) =>
+      String(total === null || total === 0 ? 0 : Math.min(1, time / total));
     const clock = (time: number) => lengthOf(Math.floor(time));
 
     return h.div
-      .class("video", playing && "playing", playing && settled && "settled")
-      .attrs({ role: "group", "aria-label": name ?? "Video" })
+      .class(
+        "video",
+        measured !== null && "measured",
+        appeared && "appeared",
+        waiting && "waiting",
+        playing && settled && "settled",
+      )
+      .attrs({ role: "group", "aria-label": name ?? "Video", "aria-busy": String(waiting) })
       .children(
         h.video
           .attrs({ src: `/files/${hash}`, playsinline: "", preload: "metadata" })
@@ -191,7 +235,8 @@ export const VideoPlayer = Html.component({
           h.div
             .class("timeline", playing && "moving")
             .style({
-              "--at": String(total === null || total === 0 ? 0 : Math.min(1, at / total)),
+              "--at": part(at),
+              "--buffered": part(buffered),
             })
             .children(
               h.span.class("handle"),

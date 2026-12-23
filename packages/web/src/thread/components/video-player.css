@@ -8,7 +8,7 @@
     max-width: min(24rem, 100%);
     overflow: hidden;
     border-radius: 0.875rem;
-    background: #000;
+    background: color-mix(in srgb, var(--line) 55%, var(--bg));
   }
 
   :scope.settled {
@@ -19,6 +19,17 @@
     display: block;
     max-width: 100%;
     max-height: 20rem;
+    opacity: 0;
+    transition: opacity 240ms var(--ease);
+  }
+
+  :scope.appeared video {
+    opacity: 1;
+  }
+
+  :scope:not(.measured) video {
+    width: 24rem;
+    aspect-ratio: 16 / 9;
   }
 
   .controls {
@@ -38,7 +49,11 @@
       translate 180ms var(--ease);
   }
 
-  :scope.settled .controls:not(:has(:focus-visible)) {
+  :scope.waiting .controls {
+    transition-delay: 500ms;
+  }
+
+  :scope.settled:not(.waiting) .controls:not(:has(:focus-visible)) {
     opacity: 0;
     translate: 0 0.5rem;
     pointer-events: none;
@@ -68,6 +83,22 @@
     }
   }
 
+  .play {
+    position: relative;
+  }
+
+  :scope.waiting .play::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border: 2px solid color-mix(in srgb, var(--flame) 25%, transparent);
+    border-top-color: var(--flame);
+    border-radius: 50%;
+    animation:
+      arrive 160ms var(--ease) 500ms backwards,
+      turn 900ms linear infinite;
+  }
+
   .play .icon {
     width: 0.875rem;
     height: 0.875rem;
@@ -95,7 +126,9 @@
 
     &::before {
       right: calc(var(--handle) / 2);
-      background: var(--line);
+      background: linear-gradient(var(--line) 0 0) no-repeat
+        color-mix(in srgb, var(--line) 45%, var(--surface));
+      background-size: calc(var(--buffered) * 100%) 100%;
     }
 
     &::after {
@@ -166,6 +199,7 @@
   :scope:fullscreen {
     max-width: none;
     border-radius: 0;
+    background: #000;
 
     video {
       width: 100%;
@@ -188,5 +222,15 @@
     :scope.settled .controls {
       translate: none;
     }
+
+    :scope.waiting .play::after {
+      animation: arrive 160ms linear 500ms backwards;
+    }
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
   }
 }
