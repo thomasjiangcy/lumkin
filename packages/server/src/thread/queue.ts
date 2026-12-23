@@ -4,7 +4,7 @@ import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { Content } from "@lumkin/api/content.ts";
+import { awaitsWords, Content } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, threadChanged } from "./events.ts";
 
@@ -61,13 +61,25 @@ export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: str
   return yield* find(threadId);
 });
 
+export const changeInput = Effect.fn("queue.change")(function* (
+  id: string,
+  data: typeof QueueData.Type,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(QueueData))(data);
+
+  yield* sql`update queue set data = ${encoded} where id = ${id}`;
+});
+
 export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
 
   const { inputs, events } = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const inputs = yield* waitingInputs(threadId);
+      const waiting = yield* waitingInputs(threadId);
+      const unready = waiting.findIndex(({ data }) => data.content.some(awaitsWords));
+      const inputs = unready === -1 ? waiting : waiting.slice(0, unready);
 
       const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
         appendInTransaction(claim, {
@@ -76,7 +88,7 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
         }),
       );
 
-      yield* sql`delete from queue where thread_id = ${threadId}`;
+      yield* Effect.forEach(inputs, ({ id }) => sql`delete from queue where id = ${id}`);
 
       return { inputs, events };
     }),

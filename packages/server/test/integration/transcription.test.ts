@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { text } from "node:stream/consumers";
 
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -19,28 +21,68 @@ import {
 
 const account = { accountId: "0123456789abcdef0123456789abcdef", token: "cf-token-for-tests" };
 
+const model = "@cf/openai/whisper-large-v3-turbo";
+
+const failing = (code: number) => ({ success: false, errors: [{ code, message: "No." }] });
+
+const answerTo = (said: string, again: boolean): [number, unknown] => {
+  switch (said) {
+    case "music":
+      return [200, { success: true, result: { text: " " } }];
+    case "too much":
+      return [429, failing(3036)];
+    case "noise":
+      return [400, failing(5004)];
+    case "busy at first":
+      return again
+        ? [200, { success: true, result: { text: "Second try." } }]
+        : [429, failing(3040)];
+    default:
+      return [200, { success: true, result: { text: ` ${said}` } }];
+  }
+};
+
 const startCloudflare = Effect.acquireRelease(
   Effect.promise(
     () =>
-      new Promise<{ url: string; down: boolean; close: () => void }>((resolve) => {
-        const server = createServer((request, response) => {
-          const known =
-            request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) === true &&
-            request.headers.authorization === `Bearer ${account.token}`;
+      new Promise<{ url: string; down: boolean; runs: Array<string>; close: () => void }>(
+        (resolve) => {
+          const server = createServer(async (request, response) => {
+            if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
+              const { audio, vad_filter } = JSON.parse(await text(request));
+              const said = Buffer.from(audio, "base64").toString();
+              const [status, body] = answerTo(said, cloudflare.runs.includes(said));
 
-          response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
-          response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
-        });
-        const cloudflare = { url: "", down: false, close: () => server.close() };
+              cloudflare.runs.push(said);
+              expect(vad_filter).toBe(true);
+              expect(request.headers.authorization).toBe(`Bearer ${account.token}`);
+              response.writeHead(status);
+              response.end(JSON.stringify(body));
+              return;
+            }
+            const known =
+              request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) ===
+                true && request.headers.authorization === `Bearer ${account.token}`;
 
-        server.listen(0, "127.0.0.1", () => {
-          const address = server.address();
-          const port = typeof address === "object" && address !== null ? address.port : 0;
+            response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
+            response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
+          });
+          const cloudflare = {
+            url: "",
+            down: false,
+            runs: new Array<string>(),
+            close: () => server.close(),
+          };
 
-          cloudflare.url = `http://127.0.0.1:${port}`;
-          resolve(cloudflare);
-        });
-      }),
+          server.listen(0, "127.0.0.1", () => {
+            const address = server.address();
+            const port = typeof address === "object" && address !== null ? address.port : 0;
+
+            cloudflare.url = `http://127.0.0.1:${port}`;
+            resolve(cloudflare);
+          });
+        },
+      ),
   ),
   ({ close }) => Effect.sync(close),
 );
@@ -137,6 +179,78 @@ it.live("lets only the operator connect what turns audio into text, once for eve
           const again = yield* hers.says("Stop listening");
           expect(again.asks).toEqual([]);
           expect(again.said).toContain("Cloudflare isn't connected.");
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("gets the words of a recorded message before Lumkin reads it, and not of other audio", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const his = yield* open(home, ben);
+          const heard = Effect.fnUntraced(function* (said: string, recorded = true) {
+            const stored = yield* Effect.promise(async () => {
+              const response = await fetch(`${home.url}/files`, {
+                method: "POST",
+                headers: { cookie: his.cookie, origin: home.url, "content-type": "audio/ogg" },
+                body: said,
+              });
+
+              return JSON.parse(await response.text());
+            });
+            yield* inDatabase(ben, (database) =>
+              database
+                .prepare(
+                  `insert into queue (id, thread_id, data, created_at)
+                   select ?, threads.id, json_set(?, '$.authorId', people.id), 0
+                   from threads, people where main = 1 and owner = 1`,
+                )
+                .run(
+                  randomUUID(),
+                  JSON.stringify({
+                    content: [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }],
+                  }),
+                ),
+            );
+            yield* his.send("Well?");
+            yield* his.answered;
+
+            const { events } = yield* his.events;
+            const inputs = events.filter(({ type }: { type: string }) => type === "input");
+
+            return inputs.at(-2).data.content[0].transcript;
+          });
+
+          expect(yield* heard("Before it's connected")).toEqual({ missing: "not-connected" });
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+
+          expect(yield* heard("Dinner at seven")).toEqual({ text: "Dinner at seven" });
+          expect(yield* heard("A file", false)).toBeUndefined();
+          expect(yield* heard("music")).toEqual({ text: "" });
+          expect(yield* heard("too much")).toEqual({ missing: "used-up" });
+          expect(yield* heard("noise")).toEqual({ missing: "unusable" });
+          expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
+          expect(cloudflare.runs).toEqual([
+            "Dinner at seven",
+            "music",
+            "too much",
+            "noise",
+            "busy at first",
+            "busy at first",
+          ]);
+
+          const found = yield* inDatabase(ben, (database) =>
+            database
+              .prepare("select count(*) as found from message_text where text = 'Dinner at seven'")
+              .get(),
+          );
+          expect(found).toMatchObject({ found: 1 });
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

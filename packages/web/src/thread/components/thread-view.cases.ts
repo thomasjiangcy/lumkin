@@ -1,10 +1,10 @@
 import { Case } from "@effect/ui/testing";
 import { Duration, Effect, Layer, Schedule, Stream, type Schema } from "effect";
 
-import type { Ask, Connection } from "@lumkin/api";
+import type { Ask, Connection, Waiting } from "@lumkin/api";
 import type { Connected, ModelProvider } from "@lumkin/api/providers.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
-import type { Content } from "@lumkin/api/content.ts";
+import type { Content, StoredFile } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
@@ -779,6 +779,48 @@ const audio = [
   } satisfies Unnumbered,
 ];
 
+const said = (
+  minutes: number,
+  seconds: number,
+  transcript?: (typeof StoredFile.Type)["transcript"],
+) =>
+  ({
+    type: "input",
+    data: {
+      queueId: uuid(30 + minutes),
+      authorId: uuid(1),
+      receivedAt: today + (8 * 60 + minutes) * minute,
+      content: [
+        {
+          ...recording,
+          hash: `said-${minutes}`,
+          size: 11_000,
+          seconds,
+          recorded: true,
+          ...(transcript === undefined ? {} : { transcript }),
+        },
+      ],
+    },
+    createdAt: today + (8 * 60 + minutes) * minute,
+  }) satisfies Unnumbered;
+const replied = (minutes: number, words: string) => [
+  responded(text(words), today + (8 * 60 + minutes) * minute + 5000),
+  finished("done", today + (8 * 60 + minutes) * minute + 5100),
+];
+const spoken = [
+  ...history,
+  said(9, 6, { text: "Can you move dinner on Thursday to seven?" }),
+  ...replied(9, "Done. Dinner on Thursday is at 7 now."),
+  said(12, 72, {
+    text: "So for Saturday, I spoke to Mum and she says they can come from about four. Could you put that in the calendar, and maybe remind me on Friday to pick up the cake? Oh, and Dad can't do nuts, so if you're looking at recipes keep that in mind. I was thinking something simple, like the lemon chicken we did last time.",
+  }),
+  ...replied(12, "Saturday from 4 is in, and I'll remind you about the cake on Friday."),
+  said(15, 14, { text: "" }),
+  ...replied(15, "I couldn't hear anyone speaking in that one."),
+  said(18, 6, { missing: "unavailable" }),
+  ...replied(18, "I couldn't listen to that just now. Could you type it?"),
+];
+
 type Attached = Model["attached"][number];
 const attaching = (
   key: string,
@@ -881,12 +923,13 @@ const showing = (
   asks: ReadonlyArray<typeof Ask.Type> = [],
   showSteps = true,
   connections: ReadonlyArray<typeof Connection.Type> = model ? [using("chatgpt_plan")] : [],
+  waiting: ReadonlyArray<typeof Waiting.Type> = [],
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
       Stream.make({
         events: log(events),
-        waiting: [],
+        waiting,
         asks,
         parent: null,
         earlier: null,
@@ -1293,6 +1336,19 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
   "sent-files": { props, layer: showing(sentFiles) },
   audio: { props, layer: showing(audio) },
+  "audio-words": { props, layer: showing(spoken) },
+  "audio-listening": {
+    props,
+    layer: showing(history, true, true, [], true, undefined, [
+      {
+        id: uuid(60),
+        content: [
+          { ...recording, hash: "said-60", size: 11_000, seconds: 6, recorded: true as const },
+        ],
+        createdAt: today + (8 * 60 + 9) * minute,
+      },
+    ]),
+  },
   "sent-file-not-downloaded": { props, layer: showing(notDownloaded) },
   attaching: {
     props,

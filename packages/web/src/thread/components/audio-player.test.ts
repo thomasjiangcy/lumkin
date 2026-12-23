@@ -5,7 +5,7 @@ import { Effect } from "effect";
 
 import { AudioMessage, AudioPlayer, Sound } from "./audio-player.ts";
 
-const props = { hash: "h1", name: null, seconds: 72 };
+const props = { hash: "h1", name: null, seconds: 72, words: null, note: null };
 const play = HtmlLocator.role("button", { name: "Play" });
 const pause = HtmlLocator.role("button", { name: "Pause" });
 
@@ -67,7 +67,7 @@ it.live("says when it couldn't be played, until it's tried again", () =>
 it.live("learns how long it is when it wasn't told, and names the file it plays", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(AudioPlayer, {
-      hash: "h1",
+      ...props,
       name: "interview.mp3",
       seconds: null,
     });
@@ -80,5 +80,30 @@ it.live("learns how long it is when it wasn't told, and names the file it plays"
       .mounted(Sound, AudioMessage.Measured({ seconds: 1834.6 }))
       .expect(Locator.text("30:34"))
       .toHaveCount(1);
+  }),
+);
+
+it.live("shows what was said, folding it when it's long", () =>
+  Effect.gen(function* () {
+    const more = HtmlLocator.role("button", { name: "Show all" });
+    const short = yield* HtmlScene.make(AudioPlayer, { ...props, words: "Dinner at seven?" });
+    const long = yield* HtmlScene.make(AudioPlayer, {
+      ...props,
+      words: "And the cake. ".repeat(20),
+    });
+
+    short
+      .expectMount(Sound({ playing: false }))
+      .expect(Locator.text("Dinner at seven?"))
+      .toHaveCount(1)
+      .expect(more)
+      .toBeAbsent();
+    long
+      .expectMount(Sound({ playing: false }))
+      .expect(more)
+      .toHaveAttribute("aria-expanded", "false")
+      .click(more)
+      .expect(HtmlLocator.role("button", { name: "Show less" }))
+      .toHaveAttribute("aria-expanded", "true");
   }),
 );

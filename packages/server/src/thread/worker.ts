@@ -18,6 +18,7 @@ import { unfinishedCalls } from "./calls.ts";
 import { appendInTransaction, type Event, lastEvent, readEvents, threadChanged } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
+import { transcribeWaiting } from "./recordings.ts";
 import { Stops } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -195,6 +196,7 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
     return;
   }
 
+  yield* transcribeWaiting(claim.threadId);
   yield* copyAttachments(claim.threadId, yield* takeInputs(claim));
 
   const outcome = yield* step(claim);

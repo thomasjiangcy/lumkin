@@ -17,6 +17,7 @@ import {
   TurnFinished,
   turnFinished,
 } from "@lumkin/api/events.ts";
+import type { StoredFile } from "@lumkin/api/content.ts";
 import type { Claim } from "./claims.ts";
 import { Updates } from "#updates.ts";
 
@@ -40,10 +41,17 @@ export const Event = NewEvent.mapMembers(logged);
 export type NewEvent = typeof NewEvent.Type;
 export type Event = typeof Event.Type;
 
-const textOf = (parts: ReadonlyArray<{ readonly type: string; readonly text?: string }>) =>
-  parts
-    .flatMap((part) => (part.type === "text" && part.text !== undefined ? [part.text] : []))
-    .join("\n\n");
+type Part = {
+  readonly type: string;
+  readonly text?: string;
+  readonly transcript?: (typeof StoredFile.Type)["transcript"];
+};
+
+const wordsIn = ({ type, text, transcript }: Part) =>
+  type === "text" ? text : transcript !== undefined && "text" in transcript ? transcript.text : "";
+
+const textOf = (parts: ReadonlyArray<Part>) =>
+  parts.flatMap((part) => wordsIn(part) || []).join("\n\n");
 
 const project = Effect.fn("events.project")(function* (event: Event) {
   const sql = yield* SqlClient.SqlClient;

@@ -790,6 +790,7 @@
             "mediaType": "audio/ogg",
             "size": 28455,
             "seconds": 7,
+            "recorded": true,
             "origin": {
               "source": "telegram",
               "ref": {
@@ -806,13 +807,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\nA file (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
+          "text": "<message id=\"411\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\nA file (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
+          "text": "<message id=\"411\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ]
     }

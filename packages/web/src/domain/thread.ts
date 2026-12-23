@@ -36,6 +36,7 @@ export type Item =
       readonly text: string;
       readonly files: ReadonlyArray<Attachment>;
       readonly time: number | null;
+      readonly waiting?: true;
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
   | {
@@ -362,7 +363,7 @@ export const project = (
     }
   };
 
-  const you = (queueId: string, content: Content, time: number) => {
+  const you = (queueId: string, content: Content, time: number, waiting = false) => {
     onDay(time);
     items.push({
       kind: "you",
@@ -370,6 +371,7 @@ export const project = (
       text: textOf(content),
       files: filesOf(content),
       time,
+      ...(waiting ? { waiting } : {}),
     });
     working = true;
   };
@@ -496,7 +498,7 @@ export const project = (
   }
 
   for (const message of waiting) {
-    you(message.id, message.content, message.createdAt);
+    you(message.id, message.content, message.createdAt, true);
   }
 
   const last = items.at(-1);
