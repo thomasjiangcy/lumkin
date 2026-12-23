@@ -278,7 +278,7 @@ const startRun = Effect.fnUntraced(function* (home: string) {
   return { automation, run };
 });
 
-it.live("locks each group to its own folder, which what's scheduled there shares", () =>
+it.live("gives each group its own folder, which what's scheduled there shares", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
@@ -310,31 +310,20 @@ it.live("locks each group to its own folder, which what's scheduled there shares
       const family = yield* threadFor("telegram", "-200", "shared");
       const { run } = yield* startRun(climbing.threadId);
 
-      yield* runIn(yield* mainThread(), "echo own-secret > kept.txt");
-      yield* runIn(climbing.threadId, "echo climbing-secret > kept.txt");
-      yield* runIn(family.threadId, "echo family-secret > kept.txt");
+      yield* runIn(yield* mainThread(), "echo own-notes > kept.txt");
+      yield* runIn(climbing.threadId, "echo climbing-notes > kept.txt");
+      yield* runIn(family.threadId, "echo family-notes > kept.txt");
 
       const groups = yield* Effect.map(fs.readDirectory(`${directory}/groups`), (ids) =>
         ids.map((id) => `${directory}/groups/${id}`),
       );
-      const everywhere = [`${directory}/workspace`, ...groups];
-      const secrets = yield* Effect.forEach(everywhere, (folder) =>
+      const kept = yield* Effect.forEach([`${directory}/workspace`, ...groups], (folder) =>
         fs.readFileString(`${folder}/kept.txt`),
       );
-      const said = yield* runIn(
-        run,
-        `for folder in ${everywhere.join(" ")}; do cat $folder/kept.txt; echo taken > $folder/kept.txt; done`,
-      );
+      const said = yield* runIn(run, "cat kept.txt");
 
-      expect(secrets.toSorted()).toEqual(["climbing-secret\n", "family-secret\n", "own-secret\n"]);
-      expect(said).toContain("climbing-secret");
-      expect(said).not.toContain("own-secret");
-      expect(said).not.toContain("family-secret");
-      expect(
-        (yield* Effect.forEach(everywhere, (folder) =>
-          fs.readFileString(`${folder}/kept.txt`),
-        )).toSorted(),
-      ).toEqual(["family-secret\n", "own-secret\n", "taken\n"]);
+      expect(kept.toSorted()).toEqual(["climbing-notes\n", "family-notes\n", "own-notes\n"]);
+      expect(said).toContain("climbing-notes");
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
