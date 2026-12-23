@@ -105,6 +105,8 @@ const connectedWords = (connected: typeof Connected.Type) => {
       return "Connected Cloudflare";
     case "machine":
       return `Added ${connected.name}`;
+    case "iphone":
+      return "Connected your iPhone";
     case "invite":
       return `${connected.name} joined`;
   }
@@ -214,6 +216,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
             : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
+    case "connect_iphone":
+      return { doing: "Connecting your iPhone", did: "Connected your iPhone" };
     case "invite_person":
       return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
     case "list_machines":

@@ -5,9 +5,9 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { AuthenticationResponse } from "@lumkin/api/login.ts";
 
 import { OpenThread } from "#pages/open-thread.ts";
+import { usePasskey } from "#queries/use-passkey.ts";
 
 const Outcome = Schema.Literals(["done", "refused", "cancelled"]);
 
@@ -22,27 +22,12 @@ export class UsePasskey extends Command.Service<UsePasskey>()("sign-in/UsePasske
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
+      const passkey = yield* usePasskey;
 
       return () =>
-        Effect.gen(function* () {
-          const options = yield* lumkin.signIn.options();
-          const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options);
-          const credential = yield* Effect.tryPromise(() =>
-            navigator.credentials.get({ publicKey }),
-          );
-
-          if (!(credential instanceof PublicKeyCredential)) {
-            return "cancelled" as const;
-          }
-
-          const response = yield* Schema.decodeUnknownEffect(AuthenticationResponse)(
-            credential.toJSON(),
-          );
-
-          yield* lumkin.signIn.signIn({ payload: { response } });
-
-          return "done" as const;
-        }).pipe(
+        passkey.pipe(
+          Effect.flatMap((response) => lumkin.signIn.signIn({ payload: { response } })),
+          Effect.as("done" as const),
           Effect.catchTags({ BadRequest: () => Effect.succeed("refused" as const) }),
           Effect.orElseSucceed(() => "cancelled" as const),
           Effect.map((outcome) => SignInPageMessage.CompletedUsePasskey({ outcome })),

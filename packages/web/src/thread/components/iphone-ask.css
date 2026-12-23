@@ -1,0 +1,12 @@
+@scope (.iphone-ask) {
+  .qr {
+    align-self: center;
+  }
+
+  .qr-code {
+    display: block;
+    width: 14rem;
+    height: 14rem;
+    border-radius: var(--corner-control);
+  }
+}

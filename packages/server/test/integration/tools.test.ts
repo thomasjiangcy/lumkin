@@ -389,6 +389,7 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       "codemode",
       "connect",
       "add_machine",
+      "connect_iphone",
       "list_machines",
       "rename_machine",
       "remove_machine",
