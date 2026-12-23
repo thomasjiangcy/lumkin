@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.15.0 (2026-12-23)
+
+### Added
+
+- Download a video that plays in a thread ([#271](https://github.com/thomasjiangcy/lumkin/pull/271))
+- Tell Lumkin when a message was forwarded, and from whom ([#272](https://github.com/thomasjiangcy/lumkin/pull/272))
+- Stop a reply from Telegram ([#268](https://github.com/thomasjiangcy/lumkin/pull/268))
+- Tell Lumkin when each message was sent ([#275](https://github.com/thomasjiangcy/lumkin/pull/275))
+- Update Lumkin with one command, and go back if the new one fails ([#273](https://github.com/thomasjiangcy/lumkin/pull/273))
+- Download Telegram files over 20 MB ([#274](https://github.com/thomasjiangcy/lumkin/pull/274))
+- Give each group a folder of its own ([#277](https://github.com/thomasjiangcy/lumkin/pull/277))
+- Let local workspaces use the whole computer ([#279](https://github.com/thomasjiangcy/lumkin/pull/279))
+- Write to Lumkin in the iOS app ([#280](https://github.com/thomasjiangcy/lumkin/pull/280))
+- Fold your own long messages ([#281](https://github.com/thomasjiangcy/lumkin/pull/281))
+- Add a file store that keeps files in an S3 bucket ([#286](https://github.com/thomasjiangcy/lumkin/pull/286))
+- Keep files in your own bucket, and move the ones you have ([#287](https://github.com/thomasjiangcy/lumkin/pull/287))
+- Show photos, videos, audio and files in the iOS app ([#291](https://github.com/thomasjiangcy/lumkin/pull/291))
+- Send photos, videos and files from the iOS app ([#292](https://github.com/thomasjiangcy/lumkin/pull/292))
+- Let Lumkin send files in a thread ([#294](https://github.com/thomasjiangcy/lumkin/pull/294))
+- Let the iOS app open setup cards from the page ([#297](https://github.com/thomasjiangcy/lumkin/pull/297))
+- Open setup cards in the iOS app ([#298](https://github.com/thomasjiangcy/lumkin/pull/298))
+- Send files in Telegram ([#296](https://github.com/thomasjiangcy/lumkin/pull/296))
+- Give groups a link to files too big for Telegram ([#299](https://github.com/thomasjiangcy/lumkin/pull/299))
+
+### Fixed
+
+- Keep a video's shape while it loads ([#270](https://github.com/thomasjiangcy/lumkin/pull/270))
+- Keep a connected Mac online while it's busy ([#276](https://github.com/thomasjiangcy/lumkin/pull/276))
+- Keep a download that starts during a check or a cancel ([#282](https://github.com/thomasjiangcy/lumkin/pull/282))
+- Stop messages that are still waiting ([#283](https://github.com/thomasjiangcy/lumkin/pull/283))
+- Tell the model the bucket's name, not its address ([#289](https://github.com/thomasjiangcy/lumkin/pull/289))
+- Draw one line in a card with nothing between its title and buttons ([#290](https://github.com/thomasjiangcy/lumkin/pull/290))
+- Take Lumkin's tag out of a bucket it leaves ([#293](https://github.com/thomasjiangcy/lumkin/pull/293))
+- Stay at the latest message when lines above it move ([#295](https://github.com/thomasjiangcy/lumkin/pull/295))
+
 ## 0.14.0 (2026-12-23)
 
 ### Added
