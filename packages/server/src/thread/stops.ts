@@ -3,7 +3,7 @@ import { Context, Deferred, Effect, Layer, type Scope } from "effect";
 export class Stops extends Context.Service<
   Stops,
   {
-    readonly stop: (threadId: string) => Effect.Effect<void>;
+    readonly stop: (threadId: string) => Effect.Effect<boolean>;
     readonly whenStopped: (
       threadId: string,
     ) => Effect.Effect<Effect.Effect<void>, never, Scope.Scope>;
@@ -18,8 +18,8 @@ export const toWorkers = Layer.sync(Stops, () => {
       const stopped = working.get(threadId);
 
       return stopped === undefined
-        ? Effect.void
-        : Effect.asVoid(Deferred.succeed(stopped, undefined));
+        ? Effect.succeed(false)
+        : Effect.as(Deferred.succeed(stopped, undefined), true);
     },
     whenStopped: (threadId) =>
       Effect.acquireRelease(

@@ -151,7 +151,7 @@ export const stoppedNote =
 
 export const notRun = {
   wroteAgain: "Not run, because a new message came first. Call it again if it still fits.",
-  stopped: "Not run, because the owner stopped you.",
+  stopped: "Not run, because you were stopped.",
   failed: "Not run, because the turn failed.",
   unknown: "This tool was not run.",
 };

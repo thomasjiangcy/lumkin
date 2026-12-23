@@ -24,7 +24,7 @@ import { mainThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { connectedResult } from "#telegram/inbox.ts";
+import { connectedResult, stoppedWords } from "#telegram/inbox.ts";
 import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
 import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#external/threads.ts";
@@ -641,6 +641,112 @@ it.live(
         ).toEqual([{ message: "2" }]);
       }),
       [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
+    ),
+);
+
+const slowly = [
+  { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+];
+
+const lastTurn = (threadId: string) =>
+  soon(
+    readEvents(threadId).pipe(
+      Effect.map((events) => events.at(-1)),
+      Effect.filterOrFail((event) => event?.type === "turn-finished"),
+      Effect.map((event) => event?.data),
+    ),
+  );
+
+const threadOf = (chat: string) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql<{ readonly threadId: string }>`
+      select thread_id as threadId from external_threads where external_id = ${chat}
+    `.pipe(Effect.map(([row]) => row?.threadId ?? "")),
+  );
+
+it.live(
+  "stops a reply when the owner writes stop, which is a message like any other after it",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+          yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+          yield* answer(bot.username, message(10, { text: "Plan a trip" }));
+          yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+
+          expect(yield* answer(bot.username, message(11, { text: "Stop." }))).toEqual(
+            Option.some({ kind: "reply", chatId: 7, text: stoppedWords }),
+          );
+          const threadId = yield* threadOf("7");
+
+          expect(yield* lastTurn(threadId)).toEqual({ reason: "stopped" });
+          expect(yield* inputsOf(threadId)).toEqual([[{ type: "text", text: "Plan a trip" }]]);
+
+          expect(yield* answer(bot.username, message(12, { text: "stop" }))).toEqual(Option.none());
+          expect(yield* inputsOf(threadId)).toHaveLength(2);
+        }),
+      slowly,
+    ),
+);
+
+it.live(
+  "stops a reply in a group for anyone who tells Lumkin to, and nobody talking to others",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+          yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+          yield* answer(bot.username, added(7));
+
+          const group = { chat: -100, type: "group" };
+          const mei = { from: { id: 8, is_bot: false, first_name: "Mei" } };
+          const handle = `@${bot.username}`;
+          const tagged = (id: number, text: string) =>
+            message(
+              id,
+              {
+                ...mei,
+                text: `${handle} ${text}`,
+                entities: [{ type: "mention", offset: 0, length: handle.length }],
+              },
+              group,
+            );
+          const toLumkin = {
+            reply_to_message: {
+              message_id: 30,
+              from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+              text: "Try Burnt Ends.",
+            },
+          };
+          const asked = (count: number) =>
+            soon(Effect.filterOrFail(calls(url), (asked) => asked.length === count));
+
+          yield* answer(bot.username, message(20, { text: "Where to eat?", ...toLumkin }, group));
+          yield* asked(1);
+          const threadId = yield* threadOf("-100");
+
+          for (const update of [
+            message(21, { ...mei, text: "stop" }, group),
+            tagged(22, "stop by the shop too"),
+          ]) {
+            expect(yield* answer(bot.username, update)).toEqual(Option.none());
+          }
+          expect((yield* readEvents(threadId)).some(({ type }) => type === "turn-finished")).toBe(
+            false,
+          );
+
+          const stopping = Option.some({ kind: "reply", chatId: -100, text: stoppedWords });
+
+          expect(yield* answer(bot.username, tagged(23, "stop"))).toEqual(stopping);
+          yield* asked(2);
+          expect(
+            yield* answer(bot.username, message(24, { ...mei, text: "STOP!", ...toLumkin }, group)),
+          ).toEqual(stopping);
+          expect(yield* lastTurn(threadId)).toEqual({ reason: "stopped" });
+        }),
+      slowly,
     ),
 );
 
