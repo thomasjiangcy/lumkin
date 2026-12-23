@@ -41,7 +41,7 @@ type Saved = {
 };
 
 const placeWords = (place: Place) =>
-  place.kind === "server" ? "on this server" : `in the bucket ${place.name} at ${place.host}`;
+  place.kind === "server" ? "on this server" : `in the bucket ${place.name}`;
 
 export const movedResult = (place: Place, old: Place, lost: number) =>
   [

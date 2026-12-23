@@ -155,6 +155,9 @@ it.live("moves everyone's files to a bucket by asking, then deletes the old copi
         yield* his.reads("Shared words");
         yield* his.reads("His recipe");
         expect((yield* hers.ask(`/files/${hashOf("His recipe")}`)).status).toBe(404);
+        const told = JSON.stringify(yield* calls(model.url));
+        expect(told).toContain("in the bucket family");
+        expect(told).not.toContain(new URL(store.address).host);
         expect(savedBy(ana.folder)).not.toContain("test-secret");
         expect(savedBy(join(ana.folder, "..", ".."))).not.toContain("test-secret");
       }),
