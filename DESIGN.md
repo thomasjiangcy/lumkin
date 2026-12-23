@@ -141,7 +141,7 @@ Each has a job, and light and dark each have their own value.
   - Use: A recessed row under the pointer, the row that's open, an empty track.
   - Avoid: As a resting background.
 - **danger-tint**: A card about something that stopped working.
-- **flame-tint**: The name strip on a message an automation sent.
+- **flame-tint**: The name strip on a message an automation sent, and the tag on the choice we recommend.
 - **veil**: Over the page while files are dragged onto it.
 - **scrim**: Behind a drawer.
 
@@ -272,6 +272,12 @@ One question for the owner: an icon tile, a title, at most one line of facts, th
 - Avoid: A paragraph explaining the title. Try without it first.
 - Avoid: A card inside a card.
 - Avoid: Naming the programs or mechanisms behind a step.
+
+### Key fields
+
+Where the owner pastes a key: the fields, what went wrong, then "Kept encrypted, and never shown to the model." All of it starts at the same left edge, inside its step when there are steps.
+
+- Avoid: Laying this out again on a card. Every card uses the same part.
 
 ### Drawer
 

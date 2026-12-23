@@ -9,7 +9,7 @@ import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
 import { Icon } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
-import { AskFlag, AskHead, Connected, declineAsk } from "./ask.ts";
+import { AskFlag, AskHead, Connected, declineAsk, KeyFields } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import {
   checking,
@@ -467,35 +467,26 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
         .key(`${provider}-key`)
         .class("step")
         .children(
-          AskHead(
-            h,
-            {
-              id: title,
-              mark: Logo(h, provider),
-              title: `Give Lumkin an ${name} API key`,
-              back: !done && ModelCardMessage.RequestedCancelKey(),
-              disabled: keying.connecting,
-            },
-            AskFlag(
-              h,
-              keying.failed
-                ? "That didn't go through. Check your connection, and try again."
-                : null,
-            ),
-          ),
-          h.input
-            .class("ask-key")
-            .attrs({
-              type: "password",
-              placeholder,
-              "aria-label": placeholder,
-              autocomplete: "off",
-              spellcheck: "false",
-            })
-            .value(keying.key)
-            .disabled(keying.connecting)
-            .on("input", ({ value }) => ModelCardMessage.UpdatedKey({ text: value })),
-          h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+          AskHead(h, {
+            id: title,
+            mark: Logo(h, provider),
+            title: `Give Lumkin an ${name} API key`,
+            back: !done && ModelCardMessage.RequestedCancelKey(),
+            disabled: keying.connecting,
+          }),
+          KeyFields(h, {
+            fields: [
+              {
+                name: placeholder,
+                value: keying.key,
+                update: (text) => ModelCardMessage.UpdatedKey({ text }),
+              },
+            ],
+            disabled: keying.connecting,
+            flag: keying.failed
+              ? "That didn't go through. Check your connection, and try again."
+              : null,
+          }),
           done
             ? Connected(h)
             : h.div.class("ask-actions").children(

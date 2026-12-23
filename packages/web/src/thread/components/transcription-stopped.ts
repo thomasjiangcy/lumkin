@@ -102,7 +102,7 @@ export const TranscriptionStoppedNoDeps = Html.component({
           key: "transcription-disconnected",
           mark,
           title: `${name} is disconnected`,
-          meaning: "Lumkin can't listen to audio until you reconnect.",
+          meaning: "Lumkin can't transcribe audio until you reconnect.",
           reconnect: TranscriptionStoppedMessage.RequestedReconnect(),
         });
   },

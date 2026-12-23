@@ -119,7 +119,7 @@ it("says what the owner would be turning on when it's listening to audio", () =>
       origin,
     ),
   ).toMatchObject({
-    text: "I can't listen to audio yet. You can turn that on from Lumkin's page.",
+    text: "I can't transcribe audio yet. You can turn that on from Lumkin's page.",
   });
 });
 

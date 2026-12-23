@@ -8,7 +8,16 @@ import { LumkinApi } from "@lumkin/api";
 import { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 import { Icon } from "#components/icons.ts";
 import { TelegramMark } from "#components/logos.ts";
-import { AskFlag, AskHead, Connected, declineAsk, Lapses, Loading, Unread } from "./ask.ts";
+import {
+  AskFlag,
+  AskHead,
+  Connected,
+  declineAsk,
+  KeyFields,
+  Lapses,
+  Loading,
+  Unread,
+} from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -373,20 +382,17 @@ export const TelegramAskNoDeps = Html.component({
           ),
           h.li.children(
             h.p.class("ask-note").children("Paste the token BotFather sends back."),
-            h.input
-              .class("ask-key")
-              .attrs({
-                type: "password",
-                placeholder: "Bot token",
-                "aria-label": "Bot token",
-                autocomplete: "off",
-                spellcheck: "false",
-              })
-              .value(model.token)
-              .disabled(busy)
-              .on("input", ({ value }) => TelegramAskMessage.UpdatedToken({ text: value })),
-            AskFlag(h, model.failure === null ? null : failureWords[model.failure]),
-            h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+            KeyFields(h, {
+              fields: [
+                {
+                  name: "Bot token",
+                  value: model.token,
+                  update: (text) => TelegramAskMessage.UpdatedToken({ text }),
+                },
+              ],
+              disabled: busy,
+              flag: model.failure === null ? null : failureWords[model.failure],
+            }),
           ),
         ),
         model.connected
