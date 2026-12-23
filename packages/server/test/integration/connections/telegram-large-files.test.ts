@@ -28,7 +28,6 @@ import { alreadyAskedResult, askedResult, runCalls } from "#thread/calls.ts";
 import { largeFilesAllowed, largeFilesResult } from "#telegram/inbox.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
-import { startThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -392,23 +391,6 @@ it.live("doesn't start on a file the disk has no room for, or keep one over the 
 Couldn't get "over.mov": Lumkin takes files up to 23 MB.`,
       ]);
       expect(app.opened).toEqual(["7/3"]);
-    }).pipe(Effect.provide(lumkin("http://127.0.0.1:9", app)));
-  }).pipe(Effect.scoped),
-);
-
-it.live("doesn't put a group's large file in the owner's workspace", () =>
-  Effect.gen(function* () {
-    const app = telegramForApps(bot.token, { "7/3": film });
-
-    yield* Effect.gen(function* () {
-      yield* connected;
-      const { files, said, seq } = yield* fetched(
-        [sending(3, "trip.mov", 25 * megabyte)],
-        yield* startThread(),
-      );
-
-      expect(files).toHaveLength(1);
-      expect(said).toEqual([`Message ${seq}:`]);
     }).pipe(Effect.provide(lumkin("http://127.0.0.1:9", app)));
   }).pipe(Effect.scoped),
 );

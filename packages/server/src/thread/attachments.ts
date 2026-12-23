@@ -6,7 +6,6 @@ import { largeFile } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
-import { inGroup, kindOf } from "./kind.ts";
 
 type Attached = typeof StoredFile.Type;
 
@@ -68,10 +67,6 @@ export const copyAttachments = Effect.fn("thread.copyAttachments")(function* (
   threadId: string,
   events: ReadonlyArray<Event>,
 ) {
-  if (inGroup(yield* kindOf(threadId))) {
-    return;
-  }
-
   const files = filesIn(events, ["input"]);
 
   if (files.size === 0) {

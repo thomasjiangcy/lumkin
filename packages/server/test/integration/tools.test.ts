@@ -352,7 +352,7 @@ it.live("finds text that differs only in trailing spaces or typographic quotes a
   }).pipe(Effect.provide(Local)),
 );
 
-it.live("offers the tools that act in the workspace in every thread but a group's", () =>
+it.live("offers the tools that act in a workspace in every thread, a group's too", () =>
   Effect.gen(function* () {
     const search = yield* Search;
     const mcp = yield* McpServers;
@@ -379,7 +379,9 @@ it.live("offers the tools that act in the workspace in every thread but a group'
     const inGroups = toolsFor("shared", true, search, mcp, environment, sources, services);
     const acting = ["read_file", "write_file", "edit_file", "shell"];
 
-    expect(inGroups.filter(({ name }) => acting.includes(name))).toEqual([]);
+    expect(inGroups.map(({ name }) => name).filter((name) => acting.includes(name))).toEqual(
+      acting,
+    );
 
     const tools = toolsFor("main", false, search, mcp, environment, sources, services);
     const run = tools.find(({ name }) => name === "shell");

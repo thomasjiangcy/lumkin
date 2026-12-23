@@ -1,4 +1,4 @@
-import { Duration, Effect, Option, Schema } from "effect";
+import { Duration, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Content, type MissingFile, type StoredFile } from "@lumkin/api/content.ts";
@@ -8,7 +8,6 @@ import { FileSources, largeFile } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { workspacePath } from "#thread/attachments.ts";
-import { inGroup, kindOf } from "#thread/kind.ts";
 import { withWords } from "#thread/recordings.ts";
 import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
 
@@ -70,7 +69,6 @@ export const fetchFiles = makeTool({
       const store = yield* FileStore;
       const largest = yield* MaxUploadBytes;
       const operator = yield* Effect.orDie(isOperator);
-      const hasWorkspace = Effect.map(Effect.orDie(kindOf(threadId)), (kind) => !inGroup(kind));
       const rows = yield* sql`
         select seq, json_extract(data, '$.content') as content from events
         where thread_id = ${threadId} and type = 'input' and seq in ${sql.in(from_messages)}
@@ -92,10 +90,7 @@ export const fetchFiles = makeTool({
         if (size > largest) {
           return failed(tooLarge);
         }
-        if (
-          size > largeFile &&
-          !(yield* store.hasRoomFor((yield* hasWorkspace) ? 2 * size : size))
-        ) {
+        if (size > largeFile && !(yield* store.hasRoomFor(2 * size))) {
           return failed(
             `Couldn't get ${name}: there isn't enough room on the server's disk for ${megabytes(size)}.`,
           );
@@ -120,15 +115,12 @@ export const fetchFiles = makeTool({
                   orElse: () => Effect.succeed(part),
                 }),
               ),
-              Effect.when(
-                copyToWorkspace(part),
-                stored.size > largeFile ? hasWorkspace : Effect.succeed(false),
-              ),
+              stored.size > largeFile ? copyToWorkspace(part) : Effect.succeed([]),
             ]);
           }),
           Effect.map(([part, where]): Fetched => ({
             ok: true,
-            parts: [part, ...Option.getOrElse(where, () => [])],
+            parts: [part, ...where],
           })),
           Effect.catchTags({
             SourceGone: () =>

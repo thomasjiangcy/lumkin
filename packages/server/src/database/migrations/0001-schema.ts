@@ -51,9 +51,11 @@ export const schema: Migration = {
       external_id text not null,
       audience text not null check (audience in ('private', 'shared')),
       thread_id text not null unique references threads (id),
+      workspace_id text,
       blocked_at integer,
       created_at integer not null,
-      unique (provider, external_id)
+      unique (provider, external_id),
+      check ((audience = 'shared') = (workspace_id is not null))
     ) strict`,
     `create table events (
       seq integer primary key autoincrement,

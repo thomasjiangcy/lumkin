@@ -63,8 +63,10 @@ const addMachineAndGroup = (person: Person) =>
       .run(randomUUID(), `${person.word} machine`, randomBytes(32));
     database.prepare("insert into threads (id, created_at) values (?, 0)").run(group);
     database
-      .prepare("insert into external_threads values (?, 'telegram', '-100', 'shared', ?, null, 0)")
-      .run(randomUUID(), group);
+      .prepare(
+        "insert into external_threads values (?, 'telegram', '-100', 'shared', ?, ?, null, 0)",
+      )
+      .run(randomUUID(), group, randomUUID());
   });
 
 const runNow = Effect.fnUntraced(function* (person: Person) {

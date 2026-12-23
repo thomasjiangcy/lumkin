@@ -5,7 +5,14 @@ import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
-import { findThread, recordReceived, threadFor, unpassed, wasPassed } from "#external/threads.ts";
+import {
+  findThread,
+  recordReceived,
+  takeOverWorkspace,
+  threadFor,
+  unpassed,
+  wasPassed,
+} from "#external/threads.ts";
 import { personFor } from "#people.ts";
 import { Stops } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -294,16 +301,19 @@ const groupThread = Effect.fn("telegram.groupThread")(function* (
   chatId: number,
   upgradedFrom: unknown,
 ) {
-  const found = yield* findThread("telegram", String(chatId));
+  const before =
+    typeof upgradedFrom === "number"
+      ? yield* findThread("telegram", String(upgradedFrom))
+      : Option.none();
 
-  if (Option.isSome(found) || typeof upgradedFrom !== "number") {
-    return found;
+  if (Option.isNone(before)) {
+    return yield* findThread("telegram", String(chatId));
   }
-  const before = yield* findThread("telegram", String(upgradedFrom));
+  const upgraded = yield* threadFor("telegram", String(chatId), "shared");
 
-  return Option.isSome(before)
-    ? Option.some(yield* threadFor("telegram", String(chatId), "shared"))
-    : before;
+  yield* takeOverWorkspace(before.value.id, upgraded.id);
+
+  return Option.some(upgraded);
 });
 
 const isLumkin = (username: string, message: Written) =>

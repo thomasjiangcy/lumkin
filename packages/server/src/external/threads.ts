@@ -43,6 +43,7 @@ export const threadFor = Effect.fn("external.threadFor")(function* (
         external_id: externalId,
         audience,
         thread_id: threadId,
+        workspace_id: audience === "shared" ? randomUUID() : null,
         created_at: createdAt,
       })} returning id
     `,
@@ -61,6 +62,19 @@ export const threadFor = Effect.fn("external.threadFor")(function* (
       return { id, threadId };
     }),
   );
+});
+
+export const takeOverWorkspace = Effect.fn("external.takeOverWorkspace")(function* (
+  from: string,
+  to: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update external_threads
+    set workspace_id = (select workspace_id from external_threads where id = ${from})
+    where id = ${to}
+  `;
 });
 
 export const recordReceived = Effect.fn("external.recordReceived")(function* (message: {

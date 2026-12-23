@@ -20,14 +20,21 @@ import { SqlClient } from "effect/sql";
 import { Connection } from "@lumkin/api";
 import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
-import { mainThread } from "#thread/threads.ts";
+import { mainThread, startThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { connectedResult, stoppedWords } from "#telegram/inbox.ts";
 import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
-import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#external/threads.ts";
+import {
+  answeredCards,
+  findThread,
+  recordEdited,
+  recordSent,
+  sentFor,
+  threadFor,
+} from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
@@ -42,13 +49,7 @@ import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
-import {
-  inNewDataDirectory,
-  NewWorkspace,
-  nothing,
-  owner,
-  serverDatabase,
-} from "../new-database.ts";
+import { inNewDataDirectory, NewWorkspace, owner, serverDatabase } from "../new-database.ts";
 import {
   givingUpOnStalls,
   type Hosted,
@@ -509,6 +510,58 @@ it.live(
         ]);
         expect(yield* sql`select id from queue`).toEqual([]);
         expect(yield* sql`select id from events`).toEqual([]);
+      }),
+    ),
+);
+
+it.live(
+  "keeps a group's folder when Telegram upgrades the group, whichever update comes first",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+        const joined = (chat: number, type: string) =>
+          update({
+            update_id: 2,
+            my_chat_member: {
+              chat: { id: chat, type },
+              from: { id: 7 },
+              old_chat_member: { status: "left" },
+              new_chat_member: { status: "member" },
+            },
+          });
+        const folderOf = Effect.fnUntraced(function* (chat: number) {
+          const { threadId } = yield* Effect.flatMap(
+            findThread("telegram", String(chat)),
+            Effect.fromOption,
+          );
+          const { forThread } = yield* Environments;
+
+          return { threadId, folder: (yield* forThread(threadId)).cwd };
+        });
+
+        for (const [chat, upgraded, addedFirst] of [
+          [-100, -1001, false],
+          [-200, -1002, true],
+        ] as const) {
+          yield* answer(bot.username, joined(chat, "group"));
+          const before = yield* folderOf(chat);
+
+          if (addedFirst) {
+            yield* answer(bot.username, joined(upgraded, "supergroup"));
+          }
+          yield* answer(
+            bot.username,
+            message(1, { migrate_from_chat_id: chat }, { chat: upgraded, type: "supergroup" }),
+          );
+          const after = yield* folderOf(upgraded);
+
+          expect(after.threadId).not.toBe(before.threadId);
+          expect(after.folder).toBe(before.folder);
+        }
+        expect((yield* folderOf(-1001)).folder).not.toBe((yield* folderOf(-1002)).folder);
       }),
     ),
 );
@@ -1645,10 +1698,12 @@ it.live(
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
               },
             ]);
-            expect(yield* Effect.flip(fetch([late?.seq ?? 0], nothing))).toMatchObject({
-              _tag: "ToolFailed",
-              message: `Message ${late?.seq}: there's no such message in this thread.`,
-            });
+            expect(yield* Effect.flip(fetch([late?.seq ?? 0], yield* startThread()))).toMatchObject(
+              {
+                _tag: "ToolFailed",
+                message: `Message ${late?.seq}: there's no such message in this thread.`,
+              },
+            );
             expect(yield* Effect.flip(fetch([gone?.seq ?? 0]))).toMatchObject({
               _tag: "ToolFailed",
               message: `Message ${gone?.seq}:\nTelegram can't give Lumkin "old.zip". Ask the owner to send it another way.`,

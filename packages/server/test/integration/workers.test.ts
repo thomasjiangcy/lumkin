@@ -148,99 +148,194 @@ it.live("answers a message sent through the API", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("gives a group nothing private, and the owner's own chat everything but threads", () =>
+it.live(
+  "gives a group nothing private but a folder of its own, and the owner's own chat everything but threads",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const { url } = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+      ]);
+
+      const askIn = Effect.fnUntraced(function* (chat: string, audience: Audience) {
+        const { threadId } = yield* threadFor("telegram", chat, audience);
+
+        yield* HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
+          HttpClient.execute,
+        );
+        yield* readEvents(threadId).pipe(
+          Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+          eventually,
+        );
+      });
+
+      yield* Effect.gen(function* () {
+        yield* askIn("-100", "shared");
+        yield* askIn("42", "private");
+      }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+      const [group, own] = yield* calls(url);
+
+      expect(group.tools).toEqual([
+        "current_time",
+        "read_output",
+        "grep_output",
+        "web_fetch",
+        "web_search",
+        "create_event",
+        "list_events",
+        "update_event",
+        "delete_event",
+        "fetch_files",
+        "transcribe",
+        "create_reminder",
+        "create_event_reminder",
+        "create_automation",
+        "list_scheduled",
+        "update_reminder",
+        "update_event_reminder",
+        "update_automation",
+        "delete_scheduled",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+      ]);
+      expect(JSON.stringify(group.messages[0])).toContain(
+        JSON.stringify(`${instructionsFor.shared}\n\nYou think with gpt-x.`),
+      );
+      expect(own.tools).toEqual([
+        "current_time",
+        "read_output",
+        "grep_output",
+        "web_fetch",
+        "web_search",
+        "codemode",
+        "connect",
+        "add_machine",
+        "connect_ios",
+        "show_sign_ins",
+        "invite_person",
+        "list_machines",
+        "rename_machine",
+        "remove_machine",
+        "disconnect",
+        "update_setting",
+        "query",
+        "create_event",
+        "list_events",
+        "update_event",
+        "delete_event",
+        "answer_invitation",
+        "list_calendars",
+        "share_calendar",
+        "set_main_calendar",
+        "fetch_files",
+        "transcribe",
+        "create_reminder",
+        "create_event_reminder",
+        "create_automation",
+        "list_scheduled",
+        "update_reminder",
+        "update_event_reminder",
+        "update_automation",
+        "delete_scheduled",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "shell",
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const startRun = Effect.fnUntraced(function* (home: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const run = yield* startAlone();
+  const automation = randomUUID();
+
+  yield* sql`
+    insert into automations ${sql.insert({
+      id: automation,
+      thread_id: home,
+      name: "Bins reminder",
+      instructions: "Remind us about the bins.",
+      trigger: "{}",
+      enabled_at: 0,
+      created_at: 0,
+      changed_at: 0,
+    })}
+  `;
+  yield* sql`insert into automation_runs ${sql.insert({
+    id: randomUUID(),
+    automation_id: automation,
+    thread_id: run,
+    due_at: 0,
+    created_at: 0,
+  })}`;
+
+  return { automation, run };
+});
+
+it.live("locks each group to its own folder, which what's scheduled there shares", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped();
-    const { url } = yield* startEmulator([
-      { id: "reply", reply: [{ type: "text", text: "Hello." }] },
-    ]);
+    const directory = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    const { url } = yield* startEmulator([]);
 
-    const askIn = Effect.fnUntraced(function* (chat: string, audience: Audience) {
-      const { threadId } = yield* threadFor("telegram", chat, audience);
-
+    const runIn = Effect.fnUntraced(function* (threadId: string, command: string) {
+      yield* setRules(url, [
+        {
+          id: "ask",
+          match: { hasToolResult: false },
+          reply: [{ type: "tool_call", name: "shell", arguments: { command } }],
+        },
+        answer,
+      ]);
       yield* HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Go on." }] }),
         HttpClient.execute,
       );
-      yield* readEvents(threadId).pipe(
+      const events = yield* readEvents(threadId).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
         eventually,
       );
+
+      return JSON.stringify(events.find(({ type }) => type === "tool-finished")?.data);
     });
 
     yield* Effect.gen(function* () {
-      yield* askIn("-100", "shared");
-      yield* askIn("42", "private");
+      const climbing = yield* threadFor("telegram", "-100", "shared");
+      const family = yield* threadFor("telegram", "-200", "shared");
+      const { run } = yield* startRun(climbing.threadId);
+
+      yield* runIn(yield* mainThread(), "echo own-secret > kept.txt");
+      yield* runIn(climbing.threadId, "echo climbing-secret > kept.txt");
+      yield* runIn(family.threadId, "echo family-secret > kept.txt");
+
+      const groups = yield* Effect.map(fs.readDirectory(`${directory}/groups`), (ids) =>
+        ids.map((id) => `${directory}/groups/${id}`),
+      );
+      const everywhere = [`${directory}/workspace`, ...groups];
+      const secrets = yield* Effect.forEach(everywhere, (folder) =>
+        fs.readFileString(`${folder}/kept.txt`),
+      );
+      const said = yield* runIn(
+        run,
+        `for folder in ${everywhere.join(" ")}; do cat $folder/kept.txt; echo taken > $folder/kept.txt; done`,
+      );
+
+      expect(secrets.toSorted()).toEqual(["climbing-secret\n", "family-secret\n", "own-secret\n"]);
+      expect(said).toContain("climbing-secret");
+      expect(said).not.toContain("own-secret");
+      expect(said).not.toContain("family-secret");
+      expect(
+        (yield* Effect.forEach(everywhere, (folder) =>
+          fs.readFileString(`${folder}/kept.txt`),
+        )).toSorted(),
+      ).toEqual(["family-secret\n", "own-secret\n", "taken\n"]);
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
-
-    const [group, own] = yield* calls(url);
-
-    expect(group.tools).toEqual([
-      "current_time",
-      "read_output",
-      "grep_output",
-      "web_fetch",
-      "web_search",
-      "create_event",
-      "list_events",
-      "update_event",
-      "delete_event",
-      "fetch_files",
-      "transcribe",
-      "create_reminder",
-      "create_event_reminder",
-      "create_automation",
-      "list_scheduled",
-      "update_reminder",
-      "update_event_reminder",
-      "update_automation",
-      "delete_scheduled",
-    ]);
-    expect(JSON.stringify(group.messages[0])).toContain(
-      JSON.stringify(`${instructionsFor.shared}\n\nYou think with gpt-x.`),
-    );
-    expect(own.tools).toEqual([
-      "current_time",
-      "read_output",
-      "grep_output",
-      "web_fetch",
-      "web_search",
-      "codemode",
-      "connect",
-      "add_machine",
-      "connect_ios",
-      "show_sign_ins",
-      "invite_person",
-      "list_machines",
-      "rename_machine",
-      "remove_machine",
-      "disconnect",
-      "update_setting",
-      "query",
-      "create_event",
-      "list_events",
-      "update_event",
-      "delete_event",
-      "answer_invitation",
-      "list_calendars",
-      "share_calendar",
-      "set_main_calendar",
-      "fetch_files",
-      "transcribe",
-      "create_reminder",
-      "create_event_reminder",
-      "create_automation",
-      "list_scheduled",
-      "update_reminder",
-      "update_event_reminder",
-      "update_automation",
-      "delete_scheduled",
-      "read_file",
-      "write_file",
-      "edit_file",
-      "shell",
-    ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -264,29 +359,8 @@ it.live("sends an automation's message where it was set up, with only what that 
     ]);
 
     const runFor = Effect.fnUntraced(function* (home: string) {
-      const sql = yield* SqlClient.SqlClient;
-      const run = yield* startAlone();
-      const automation = randomUUID();
-      yield* sql`
-        insert into automations ${sql.insert({
-          id: automation,
-          thread_id: home,
-          name: "Bins reminder",
-          instructions: "Remind us about the bins.",
-          trigger: "{}",
-          enabled_at: 0,
-          created_at: 0,
-          changed_at: 0,
-        })}
-      `;
+      const { automation, run } = yield* startRun(home);
 
-      yield* sql`insert into automation_runs ${sql.insert({
-        id: randomUUID(),
-        automation_id: automation,
-        thread_id: run,
-        due_at: 0,
-        created_at: 0,
-      })}`;
       yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(
         HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "It's time." }] }),
         HttpClient.execute,
@@ -337,6 +411,10 @@ it.live("sends an automation's message where it was set up, with only what that 
       "fetch_files",
       "transcribe",
       "send_message",
+      "read_file",
+      "write_file",
+      "edit_file",
+      "shell",
     ]);
     expect(next.tools).not.toContain("send_message");
     expect(JSON.stringify(next.messages)).toMatch(
@@ -377,7 +455,7 @@ it.live("copies a message's files into the workspace, where the model reads on i
       );
       const events = yield* finishedTurn;
 
-      expect(yield* fs.readFileString(`${directory}/${path}`)).toBe(rows);
+      expect(yield* fs.readFileString(`${directory}/workspace/${path}`)).toBe(rows);
       expect((yield* calls(url))[0].messages.at(-1).parts.at(-1).text).toMatch(
         new RegExp(
           `^<message id="1" at="[^"]+">\nThe file "rows.csv" \\(text/csv, ${rows.length} bytes\\), at ${path}:\n0\n1\n[^]*\n999\n\\[Lines 1–1000 shown. More from offset 1001.\\]\n</message>$`,
@@ -396,7 +474,8 @@ it.live("shows the model a picture it reads, keeping only a reference to it in t
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
     const picture = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-    yield* fs.writeFile(`${directory}/photo.txt`, picture);
+    yield* fs.makeDirectory(`${directory}/workspace`);
+    yield* fs.writeFile(`${directory}/workspace/photo.txt`, picture);
     const { url } = yield* startEmulator([
       {
         id: "look",
@@ -467,7 +546,7 @@ it.live("runs commands in the environment, when there is one", () =>
       });
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
 
-    expect(yield* fs.readFileString(`${directory}/note.txt`)).toBe("hi\n");
+    expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
     expect((yield* calls(url))[0]).toMatchObject({
       tools: [
         "current_time",
@@ -565,7 +644,7 @@ it.live("stops a turn while a command runs, and the command with it", () =>
 
     yield* Effect.gen(function* () {
       yield* send("Take your time.");
-      const child = yield* fs.readFileString(`${directory}/child`).pipe(
+      const child = yield* fs.readFileString(`${directory}/workspace/child`).pipe(
         Effect.filterOrFail((pid) => pid.endsWith("\n")),
         Effect.map(Number),
         eventually,
