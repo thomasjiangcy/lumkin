@@ -220,6 +220,18 @@
     }
   }
 
+  .spaces {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .space {
+    height: 2rem;
+    background: var(--accent);
+  }
+
   .corners {
     display: flex;
     flex-wrap: wrap;

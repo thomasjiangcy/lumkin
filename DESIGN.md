@@ -85,6 +85,16 @@ leading:
   stacked: 1.3
   message: 1.5
   text: 1.6
+space:
+  4: 0.25rem
+  6: 0.375rem
+  8: 0.5rem
+  12: 0.75rem
+  16: 1rem
+  20: 1.25rem
+  24: 1.5rem
+  32: 2rem
+  64: 4rem
 corners:
   small: 0.375rem
   control: 0.625rem
@@ -112,7 +122,7 @@ curves:
 
 # Lumkin's design
 
-The values above are the only place a colour, text size, corner, shadow or timing is written down. `pnpm tokens` turns them into `packages/web/src/tokens.css`. Other apps get theirs from this file too.
+The values above are the only place a colour, text size, space, corner, shadow or timing is written down. `pnpm tokens` turns them into `packages/web/src/tokens.css`. Other apps get theirs from this file too.
 
 Before adding a value, try the ones here. A slightly lighter grey for one card isn't a reason; something with a new job is.
 
@@ -186,6 +196,23 @@ Weights are 400 to read, 500 for a label and 600 for emphasis.
 Line height is `text` unless it says otherwise: `message` in bubbles and the message box, `stacked` for a name with a line under it, `title` for titles.
 
 Numbers that change or line up use tabular figures. Titles balance their lines; paragraphs use `pretty`.
+
+## Space
+
+Named by their size in points. Things that belong together sit closer than things that don't.
+
+- **4**: A title and the line under it, a run of messages from one person.
+- **6**: Small things packed together: files in a message, controls inside a bar.
+- **8**: An icon and its label, two buttons, above and below the words in a bubble.
+- **12**: A tile and its words, beside the words in a bubble, inside a field or anything as small.
+- **16**: Inside a card, a message and its answer.
+- **20**: The edge of a phone's screen, and of a drawer.
+- **24**: The edge of a wide page, and between its parts.
+- **32**: One turn in a thread and the next.
+- **64**: Above a page that holds a single thing.
+
+- Avoid: A value between two of these because it looks slightly better in one place.
+- Moving something a hair so it looks lined up isn't space. Move it with `translate` or its position instead.
 
 ## Corners
 
