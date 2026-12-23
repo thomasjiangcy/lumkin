@@ -1,16 +1,18 @@
-import { Check, Laptop, MonitorSmartphone, Smartphone, Tablet } from "lucide";
+import { Check, MonitorSmartphone } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Clock as Now, DateTime, Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { type Device, SignIn } from "@lumkin/api/login.ts";
+import { deviceName } from "@lumkin/api/device-names.ts";
+import { SignIn } from "@lumkin/api/login.ts";
 import { Icon } from "#components/icons.ts";
 import { dayOf } from "#domain/thread.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, Loading, Unread } from "./ask.ts";
 import { type Clock, dayLabel } from "./clock.ts";
+import { deviceIcon } from "./devices.ts";
 
 const Read = Schema.Struct({
   signIns: Schema.Array(SignIn),
@@ -135,32 +137,6 @@ export class FinishSignIns extends Command.Service<FinishSignIns>()("thread/Fini
   );
 }
 
-const appNames: Record<(typeof Device.Type)["app"], string> = {
-  lumkin: "Lumkin app",
-  safari: "Safari",
-  chrome: "Chrome",
-  edge: "Edge",
-  firefox: "Firefox",
-  other: "Browser",
-};
-
-const systemNames: Record<(typeof Device.Type)["system"], string | null> = {
-  mac: "Mac",
-  windows: "Windows",
-  linux: "Linux",
-  chromeos: "ChromeOS",
-  iphone: "iPhone",
-  ipad: "iPad",
-  android: "Android",
-  other: null,
-};
-
-const nameOf = ({ app, system }: typeof Device.Type) =>
-  systemNames[system] === null ? appNames[app] : `${appNames[app]} on ${systemNames[system]}`;
-
-const iconFor = ({ system }: typeof Device.Type) =>
-  system === "iphone" || system === "android" ? Smartphone : system === "ipad" ? Tablet : Laptop;
-
 const lastUsed = (time: number, clock: Clock) => {
   const day = dayOf(time, clock.timeZone);
   const days = Math.round((dayOf(clock.now, clock.timeZone) - day) / 86_400_000);
@@ -283,11 +259,11 @@ export const SignInsAskNoDeps = Html.component({
               .key(id)
               .class("sign-in", signedOut.includes(id) && "gone")
               .children(
-                Icon(h, iconFor(device)),
+                Icon(h, deviceIcon(device)),
                 h.div
                   .class("plan-text")
                   .children(
-                    h.span.class("sign-in-name").children(nameOf(device)),
+                    h.span.class("sign-in-name").children(deviceName(device)),
                     h.span
                       .class("plan-status")
                       .children(here ? "You're here now" : lastUsed(lastUsedAt, clock)),
@@ -299,7 +275,7 @@ export const SignInsAskNoDeps = Html.component({
                       .children(Icon(h, Check), "Signed out")
                   : h.button
                       .class("button")
-                      .attrs({ type: "button", "aria-label": `Sign out ${nameOf(device)}` })
+                      .attrs({ type: "button", "aria-label": `Sign out ${deviceName(device)}` })
                       .disabled(
                         finishing || signingOut.includes(id) || (here && signingOut.length > 0),
                       )

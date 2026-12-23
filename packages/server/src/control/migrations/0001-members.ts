@@ -84,7 +84,8 @@ export const members: Migration = {
       changed_at integer not null
     ) strict`,
     `create table sessions (
-      id text primary key,
+      seq integer primary key autoincrement,
+      id text not null unique,
       token_hash text not null unique,
       member_id text not null references members (id),
       device text not null,
@@ -93,5 +94,17 @@ export const members: Migration = {
       created_at integer not null
     ) strict`,
     "create index sessions_by_member on sessions (member_id)",
+    `create table new_sign_ins (
+      session_id text primary key,
+      member_id text not null references members (id),
+      device text not null,
+      answer text check (answer in ('confirmed', 'ended')),
+      telegram_chat_id text,
+      telegram_message_id text,
+      closed_at integer,
+      created_at integer not null,
+      check ((telegram_chat_id is null) = (telegram_message_id is null))
+    ) strict`,
+    "create index new_sign_ins_by_member on new_sign_ins (member_id)",
   ],
 };

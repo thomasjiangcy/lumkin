@@ -86,14 +86,15 @@ it.live("ends what a session hears once it signs out, and only what that session
     const staying = signedIn(yield* newSession(yield* operatorId));
 
     const left = yield* heard((yield* leaving.get("/updates")).stream);
-    const stayed = yield* heard((yield* staying.get("/updates")).stream, 2);
+    const stayed = yield* heard((yield* staying.get("/updates")).stream, 3);
 
     expect((yield* leaving.post("/sign-out")).status).toBe(204);
     yield* send(main).pipe(Effect.provideService(HttpClient.HttpClient, staying));
 
-    expect(yield* Fiber.join(left)).toEqual([{ type: "listening" }]);
+    expect(yield* Fiber.join(left)).not.toContainEqual({ type: "thread-changed", threadId: main });
     expect(yield* Fiber.join(stayed)).toEqual([
       { type: "listening" },
+      { type: "sign-ins-changed" },
       { type: "thread-changed", threadId: main },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NotSignedIn)),

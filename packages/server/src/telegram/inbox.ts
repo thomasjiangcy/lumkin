@@ -6,6 +6,9 @@ import { SqlClient } from "effect/sql";
 import { disconnect } from "#connections/disconnect.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
+import { confirmSignIn } from "#login/new-sign-ins.ts";
+import { endSignIn } from "#login/sessions.ts";
+import { Member } from "#member/member.ts";
 import { ownerId } from "#people.ts";
 import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
 import { askById, connectedAsks } from "#thread/asks.ts";
@@ -13,7 +16,7 @@ import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
-import { pressed } from "./cards.ts";
+import { pressed, pressedOnSignIn } from "./cards.ts";
 import { received, receivedInGroup } from "./messages.ts";
 
 export type Action =
@@ -41,7 +44,28 @@ export const telegramConnected = Effect.fn("telegram.connected")(function* (user
 
 export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
 
+const answerSignIn = Effect.fn("telegram.answerSignIn")(function* (id: string, mine: boolean) {
+  const { id: memberId } = yield* Member;
+
+  if (mine) {
+    return yield* confirmSignIn(memberId, id);
+  }
+  const { endFor, send } = yield* Updates;
+  const ended = yield* endSignIn(memberId, id);
+
+  if (Option.isSome(ended)) {
+    yield* endFor(ended.value);
+    yield* send({ type: "sign-ins-changed" });
+  }
+});
+
 const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
+  const signIn = pressedOnSignIn(data);
+
+  if (signIn !== null) {
+    yield* answerSignIn(signIn.id, signIn.mine);
+    return {};
+  }
   const button = pressed(data);
 
   if (button === null) {
@@ -98,6 +122,9 @@ const take = Effect.fn("telegram.take")(function* (username: string, update: Upd
 
     if (Option.isSome(thread)) {
       yield* threadChanged(thread.value);
+    }
+    if (!blocked) {
+      yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
     }
   } else if (membership !== undefined) {
     yield* threadFor("telegram", String(membership.chat.id), "shared");

@@ -11,31 +11,41 @@ const mac = {
   id: uuid(1),
   device: { app: "safari" as const, system: "mac" as const },
   here: true,
+  signedInAt: now - 28 * day,
   lastUsedAt: now,
+  unconfirmed: false,
 };
 const phone = {
   id: uuid(2),
   device: { app: "lumkin" as const, system: "iphone" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - 3_600_000,
+  unconfirmed: false,
 };
 const iPad = {
   id: uuid(3),
   device: { app: "lumkin" as const, system: "ipad" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - 4 * day,
+  unconfirmed: false,
 };
 const old = {
   id: uuid(4),
   device: { app: "chrome" as const, system: "windows" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - 24 * day,
+  unconfirmed: false,
 };
 const unknown = {
   id: uuid(5),
   device: { app: "other" as const, system: "other" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - day,
+  unconfirmed: false,
 };
 
 const reading = {

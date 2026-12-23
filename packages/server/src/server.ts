@@ -13,15 +13,10 @@ import { Challenges } from "#login/challenges.ts";
 import { IOSCodes } from "#login/ios-codes.ts";
 import { connectWith, linkFor } from "#login/ios.ts";
 import { SameOrigin } from "#login/middleware.ts";
+import { newSignIn } from "#login/signing-in.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { hashOf } from "#login/links.ts";
-import {
-  endSession,
-  memberWith,
-  newSession,
-  sessionCookieOptions,
-  signedIn,
-} from "#login/sessions.ts";
+import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/sessions.ts";
 import { LinkNotUsable, register, registrationOptions } from "#login/setup.ts";
 import { authenticationOptions, memberSigningIn } from "#login/sign-in.ts";
 import { InstallRoute } from "#machines/install.ts";
@@ -126,7 +121,7 @@ const SignInHandlers = HttpApiBuilder.group(
       .handle("options", () => authenticationOptions(url))
       .handle("signIn", ({ request, payload }) =>
         memberSigningIn(url, payload.response).pipe(
-          Effect.flatMap((memberId) => newSession(memberId, request.headers["user-agent"])),
+          Effect.flatMap((memberId) => newSignIn(memberId, request.headers["user-agent"])),
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
@@ -164,13 +159,16 @@ const SignInHandlers = HttpApiBuilder.group(
 
           if (Option.isSome(member)) {
             yield* endSession(token);
-            yield* Context.get(yield* open(member.value), Updates).endFor(hashOf(token));
+            const { endFor, send } = Context.get(yield* open(member.value), Updates);
+
+            yield* endFor(hashOf(token));
+            yield* send({ type: "sign-ins-changed" });
           }
           yield* HttpApiBuilder.securitySetCookie(SessionCookie, "", {
             ...sessionCookieOptions,
             maxAge: 0,
           });
-        }).pipe(Effect.scoped, Effect.orDie),
+        }).pipe(Effect.scoped, Effect.uninterruptible, Effect.orDie),
       );
   }),
 );

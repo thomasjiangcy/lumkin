@@ -22,19 +22,25 @@ const mac = {
   id: uuid(1),
   device: { app: "safari" as const, system: "mac" as const },
   here: true,
+  signedInAt: now - 28 * day,
   lastUsedAt: now,
+  unconfirmed: false,
 };
 const phone = {
   id: uuid(2),
   device: { app: "lumkin" as const, system: "iphone" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - day,
+  unconfirmed: false,
 };
 const old = {
   id: uuid(3),
   device: { app: "chrome" as const, system: "windows" as const },
   here: false,
+  signedInAt: now - 28 * day,
   lastUsedAt: now - 24 * day,
+  unconfirmed: false,
 };
 
 const read = SignInsAskMessage.SucceededReadSignIns({

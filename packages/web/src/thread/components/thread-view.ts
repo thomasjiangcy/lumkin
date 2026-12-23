@@ -585,6 +585,7 @@ export const ThreadView = Html.component({
       ? projected.items.filter((item) => item.kind !== "pending")
       : projected.items;
     const asks = loaded && !closed ? thread.value.asks : [];
+    const newSignIns = loaded && h.props.thread === "main" ? thread.value.newSignIns : [];
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -779,17 +780,20 @@ export const ThreadView = Html.component({
         model === undefined &&
           telegram === null &&
           (transcription?.problem ?? null) === null &&
-          asks.length === 0
+          asks.length === 0 &&
+          newSignIns.length === 0
           ? undefined
           : h.div.class("disconnections").children(
               at !== null &&
                 PinnedAsks(h, {
                   asks,
+                  newSignIns,
                   expanded: expandedAsk,
                   toggle: (key) => ThreadViewMessage.ToggledAsk({ key }),
                   openDrawer: (ask) => ThreadViewMessage.OpenedDrawer({ ask }),
                   thread: at,
                   origin: h.props.origin,
+                  clock,
                 }),
               model !== undefined &&
                 ModelDisconnected(h, {

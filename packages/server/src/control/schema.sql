@@ -105,7 +105,8 @@ CREATE TABLE settings (
     ) strict;
 
 CREATE TABLE sessions (
-      id text primary key,
+      seq integer primary key autoincrement,
+      id text not null unique,
       token_hash text not null unique,
       member_id text not null references members (id),
       device text not null,
@@ -115,3 +116,17 @@ CREATE TABLE sessions (
     ) strict;
 
 CREATE INDEX sessions_by_member on sessions (member_id);
+
+CREATE TABLE new_sign_ins (
+      session_id text primary key,
+      member_id text not null references members (id),
+      device text not null,
+      answer text check (answer in ('confirmed', 'ended')),
+      telegram_chat_id text,
+      telegram_message_id text,
+      closed_at integer,
+      created_at integer not null,
+      check ((telegram_chat_id is null) = (telegram_message_id is null))
+    ) strict;
+
+CREATE INDEX new_sign_ins_by_member on new_sign_ins (member_id);

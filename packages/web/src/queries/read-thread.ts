@@ -5,6 +5,7 @@ import { HttpApiClient } from "effect/http-api";
 import { Ask, Connection, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
 import { ThreadEvent } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
+import { NewSignIn } from "@lumkin/api/login.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { keepConnected } from "./keep-connected.ts";
@@ -21,6 +22,7 @@ const Thread = Schema.Struct({
   asks: Schema.Array(Ask),
   threads: Schema.Array(ThreadOn),
   connections: Schema.Array(Connection),
+  newSignIns: Schema.Array(NewSignIn),
   connected: Schema.Boolean,
 });
 
@@ -44,6 +46,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             asks: [],
             threads: [],
             connections: [],
+            newSignIns: [],
             connected: false,
           };
 
@@ -69,13 +72,18 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
                 );
           });
 
-          const readNew = Effect.all([readLatest, lumkin.connections.list()]).pipe(
-            Effect.map(([latest, connections]) => {
+          const readNew = Effect.all([
+            readLatest,
+            lumkin.connections.list(),
+            id === "main" ? lumkin.signIns.list() : Effect.succeed([]),
+          ]).pipe(
+            Effect.map(([latest, connections, signIns]) => {
               answered = true;
               thread = {
                 ...latest,
                 events: latest.showSteps ? latest.events : withoutFinishedSteps(latest.events),
                 connections,
+                newSignIns: signIns.filter(({ unconfirmed }) => unconfirmed),
                 connected: true,
               };
               return thread;

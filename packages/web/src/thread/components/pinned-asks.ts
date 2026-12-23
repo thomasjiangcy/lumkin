@@ -6,15 +6,20 @@ import {
   TabletSmartphone,
   UserPlus,
 } from "lucide";
+import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
+import type { NewSignIn } from "@lumkin/api/login.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
+import type { Clock } from "./clock.ts";
 import { markFor, wordsFor } from "./confirm-ask.ts";
+import { deviceIcon, newSignInTitle } from "./devices.ts";
+import { NewSignInAsk } from "./new-sign-in-ask.ts";
 
 export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
@@ -45,50 +50,85 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
 export const inDrawer = (ask: typeof Ask.Type) =>
   ask.kind === "google" || ask.kind === "model" || ask.kind === "transcription";
 
+const Row = <M, R>(
+  h: Html.H<M>,
+  options: {
+    readonly key: string;
+    readonly mark: View.Children<M, never>[number];
+    readonly title: string;
+    readonly open: boolean | "drawer";
+    readonly press: M;
+  },
+  card: () => View.Children<M, R>[number],
+) =>
+  h.div
+    .key(options.key)
+    .class("pinned-ask", options.open === true && "open")
+    .children(
+      h.button
+        .class("pinned-head")
+        .attrs(
+          options.open === "drawer"
+            ? { type: "button", "aria-haspopup": "dialog" }
+            : { type: "button", "aria-expanded": String(options.open) },
+        )
+        .on("click", options.press)
+        .children(
+          h.span.class("ask-mark").children(options.mark),
+          h.span.class("pinned-title").children(options.title),
+          h.span.class("pinned-chevron").children(Icon(h, ChevronRight)),
+        ),
+      options.open === true && h.div.class("pinned-card").children(card()),
+    );
+
 export const PinnedAsks = <M>(
   h: Html.H<M>,
   options: {
     readonly asks: ReadonlyArray<typeof Ask.Type>;
+    readonly newSignIns: ReadonlyArray<typeof NewSignIn.Type>;
     readonly expanded: string | null;
     readonly toggle: (key: string) => M;
     readonly openDrawer: (ask: typeof Ask.Type) => M;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
+    readonly clock: Clock;
   },
 ) =>
-  options.asks.length > 0 &&
+  options.asks.length + options.newSignIns.length > 0 &&
   h.div
     .key("pinned-asks")
     .class("pinned-asks", "paper")
     .attrs({ role: "region", "aria-label": "Waiting for you" })
     .children(
-      options.asks.map((ask) => {
-        const key = `ask-${ask.toolCallId}`;
-        const { mark, title } = headFor(h, ask);
-        const drawn = inDrawer(ask);
-        const open = !drawn && options.expanded === key;
+      ...options.newSignIns.map(({ id, device, signedInAt }) => {
+        const key = `new-sign-in-${id}`;
+        const { now, timeZone } = options.clock;
 
-        return h.div
-          .key(key)
-          .class("pinned-ask", open && "open")
-          .children(
-            h.button
-              .class("pinned-head")
-              .attrs(
-                drawn
-                  ? { type: "button", "aria-haspopup": "dialog" }
-                  : { type: "button", "aria-expanded": String(open) },
-              )
-              .on("click", drawn ? options.openDrawer(ask) : options.toggle(key))
-              .children(
-                h.span.class("ask-mark").children(mark),
-                h.span.class("pinned-title").children(title),
-                h.span.class("pinned-chevron").children(Icon(h, ChevronRight)),
-              ),
-            open &&
-              h.div
-                .class("pinned-card")
-                .children(AskCard(h, { ask, thread: options.thread, origin: options.origin })),
-          );
+        return Row(
+          h,
+          {
+            key,
+            mark: Icon(h, deviceIcon(device)),
+            title: newSignInTitle(device),
+            open: options.expanded === key,
+            press: options.toggle(key),
+          },
+          () => NewSignInAsk(h, { key, props: { id, device, signedInAt, now, timeZone } }),
+        );
+      }),
+      ...options.asks.map((ask) => {
+        const key = `ask-${ask.toolCallId}`;
+        const drawn = inDrawer(ask);
+
+        return Row(
+          h,
+          {
+            key,
+            ...headFor(h, ask),
+            open: drawn ? "drawer" : options.expanded === key,
+            press: drawn ? options.openDrawer(ask) : options.toggle(key),
+          },
+          () => AskCard(h, { ask, thread: options.thread, origin: options.origin }),
+        );
       }),
     );

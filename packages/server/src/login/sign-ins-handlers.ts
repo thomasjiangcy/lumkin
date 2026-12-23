@@ -2,27 +2,26 @@ import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
+import { deviceName } from "@lumkin/api/device-names.ts";
 import type { Device } from "@lumkin/api/login.ts";
 import { Member } from "#member/member.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, openAsks } from "#thread/asks.ts";
 import { threadIn } from "#thread/threads.ts";
 import { Updates } from "#updates.ts";
+import { confirmSignIn } from "./new-sign-ins.ts";
 import { endOtherSignIns, endSignIn, signInsOf } from "./sessions.ts";
 import { sessionToken } from "./while-signed-in.ts";
 
-const nameFor = ({ app, system }: typeof Device.Type) =>
-  `${app === "lumkin" ? "Lumkin app" : app} on ${system}`;
-
 const finishedResult = (devices: ReadonlyArray<typeof Device.Type>) =>
-  `The owner closed the list. They're still signed in on: ${devices.map(nameFor).join(", ")}.`;
+  `The owner closed the list. They're still signed in on: ${devices.map(deviceName).join(", ")}.`;
 
 export const SignInsHandlers = HttpApiBuilder.group(
   MemberApi,
   "signIns",
   Effect.fn(function* (handlers) {
     const { id: memberId } = yield* Member;
-    const { endFor } = yield* Updates;
+    const { endFor, send } = yield* Updates;
 
     return handlers
       .handle("list", () =>
@@ -36,14 +35,26 @@ export const SignInsHandlers = HttpApiBuilder.group(
             return yield* new HttpApiError.NotFound();
           }
           yield* endFor(ended.value);
+          yield* send({ type: "sign-ins-changed" });
         }).pipe(Effect.uninterruptible),
       )
       .handle("endOthers", () =>
         Effect.flatMap(sessionToken, (token) => endOtherSignIns(memberId, token)).pipe(
           Effect.flatMap(Effect.forEach(endFor, { discard: true })),
+          Effect.andThen(send({ type: "sign-ins-changed" })),
           Effect.uninterruptible,
           Effect.orDie,
         ),
+      )
+      .handle("confirm", ({ params: { id } }) =>
+        Effect.gen(function* () {
+          const signIns = yield* Effect.orDie(signInsOf(memberId, yield* sessionToken));
+
+          if (!signIns.some((signIn) => signIn.id === id && signIn.unconfirmed)) {
+            return yield* new HttpApiError.NotFound();
+          }
+          yield* Effect.orDie(confirmSignIn(memberId, id));
+        }).pipe(Effect.uninterruptible),
       )
       .handle("finish", ({ params: { id, toolCallId } }) =>
         Effect.gen(function* () {

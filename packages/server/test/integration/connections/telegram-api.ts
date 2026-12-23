@@ -109,7 +109,7 @@ const Body = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
 export const startTelegramBot = (
   token: string,
   username: string,
-  refuses: (asked: Asked) => boolean = () => false,
+  refuses: (asked: Asked) => boolean | "blocked" = () => false,
 ) =>
   Effect.acquireRelease(
     Effect.promise(async () => {
@@ -157,7 +157,20 @@ export const startTelegramBot = (
             return;
           }
           asked.push({ method, body });
-          if (refuses({ method, body })) {
+          const refused = refuses({ method, body });
+
+          if (refused === "blocked") {
+            response.writeHead(403, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                ok: false,
+                error_code: 403,
+                description: "Forbidden: bot was blocked by the user",
+              }),
+            );
+            return;
+          }
+          if (refused) {
             response.writeHead(400, { "content-type": "application/json" });
             response.end(
               JSON.stringify({

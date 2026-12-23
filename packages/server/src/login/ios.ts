@@ -6,7 +6,8 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, openAsks } from "#thread/asks.ts";
 import { threadIn } from "#thread/threads.ts";
 import { IOSCodes } from "./ios-codes.ts";
-import { newSession, signedIn } from "./sessions.ts";
+import { newSignIn } from "./signing-in.ts";
+import { signedIn } from "./sessions.ts";
 import { PasskeyNotVerified } from "./setup.ts";
 import { memberSigningIn } from "./sign-in.ts";
 
@@ -61,7 +62,7 @@ export const connectWith = Effect.fn("ios.connectWith")(function* (
   if (!accepted) {
     return Option.none();
   }
-  const session = yield* newSession(memberId, userAgent);
+  const session = yield* newSignIn(memberId, userAgent);
 
   yield* Effect.provideContext(carryOn(threadId), lumkin);
 
