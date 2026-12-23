@@ -16,6 +16,16 @@ nonisolated extension UIColor {
   }
 }
 
+extension ShapeStyle where Self == AnyShapeStyle {
+  static var paper: AnyShapeStyle {
+    AnyShapeStyle(
+      .surface
+        .shadow(.inner(color: .edgeLight, radius: 0, y: 1))
+        .shadow(.drop(color: .edgeDark, radius: 0, y: 1))
+        .shadow(.drop(color: .lift, radius: 2.5, y: 2)))
+  }
+}
+
 func loadFonts() {
   let fonts = Bundle.main.urls(forResourcesWithExtension: "woff2", subdirectory: nil) ?? []
 
@@ -66,13 +76,7 @@ struct LumkinButton: ButtonStyle {
           .shadow(.drop(color: .accentEdgeDark, radius: 0, y: 1))
           .shadow(.drop(color: .lift, radius: 2, y: 2)))
     case .plain:
-      shape.fill(
-        .surface
-          .shadow(.inner(color: .edgeLight, radius: 0, y: 1))
-          .shadow(.drop(color: .edgeDark, radius: 0, y: 1))
-          .shadow(.drop(color: .lift, radius: 2.5, y: 2))
-      )
-      .strokeBorder(.hairline)
+      shape.fill(.paper).strokeBorder(.hairline)
     case .quiet:
       EmptyView()
     }

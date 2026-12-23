@@ -199,16 +199,45 @@ nonisolated struct LumkinServer {
     return try Self.decoder.decode(Uploaded.self, from: body)
   }
 
-  func asset(_ hash: String, mediaType: String, as session: Session) -> AVURLAsset {
-    var properties: [HTTPCookiePropertyKey: Any] = [
-      .name: Self.cookie, .value: session.token, .domain: address.url.host() ?? "", .path: "/",
-    ]
-    if address.url.scheme == "https" { properties[.secure] = "TRUE" }
+  func page(of card: OpenCard) -> URL { address.url.appending(path: "asks/\(card.id)") }
 
-    return AVURLAsset(
+  func startSignIn(at path: String, as session: Session) async throws -> URL {
+    var request = request("GET", path, as: session)
+    request.url?.append(queryItems: [URLQueryItem(name: "app", value: nil)])
+    let (_, response) = try await Self.network.data(for: request, delegate: NoRedirects())
+    try Self.check(try Self.status(of: response), is: 302)
+
+    guard
+      let location = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location"),
+      let next = URL(string: location), next.host() != nil
+    else { throw URLError(.badServerResponse) }
+    return next
+  }
+
+  func finishGoogleSignIn(with callback: URL, as session: Session) async throws {
+    var request = request("GET", "connections/google/finish", as: session)
+    guard let url = request.url,
+      var address = URLComponents(url: url, resolvingAgainstBaseURL: true)
+    else { throw URLError(.badURL) }
+
+    address.percentEncodedQuery = callback.query(percentEncoded: true)
+    request.url = address.url
+    let (_, status) = try await send(request)
+    try Self.check(status, is: 200)
+  }
+
+  func cookie(of session: Session) -> HTTPCookie? {
+    let secure = address.url.scheme == "https" ? "; Secure" : ""
+    let set = "\(Self.cookie)=\(session.token); Path=/; HttpOnly; SameSite=Lax\(secure)"
+
+    return HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": set], for: address.url).first
+  }
+
+  func asset(_ hash: String, mediaType: String, as session: Session) -> AVURLAsset {
+    AVURLAsset(
       url: address.url.appending(path: "files/\(hash)"),
       options: [
-        AVURLAssetHTTPCookiesKey: [HTTPCookie(properties: properties)].compactMap(\.self),
+        AVURLAssetHTTPCookiesKey: [cookie(of: session)].compactMap(\.self),
         AVURLAssetOverrideMIMETypeKey: mediaType,
       ])
   }

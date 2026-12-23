@@ -28,6 +28,11 @@ const reading = [
     match: { textContains: "Take your time.", hasToolResult: false },
     reply: [{ type: "tool_call", name: "shell", arguments: { command: "sleep 60" } }],
   },
+  {
+    id: "calendar",
+    match: { textContains: "Connect my calendar.", hasToolResult: false },
+    reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+  },
   ...connectingIOS.slice(1),
 ];
 
