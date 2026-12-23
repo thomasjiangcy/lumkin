@@ -2,6 +2,7 @@ import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
 import { TelegramMark } from "#components/logos.ts";
+import { problemTitle } from "#domain/problems.ts";
 import { AskFlag, AskHead } from "./ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 
@@ -70,7 +71,7 @@ export const TelegramDisconnected = <M>(
     : Disconnected(h, {
         key: "telegram-disconnected",
         mark: TelegramMark(h),
-        title: `@${options.username} is disconnected`,
+        title: problemTitle({ kind: "telegram", account: options.username }),
         meaning:
           options.reconnect === null
             ? "Your Telegram messages won't reach Lumkin until whoever runs it reconnects the bot."

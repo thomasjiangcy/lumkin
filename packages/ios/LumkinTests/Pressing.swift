@@ -10,7 +10,9 @@ func shown(_ view: some View) throws -> UIWindow {
 }
 
 extension UIWindow {
-  var isShowingSheet: Bool { rootViewController?.presentedViewController != nil }
+  var isShowingSheet: Bool {
+    rootViewController?.presentedViewController.map { !$0.isBeingDismissed } ?? false
+  }
 
   func button(_ label: String) -> NSObject? {
     element { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) }

@@ -4,10 +4,20 @@ import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Laptop, Smartphone, Tablet } from "lucide";
 
-import { type Ask, ConnectionKind, filesPerMessage, maxUploadBytes } from "../api/src/api.ts";
+import {
+  type Ask,
+  type Connection,
+  ConnectionKind,
+  filesPerMessage,
+  maxUploadBytes,
+} from "../api/src/api.ts";
 import { Device } from "../api/src/login.ts";
 import { NoTranscript } from "../api/src/content.ts";
-import { ModelProvider } from "../api/src/providers.ts";
+import {
+  ModelProvider,
+  TranscriptionProblem,
+  TranscriptionProvider,
+} from "../api/src/providers.ts";
 import { failureWords } from "../web/src/domain/failures.ts";
 import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
@@ -15,6 +25,8 @@ import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
 import { deviceIcon, newSignInTitle } from "../web/src/thread/components/devices.ts";
 import { titleFor } from "../web/src/domain/asks.ts";
+import { providerOf } from "../web/src/domain/providers.ts";
+import { problemOf, problemTitle } from "../web/src/domain/problems.ts";
 import { uuid } from "../web/src/workbench/uuid.ts";
 
 const source = readFileSync(join(import.meta.dirname, "../web/src/domain/thread.ts"), "utf8");
@@ -128,6 +140,22 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
 ];
 
+const services: ReadonlyArray<typeof Connection.Type> = [
+  ...[true, false].flatMap((refused) => [
+    ...ModelProvider.literals.map((provider) => ({ kind: "model" as const, provider, refused })),
+    { kind: "telegram" as const, account: "lumkin_bot", canReconnect: true, refused },
+    { kind: "google" as const, account: "ana@example.com", refused },
+    { kind: "search" as const, refused },
+  ]),
+  ...TranscriptionProvider.literals.flatMap((provider) =>
+    [null, ...TranscriptionProblem.literals].map((problem) => ({
+      kind: "transcription" as const,
+      provider,
+      problem,
+    })),
+  ),
+];
+
 const marks = new Map([
   [Laptop, "laptop"],
   [Smartphone, "smartphone"],
@@ -190,6 +218,15 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
       };
     }),
     asks: asks.map((ask) => ({ ask, title: titleFor(ask) })),
+    services: services.map((service) => {
+      const problem = problemOf(service);
+
+      return {
+        service,
+        title: problem && problemTitle(problem),
+        logo: problem?.kind === "model" ? providerOf[problem.provider] : null,
+      };
+    }),
     devices: devices.map((device) => ({
       device,
       title: newSignInTitle(device),

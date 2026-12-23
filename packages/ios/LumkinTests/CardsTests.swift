@@ -20,7 +20,7 @@ private struct Pinned: View {
   }
 }
 
-private final class Sheet {
+final class Sheet {
   let page: CardPage
   let window: UIWindow
 

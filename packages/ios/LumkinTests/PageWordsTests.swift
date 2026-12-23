@@ -49,6 +49,12 @@ private struct Page: Decodable {
     let mark: String
   }
 
+  struct Broken: Decodable {
+    let service: Service
+    let title: String?
+    let logo: String?
+  }
+
   struct File: Decodable {
     let file: SentFile
     let about: String
@@ -65,6 +71,7 @@ private struct Page: Decodable {
   let limits: Limits
   let tools: [Tool]
   let asks: [Asked]
+  let services: [Broken]
   let devices: [Arrived]
   let connected: [Connection]
   let failures: [Failed]
@@ -113,6 +120,15 @@ struct PageWordsTests {
     }
   }
 
+  @Test func saysWhatIsDisconnectedAsThePageDoes() throws {
+    for broken in try Page.saved().services {
+      let card = broken.service.broken
+
+      #expect(card?.title == broken.title)
+      if let logo = broken.logo { #expect(card.map { String(describing: $0.mark) } == logo) }
+    }
+  }
+
   @Test func saysWhatWasHeardAsThePageDoes() throws {
     for heard in try Page.saved().heard {
       let clock = Clock(now: heard.now)
@@ -156,7 +172,7 @@ struct PageWordsTests {
       if failure.reconnect == nil {
         #expect(words.next == failure.next)
       } else {
-        #expect(words.next == "Reconnect it in your browser, then send a message to carry on.")
+        #expect(words.next == "Reconnect it, then send a message to carry on.")
       }
     }
   }

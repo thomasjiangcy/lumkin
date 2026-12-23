@@ -40,7 +40,7 @@ nonisolated struct FailureWords: Equatable {
         said: isPlan
           ? "Lumkin isn't signed in to your \(name) plan any more."
           : "\(name) didn't accept Lumkin's connection.",
-        next: "Reconnect it in your browser, then send a message to carry on.")
+        next: "Reconnect it, then send a message to carry on.")
     case "RateLimitError":
       self = waits(
         "\(name) has had too many requests.", "Wait a minute, then send a message to try again.")

@@ -39,8 +39,11 @@ struct CardSheet: View {
   private var opening: some View {
     VStack(alignment: .leading, spacing: .space16) {
       HStack(alignment: .top, spacing: .space12) {
-        CardMark(mark: page.card.mark, size: 36)
-        Text(page.card.title).font(.lumkinLabel).fontWeight(.medium).foregroundStyle(.ink)
+        CardMark(mark: page.card.mark, size: 36, isProblem: page.card.isProblem)
+        Text(page.card.title)
+          .font(.lumkinLabel)
+          .fontWeight(.medium)
+          .foregroundStyle(page.card.isProblem ? .danger : .ink)
       }
       .padding(.trailing, .space32)
       if page.hasFailed {

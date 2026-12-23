@@ -35,6 +35,11 @@ const reading = [
     reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
   },
   {
+    id: "signed-out",
+    match: { textContains: "Are you signed in?" },
+    error: { status: 401, message: "Who?" },
+  },
+  {
     id: "words",
     match: { textContains: "Send me the words.", hasToolResult: false },
     reply: [

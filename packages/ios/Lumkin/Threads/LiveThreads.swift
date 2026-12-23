@@ -9,7 +9,7 @@ final class LiveThreads {
   let main: LiveThread
   private(set) var side: LiveThread?
   private(set) var connection = Connection.connecting
-  private(set) var hasModel: Bool?
+  private(set) var services: [Service]?
   private(set) var newSignIns: [NewSignIn] = []
 
   @ObservationIgnored private let session: Session
@@ -23,6 +23,12 @@ final class LiveThreads {
     self.session = session
     self.drafts = drafts
     main = LiveThread(main: session, drafts: drafts, source: source)
+  }
+
+  var hasModel: Bool? { services?.contains(where: \.isModel) }
+
+  func broken(in thread: LiveThread) -> [OpenCard] {
+    services?.broken(inMain: thread === main) ?? []
   }
 
   func open(on event: String) {
@@ -98,10 +104,10 @@ final class LiveThreads {
 
   private func refresh() async throws {
     let lumkin = LumkinServer(address: session.address)
-    async let hasModel = lumkin.hasModel(as: session)
+    async let services = lumkin.services(as: session)
     async let newSignIns = lumkin.newSignIns(as: session)
     try await main.refresh()
-    self.hasModel = try await hasModel
+    self.services = try await services
     if let side {
       if let event = side.event { side.join(main.thread(on: event)) }
       try await side.refresh()

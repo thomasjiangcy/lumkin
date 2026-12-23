@@ -37,11 +37,11 @@ private struct PinnedCard: View {
   var body: some View {
     Button(action: open) {
       HStack(spacing: .space12) {
-        CardMark(mark: card.mark, size: 32)
+        CardMark(mark: card.mark, size: 32, isProblem: card.isProblem)
         Text(card.title)
           .font(.lumkinLabel)
           .fontWeight(.medium)
-          .foregroundStyle(.ink)
+          .foregroundStyle(card.isProblem ? .danger : .ink)
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, alignment: .leading)
         Icon(image: .chevronRight, size: 16).foregroundStyle(.ink3)
@@ -52,16 +52,20 @@ private struct PinnedCard: View {
       .contentShape(.rect)
     }
     .buttonStyle(.quietPress)
+    .background { if card.isProblem { Rectangle().fill(.dangerTint) } }
   }
 }
 
 struct CardMark: View {
   let mark: OpenCard.Mark
+  let isProblem: Bool
 
   @ScaledMetric private var size: CGFloat
+  @ScaledMetric private var badge = 16
 
-  init(mark: OpenCard.Mark, size: CGFloat) {
+  init(mark: OpenCard.Mark, size: CGFloat, isProblem: Bool = false) {
     self.mark = mark
+    self.isProblem = isProblem
     _size = ScaledMetric(wrappedValue: size)
   }
 
@@ -74,6 +78,18 @@ struct CardMark: View {
       .frame(width: size, height: size)
       .background {
         RoundedRectangle(cornerRadius: .cornerControl).fill(.surface).strokeBorder(.line)
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if isProblem {
+          Text("!")
+            .font(.lumkinNote)
+            .fontWeight(.semibold)
+            .foregroundStyle(.surface)
+            .frame(width: badge, height: badge)
+            .background(.danger, in: .circle)
+            .background { Circle().inset(by: -2).fill(.dangerTint) }
+            .offset(x: .space4, y: .space4)
+        }
       }
       .accessibilityHidden(true)
   }

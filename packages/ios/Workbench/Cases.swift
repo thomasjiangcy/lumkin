@@ -10,4 +10,4 @@ struct Case: Identifiable {
   }
 }
 
-let cases = connectScreen + readingScreen + writing + files + cards
+let cases = connectScreen + readingScreen + writing + files + cards + reconnecting

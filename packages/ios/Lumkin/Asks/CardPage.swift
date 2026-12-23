@@ -10,6 +10,7 @@ import WebKit
   private(set) var height = unknownHeight
   private(set) var isReady = false
   private(set) var hasFailed = false
+  private(set) var isDone = false
   var link: CardLink?
 
   @ObservationIgnored private(set) lazy var web = makePage()
@@ -27,6 +28,8 @@ import WebKit
   }
 
   var id: String { card.id }
+
+  var staysUntilDone: Bool { card.closesItself && isReady }
 
   func open(text: CGFloat) async {
     hasFailed = false
@@ -76,6 +79,8 @@ import WebKit
     };
     const painted = () => requestAnimationFrame(() => requestAnimationFrame(tell));
     new ResizeObserver(painted).observe(document.body);
+    new MutationObserver(() => webkit.messageHandlers.done.postMessage(true))
+      .observe(document.body, { subtree: true, attributeFilter: ["data-done"] });
     """
 
   private var inApp: URL {
@@ -87,7 +92,9 @@ import WebKit
   private func makePage() -> WebPage {
     var configuration = WebPage.Configuration()
 
-    controller.add(Heights { [weak self] in self?.fit($0) }, name: "height")
+    controller.add(
+      Told { [weak self] in if let height = $0 as? Double { self?.fit(height) } }, name: "height")
+    controller.add(Told { [weak self] _ in self?.isDone = true }, name: "done")
     configuration.userContentController = controller
     configuration.websiteDataStore = kept
     return WebPage(
@@ -98,14 +105,14 @@ import WebKit
   }
 }
 
-private final class Heights: NSObject, WKScriptMessageHandler {
-  private let tell: (CGFloat) -> Void
+private final class Told: NSObject, WKScriptMessageHandler {
+  private let tell: (Any) -> Void
 
-  init(tell: @escaping (CGFloat) -> Void) { self.tell = tell }
+  init(tell: @escaping (Any) -> Void) { self.tell = tell }
 
   func userContentController(
     _ controller: WKUserContentController, didReceive message: WKScriptMessage
   ) {
-    if let height = message.body as? Double { tell(height) }
+    tell(message.body)
   }
 }

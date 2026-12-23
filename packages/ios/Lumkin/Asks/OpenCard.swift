@@ -16,17 +16,26 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
   let id: String
   let mark: Mark
   let title: String
+  let path: String
   let needsPasskey: Bool
+  let isProblem: Bool
+
+  var closesItself: Bool { path.hasPrefix("reconnect/") }
 
   private enum Key: CodingKey {
     case id, kind, name, to, from
   }
 
-  init(id: String, mark: Mark, title: String, needsPasskey: Bool = false) {
+  init(
+    id: String, mark: Mark, title: String, path: String? = nil, needsPasskey: Bool = false,
+    isProblem: Bool = false
+  ) {
     self.id = id
     self.mark = mark
     self.title = title
+    self.path = path ?? "asks/\(id)"
     self.needsPasskey = needsPasskey
+    self.isProblem = isProblem
   }
 
   init(from decoder: any Decoder) throws {
@@ -80,7 +89,7 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
     }
   }
 
-  private static func logo(of provider: String?) -> Mark {
+  static func logo(of provider: String?) -> Mark {
     ["claude_plan", "anthropic_api"].contains(provider) ? .anthropic : .openai
   }
 

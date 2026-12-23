@@ -84,7 +84,7 @@ struct ReadingScreen: View {
         TitledPage(
           title: main.writing?.isClosed == true ? "Hi, I'm Lumkin." : Clock().greeting,
           words: main.writing?.isClosed == true
-            ? "Connect a provider in your browser, and we can get started."
+            ? "Connect a provider below, and we can get started."
             : "Tell me what's on your plate, or ask me anything.", problem: nil
         ) {}
       } else {
@@ -114,7 +114,8 @@ struct ReadingScreen: View {
       .safeAreaBar(edge: .bottom, spacing: 0) {
         if let writing = side?.writing {
           Dock(
-            writing: writing, label: "Reply in thread", isOffline: connection == .lost,
+            writing: isBeside ? writing.withoutBroken : writing, label: "Reply in thread",
+            isOffline: connection == .lost,
             ground: .recessed
           )
           .id(opened)
