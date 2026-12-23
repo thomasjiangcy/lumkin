@@ -1,6 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Redacted, Schedule, Schema } from "effect";
+import { Duration, Effect, Layer, Option, Redacted, Schedule, Schema, Stream } from "effect";
+import { LanguageModel } from "effect/ai";
 import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
@@ -15,6 +16,7 @@ import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
+import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -37,6 +39,7 @@ import {
   withTelegramFiles,
   NewWorkspace,
 } from "../new-database.ts";
+import { startRecorder } from "../recorder.ts";
 import { startIssuer } from "./issuer.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { connectedProviders, connectedResult } from "#model/providers.ts";
@@ -297,6 +300,30 @@ it.live("has no model until signed in, and answers what was sent meanwhile", () 
       ]);
     }),
   ),
+);
+
+it.live("keeps each thread's requests together, so OpenAI reuses what it already read", () =>
+  Effect.gen(function* () {
+    const issuer = yield* startIssuer;
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const recorder = yield* startRecorder(url);
+
+    yield* Effect.gen(function* () {
+      yield* finish(issuer.signIn(yield* startSignIn));
+      const { layer } = Option.getOrThrow(yield* Effect.flatMap(Models, ({ current }) => current));
+      const askIn = (threadId: string) =>
+        Stream.runDrain(LanguageModel.streamText({ prompt: "Hello." })).pipe(
+          Effect.provide(layer),
+          Effect.provideService(CurrentThread, threadId),
+        );
+
+      yield* askIn("one");
+      yield* askIn("two");
+      yield* askIn("one");
+    }).pipe(Effect.provide(TestLumkin(ServerForOne, issuer.url, recorder.url)));
+
+    expect(recorder.headers.map((headers) => headers["session-id"])).toEqual(["one", "two", "one"]);
+  }).pipe(Effect.scoped),
 );
 
 it.live("keeps the summaries of the plan's model's thinking", () =>
