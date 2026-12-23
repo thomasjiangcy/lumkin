@@ -1,7 +1,7 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
 import {
@@ -43,6 +43,11 @@ const old = {
   unconfirmed: false,
 };
 
+const lastUsed = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 10, 29)), {
+  day: "numeric",
+  month: "short",
+});
+
 const read = SignInsAskMessage.SucceededReadSignIns({
   signIns: [mac, phone, old],
   now,
@@ -66,7 +71,7 @@ it.live("lists each place with when it was used, and signs out the one asked for
       .toHaveCount(1)
       .expect(Locator.text("Last used yesterday"))
       .toHaveCount(1)
-      .expect(Locator.text("Last used Nov 29"))
+      .expect(Locator.text(`Last used ${lastUsed}`))
       .toHaveCount(1)
       .click(button("Sign out Chrome on Windows"))
       .expectExact(SignOutOne.make({ id: old.id }))
