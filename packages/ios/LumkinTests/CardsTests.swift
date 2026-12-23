@@ -41,13 +41,18 @@ private final class Sheet {
         .find((button) => button.textContent.trim() === words).click()
       """, arguments: ["words": words])
   }
+
+  func skip(in thread: LiveThread) async throws {
+    try await press("Not now")
+    try await until("The card has gone") { !thread.cards.contains(page.card) }
+  }
 }
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct CardsTests {
   private let title = "Connect Google"
 
   private func askingForGoogle(
-    _ use: (Session, LiveThreads, OpenCard) async throws -> Void
+    _ use: (Session, LiveThread, OpenCard) async throws -> Void
   ) async throws {
     let session = try await RealLumkin.session()
 
@@ -55,27 +60,24 @@ private final class Sheet {
       try await RealLumkin.say("Connect my calendar.")
       try await until("The card waits") { threads.main.cards.contains { $0.title == title } }
       try await use(
-        session, threads, try #require(threads.main.cards.first { $0.title == title }))
-      try await until("The card has gone") {
-        !threads.main.cards.contains { $0.title == title }
-      }
+        session, threads.main, try #require(threads.main.cards.first { $0.title == title }))
     }
   }
 
   @Test func opensTheRealCardSignedInUntilItIsAnswered() async throws {
-    try await askingForGoogle { session, _, card in
+    try await askingForGoogle { session, thread, card in
       let sheet = try Sheet(card, as: session)
 
       try await until("The card has loaded") { sheet.page.isReady }
       #expect(sheet.page.height > CardPage.unknownHeight)
       #expect(try await sheet.read("document.body.innerText")?.contains(title) == true)
       #expect(try await sheet.read("location.pathname") == "/asks/\(card.id)")
-      try await sheet.press("Not now")
+      try await sheet.skip(in: thread)
     }
   }
 
   @Test func handsLinksToTheAppInsteadOfLeavingTheCard() async throws {
-    try await askingForGoogle { session, _, card in
+    try await askingForGoogle { session, thread, card in
       let sheet = try Sheet(card, as: session)
 
       try await until("The card has loaded") { sheet.page.isReady }
@@ -85,18 +87,18 @@ private final class Sheet {
         sheet.window.says("That sign-in didn't finish")
       }
       #expect(try await sheet.read("location.pathname") == "/asks/\(card.id)")
-      try await sheet.press("Not now")
+      try await sheet.skip(in: thread)
     }
   }
 
   @Test func letsGoOfACardOnceItsSheetIsGone() async throws {
-    try await askingForGoogle { session, _, card in
+    try await askingForGoogle { session, thread, card in
       weak var kept: CardPage?
       var sheet: Sheet? = try Sheet(card, as: session)
       kept = sheet?.page
 
       try await until("The card has loaded") { sheet?.page.isReady == true }
-      try await sheet?.press("Not now")
+      try await sheet?.skip(in: thread)
       sheet = nil
       try await until("The page has gone") { kept == nil }
     }

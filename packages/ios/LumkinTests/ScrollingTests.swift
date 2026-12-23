@@ -15,10 +15,8 @@ import Testing
 
 private struct Showing: View {
   let shown: Shown
+  let shelf: FileShelf
   let still: Bool
-
-  @State private var shelf = FileShelf(
-    source: .lumkin(.nowhere, kept: .some()))
 
   var body: some View {
     ConversationScreen(conversation: shown.conversation)
@@ -34,13 +32,16 @@ private struct Showing: View {
 
 private final class Screen {
   let shown: Shown
+  let shelf: FileShelf
   private let window: UIWindow
 
-  init(_ items: [ThreadItem], still: Bool = false) throws {
+  init(_ items: [ThreadItem], still: Bool = false, kept: KeptFiles = .some()) throws {
+    shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
     shown = Shown(items)
     let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
     window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: Showing(shown: shown, still: still))
+    window.rootViewController = UIHostingController(
+      rootView: Showing(shown: shown, shelf: shelf, still: still))
     window.makeKeyAndVisible()
   }
 
@@ -186,6 +187,31 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     try await Task.sleep(for: .seconds(1))
     screen.show(talk(0..<31))
     #expect(abs(try await screen.settled().left) < 1)
+  }
+
+  @Test func staysAtTheEndWhenAPhotoLoadsLate() async throws {
+    let kept = KeptFiles.some()
+    let photo = SentFile(hash: "tall", mediaType: "image/png")
+    let picture = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 100)).pngData {
+      $0.fill(CGRect(x: 0, y: 0, width: 80, height: 100))
+    }
+    let screen = try Screen(
+      talk(0..<30) + [
+        you("last"), ThreadItem(id: "photo", kind: .lumkin(Message(files: [photo]))),
+        lumkin("reply"),
+      ], kept: kept)
+    let before = try await screen.settled()
+
+    try await Task.sleep(for: .seconds(1.2))
+    let place = kept.place(for: photo, hash: "tall")
+    try FileManager.default.createDirectory(
+      at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try picture.write(to: place)
+    try await until("The photo has loaded") { screen.shelf.shape(of: photo) != nil }
+    let after = try await screen.settled()
+
+    #expect(after.top > before.top + 40)
+    #expect(abs(after.left) < 1)
   }
 
   @Test func staysAtTheEndWhileTheMessageBoxGrows() async throws {

@@ -12,6 +12,8 @@ nonisolated extension [ThreadEvent] {
         kept.append(event)
       case .answered(let answered):
         if answered.connected != nil { kept.append(event) }
+      case .toolFinished(let finished):
+        if finished.sent != nil { kept.append(event) }
       case .sent, .runFailed:
         kept.append(event)
       case .turnFinished:
@@ -30,7 +32,7 @@ nonisolated extension [ThreadEvent] {
         }
         stepFollows = stepFollows || lastStep != nil
         endsTurn = false
-      case .toolStarted, .toolFinished, .other:
+      case .toolStarted, .other:
         break
       }
     }

@@ -93,7 +93,8 @@ extension ThreadItem {
     case .lumkin(let message):
       [
         "lumkin", message.from, message.steps.isEmpty ? nil : "[\(message.steps.summary)]",
-        message.about, message.text,
+        message.about, message.files.isEmpty ? nil : "files \(message.files.map(\.shownName))",
+        message.text,
       ].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ")
     case .working(let words): "working \(words?.doing ?? "")"
     case .connected(let words): words
@@ -140,6 +141,66 @@ struct TranscriptTests {
       items.map(\.words) == [
         "day Today", "you Where should I stay?", "lumkin Stay at Tombo-no-yu.",
       ])
+  }
+
+  @Test func showsWhatItSentBeforeTheWordsThatFollow() throws {
+    let sending = [
+      input("Make me a packing list"),
+      responded(text("One moment."), call("c1", "send_files"), stop: "toolUse"),
+      """
+      "type": "tool-finished", "data": {"toolCallId": "c1", "isError": false, "sent": [
+      {"type": "file", "hash": "a1", "mediaType": "application/pdf", "size": 84000,
+      "name": "list.pdf"}]}
+      """,
+      responded(text("Here you go.")), ended(),
+    ]
+    let sent = try Told().items(sending[0], sending[1], sending[2])
+    let answered = try Told(newAfter: 2).items(
+      sending[0], sending[1], sending[2], sending[3], sending[4])
+    let withoutSteps = try Told(showSteps: false).items(
+      sending[0], sending[1], sending[2], sending[3], sending[4])
+    let you = ["day Today", "you Make me a packing list"]
+    let file = "lumkin files [\"list.pdf\"]"
+
+    #expect(sent.map(\.words) == you + ["lumkin [Sent files]", file, "working "])
+    #expect(
+      answered.map(\.words)
+        == you + ["lumkin [Sent files]", "new", file, "lumkin Here you go."])
+    #expect(withoutSteps.map(\.words) == you + [file, "lumkin Here you go."])
+    #expect(Set(answered.map(\.id)).count == answered.count)
+  }
+
+  @Test func keepsTrackOfWhatElseItWasDoing() throws {
+    func sent(_ call: String, _ name: String) -> String {
+      """
+      "type": "tool-finished", "data": {"toolCallId": "\(call)", "isError": false, "sent": [
+      {"type": "file", "hash": "a1", "mediaType": "application/pdf", "size": 1, "name": "\(name)"}]}
+      """
+    }
+    let calls = responded(
+      call("c1", "send_files"), call("c2", "shell"), call("c3", "send_files"), stop: "toolUse")
+    let shown = try Told().items(
+      input("Send both"), calls, sent("c1", "one.pdf"), finished("c2", isError: true),
+      sent("c3", "two.pdf"))
+    let hidden = try Told(showSteps: false).items(
+      input("Send both"), calls, sent("c1", "one.pdf"), finished("c2", isError: true),
+      sent("c3", "two.pdf"), ended("stopped"))
+
+    #expect(
+      shown.suffix(3).map(\.words)
+        == ["lumkin files [\"one.pdf\"]", "lumkin files [\"two.pdf\"]", "working "])
+    guard case .lumkin(let message) = shown[2].kind else {
+      Issue.record("The steps are missing")
+      return
+    }
+    let states = message.steps.map { step -> Step.State? in
+      if case .tool(_, let state) = step.kind { state } else { nil }
+    }
+    #expect(states == [.done, .failed, .done])
+    #expect(Set(shown.map(\.id)).count == shown.count)
+    #expect(
+      hidden.suffix(3).map(\.words)
+        == ["lumkin files [\"one.pdf\"]", "lumkin files [\"two.pdf\"]", "stopped"])
   }
 
   @Test func showsWhatItIsDoingInTheReplysPlace() throws {
