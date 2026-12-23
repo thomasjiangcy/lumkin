@@ -9,26 +9,36 @@ final class LiveThreads {
   let main: LiveThread
   private(set) var side: LiveThread?
   private(set) var connection = Connection.connecting
+  private(set) var hasModel: Bool?
 
   @ObservationIgnored private let session: Session
+  @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private var followers = 0
+  @ObservationIgnored private var left: [LiveThread] = []
 
-  init(session: Session) {
+  init(session: Session, drafts: Drafts) {
     self.session = session
-    main = LiveThread("main", session: session)
+    self.drafts = drafts
+    main = LiveThread(main: session, drafts: drafts)
   }
 
-  func open(_ id: String) {
-    guard side?.id != id else { return }
+  func open(on event: String) {
+    guard side?.event != event, let parent = main.message(event) else { return }
 
-    let thread = LiveThread(id, session: session)
+    leave()
+    let sending = left.first { $0.event == event }
+    let thread =
+      sending
+      ?? LiveThread(on: parent, id: main.thread(on: event), session: session, drafts: drafts)
     side = thread
 
     Task {
-      while side === thread, !thread.isLoaded {
+      while side === thread {
         do {
           try await thread.refresh()
-          markRead(thread)
+          return markRead(thread)
+        } catch LumkinServer.Failure.signedOut {
+          return
         } catch {
           try? await Task.sleep(for: .seconds(2))
         }
@@ -37,7 +47,13 @@ final class LiveThreads {
   }
 
   func close() {
+    leave()
     side = nil
+  }
+
+  private func leave() {
+    left.removeAll { !$0.isSending }
+    if let side, side.isSending { left.append(side) }
   }
 
   func follow() async throws {
@@ -76,8 +92,11 @@ final class LiveThreads {
   }
 
   private func refresh() async throws {
+    async let hasModel = LumkinServer(address: session.address).hasModel(as: session)
     try await main.refresh()
+    self.hasModel = try await hasModel
     if let side {
+      if let event = side.event { side.join(main.thread(on: event)) }
       try await side.refresh()
       markRead(side)
     }

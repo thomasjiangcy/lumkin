@@ -12,12 +12,12 @@ struct ReadingView: View {
   init(account: Account, session: Session) {
     self.account = account
     self.session = session
-    _threads = State(initialValue: LiveThreads(session: session))
+    _threads = State(initialValue: LiveThreads(session: session, drafts: account.drafts))
   }
 
   var body: some View {
     ReadingScreen(
-      main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.id,
+      main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.event,
       connection: threads.connection, lumkin: session.address.name, signingOut: signingOut,
       signOutFailed: $signOutFailed, actions: actions
     )
@@ -32,16 +32,25 @@ struct ReadingView: View {
 
   private var actions: ReadingScreen.Actions {
     ReadingScreen.Actions(
-      open: { id in threads.open(id) }, close: threads.close,
+      open: { event in threads.open(on: event) }, close: threads.close,
       signOut: signOut, forget: { try? account.forget() })
   }
 
   private func shown(_ thread: LiveThread) -> Conversation? {
-    guard thread.isLoaded else { return nil }
+    guard thread.isLoaded, let hasModel = threads.hasModel else { return nil }
+
+    @Bindable var thread = thread
+    let isClosed = !hasModel
 
     return Conversation(
-      items: thread.items, earlierShown: thread.earlierShown, earlier: thread.earlier,
-      loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier)
+      items: isClosed ? thread.items.filter { !$0.isWorking } : thread.items,
+      earlierShown: thread.earlierShown, earlier: thread.earlier,
+      loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
+      sent: thread.sent,
+      writing: Writing(
+        draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
+        isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
+        stop: { Task { await thread.stop() } }))
   }
 
   private func follow() async {

@@ -3,12 +3,8 @@ import Testing
 
 @testable import Lumkin
 
-private struct Started: Decodable {
-  let id: String
-}
-
 extension LiveThread {
-  fileprivate var said: [String] {
+  var said: [String] {
     items.compactMap { item in
       switch item.kind {
       case .you(let message), .lumkin(let message): message.text
@@ -18,25 +14,31 @@ extension LiveThread {
     }
   }
 
-  fileprivate var thread: ThreadOn? {
+  var thread: ThreadOn? {
     items.compactMap { item in
       if case .lumkin(let message) = item.kind { message.thread } else { nil }
     }.last
   }
 }
 
-@Suite(.serialized, .timeLimit(.minutes(1))) struct LiveThreadsTests {
-  private func following(
-    as session: Session, _ use: (LiveThreads) async throws -> Void
-  ) async throws {
-    let threads = LiveThreads(session: session)
-    let following = Task { try await threads.follow() }
-    defer { following.cancel() }
-
-    try await until("The main thread loads") { threads.main.isLoaded }
-    try await use(threads)
+extension Drafts {
+  static func some() throws -> Drafts {
+    Drafts(store: try #require(UserDefaults(suiteName: "test-\(UUID().uuidString)")))
   }
+}
 
+func following(
+  as session: Session, drafts: Drafts? = nil, _ use: (LiveThreads) async throws -> Void
+) async throws {
+  let threads = LiveThreads(session: session, drafts: try drafts ?? .some())
+  let following = Task { try await threads.follow() }
+  defer { following.cancel() }
+
+  try await until("The main thread loads") { threads.main.isLoaded }
+  try await use(threads)
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1))) struct LiveThreadsTests {
   @Test func showsWhatIsSaidElsewhereAsItHappens() async throws {
     try await following(as: RealLumkin.session()) { threads in
       #expect(threads.connection == .connected)
@@ -58,23 +60,23 @@ extension LiveThread {
         "main", after: nil, as: session)
       let reply = try #require(
         read.events.last { if case .responded = $0.what { true } else { false } })
-      let answer = try await RealLumkin.page("POST", "threads", ["parentEventId": reply.id])
-      let started = try JSONDecoder().decode(Started.self, from: answer)
+      let started = try await LumkinServer(address: session.address)
+        .startThread(on: reply.id, as: session)
 
-      try await RealLumkin.say("And tomorrow?", in: started.id)
+      try await RealLumkin.say("And tomorrow?", in: started)
       try await until("Its line shows the reply") {
         threads.main.thread?.latest == "Dentist at eleven."
       }
       #expect(threads.main.thread?.unread == true)
 
-      threads.open(started.id)
+      threads.open(on: reply.id)
       threads.close()
       try await Task.sleep(for: .seconds(1))
       let closed = try await LumkinServer(address: session.address).read(
         "main", after: nil, as: session)
-      #expect(closed.threads.first { $0.id == started.id }?.unread == true)
+      #expect(closed.threads.first { $0.id == started }?.unread == true)
 
-      threads.open(started.id)
+      threads.open(on: reply.id)
       try await until("The thread shows") {
         threads.side?.said
           == ["Nothing is planned.", "And tomorrow?", "New", "Dentist at eleven."]
@@ -83,7 +85,7 @@ extension LiveThread {
       }
       try await until("It's read") { threads.main.thread?.unread == false }
 
-      try await RealLumkin.say("What's on today?", in: started.id)
+      try await RealLumkin.say("What's on today?", in: started)
       try await until("The next reply shows") {
         threads.side?.said.last == "Nothing is planned."
       }
@@ -118,7 +120,7 @@ extension LiveThread {
 
   @Test func stopsOnceSignedOut() async throws {
     let session = try await RealLumkin.session()
-    let threads = LiveThreads(session: session)
+    let threads = LiveThreads(session: session, drafts: try .some())
     let following = Task { try await threads.follow() }
 
     try await until("The main thread loads") { threads.main.isLoaded }
@@ -133,7 +135,8 @@ extension LiveThread {
 
   @Test func saysWhenLumkinCannotBeReached() async throws {
     let nowhere = try #require(ServerAddress("http://localhost:9"))
-    let threads = LiveThreads(session: Session(address: nowhere, token: "none"))
+    let threads = LiveThreads(
+      session: Session(address: nowhere, token: "none"), drafts: try .some())
     let following = Task { try await threads.follow() }
     defer { following.cancel() }
 

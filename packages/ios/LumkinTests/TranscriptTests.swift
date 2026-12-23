@@ -11,6 +11,7 @@ private struct Told {
   var threads: [String] = []
   var waiting: [String] = []
   var newAfter: Int?
+  var sent: [SentMessage] = []
 
   func items(_ events: String...) throws -> [ThreadItem] {
     let decoder = JSONDecoder()
@@ -37,6 +38,8 @@ private struct Told {
     transcript.waiting = read.waiting
     transcript.threads = read.threads
     transcript.newAfter = newAfter
+    transcript.sent = sent
+    transcript.findSent()
     return transcript.items
   }
 
@@ -157,7 +160,39 @@ struct TranscriptTests {
     let taken = try Told().items(input("Hi"))
 
     #expect(waiting.map(\.words) == ["day Today", "you Hi", "working "])
-    #expect(waiting == taken)
+    #expect(waiting.map(\.id) == taken.map(\.id))
+    #expect(waiting.map(\.words) == taken.map(\.words))
+  }
+
+  @Test func showsWhatWasSentUntilItTurnsUp() throws {
+    let first = SentMessage(key: "k1", text: "Hi", after: 1)
+    let second = SentMessage(key: "k2", text: "Hi", after: 1)
+    let before = input("Hi", "q0")
+    let hi = #"{"id": "q2", "createdAt": \#(morning), "content": [{"type": "text", "text": "Hi"}]}"#
+
+    func yours(_ told: Told, _ events: String...) throws -> [String] {
+      let items = try events.count == 1 ? told.items(events[0]) : told.items(events[0], events[1])
+      return items.filter { $0.words == "you Hi" }.map(\.id)
+    }
+
+    let none = try yours(Told(sent: [first, second]), before)
+    let one = try yours(Told(sent: [first, second]), before, input("Hi", "q1"))
+    let both = try yours(Told(waiting: [hi], sent: [first, second]), before, input("Hi", "q1"))
+    #expect(none.count == 3)
+    #expect(one == none)
+    #expect(both == none)
+  }
+
+  @Test func aThreadCanStartOnWhatWasSaidOnceItIsTakenIn() throws {
+    let items = try Told().items(input("Hi"), responded(text("Hello."), text("How are you?")))
+    let events = items.map { item -> String? in
+      switch item.kind {
+      case .you(let message), .lumkin(let message): message.event
+      default: nil
+      }
+    }
+
+    #expect(events == [nil, "e1", nil, "e2"])
   }
 
   @Test func putsAThreadUnderTheMessageItIsOn() throws {

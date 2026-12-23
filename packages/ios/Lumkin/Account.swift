@@ -7,10 +7,12 @@ final class Account {
   private(set) var session: Session?
 
   private(set) var endedByLumkin = false
+  private(set) var drafts: Drafts
   private let saved: SavedSession
 
-  init(saved: SavedSession) {
+  init(saved: SavedSession, drafts: Drafts) {
     self.saved = saved
+    self.drafts = drafts
     reopen()
   }
 
@@ -28,6 +30,7 @@ final class Account {
       try? await lumkin.end(opened)
       throw error
     }
+    drafts = drafts.startOver()
     session = opened
     endedByLumkin = false
   }
@@ -46,6 +49,7 @@ final class Account {
 
   func forget() throws {
     try saved.forget()
+    drafts = drafts.startOver()
     session = nil
   }
 }

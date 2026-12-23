@@ -58,7 +58,6 @@ private struct Prose: View {
   var body: some View {
     Text(words)
       .lineHeight(.multiple(factor: .leadingMessage))
-      .textSelection(.enabled)
   }
 }
 

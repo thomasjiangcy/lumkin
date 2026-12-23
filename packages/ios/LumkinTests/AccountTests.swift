@@ -5,29 +5,36 @@ import Testing
 
 @Suite(.serialized) final class AccountTests {
   private let saved = SavedSession(service: "test-\(UUID().uuidString)")
+  private let drafts: Drafts
+
+  init() throws {
+    drafts = try .some()
+  }
 
   deinit {
     try? saved.forget()
   }
 
   @Test func staysConnectedWhenOpenedAgain() async throws {
-    let account = Account(saved: saved)
+    let account = Account(saved: saved, drafts: drafts)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
-    let reopened = try #require(Account(saved: saved).session)
+    let reopened = try #require(Account(saved: saved, drafts: drafts).session)
 
     #expect(reopened == session)
     _ = try await LumkinServer(address: reopened.address).read("main", after: nil, as: reopened)
   }
 
   @Test func signingOutEndsTheSessionOnTheServerToo() async throws {
-    let account = Account(saved: saved)
+    let account = Account(saved: saved, drafts: drafts)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
+    drafts.save(Draft(text: "Only for me"), for: "main")
     try await account.signOut()
 
     #expect(account.session == nil)
-    #expect(Account(saved: saved).session == nil)
+    #expect(drafts.read("main") == Draft())
+    #expect(Account(saved: saved, drafts: drafts).session == nil)
     await #expect {
       _ = try await LumkinServer(address: session.address).read("main", after: nil, as: session)
     } throws: { error in
@@ -38,8 +45,9 @@ import Testing
 
   @Test func aCodeConnectsOnlyOneDevice() async throws {
     let link = try await RealLumkin.shownCode()
-    try await Account(saved: saved).connect(with: link)
-    let another = Account(saved: SavedSession(service: "test-\(UUID().uuidString)"))
+    try await Account(saved: saved, drafts: drafts).connect(with: link)
+    let another = Account(
+      saved: SavedSession(service: "test-\(UUID().uuidString)"), drafts: drafts)
 
     await #expect {
       try await another.connect(with: link)

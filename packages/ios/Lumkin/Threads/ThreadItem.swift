@@ -17,6 +17,12 @@ nonisolated struct ThreadItem: Identifiable, Equatable {
   var seq: Int?
 }
 
+nonisolated extension ThreadItem {
+  var isWorking: Bool {
+    if case .working = kind { true } else { false }
+  }
+}
+
 nonisolated struct Message: Equatable {
   var from: String?
   var steps: [Step] = []
@@ -24,6 +30,7 @@ nonisolated struct Message: Equatable {
   var text = ""
   var about: String?
   var thread: ThreadOn?
+  var event: String?
 }
 
 nonisolated struct Step: Identifiable, Equatable {

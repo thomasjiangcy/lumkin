@@ -26,14 +26,15 @@ struct ReadingScreen: View {
       NavigationStack {
         conversation
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .safeAreaInset(edge: .bottom, spacing: 0) {
-            if main != nil && connection == .lost {
-              Reconnecting().background(.bg).transition(.opacity)
+          .safeAreaBar(edge: .bottom, spacing: 0) {
+            if let writing = main?.writing {
+              Dock(
+                writing: writing, label: "Write to Lumkin", isOffline: connection == .lost,
+                ground: .bg)
             }
           }
-          .animation(.change, value: connection)
-          .background(.bg)
-          .scrollEdgeEffectStyle(.soft, for: .top)
+          .background { Rectangle().fill(.bg).ignoresSafeArea() }
+          .scrollEdgeEffectStyle(.soft, for: .vertical)
           .toolbar { bar }
           .toolbarTitleDisplayMode(.inline)
       }
@@ -54,14 +55,14 @@ struct ReadingScreen: View {
           .transition(still ? .opacity : .move(edge: .trailing))
       }
     }
-    .background(.bg)
+    .background { Rectangle().fill(.bg).ignoresSafeArea() }
     .onGeometryChange(for: Room.self, of: Room.init) { room = $0 }
     .tint(.ink)
     .alert("Couldn't sign out", isPresented: $signOutFailed) {
       Button("Sign out on this device only", role: .destructive, action: actions.forget)
       Button("Cancel", role: .cancel) {}
     }
-    .sheet(isPresented: isOver) { thread.tint(.ink) }
+    .sheet(isPresented: isOver) { thread.tint(.ink).presentationBackground(.recessed) }
   }
 
   private var isWide: Bool { room.width >= 760 && !textSize.isAccessibilitySize }
@@ -80,13 +81,15 @@ struct ReadingScreen: View {
     if let main {
       if main.items.isEmpty {
         TitledPage(
-          title: "Nothing here yet",
-          words: "Write to Lumkin in your browser, and it'll show up here.", problem: nil
+          title: main.writing?.isClosed == true ? "Hi, I'm Lumkin." : Clock().greeting,
+          words: main.writing?.isClosed == true
+            ? "Connect a provider in your browser, and we can get started."
+            : "Tell me what's on your plate, or ask me anything.", problem: nil
         ) {}
       } else {
         ConversationScreen(
           conversation: main, opened: isWide ? opened : nil,
-          openThread: { id in withAnimation(.arrive) { actions.open(id) } })
+          openThread: { event in withAnimation(.arrive) { actions.open(event) } })
       }
     } else if connection == .lost {
       TitledPage(title: "Can't reach Lumkin", words: lumkin, problem: nil) {}
@@ -107,13 +110,16 @@ struct ReadingScreen: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .safeAreaInset(edge: .bottom, spacing: 0) {
-        if side != nil && connection == .lost {
-          Reconnecting().background(.recessed).transition(.opacity)
+      .safeAreaBar(edge: .bottom, spacing: 0) {
+        if let writing = side?.writing {
+          Dock(
+            writing: writing, label: "Reply in thread", isOffline: connection == .lost,
+            ground: .recessed
+          )
+          .id(opened)
         }
       }
-      .animation(.change, value: connection)
-      .background(.recessed)
+      .background { Rectangle().fill(.recessed).ignoresSafeArea() }
       .scrollEdgeEffectHidden(for: .top)
       .safeAreaInset(edge: .top, spacing: 0) {
         Rectangle().fill(.line).frame(height: 1).background(.recessed)
@@ -160,16 +166,6 @@ private struct Loading: View {
         try? await Task.sleep(for: .seconds(TimeInterval.wait))
         withAnimation(.arrive) { isSlow = true }
       }
-  }
-}
-
-private struct Reconnecting: View {
-  var body: some View {
-    Text("Reconnecting")
-      .font(.lumkinNote)
-      .foregroundStyle(.ink2)
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, .space8)
   }
 }
 

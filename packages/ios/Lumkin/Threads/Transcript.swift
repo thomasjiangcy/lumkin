@@ -5,6 +5,7 @@ nonisolated struct Transcript {
   var events: [ThreadEvent] = []
   var waiting: [ThreadRead.Waiting] = []
   var threads: [ThreadOn] = []
+  var sent: [SentMessage] = []
   var showSteps = false
   var newAfter: Int?
   var clock = Clock()
@@ -18,7 +19,10 @@ nonisolated struct Transcript {
     }
     for event in events { told.tell(about: event) }
     for message in waiting {
-      told.you(message.id, message.content, at: message.createdAt, thread: nil)
+      told.you(message.id, message.content, at: message.createdAt)
+    }
+    for message in sent where !message.isInThread {
+      told.you(message.key, [.text(message.text)], at: message.at)
     }
     return told.finish()
   }
@@ -55,7 +59,7 @@ nonisolated private struct Telling {
     switch event.what {
     case .input(let input):
       failure = nil
-      you(input.queueId, input.content, at: input.receivedAt, thread: thread(on: event))
+      you(input.queueId, input.content, at: input.receivedAt, on: event)
     case .responded(let responded):
       failure = responded.error
       replied = responded.stopReason == "stop"
@@ -79,7 +83,7 @@ nonisolated private struct Telling {
         about: sent.event.map {
           "\(transcript.clock.words(for: $0, sentAt: event.createdAt))\($0.place.isEmpty ? "" : ", at \($0.place)")"
         },
-        thread: thread(on: event))
+        thread: thread(on: event), event: event.id)
       add("sent-\(event.id)", .lumkin(message), event.seq)
     case .runFailed(let failed):
       endTurn(running: false)
@@ -103,11 +107,17 @@ nonisolated private struct Telling {
     }
   }
 
-  mutating func you(_ id: String, _ content: [ContentPart], at time: Date, thread: ThreadOn?) {
+  mutating func you(
+    _ queueId: String, _ content: [ContentPart], at time: Date, on event: ThreadEvent? = nil
+  ) {
+    let id = transcript.sent.first { $0.queueId == queueId }?.key ?? queueId
+    let message = Message(
+      files: content.files, text: content.text, thread: event.flatMap { thread(on: $0) },
+      event: event?.id)
+
     endTurn(running: false)
     onDay(time, above: id)
-    add(
-      "you-\(id)", .you(Message(files: content.files, text: content.text, thread: thread)), nil)
+    add("you-\(id)", .you(message), nil)
     working = true
     replied = false
   }
@@ -163,7 +173,10 @@ nonisolated private struct Telling {
         turn.said.append(
           ThreadItem(
             id: "said-\(event.id)-\(parts.count - index)",
-            kind: .lumkin(Message(text: text, thread: isLast ? thread(on: event) : nil)),
+            kind: .lumkin(
+              Message(
+                text: text, thread: isLast ? thread(on: event) : nil,
+                event: isLast ? event.id : nil)),
             seq: event.seq))
       default:
         break
