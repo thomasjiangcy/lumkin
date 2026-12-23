@@ -15,7 +15,7 @@ struct SignedInScreen: View {
   var body: some View {
     TitledPage(title: title, words: lumkin, problem: signOutFailed ? "Couldn't sign out." : nil) {
       Button(signingOut ? "Signing out…" : "Sign out", action: signOut)
-        .buttonStyle(.lumkin(.plain))
+        .buttonStyle(.lumkin(.plain, busy: signingOut))
         .disabled(signingOut)
       if signOutFailed {
         Button("Sign out on this iPhone only", action: forget)

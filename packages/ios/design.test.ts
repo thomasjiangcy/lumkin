@@ -15,10 +15,11 @@ it("has the values and flame that DESIGN.md and the page have; run pnpm tokens a
 
 it("takes every colour, font and size on a screen from DESIGN.md", () => {
   const own =
-    /\.(?:red|blue|green|gray|orange|yellow|black|white|accentColor)\b|(?:foregroundStyle|tint|fill|background)\(\.(?:primary|secondary|tertiary)|\.font\(\.(?!lumkin)|systemFont|\.(?:padding|cornerRadius)\([^)]*?(?<!\w)\d|spacing: [1-9]/g;
-  const found = globSync("Lumkin/**/*.swift", { cwd: import.meta.dirname }).flatMap((path) =>
-    [...at(path).matchAll(own)].map(([value]) => `${path}: ${value}`),
-  );
+    /\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|black|white|clear|accentColor)\b|(?:foregroundStyle|tint|fill|background)\((?:Color)?\.(?:primary|secondary|tertiary)|(?<!UI)Color\(|\.font\(\.(?!lumkin)|Font\.|systemFont|(?:padding|cornerRadius|spacing)(?:\(|: )(?:\.\w+, )?[1-9]/g;
+  const found = globSync("Lumkin/**/*.swift", {
+    cwd: import.meta.dirname,
+    exclude: ["Lumkin/Design/**"],
+  }).flatMap((path) => [...at(path).matchAll(own)].map(([value]) => `${path}: ${value}`));
 
   expect(found).toEqual([]);
 });

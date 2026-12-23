@@ -45,9 +45,13 @@ const Simulators = Schema.fromJsonString(
 export const simulatorNamed = Effect.fnUntraced(function* (wanted: string) {
   const listed = yield* xcrun(["simctl", "list", "devices", "available", "--json"]);
   const { devices } = yield* Schema.decodeEffect(Simulators)(listed);
-  const all = Object.values(devices).flat();
+  const all = Object.entries(devices).flatMap(([runtime, on]) =>
+    on.map((device) => ({ ...device, runtime })),
+  );
   const own = all.find(({ name }) => name === wanted);
-  const iPhone = all.find(({ name }) => name.startsWith("iPhone"));
+  const iPhone = all
+    .filter(({ name }) => name.startsWith("iPhone"))
+    .toSorted((a, b) => b.runtime.localeCompare(a.runtime, "en", { numeric: true }))[0];
 
   if (own !== undefined) {
     return own.udid;
@@ -58,7 +62,13 @@ export const simulatorNamed = Effect.fnUntraced(function* (wanted: string) {
     });
   }
 
-  return (yield* xcrun(["simctl", "create", wanted, iPhone.deviceTypeIdentifier])).trim();
+  return (yield* xcrun([
+    "simctl",
+    "create",
+    wanted,
+    iPhone.deviceTypeIdentifier,
+    iPhone.runtime,
+  ])).trim();
 });
 
 export const workbenchOn = Effect.fnUntraced(function* (device: string) {

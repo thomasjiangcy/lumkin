@@ -32,6 +32,7 @@ nonisolated struct LumkinServer {
 
   private static let network: URLSession = {
     let configuration = URLSessionConfiguration.ephemeral
+    configuration.timeoutIntervalForRequest = 15
     configuration.httpShouldSetCookies = false
     configuration.httpCookieAcceptPolicy = .never
     return URLSession(configuration: configuration)

@@ -28,6 +28,7 @@ struct LumkinButton: ButtonStyle {
   }
 
   let kind: Kind
+  let busy: Bool
 
   @Environment(\.isEnabled) private var isEnabled
 
@@ -41,7 +42,7 @@ struct LumkinButton: ButtonStyle {
       .frame(maxWidth: .infinity, minHeight: 44)
       .background { paper }
       .contentShape(.rect)
-      .opacity(isEnabled ? 1 : 0.4)
+      .opacity(isEnabled || busy ? 1 : 0.4)
       .offset(y: configuration.isPressed ? 1 : 0)
   }
 
@@ -78,7 +79,9 @@ struct LumkinButton: ButtonStyle {
 }
 
 extension ButtonStyle where Self == LumkinButton {
-  static func lumkin(_ kind: LumkinButton.Kind) -> LumkinButton { LumkinButton(kind: kind) }
+  static func lumkin(_ kind: LumkinButton.Kind, busy: Bool = false) -> LumkinButton {
+    LumkinButton(kind: kind, busy: busy)
+  }
 }
 
 struct TitledPage<Actions: View>: View {

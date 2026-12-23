@@ -2,7 +2,8 @@ import { globSync, readFileSync } from "node:fs";
 
 import { expect, it } from "@effect/vitest";
 
-import { problemsIn, stylesheet, tokensIn } from "../design.ts";
+import { designIn, problemsIn, stylesheet, tokensIn } from "../design.ts";
+import { ink, paper } from "#components/qr-code.ts";
 
 const at = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -13,6 +14,13 @@ const sources = (pattern: string) =>
 
 it("has the tokens that DESIGN.md describes; run pnpm tokens after changing it", () => {
   expect(at("tokens.css")).toBe(stylesheet(tokens));
+});
+
+it("draws codes to scan in the light colours, whatever the theme", () => {
+  const { colors } = designIn(at("../../../DESIGN.md"));
+  const light = Object.fromEntries(colors.map(({ name, day }) => [name, day]));
+
+  expect({ paper, ink }).toEqual({ paper: light["surface"], ink: light["ink"] });
 });
 
 it("takes every colour, text size, space, corner and timing from DESIGN.md", () => {

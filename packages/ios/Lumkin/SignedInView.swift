@@ -26,7 +26,12 @@ struct SignedInView: View {
       try await LumkinServer(address: session.address).check(session)
       status = .connected
     } catch LumkinServer.Failure.signedOut {
-      try? account.forget()
+      do {
+        try account.forgetEnded()
+        return
+      } catch {
+        status = .unreachable
+      }
     } catch is CancellationError {
       return
     } catch let error as URLError where error.code == .cancelled {

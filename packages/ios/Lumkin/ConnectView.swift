@@ -12,11 +12,14 @@ struct ConnectView: View {
   var body: some View {
     ConnectScreen(
       canScan: DataScannerViewController.isSupported, connecting: connecting, problem: problem,
-      scan: scan, paste: { connect(with: UIPasteboard.general.string ?? "") }
+      scan: scan, paste: paste
     )
+    .onAppear {
+      if account.endedByLumkin { say(.signedOut) }
+    }
     .sheet(isPresented: $scanning) {
       NavigationStack {
-        CodeScanner(read: scanned)
+        CodeScanner(read: scanned, failed: scannerFailed)
           .ignoresSafeArea()
           .toolbar {
             Button("Cancel", role: .cancel) { scanning = false }
@@ -40,6 +43,15 @@ struct ConnectView: View {
         say(.noCamera)
       }
     }
+  }
+
+  private func paste() {
+    if let text = UIPasteboard.general.string { connect(with: text) }
+  }
+
+  private func scannerFailed() {
+    scanning = false
+    say(.noScanner)
   }
 
   private func scanned(_ text: String) {

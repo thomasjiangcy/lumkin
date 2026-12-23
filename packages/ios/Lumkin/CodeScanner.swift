@@ -5,9 +5,26 @@ import VisionKit
 struct CodeScanner: UIViewControllerRepresentable {
   final class Reader: DataScannerViewControllerDelegate {
     private let read: (String) -> Void
+    private let failed: () -> Void
 
-    init(read: @escaping (String) -> Void) {
+    init(read: @escaping (String) -> Void, failed: @escaping () -> Void) {
       self.read = read
+      self.failed = failed
+    }
+
+    func start(_ scanner: DataScannerViewController) {
+      do {
+        try scanner.startScanning()
+      } catch {
+        Task { failed() }
+      }
+    }
+
+    func dataScanner(
+      _ scanner: DataScannerViewController,
+      becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
+    ) {
+      failed()
     }
 
     func dataScanner(
@@ -23,9 +40,10 @@ struct CodeScanner: UIViewControllerRepresentable {
   @Environment(\.scenePhase) private var scenePhase
 
   let read: (String) -> Void
+  let failed: () -> Void
 
   func makeCoordinator() -> Reader {
-    Reader(read: read)
+    Reader(read: read, failed: failed)
   }
 
   func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -36,7 +54,7 @@ struct CodeScanner: UIViewControllerRepresentable {
   }
 
   func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
-    if scenePhase == .active, !scanner.isScanning { try? scanner.startScanning() }
+    if scenePhase == .active, !scanner.isScanning { context.coordinator.start(scanner) }
   }
 
   static func dismantleUIViewController(

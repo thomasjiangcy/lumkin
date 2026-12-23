@@ -5,6 +5,7 @@ import Observation
 final class Account {
   private(set) var session: Session?
 
+  private(set) var endedByLumkin = false
   private let saved: SavedSession
 
   init(saved: SavedSession) {
@@ -27,6 +28,7 @@ final class Account {
       throw error
     }
     session = opened
+    endedByLumkin = false
   }
 
   func signOut() async throws {
@@ -34,6 +36,11 @@ final class Account {
 
     try await LumkinServer(address: session.address).end(session)
     try forget()
+  }
+
+  func forgetEnded() throws {
+    try forget()
+    endedByLumkin = true
   }
 
   func forget() throws {

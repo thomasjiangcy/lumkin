@@ -154,7 +154,7 @@ The iPhone app is in `packages/ios`. It needs a Mac with Xcode 27, chosen once w
 pnpm --filter @lumkin/ios check
 ```
 
-`packages/ios/Workbench` is a second app, for the simulator only, with every screen in every state and made-up data. The first command shows it and redraws it whenever a file is saved. The second takes a picture of every state in light, dark and large text, and gathers them in one page:
+`packages/ios/Workbench` is a second app, for the simulator only, with every screen in every state and made-up data. The first command shows it and redraws it whenever a file is saved. The second takes a picture of every state in light, dark and large text, and gathers them in one page. Each opens a simulator of its own and leaves it running:
 
 ```bash
 pnpm --filter @lumkin/ios workbench

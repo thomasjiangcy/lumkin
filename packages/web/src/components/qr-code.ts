@@ -1,8 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import { encode } from "uqr";
 
-const paper = "#f7fafb";
-const ink = "#2f4157";
+export const paper = "#f7fafb";
+export const ink = "#2f4157";
 
 export const QrCode = <M>(h: Html.H<M>, text: string, label: string) => {
   const { data, size } = encode(text, { ecc: "M", border: 4 });
