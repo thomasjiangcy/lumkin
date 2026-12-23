@@ -93,6 +93,23 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
   });
 });
 
+it.each(["button", "text"] as const)(
+  "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
+  (pageLinked) => {
+    const card = cardFor(
+      { id: "7", ask: { toolCallId: "call", kind: "sign-ins" }, ranOut: false },
+      42,
+      origin,
+      pageLinked,
+    );
+
+    expect(JSON.stringify(card)).toContain("https://lumkin.example/asks/7");
+    expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(
+      /^You can see where you're signed in on Lumkin's page[^]*\n\nDone\.$/,
+    );
+  },
+);
+
 it("sends the owner to Lumkin's page for an invite's link, and says when they joined", () => {
   const card = cardFor(
     { id: "9", ask: { toolCallId: "call", kind: "invite", name: "Ana & Co" }, ranOut: false },

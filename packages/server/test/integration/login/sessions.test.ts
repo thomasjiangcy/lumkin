@@ -56,6 +56,40 @@ it.live("refuses the API without a session, or once it has ended or expired", ()
   }).pipe(Effect.provide(TestServer)),
 );
 
+it.live("keeps a session going for 30 days after its last use, in the browser too", () =>
+  Effect.gen(function* () {
+    const headers = fromLumkin(yield* newSession(yield* operatorId));
+    const cookie = Effect.map(
+      HttpClient.execute(HttpClientRequest.setHeaders(read, headers)),
+      (response) => response.headers["set-cookie"],
+    );
+
+    expect(yield* cookie).toBeUndefined();
+    yield* TestClock.adjust("29 days");
+    expect(yield* cookie).toContain("Max-Age=2592000");
+    expect(yield* cookie).toBeUndefined();
+    yield* TestClock.adjust("29 days");
+    expect(yield* status(read, headers)).toBe(200);
+    yield* TestClock.adjust("30 days");
+    expect(yield* status(read, headers)).toBe(401);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("lists only the sign-ins that still work", () =>
+  Effect.gen(function* () {
+    yield* newSession(yield* operatorId);
+    yield* TestClock.adjust("20 days");
+    const headers = fromLumkin(yield* newSession(yield* operatorId));
+    const listed = HttpClient.execute(
+      HttpClientRequest.get("/sign-ins").pipe(HttpClientRequest.setHeaders(headers)),
+    ).pipe(Effect.flatMap((response) => response.json));
+
+    expect(yield* listed).toHaveLength(2);
+    yield* TestClock.adjust("10 days");
+    expect(yield* listed).toHaveLength(1);
+  }).pipe(Effect.provide(TestServer)),
+);
+
 it.live("refuses a change from another site, or from no page at all", () =>
   Effect.gen(function* () {
     const { cookie } = fromLumkin(yield* newSession(yield* operatorId));

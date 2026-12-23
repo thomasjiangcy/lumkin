@@ -105,8 +105,11 @@ CREATE TABLE settings (
     ) strict;
 
 CREATE TABLE sessions (
-      token_hash text primary key,
+      id text primary key,
+      token_hash text not null unique,
       member_id text not null references members (id),
+      device text not null,
+      last_used_at integer not null,
       expires_at integer not null,
       created_at integer not null
     ) strict;

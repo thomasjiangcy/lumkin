@@ -14,6 +14,7 @@ import { IOSCodes } from "#login/ios-codes.ts";
 import { connectWith, linkFor } from "#login/ios.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { hashOf } from "#login/links.ts";
 import {
   endSession,
   memberWith,
@@ -85,10 +86,15 @@ const SetupHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("register", ({ payload: { token, response, timeZone } }) =>
+      .handle("register", ({ request, payload: { token, response, timeZone } }) =>
         Effect.gen(function* () {
           yield* checkInvite(token);
-          const { memberId, invite, session } = yield* register(url, token, response);
+          const { memberId, invite, session } = yield* register(
+            url,
+            token,
+            response,
+            request.headers["user-agent"],
+          );
 
           if (timeZone !== undefined) {
             yield* guessTimeZone(timeZone).pipe(Effect.provideContext(yield* open(memberId)));
@@ -118,9 +124,9 @@ const SignInHandlers = HttpApiBuilder.group(
 
     return handlers
       .handle("options", () => authenticationOptions(url))
-      .handle("signIn", ({ payload }) =>
+      .handle("signIn", ({ request, payload }) =>
         memberSigningIn(url, payload.response).pipe(
-          Effect.flatMap(newSession),
+          Effect.flatMap((memberId) => newSession(memberId, request.headers["user-agent"])),
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
@@ -140,8 +146,8 @@ const SignInHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("connectIOS", ({ payload: { code } }) =>
-        connectWith(code).pipe(
+      .handle("connectIOS", ({ request, payload: { code } }) =>
+        connectWith(code, request.headers["user-agent"]).pipe(
           Effect.flatMap(
             Option.match({
               onNone: () => Effect.fail(new HttpApiError.BadRequest()),
@@ -158,7 +164,7 @@ const SignInHandlers = HttpApiBuilder.group(
 
           if (Option.isSome(member)) {
             yield* endSession(token);
-            yield* Context.get(yield* open(member.value), Updates).endFor(token);
+            yield* Context.get(yield* open(member.value), Updates).endFor(hashOf(token));
           }
           yield* HttpApiBuilder.securitySetCookie(SessionCookie, "", {
             ...sessionCookieOptions,
