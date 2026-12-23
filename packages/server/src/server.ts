@@ -9,6 +9,8 @@ import { backToAppOr } from "#connections/google-in-app.ts";
 import { Control } from "#control/control.ts";
 import { inviteWith } from "#control/invites.ts";
 import { operatorId } from "#control/members.ts";
+import { sharedWith } from "#control/shared-files.ts";
+import { download } from "#files/download.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
 import { IOSCodes } from "#login/ios-codes.ts";
@@ -25,7 +27,7 @@ import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
 import { GoogleNotices } from "#google/notices.ts";
-import { Pages } from "./pages.ts";
+import { page, Pages } from "./pages.ts";
 import { guessTimeZone } from "./settings.ts";
 import { Updates } from "./updates.ts";
 
@@ -197,11 +199,35 @@ const ToMembers = Layer.mergeAll(
   HttpRouter.add("*", "/*", appOfWhoeverIsSignedIn(HttpServerResponse.empty({ status: 401 }))),
 );
 
+const expired = Effect.map(page, HttpServerResponse.setStatus(404));
+
+const SharedFiles = HttpRouter.add(
+  "GET",
+  "/shared/:token",
+  Effect.gen(function* () {
+    const { token = "" } = yield* HttpRouter.params;
+    const shared = yield* sharedWith(token);
+
+    if (Option.isNone(shared)) {
+      return yield* expired;
+    }
+    const { open } = yield* Members;
+    const { memberId, hash, name } = shared.value;
+    const found = yield* download({ hash, name: name ?? undefined }, "private, no-store").pipe(
+      Effect.provideContext(yield* open(memberId)),
+    );
+
+    return Option.isSome(found) ? found.value : yield* expired;
+  }).pipe(Effect.orDie),
+  { redactedParams: ["token"] },
+);
+
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(ControlApi).pipe(
     Layer.provide([SystemHandlers, SetupHandlers, SignInHandlers]),
   ),
   Pages,
+  SharedFiles,
   InstallRoute,
   MachineRoute,
   GoogleNotices,

@@ -38,8 +38,8 @@ import {
   startThreadOn,
   threadIn,
 } from "#thread/threads.ts";
-import { fillInFiles, findFile, upload } from "#files/uploads.ts";
-import { FileStore } from "#files/store.ts";
+import { download } from "#files/download.ts";
+import { fillInFiles, upload } from "#files/uploads.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
@@ -153,16 +153,6 @@ const UpdateHandlers = HttpApiBuilder.group(MemberApi, "updates", (handlers) =>
   ),
 );
 
-const shownInPlace = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-
-const partOf = (range: string | undefined, size: number) => {
-  const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/.exec(range ?? "") ?? [];
-  const start = from === "" ? Math.max(0, size - Number(to)) : Number(from);
-  const end = from === "" || to === "" ? size - 1 : Math.min(Number(to), size - 1);
-
-  return (from === "" && to === "") || start > end ? undefined : { start, end };
-};
-
 const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
   handlers
     .handleRaw("upload", ({ request, headers }) =>
@@ -185,41 +175,11 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
         ),
       ),
     )
-    .handleRaw("download", ({ params, query, request }) =>
-      Effect.gen(function* () {
-        const found = yield* Effect.orDie(findFile(params.hash));
-
-        if (Option.isNone(found)) {
-          return yield* new HttpApiError.NotFound();
-        }
-
-        const { mediaType, size } = found.value;
-        const part = partOf(request.headers.range, size);
-        const store = yield* FileStore;
-        const disposition = shownInPlace.has(mediaType) ? "inline" : "attachment";
-
-        const contents = store.get(
-          params.hash,
-          part && { offset: part.start, bytesToRead: part.end - part.start + 1 },
-        );
-
-        return HttpServerResponse.stream(Stream.orDie(contents), {
-          status: part === undefined ? 200 : 206,
-          contentType: mediaType,
-          contentLength: part === undefined ? size : part.end - part.start + 1,
-          headers: {
-            "accept-ranges": "bytes",
-            ...(part && { "content-range": `bytes ${part.start}-${part.end}/${size}` }),
-            "content-disposition":
-              query.name === undefined
-                ? disposition
-                : `${disposition}; filename*=UTF-8''${encodeURIComponent(query.name)}`,
-            "content-security-policy": "sandbox; default-src 'none'",
-            "x-content-type-options": "nosniff",
-            "cache-control": "private, max-age=31536000, immutable",
-          },
-        });
-      }),
+    .handleRaw("download", ({ params, query }) =>
+      download({ ...params, ...query }, "private, max-age=31536000, immutable").pipe(
+        Effect.orDie,
+        orNotFound,
+      ),
     ),
 );
 

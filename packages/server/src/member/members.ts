@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import { memberIds } from "#control/members.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
+import type { FileStore } from "#files/store.ts";
 import type { MachineSessions } from "#machines/sessions.ts";
 import type { Inbox } from "#telegram/inbox.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -13,6 +14,7 @@ import { Member } from "./member.ts";
 
 export type Opened =
   | MemberApp
+  | FileStore
   | SqlClient.SqlClient
   | Updates
   | Wakeup

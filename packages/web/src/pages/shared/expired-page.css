@@ -1,0 +1,36 @@
+@scope (.expired-page) {
+  :scope {
+    max-width: 28rem;
+    margin: var(--space-64) auto;
+    padding: 0 var(--space-24);
+  }
+
+  .expired-page-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    margin-bottom: var(--space-24);
+    font-family: var(--font-serif);
+    font-size: var(--text-title-2);
+
+    svg {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+
+  h1 {
+    margin: 0;
+    font-family: inherit;
+    font-size: var(--text-lead);
+    font-weight: 500;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+
+  p {
+    margin: var(--space-4) 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-label);
+  }
+}

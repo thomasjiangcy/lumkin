@@ -1,20 +1,32 @@
-import { mkdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, renameSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
-import { Effect, Redacted, type Scope } from "effect";
+import { Clock, Duration, Effect, Redacted, type Scope } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
+import { Control } from "#control/control.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";
 import { telegramForApps } from "./connections/telegram-app.ts";
 import { chatting } from "./chatting.ts";
-import { startEmulator } from "./emulator.ts";
-import { eventually, type Person, twoPeople, using } from "./home.ts";
+import { calls, startEmulator } from "./emulator.ts";
+import {
+  eventually,
+  type Home,
+  inControl,
+  inDatabase,
+  type Person,
+  savedBy,
+  twoPeople,
+  using,
+} from "./home.ts";
 
 const token = "123:fake";
 const username = "lumkin_home_bot";
 const account = 7;
+const group = -100;
 const picture = "\u0089PNG\r\n\u001a\n and the rest";
 
 const until = (done: () => boolean) =>
@@ -36,6 +48,8 @@ const withFiles = <A, E>(
     got: (chat: number) => ReadonlyArray<unknown>,
     ana: Person,
     ask: Effect.Success<ReturnType<typeof using>>["ask"],
+    home: Home,
+    asked: Effect.Effect<string>,
   ) => Effect.Effect<A, E, Scope.Scope>,
   refuses?: Parameters<typeof startTelegramBot>[2],
 ) =>
@@ -79,6 +93,8 @@ const withFiles = <A, E>(
             (from) => got(from).slice(from === account ? 1 : 0),
             ana,
             page.ask,
+            home,
+            Effect.map(calls(model.url), (made) => JSON.stringify(made)),
           );
         }),
       () => lumkinWith({ telegram: Telegram.layerAt(bot.url, layer) }),
@@ -173,5 +189,109 @@ it.live("says when a kept file is gone, rather than holding up what comes after 
       }
       return method === "sendPhoto";
     },
+  );
+});
+
+it.live("gives a group a link that anyone can open for 24 hours", () =>
+  withFiles([sends("Send the trip", ["trip.mp4"])], (chat, _, ana, ask, home) =>
+    Effect.gen(function* () {
+      const visit = (path: string, range?: string) =>
+        Effect.promise(async () => {
+          const response = await fetch(`${home.url}${path}`, {
+            headers: range === undefined ? {} : { range },
+          });
+
+          return {
+            status: response.status,
+            headers: Object.fromEntries(response.headers),
+            size: (await response.arrayBuffer()).byteLength,
+          };
+        });
+
+      chat.adds(account, group);
+      chat.says(account, `@${username} Hello`, group);
+      yield* until(() => chat.told(group).length === 1);
+      const [folder = ""] = yield* inDatabase(ana, (database) =>
+        database
+          .prepare("select workspace_id as id from external_threads where external_id = ?")
+          .all(String(group))
+          .map(({ id }) => join(ana.folder, "groups", String(id))),
+      );
+      mkdirSync(folder, { recursive: true });
+      renameSync(join(ana.folder, "workspace", "trip.mp4"), join(folder, "trip.mp4"));
+
+      chat.says(account, `@${username} Send the trip`, group);
+      yield* until(() => chat.told(group).length === 3);
+      const [, words = ""] = chat.told(group).map(String);
+      const [, link = ""] = /<a href="([^"]+)">Download<\/a>/.exec(words) ?? [];
+
+      expect(words.replace(link, "")).toBe(
+        '<b>trip.mp4</b> · 50 MB\n<a href="">Download</a>\nAnyone with this link can open it for 24 hours.',
+      );
+      expect(link).toMatch(new RegExp(`^${home.url}/shared/[\\w-]{43}$`));
+      const { pathname } = new URL(link);
+
+      expect(yield* visit(pathname)).toMatchObject({
+        status: 200,
+        size: 50_000_001,
+        headers: {
+          "content-disposition": "attachment; filename*=UTF-8''trip.mp4",
+          "content-type": "video/mp4",
+          "cache-control": "private, no-store",
+        },
+      });
+      expect(yield* visit(pathname, "bytes=10-19")).toMatchObject({ status: 206, size: 10 });
+      expect((yield* visit(`${pathname}x`)).status).toBe(404);
+      expect((yield* ask(pathname.replace("/shared/", "/files/"))).status).toBe(404);
+      expect(savedBy(ana.folder)).not.toContain(pathname.slice("/shared/".length));
+
+      const expired = yield* inControl(
+        home,
+        Effect.gen(function* () {
+          const control = yield* Control;
+          const now = yield* Clock.currentTimeMillis;
+          const [left] = yield* control`select expires_at - ${now} as ms from shared_files`;
+
+          yield* control`update shared_files set expires_at = ${now}`;
+          return Number(left?.["ms"]);
+        }),
+      );
+      expect(expired).toBeGreaterThan(Duration.toMillis(Duration.hours(23)));
+      expect(expired).toBeLessThanOrEqual(Duration.toMillis(Duration.hours(24)));
+
+      const page = yield* ask(pathname, undefined, "");
+      expect(page.status).toBe(404);
+      expect(page.text).toContain('<div id="root">');
+      expect(page.text).not.toContain("trip");
+    }),
+  ),
+);
+
+it.live("sends the copy it kept again, only in the chat it was sent to", () => {
+  const again = `attachments/${createHash("sha256").update(picture, "latin1").digest("hex").slice(0, 8)}/map.png`;
+
+  return withFiles(
+    [
+      sends("Send the map", ["map.png"]),
+      sends("Same one again", [again]),
+      sends("Try it here", [again]),
+    ],
+    (chat, got, ana, _, __, asked) =>
+      Effect.gen(function* () {
+        chat.says(account, "Send the map");
+        yield* until(() => got(account).length === 2);
+        rmSync(join(ana.folder, "workspace", "map.png"));
+
+        chat.says(account, "Same one again");
+        yield* until(() => got(account).length === 4);
+        expect(got(account)[2]).toEqual(["sendPhoto", photo]);
+        expect(yield* asked).toContain(`use: ${again}`);
+
+        chat.adds(account, group);
+        chat.says(account, `@${username} Try it here`, group);
+        yield* until(() => got(group).length === 1);
+        expect(got(group)).toEqual([["sendMessage", "Here you go."]]);
+        expect(yield* asked).toContain(`Nothing was sent. ${again} doesn't exist.`);
+      }),
   );
 });
