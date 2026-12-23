@@ -61,12 +61,17 @@ struct ReadingView: View {
         attaching: Attaching(
           add: thread.attachments.add, remove: thread.attachments.remove,
           retry: thread.attachments.retry, say: thread.attachments.say),
-        cards: thread.cards, page: page))
+        cards: thread.cards, page: page,
+        newSignIns: thread === threads.main ? threads.newSignIns : [], answer: answer))
   }
 
   private func page(of card: OpenCard) -> CardPage {
     CardPage(
       card, at: LumkinServer(address: session.address).page(of: card), as: session, kept: kept)
+  }
+
+  private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {
+    try await LumkinServer(address: session.address).answer(signIn, given, as: session)
   }
 
   private func follow() async {

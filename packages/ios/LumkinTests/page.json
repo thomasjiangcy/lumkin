@@ -1543,6 +1543,392 @@
       "title": "Remove Studio?"
     }
   ],
+  "devices": [
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "mac"
+      },
+      "title": "New sign-in: Lumkin app on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "windows"
+      },
+      "title": "New sign-in: Lumkin app on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "linux"
+      },
+      "title": "New sign-in: Lumkin app on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Lumkin app on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Lumkin app on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Lumkin app on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "android"
+      },
+      "title": "New sign-in: Lumkin app on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "lumkin",
+        "system": "other"
+      },
+      "title": "New sign-in: Lumkin app",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "mac"
+      },
+      "title": "New sign-in: Safari on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "windows"
+      },
+      "title": "New sign-in: Safari on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "linux"
+      },
+      "title": "New sign-in: Safari on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Safari on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Safari on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Safari on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "android"
+      },
+      "title": "New sign-in: Safari on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "safari",
+        "system": "other"
+      },
+      "title": "New sign-in: Safari",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "mac"
+      },
+      "title": "New sign-in: Chrome on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "windows"
+      },
+      "title": "New sign-in: Chrome on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "linux"
+      },
+      "title": "New sign-in: Chrome on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Chrome on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Chrome on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Chrome on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "android"
+      },
+      "title": "New sign-in: Chrome on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "chrome",
+        "system": "other"
+      },
+      "title": "New sign-in: Chrome",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "mac"
+      },
+      "title": "New sign-in: Edge on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "windows"
+      },
+      "title": "New sign-in: Edge on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "linux"
+      },
+      "title": "New sign-in: Edge on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Edge on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Edge on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Edge on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "android"
+      },
+      "title": "New sign-in: Edge on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "edge",
+        "system": "other"
+      },
+      "title": "New sign-in: Edge",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "mac"
+      },
+      "title": "New sign-in: Firefox on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "windows"
+      },
+      "title": "New sign-in: Firefox on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "linux"
+      },
+      "title": "New sign-in: Firefox on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Firefox on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Firefox on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Firefox on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "android"
+      },
+      "title": "New sign-in: Firefox on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "firefox",
+        "system": "other"
+      },
+      "title": "New sign-in: Firefox",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "mac"
+      },
+      "title": "New sign-in: Browser on Mac",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "windows"
+      },
+      "title": "New sign-in: Browser on Windows",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "linux"
+      },
+      "title": "New sign-in: Browser on Linux",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "chromeos"
+      },
+      "title": "New sign-in: Browser on ChromeOS",
+      "mark": "laptop"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "iphone"
+      },
+      "title": "New sign-in: Browser on iPhone",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "ipad"
+      },
+      "title": "New sign-in: Browser on iPad",
+      "mark": "tablet"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "android"
+      },
+      "title": "New sign-in: Browser on Android",
+      "mark": "smartphone"
+    },
+    {
+      "device": {
+        "app": "other",
+        "system": "other"
+      },
+      "title": "New sign-in: Browser",
+      "mark": "laptop"
+    }
+  ],
   "connected": [
     {
       "connected": {

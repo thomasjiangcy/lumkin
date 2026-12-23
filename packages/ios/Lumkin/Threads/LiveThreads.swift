@@ -10,6 +10,7 @@ final class LiveThreads {
   private(set) var side: LiveThread?
   private(set) var connection = Connection.connecting
   private(set) var hasModel: Bool?
+  private(set) var newSignIns: [NewSignIn] = []
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private let drafts: Drafts
@@ -96,7 +97,9 @@ final class LiveThreads {
   }
 
   private func refresh() async throws {
-    async let hasModel = LumkinServer(address: session.address).hasModel(as: session)
+    let lumkin = LumkinServer(address: session.address)
+    async let hasModel = lumkin.hasModel(as: session)
+    async let newSignIns = lumkin.newSignIns(as: session)
     try await main.refresh()
     self.hasModel = try await hasModel
     if let side {
@@ -104,6 +107,7 @@ final class LiveThreads {
       try await side.refresh()
       markRead(side)
     }
+    self.newSignIns = try await newSignIns
   }
 
   private func markRead(_ thread: LiveThread) {

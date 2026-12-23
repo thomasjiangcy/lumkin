@@ -43,6 +43,12 @@ private struct Page: Decodable {
     let title: String
   }
 
+  struct Arrived: Decodable {
+    let device: NewSignIn.Device
+    let title: String
+    let mark: String
+  }
+
   struct File: Decodable {
     let file: SentFile
     let about: String
@@ -59,6 +65,7 @@ private struct Page: Decodable {
   let limits: Limits
   let tools: [Tool]
   let asks: [Asked]
+  let devices: [Arrived]
   let connected: [Connection]
   let failures: [Failed]
 
@@ -88,6 +95,15 @@ struct PageWordsTests {
   @Test func saysWhatWasConnectedAsThePageDoes() throws {
     for connection in try Page.saved().connected {
       #expect(connection.connected.words == connection.words)
+    }
+  }
+
+  @Test func namesEachNewSignInAsThePageDoes() throws {
+    for arrived in try Page.saved().devices {
+      let card = NewSignIn(id: "", device: arrived.device, signedInAt: .now).card
+
+      #expect(card.title == arrived.title)
+      #expect(String(describing: card.mark) == arrived.mark)
     }
   }
 

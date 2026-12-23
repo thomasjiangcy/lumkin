@@ -19,6 +19,10 @@ private func page(of card: OpenCard) -> CardPage {
   return CardPage(card, at: address)
 }
 
+private let arrived = NewSignIn(
+  id: "sign-in", device: NewSignIn.Device(app: "chrome", system: "windows"),
+  signedInAt: .now - 300)
+
 private let asked =
   trip + [
     you("20", "Can you put the inn in my calendar?"),
@@ -56,6 +60,26 @@ private struct Opened: View {
     Cards(cards: [card])
       .sheet(isPresented: $isOpen) { CardSheet(page: page(of: card)) }
       .task { isOpen = true }
+  }
+}
+
+private struct Asking: View {
+  var fails = false
+
+  @State private var signIns = [arrived]
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(
+        items: asked,
+        writing: Writing(
+          draft: .constant(""), cards: [google], page: page, newSignIns: signIns,
+          answer: { _, _ in
+            try await Task.sleep(for: .seconds(1))
+            if fails { throw URLError(.notConnectedToInternet) }
+            signIns = []
+          })), side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
+      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
   }
 }
 
@@ -102,5 +126,7 @@ let cards = [
   Case("Cards/open-transcription", Opened(card: transcription)),
   Case("Cards/open-search", Opened(card: search)),
   Case("Cards/open-switch", Opened(card: change)),
+  Case("Cards/new-sign-in", Asking()),
+  Case("Cards/new-sign-in-fails", Asking(fails: true)),
   Case("Cards/did-not-open", Opened(card: lost)),
 ]

@@ -24,13 +24,7 @@ struct CardSheet: View {
       .accessibilityHidden(!page.isReady)
       opening.opacity(page.isReady ? 0 : 1)
     }
-    .overlay(alignment: .topTrailing) {
-      Button("Close", systemImage: "xmark", role: .close) { dismiss() }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .padding(.space16)
-    }
+    .overlay(alignment: .topTrailing) { CloseButton { dismiss() } }
     .animation(.change, value: page.isReady)
     .modifier(Fitted(height: height))
     .modifier(FollowsLinks(page: page))
@@ -63,7 +57,19 @@ struct CardSheet: View {
   }
 }
 
-private struct Fitted: ViewModifier, Animatable {
+struct CloseButton: View {
+  let close: () -> Void
+
+  var body: some View {
+    Button("Close", systemImage: "xmark", role: .close, action: close)
+      .labelStyle(.iconOnly)
+      .buttonStyle(.glass)
+      .buttonBorderShape(.circle)
+      .padding(.space16)
+  }
+}
+
+struct Fitted: ViewModifier, Animatable {
   var height: CGFloat
 
   var animatableData: CGFloat {

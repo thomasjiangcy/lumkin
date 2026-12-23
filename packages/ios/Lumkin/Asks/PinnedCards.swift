@@ -88,8 +88,11 @@ struct CardMark: View {
     case .parallel: .parallel
     case .audioLines: .audioLines
     case .hardDrive: .hardDrive
+    case .laptop: .laptop
     case .monitorSmartphone: .monitorSmartphone
     case .pcCase: .pcCase
+    case .smartphone: .smartphone
+    case .tablet: .tablet
     case .tabletSmartphone: .tabletSmartphone
     case .userPlus: .userPlus
     }
