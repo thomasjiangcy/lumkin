@@ -8,6 +8,15 @@ struct Writing {
   var startsTyping = false
   var send: () -> Void = {}
   var stop: () -> Void = {}
+  var attached: [Attached] = []
+  var attaching = Attaching()
+}
+
+struct Attaching {
+  var add: ([PickedFile]) -> Void = { _ in }
+  var remove: (Attached.ID) -> Void = { _ in }
+  var retry: (Attached.ID) -> Void = { _ in }
+  var say: (String) -> Void = { _ in }
 }
 
 struct Dock: View {
@@ -60,49 +69,39 @@ private struct MessageBox: View {
   let label: String
   let isTyping: FocusState<Bool>.Binding
 
+  @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: .body) private var line = 36
   @State private var finishedWord = false
 
   var body: some View {
-    HStack(alignment: .bottom, spacing: .space8) {
-      Group {
-        if writing.isClosed {
-          Text(label)
-            .foregroundStyle(Color.placeholder)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-          TextField(
-            label, text: writing.draft,
-            prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
-          )
-          .foregroundStyle(.ink)
-          .tint(.warm)
-          .lineLimit(1...7)
-          .focused(isTyping)
-          .onKeyPress(.return, phases: .down) { _ in
-            finishedWord = UIApplication.shared.finishWord()
-            return finishedWord ? .handled : .ignored
-          }
-          .onSubmit {
-            isTyping.wrappedValue = true
-            if !finishedWord && !isBlank { writing.send() }
-            finishedWord = false
-          }
-          .accessibilityLabel(label)
-        }
+    VStack(spacing: 0) {
+      if !writing.attached.isEmpty {
+        Tray(
+          files: writing.attached, remove: writing.attaching.remove,
+          retry: writing.attaching.retry
+        )
+        .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
-      .font(.lumkinBody)
-      .lineHeight(.multiple(factor: .leadingMessage))
-      .padding(.vertical, .space6)
-      .frame(minHeight: line)
-      SendButton(
-        stops: writing.isWorking && isBlank, size: min(line, 44), send: writing.send,
-        stop: writing.stop
-      )
-      .disabled(isBlank && !writing.isWorking)
+      if textSize.isAccessibilitySize {
+        VStack(spacing: 0) {
+          field.padding(.horizontal, .space8)
+          HStack {
+            add
+            Spacer()
+            send
+          }
+        }
+        .padding(.space6)
+      } else {
+        HStack(alignment: .bottom, spacing: .space4) {
+          add
+          field
+          send
+        }
+        .padding(.space6)
+      }
     }
-    .padding(.leading, .space12)
-    .padding([.vertical, .trailing], .space6)
+    .animation(.change, value: writing.attached.isEmpty)
     .background {
       RoundedRectangle(cornerRadius: .cornerCard)
         .fill(
@@ -118,7 +117,61 @@ private struct MessageBox: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
   }
 
-  private var isBlank: Bool { writing.draft.wrappedValue.isBlank }
+  private var add: some View {
+    AddButton(
+      size: min(line, 44), room: max(Attachments.most - writing.attached.count, 1),
+      attaching: writing.attaching)
+  }
+
+  private var field: some View {
+    Group {
+      if writing.isClosed {
+        Text(label)
+          .foregroundStyle(Color.placeholder)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        TextField(
+          label, text: writing.draft,
+          prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
+        )
+        .foregroundStyle(.ink)
+        .tint(.warm)
+        .lineLimit(1...7)
+        .focused(isTyping)
+        .onKeyPress(.return, phases: .down) { _ in
+          finishedWord = UIApplication.shared.finishWord()
+          return finishedWord ? .handled : .ignored
+        }
+        .onSubmit {
+          isTyping.wrappedValue = true
+          if !finishedWord && canSend { writing.send() }
+          finishedWord = false
+        }
+        .accessibilityLabel(label)
+      }
+    }
+    .font(.lumkinBody)
+    .lineHeight(.multiple(factor: .leadingMessage))
+    .padding(.vertical, .space6)
+    .frame(minHeight: line)
+  }
+
+  private var send: some View {
+    SendButton(
+      stops: stops, size: min(line, 44), send: writing.send,
+      stop: writing.stop
+    )
+    .disabled(!stops && !canSend)
+  }
+
+  private var isEmpty: Bool { writing.draft.wrappedValue.isBlank && writing.attached.isEmpty }
+
+  private var stops: Bool { writing.isWorking && isEmpty }
+
+  private var canSend: Bool {
+    !isEmpty && writing.attached.count <= Attachments.most
+      && writing.attached.allSatisfy { $0.state == .ready }
+  }
 }
 
 private struct SendButton: View {

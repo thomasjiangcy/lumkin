@@ -34,6 +34,7 @@ struct ReadingScreen: View {
             }
           }
           .background { Rectangle().fill(.bg).ignoresSafeArea() }
+          .modifier(TakesDrops(writing: main?.writing))
           .scrollEdgeEffectStyle(.soft, for: .vertical)
           .toolbar { bar }
           .toolbarTitleDisplayMode(.inline)
@@ -120,6 +121,7 @@ struct ReadingScreen: View {
         }
       }
       .background { Rectangle().fill(.recessed).ignoresSafeArea() }
+      .modifier(TakesDrops(writing: side?.writing))
       .scrollEdgeEffectHidden(for: .top)
       .safeAreaInset(edge: .top, spacing: 0) {
         Rectangle().fill(.line).frame(height: 1).background(.recessed)

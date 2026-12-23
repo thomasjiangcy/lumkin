@@ -54,6 +54,10 @@ import UIKit
     return UIImage(cgImage: try await stills.image(at: .zero).image)
   }
 
+  static func still(from place: URL, atLeast side: CGFloat) async throws -> UIImage {
+    try await still(from: AVURLAsset(url: place), atLeast: side)
+  }
+
   @concurrent nonisolated static func read(_ file: URL, atLeast side: CGFloat) async throws
     -> UIImage
   {

@@ -22,7 +22,7 @@ nonisolated struct Transcript {
       told.you(message.id, message.content, at: message.createdAt)
     }
     for message in sent where !message.isInThread {
-      told.you(message.key, [.text(message.text)], at: message.at)
+      told.you(message.key, message.content, at: message.at)
     }
     return told.finish()
   }

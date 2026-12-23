@@ -4,6 +4,9 @@ import UIKit
 nonisolated struct FileSource {
   let fetch: @MainActor (SentFile) async throws -> URL
   let asset: @MainActor (SentFile) -> AVURLAsset?
+  let upload:
+    @MainActor (PreparedFile, _ told: @escaping @MainActor (Double) -> Void) async throws ->
+      SentFile
 }
 
 extension FileSource {
@@ -33,6 +36,15 @@ extension FileSource {
         return kept.has(place)
           ? AVURLAsset(url: place) : server.asset(hash, mediaType: file.mediaType, as: session)
       }
+    } upload: { prepared, told in
+      let uploaded = try await server.upload(
+        prepared.place, mediaType: prepared.file.mediaType, as: session, told: told)
+      var file = prepared.file
+
+      file.hash = uploaded.hash
+      file.mediaType = uploaded.mediaType
+      try? kept.keep(prepared.place, at: kept.place(for: file, hash: uploaded.hash))
+      return file
     }
   }
 }

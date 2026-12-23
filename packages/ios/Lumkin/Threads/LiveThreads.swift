@@ -13,13 +13,15 @@ final class LiveThreads {
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private let drafts: Drafts
+  @ObservationIgnored private let source: FileSource
   @ObservationIgnored private var followers = 0
   @ObservationIgnored private var left: [LiveThread] = []
 
-  init(session: Session, drafts: Drafts) {
+  init(session: Session, drafts: Drafts, source: FileSource) {
+    self.source = source
     self.session = session
     self.drafts = drafts
-    main = LiveThread(main: session, drafts: drafts)
+    main = LiveThread(main: session, drafts: drafts, source: source)
   }
 
   func open(on event: String) {
@@ -29,7 +31,9 @@ final class LiveThreads {
     let sending = left.first { $0.event == event }
     let thread =
       sending
-      ?? LiveThread(on: parent, id: main.thread(on: event), session: session, drafts: drafts)
+      ?? LiveThread(
+        on: parent, id: main.thread(on: event), session: session, drafts: drafts,
+        source: source)
     side = thread
 
     Task {
@@ -52,8 +56,8 @@ final class LiveThreads {
   }
 
   private func leave() {
-    left.removeAll { !$0.isSending }
-    if let side, side.isSending { left.append(side) }
+    left.removeAll { !$0.isBusy }
+    if let side, side.isBusy { left.append(side) }
   }
 
   func follow() async throws {
