@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime } from "effect";
 
-import { aboutWords } from "./attachments.ts";
+import { aboutWords } from "./file-notes.ts";
 
 const now = Date.UTC(2026, 11, 23, 10);
 const back = Date.UTC(2026, 11, 24);

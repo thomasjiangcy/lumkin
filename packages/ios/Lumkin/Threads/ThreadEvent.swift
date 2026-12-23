@@ -194,18 +194,24 @@ nonisolated enum ContentPart: Decodable, Equatable {
   }
 }
 
-nonisolated struct SentFile: Decodable, Equatable {
-  struct Transcript: Decodable, Equatable {
+nonisolated struct SentFile: Codable, Equatable {
+  struct Transcript: Codable, Equatable {
     var text: String?
     var missing: String?
     var until: Date?
   }
 
+  struct Dimensions: Codable, Equatable {
+    let width: Int
+    let height: Int
+  }
+
   var hash: String?
-  let mediaType: String
+  var mediaType: String
   var size: Int?
   var name: String?
   var seconds: Int?
+  var dimensions: Dimensions?
   var recorded: Bool?
   var transcript: Transcript?
 }

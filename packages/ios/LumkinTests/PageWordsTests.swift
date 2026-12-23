@@ -31,6 +31,20 @@ private struct Page: Decodable {
     let reconnect: String?
   }
 
+  struct Heard: Decodable {
+    let file: SentFile
+    let waiting: Bool
+    let now: Date
+    let note: String?
+  }
+
+  struct File: Decodable {
+    let file: SentFile
+    let about: String
+  }
+
+  let heard: [Heard]
+  let files: [File]
   let tools: [Tool]
   let connected: [Connection]
   let failures: [Failed]
@@ -61,6 +75,23 @@ struct PageWordsTests {
   @Test func saysWhatWasConnectedAsThePageDoes() throws {
     for connection in try Page.saved().connected {
       #expect(connection.connected.words == connection.words)
+    }
+  }
+
+  @Test func saysWhatWasHeardAsThePageDoes() throws {
+    for heard in try Page.saved().heard {
+      let clock = Clock(now: heard.now)
+      let until = heard.file.transcript?.until.map(clock.time) ?? ""
+
+      #expect(
+        heard.file.note(isWaiting: heard.waiting, clock: clock)
+          == heard.note?.replacing("UNTIL", with: until))
+    }
+  }
+
+  @Test func describesFilesAsThePageDoes() throws {
+    for described in try Page.saved().files {
+      #expect(described.file.about == described.about)
     }
   }
 

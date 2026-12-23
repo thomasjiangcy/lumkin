@@ -24,17 +24,42 @@ enum RealLumkin {
 
   static func session() async throws -> Session {
     let link = try await shownCode()
-    return try await LumkinServer(address: link.address).openSession(with: link.code, on: "iPhone")
+    let server = LumkinServer(address: link.address)
+    let session = try await server.openSession(with: link.code, on: "iPhone")
+
+    try await until("Lumkin has said that it's connected") {
+      let events = try await server.read("main", after: nil, as: session).events
+      let connected = events.lastIndex { if case .answered = $0.what { true } else { false } }
+      let finished = events.lastIndex { if case .turnFinished = $0.what { true } else { false } }
+      return connected ?? .max < finished ?? 0
+    }
+    return session
   }
 
   @discardableResult
   static func page(
     _ method: String, _ path: String, _ body: some Encodable = [String: String]()
   ) async throws -> Data {
+    try await page(method, path, sending: JSONEncoder().encode(body))
+  }
+
+  static func keep(_ data: Data, as file: SentFile) async throws -> SentFile {
+    struct Kept: Decodable { let hash: String }
+
+    let answer = try await page("POST", "files", sending: data, as: file.mediaType)
+    var file = file
+    file.hash = try JSONDecoder().decode(Kept.self, from: answer).hash
+    return file
+  }
+
+  private static func page(
+    _ method: String, _ path: String, sending body: Data, as type: String = "application/json"
+  ) async throws -> Data {
     let page = try #require(URL(string: try setting("PAGE_URL")))
     var request = URLRequest(url: page.appending(path: path))
     request.httpMethod = method
-    request.httpBody = try JSONEncoder().encode(body)
+    request.httpBody = body
+    request.setValue(type, forHTTPHeaderField: "Content-Type")
     let (answer, response) = try await URLSession.shared.data(for: request)
     let status = try #require(response as? HTTPURLResponse).statusCode
 
@@ -56,12 +81,23 @@ enum RealLumkin {
   }
 }
 
+extension Session {
+  static let nowhere = Session(address: ServerAddress("http://localhost:9")!, token: "none")
+}
+
+extension KeptFiles {
+  static func some() -> KeptFiles {
+    KeptFiles(directory: .temporaryDirectory.appending(path: "kept-\(UUID().uuidString)"))
+  }
+}
+
 @MainActor func until(
-  _ what: Comment, _ isSo: () throws -> Bool, sourceLocation: SourceLocation = #_sourceLocation
+  _ what: Comment, _ isSo: () async throws -> Bool,
+  sourceLocation: SourceLocation = #_sourceLocation
 ) async throws {
   let end = ContinuousClock.now + .seconds(20)
 
-  while try !isSo() {
+  while try await !isSo() {
     try #require(ContinuousClock.now < end, what, sourceLocation: sourceLocation)
     try await Task.sleep(for: .milliseconds(20))
   }

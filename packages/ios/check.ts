@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from "node:http";
-import { text } from "node:stream/consumers";
+import { buffer } from "node:stream/consumers";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -32,19 +32,20 @@ const reading = [
 ];
 
 const asThePage = async (page: Page, request: IncomingMessage, path: string) => {
-  const body = await text(request);
+  const body = (await buffer(request)).toString("base64");
+  const type = request.headers["content-type"] ?? "application/json";
 
   return page.evaluate(
-    async ([method, path, body]) => {
+    async ([method, path, type, body]) => {
       const response = await fetch(path, {
         method,
-        headers: { "content-type": "application/json" },
-        body: method === "GET" ? null : body,
+        headers: { "content-type": type },
+        body: method === "GET" ? null : Uint8Array.from(atob(body), (byte) => byte.charCodeAt(0)),
       });
 
       return { status: response.status, body: await response.text() };
     },
-    [request.method ?? "GET", path, body] as const,
+    [request.method ?? "GET", path, type, body] as const,
   );
 };
 

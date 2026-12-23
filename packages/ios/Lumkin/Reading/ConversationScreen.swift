@@ -26,6 +26,7 @@ struct ConversationScreen: View {
 
   var body: some View {
     GeometryReader { room in conversation(filling: room.size.height) }
+      .modifier(OpensFiles())
   }
 
   private func conversation(filling height: CGFloat) -> some View {

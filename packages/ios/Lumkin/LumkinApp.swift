@@ -4,7 +4,8 @@ import SwiftUI
 struct LumkinApp: App {
   @Environment(\.scenePhase) private var scenePhase
   @State private var account = Account(
-    saved: SavedSession(service: "session"), drafts: Drafts(store: .standard))
+    saved: SavedSession(service: "session"), drafts: Drafts(store: .standard),
+    files: .own)
 
   init() {
     loadFonts()

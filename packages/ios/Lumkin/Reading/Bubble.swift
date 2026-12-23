@@ -11,26 +11,17 @@ struct Bubble: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let from = message.from { NameStrip(name: from) }
-      VStack(alignment: .leading, spacing: .space8) {
-        if !message.steps.isEmpty { StepsLine(steps: message.steps) }
-        ForEach(message.files.indices, id: \.self) { FileRow(file: message.files[$0]) }
-        if !message.text.isEmpty {
-          if mine {
-            LongWords(text: message.text, toggle: toggle)
-          } else {
-            Said(text: message.text)
-          }
-        }
-        if let about = message.about {
-          Text(about).font(.lumkinLabel).foregroundStyle(.ink2)
-        }
+      if !pictures.isEmpty {
+        PictureGrid(files: pictures)
+          .padding([.horizontal, .top], .space6)
+          .padding(.bottom, hasWords ? 0 : .space6)
       }
-      .padding(.horizontal, .space12)
-      .padding(.vertical, .space8)
+      if hasWords { words }
       if let thread = message.thread {
         ThreadLine(thread: thread, mine: mine, selected: selected) { open?() }
       }
     }
+    .frame(maxWidth: pictures.isEmpty ? nil : PictureGrid.width + .space12, alignment: .leading)
     .foregroundStyle(mine ? .onAccent : .ink)
     .fixedSize(horizontal: false, vertical: true)
     .clipShape(shape)
@@ -51,6 +42,52 @@ struct Bubble: View {
     .accessibilityElement(children: .contain)
     .accessibilityLabel(mine ? "You" : "Lumkin")
   }
+
+  private var words: some View {
+    VStack(alignment: .leading, spacing: .space8) {
+      if !message.steps.isEmpty { StepsLine(steps: message.steps) }
+      ForEach(videos.indices, id: \.self) {
+        SpokenWords(file: videos[$0], isWaiting: isWaiting, toggle: toggle)
+      }
+      ForEach(files.indices, id: \.self) { index in
+        if files[index].isAudio {
+          VStack(alignment: .leading, spacing: .space4) {
+            AudioRow(file: files[index], mine: mine)
+            SpokenWords(file: files[index], isWaiting: isWaiting, toggle: toggle)
+          }
+        } else {
+          FileRow(file: files[index])
+        }
+      }
+      if !message.text.isEmpty {
+        if mine {
+          LongWords(text: message.text, toggle: toggle)
+        } else {
+          Said(text: message.text)
+        }
+      }
+      if let about = message.about {
+        Text(about).font(.lumkinLabel).foregroundStyle(.ink2)
+      }
+    }
+    .padding(.horizontal, .space12)
+    .padding(.vertical, .space8)
+  }
+
+  private var hasWords: Bool {
+    !message.steps.isEmpty || !files.isEmpty || !videos.isEmpty || !message.text.isEmpty
+      || message.about != nil
+  }
+
+  private var isWaiting: Bool { message.event == nil }
+
+  private var pictures: [SentFile] { message.files.filter(\.isPicture) }
+
+  private var videos: [SentFile] {
+    pictures.filter { $0.isVideo && ($0.words != nil || $0.note(isWaiting: isWaiting) != nil) }
+  }
+
+  private var files: [SentFile] { message.files.filter { !$0.isPicture } }
 
   private var shape: UnevenRoundedRectangle {
     UnevenRoundedRectangle(
@@ -90,27 +127,6 @@ private struct NameStrip: View {
       .padding(.vertical, .space8)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(.flameTint)
-  }
-}
-
-private struct FileRow: View {
-  let file: SentFile
-
-  @ScaledMetric private var tile = 36
-
-  var body: some View {
-    HStack(spacing: .space12) {
-      Icon(image: .fileText, size: 18)
-        .foregroundStyle(.ink2)
-        .frame(width: tile, height: tile)
-        .background(.bg, in: .rect(cornerRadius: .cornerControl))
-      VStack(alignment: .leading, spacing: 0) {
-        Text(file.shownName).font(.lumkinSmall)
-        Text(file.about).font(.lumkinNote).opacity(0.72)
-      }
-      .lineLimit(1)
-    }
-    .accessibilityElement(children: .combine)
   }
 }
 

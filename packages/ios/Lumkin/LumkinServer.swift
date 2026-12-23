@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 nonisolated struct Session: Codable, Equatable {
@@ -38,8 +39,10 @@ nonisolated struct LumkinServer {
     let session: String
   }
 
+  private static let cookie = "__Host-lumkin_session"
   private static let network = connection(timeout: 15)
   private static let listening = connection(timeout: 45)
+  private static let files = connection(timeout: 60)
 
   private static func connection(timeout: TimeInterval) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
@@ -146,6 +149,28 @@ nonisolated struct LumkinServer {
     return connections.contains { $0.kind == "model" }
   }
 
+  func download(_ hash: String, as session: Session) async throws -> URL {
+    let (file, response) = try await Self.files.download(
+      for: request("GET", "files/\(hash)", as: session), delegate: NoRedirects())
+    try Self.check(try Self.status(of: response), is: 200)
+
+    return file
+  }
+
+  func asset(_ hash: String, mediaType: String, as session: Session) -> AVURLAsset {
+    var properties: [HTTPCookiePropertyKey: Any] = [
+      .name: Self.cookie, .value: session.token, .domain: address.url.host() ?? "", .path: "/",
+    ]
+    if address.url.scheme == "https" { properties[.secure] = "TRUE" }
+
+    return AVURLAsset(
+      url: address.url.appending(path: "files/\(hash)"),
+      options: [
+        AVURLAssetHTTPCookiesKey: [HTTPCookie(properties: properties)].compactMap(\.self),
+        AVURLAssetOverrideMIMETypeKey: mediaType,
+      ])
+  }
+
   func updates(as session: Session) async throws -> AsyncThrowingStream<Void, any Error> {
     let request = request("GET", "updates", as: session)
     let (bytes, response) = try await Self.listening.bytes(for: request, delegate: NoRedirects())
@@ -179,7 +204,7 @@ nonisolated struct LumkinServer {
     request.httpMethod = method
     request.setValue(address.origin, forHTTPHeaderField: "Origin")
     if let session {
-      request.setValue("__Host-lumkin_session=\(session.token)", forHTTPHeaderField: "Cookie")
+      request.setValue("\(Self.cookie)=\(session.token)", forHTTPHeaderField: "Cookie")
     }
     return request
   }
