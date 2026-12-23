@@ -11,11 +11,17 @@ type H = Html.H<typeof BrandPageMessage.Type>;
 const colours = [
   ["--bg", "The page"],
   ["--surface", "Paper on the page: messages, cards, output"],
+  ["--recessed", "Pressed into paper: fields, rows to choose"],
+  ["--recessed-2", "A recessed row under the pointer"],
+  ["--danger-tint", "A card about something that stopped"],
+  ["--flame-tint", "The name on an automation's message"],
   ["--line", "The line between things"],
   ["--ink", "Text"],
-  ["--ink-2", "Secondary text"],
-  ["--ink-3", "Faint text, for placeholders only"],
+  ["--ink-2", "Supporting text"],
+  ["--placeholder", "The prompt in an empty field"],
+  ["--ink-3", "Small icons, never words"],
   ["--accent", "The one thing to press"],
+  ["--accent-2", "Accent under the pointer"],
   ["--on-accent", "What's drawn on the accent"],
   ["--warm", "The one warm colour, for decoration and never for text"],
   ["--danger", "Errors"],
@@ -69,31 +75,90 @@ const Colours = (h: H) =>
       ),
     );
 
+const texts = [
+  ["title", "Good morning."],
+  ["title-2", "lumkin"],
+  ["lead", "What can I help with?"],
+  ["body", "Added under Getting there. The other two headings are still empty."],
+  ["label", "Turn on web search"],
+  ["small", "Searched the web for ryokans near Gion"],
+  ["note", "Today, 8:10"],
+] as const;
+
 const Type = (h: H) =>
   h.div
     .class("type")
     .children(
-      h.p.class("title").children("Good morning."),
-      h.p.class("caption").children("Instrument Serif · a page's title"),
-      h.p
-        .class("body")
-        .children("Added under Getting there. The other two headings are still empty."),
-      h.p.class("caption").children("Instrument Sans · what's read or pressed, 1rem"),
-      h.p.class("line").children("Searched the web for ", h.code.children("sf weather today")),
-      h.p.class("caption").children("0.875rem for tool lines, with code in the system monospace"),
+      texts.map(([name, words]) =>
+        h.div
+          .class("text")
+          .children(h.code.children(name), h.span.class("sample", name).children(words)),
+      ),
     );
 
-const Effects = (h: H) =>
+const Corners = (h: H) =>
   h.div
-    .class("effects")
+    .class("corners")
     .children(
-      h.button.class("button").attr("type", "button").children("Not now"),
-      h.button.class("button", "primary").attr("type", "button").children("Connect"),
-      h.div.class("paper").children("Paper"),
-      h.p
-        .class("caption")
+      ["small", "control", "card", "bubble", "pill"].map((name) =>
+        h.figure.children(
+          h.span.class("corner").style({ borderRadius: `var(--corner-${name})` }),
+          h.figcaption.children(name),
+        ),
+      ),
+    );
+
+const field = (h: H, rejected: boolean) =>
+  h.div
+    .class("ask", "paper", rejected && "rejected")
+    .children(
+      h.p.class("ask-title").children("Connect OpenAI"),
+      rejected && h.p.class("ask-flag").children("OpenAI turned that key down."),
+      h.input
+        .class("ask-key")
+        .attrs({ type: "text", placeholder: "sk-…", "aria-label": "API key" }),
+      h.div
+        .class("ask-actions")
         .children(
-          "Flat colour, no gradients. Raised: a light line on top, a dark line under, a small shadow.",
+          h.button.class("button", "quiet").attr("type", "button").children("Not now"),
+          h.button.class("button", "primary").attr("type", "button").children("Connect"),
+        ),
+    );
+
+const Parts = (h: H) =>
+  h.div
+    .class("parts")
+    .children(
+      h.div
+        .class("row")
+        .children(
+          h.button.class("button", "primary").attr("type", "button").children("Primary"),
+          h.button.class("button").attr("type", "button").children("Plain"),
+          h.button.class("button", "quiet").attr("type", "button").children("Quiet"),
+          h.button
+            .class("button", "primary")
+            .attr("type", "button")
+            .disabled(true)
+            .children("Connecting…"),
+        ),
+      field(h, false),
+      field(h, true),
+      h.div
+        .class("thread")
+        .children(
+          h.div
+            .class("you")
+            .children(h.div.class("bubble", "filled").children("find me flights for the 12th")),
+          h.div
+            .class("lumkin", "last")
+            .children(
+              h.div.class("avatar").children(Flame(h)),
+              h.div
+                .class("message")
+                .children(
+                  h.div.class("bubble", "paper").children("Two nonstops fit your morning."),
+                ),
+            ),
         ),
     );
 
@@ -109,14 +174,10 @@ const Motion = (h: H) =>
           h.figcaption.children("sway and glow · while Lumkin works"),
         ),
       h.figure.children(
-        h.span.class("waiting").children("Running ", h.code.children("ls")),
-        h.figcaption.children("wait · a line still running"),
-      ),
-      h.figure.children(
         h.span.class("rising").children("A reply"),
         h.figcaption.children("rise · what's new comes up into place"),
       ),
-      h.p.class("caption").children("One easing curve, --ease, for everything."),
+      h.p.class("caption").children("Things come up into place once, then stay still."),
     );
 
 const Section = (h: H, title: string, body: (h: H) => ReturnType<typeof Type>) =>
@@ -150,7 +211,8 @@ export const BrandPage = Html.component({
         Section(h, "The mark", Mark),
         Section(h, "Colours", Colours),
         Section(h, "Type", Type),
-        Section(h, "Effects", Effects),
+        Section(h, "Corners", Corners),
+        Section(h, "Parts", Parts),
         Section(h, "Motion", Motion),
       ),
 });
