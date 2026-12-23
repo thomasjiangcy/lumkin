@@ -1,0 +1,83 @@
+@scope (.in-app) {
+  :scope {
+    --close: 3.25rem;
+
+    container-type: inline-size;
+  }
+
+  .ask-head {
+    padding-top: var(--space-20);
+  }
+
+  .step:not(:has(> .ask-head)) {
+    padding-top: var(--space-24);
+  }
+
+  .ask-ended {
+    padding: var(--space-20) calc(var(--close) + var(--space-16)) var(--space-32) var(--space-20);
+  }
+
+  @media (height < 34rem) {
+    .ask-head {
+      position: static;
+    }
+  }
+
+  @container (width < 17rem) {
+    .ask {
+      --close: 52px;
+      --space-4: 4px;
+      --space-6: 6px;
+      --space-8: 8px;
+      --space-12: 12px;
+      --space-16: 16px;
+      --space-20: 20px;
+      --space-24: 24px;
+      --space-32: 32px;
+    }
+
+    .ask-head,
+    .ask-actions {
+      position: static;
+    }
+
+    .ask-head {
+      flex-direction: column;
+      padding-right: var(--space-20);
+    }
+
+    .ask-actions {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .ask-actions .button {
+      justify-content: center;
+    }
+
+    .steps > li {
+      padding-left: 0;
+
+      &::before {
+        position: static;
+        width: auto;
+        text-align: left;
+      }
+    }
+  }
+}
+
+body:has(.in-app) {
+  background: var(--surface);
+}
+
+body:has(.in-app)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 20px;
+  background: var(--surface);
+}

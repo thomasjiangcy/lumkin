@@ -21,6 +21,7 @@ import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
+import { markedForApp } from "./google-in-app.ts";
 import { GoogleSetup } from "./google-setup.ts";
 
 const scope = [
@@ -121,7 +122,7 @@ const make = Effect.gen(function* () {
       .execute(HttpClientRequest.post(urls.token).pipe(HttpClientRequest.bodyUrlParams(form)))
       .pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(TokenResponse)));
 
-  const signIn = Effect.fn("google.signIn")(function* (returnAddress: string) {
+  const signIn = Effect.fn("google.signIn")(function* (returnAddress: string, inApp = false) {
     const { clientId } = yield* neededClient;
     const verifier = random(32);
     const state = random(16);
@@ -140,7 +141,7 @@ const make = Effect.gen(function* () {
       client_id: clientId,
       redirect_uri: returnAddress,
       scope,
-      state,
+      state: inApp ? markedForApp(state) : state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
       access_type: "offline",
@@ -301,6 +302,7 @@ export class Google extends Context.Service<
     readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
     readonly signIn: (
       returnAddress: string,
+      inApp?: boolean,
     ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
     readonly finish: (
       callback: URLSearchParams,

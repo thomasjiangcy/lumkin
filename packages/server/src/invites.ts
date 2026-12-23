@@ -44,7 +44,7 @@ const linkFor = Effect.fn("invites.linkFor")(function* (
   if (card?.ask.kind !== "invite" || !(yield* isOperator)) {
     return Option.none();
   }
-  const { token, expiresAt } = yield* tokenFor(card.id, card.ask.name);
+  const { token, expiresAt } = yield* tokenFor(card.ask.id, card.ask.name);
 
   return Option.some({ url: new URL(`/invite#${token}`, origin).href, expiresAt });
 });

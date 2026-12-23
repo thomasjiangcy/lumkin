@@ -248,7 +248,7 @@ it.live("asks the owner for a key when there's none, or Telegram turned it down"
       expect(yield* openAsks(main)).toEqual([]);
 
       expect((yield* fetched(trip, main, "first")).said).toEqual([askedResult]);
-      expect(yield* openAsks(main)).toEqual([{ toolCallId: "first", kind: "large-files" }]);
+      expect(yield* openAsks(main)).toMatchObject([{ toolCallId: "first", kind: "large-files" }]);
       expect((yield* fetched(trip, main, "again")).said).toEqual([alreadyAskedResult]);
 
       yield* decline(main, "first");

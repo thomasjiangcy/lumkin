@@ -1325,7 +1325,7 @@ it.live(
         const card = cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example");
         expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
-          url: `https://lumkin.example/asks/${ask.id}`,
+          url: `https://lumkin.example/asks/${ask.ask.id}`,
         });
         expect(yield* sentFor(ask.eventId)).toEqual(Option.none());
         yield* recordSent({
@@ -1338,12 +1338,12 @@ it.live(
         expect(yield* sentFor(ask.eventId)).toMatchObject({ value: { externalId: "30" } });
         expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
-        expect(yield* answer(bot.username, pressing(20, 8, `no:${ask.id}`))).toEqual(
+        expect(yield* answer(bot.username, pressing(20, 8, `no:${ask.ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-20" }),
         );
         expect(Option.isSome(yield* firstOpenAsk(threadId))).toBe(true);
 
-        expect(yield* answer(bot.username, pressing(21, 7, `no:${ask.id}`))).toEqual(
+        expect(yield* answer(bot.username, pressing(21, 7, `no:${ask.ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-21" }),
         );
         const [answered] = yield* soon(
@@ -1356,7 +1356,7 @@ it.live(
         expect(answered === undefined ? null : closedText(answered)).toBe(
           `${card.text}\n\nNot now.`,
         );
-        expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.id}`))).toEqual(
+        expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-22" }),
         );
 
@@ -1492,7 +1492,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
       });
       expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
-      yield* answer(bot.username, pressing(31, 7, `disconnect:${ask.id}`));
+      yield* answer(bot.username, pressing(31, 7, `disconnect:${ask.ask.id}`));
 
       const [answered] = yield* answeredCards(externalThreadId);
       expect(answered).toMatchObject({ externalId: "30", accepted: true });
@@ -1523,22 +1523,23 @@ it.live("disconnects web search when the owner presses its button on Telegram", 
         select thread_id as threadId from external_threads where external_id = '7'
       `;
       const threadId = linked?.threadId ?? "";
-      const { id, ask } = yield* soon(
+      const { ask } = yield* soon(
         firstOpenAsk(threadId).pipe(
           Effect.filterOrFail(Option.isSome),
           Effect.map(({ value }) => value),
         ),
       );
       expect(ask).toEqual({
+        id: ask.id,
         toolCallId: ask.toolCallId,
         kind: "disconnect",
         from: { kind: "search", withKey: true },
       });
 
-      yield* answer(bot.username, pressing(30, 8, `disconnect:${id}`));
+      yield* answer(bot.username, pressing(30, 8, `disconnect:${ask.id}`));
       expect(Option.isSome(yield* parallel.key)).toBe(true);
 
-      expect(yield* answer(bot.username, pressing(31, 7, `disconnect:${id}`))).toEqual(
+      expect(yield* answer(bot.username, pressing(31, 7, `disconnect:${ask.id}`))).toEqual(
         Option.some({ kind: "acknowledge", id: "press-31" }),
       );
       expect(yield* parallel.key).toEqual(Option.none());
@@ -1584,7 +1585,7 @@ it.live("deletes old copies of files only when the owner presses the button on T
       const [linked] = yield* sql<{ readonly threadId: string }>`
         select thread_id as threadId from external_threads where external_id = '7'
       `;
-      const { id, ask } = yield* soon(
+      const { ask } = yield* soon(
         firstOpenAsk(linked?.threadId ?? "").pipe(
           Effect.filterOrFail(Option.isSome),
           Effect.map(({ value }) => value),
@@ -1592,10 +1593,10 @@ it.live("deletes old copies of files only when the owner presses the button on T
       );
       expect(ask.kind).toBe("files");
 
-      yield* answer(bot.username, pressing(30, 8, `clear:${id}`));
+      yield* answer(bot.username, pressing(30, 8, `clear:${ask.id}`));
       expect(yield* step).toBe("moved");
 
-      expect(yield* answer(bot.username, pressing(31, 7, `clear:${id}`))).toEqual(
+      expect(yield* answer(bot.username, pressing(31, 7, `clear:${ask.id}`))).toEqual(
         Option.some({ kind: "acknowledge", id: "press-31" }),
       );
       expect(yield* step).toBe("deleting");
@@ -1633,12 +1634,12 @@ it.live("searches with Parallel's free tier when the owner presses its button on
       expect(
         cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example").reply_markup
           ?.inline_keyboard[0]?.[1],
-      ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.id}` });
+      ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.ask.id}` });
 
-      yield* answer(bot.username, pressing(30, 8, `search:${ask.id}`));
+      yield* answer(bot.username, pressing(30, 8, `search:${ask.ask.id}`));
       expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(Option.none());
 
-      yield* answer(bot.username, pressing(31, 7, `search:${ask.id}`));
+      yield* answer(bot.username, pressing(31, 7, `search:${ask.ask.id}`));
       expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(
         Option.some({ ranOut: false }),
       );

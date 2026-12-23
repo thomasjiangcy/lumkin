@@ -248,10 +248,7 @@ export const SearchAskNoDeps = Html.component({
                   ? "Lumkin can search again later, or now if you sign in to Parallel. Searches then go on your Parallel account."
                   : "Lumkin looks things up with Parallel, a search service. It's free up to a limit, with nothing to sign up for. What Lumkin searches for goes to Parallel.",
               ),
-            signingIn &&
-              h.p
-                .class("ask-note")
-                .children("Finish signing in on Parallel's page, in the other tab."),
+            signingIn && h.p.class("ask-note").children("Finish signing in on Parallel's page."),
             AskFlag(h, flag),
           ),
           h.div.class("ask-actions").children(

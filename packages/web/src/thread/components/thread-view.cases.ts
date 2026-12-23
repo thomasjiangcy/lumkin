@@ -340,7 +340,7 @@ const askingToSearch = [
   ),
   finished("done", asked + 3100),
 ];
-const searchAsks = [{ toolCallId: "call-search", kind: "search" as const }];
+const searchAsks = [{ id: uuid(7), toolCallId: "call-search", kind: "search" as const }];
 
 const searched = [
   ...askingToSearch,
@@ -456,7 +456,7 @@ const askingForGmail = [
   responded(text("I need your Google account to look in your mail."), asked + 3000),
   finished("done", asked + 3100),
 ];
-const gmailAsks = [{ toolCallId: "call-connect", kind: "google" as const }];
+const gmailAsks = [{ id: uuid(7), toolCallId: "call-connect", kind: "google" as const }];
 
 const newsAndMail: Tool = [
   "web_search",
@@ -483,8 +483,8 @@ const askingForTwo = [
   finished("done", asked + 3100),
 ];
 const twoAsks = [
-  { toolCallId: "call-news", kind: "search" as const },
-  { toolCallId: "call-connect", kind: "google" as const },
+  { id: uuid(7), toolCallId: "call-news", kind: "search" as const },
+  { id: uuid(7), toolCallId: "call-connect", kind: "google" as const },
 ];
 
 const lookedInGmail = [
@@ -517,7 +517,7 @@ const addingAccount = [
   responded(text("Sign in with your work account, and I'll look in both."), asked + 123_000),
   finished("done", asked + 123_100),
 ];
-const addAsks = [{ toolCallId: "call-add", kind: "google" as const }];
+const addAsks = [{ id: uuid(7), toolCallId: "call-add", kind: "google" as const }];
 
 const addedAccount = [
   ...addingAccount,
@@ -537,7 +537,7 @@ const askingForTelegram = [
   responded(text("Yes. Set up your bot, and you can message me there."), asked + 3000),
   finished("done", asked + 3100),
 ];
-const telegramAsks = [{ toolCallId: "call-telegram", kind: "telegram" as const }];
+const telegramAsks = [{ id: uuid(7), toolCallId: "call-telegram", kind: "telegram" as const }];
 
 const connectedTelegram = [
   ...askingForTelegram,
@@ -1190,7 +1190,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "new-sign-in-and-ask": {
     props,
     model: model({ expandedAsk: `new-sign-in-${arrived.id}` }),
-    layer: withNewSignIn([{ toolCallId: "call-sign-ins", kind: "sign-ins" }]),
+    layer: withNewSignIn([{ id: uuid(7), toolCallId: "call-sign-ins", kind: "sign-ins" }]),
   },
   empty: { props, layer: showing([]) },
   "needs-model": { props, layer: showing([], true, false) },
@@ -1589,7 +1589,9 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "sent-file-not-downloaded": {
     props,
-    layer: showing(notDownloaded, true, true, [{ toolCallId: "call-files", kind: "large-files" }]),
+    layer: showing(notDownloaded, true, true, [
+      { id: uuid(7), toolCallId: "call-files", kind: "large-files" },
+    ]),
   },
   attaching: {
     props,
@@ -1641,44 +1643,56 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "two-asks": { props, layer: showing(askingForTwo, true, true, twoAsks) },
   "model-drawer": {
     props,
-    model: model({ drawer: { ask: { toolCallId: "call-model", kind: "model" }, open: true } }),
-    layer: showing(history, true, true, [{ toolCallId: "call-model", kind: "model" }]),
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-model", kind: "model" }, open: true },
+    }),
+    layer: showing(history, true, true, [{ id: uuid(7), toolCallId: "call-model", kind: "model" }]),
   },
   "google-drawer": {
     props,
-    model: model({ drawer: { ask: { toolCallId: "call-connect", kind: "google" }, open: true } }),
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-connect", kind: "google" }, open: true },
+    }),
     layer: showing(askingForTwo, true, true, twoAsks),
   },
   "files-drawer": {
     props,
-    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-files", kind: "files" }, open: true },
+    }),
     layer: Layer.merge(
-      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      showing(history, true, true, [{ id: uuid(7), toolCallId: "call-files", kind: "files" }]),
       statuses({ files: filesInBucket }),
     ),
   },
   "files-moved-drawer": {
     props,
-    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-files", kind: "files" }, open: true },
+    }),
     layer: Layer.merge(
-      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      showing(history, true, true, [{ id: uuid(7), toolCallId: "call-files", kind: "files" }]),
       statuses({ files: filesMoved }),
     ),
   },
   "files-deleting-drawer": {
     props,
-    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-files", kind: "files" }, open: true },
+    }),
     layer: Layer.merge(
-      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      showing(history, true, true, [{ id: uuid(7), toolCallId: "call-files", kind: "files" }]),
       statuses({ files: filesDeleting }),
     ),
   },
   "transcription-drawer": {
     props,
     model: model({
-      drawer: { ask: { toolCallId: "call-audio", kind: "transcription" }, open: true },
+      drawer: { ask: { id: uuid(7), toolCallId: "call-audio", kind: "transcription" }, open: true },
     }),
-    layer: showing(history, true, true, [{ toolCallId: "call-audio", kind: "transcription" }]),
+    layer: showing(history, true, true, [
+      { id: uuid(7), toolCallId: "call-audio", kind: "transcription" },
+    ]),
   },
   "google-ask-signing-in": {
     props,

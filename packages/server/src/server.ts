@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { ControlApi } from "@lumkin/api";
 import { SessionCookie } from "@lumkin/api/login.ts";
+import { backToAppOr } from "#connections/google-in-app.ts";
 import { Control } from "#control/control.ts";
 import { inviteWith } from "#control/invites.ts";
 import { operatorId } from "#control/members.ts";
@@ -191,7 +192,7 @@ const orSignIn = appOfWhoeverIsSignedIn(HttpServerResponse.redirect("/sign-in"))
 
 const ToMembers = Layer.mergeAll(
   HttpRouter.add("GET", "/connections/google/start", orSignIn),
-  HttpRouter.add("GET", "/connections/google/finish", orSignIn),
+  HttpRouter.add("GET", "/connections/google/finish", backToAppOr(orSignIn)),
   HttpRouter.add("GET", "/connections/parallel/start", orSignIn),
   HttpRouter.add("*", "/*", appOfWhoeverIsSignedIn(HttpServerResponse.empty({ status: 401 }))),
 );

@@ -148,21 +148,23 @@ export const Disconnecting = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
 ]);
 
+const OpenAsk = { id: Id, toolCallId: Schema.String };
+
 export const Ask = Schema.Union([
-  Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
-  Schema.Struct({ toolCallId: Schema.String, kind: Schema.Literal("sign-ins") }),
+  Schema.Struct({ ...OpenAsk, kind: ConnectionKind }),
+  Schema.Struct({ ...OpenAsk, kind: Schema.Literal("sign-ins") }),
   Schema.Struct({
-    toolCallId: Schema.String,
+    ...OpenAsk,
     kind: Schema.Literal("invite"),
     name: Schema.String,
   }),
   Schema.Struct({
-    toolCallId: Schema.String,
+    ...OpenAsk,
     kind: Schema.Literal("switch-model"),
     to: ModelSwitch,
   }),
   Schema.Struct({
-    toolCallId: Schema.String,
+    ...OpenAsk,
     kind: Schema.Literal("disconnect"),
     from: Disconnecting,
   }),

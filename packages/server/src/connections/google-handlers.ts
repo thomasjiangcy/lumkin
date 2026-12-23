@@ -49,8 +49,10 @@ const returnAddress = Effect.map(publicUrl, ({ origin }) => `${origin}/connectio
 
 const startSignIn = Effect.gen(function* () {
   const google = yield* Google;
+  const { url } = yield* HttpServerRequest.HttpServerRequest;
+  const inApp = new URL(url, "http://lumkin").searchParams.has("app");
 
-  return yield* google.signIn(yield* returnAddress).pipe(
+  return yield* google.signIn(yield* returnAddress, inApp).pipe(
     Effect.map(({ url }) => HttpServerResponse.redirect(url)),
     Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
       Effect.succeed(

@@ -18,8 +18,9 @@ import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 
 const root = document.getElementById("root");
+const { hash } = location;
 
-if (!["/setup", "/invite"].includes(location.pathname) && location.hash !== "") {
+if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
 
@@ -71,7 +72,8 @@ const page = (root: HTMLElement) => {
       {
         id: asking,
         origin: location.origin,
-        cloudflare: location.hash === "#cloudflare",
+        cloudflare: hash === "#cloudflare",
+        inApp: hash === "#app",
       },
       root,
     );
@@ -89,7 +91,7 @@ const page = (root: HTMLElement) => {
     );
   }
 
-  const token = location.hash.slice(1);
+  const token = hash.slice(1);
   const invited = location.pathname === "/invite";
   history.replaceState(null, "", location.pathname);
 

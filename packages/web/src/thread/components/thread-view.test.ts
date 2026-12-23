@@ -1623,7 +1623,7 @@ const finished = (id: number) =>
 
 const waitingToSearch = {
   ...empty,
-  asks: [{ toolCallId: "call-search", kind: "search" as const }],
+  asks: [{ id: uuid(7), toolCallId: "call-search", kind: "search" as const }],
   events: [
     logged(1, asked),
     logged(2, {
@@ -1752,7 +1752,10 @@ it.live("pins a card above the message box, and puts a line in the thread once i
 
 const waitingForGoogle = {
   ...waitingToSearch,
-  asks: [...waitingToSearch.asks, { toolCallId: "call-google", kind: "google" as const }],
+  asks: [
+    ...waitingToSearch.asks,
+    { id: uuid(7), toolCallId: "call-google", kind: "google" as const },
+  ],
 };
 
 const pinnedGoogle = HtmlLocator.role("button", { name: "Connect Google" });

@@ -294,7 +294,7 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
     const idOf = (toolCallId: string) =>
       Effect.map(
         openCards(id),
-        (cards) => cards.find(({ ask }) => ask.toolCallId === toolCallId)?.id ?? nothing,
+        (cards) => cards.find(({ ask }) => ask.toolCallId === toolCallId)?.ask.id ?? nothing,
       );
     const ask = (id: string) =>
       Effect.flatMap(HttpClient.get(`/open-asks/${id}`), (response) =>
@@ -303,21 +303,26 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
           body,
         })),
       );
-    const google = (toolCallId: string) => ({ toolCallId, kind: "google" });
+    const google = (id: string, toolCallId: string) => ({ id, toolCallId, kind: "google" });
 
     const first = yield* idOf("call_1");
-    expect(yield* ask(first)).toEqual({ status: 200, body: { thread: id, ask: google("call_1") } });
-    expect(yield* ask(yield* idOf("call_2"))).toEqual({
+    expect(yield* ask(first)).toEqual({
       status: 200,
-      body: { thread: id, ask: { toolCallId: "call_2", kind: "search" } },
+      body: { thread: id, ask: google(first, "call_1") },
+    });
+    const second = yield* idOf("call_2");
+    expect(yield* ask(second)).toEqual({
+      status: 200,
+      body: { thread: id, ask: { id: second, toolCallId: "call_2", kind: "search" } },
     });
 
     yield* declineAsk(thread.threadId, "call_1");
     expect(yield* ask(first)).toEqual({ status: 404, body: undefined });
     expect(yield* openAsk(thread.threadId, "call_3", { kind: "google" })).toBe(true);
-    expect(yield* ask(yield* idOf("call_3"))).toEqual({
+    const third = yield* idOf("call_3");
+    expect(yield* ask(third)).toEqual({
       status: 200,
-      body: { thread: id, ask: google("call_3") },
+      body: { thread: id, ask: google(third, "call_3") },
     });
     expect(yield* ask(nothing)).toEqual({ status: 404, body: undefined });
   }).pipe(Effect.provide(TestServer)),

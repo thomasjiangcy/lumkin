@@ -20,8 +20,10 @@
       height: 2rem;
     }
   }
+}
 
-  .ask-ended {
+@scope (.ask-ended) {
+  :scope {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
