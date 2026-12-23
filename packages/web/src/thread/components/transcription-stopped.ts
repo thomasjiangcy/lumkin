@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { TranscriptionProblem, TranscriptionProvider } from "@lumkin/api/providers.ts";
+import { TranscriptionProblem, TranscriptionService } from "@lumkin/api/providers.ts";
 import { Icon } from "#components/icons.ts";
 import { transcriptionServices } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
@@ -42,7 +42,7 @@ export class CheckTranscription extends Command.Service<CheckTranscription>()(
 
 export const TranscriptionStoppedNoDeps = Html.component({
   name: "TranscriptionStopped",
-  props: Schema.Struct({ provider: TranscriptionProvider, problem: TranscriptionProblem }),
+  props: Schema.Struct({ provider: TranscriptionService, problem: TranscriptionProblem }),
   model: Schema.Struct({
     reconnecting: Schema.Boolean,
     checking: Schema.Boolean,

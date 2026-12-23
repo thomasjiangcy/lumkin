@@ -13,6 +13,8 @@ import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
 import { Polling } from "#telegram/polling.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
+import { LocalTranscription } from "#transcription/local/transcription.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -25,6 +27,7 @@ export const lumkinWith = ({
   telegram = Telegram.layer,
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
+  localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
 } = {}) =>
   Layer.merge(Server, Polling).pipe(
     Layer.provide(HttpServer),
@@ -33,6 +36,7 @@ export const lumkinWith = ({
       telegram,
       google,
       cloudflare,
+      localTranscription,
       TranscriptionProblem.layer,
       JoinCodes.layerMemory,
     ]),

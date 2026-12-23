@@ -6,7 +6,8 @@ import { Context, Data, Effect, Layer, Semaphore } from "effect";
 import type * as NodePty from "node-pty";
 
 import { runtime, unpacked } from "#unpacked.ts";
-import { type Downloader, downloader, type Release, release } from "./download.ts";
+import type { Downloader } from "#downloads.ts";
+import { claudeCodeDownloader, type Release, release } from "./download.ts";
 
 export class ClaudeCodeUnavailable extends Data.TaggedError("ClaudeCodeUnavailable")<{
   readonly message: string;
@@ -64,13 +65,17 @@ export class ClaudeExecutable extends Context.Service<
     Layer.effect(
       ClaudeExecutable,
       Effect.gen(function* () {
-        const download = yield* downloader(release, join(yield* runtime, "claude-code"), from);
+        const download = yield* claudeCodeDownloader(
+          release,
+          join(yield* runtime, "claude-code"),
+          from,
+        );
 
         return yield* make(
           (memberId) =>
             Effect.flatMap(download.finished(memberId), (state) =>
               state._tag === "Ready"
-                ? Effect.succeed(state.path)
+                ? Effect.succeed(join(download.folder, "claude"))
                 : Effect.fail(unavailable("Claude Code couldn't be downloaded")),
             ),
           download,

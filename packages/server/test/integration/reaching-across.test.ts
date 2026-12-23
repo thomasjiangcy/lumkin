@@ -243,6 +243,9 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
       body: { accountId: "0123456789abcdef0123456789abcdef", token: "mine" },
       refused: 403,
     },
+    { to: "GET /connections/transcription/local", refused: 403 },
+    { to: "POST /connections/transcription/local", body: {}, refused: 403 },
+    { to: "DELETE /connections/transcription/local", refused: 403 },
     { to: "POST /connections/model", body: { provider: "openai_api" } },
     { to: "POST /connections/openai", body: { url: `${modelUrl}/v1`, key: "mine" } },
   ];

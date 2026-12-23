@@ -7,19 +7,22 @@ import { Context, Data, Duration, Effect, Layer, Queue, RcRef, Semaphore } from 
 import { runtime } from "#unpacked.ts";
 import { soundIn } from "../sound.ts";
 import { NotTranscribed, type Transcribe } from "../transcription.ts";
+import { TranscriptionModels } from "./models.ts";
 import type { FromProgram, Models, ToProgram } from "./program.ts";
+
+class NotDownloaded extends Data.TaggedError("NotDownloaded") {}
 
 class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
 
 const partLasts = 300;
 const program = sea.isSea() ? [] : [fileURLToPath(new URL("../../cli/main.ts", import.meta.url))];
 
-const start = Effect.fn("speech.start")(function* (directory: string, models: Models) {
+const start = Effect.fn("localTranscription.start")(function* (directory: string, models: Models) {
   const answers = yield* Queue.unbounded<FromProgram>();
   const child = yield* Effect.acquireRelease(
     Effect.sync((): ChildProcess => {
       const stopped = (message: string) => Queue.offerUnsafe(answers, { type: "failed", message });
-      const child = spawn(process.execPath, [...program, "speech"], {
+      const child = spawn(process.execPath, [...program, "transcribe"], {
         env: {},
         serialization: "advanced",
         stdio: ["ignore", "ignore", "inherit", "ipc"],
@@ -56,16 +59,22 @@ const start = Effect.fn("speech.start")(function* (directory: string, models: Mo
   return ask;
 });
 
-export class Speech extends Context.Service<Speech, { readonly transcribe: Transcribe }>()(
-  "lumkin/transcription/Speech",
-) {
-  static readonly layerFrom = (models: Models, idle: Duration.Input = "5 minutes") =>
+export class LocalTranscription extends Context.Service<
+  LocalTranscription,
+  { readonly transcribe: Transcribe }
+>()("lumkin/transcription/LocalTranscription") {
+  static readonly layerIdle = (idle: Duration.Input) =>
     Layer.effect(
-      Speech,
+      LocalTranscription,
       Effect.gen(function* () {
         const directory = yield* runtime;
+        const { finished, paths } = yield* TranscriptionModels;
         const running = yield* RcRef.make({
-          acquire: start(directory, models),
+          acquire: Effect.gen(function* () {
+            const { _tag } = yield* finished("transcription");
+
+            return yield* _tag === "Ready" ? start(directory, paths) : new NotDownloaded();
+          }),
           idleTimeToLive: idle,
         });
         const oneAtATime = yield* Semaphore.make(1);
@@ -81,7 +90,7 @@ export class Speech extends Context.Service<Speech, { readonly transcribe: Trans
           );
 
         return {
-          transcribe: Effect.fn("speech.transcribe")(
+          transcribe: Effect.fn("localTranscription.transcribe")(
             function* (recording) {
               const sound = yield* soundIn(recording);
               const texts: Array<string> = [];
@@ -106,6 +115,7 @@ export class Speech extends Context.Service<Speech, { readonly transcribe: Trans
             ),
             Effect.catchTags({
               SoundError: () => Effect.fail(new NotTranscribed({ why: "unusable" })),
+              NotDownloaded: () => Effect.fail(new NotTranscribed({ why: "unavailable" })),
               Stopped: () => Effect.fail(new NotTranscribed({ why: "unavailable" })),
               TimeoutError: () => Effect.fail(new NotTranscribed({ why: "unavailable" })),
             }),
@@ -113,4 +123,6 @@ export class Speech extends Context.Service<Speech, { readonly transcribe: Trans
         };
       }),
     );
+
+  static readonly layer = LocalTranscription.layerIdle("5 minutes");
 }

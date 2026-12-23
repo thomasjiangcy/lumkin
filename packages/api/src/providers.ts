@@ -7,7 +7,9 @@ export const ModelProvider = Schema.Literals([
   "openai_api",
 ]);
 
-export const TranscriptionProvider = Schema.Literals(["cloudflare_workers_ai"]);
+export const TranscriptionService = Schema.Literals(["cloudflare_workers_ai"]);
+
+export const TranscriptionProvider = Schema.Literals(["local", ...TranscriptionService.literals]);
 
 export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
 

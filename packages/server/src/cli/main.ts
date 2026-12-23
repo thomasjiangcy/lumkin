@@ -69,9 +69,9 @@ const query = Command.make("query", {}, () =>
   Command.withDescription("Answers one of the server's own questions. Not for running yourself."),
 );
 
-const speech = Command.make("speech", {}, () =>
+const transcribe = Command.make("transcribe", {}, () =>
   Effect.flatMap(
-    Effect.promise(() => import("#transcription/speech/program.ts")),
+    Effect.promise(() => import("#transcription/local/program.ts")),
     ({ answerParent }) => answerParent,
   ),
 ).pipe(Command.withDescription("Transcribes for the server. Not for running yourself."));
@@ -81,7 +81,7 @@ const printVersion = Command.make("version", {}, () => Console.log(version)).pip
 );
 
 const cli = Command.make("lumkin").pipe(
-  Command.withSubcommands([serve, init, node, query, speech, printVersion]),
+  Command.withSubcommands([serve, init, node, query, transcribe, printVersion]),
 );
 
 const teardown: Runtime.Teardown = (exit, onExit) =>

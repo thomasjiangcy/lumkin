@@ -13,6 +13,7 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -61,6 +62,7 @@ const DefaultModel = Models.layer.pipe(
       Online.layerMemory,
       Cloudflare.layer,
       TranscriptionProblem.layer,
+      TranscriptionModels.layer,
       withTelegramFiles(Telegram.layer),
       McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
       BundledClaudeCode,
