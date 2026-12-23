@@ -737,7 +737,7 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A forwarded photo",
         code: ["forwarded"],
-        s: "gap",
+        s: "built",
         tg: [
           {
             m: photo(75, "", {
@@ -751,7 +751,7 @@ export const groups: ReadonlyArray<Group> = [
         ],
         tl: [{ u: 435, c: [pic("b9e1c04f77", 143320)] }],
         n: [
-          "Maps like any photo. forward_origin is ignored, so the model doesn't know it was forwarded or from whom. The same goes for forwarded text.",
+          "Maps like any photo. The name in forward_origin is kept beside the content, and the model reads it on the message's tag. The same goes for forwarded text.",
         ],
       },
       {

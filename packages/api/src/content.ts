@@ -20,6 +20,10 @@ export const canTranscribe = (mediaType: string) => isAudio(mediaType) || isVide
 export const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
+const Side = Schema.Int.check(Schema.isGreaterThan(0));
+
+export const Dimensions = Schema.Struct({ width: Side, height: Side });
+
 export const NoTranscript = Schema.Literals([
   "not-connected",
   "refused",
@@ -42,6 +46,7 @@ export const StoredFile = Schema.Struct({
   size: Schema.Int,
   name: Schema.optionalKey(Schema.String),
   seconds: Schema.optionalKey(Schema.Int),
+  dimensions: Schema.optionalKey(Dimensions),
   recorded: Schema.optionalKey(Schema.Literal(true)),
   transcript: Schema.optionalKey(Transcript),
   origin: Schema.optionalKey(Origin),
@@ -54,6 +59,7 @@ export const MissingFile = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   overLimit: Schema.optionalKey(Schema.Int),
   seconds: Schema.optionalKey(Schema.Int),
+  dimensions: Schema.optionalKey(Dimensions),
   recorded: Schema.optionalKey(Schema.Literal(true)),
   origin: Origin,
 });

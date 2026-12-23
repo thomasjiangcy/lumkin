@@ -1,12 +1,13 @@
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content, Origin } from "@lumkin/api/content.ts";
+import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
 import { findThread, recordReceived, threadFor, unpassed, wasPassed } from "#external/threads.ts";
 import { personFor } from "#people.ts";
+import { Stops } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
 
 const kinds: ReadonlyArray<readonly [string, string]> = [
@@ -146,6 +147,25 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
     ),
   );
 
+const Filmed = Schema.Union([
+  Schema.Struct({ video: Dimensions }),
+  Schema.Struct({ animation: Dimensions }),
+  Schema.Struct({ video_note: Schema.Struct({ length: Dimensions.fields.width }) }),
+]);
+
+const shapeOf = (message: Readonly<Record<string, unknown>>) =>
+  Option.match(Schema.decodeUnknownOption(Filmed)(message), {
+    onNone: () => ({}),
+    onSome: (sent) => ({
+      dimensions:
+        "video" in sent
+          ? sent.video
+          : "animation" in sent
+            ? sent.animation
+            : { width: sent.video_note.length, height: sent.video_note.length },
+    }),
+  });
+
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
   typeof message.caption === "string" ? message.caption : "";
 
@@ -171,7 +191,8 @@ const contentOf = Effect.fn("telegram.content")(function* (
   if (Option.isNone(attachment)) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { fileId, size, mediaType, about } = attachment.value;
+  const { fileId, size, mediaType } = attachment.value;
+  const about = { ...attachment.value.about, ...shapeOf(message) };
   const origin: Origin = { source, ref: { ...at, file: fileId } };
   const largest = yield* MaxUploadBytes;
   const missing = {
@@ -202,6 +223,33 @@ const contentOf = Effect.fn("telegram.content")(function* (
   ] satisfies Content;
 });
 
+const Forwarded = Schema.Union([
+  Schema.Struct({
+    sender_user: Schema.Struct({
+      first_name: Schema.String,
+      last_name: Schema.optionalKey(Schema.String),
+    }),
+  }),
+  Schema.Struct({ sender_user_name: Schema.String }),
+  Schema.Struct({ sender_chat: Schema.Struct({ title: Schema.String }) }),
+  Schema.Struct({ chat: Schema.Struct({ title: Schema.String }) }),
+]);
+
+const forwardedFrom = ({ forward_origin: origin }: Readonly<Record<string, unknown>>) =>
+  origin === undefined
+    ? undefined
+    : Option.match(Schema.decodeUnknownOption(Forwarded)(origin), {
+        onNone: () => "unknown",
+        onSome: (from) =>
+          "sender_user" in from
+            ? [from.sender_user.first_name, from.sender_user.last_name].filter(Boolean).join(" ")
+            : "sender_user_name" in from
+              ? from.sender_user_name
+              : "sender_chat" in from
+                ? from.sender_chat.title
+                : from.chat.title,
+      });
+
 export const received = Effect.fn("telegram.received")(function* (update: Update) {
   const sql = yield* SqlClient.SqlClient;
   const raw = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(Effect.orDie);
@@ -221,7 +269,10 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
         external.threadId,
         yield* personFor("telegram", String(from.id), from.first_name),
         content,
-        `telegram:${update.update_id}`,
+        {
+          idempotencyKey: `telegram:${update.update_id}`,
+          forwardedFrom: forwardedFrom(raw.message),
+        },
       );
 
       yield* recordReceived({
@@ -279,6 +330,42 @@ const repliedTo = (message: Written) =>
 const forLumkin = (username: string, message: Written) =>
   tags(username, message) ||
   Option.exists(repliedTo(message), (reply) => isLumkin(username, reply));
+
+const onlyStop = (username: string, { text = "" }: Written) =>
+  /^[\s,:]*stop[\s.!]*$/.test(text.toLowerCase().replace(`@${username}`.toLowerCase(), ""));
+
+export const stopped = Effect.fn("telegram.stopped")(function* (username: string, update: Update) {
+  const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
+    Effect.orDie,
+  );
+  const message = written(payload);
+  const chat = update.message?.chat;
+
+  if (
+    chat === undefined ||
+    Option.isNone(message) ||
+    !onlyStop(username, message.value) ||
+    (chat.type !== "private" && !forLumkin(username, message.value))
+  ) {
+    return false;
+  }
+  const external = yield* findThread("telegram", String(chat.id));
+
+  if (Option.isNone(external)) {
+    return false;
+  }
+  const { stop } = yield* Stops;
+  const wasWorking = yield* stop(external.value.threadId);
+
+  if (wasWorking) {
+    yield* recordReceived({
+      externalThreadId: external.value.id,
+      externalId: String(message.value.message_id),
+      payload,
+    });
+  }
+  return wasWorking;
+});
 
 const passedBefore = 10;
 
@@ -354,6 +441,7 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
           threadId,
           yield* personFor("telegram", String(from.id), from.first_name),
           yield* contentOf(payload, at(message_id), false),
+          { forwardedFrom: forwardedFrom(payload) },
         );
 
         yield* recordReceived({
@@ -367,7 +455,10 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
         threadId,
         yield* personFor("telegram", String(from.id), from.first_name),
         content,
-        `telegram:${update.update_id}`,
+        {
+          idempotencyKey: `telegram:${update.update_id}`,
+          forwardedFrom: forwardedFrom(payload),
+        },
       );
 
       yield* record(id);

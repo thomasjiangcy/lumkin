@@ -1,7 +1,7 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
 import { AnswerNewSignIn, NewSignInAskMessage, NewSignInAskNoDeps } from "./new-sign-in-ask.ts";
@@ -14,6 +14,10 @@ const props = {
   now,
   timeZone: "Asia/Singapore",
 };
+const signedInAt = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 11, 23, 15, 25)), {
+  hour: "numeric",
+  minute: "2-digit",
+});
 const mine = HtmlLocator.role("button", { name: "Yes, it was me" });
 const notMine = HtmlLocator.role("button", { name: "No, sign it out" });
 const opened = HtmlScene.make(NewSignInAskNoDeps, props);
@@ -21,7 +25,7 @@ const opened = HtmlScene.make(NewSignInAskNoDeps, props);
 it.live("asks when it was, and keeps the sign-in that was you", () =>
   Effect.gen(function* () {
     (yield* opened)
-      .expect(Locator.text("Today at 3:25 PM. Was it you?"))
+      .expect(Locator.text(`Today at ${signedInAt}. Was it you?`))
       .toHaveCount(1)
       .click(mine)
       .expectExact(AnswerNewSignIn.make({ id: props.id, answer: "mine" }))

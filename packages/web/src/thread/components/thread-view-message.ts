@@ -3,6 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { Ask } from "@lumkin/api";
+import { Dimensions } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
@@ -14,7 +15,11 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   DraggedFilesOut: {},
   ShowedPreview: { key: Schema.String, url: Schema.String },
   UploadProgressed: { key: Schema.String, progress: Schema.Finite },
-  Uploaded: { key: Schema.String, hash: Schema.String },
+  Uploaded: {
+    key: Schema.String,
+    hash: Schema.String,
+    dimensions: Schema.optionalKey(Dimensions),
+  },
   FailedUpload: { key: Schema.String, failure: Schema.String },
   RequestedSend: {},
   SucceededSendMessage: { key: Schema.String, queueId: Id, time: Schema.Number },

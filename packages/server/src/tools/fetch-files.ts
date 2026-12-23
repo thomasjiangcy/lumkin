@@ -108,6 +108,7 @@ export const fetchFiles = makeTool({
               ...stored,
               ...(file.name === undefined ? {} : { name: file.name }),
               ...(file.seconds === undefined ? {} : { seconds: file.seconds }),
+              ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
               ...(file.recorded === undefined ? {} : { recorded: file.recorded }),
               origin: file.origin,
             };

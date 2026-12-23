@@ -24,7 +24,7 @@ import { mainThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { connectedResult } from "#telegram/inbox.ts";
+import { connectedResult, stoppedWords } from "#telegram/inbox.ts";
 import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
 import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#external/threads.ts";
@@ -654,6 +654,188 @@ it.live(
     ),
 );
 
+const slowly = [
+  { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+];
+
+const lastTurn = (threadId: string) =>
+  soon(
+    readEvents(threadId).pipe(
+      Effect.map((events) => events.at(-1)),
+      Effect.filterOrFail((event) => event?.type === "turn-finished"),
+      Effect.map((event) => event?.data),
+    ),
+  );
+
+const threadOf = (chat: string) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql<{ readonly threadId: string }>`
+      select thread_id as threadId from external_threads where external_id = ${chat}
+    `.pipe(Effect.map(([row]) => row?.threadId ?? "")),
+  );
+
+it.live(
+  "stops a reply when the owner writes stop, which is a message like any other after it",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+          yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+          yield* answer(bot.username, message(10, { text: "Plan a trip" }));
+          yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+
+          expect(yield* answer(bot.username, message(11, { text: "Stop." }))).toEqual(
+            Option.some({ kind: "reply", chatId: 7, text: stoppedWords }),
+          );
+          const threadId = yield* threadOf("7");
+
+          expect(yield* lastTurn(threadId)).toEqual({ reason: "stopped" });
+          expect(yield* inputsOf(threadId)).toEqual([[{ type: "text", text: "Plan a trip" }]]);
+
+          expect(yield* answer(bot.username, message(12, { text: "stop" }))).toEqual(Option.none());
+          expect(yield* inputsOf(threadId)).toHaveLength(2);
+        }),
+      slowly,
+    ),
+);
+
+it.live(
+  "stops a reply in a group for anyone who tells Lumkin to, and nobody talking to others",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+          yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+          yield* answer(bot.username, added(7));
+
+          const group = { chat: -100, type: "group" };
+          const mei = { from: { id: 8, is_bot: false, first_name: "Mei" } };
+          const handle = `@${bot.username}`;
+          const tagged = (id: number, text: string) =>
+            message(
+              id,
+              {
+                ...mei,
+                text: `${handle} ${text}`,
+                entities: [{ type: "mention", offset: 0, length: handle.length }],
+              },
+              group,
+            );
+          const toLumkin = {
+            reply_to_message: {
+              message_id: 30,
+              from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+              text: "Try Burnt Ends.",
+            },
+          };
+          const asked = (count: number) =>
+            soon(Effect.filterOrFail(calls(url), (asked) => asked.length === count));
+
+          yield* answer(bot.username, message(20, { text: "Where to eat?", ...toLumkin }, group));
+          yield* asked(1);
+          const threadId = yield* threadOf("-100");
+
+          for (const update of [
+            message(21, { ...mei, text: "stop" }, group),
+            tagged(22, "stop by the shop too"),
+          ]) {
+            expect(yield* answer(bot.username, update)).toEqual(Option.none());
+          }
+          expect((yield* readEvents(threadId)).some(({ type }) => type === "turn-finished")).toBe(
+            false,
+          );
+
+          const stopping = Option.some({ kind: "reply", chatId: -100, text: stoppedWords });
+
+          expect(yield* answer(bot.username, tagged(23, "stop"))).toEqual(stopping);
+          yield* asked(2);
+          expect(
+            yield* answer(bot.username, message(24, { ...mei, text: "STOP!", ...toLumkin }, group)),
+          ).toEqual(stopping);
+          expect(yield* lastTurn(threadId)).toEqual({ reason: "stopped" });
+        }),
+      slowly,
+    ),
+);
+
+it.live("keeps who a message was forwarded from, on its own and in a group", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+
+      const group = { chat: -100, type: "group" };
+      const handle = `@${bot.username}`;
+
+      for (const [index, forward_origin] of [
+        { type: "user", sender_user: { id: 8, first_name: "Mei", last_name: "Lin" } },
+        { type: "user", sender_user: { id: 9, first_name: "Ana" } },
+        { type: "hidden_user", sender_user_name: "Chanel" },
+        { type: "chat", sender_chat: { id: -300, type: "group", title: "Climbing" } },
+        { type: "channel", chat: { id: -400, type: "channel", title: "News" }, message_id: 3 },
+        { type: "something new" },
+        undefined,
+      ].entries()) {
+        yield* answer(
+          bot.username,
+          message(10 + index, {
+            text: `Message ${index}`,
+            ...(forward_origin === undefined ? {} : { forward_origin }),
+          }),
+        );
+      }
+      yield* answer(
+        bot.username,
+        message(
+          20,
+          { text: "Ryokan", forward_origin: { type: "hidden_user", sender_user_name: "Ken" } },
+          { ...group, from: 8 },
+        ),
+      );
+      yield* answer(
+        bot.username,
+        message(
+          21,
+          {
+            text: `${handle} is it any good?`,
+            entities: [{ type: "mention", offset: 0, length: handle.length }],
+          },
+          group,
+        ),
+      );
+
+      expect(
+        yield* sql`
+          select text, forwarded from (
+            select 0 as waits, seq, json_extract(data, '$.content[0].text') as text,
+              json_extract(data, '$.forwardedFrom') as forwarded
+            from events where type = 'input'
+            union all
+            select 1, seq, json_extract(data, '$.content[0].text'),
+              json_extract(data, '$.forwardedFrom')
+            from queue
+          ) order by text
+        `,
+      ).toEqual([
+        { text: `${handle} is it any good?`, forwarded: null },
+        { text: "Message 0", forwarded: "Mei Lin" },
+        { text: "Message 1", forwarded: "Ana" },
+        { text: "Message 2", forwarded: "Chanel" },
+        { text: "Message 3", forwarded: "Climbing" },
+        { text: "Message 4", forwarded: "News" },
+        { text: "Message 5", forwarded: "unknown" },
+        { text: "Message 6", forwarded: null },
+        { text: "Ryokan", forwarded: "Ken" },
+      ]);
+    }),
+    [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
+  ),
+);
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 const hosted = {
@@ -663,6 +845,7 @@ const hosted = {
   song: { path: "music/file_10.mp3", bytes: bytes("a song") },
   walk: { path: "videos/file_11.mp4", bytes: bytes("a walk") },
   round: { path: "video_notes/file_12.mp4", bytes: bytes("a round one") },
+  wave: { path: "animations/file_13.mp4", bytes: bytes("a wave") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -751,6 +934,11 @@ it.live(
               }),
               message(19, { video: { file_id: "walk", duration: 14, width: 1080, height: 1920 } }),
               message(20, { video_note: { file_id: "round", duration: 9, length: 384 } }),
+              message(21, {
+                animation: { file_id: "wave", duration: 2, width: 320, height: 240 },
+                document: { file_id: "wave", file_name: "wave.mp4", mime_type: "video/mp4" },
+              }),
+              message(22, { video: { file_id: "walk", duration: 14, width: 0, height: 0 } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
               message(26, {
                 document: { file_id: "backup", file_name: "backup.zip", file_size: 3 * 1024 ** 3 },
@@ -836,6 +1024,7 @@ it.live(
                   mediaType: "video/mp4",
                   size: 6,
                   seconds: 14,
+                  dimensions: { width: 1080, height: 1920 },
                   origin: origin(19, "walk"),
                 },
               ],
@@ -847,7 +1036,29 @@ it.live(
                   size: 11,
                   seconds: 9,
                   recorded: true,
+                  dimensions: { width: 384, height: 384 },
                   origin: origin(20, "round"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a wave"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  name: "wave.mp4",
+                  dimensions: { width: 320, height: 240 },
+                  origin: origin(21, "wave"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a walk"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  seconds: 14,
+                  origin: origin(22, "walk"),
                 },
               ],
               [
@@ -879,6 +1090,8 @@ it.live(
               "song",
               "walk",
               "round",
+              "wave",
+              "walk",
               "slow",
             ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
@@ -1342,7 +1555,7 @@ it.live(
       const files: Record<string, Hosted> = {
         ...hosted,
         late: { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late"), stalls: true },
-        said: { path: "voice/file_7.oga", bytes: bytes("said"), stalls: true },
+        said: { path: "video_notes/file_7.mp4", bytes: bytes("said"), stalls: true },
       };
       const api = yield* startTelegramApi(Redacted.value(bot.token), files);
 
@@ -1359,7 +1572,7 @@ it.live(
               }),
               message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
-              message(25, { voice: { file_id: "said", duration: 6 } }),
+              message(25, { video_note: { file_id: "said", duration: 6, length: 384 } }),
               message(24, { text: "Did those come through?" }),
             ]) {
               yield* givingUpOnStalls(api, answer(bot.username, update));
@@ -1371,7 +1584,7 @@ it.live(
             ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
-            files.said = { path: "voice/file_7.oga", bytes: bytes("said") };
+            files.said = { path: "video_notes/file_7.mp4", bytes: bytes("said") };
             const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
             select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
@@ -1419,9 +1632,10 @@ it.live(
               {
                 type: "file",
                 hash: sha256("said"),
-                mediaType: "audio/ogg",
+                mediaType: "video/mp4",
                 size: 4,
                 seconds: 6,
+                dimensions: { width: 384, height: 384 },
                 recorded: true,
                 transcript: { missing: "not-connected" },
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },

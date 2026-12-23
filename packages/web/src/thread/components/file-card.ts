@@ -30,6 +30,13 @@ export const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed =
       h.span.class("file-meta", failed && "unattached").children(below),
     );
 
+export const downloading = ({ hash, name }: { readonly hash: string; readonly name: string }) => ({
+  href: `/files/${hash}?name=${encodeURIComponent(name)}`,
+  download: name,
+  title: name,
+  "aria-label": `Download ${name}`,
+});
+
 export const DownloadCard = <M>(
   h: Html.H<M>,
   file: { readonly hash: string; readonly name: string; readonly below: string },
@@ -37,12 +44,7 @@ export const DownloadCard = <M>(
 ) =>
   h.a
     .class("file", "paper")
-    .attrs({
-      href: `/files/${file.hash}?name=${encodeURIComponent(file.name)}`,
-      download: file.name,
-      title: file.name,
-      "aria-label": `Download ${file.name}`,
-    })
+    .attrs(downloading(file))
     .children(
       h.span.class("file-mark").children(Icon(h, mark)),
       FileWords(h, file.name, file.below),

@@ -17,7 +17,7 @@ import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
-import { Content, Text } from "./content.ts";
+import { Content, Dimensions, Text } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
 import {
   AuthenticationResponse,
@@ -49,6 +49,7 @@ const FileReference = Schema.Struct({
   type: Schema.Literal("file"),
   hash: Schema.String,
   name: Schema.optionalKey(Schema.String),
+  dimensions: Schema.optionalKey(Dimensions),
 });
 
 export const maxUploadBytes = 1024 ** 3;

@@ -11,6 +11,7 @@ import { appendInTransaction, threadChanged } from "./events.ts";
 const QueueData = Schema.Struct({
   authorId: Id,
   authorName: Schema.optionalKey(Schema.String),
+  forwardedFrom: Schema.optionalKey(Schema.String),
   automationId: Schema.optionalKey(Id),
   content: Content,
 });

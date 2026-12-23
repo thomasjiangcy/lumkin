@@ -16,7 +16,7 @@ import { threadChanged } from "#thread/events.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
-import { received, receivedInGroup } from "./messages.ts";
+import { received, receivedInGroup, stopped } from "./messages.ts";
 
 export type Action =
   | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
@@ -36,6 +36,8 @@ export const largeFilesResult =
 export const largeFilesAllowed = Effect.fn("telegram.largeFilesAllowed")(() =>
   nowConnected({ kind: "large-files" }, largeFilesResult),
 );
+
+export const stoppedWords = "Stopped.";
 
 export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
 
@@ -123,6 +125,8 @@ const take = Effect.fn("telegram.take")(function* (username: string, update: Upd
     }
   } else if (membership !== undefined) {
     yield* threadFor("telegram", String(membership.chat.id), "shared");
+  } else if (message !== undefined && (yield* stopped(username, update))) {
+    return Option.some<Action>({ kind: "reply", chatId: message.chat.id, text: stoppedWords });
   } else if (message?.chat.type === "private") {
     yield* received(update);
   } else {

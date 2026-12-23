@@ -571,13 +571,7 @@ const Summary = (h: H) =>
             [
               "A binary file with no NUL byte in its first page is shown to the model as a page of garbled text.",
             ],
-            [
-              "Replies and forwards lose their context: ",
-              h.code("reply_to_message"),
-              " and ",
-              h.code("forward_origin"),
-              " are ignored.",
-            ],
+            ["Replies lose their context: ", h.code("reply_to_message"), " is ignored."],
             ["A shared location reaches the model without its coordinates."],
             ["Pictures over 5 MB are downloaded but never shown to the model."],
           ]),
