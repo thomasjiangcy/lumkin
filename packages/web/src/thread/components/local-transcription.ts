@@ -2,6 +2,7 @@ import { AudioLines, Check } from "lucide";
 import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
+import { localModel } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
 import { AskFlag, AskHead, Download, DownloadBar, downloadWords } from "./ask.ts";
 
@@ -9,9 +10,6 @@ export const LocalTranscription = Schema.Struct({
   state: Schema.Literals(["absent", "downloading", "failed", "unused", "starting", "ready"]),
   download: Schema.optionalKey(Download),
 });
-
-const modelPage = "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano";
-const languagesPage = "https://docs.cohere.com/docs/transcribe";
 
 const Out = <M>(h: Html.H<M>, href: string, words: string) =>
   h.a.class("out").attrs({ href, target: "_blank", rel: "noreferrer" }).children(words);
@@ -32,7 +30,11 @@ export const LocalTranscriptionAsk = <M>(
   const downloading = state === "downloading";
   const status =
     state === "absent"
-      ? ["Runs free on your server, in ", Out(h, languagesPage, "14 languages"), "."]
+      ? [
+          "Runs free on your server, in ",
+          Out(h, localModel.languagesPage, localModel.languages),
+          ".",
+        ]
       : [
           state === "failed"
             ? "The download stopped"
@@ -59,7 +61,7 @@ export const LocalTranscriptionAsk = <M>(
             h.span
               .class("plan-name")
               .children(
-                Out(h, modelPage, "Cohere Transcribe 2 Nano"),
+                Out(h, localModel.page, localModel.name),
                 state === "absent" && h.span.class("recommended").children("Recommended"),
               ),
             h.span

@@ -16,7 +16,12 @@ import {
   WaitForDownload,
 } from "./transcription-ask.ts";
 
-const props = { id: "ask-call-audio", thread: uuid(3), toolCallId: "call-audio" };
+const props = {
+  id: "ask-call-audio",
+  thread: uuid(3),
+  toolCallId: "call-audio",
+  start: "local",
+} as const;
 const accountId = HtmlLocator.placeholder("Account ID");
 const token = HtmlLocator.placeholder("API token");
 const connect = HtmlLocator.role("button", { name: "Connect" });
@@ -98,6 +103,14 @@ it.live("stops the download when Cloudflare is chosen instead, and can go back",
       .click(button("Back"))
       .expect(button("Download"))
       .toHaveCount(1);
+  }),
+);
+
+it.live("goes straight to Cloudflare when that's what was chosen on Telegram", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TranscriptionAskNoDeps, { ...props, start: "cloudflare" });
+
+    scene.expect(accountId).toHaveCount(1).expect(button("Download")).toBeAbsent();
   }),
 );
 

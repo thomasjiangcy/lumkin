@@ -39,6 +39,7 @@ export interface Card {
   readonly text: string;
   readonly parse_mode: "HTML";
   readonly reply_markup?: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
+  readonly link_preview_options?: { readonly is_disabled: true };
   readonly reply_parameters?: { readonly chat_id: number; readonly message_id: number };
 }
 
@@ -277,13 +278,10 @@ export const make = Effect.fn(function* (url: string) {
         Effect.map(({ message_id }) => message_id),
       );
     }),
-    closeCard: Effect.fn("telegram.editMessageText")(function* (token, chatId, messageId, text) {
-      yield* call(token, "editMessageText", {
-        chat_id: chatId,
-        message_id: messageId,
-        text,
-        parse_mode: "HTML",
-      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
+    editCard: Effect.fn("telegram.editMessageText")(function* (token, messageId, card) {
+      yield* call(token, "editMessageText", { ...card, message_id: messageId }).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+      );
     }),
     answerButton: Effect.fn("telegram.answerCallbackQuery")(function* (token, id, text) {
       yield* call(token, "answerCallbackQuery", {
@@ -344,11 +342,10 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       card: Card,
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
-    readonly closeCard: (
+    readonly editCard: (
       token: Redacted.Redacted<string>,
-      chatId: number,
       messageId: number,
-      text: string,
+      card: Card,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly answerButton: (
       token: Redacted.Redacted<string>,

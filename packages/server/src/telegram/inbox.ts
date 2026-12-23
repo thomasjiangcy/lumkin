@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Context, Effect, Layer, Option, Stream } from "effect";
+import { Clock, Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { disconnect } from "#connections/disconnect.ts";
@@ -11,6 +11,7 @@ import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
 import { askById, connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
+import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import { pressed } from "./cards.ts";
 import { received, receivedInGroup } from "./messages.ts";
@@ -59,6 +60,16 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
       return {};
     case "search":
       yield* useFreeSearch();
+      return {};
+    case "download":
+      if (ask.kind === "transcription") {
+        yield* chooseLocal(yield* Scope.Scope);
+      }
+      return {};
+    case "stop":
+      if (ask.kind === "transcription") {
+        yield* cancelLocal();
+      }
       return {};
     case "switch":
       yield* switchModel(thread, ask.toolCallId);

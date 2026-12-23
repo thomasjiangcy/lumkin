@@ -25,6 +25,7 @@ import {
   linkedState,
   linkedThreads,
   recordEdited,
+  recordRedrawn,
   recordSent,
   sentFor,
   setBlocked,
@@ -37,10 +38,11 @@ import { publicUrl } from "#login/public-url.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
+import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import {
   cardFor,
-  closedText,
+  closedCard,
   failureNotice,
   groupFailedText,
   groupFailureNotice,
@@ -193,7 +195,7 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
       bot,
       chatId,
       telegram
-        .closeCard(bot.token, chatId, Number(card.externalId), closedText(card))
+        .editCard(bot.token, Number(card.externalId), closedCard(card, chatId))
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone ? Effect.fail(refused) : Effect.void,
@@ -264,6 +266,25 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   });
 });
 
+const editFirst = (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  messageId: number,
+  card: Card,
+  ...instead: ReadonlyArray<Card>
+): Effect.Effect<Card, Failure> =>
+  Effect.as(telegram.editCard(bot.token, messageId, card), card).pipe(
+    Effect.catchTag("MessageRefused", (refused) => {
+      const [next, ...rest] = instead;
+
+      return refused.chatGone
+        ? Effect.fail(refused)
+        : next === undefined
+          ? Effect.succeed(card)
+          : editFirst(telegram, bot, messageId, next, ...rest);
+    }),
+  );
+
 const sendCard = Effect.fn("telegram.sendCard")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
@@ -273,19 +294,32 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   chatId: number,
 ) {
   for (const card of yield* openCards(threadId)) {
-    if (yield* sentFor(card.eventId)) {
-      continue;
-    }
     const ranOut =
       card.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
-    const asked = { ...card, ranOut };
-    const sent = yield* sendLinked(
-      telegram,
-      bot,
-      chatId,
-      cardFor(asked, chatId, origin),
-      cardFor(asked, chatId, origin, "text"),
-    );
+    const local = card.ask.kind === "transcription" ? yield* localStatus : null;
+    const asked = { ...card, ranOut, local };
+    const linked = cardFor(asked, chatId, origin);
+    const written = cardFor(asked, chatId, origin, "text");
+    const before = yield* sentFor(card.eventId);
+
+    if (Option.isSome(before)) {
+      const { externalId, payload } = before.value;
+
+      if ([linked, written].every((each) => JSON.stringify(each) !== payload)) {
+        const redrawn = yield* persist(
+          telegram,
+          bot,
+          chatId,
+          editFirst(telegram, bot, Number(externalId), linked, written),
+        );
+
+        if (Option.isSome(redrawn)) {
+          yield* recordRedrawn(externalThreadId, externalId, JSON.stringify(redrawn.value));
+        }
+      }
+      continue;
+    }
+    const sent = yield* sendLinked(telegram, bot, chatId, linked, written);
 
     if (Option.isSome(sent)) {
       yield* recordSent({

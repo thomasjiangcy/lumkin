@@ -146,9 +146,29 @@ export const recordSent = Effect.fn("external.recordSent")(function* (message: {
 
 export const sentFor = Effect.fn("external.sentFor")(function* (eventId: string) {
   const sql = yield* SqlClient.SqlClient;
-  const sent = yield* sql`select 1 from external_messages where event_id = ${eventId}`;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({
+      externalId: Schema.String,
+      payload: Schema.NullOr(Schema.String),
+    }),
+    execute: (id) => sql`
+      select external_id as externalId, payload from external_messages where event_id = ${id}
+    `,
+  });
 
-  return sent.length > 0;
+  return yield* find(eventId);
+});
+
+export const recordRedrawn = Effect.fn("external.recordRedrawn")(function* (
+  externalThreadId: string,
+  externalId: string,
+  payload: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update external_messages set payload = ${payload}
+    where external_thread_id = ${externalThreadId} and external_id = ${externalId}`;
 });
 
 export const answeredCards = Effect.fn("external.answeredCards")(function* (
