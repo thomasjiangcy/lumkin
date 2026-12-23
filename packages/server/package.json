@@ -21,6 +21,7 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
     "@lumkin/api": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@moq/libav": "0.22.0",
     "@sigstore/bundle": "5.0.1",
     "@sigstore/protobuf-specs": "0.5.2",
     "@sigstore/tuf": "5.0.2",
@@ -30,6 +31,7 @@
     "effect": "4.1.7",
     "linkedom": "0.18.15",
     "mediabunny": "1.66.8",
+    "mpg123-decoder": "1.0.3",
     "node-pty": "1.2.0-beta.18",
     "request-filtering-agent": "3.3.1",
     "rrule-temporal": "2.3.2"

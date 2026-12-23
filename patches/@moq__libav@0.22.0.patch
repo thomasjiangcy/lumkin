@@ -1,0 +1,26 @@
+diff --git a/factory.d.ts b/factory.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff6108907724b6e8955f67a6266b6e4fd11a3ea2
+--- /dev/null
++++ b/factory.d.ts
+@@ -0,0 +1,2 @@
++declare const factory: (options: object) => Promise<unknown>;
++export default factory;
+diff --git a/package.json b/package.json
+index efefd07e36352041f77c0b8b1ccc7c27fdf19abb..5d222fbefed20df4557b90ea758263322922244d 100644
+--- a/package.json
++++ b/package.json
+@@ -14,7 +14,12 @@
+     ".": {
+       "types": "./index.d.ts",
+       "default": "./libav-opus-aac-af.mjs"
+-    }
++    },
++    "./factory": {
++      "types": "./factory.d.ts",
++      "default": "./libav-6.10.9.0-opus-aac-af.wasm.mjs"
++    },
++    "./libav.wasm": "./libav-6.10.9.0-opus-aac-af.wasm.wasm"
+   },
+   "dependencies": {
+     "@libav.js/types": "6.10.9"
