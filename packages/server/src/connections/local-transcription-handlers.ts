@@ -2,14 +2,14 @@ import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
-import type { SpeechStatus } from "@lumkin/api/connections/speech.ts";
+import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import { isOperator } from "#control/members.ts";
 import { setShared } from "#control/settings.ts";
 import type { Download } from "#downloads.ts";
 import { Member } from "#member/member.ts";
-import { transcriptionOnServer } from "#thread/answers.ts";
+import { transcribingLocally } from "#thread/answers.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
-import { SpeechModels } from "#transcription/speech/models.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
 
 const onlyOperator = Effect.gen(function* () {
   if (!(yield* Effect.orDie(isOperator))) {
@@ -17,7 +17,7 @@ const onlyOperator = Effect.gen(function* () {
   }
 });
 
-const statusOf = (download: Download, fits: boolean): typeof SpeechStatus.Type => {
+const statusOf = (download: Download, fits: boolean): typeof LocalTranscriptionStatus.Type => {
   switch (download._tag) {
     case "Absent":
       return { _tag: fits ? "Absent" : "DoesNotFit" };
@@ -30,20 +30,20 @@ const statusOf = (download: Download, fits: boolean): typeof SpeechStatus.Type =
   }
 };
 
-export const SpeechHandlers = HttpApiBuilder.group(
+export const LocalTranscriptionHandlers = HttpApiBuilder.group(
   MemberApi,
-  "speech",
+  "localTranscription",
   Effect.fn(function* (handlers) {
     const { id } = yield* Member;
-    const { state, fits, start, ended, cancel } = yield* SpeechModels;
+    const { state, fits, start, ended, cancel } = yield* TranscriptionModels;
     const { became } = yield* TranscriptionProblem;
     const scope = yield* Effect.scope;
 
     const status = Effect.zipWith(state, fits, statusOf);
     const use = Effect.gen(function* () {
-      yield* setShared("transcription.provider", "this_server");
+      yield* setShared("transcription.provider", "local");
       yield* became(null);
-      yield* transcriptionOnServer();
+      yield* transcribingLocally();
     }).pipe(Effect.orDie);
 
     return handlers

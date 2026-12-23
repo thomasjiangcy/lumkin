@@ -17,7 +17,7 @@ import { disconnect } from "#connections/disconnect.ts";
 import { isOperator } from "#control/members.ts";
 import { checkTranscription } from "#transcription/check.ts";
 import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
-import { SpeechHandlers } from "#connections/speech-handlers.ts";
+import { LocalTranscriptionHandlers } from "#connections/local-transcription-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
@@ -266,7 +266,7 @@ const Routes = Layer.mergeAll(
       ParallelHandlers,
       TelegramHandlers,
       CloudflareHandlers,
-      SpeechHandlers,
+      LocalTranscriptionHandlers,
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,

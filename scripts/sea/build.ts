@@ -52,7 +52,7 @@ const besides = (folder: string, name: string) => realpathSync(join(folder, ".."
 const transcribe = realpathSync(join(root, "packages/server/node_modules/transcribe-cpp"));
 const koffi = besides(transcribe, "koffi");
 const engine = `@transcribe-cpp/${platform}-${process.platform === "darwin" ? "metal" : "cpu-vulkan"}`;
-const speechPackages = {
+const transcribePackages = {
   "transcribe-cpp": transcribe,
   koffi,
   [engine]: besides(transcribe, engine),
@@ -60,13 +60,13 @@ const speechPackages = {
 };
 const leftOut =
   /^(src\/koffi\/src\/(?!static\.c?js$)|(?:vendor|doc|lib|scripts)\/)|\.d\.ts$|ggml-vulkan|musl/;
-for (const [name, folder] of Object.entries(speechPackages)) {
+for (const [name, folder] of Object.entries(transcribePackages)) {
   for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
     const path = join(entry.parentPath, entry.name);
     const file = path.slice(folder.length + 1);
 
     if (entry.isFile() && !leftOut.test(file)) {
-      assets[`speech/node_modules/${name}/${file}`] = path;
+      assets[`transcribe/node_modules/${name}/${file}`] = path;
     }
   }
 }

@@ -87,7 +87,7 @@ export const transcriptionConnected = Effect.fn("answers.transcriptionConnected"
   ),
 );
 
-export const transcriptionOnServer = Effect.fn("answers.transcriptionOnServer")(() =>
+export const transcribingLocally = Effect.fn("answers.transcribingLocally")(() =>
   nowConnected(
     "transcription",
     "The owner chose to transcribe audio on this server, for them and anyone they've invited.",

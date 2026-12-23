@@ -4,7 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
-import type { FromProgram, ToProgram } from "#transcription/speech/program.ts";
+import type { FromProgram, ToProgram } from "#transcription/local/program.ts";
 import { command } from "./lumkin.ts";
 
 it.live("brings the engine it transcribes with", () =>
@@ -12,7 +12,7 @@ it.live("brings the engine it transcribes with", () =>
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
     const said = yield* Effect.callback<FromProgram>((resume) => {
-      const [file, ...args] = command(["speech"]);
+      const [file, ...args] = command(["transcribe"]);
       const child = spawn(file, args, {
         env: {},
         serialization: "advanced",

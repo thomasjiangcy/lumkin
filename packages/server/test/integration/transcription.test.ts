@@ -1,209 +1,75 @@
-import { createHash, randomUUID } from "node:crypto";
-import { createServer } from "node:http";
-import { text } from "node:stream/consumers";
+import { randomUUID } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Layer, Schedule } from "effect";
+import { Clock, Effect } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
-import { SpeechModels } from "#transcription/speech/models.ts";
-import { Speech } from "#transcription/speech/speech.ts";
-import { setRules, startEmulator } from "./emulator.ts";
-import { counted, countedIn, filmOf } from "./counted-recording.ts";
-import {
-  type Home,
-  inControl,
-  inDatabase,
-  type Person,
-  savedBy,
-  twoPeople,
-  using,
-} from "./home.ts";
+import { setRules } from "./emulator.ts";
+import { counted, filmOf } from "./counted-recording.ts";
+import { type Home, inControl, inDatabase, type Person, savedBy, twoPeople } from "./home.ts";
+import { account, lastResult, open, startCloudflare } from "./transcribing.ts";
 
-const account = { accountId: "0123456789abcdef0123456789abcdef", token: "cf-token-for-tests" };
+it.live(
+  "lets only the operator connect what turns audio into text, once for everyone",
+  () =>
+    Effect.gen(function* () {
+      const cloudflare = yield* startCloudflare;
 
-const model = "@cf/openai/whisper-large-v3-turbo";
+      yield* twoPeople(
+        ([ana, ben], home) =>
+          Effect.gen(function* () {
+            const hers = yield* open(home, ana);
+            const his = yield* open(home, ben);
+            const connect = "/connections/cloudflare";
+            const provider = inControl(home, sharedSetting("transcription.provider"));
 
-const failing = (code: number) => ({ success: false, errors: [{ code, message: "No." }] });
+            expect((yield* his.ask(connect, account)).status).toBe(403);
+            const refused = yield* his.says("Listen to audio");
+            expect(refused.asks).toEqual([]);
+            expect(refused.said).toContain("Only the person who runs this Lumkin can set up");
 
-const answerTo = (said: string, again: boolean): [number, unknown] => {
-  switch (said) {
-    case "music":
-      return [200, { success: true, result: { text: " " } }];
-    case "too much":
-      return [429, failing(3036)];
-    case "noise":
-      return [400, failing(5004)];
-    case "busy at first":
-      return again
-        ? [200, { success: true, result: { text: "Second try." } }]
-        : [429, failing(3040)];
-    default:
-      return [200, { success: true, result: { text: ` ${said}` } }];
-  }
-};
+            expect((yield* hers.says("Listen to audio")).asks).toMatchObject([
+              { kind: "transcription" },
+            ]);
+            expect((yield* hers.ask(connect, { ...account, token: "wrong" })).status).toBe(400);
+            expect((yield* hers.ask(connect, { ...account, accountId: "../user" })).status).toBe(
+              400,
+            );
+            cloudflare.down = true;
+            expect((yield* hers.ask(connect, account)).status).toBe(503);
+            cloudflare.down = false;
+            expect(yield* provider).toMatchObject({ _tag: "None" });
+            expect((yield* hers.events).asks).toHaveLength(1);
 
-const startCloudflare = Effect.acquireRelease(
-  Effect.promise(
-    () =>
-      new Promise<{
-        url: string;
-        down: boolean;
-        refusing: [number, number] | null;
-        runs: Array<string>;
-        close: () => void;
-      }>((resolve) => {
-        const server = createServer(async (request, response) => {
-          if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
-            const { audio, vad_filter } = JSON.parse(await text(request));
-            const sent = Buffer.from(audio, "base64");
-            const heard = await countedIn(sent);
-            const said = heard?.text ?? sent.toString();
-            const [status, body] =
-              cloudflare.refusing !== null
-                ? [cloudflare.refusing[0], failing(cloudflare.refusing[1])]
-                : heard === null
-                  ? answerTo(said, cloudflare.runs.includes(said))
-                  : [200, { success: true, result: heard }];
+            expect((yield* hers.ask(connect, account)).status).toBe(204);
+            yield* hers.answered;
+            expect((yield* hers.events).asks).toEqual([]);
+            expect(yield* provider).toMatchObject({ value: "cloudflare_workers_ai" });
+            expect(savedBy(home.root)).not.toContain(account.token);
 
-            cloudflare.runs.push(said);
-            expect(vad_filter).toBe(true);
-            expect(request.headers.authorization).toBe(`Bearer ${account.token}`);
-            response.writeHead(status);
-            response.end(JSON.stringify(body));
-            return;
-          }
-          const known =
-            request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) === true &&
-            request.headers.authorization === `Bearer ${account.token}`;
+            const notHis = yield* his.says("Stop listening");
+            expect(notHis.asks).toEqual([]);
+            expect(notHis.said).toContain("Only the person who runs this Lumkin can disconnect");
 
-          response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
-          response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
-        });
-        const cloudflare = {
-          url: "",
-          down: false,
-          refusing: null,
-          runs: new Array<string>(),
-          close: () => server.close(),
-        };
-
-        server.listen(0, "127.0.0.1", () => {
-          const address = server.address();
-          const port = typeof address === "object" && address !== null ? address.port : 0;
-
-          cloudflare.url = `http://127.0.0.1:${port}`;
-          resolve(cloudflare);
-        });
-      }),
-  ),
-  ({ close }) => Effect.sync(close),
-);
-
-const calling = (id: string, words: string, name: string, service: string) => ({
-  id,
-  match: { textContains: words, hasToolResult: false },
-  reply: [{ type: "tool_call", name, arguments: { service } }],
-});
-
-const rules = [
-  { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
-  calling("connect", "Listen to audio", "connect", "transcription"),
-  calling("disconnect", "Stop listening", "disconnect", "cloudflare"),
-  { id: "done", reply: [{ type: "text", text: "Done." }] },
-];
-
-const lastResult = (person: Person) =>
-  inDatabase(person, (database) =>
-    String(
-      database.prepare("select result from tool_call order by rowid desc limit 1").get()?.[
-        "result"
-      ],
-    ),
-  );
-
-const open = Effect.fnUntraced(function* (home: Home, person: Person) {
-  const model = yield* startEmulator(rules);
-  const page = yield* using(home, person);
-  let turns = 0;
-
-  yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
-
-  const settled = Effect.suspend(() => {
-    turns += 1;
-    return page.settled(turns);
-  });
-
-  return {
-    ...page,
-    model: model.url,
-    answered: settled,
-    says: Effect.fnUntraced(function* (text: string) {
-      yield* page.send(text);
-      yield* settled;
-
-      const { asks } = yield* page.events;
-      return { asks, said: yield* lastResult(person) };
-    }),
-  };
-});
-
-it.live("lets only the operator connect what turns audio into text, once for everyone", () =>
-  Effect.gen(function* () {
-    const cloudflare = yield* startCloudflare;
-
-    yield* twoPeople(
-      ([ana, ben], home) =>
-        Effect.gen(function* () {
-          const hers = yield* open(home, ana);
-          const his = yield* open(home, ben);
-          const connect = "/connections/cloudflare";
-          const provider = inControl(home, sharedSetting("transcription.provider"));
-
-          expect((yield* his.ask(connect, account)).status).toBe(403);
-          const refused = yield* his.says("Listen to audio");
-          expect(refused.asks).toEqual([]);
-          expect(refused.said).toContain("Only the person who runs this Lumkin can set up");
-
-          expect((yield* hers.says("Listen to audio")).asks).toMatchObject([
-            { kind: "transcription" },
-          ]);
-          expect((yield* hers.ask(connect, { ...account, token: "wrong" })).status).toBe(400);
-          expect((yield* hers.ask(connect, { ...account, accountId: "../user" })).status).toBe(400);
-          cloudflare.down = true;
-          expect((yield* hers.ask(connect, account)).status).toBe(503);
-          cloudflare.down = false;
-          expect(yield* provider).toMatchObject({ _tag: "None" });
-          expect((yield* hers.events).asks).toHaveLength(1);
-
-          expect((yield* hers.ask(connect, account)).status).toBe(204);
-          yield* hers.answered;
-          expect((yield* hers.events).asks).toEqual([]);
-          expect(yield* provider).toMatchObject({ value: "cloudflare_workers_ai" });
-          expect(savedBy(home.root)).not.toContain(account.token);
-
-          const notHis = yield* his.says("Stop listening");
-          expect(notHis.asks).toEqual([]);
-          expect(notHis.said).toContain("Only the person who runs this Lumkin can disconnect");
-
-          const { asks } = yield* hers.says("Stop listening");
-          expect(asks).toMatchObject([{ kind: "disconnect", from: { kind: "cloudflare" } }]);
-          const accepted = yield* hers.ask(
-            `/threads/main/asks/${asks[0].toolCallId}/disconnect`,
-            {},
-          );
-          expect(accepted.status).toBe(204);
-          yield* hers.answered;
-          expect(yield* provider).toMatchObject({ _tag: "None" });
-          const again = yield* hers.says("Stop listening");
-          expect(again.asks).toEqual([]);
-          expect(again.said).toContain("Cloudflare isn't connected.");
-        }),
-      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
-    );
-  }).pipe(Effect.scoped),
+            const { asks } = yield* hers.says("Stop listening");
+            expect(asks).toMatchObject([{ kind: "disconnect", from: { kind: "cloudflare" } }]);
+            const accepted = yield* hers.ask(
+              `/threads/main/asks/${asks[0].toolCallId}/disconnect`,
+              {},
+            );
+            expect(accepted.status).toBe(204);
+            yield* hers.answered;
+            expect(yield* provider).toMatchObject({ _tag: "None" });
+            const again = yield* hers.says("Stop listening");
+            expect(again.asks).toEqual([]);
+            expect(again.said).toContain("Cloudflare isn't connected.");
+          }),
+        () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+      );
+    }).pipe(Effect.scoped),
+  15_000,
 );
 
 const upload = (
@@ -431,61 +297,64 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("transcribes long recordings and videos in parts, without losing or repeating a word", () =>
-  Effect.gen(function* () {
-    const cloudflare = yield* startCloudflare;
+it.live(
+  "transcribes long recordings and videos in parts, without losing or repeating a word",
+  () =>
+    Effect.gen(function* () {
+      const cloudflare = yield* startCloudflare;
 
-    yield* twoPeople(
-      ([ana], home) =>
-        Effect.gen(function* () {
-          const hers = yield* open(home, ana);
-          yield* hers.ask("/connections/cloudflare", account);
-          const seconds = 760;
-          const words = Array.from({ length: seconds }, (_, index) => `w${index + 1}`).join(" ");
-          const recording = counted(seconds);
-          const film = yield* Effect.promise(() => filmOf(recording));
-          const silent = yield* Effect.promise(() => filmOf(null));
+      yield* twoPeople(
+        ([ana], home) =>
+          Effect.gen(function* () {
+            const hers = yield* open(home, ana);
+            yield* hers.ask("/connections/cloudflare", account);
+            const seconds = 760;
+            const words = Array.from({ length: seconds }, (_, index) => `w${index + 1}`).join(" ");
+            const recording = counted(seconds);
+            const film = yield* Effect.promise(() => filmOf(recording));
+            const silent = yield* Effect.promise(() => filmOf(null));
 
-          yield* arrives(ana, [
-            { type: "file", ...(yield* upload(home, hers.cookie, recording)), recorded: true },
-          ]);
-          for (const sent of [film, silent]) {
             yield* arrives(ana, [
-              { type: "file", ...(yield* upload(home, hers.cookie, sent, "video/x-matroska")) },
+              { type: "file", ...(yield* upload(home, hers.cookie, recording)), recorded: true },
             ]);
-          }
-          yield* hers.send("Well?");
-          yield* hers.answered;
+            for (const sent of [film, silent]) {
+              yield* arrives(ana, [
+                { type: "file", ...(yield* upload(home, hers.cookie, sent, "video/x-matroska")) },
+              ]);
+            }
+            yield* hers.send("Well?");
+            yield* hers.answered;
 
-          const { events } = yield* hers.events;
-          const [first, ...videos] = events.filter(
-            ({ type }: { type: string }) => type === "input",
-          );
-          expect(first.data.content[0].transcript).toEqual({ text: words });
-          expect(cloudflare.runs).toHaveLength(3);
+            const { events } = yield* hers.events;
+            const [first, ...videos] = events.filter(
+              ({ type }: { type: string }) => type === "input",
+            );
+            expect(first.data.content[0].transcript).toEqual({ text: words });
+            expect(cloudflare.runs).toHaveLength(3);
 
-          yield* setRules(hers.model, [
-            {
-              id: "transcribe",
-              match: { textContains: "Go on", hasToolResult: false },
-              reply: [
-                {
-                  type: "tool_call",
-                  name: "transcribe",
-                  arguments: { from_messages: [videos[0].seq, videos[1].seq] },
-                },
-              ],
-            },
-            { id: "done", reply: [{ type: "text", text: "Done." }] },
-          ]);
-          const { said } = yield* hers.says("Go on");
-          expect(said).toContain(`transcribed automatically:\n${words}\n`);
-          expect(said).toContain("You can't see its picture. No speech was heard in it.");
-          expect(cloudflare.runs).toHaveLength(6);
-        }),
-      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
-    );
-  }).pipe(Effect.scoped),
+            yield* setRules(hers.model, [
+              {
+                id: "transcribe",
+                match: { textContains: "Go on", hasToolResult: false },
+                reply: [
+                  {
+                    type: "tool_call",
+                    name: "transcribe",
+                    arguments: { from_messages: [videos[0].seq, videos[1].seq] },
+                  },
+                ],
+              },
+              { id: "done", reply: [{ type: "text", text: "Done." }] },
+            ]);
+            const { said } = yield* hers.says("Go on");
+            expect(said).toContain(`transcribed automatically:\n${words}\n`);
+            expect(said).toContain("You can't see its picture. No speech was heard in it.");
+            expect(cloudflare.runs).toHaveLength(6);
+          }),
+        () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+      );
+    }).pipe(Effect.scoped),
+  15_000,
 );
 
 it.live("shows only the operator what stopped transcription, until it works again", () =>
@@ -562,202 +431,6 @@ it.live("shows only the operator what stopped transcription, until it works agai
           expect(yield* problems(hers.cookie)).toEqual([null]);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
-    );
-  }).pipe(Effect.scoped),
-);
-
-const startModels = Effect.acquireRelease(
-  Effect.promise(
-    () =>
-      new Promise<{
-        url: string;
-        broken: boolean;
-        requests: Array<string>;
-        finish: () => void;
-        close: () => void;
-      }>((resolve) => {
-        const held = new Set<() => void>();
-        const server = createServer((request, response) => {
-          const name = request.url?.slice(1) ?? "";
-          const file = files[name];
-
-          models.requests.push(name);
-          if (file === undefined || models.broken) {
-            response.writeHead(503).end();
-            return;
-          }
-          response.writeHead(200, { "content-length": String(file.length) });
-          if (name === "detector") {
-            response.end(file);
-            return;
-          }
-          response.write(file.slice(0, 10));
-          held.add(() => response.end(file.slice(10)));
-        });
-        const models = {
-          url: "",
-          broken: false,
-          requests: new Array<string>(),
-          finish: () => {
-            held.forEach((end) => end());
-            held.clear();
-          },
-          close: () => {
-            server.closeAllConnections();
-            server.close();
-          },
-        };
-
-        server.listen(0, "127.0.0.1", () => {
-          const address = server.address();
-          const port = typeof address === "object" && address !== null ? address.port : 0;
-
-          models.url = `http://127.0.0.1:${port}`;
-          resolve(models);
-        });
-      }),
-  ),
-  ({ close }) => Effect.sync(close),
-);
-
-const files: Readonly<Record<string, string>> = {
-  detector: "Finds speech",
-  transcriber: "Writes down what is said",
-};
-
-const fileAt = (url: string, name: string, size = files[name]?.length ?? 0) => ({
-  url: `${url}/${name}`,
-  name,
-  checksum: createHash("sha256")
-    .update(files[name] ?? "")
-    .digest("hex"),
-  size,
-});
-
-const speechFrom = (url: string, size?: number) =>
-  Speech.layer.pipe(
-    Layer.provideMerge(
-      SpeechModels.layerFrom({
-        detector: fileAt(url, "detector"),
-        transcriber: fileAt(url, "transcriber", size),
-      }),
-    ),
-  );
-
-const bodyOf = <E, R>(asked: Effect.Effect<{ readonly text: string }, E, R>) =>
-  Effect.map(asked, ({ text }) => JSON.parse(text));
-
-it.live("downloads what transcribes on the server once the operator chooses it", () =>
-  Effect.gen(function* () {
-    const cloudflare = yield* startCloudflare;
-    const models = yield* startModels;
-    const size = 36;
-
-    yield* twoPeople(
-      ([ana, ben], home) =>
-        Effect.gen(function* () {
-          const hers = yield* open(home, ana);
-          const his = yield* using(home, ben);
-          const speech = "/connections/speech";
-          const provider = inControl(home, sharedSetting("transcription.provider"));
-          const status = bodyOf(hers.ask(speech));
-          const becomes = (wanted: object) =>
-            status.pipe(
-              Effect.tap((body) => Effect.sync(() => expect(body).toEqual(wanted))),
-              Effect.sandbox,
-              Effect.retry(Schedule.spaced("20 millis")),
-              Effect.timeout("4 seconds"),
-            );
-          const partway = { _tag: "Downloading", received: 22, total: size };
-
-          expect((yield* his.ask(speech)).status).toBe(403);
-          expect((yield* his.ask(speech, {})).status).toBe(403);
-          expect(yield* status).toEqual({ _tag: "Absent" });
-          expect(models.requests).toEqual([]);
-
-          expect((yield* hers.says("Listen to audio")).asks).toHaveLength(1);
-          expect(yield* bodyOf(hers.ask(speech, {}))).toMatchObject({ _tag: "Downloading" });
-          yield* becomes(partway);
-          expect(yield* bodyOf(hers.ask(speech, {}))).toEqual(partway);
-          expect(yield* provider).toMatchObject({ _tag: "None" });
-
-          expect((yield* hers.ask(speech, {}, hers.cookie, "DELETE")).status).toBe(204);
-          yield* becomes({ _tag: "Absent" });
-          expect((yield* hers.events).asks).toHaveLength(1);
-
-          models.broken = true;
-          yield* hers.ask(speech, {});
-          yield* becomes({ _tag: "DownloadFailed" });
-          expect(yield* provider).toMatchObject({ _tag: "None" });
-          models.broken = false;
-
-          yield* hers.ask(speech, {});
-          yield* becomes(partway);
-          models.finish();
-          yield* becomes({ _tag: "Ready" });
-          yield* hers.answered;
-          expect((yield* hers.events).asks).toEqual([]);
-          expect(yield* provider).toMatchObject({ value: "this_server" });
-
-          yield* hers.ask("/connections/cloudflare", account);
-          expect(yield* provider).toMatchObject({ value: "cloudflare_workers_ai" });
-          const asked = models.requests.length;
-          expect(yield* bodyOf(hers.ask(speech, {}))).toEqual({ _tag: "Ready" });
-          expect(yield* provider).toMatchObject({ value: "this_server" });
-          expect(models.requests).toHaveLength(asked);
-        }),
-      () =>
-        lumkinWith({
-          cloudflare: Cloudflare.layerAt(cloudflare.url),
-          speech: speechFrom(models.url),
-        }),
-    );
-  }).pipe(Effect.scoped),
-);
-
-it.live("stops the download when the operator connects Cloudflare instead", () =>
-  Effect.gen(function* () {
-    const cloudflare = yield* startCloudflare;
-    const models = yield* startModels;
-
-    yield* twoPeople(
-      ([ana], home) =>
-        Effect.gen(function* () {
-          const hers = yield* using(home, ana);
-
-          yield* hers.ask("/connections/speech", {});
-          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
-          models.finish();
-          expect(yield* bodyOf(hers.ask("/connections/speech"))).toEqual({ _tag: "Absent" });
-          expect(yield* inControl(home, sharedSetting("transcription.provider"))).toMatchObject({
-            value: "cloudflare_workers_ai",
-          });
-        }),
-      () =>
-        lumkinWith({
-          cloudflare: Cloudflare.layerAt(cloudflare.url),
-          speech: speechFrom(models.url),
-        }),
-    );
-  }).pipe(Effect.scoped),
-);
-
-it.live("doesn't download what the server has no room for", () =>
-  Effect.gen(function* () {
-    const models = yield* startModels;
-
-    yield* twoPeople(
-      ([ana], home) =>
-        Effect.gen(function* () {
-          const hers = yield* using(home, ana);
-
-          expect(yield* bodyOf(hers.ask("/connections/speech"))).toEqual({ _tag: "DoesNotFit" });
-          expect(yield* bodyOf(hers.ask("/connections/speech", {}))).toEqual({
-            _tag: "DoesNotFit",
-          });
-          expect(models.requests).toEqual([]);
-        }),
-      () => lumkinWith({ speech: speechFrom(models.url, 1e15) }),
     );
   }).pipe(Effect.scoped),
 );

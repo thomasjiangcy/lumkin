@@ -28,18 +28,18 @@ export const published: Published = {
 const leastMemory = 1.8 * 1000 ** 3;
 const spareDisk = 500 * 1000 ** 2;
 
-export class SpeechModels extends Context.Service<
-  SpeechModels,
+export class TranscriptionModels extends Context.Service<
+  TranscriptionModels,
   Downloader & {
     readonly fits: Effect.Effect<boolean>;
     readonly paths: Models;
   }
->()("lumkin/transcription/SpeechModels") {
+>()("lumkin/transcription/TranscriptionModels") {
   static readonly layerFrom = ({ detector, transcriber }: Published) =>
     Layer.effect(
-      SpeechModels,
+      TranscriptionModels,
       Effect.gen(function* () {
-        const directory = join(yield* runtime, "speech-models");
+        const directory = join(yield* runtime, "transcription-models");
         const version = `${transcriber.checksum.slice(0, 12)}-${detector.checksum.slice(0, 12)}`;
         const download = yield* downloader(
           "speech model",
@@ -67,5 +67,5 @@ export class SpeechModels extends Context.Service<
       }),
     );
 
-  static readonly layer = SpeechModels.layerFrom(published);
+  static readonly layer = TranscriptionModels.layerFrom(published);
 }

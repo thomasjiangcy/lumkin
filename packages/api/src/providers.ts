@@ -9,10 +9,7 @@ export const ModelProvider = Schema.Literals([
 
 export const TranscriptionService = Schema.Literals(["cloudflare_workers_ai"]);
 
-export const TranscriptionProvider = Schema.Literals([
-  "this_server",
-  ...TranscriptionService.literals,
-]);
+export const TranscriptionProvider = Schema.Literals(["local", ...TranscriptionService.literals]);
 
 export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
 

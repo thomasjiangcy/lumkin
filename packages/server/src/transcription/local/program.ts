@@ -45,7 +45,7 @@ const load = async ({
     throw new Error("There isn't enough free memory");
   }
   const { TranscribeModel }: typeof TranscribeCpp = sea.isSea()
-    ? createRequire(join(await unpacked(directory, "speech"), "package.json"))(
+    ? createRequire(join(await unpacked(directory, "transcribe"), "package.json"))(
         "./node_modules/transcribe-cpp/dist/index.js",
       )
     : await import("transcribe-cpp");
@@ -92,7 +92,7 @@ const wordsIn = async (models: Loaded, samples: Float32Array) => {
   return text;
 };
 
-const hear = Effect.fn("speech.hear")(function* (
+const hear = Effect.fn("localTranscription.hear")(function* (
   models: Loaded,
   { audio, last }: Extract<ToProgram, { type: "hear" }>,
 ) {

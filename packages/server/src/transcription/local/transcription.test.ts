@@ -10,12 +10,12 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, type Duration, Effect, Layer } from "effect";
 
-import { published, SpeechModels } from "./models.ts";
-import { Speech } from "./speech.ts";
+import { published, TranscriptionModels } from "./models.ts";
+import { LocalTranscription } from "./transcription.ts";
 
 const cached = (name: string) =>
   fileURLToPath(
-    new URL(`../../../../../node_modules/.cache/lumkin/speech/${name}`, import.meta.url),
+    new URL(`../../../../../node_modules/.cache/lumkin/transcription/${name}`, import.meta.url),
   );
 const here =
   existsSync(cached(published.transcriber.name)) && existsSync(cached(published.detector.name));
@@ -23,7 +23,7 @@ const here =
 const InNewFolder = Layer.unwrap(
   Effect.map(
     Effect.acquireRelease(
-      Effect.promise(() => mkdtemp(join(tmpdir(), "lumkin-speech-"))),
+      Effect.promise(() => mkdtemp(join(tmpdir(), "lumkin-transcribe-"))),
       (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
     ),
     (folder) => ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: folder })),
@@ -36,19 +36,19 @@ const wrongFile = {
   checksum: createHash("sha256").update(notModel).digest("hex"),
   size: notModel.length,
 };
-const NotModels = SpeechModels.layerFrom({
+const NotModels = TranscriptionModels.layerFrom({
   detector: { ...wrongFile, name: "detector" },
   transcriber: { ...wrongFile, name: "transcriber" },
 });
 
 const nowhere = "data:,";
-const PublishedModels = SpeechModels.layerFrom({
+const PublishedModels = TranscriptionModels.layerFrom({
   detector: { ...published.detector, url: nowhere },
   transcriber: { ...published.transcriber, url: nowhere },
 });
 
 const linked = Effect.gen(function* () {
-  const { paths } = yield* SpeechModels;
+  const { paths } = yield* TranscriptionModels;
 
   yield* Effect.promise(async () => {
     for (const path of [paths.detector, paths.transcriber]) {
@@ -58,8 +58,8 @@ const linked = Effect.gen(function* () {
   });
 });
 
-const speech = (models: typeof NotModels, idle: Duration.Input = "5 minutes") =>
-  Speech.layerIdle(idle).pipe(Layer.provideMerge(models), Layer.provide(InNewFolder));
+const locally = (models: typeof NotModels, idle: Duration.Input = "5 minutes") =>
+  LocalTranscription.layerIdle(idle).pipe(Layer.provideMerge(models), Layer.provide(InNewFolder));
 
 const tone = Effect.promise(() => readFile(new URL("../tones/tone.ogg", import.meta.url))).pipe(
   Effect.map((bytes) => ({
@@ -70,7 +70,7 @@ const tone = Effect.promise(() => readFile(new URL("../tones/tone.ogg", import.m
 );
 
 const running = Effect.promise(() =>
-  promisify(execFile)("pgrep", ["-P", String(process.pid), "-f", "main.ts speech"]).then(
+  promisify(execFile)("pgrep", ["-P", String(process.pid), "-f", "main.ts transcribe"]).then(
     ({ stdout }) => stdout.trim().split("\n").map(Number),
     () => [],
   ),
@@ -79,16 +79,16 @@ const running = Effect.promise(() =>
 describe("transcribing on the server itself", { concurrent: false }, () => {
   it.live("says it couldn't when the model doesn't work", () =>
     Effect.gen(function* () {
-      const { transcribe } = yield* Speech;
+      const { transcribe } = yield* LocalTranscription;
 
       expect(yield* Effect.flip(transcribe(yield* tone))).toMatchObject({ why: "unavailable" });
       expect(yield* running).toEqual([]);
-    }).pipe(Effect.provide(speech(NotModels))),
+    }).pipe(Effect.provide(locally(NotModels))),
   );
 
   it.live("says a file with no sound in it can't be used", () =>
     Effect.gen(function* () {
-      const { transcribe } = yield* Speech;
+      const { transcribe } = yield* LocalTranscription;
       const words = new TextEncoder().encode("Only words");
 
       expect(
@@ -101,14 +101,14 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
         ),
       ).toMatchObject({ why: "unusable" });
       expect(yield* running).toEqual([]);
-    }).pipe(Effect.provide(speech(NotModels))),
+    }).pipe(Effect.provide(locally(NotModels))),
   );
 
   it.live.skipIf(!here)(
     "hears no words in a tone, and starts again after it is killed",
     () =>
       Effect.gen(function* () {
-        const { transcribe } = yield* Speech;
+        const { transcribe } = yield* LocalTranscription;
         const recording = yield* tone;
 
         yield* linked;
@@ -122,7 +122,7 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
 
         yield* Effect.sleep("1500 millis");
         expect(yield* running).toEqual([]);
-      }).pipe(Effect.provide(speech(PublishedModels, "1 second"))),
+      }).pipe(Effect.provide(locally(PublishedModels, "1 second"))),
     30_000,
   );
 });

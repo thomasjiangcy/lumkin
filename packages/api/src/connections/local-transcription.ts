@@ -3,7 +3,7 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
 import { SignedIn } from "../login.ts";
 
-export const SpeechStatus = Schema.TaggedUnion({
+export const LocalTranscriptionStatus = Schema.TaggedUnion({
   Absent: {},
   DoesNotFit: {},
   Downloading: { received: Schema.Number, total: Schema.NullOr(Schema.Number) },
@@ -11,21 +11,21 @@ export const SpeechStatus = Schema.TaggedUnion({
   DownloadFailed: {},
 });
 
-export const SpeechGroup = HttpApiGroup.make("speech")
+export const LocalTranscriptionGroup = HttpApiGroup.make("localTranscription")
   .add(
-    HttpApiEndpoint.get("status", "/connections/speech", {
-      success: SpeechStatus,
+    HttpApiEndpoint.get("status", "/connections/transcription/local", {
+      success: LocalTranscriptionStatus,
       error: HttpApiError.ForbiddenNoContent,
     }),
   )
   .add(
-    HttpApiEndpoint.post("choose", "/connections/speech", {
-      success: SpeechStatus,
+    HttpApiEndpoint.post("choose", "/connections/transcription/local", {
+      success: LocalTranscriptionStatus,
       error: HttpApiError.ForbiddenNoContent,
     }),
   )
   .add(
-    HttpApiEndpoint.delete("cancel", "/connections/speech", {
+    HttpApiEndpoint.delete("cancel", "/connections/transcription/local", {
       error: HttpApiError.ForbiddenNoContent,
     }),
   )

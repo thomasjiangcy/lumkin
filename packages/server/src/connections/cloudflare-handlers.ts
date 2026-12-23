@@ -7,7 +7,7 @@ import { setShared } from "#control/settings.ts";
 import { transcriptionConnected } from "#thread/answers.ts";
 import { Member } from "#member/member.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
-import { SpeechModels } from "#transcription/speech/models.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
 import { Cloudflare } from "./cloudflare.ts";
 
 export const CloudflareHandlers = HttpApiBuilder.group(
@@ -16,7 +16,7 @@ export const CloudflareHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const cloudflare = yield* Cloudflare;
     const { id } = yield* Member;
-    const { cancel } = yield* SpeechModels;
+    const { cancel } = yield* TranscriptionModels;
     const { became } = yield* TranscriptionProblem;
 
     return handlers.handle("connect", ({ payload }) =>

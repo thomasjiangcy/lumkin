@@ -25,7 +25,7 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
-import { SpeechModels } from "#transcription/speech/models.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
@@ -400,7 +400,7 @@ const LumkinOnClaude = (
                     Online.layerMemory,
                     Cloudflare.layer,
                     TranscriptionProblem.layer,
-                    SpeechModels.layer,
+                    TranscriptionModels.layer,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     Layer.fresh(BundledClaudeCode),

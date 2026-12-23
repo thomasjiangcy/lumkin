@@ -13,7 +13,7 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
-import { SpeechModels } from "#transcription/speech/models.ts";
+import { TranscriptionModels } from "#transcription/local/models.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -119,7 +119,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         ClaudePlan.layer,
         Cloudflare.layer,
         TranscriptionProblem.layer,
-        SpeechModels.layer,
+        TranscriptionModels.layer,
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,
