@@ -156,7 +156,7 @@ it.live("gives a file back, showing only pictures in place and sandboxed", () =>
 
 const part = (hash: string, range: string) =>
   HttpClientRequest.get(`/files/${hash}`).pipe(
-    HttpClientRequest.setHeader("range", range),
+    HttpClientRequest.setHeaders({ range, connection: "close" }),
     HttpClient.execute,
     Effect.flatMap((response) =>
       Effect.map(response.text, (body) => ({
