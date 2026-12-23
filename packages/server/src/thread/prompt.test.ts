@@ -653,6 +653,25 @@ it("tells the model where each file's copy is, when it can read them in a worksp
   );
 });
 
+it("tells the model how to get the words of an audio file", () => {
+  const song = {
+    type: "file",
+    hash: "0123456789abcdef",
+    mediaType: "audio/mpeg",
+    size: 11,
+    name: "song.mp3",
+  } as const;
+  const events = log([
+    { type: "input", data: { queueId: "1", authorId: "1", receivedAt: 0, content: [song] } },
+  ]);
+
+  expect(JSON.stringify(buildPrompt(events, "Be brief.").content[1])).toContain(
+    JSON.stringify(
+      'The file "song.mp3" (audio/mpeg, 11 bytes). To get what\'s said in it: transcribe({"from_messages":[1]})',
+    ).slice(1, -1),
+  );
+});
+
 it("gives the model the words of a recorded message, or why there are none", () => {
   const recorded = {
     type: "file",

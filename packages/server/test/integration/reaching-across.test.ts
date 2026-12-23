@@ -304,6 +304,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "create_reminder", arguments: { message: "Mine.", at: later } },
   { name: "create_automation", arguments: { name: "Mine", instructions: "Mine.", at: later } },
   { name: "fetch_files", arguments: { from_messages: [ids.number] } },
+  { name: "transcribe", arguments: { from_messages: [ids.number] } },
   { name: "reply_in_thread", arguments: { messageId: ids.number } },
   { name: "web_fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   {

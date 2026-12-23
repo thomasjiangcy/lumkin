@@ -184,6 +184,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Got your files",
         tally: counted("got your files", () => "got your files"),
       };
+    case "transcribe":
+      return {
+        doing: "Listening",
+        did: "Listened to audio",
+        tally: counted("listened to audio", () => "listened to audio"),
+      };
     case "web_fetch":
       return {
         doing: "Fetching",

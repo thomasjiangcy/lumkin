@@ -8,7 +8,7 @@ import { Effect } from "effect";
 import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
-import { startEmulator } from "./emulator.ts";
+import { setRules, startEmulator } from "./emulator.ts";
 import {
   type Home,
   inControl,
@@ -100,6 +100,15 @@ const rules = [
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];
 
+const lastResult = (person: Person) =>
+  inDatabase(person, (database) =>
+    String(
+      database.prepare("select result from tool_call order by rowid desc limit 1").get()?.[
+        "result"
+      ],
+    ),
+  );
+
 const open = Effect.fnUntraced(function* (home: Home, person: Person) {
   const model = yield* startEmulator(rules);
   const page = yield* using(home, person);
@@ -114,17 +123,14 @@ const open = Effect.fnUntraced(function* (home: Home, person: Person) {
 
   return {
     ...page,
+    model: model.url,
     answered: settled,
     says: Effect.fnUntraced(function* (text: string) {
       yield* page.send(text);
       yield* settled;
 
       const { asks } = yield* page.events;
-      const [last] = yield* inDatabase(person, (database) =>
-        database.prepare("select result from tool_call order by rowid desc limit 1").all(),
-      );
-
-      return { asks, said: String(last?.["result"]) };
+      return { asks, said: yield* lastResult(person) };
     }),
   };
 });
@@ -185,6 +191,28 @@ it.live("lets only the operator connect what turns audio into text, once for eve
   }).pipe(Effect.scoped),
 );
 
+const upload = (home: Home, cookie: string, said: string) =>
+  Effect.promise(async () => {
+    const response = await fetch(`${home.url}/files`, {
+      method: "POST",
+      headers: { cookie, origin: home.url, "content-type": "audio/ogg" },
+      body: said,
+    });
+
+    return JSON.parse(await response.text());
+  });
+
+const arrives = (person: Person, content: ReadonlyArray<unknown>) =>
+  inDatabase(person, (database) =>
+    database
+      .prepare(
+        `insert into queue (id, thread_id, data, created_at)
+         select ?, threads.id, json_set(?, '$.authorId', people.id), 0
+         from threads, people where main = 1 and owner = 1`,
+      )
+      .run(randomUUID(), JSON.stringify({ content })),
+  );
+
 it.live("gets the words of a recorded message before Lumkin reads it, and not of other audio", () =>
   Effect.gen(function* () {
     const cloudflare = yield* startCloudflare;
@@ -195,29 +223,8 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
           const hers = yield* open(home, ana);
           const his = yield* open(home, ben);
           const heard = Effect.fnUntraced(function* (said: string, recorded = true) {
-            const stored = yield* Effect.promise(async () => {
-              const response = await fetch(`${home.url}/files`, {
-                method: "POST",
-                headers: { cookie: his.cookie, origin: home.url, "content-type": "audio/ogg" },
-                body: said,
-              });
-
-              return JSON.parse(await response.text());
-            });
-            yield* inDatabase(ben, (database) =>
-              database
-                .prepare(
-                  `insert into queue (id, thread_id, data, created_at)
-                   select ?, threads.id, json_set(?, '$.authorId', people.id), 0
-                   from threads, people where main = 1 and owner = 1`,
-                )
-                .run(
-                  randomUUID(),
-                  JSON.stringify({
-                    content: [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }],
-                  }),
-                ),
-            );
+            const stored = yield* upload(home, his.cookie, said);
+            yield* arrives(ben, [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }]);
             yield* his.send("Well?");
             yield* his.answered;
 
@@ -251,6 +258,123 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
               .get(),
           );
           expect(found).toMatchObject({ found: 1 });
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("goes back to a recorded message once the operator connects Cloudflare", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const calls = (id: string, words: string, name: string, args: unknown) => ({
+            id,
+            match: { textContains: words, hasToolResult: false },
+            reply: [{ type: "tool_call", name, arguments: args }],
+          });
+
+          yield* setRules(hers.model, [
+            calls("connect", "isn't set up", "connect", { service: "transcription" }),
+            { id: "waiting", reply: [{ type: "text", text: "I can't listen yet." }] },
+          ]);
+          const stored = yield* upload(home, hers.cookie, "Move dinner to seven");
+          yield* arrives(ana, [{ type: "file", ...stored, recorded: true }]);
+          const { asks } = yield* hers.says("Well?");
+          expect(asks).toMatchObject([{ kind: "transcription" }]);
+
+          const { events } = yield* hers.events;
+          const { seq } = events.find(({ type }: { type: string }) => type === "input");
+          yield* setRules(hers.model, [
+            calls("again", "<answer", "transcribe", { from_messages: [seq] }),
+            { id: "done", reply: [{ type: "text", text: "Dinner is at seven." }] },
+          ]);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          yield* hers.answered;
+
+          expect(cloudflare.runs).toEqual(["Move dinner to seven"]);
+          expect(yield* lastResult(ana)).toContain(
+            "transcribed automatically:\nMove dinner to seven",
+          );
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("transcribes an audio file only when Lumkin asks for its words", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          yield* hers.ask("/connections/cloudflare", account);
+
+          const meeting = yield* upload(home, hers.cookie, "The meeting is on Friday");
+          const later = yield* upload(home, hers.cookie, "Sent late");
+          const noise = yield* upload(home, hers.cookie, "noise");
+          const origin = { source: "telegram", ref: { chat: 7, message: 25, file: "late" } };
+
+          for (const file of [
+            meeting,
+            { mediaType: "audio/mpeg", origin },
+            { mediaType: "audio/mpeg", origin: { ...origin, ref: { chat: 7, message: 26 } } },
+            noise,
+          ]) {
+            yield* arrives(ana, [{ type: "file", ...file }]);
+          }
+          yield* hers.send("What do you make of these?");
+          yield* hers.answered;
+          expect(cloudflare.runs).toEqual([]);
+
+          const { events } = yield* hers.events;
+          const [file, late, missing, broken, words] = events
+            .filter(({ type }: { type: string }) => type === "input")
+            .map(({ seq }: { seq: number }) => seq);
+          yield* inDatabase(ana, (database) =>
+            database
+              .prepare(
+                `insert into events (id, thread_id, type, data, created_at)
+                 select ?, id, 'tool-finished', ?, 0 from threads where main = 1`,
+              )
+              .run(
+                randomUUID(),
+                JSON.stringify({
+                  toolCallId: "earlier",
+                  isError: false,
+                  content: [{ type: "file", ...later, origin }],
+                }),
+              ),
+          );
+          const transcribing = Effect.fnUntraced(function* (ids: ReadonlyArray<number>) {
+            yield* setRules(hers.model, [
+              {
+                id: "transcribe",
+                match: { textContains: "Go on", hasToolResult: false },
+                reply: [
+                  { type: "tool_call", name: "transcribe", arguments: { from_messages: ids } },
+                ],
+              },
+              { id: "done", reply: [{ type: "text", text: "Done." }] },
+            ]);
+
+            return (yield* hers.says("Go on")).said;
+          });
+
+          const said = yield* transcribing([file, late, missing, words]);
+          expect(said).toContain("transcribed automatically:\nThe meeting is on Friday");
+          expect(said).toContain("transcribed automatically:\nSent late");
+          expect(said).toContain(`Message ${missing}:\nIts audio isn't downloaded yet.`);
+          expect(said).toContain(`Message ${words}: there's no audio in it.`);
+          expect(cloudflare.runs.toSorted()).toEqual(["Sent late", "The meeting is on Friday"]);
+
+          expect(yield* transcribing([broken])).toContain("couldn't be transcribed");
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

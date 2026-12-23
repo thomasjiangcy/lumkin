@@ -32,6 +32,7 @@ import {
   listScheduled,
 } from "./automations.ts";
 import { calendarTools, listCalendars, shareCalendar } from "./calendar.ts";
+import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -111,6 +112,8 @@ export const toolsFor = (
   const searchWeb = withService(webSearch, Search, search);
   const fetchAgain = withContext(withService(fetchFiles, FileSources, sources), services);
 
+  const listen = withContext(transcribe, services);
+
   const scheduling =
     kind === "automation" || kind === "shared-automation"
       ? [withContext(sendMessage, services)]
@@ -136,7 +139,7 @@ export const toolsFor = (
   ];
 
   if (inGroup(kind)) {
-    return [...inEveryThread, searchWeb, ...calendar, fetchAgain, ...scheduling];
+    return [...inEveryThread, searchWeb, ...calendar, fetchAgain, listen, ...scheduling];
   }
 
   return [
@@ -158,6 +161,7 @@ export const toolsFor = (
       ? []
       : [withContext(listCalendars, services), withContext(shareCalendar, services)]),
     fetchAgain,
+    listen,
     ...scheduling,
     withContext(withService(readFile, Environment, environment), services),
     withService(writeFile, Environment, environment),
