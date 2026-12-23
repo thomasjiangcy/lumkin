@@ -15,13 +15,7 @@ export const isAudio = (mediaType: string) => mediaType.startsWith("audio/");
 
 export const isVideo = (mediaType: string) => mediaType.startsWith("video/");
 
-export const canTranscribe = ({
-  mediaType,
-  recorded,
-}: {
-  readonly mediaType: string;
-  readonly recorded?: true;
-}) => isAudio(mediaType) || (isVideo(mediaType) && recorded === true);
+export const canTranscribe = (mediaType: string) => isAudio(mediaType) || isVideo(mediaType);
 
 export const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -75,5 +69,5 @@ export const awaitsWords = (
   part.type === "file" &&
   "hash" in part &&
   part.recorded === true &&
-  canTranscribe(part) &&
+  canTranscribe(part.mediaType) &&
   part.transcript === undefined;

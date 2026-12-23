@@ -687,13 +687,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't watch or listen to videos yet.\n</message>"
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't see its picture. To get what's said in it: transcribe({\"from_messages\":[409]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't watch or listen to videos yet.\n</message>"
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't see its picture. To get what's said in it: transcribe({\"from_messages\":[409]})\n</message>"
         }
       ]
     }

@@ -1,22 +1,27 @@
 import { Effect, Stream } from "effect";
 
-import { awaitsWords, type Content } from "@lumkin/api/content.ts";
+import { awaitsWords, type Content, type StoredFile } from "@lumkin/api/content.ts";
 import { FileStore } from "#files/store.ts";
-import { NotTranscribed, Transcription } from "#transcription/transcription.ts";
+import { Transcription } from "#transcription/transcription.ts";
 import { join } from "./attachments.ts";
 import { threadChanged } from "./events.ts";
 import { changeInput, waitingInputs } from "./queue.ts";
 
-export const transcriptOf = Effect.fn("recordings.transcriptOf")(function* (hash: string) {
+export const transcriptOf = Effect.fn("recordings.transcriptOf")(function* ({
+  hash,
+  size,
+}: Pick<typeof StoredFile.Type, "hash" | "size">) {
   const store = yield* FileStore;
   const { transcribe } = yield* Transcription;
 
-  return yield* Stream.runCollect(store.get(hash)).pipe(
-    Effect.tapError((error) =>
-      Effect.logWarning("Couldn't read a recorded message", { hash, error }),
-    ),
-    Effect.mapError(() => new NotTranscribed({ why: "unusable" })),
-    Effect.flatMap((chunks) => transcribe(join(chunks))),
+  return yield* transcribe({
+    size,
+    read: (offset, bytesToRead) =>
+      Stream.runCollect(store.get(hash, { offset, bytesToRead })).pipe(
+        Effect.tapError((error) => Effect.logWarning("Couldn't read a recording", { hash, error })),
+        Effect.map(join),
+      ),
+  }).pipe(
     Effect.match({
       onSuccess: (text) => ({ text }),
       onFailure: ({ why, until }) => ({
@@ -28,7 +33,7 @@ export const transcriptOf = Effect.fn("recordings.transcriptOf")(function* (hash
 });
 
 export const withWords = Effect.fnUntraced(function* (part: Content[number]) {
-  return awaitsWords(part) ? { ...part, transcript: yield* transcriptOf(part.hash) } : part;
+  return awaitsWords(part) ? { ...part, transcript: yield* transcriptOf(part) } : part;
 });
 
 export const transcribeWaiting = Effect.fn("recordings.transcribeWaiting")(function* (

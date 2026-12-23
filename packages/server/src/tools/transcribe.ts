@@ -14,7 +14,7 @@ const sameOrigin = Schema.toEquivalence(Schema.Json);
 export const transcribe = makeTool({
   name: "transcribe",
   description:
-    "Turns the audio in these messages into text. You can't hear audio, so use it when you need what's said in an audio file, or to try a recorded message again, whether it's audio or video. It doesn't work on other videos yet. It gives you words only, so it's no use for music without any.",
+    "Turns the audio in these messages into text. You can't hear audio, so use it when you need what's said in an audio file or a video, or to try a recorded message again. It gives you words only, so it's no use for music without any.",
   parameters: Schema.Struct({
     from_messages: Schema.NonEmptyArray(Schema.Int).annotate({
       description: "The ids in the messages' <message> tags.",
@@ -45,7 +45,7 @@ export const transcribe = makeTool({
       );
 
       const wordsOf = Effect.fnUntraced(function* (part: Content[number]) {
-        if (part.type !== "file" || !canTranscribe(part)) {
+        if (part.type !== "file" || !canTranscribe(part.mediaType)) {
           return [];
         }
         const stored =
@@ -62,7 +62,7 @@ export const transcribe = makeTool({
         const transcript =
           stored.transcript !== undefined && "text" in stored.transcript
             ? stored.transcript
-            : yield* transcriptOf(stored.hash);
+            : yield* transcriptOf(stored);
 
         return [{ ok: "text" in transcript, words: transcribed(stored, transcript, false) }];
       });
@@ -79,7 +79,7 @@ export const transcribe = makeTool({
             const each = (yield* Effect.forEach(content, wordsOf)).flat();
 
             return each.length === 0
-              ? { ok: false, words: `Message ${id}: there's no audio or recorded message in it.` }
+              ? { ok: false, words: `Message ${id}: there's no audio or video in it.` }
               : {
                   ok: each.some(({ ok }) => ok),
                   words: [`Message ${id}:`, ...each.map(({ words }) => words)].join("\n"),

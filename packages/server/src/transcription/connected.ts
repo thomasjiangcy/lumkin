@@ -20,7 +20,7 @@ export const layer = Layer.effect(
           : Effect.void;
 
     return {
-      transcribe: Effect.fn("transcription.transcribe")(function* (audio) {
+      transcribe: Effect.fn("transcription.transcribe")(function* (recording) {
         const provider = yield* sharedSetting("transcription.provider").pipe(
           Effect.provideService(Control, control),
           Effect.orDie,
@@ -31,7 +31,7 @@ export const layer = Layer.effect(
         }
         switch (provider.value) {
           case "cloudflare_workers_ai":
-            return yield* cloudflare.transcribe(audio).pipe(
+            return yield* cloudflare.transcribe(recording).pipe(
               Effect.tap(() => became(null)),
               Effect.tapError(learn),
             );
