@@ -1,11 +1,11 @@
 import { Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Duration, Effect, Queue, Schema, Stream } from "effect";
-import { Film, Maximize2, Minimize2, Pause, Play } from "lucide";
+import { Download, Film, Maximize2, Minimize2, Pause, Play } from "lucide";
 
 import { Dimensions, lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
-import { DownloadCard } from "./file-card.ts";
+import { DownloadCard, downloading } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
 import { SpokenWords } from "./spoken-words.ts";
 
@@ -213,8 +213,10 @@ export const VideoPlayer = Html.component({
       String(total === null || total === 0 ? 0 : Math.min(1, time / total));
     const clock = (time: number) => lengthOf(Math.floor(time));
 
+    const file = { hash, name: name ?? "Video" };
+
     const shown = failed
-      ? DownloadCard(h, { hash, name: name ?? "Video", below }, Film)
+      ? DownloadCard(h, { ...file, below }, Film)
       : h.div
           .class(
             "video",
@@ -233,6 +235,10 @@ export const VideoPlayer = Html.component({
               .attrs({ src: `/files/${hash}`, playsinline: "", preload: "metadata" })
               .on("click", VideoMessage.Toggled())
               .onMount(Screen({ playing, sought, full })),
+            h.a
+              .class("download", "reach", "paper")
+              .attrs(downloading(file))
+              .children(Icon(h, Download)),
             h.div.class("controls", "paper").children(
               h.button
                 .class("play")
