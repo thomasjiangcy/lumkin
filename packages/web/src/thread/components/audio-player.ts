@@ -100,26 +100,30 @@ export const AudioPlayer = Html.component({
         h.audio
           .attrs({ src, preload: seconds === null ? "metadata" : "none" })
           .onMount(Sound({ playing })),
-        name !== null &&
-          h.a
-            .class("name")
-            .attrs({
-              href: `${src}?name=${encodeURIComponent(name)}`,
-              download: name,
-              title: name,
-              "aria-label": `Download ${name}`,
-            })
-            .children(name),
         h.div.class("player").children(
           h.button
             .class("play")
             .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
             .on("click", AudioMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),
-          h.span.class("track").style({
-            "--played": String(total === null ? 0 : Math.min(1, at / Math.max(1, total))),
-          }),
-          h.span.class("length").children(at === 0 ? length : lengthOf(Math.floor(at))),
+          h.div.class("sound").children(
+            name !== null &&
+              h.a
+                .class("name")
+                .attrs({
+                  href: `${src}?name=${encodeURIComponent(name)}`,
+                  download: name,
+                  title: name,
+                  "aria-label": `Download ${name}`,
+                })
+                .children(name),
+            h.div.class("timeline").children(
+              h.span.class("track").style({
+                "--played": String(total === null ? 0 : Math.min(1, at / Math.max(1, total))),
+              }),
+              h.span.class("length").children(at === 0 ? length : lengthOf(Math.floor(at))),
+            ),
+          ),
         ),
         failed && h.p.attr("role", "status").children("Couldn't play this."),
       );

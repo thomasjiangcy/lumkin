@@ -13,6 +13,7 @@
   }
 
   .name {
+    display: block;
     overflow: hidden;
     color: inherit;
     font-size: 0.875rem;
@@ -31,6 +32,17 @@
   }
 
   .player {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .sound {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .timeline {
     display: flex;
     align-items: center;
     gap: 0.625rem;

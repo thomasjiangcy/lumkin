@@ -752,6 +752,11 @@ const audio = [
     },
     createdAt: today + (8 * 60 + 12) * minute,
   } satisfies Unnumbered,
+  responded(
+    text("That one didn't come through. Could you send it again?"),
+    today + (8 * 60 + 12) * minute + 5000,
+  ),
+  finished("done", today + (8 * 60 + 12) * minute + 5100),
   {
     type: "input",
     data: {
