@@ -100,7 +100,7 @@ const calling = (id: string, words: string, name: string, service: string) => ({
 const rules = [
   { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
   calling("connect", "Listen to audio", "connect", "transcription"),
-  calling("disconnect", "Stop listening", "disconnect", "cloudflare"),
+  calling("disconnect", "Stop listening", "disconnect", "transcription"),
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];
 

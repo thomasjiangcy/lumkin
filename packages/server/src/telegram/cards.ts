@@ -52,14 +52,17 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
     }
     case "search":
       return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
-    case "cloudflare":
-      return "Disconnect Cloudflare? I won't be able to transcribe audio from you, or anyone you've invited.";
+    case "transcription":
+      return "Turn off transcription? I won't be able to transcribe audio from you, or anyone you've invited.";
     case "telegram":
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
     case "machine":
       return `Remove ${from.name}? It disconnects now, and can't connect again unless you add it again.`;
   }
 };
+
+const disconnectButton = ({ kind }: typeof Disconnecting.Type) =>
+  kind === "machine" ? "Remove" : kind === "transcription" ? "Turn off" : "Disconnect";
 
 const linkTo = (page: string, words: string) => `<a href="${page}">${words}</a>`;
 
@@ -118,7 +121,7 @@ export const cardFor = (
           [
             notNow,
             {
-              text: ask.from.kind === "machine" ? "Remove" : "Disconnect",
+              text: disconnectButton(ask.from),
               callback_data: `disconnect:${id}`,
             },
           ],
@@ -238,11 +241,13 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
         ? "Searching with Parallel."
         : offered("Remove")
           ? "Removed."
-          : offered("Get the link")
-            ? "Joined."
-            : pressedWith("disconnect")
-              ? "Disconnected."
-              : "Connected.";
+          : offered("Turn off")
+            ? "Turned off."
+            : offered("Get the link")
+              ? "Joined."
+              : pressedWith("disconnect")
+                ? "Disconnected."
+                : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

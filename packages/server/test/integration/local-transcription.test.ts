@@ -164,6 +164,73 @@ it.live("downloads what transcribes on the server once the operator chooses it",
   }).pipe(Effect.scoped),
 );
 
+it.live("turns off by asking, and is ready to turn on again without another download", () =>
+  Effect.gen(function* () {
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const local = "/connections/transcription/local";
+          const provider = inControl(home, sharedSetting("transcription.provider"));
+
+          expect((yield* hers.says("Stop listening")).said).toContain("Transcription isn't on.");
+          yield* hers.ask(local, {});
+          yield* eventually(
+            Effect.suspend(() => {
+              models.finish();
+              return Effect.flatMap(provider, Effect.fromOption);
+            }),
+          );
+          const { asks } = yield* hers.says("Stop listening");
+          expect(asks).toMatchObject([
+            { kind: "disconnect", from: { kind: "transcription", keyFor: null } },
+          ]);
+          yield* hers.ask(`/threads/main/asks/${asks[0].toolCallId}/disconnect`, {});
+          yield* hers.answered;
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+
+          const requests = models.requests.length;
+          expect(yield* bodyOf(hers.ask(local, {}))).toEqual({ _tag: "Ready" });
+          expect(yield* provider).toMatchObject({ value: "local" });
+          expect(models.requests).toHaveLength(requests);
+        }),
+      () => lumkinWith({ localTranscription: localFrom(models.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a download when transcription is turned off", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const local = "/connections/transcription/local";
+
+          yield* hers.ask("/connections/cloudflare", account);
+          expect(yield* bodyOf(hers.ask(local, {}))).toMatchObject({ _tag: "Downloading" });
+          const { asks } = yield* hers.says("Stop listening");
+          yield* hers.ask(`/threads/main/asks/${asks[0].toolCallId}/disconnect`, {});
+          models.finish();
+          expect(yield* bodyOf(hers.ask(local))).toEqual({ _tag: "Absent" });
+          expect(yield* inControl(home, sharedSetting("transcription.provider"))).toMatchObject({
+            _tag: "None",
+          });
+        }),
+      () =>
+        lumkinWith({
+          cloudflare: Cloudflare.layerAt(cloudflare.url),
+          localTranscription: localFrom(models.url),
+        }),
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("stops the download when the operator connects Cloudflare instead", () =>
   Effect.gen(function* () {
     const cloudflare = yield* startCloudflare;
