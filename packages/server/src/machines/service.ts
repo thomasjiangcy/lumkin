@@ -61,6 +61,7 @@ const launchd = Effect.sync(() => {
   <key>Label</key>${xml(name)}
   <key>ProgramArguments</key><array>${program.map(xml).join("")}</array>
   <key>EnvironmentVariables</key><dict><key>HOME</key>${xml(home)}</dict>
+  <key>ProcessType</key><string>Interactive</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>${restartAfter}</integer>
