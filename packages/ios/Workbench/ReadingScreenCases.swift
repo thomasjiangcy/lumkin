@@ -1,0 +1,263 @@
+import SwiftUI
+
+private func day(_ name: String) -> ThreadItem {
+  ThreadItem(id: "day-\(name)", kind: .day(name))
+}
+
+private func you(
+  _ id: String, _ text: String = "", files: [SentFile] = [], thread: ThreadOn? = nil
+) -> ThreadItem {
+  ThreadItem(id: id, kind: .you(Message(files: files, text: text, thread: thread)))
+}
+
+private func lumkin(
+  _ id: String, _ text: String = "", from: String? = nil, steps: [Step] = [],
+  about: String? = nil, thread: ThreadOn? = nil
+) -> ThreadItem {
+  ThreadItem(
+    id: id,
+    kind: .lumkin(Message(from: from, steps: steps, text: text, about: about, thread: thread)))
+}
+
+private func did(_ tool: String, _ arguments: String = "{}", _ state: Step.State = .done) -> Step {
+  Step(id: "\(tool) \(arguments)", kind: .tool(words(tool, arguments), state))
+}
+
+private func words(_ tool: String, _ arguments: String = "{}") -> ToolWords {
+  ToolWords(
+    for: tool,
+    (try? JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8))) ?? Arguments())
+}
+
+private func thread(
+  _ replies: Int, _ latest: String?, working: Bool = false, unread: Bool = false,
+  asking: Bool = false
+) -> ThreadOn {
+  ThreadOn(
+    id: "side", parentEventId: "", replies: replies, latest: latest, working: working,
+    unread: unread, asking: asking)
+}
+
+private let notes = #"{"path": "notes/karuizawa.md"}"#
+
+private let started = """
+  Started `notes/karuizawa.md` with three headings: **Getting there**, **Where to stay** and \
+  **Things to do**. Tell me what to add whenever it comes up.
+  """
+
+private let trip = [
+  day("Yesterday"),
+  you("2", "Can you start a notes file for the Karuizawa trip?"),
+  lumkin(
+    "3", started, steps: [did("write_file", notes)],
+    thread: thread(4, "The Prince has a family room", unread: true)),
+  day("Today"),
+  lumkin(
+    "5",
+    "Dentist at 11:00 in Ebisu. Nothing else until dinner.\n\nRain from three, so take an umbrella.",
+    from: "Morning summary"),
+  you(
+    "6",
+    "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead."
+  ),
+  lumkin(
+    "7",
+    """
+    Added under **Getting there**:
+
+    - Hakutaka 555, Tokyo 9:04, arriving Karuizawa 10:06
+    - Book seats a week ahead, by 5 December
+
+    The other two headings are still empty.
+    """,
+    steps: [did("read_file", notes), did("write_file", notes)]),
+]
+
+private let family = [
+  lumkin("20", started),
+  day("Yesterday"),
+  you("22", "Where could the four of us stay, near the station?"),
+  lumkin(
+    "23",
+    """
+    Two are close and take four in one room:
+
+    - **The Prince**, a five-minute walk, ¥48,000 a night
+    - **Hotel Cypress**, ten minutes by bus, ¥39,000 a night
+    """,
+    steps: [did("web_search", #"{"objective": "family rooms near Karuizawa station"}"#)]),
+  you("24", "Does the first one have a family room free on the 12th?"),
+  lumkin("25", "Yes. The Prince has a family room left for the 12th."),
+]
+
+private let invoice = SentFile(
+  hash: "0", mediaType: "application/pdf", size: 182_000, name: "Invoice 0412.pdf")
+
+private let kinds = [
+  day("Today"),
+  you("2", "Is this the same as last month's?", files: [invoice]),
+  lumkin(
+    "3", "Nearly. The total is ¥1,200 higher because of the new delivery fee.",
+    steps: [
+      did("read_file", #"{"path": "Invoice 0412.pdf"}"#),
+      did("read_file", #"{"path": "Invoice 0388.pdf"}"#),
+    ]),
+  you("4", "How do I run the backup by hand?", thread: thread(1, "It took 40 s")),
+  lumkin("5", "From the folder it's in:\n\n```sh\n./backup.sh --to /Volumes/Archive --verify\n```"),
+  lumkin("6", "It takes about a minute."),
+  you("7", "Read me the trip notes"),
+  ThreadItem(id: "8", kind: .working(words("read_file", notes))),
+]
+
+private let markdown = [
+  day("Today"),
+  you("1", "How do the two hotels compare?"),
+  lumkin(
+    "2",
+    """
+    ## In short
+    Both fit four. [The Prince](https://example.com) is closer.
+
+    | | The Prince | Hotel Cypress |
+    |---|---|---|
+    | A night | ¥48,000 | ¥39,000 |
+    | From the station | 5 minutes on foot | 10 minutes by bus |
+
+    1. Book by **5 December**
+    2. Ask for:
+       - a cot
+       - a late check-in
+
+    > Breakfast is only included on weekdays.
+
+    ---
+    I can book either one.
+    """),
+]
+
+private let quota = ModelFailure(
+  message: "", reason: "QuotaExhaustedError", resetAt: Date(timeIntervalSince1970: 1_900_000_000),
+  provider: "claude_plan")
+
+private let lines = [
+  day("Today"),
+  you("1", "Connect my calendar, then find a table for four."),
+  lumkin(
+    "2", "Go ahead.",
+    steps: [did("connect", #"{"service": "google"}"#, .waiting)]),
+  ThreadItem(id: "3", kind: .connected("Connected ana@example.com")),
+  lumkin(
+    "4", "No tables at seven. Eight is free.",
+    steps: [
+      did("list_events"), did("web_fetch", #"{"url": "https://example.com/tables"}"#, .failed),
+      Step(id: "thought", kind: .thought(heading: "Trying later", text: "Seven is full.")),
+    ], thread: thread(2, nil, asking: true)),
+  lumkin(
+    "5", "", from: "Dentist", about: "11:00 to 11:30, at Ebisu",
+    thread: thread(0, nil, working: true)),
+  you("6", "Book it."),
+  ThreadItem(id: "7", kind: .stopped),
+  you("8", "Sorry, do book it."),
+  ThreadItem(id: "9", kind: .failed(FailureWords(quota, Clock()))),
+]
+
+private struct Reading: View {
+  var main: [ThreadItem]?
+  var side: [ThreadItem]? = family
+  var earlier = LiveThread.Earlier.none
+  var connection = LiveThreads.Connection.connected
+  @State var opened: String?
+  @State var signOutFailed = false
+
+  var body: some View {
+    ReadingScreen(
+      main: main.map { Conversation(items: $0, earlier: earlier) },
+      side: side.map { Conversation(items: $0) }, opened: opened, connection: connection,
+      lumkin: "lumkin.example.com", signOutFailed: $signOutFailed,
+      actions: ReadingScreen.Actions(open: { opened = $0 }, close: { opened = nil }))
+  }
+}
+
+private struct Arriving: View {
+  let reply: String
+
+  @State private var items = kinds
+
+  var body: some View {
+    Reading(main: items).task {
+      try? await Task.sleep(for: .seconds(3))
+      items = kinds.dropLast() + [lumkin("8", reply, steps: [did("read_file", notes)])]
+    }
+  }
+}
+
+private struct Scrolling: View {
+  @State private var items = trip
+  @State private var earlier = LiveThread.Earlier.available
+  @State private var earlierShown = 0
+  @State private var opened: String?
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(
+        items: items, earlierShown: earlierShown, earlier: earlier, loadEarlier: loadEarlier,
+        showEarlier: showEarlier),
+      side: Conversation(items: family), opened: opened, connection: .connected,
+      lumkin: "lumkin.example.com", signOutFailed: .constant(false),
+      actions: ReadingScreen.Actions(open: { opened = $0 }, close: { opened = nil }))
+  }
+
+  private func loadEarlier() {
+    earlier = .loading
+    Task {
+      try? await Task.sleep(for: .milliseconds(500))
+      earlier = .ready
+    }
+  }
+
+  private func showEarlier() {
+    let page = (0..<8).flatMap { index in
+      [
+        you("\(items.count)-\(index)-a", "Question \(items.count + index)"),
+        lumkin("\(items.count)-\(index)-b", started),
+      ]
+    }
+    items = page + items
+    earlierShown += 1
+    earlier = items.count > 80 ? .none : .available
+  }
+}
+
+let readingScreen = [
+  Case("ReadingScreen/main", Reading(main: trip)),
+  Case("ReadingScreen/side-thread", Reading(main: trip, opened: "side")),
+  Case(
+    "ReadingScreen/side-thread-lost", Reading(main: trip, connection: .lost, opened: "side")),
+  Case(
+    "ReadingScreen/side-thread-unreachable",
+    Reading(main: trip, side: nil, connection: .lost, opened: "side")),
+  Case("ReadingScreen/kinds", Reading(main: kinds)),
+  Case("ReadingScreen/markdown", Reading(main: markdown)),
+  Case("ReadingScreen/lines", Reading(main: lines)),
+  Case(
+    "ReadingScreen/new-replies",
+    Reading(
+      main: trip,
+      side: family.prefix(3) + [ThreadItem(id: "new", kind: .new)] + family.suffix(3)
+        + trip.dropFirst(),
+      opened: "side")),
+  Case(
+    "ReadingScreen/arriving",
+    Arriving(reply: "Hakutaka 555 leaves Tokyo at 9:04. Book seats by 5 December.")),
+  Case(
+    "ReadingScreen/long-reply",
+    Arriving(reply: Array(repeating: started, count: 9).joined(separator: "\n\n"))),
+  Case("ReadingScreen/scrolling", Scrolling()),
+  Case("ReadingScreen/earlier-failed", Reading(main: Array(kinds.prefix(3)), earlier: .failed)),
+  Case("ReadingScreen/loading", Reading(connection: .connecting)),
+  Case("ReadingScreen/loading-thread", Reading(main: trip, side: nil, opened: "side")),
+  Case("ReadingScreen/unreachable", Reading(connection: .lost)),
+  Case("ReadingScreen/reconnecting", Reading(main: trip, connection: .lost)),
+  Case("ReadingScreen/empty", Reading(main: [])),
+  Case("ReadingScreen/sign-out-failed", Reading(main: trip, signOutFailed: true)),
+]

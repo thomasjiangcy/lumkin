@@ -5,6 +5,14 @@ nonisolated struct Session: Codable, Equatable {
   let token: String
 }
 
+nonisolated private struct Update: Decodable {
+  let type: String
+
+  var isAboutThreads: Bool {
+    ["listening", "thread-changed", "settings-changed"].contains(type)
+  }
+}
+
 nonisolated private final class NoRedirects: NSObject, URLSessionTaskDelegate {
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
@@ -30,13 +38,16 @@ nonisolated struct LumkinServer {
     let session: String
   }
 
-  private static let network: URLSession = {
+  private static let network = connection(timeout: 15)
+  private static let listening = connection(timeout: 45)
+
+  private static func connection(timeout: TimeInterval) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
-    configuration.timeoutIntervalForRequest = 15
+    configuration.timeoutIntervalForRequest = timeout
     configuration.httpShouldSetCookies = false
     configuration.httpCookieAcceptPolicy = .never
     return URLSession(configuration: configuration)
-  }()
+  }
 
   let address: ServerAddress
 
@@ -56,13 +67,51 @@ nonisolated struct LumkinServer {
     }
   }
 
-  func check(_ session: Session) async throws {
-    let (_, status) = try await send(request("GET", "connections", as: session))
+  func read(_ thread: String, after seq: Int?, as session: Session) async throws -> ThreadRead {
+    try await get(
+      "threads/\(thread)/events", [URLQueryItem(name: "after", value: seq.map(String.init))],
+      as: session)
+  }
 
-    switch status {
-    case 200: return
-    case 401: throw Failure.signedOut
-    default: throw Failure.unexpected(status: status)
+  func readEarlier(
+    _ thread: String, before seq: Int, showSteps: Bool, as session: Session
+  ) async throws -> EarlierEvents {
+    try await get(
+      "threads/\(thread)/events/earlier",
+      [
+        URLQueryItem(name: "before", value: String(seq)),
+        URLQueryItem(name: "showSteps", value: String(showSteps)),
+      ], as: session)
+  }
+
+  func markRead(_ thread: String, upTo seq: Int, as session: Session) async throws {
+    var request = request("POST", "threads/\(thread)/read", as: session)
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(["upTo": seq])
+    let (_, status) = try await send(request)
+
+    try Self.check(status, is: 204)
+  }
+
+  func updates(as session: Session) async throws -> AsyncThrowingStream<Void, any Error> {
+    let request = request("GET", "updates", as: session)
+    let (bytes, response) = try await Self.listening.bytes(for: request, delegate: NoRedirects())
+    try Self.check(try Self.status(of: response), is: 200)
+
+    return AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { updates in
+      let reading = Task {
+        do {
+          for try await line in bytes.lines where line.hasPrefix("data:") {
+            let update = try JSONDecoder().decode(
+              Update.self, from: Data(line.dropFirst(5).utf8))
+            if update.isAboutThreads { updates.yield() }
+          }
+          updates.finish()
+        } catch {
+          updates.finish(throwing: error)
+        }
+      }
+      updates.onTermination = { _ in reading.cancel() }
     }
   }
 
@@ -82,11 +131,34 @@ nonisolated struct LumkinServer {
     return request
   }
 
+  private func get<Answer: Decodable>(
+    _ path: String, _ query: [URLQueryItem], as session: Session
+  ) async throws -> Answer {
+    var request = request("GET", path, as: session)
+    request.url?.append(queryItems: query.filter { $0.value != nil })
+    let (body, status) = try await send(request)
+    try Self.check(status, is: 200)
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+
+    return try decoder.decode(Answer.self, from: body)
+  }
+
   private func send(_ request: URLRequest) async throws -> (Data, Int) {
     let (body, response) = try await Self.network.data(for: request, delegate: NoRedirects())
+
+    return (body, try Self.status(of: response))
+  }
+
+  private static func status(of response: URLResponse) throws -> Int {
     guard let response = response as? HTTPURLResponse else {
       throw URLError(.badServerResponse)
     }
-    return (body, response.statusCode)
+    return response.statusCode
+  }
+
+  private static func check(_ status: Int, is expected: Int) throws {
+    if status == 401 { throw Failure.signedOut }
+    if status != expected { throw Failure.unexpected(status: status) }
   }
 }

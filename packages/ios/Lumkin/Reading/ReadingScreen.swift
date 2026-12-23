@@ -1,0 +1,200 @@
+import SwiftUI
+
+struct ReadingScreen: View {
+  let main: Conversation?
+  let side: Conversation?
+  let opened: String?
+  let connection: LiveThreads.Connection
+  let lumkin: String
+  var signingOut = false
+  @Binding var signOutFailed: Bool
+  let actions: Actions
+
+  struct Actions {
+    var open: (String) -> Void = { _ in }
+    var close: () -> Void = {}
+    var signOut: () -> Void = {}
+    var forget: () -> Void = {}
+  }
+
+  @Environment(\.dynamicTypeSize) private var textSize
+  @Environment(\.accessibilityReduceMotion) private var still
+  @State private var room = Room()
+
+  var body: some View {
+    ZStack(alignment: .leading) {
+      NavigationStack {
+        conversation
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .safeAreaInset(edge: .bottom, spacing: 0) {
+            if main != nil && connection == .lost {
+              Reconnecting().background(.bg).transition(.opacity)
+            }
+          }
+          .animation(.change, value: connection)
+          .background(.bg)
+          .scrollEdgeEffectStyle(.soft, for: .top)
+          .toolbar { bar }
+          .toolbarTitleDisplayMode(.inline)
+      }
+      .frame(width: isBeside ? room.divider : nil)
+      .transaction(value: isBeside) { $0.animation = nil }
+      .keyframeAnimator(initialValue: 0, trigger: isBeside) { conversation, shift in
+        conversation.offset(x: shift)
+      } keyframes: { _ in
+        MoveKeyframe(still ? 0 : (room.size - room.divider) / (isBeside ? 2 : -2))
+        LinearKeyframe(0, duration: isBeside ? .arrive : .change, timingCurve: .ease)
+      }
+      if isBeside {
+        thread
+          .overlay(alignment: .leading) {
+            Rectangle().fill(.line).frame(width: 1).ignoresSafeArea()
+          }
+          .padding(.leading, room.divider)
+          .transition(still ? .opacity : .move(edge: .trailing))
+      }
+    }
+    .background(.bg)
+    .onGeometryChange(for: Room.self, of: Room.init) { room = $0 }
+    .tint(.ink)
+    .alert("Couldn't sign out", isPresented: $signOutFailed) {
+      Button("Sign out on this device only", role: .destructive, action: actions.forget)
+      Button("Cancel", role: .cancel) {}
+    }
+    .sheet(isPresented: isOver) { thread.tint(.ink) }
+  }
+
+  private var isWide: Bool { room.width >= 760 && !textSize.isAccessibilitySize }
+
+  private var isBeside: Bool { isWide && opened != nil }
+
+  private var isOver: Binding<Bool> {
+    Binding {
+      room.width > 0 && !isWide && opened != nil
+    } set: { shown in
+      if !shown && !isWide { actions.close() }
+    }
+  }
+
+  @ViewBuilder private var conversation: some View {
+    if let main {
+      if main.items.isEmpty {
+        TitledPage(
+          title: "Nothing here yet",
+          words: "Write to Lumkin in your browser, and it'll show up here.", problem: nil
+        ) {}
+      } else {
+        ConversationScreen(
+          conversation: main, opened: isWide ? opened : nil,
+          openThread: { id in withAnimation(.arrive) { actions.open(id) } })
+      }
+    } else if connection == .lost {
+      TitledPage(title: "Can't reach Lumkin", words: lumkin, problem: nil) {}
+    } else {
+      Loading()
+    }
+  }
+
+  private var thread: some View {
+    NavigationStack {
+      Group {
+        if let side {
+          ConversationScreen(conversation: side).id(opened)
+        } else if connection == .lost {
+          TitledPage(title: "Can't reach Lumkin", words: lumkin, problem: nil) {}
+        } else {
+          Loading()
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if side != nil && connection == .lost {
+          Reconnecting().background(.recessed).transition(.opacity)
+        }
+      }
+      .animation(.change, value: connection)
+      .background(.recessed)
+      .scrollEdgeEffectHidden(for: .top)
+      .safeAreaInset(edge: .top, spacing: 0) {
+        Rectangle().fill(.line).frame(height: 1).background(.recessed)
+      }
+      .toolbarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .principal) {
+          Text("Thread")
+            .font(.lumkinLabel)
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
+            .accessibilityAddTraits(.isHeader)
+        }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .close) { withAnimation(.change) { actions.close() } }
+        }
+      }
+    }
+  }
+
+  @ToolbarContentBuilder private var bar: some ToolbarContent {
+    ToolbarItem(placement: .primaryAction) {
+      Menu("Account", systemImage: "person.crop.circle") {
+        Section(lumkin) {
+          Button(
+            signingOut ? "Signing out…" : "Sign out", role: .destructive, action: actions.signOut
+          )
+          .disabled(signingOut)
+        }
+      }
+    }
+  }
+}
+
+private struct Loading: View {
+  @State private var isSlow = false
+
+  var body: some View {
+    Text("Loading")
+      .font(.lumkinSmall)
+      .foregroundStyle(.ink2)
+      .opacity(isSlow ? 1 : 0)
+      .task {
+        try? await Task.sleep(for: .seconds(TimeInterval.wait))
+        withAnimation(.arrive) { isSlow = true }
+      }
+  }
+}
+
+private struct Reconnecting: View {
+  var body: some View {
+    Text("Reconnecting")
+      .font(.lumkinNote)
+      .foregroundStyle(.ink2)
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, .space8)
+  }
+}
+
+private nonisolated struct Room: Equatable {
+  var width: CGFloat = 0
+  var size: CGFloat = 0
+  var divider: CGFloat = 0
+
+  init() {}
+
+  init(_ geometry: GeometryProxy) {
+    let sides = geometry.safeAreaInsets
+
+    size = geometry.size.width
+    width = size + sides.leading + sides.trailing
+    divider =
+      Self.fold(in: geometry)
+      ?? width - max(min(width * 0.36, 448), width < 1000 ? width / 2 : 0) - sides.leading
+  }
+
+  private static func fold(in geometry: GeometryProxy) -> CGFloat? {
+    guard #available(iOS 27.1, *) else { return nil }
+
+    return geometry.reservedRegions(kind: .division, options: .includeInactive)
+      .first { $0.frame.height > $0.frame.width }?
+      .frame.midX
+  }
+}

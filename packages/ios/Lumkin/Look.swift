@@ -44,6 +44,7 @@ struct LumkinButton: ButtonStyle {
       .contentShape(.rect)
       .opacity(isEnabled || busy ? 1 : 0.4)
       .offset(y: configuration.isPressed ? 1 : 0)
+      .animation(.press, value: configuration.isPressed)
   }
 
   private var words: Color {
@@ -118,6 +119,5 @@ struct TitledPage<Actions: View>: View {
       .padding(.horizontal, .space20)
       .padding(.top, .space64)
     }
-    .background(.bg)
   }
 }

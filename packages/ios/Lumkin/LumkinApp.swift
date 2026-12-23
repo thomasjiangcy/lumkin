@@ -13,7 +13,8 @@ struct LumkinApp: App {
     WindowGroup {
       Group {
         if let session = account.session {
-          SignedInView(account: account, session: session)
+          ReadingView(account: account, session: session)
+            .id(session.token)
         } else {
           ConnectView(account: account)
         }
