@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -48,6 +48,29 @@ for (const file of ptyFiles) {
 
 assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
 
+const besides = (folder: string, name: string) => realpathSync(join(folder, "..", name));
+const transcribe = realpathSync(join(root, "packages/server/node_modules/transcribe-cpp"));
+const koffi = besides(transcribe, "koffi");
+const engine = `@transcribe-cpp/${platform}-${process.platform === "darwin" ? "metal" : "cpu-vulkan"}`;
+const speechPackages = {
+  "transcribe-cpp": transcribe,
+  koffi,
+  [engine]: besides(transcribe, engine),
+  [`@koromix/koffi-${platform}`]: besides(koffi, `@koromix/koffi-${platform}`),
+};
+const leftOut =
+  /^(src\/koffi\/src\/(?!static\.c?js$)|(?:vendor|doc|lib|scripts)\/)|\.d\.ts$|ggml-vulkan|musl/;
+for (const [name, folder] of Object.entries(speechPackages)) {
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    const file = path.slice(folder.length + 1);
+
+    if (entry.isFile() && !leftOut.test(file)) {
+      assets[`speech/node_modules/${name}/${file}`] = path;
+    }
+  }
+}
+
 const sdk = dirname(server.resolve("@anthropic-ai/claude-agent-sdk"));
 const manifest = JSON.parse(readFileSync(join(sdk, "manifest.json"), "utf8"));
 const claudeCode = {
@@ -70,7 +93,7 @@ await build({
     "import.meta.url": "__lumkinFileUrl",
   },
   banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
-  external: ["node-pty"],
+  external: ["node-pty", "transcribe-cpp"],
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });

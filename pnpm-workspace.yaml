@@ -6,6 +6,8 @@ minimumReleaseAge: 0
 allowBuilds:
   # Its install script only checks its binary, which arrives as a platform package anyway.
   esbuild: false
+  # Its install script only checks for its prebuilt binary, which arrives as a platform package.
+  koffi: false
   lefthook: true
   # Its install script only checks for its prebuilt binary, which it ships for each platform Lumkin runs on.
   node-pty: false

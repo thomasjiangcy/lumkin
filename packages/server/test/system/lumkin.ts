@@ -25,18 +25,20 @@ const session = {
   DBUS_SESSION_BUS_ADDRESS: process.env["DBUS_SESSION_BUS_ADDRESS"],
 };
 
+export const command = (args: ReadonlyArray<string>): [string, ...Array<string>] =>
+  executable === undefined
+    ? [process.execPath, `${serverPackage}src/cli/main.ts`, ...args]
+    : [resolve(executable), ...args];
+
 const start = (
   args: ReadonlyArray<string>,
   env: Record<string, string>,
   input?: string,
   within: ReadonlyArray<string> = [],
 ) => {
-  const [file, ...first] = [
-    ...within,
-    ...(executable === undefined ? [process.execPath, "src/cli/main.ts"] : [resolve(executable)]),
-  ];
+  const [file, ...rest] = [...within, ...command(args)];
 
-  const child = spawn(file ?? "", [...first, ...args], {
+  const child = spawn(file ?? "", rest, {
     cwd: serverPackage,
     env: { ...session, HOME: process.env["HOME"], ...env },
     stdio: ["pipe", "pipe", "pipe"],
