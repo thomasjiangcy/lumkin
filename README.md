@@ -37,6 +37,7 @@ Everything except `/health`, setting up and signing in needs a browser signed in
 | --------------------- | ---------------------------------------------------------------------------- |
 | `lumkin serve`        | Runs the server until it is stopped                                          |
 | `lumkin init`         | Prints a one-time link to set up Lumkin's owner                              |
+| `lumkin update`       | Moves Lumkin to the newest release, and back if that one doesn't start       |
 | `lumkin node`         | Connects this machine to the Lumkin it joined, while this runs               |
 | `lumkin node install` | Keeps it connected in the background, and `lumkin node uninstall` stops that |
 | `lumkin version`      | Prints which release this is                                                 |
@@ -104,7 +105,9 @@ A person's folder has:
 
 ### Upgrading
 
-Replace the executable and start it again. A new version applies its database migrations when it starts, after copying the database into `backups/`. An older version refuses to start on a database a newer one has migrated. To go back, restore the copy made before the migration.
+`lumkin update` downloads the newest release, checks its signature and puts it in place. When a systemd user service runs Lumkin, it also restarts that, and puts the old version and its data back if the new one doesn't answer `/health` within two minutes. Otherwise, restart Lumkin yourself afterwards.
+
+To upgrade by hand, replace the executable and start it again. A new version applies its database migrations when it starts, after copying the database into `backups/`. An older version refuses to start on a database a newer one has migrated. To go back, restore the copy made before the migration.
 
 ## Building it
 

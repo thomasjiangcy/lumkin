@@ -60,6 +60,15 @@ const node = Command.make("node", {}, () =>
   Command.withSubcommands([join, install, uninstall]),
 );
 
+const update = Command.make("update", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./update.ts")),
+    ({ update }) => update,
+  ),
+).pipe(
+  Command.withDescription("Moves Lumkin to the newest release, and back if that doesn't start."),
+);
+
 const query = Command.make("query", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("#query/process.ts")),
@@ -81,7 +90,7 @@ const printVersion = Command.make("version", {}, () => Console.log(version)).pip
 );
 
 const cli = Command.make("lumkin").pipe(
-  Command.withSubcommands([serve, init, node, query, transcribe, printVersion]),
+  Command.withSubcommands([serve, init, update, node, query, transcribe, printVersion]),
 );
 
 const teardown: Runtime.Teardown = (exit, onExit) =>

@@ -8,6 +8,7 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
@@ -18,8 +19,8 @@ import { LocalTranscription } from "#transcription/local/transcription.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
-  host: Config.String("LUMKIN_HOST").pipe(Config.withDefault("127.0.0.1")),
-  port: Config.Port("LUMKIN_PORT").pipe(Config.withDefault(4000)),
+  host,
+  port,
   websocket: Config.succeed({ maxPayload: 1024 ** 2 }),
 });
 

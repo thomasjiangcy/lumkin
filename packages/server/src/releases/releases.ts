@@ -17,6 +17,8 @@ const numbersOf = (version: string) =>
     numbers.map(Number),
   );
 
+export const isRelease = (version: string) => Option.isSome(numbersOf(version));
+
 export const isNewer = (version: string, than: string) =>
   Option.getOrElse(
     Option.map(Option.all([numbersOf(version), numbersOf(than)]), ([one, other]) => {

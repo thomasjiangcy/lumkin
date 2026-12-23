@@ -1,0 +1,77 @@
+import { userInfo } from "node:os";
+import { join, resolve } from "node:path";
+
+import { ConfigProvider, Context, Duration, Effect, FileSystem, Option, Schema } from "effect";
+
+import { dataDirectory } from "#data-directory.ts";
+import { host, port } from "#listening.ts";
+import { run } from "#machines/service.ts";
+
+export const Service = Schema.Struct({
+  unit: Schema.String,
+  data: Schema.String,
+  health: Schema.String,
+});
+
+const systemctl = (...args: ReadonlyArray<string>) =>
+  Effect.suspend(() => {
+    process.env["XDG_RUNTIME_DIR"] ??= `/run/user/${userInfo().uid}`;
+
+    return run("systemctl", "--user", ...args);
+  });
+
+const listed = (text: string) => text.split("\0").filter((part) => part !== "");
+
+const servedBy = Effect.fnUntraced(function* (program: string, unit: string, pid: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const about = join("/proc", pid);
+  const running = yield* fs.readLink(join(about, "exe"));
+  const args = listed(yield* fs.readFileString(join(about, "cmdline")));
+
+  if (running.replace(/ \(deleted\)$/, "") !== program || !args.includes("serve")) {
+    return Option.none();
+  }
+
+  const settings = ConfigProvider.fromEnv({
+    env: Object.fromEntries(
+      listed(yield* fs.readFileString(join(about, "environ"))).map((setting) => {
+        const [name = "", ...value] = setting.split("=");
+
+        return [name, value.join("=")];
+      }),
+    ),
+  });
+  const at = yield* host.parse(settings);
+
+  return Option.some({
+    unit,
+    data: resolve(yield* fs.readLink(join(about, "cwd")), yield* dataDirectory.parse(settings)),
+    health: `http://${at.includes(":") ? `[${at}]` : at}:${yield* port.parse(settings)}/health`,
+  });
+});
+
+const find = Effect.fn("services.find")(function* (program: string) {
+  const shown = yield* systemctl("show", "*.service", "--property=Id,MainPID").pipe(
+    Effect.orElseSucceed(() => ""),
+  );
+  const found = yield* Effect.forEach(shown.split("\n\n"), (service) => {
+    const [, unit = ""] = /^Id=(.+)$/m.exec(service) ?? [];
+    const [, pid = "0"] = /^MainPID=(\d+)$/m.exec(service) ?? [];
+
+    return pid === "0"
+      ? Effect.succeedNone
+      : Effect.orElseSucceed(servedBy(program, unit, pid), Option.none);
+  });
+
+  return found.flatMap(Option.toArray);
+});
+
+export const Services = Context.Reference("lumkin/Services", {
+  defaultValue: () => ({
+    healthyWithin: Duration.minutes(2),
+    find,
+    stop: (unit: string) => systemctl("stop", unit),
+    start: (unit: string) =>
+      Effect.andThen(Effect.ignore(systemctl("reset-failed", unit)), systemctl("start", unit)),
+  }),
+});
