@@ -87,10 +87,21 @@ const Recording = Schema.Struct({
   mime_type: Schema.optionalKey(Schema.String),
 });
 
-const Audio = Schema.Union([
+const Played = Schema.Union([
   Schema.Struct({ voice: Recording }),
   Schema.Struct({ audio: Recording }),
+  Schema.Struct({ video: Recording }),
+  Schema.Struct({ video_note: Recording }),
 ]);
+
+const played = (sent: typeof Played.Type) =>
+  "voice" in sent
+    ? { recording: sent.voice, usually: "audio/ogg", recorded: true }
+    : "audio" in sent
+      ? { recording: sent.audio, usually: "audio/mpeg", recorded: false }
+      : "video" in sent
+        ? { recording: sent.video, usually: "video/mp4", recorded: false }
+        : { recording: sent.video_note, usually: "video/mp4", recorded: true };
 
 type Attachment = {
   readonly fileId: string;
@@ -120,18 +131,18 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
       })),
   ).pipe(
     Option.orElse(() =>
-      Option.map(Schema.decodeUnknownOption(Audio)(message), (sent) => {
-        const recording = "voice" in sent ? sent.voice : sent.audio;
+      Option.map(Schema.decodeUnknownOption(Played)(message), (sent) => {
+        const { recording, usually, recorded } = played(sent);
         const name = recording.file_name ?? recording.title;
 
         return {
           fileId: recording.file_id,
           size: recording.file_size,
-          mediaType: recording.mime_type ?? ("voice" in sent ? "audio/ogg" : "audio/mpeg"),
+          mediaType: recording.mime_type ?? usually,
           about: {
             ...(name === undefined ? {} : { name }),
             seconds: recording.duration,
-            ...("voice" in sent ? { recorded: true as const } : {}),
+            ...(recorded ? { recorded: true as const } : {}),
           },
         };
       }),

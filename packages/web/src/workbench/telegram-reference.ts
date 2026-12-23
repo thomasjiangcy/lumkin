@@ -554,9 +554,6 @@ const Summary = (h: H) =>
           ]),
           List(h, "Open", [
             [
-              "Video, voice, audio and round videos as file parts now, or placeholders until transcription.",
-            ],
-            [
               "A file with no ",
               h.code("file_size"),
               " needs ",

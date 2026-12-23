@@ -1,0 +1,236 @@
+@scope (.video) {
+  :scope {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 10rem;
+    max-width: min(24rem, 100%);
+    overflow: hidden;
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, var(--line) 55%, var(--bg));
+  }
+
+  :scope.settled {
+    cursor: none;
+  }
+
+  video {
+    display: block;
+    max-width: 100%;
+    max-height: 20rem;
+    opacity: 0;
+    transition: opacity 240ms var(--ease);
+  }
+
+  :scope.appeared video {
+    opacity: 1;
+  }
+
+  :scope:not(.measured) video {
+    width: 24rem;
+    aspect-ratio: 16 / 9;
+  }
+
+  .controls {
+    position: absolute;
+    inset: auto 0.5rem 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    box-sizing: border-box;
+    height: 2.5rem;
+    padding: 0 0.25rem;
+    border-radius: 1.25rem;
+    color: var(--ink);
+    container-type: inline-size;
+    transition:
+      opacity 180ms var(--ease),
+      translate 180ms var(--ease);
+  }
+
+  :scope.waiting .controls {
+    transition-delay: 500ms;
+  }
+
+  :scope.settled:not(.waiting) .controls:not(:has(:focus-visible)) {
+    opacity: 0;
+    translate: 0 0.5rem;
+    pointer-events: none;
+  }
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition: scale 140ms var(--ease);
+
+    &:active {
+      scale: 0.95;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .play {
+    position: relative;
+  }
+
+  :scope.waiting .play::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border: 2px solid color-mix(in srgb, var(--flame) 25%, transparent);
+    border-top-color: var(--flame);
+    border-radius: 50%;
+    animation:
+      arrive 160ms var(--ease) 500ms backwards,
+      turn 900ms linear infinite;
+  }
+
+  .play .icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: currentColor;
+  }
+
+  .timeline {
+    --handle: 0.75rem;
+    --place: calc(var(--at) * (100% - var(--handle)));
+
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 2rem;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      top: calc(50% - 1.5px);
+      left: calc(var(--handle) / 2);
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    &::before {
+      right: calc(var(--handle) / 2);
+      background: linear-gradient(var(--line) 0 0) no-repeat
+        color-mix(in srgb, var(--line) 45%, var(--surface));
+      background-size: calc(var(--buffered) * 100%) 100%;
+    }
+
+    &::after {
+      width: var(--place);
+      background: linear-gradient(to right, var(--flame-heart), var(--flame));
+    }
+
+    &.moving::after {
+      transition: width 260ms linear;
+    }
+
+    &.moving .handle {
+      transition: left 260ms linear;
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      border-radius: 0.5rem;
+    }
+  }
+
+  .handle {
+    position: absolute;
+    top: calc(50% - var(--handle) / 2);
+    left: var(--place);
+    z-index: 1;
+    width: var(--handle);
+    height: var(--handle);
+    border-radius: 50%;
+    background: var(--flame);
+    pointer-events: none;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    touch-action: none;
+
+    &::-webkit-slider-thumb {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+
+    &::-moz-range-thumb {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
+  }
+
+  .length {
+    min-width: 2rem;
+    padding-left: 0.375rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+
+    @container (width < 12rem) {
+      display: none;
+    }
+  }
+
+  :scope:fullscreen {
+    max-width: none;
+    border-radius: 0;
+    background: #000;
+
+    video {
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      object-fit: contain;
+    }
+
+    .controls {
+      inset: auto max(1rem, calc(50% - 20rem)) 1.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .controls,
+    button {
+      transition: opacity 180ms linear;
+    }
+
+    :scope.settled .controls {
+      translate: none;
+    }
+
+    :scope.waiting .play::after {
+      animation: arrive 160ms linear 500ms backwards;
+    }
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}

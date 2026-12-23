@@ -5,6 +5,7 @@ import { ChevronDown, Pause, Play } from "lucide";
 
 import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
+import { pauseOthers } from "./pause-others.ts";
 
 export const AudioMessage = UiSchema.TaggedEnum({
   Measured: { seconds: Schema.Finite },
@@ -50,9 +51,7 @@ export const Sound = Mount.makeStream(
             if (!playing) {
               audio.pause();
             } else if (audio.paused) {
-              for (const other of document.querySelectorAll("audio")) {
-                other.pause();
-              }
+              pauseOthers(audio);
               audio.play().catch((error: unknown) => {
                 if (!(error instanceof DOMException && error.name === "AbortError")) {
                   failed();

@@ -672,6 +672,24 @@ it("tells the model how to get the words of an audio file", () => {
   );
 });
 
+it("tells the model it can't watch or listen to a video", () => {
+  const walk = {
+    type: "file",
+    hash: "0123456789abcdef",
+    mediaType: "video/mp4",
+    size: 11,
+    seconds: 14,
+    name: "walk.mp4",
+  } as const;
+  const events = log([
+    { type: "input", data: { queueId: "1", authorId: "1", receivedAt: 0, content: [walk] } },
+  ]);
+
+  expect(JSON.stringify(buildPrompt(events, "Be brief.", { workspace: true }))).toContain(
+    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't watch or listen to videos yet.`,
+  );
+});
+
 it("gives the model the words of a recorded message, or why there are none", () => {
   const recorded = {
     type: "file",

@@ -364,7 +364,7 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A video",
         code: ["video"],
-        s: "proposed",
+        s: "built",
         tg: [
           {
             m: {
@@ -390,9 +390,8 @@ export const groups: ReadonlyArray<Group> = [
             ],
           },
         ],
-        today: "[sent a video] First steps!",
         n: [
-          "Telegram's video often has no file_name, so it's named video.mp4.",
+          "Telegram's video often has no file_name, so it stays unnamed.",
           "The model can't watch it. It learns a video was sent, and with a workspace, where to find it.",
         ],
       },
@@ -427,7 +426,7 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A round video message",
         code: ["video-note"],
-        s: "proposed",
+        s: "built",
         tg: [
           {
             m: {
@@ -452,8 +451,9 @@ export const groups: ReadonlyArray<Group> = [
             ],
           },
         ],
-        today: "[sent a video message]",
-        n: ["Telegram gives round videos neither a name nor a mime_type, so both are filled in."],
+        n: [
+          "Telegram gives round videos neither a name nor a mime_type, so it's kept as video/mp4 and marked as recorded.",
+        ],
       },
       {
         t: "A GIF",
