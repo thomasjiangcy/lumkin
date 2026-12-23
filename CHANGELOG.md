@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (2026-12-22)
+## 0.14.0 (2026-12-23)
 
 ### Added
 
@@ -15,10 +15,35 @@
 - Share one Telegram bot between everyone ([#233](https://github.com/thomasjiangcy/lumkin/pull/233))
 - Share one Google setup between everyone ([#234](https://github.com/thomasjiangcy/lumkin/pull/234))
 - Let everyone add their own computers ([#235](https://github.com/thomasjiangcy/lumkin/pull/235))
+- Keep audio from Telegram, and play it on the page ([#238](https://github.com/thomasjiangcy/lumkin/pull/238))
+- Connect Cloudflare for turning audio into text ([#240](https://github.com/thomasjiangcy/lumkin/pull/240))
+- Transcribe recorded messages before Lumkin reads them ([#241](https://github.com/thomasjiangcy/lumkin/pull/241))
+- Let Lumkin transcribe an audio file when it needs the words ([#242](https://github.com/thomasjiangcy/lumkin/pull/242))
+- Play videos in a thread, and keep the ones from Telegram ([#243](https://github.com/thomasjiangcy/lumkin/pull/243))
+- Say what stopped transcription, and how to fix it ([#245](https://github.com/thomasjiangcy/lumkin/pull/245))
+- Transcribe videos recorded as a message ([#246](https://github.com/thomasjiangcy/lumkin/pull/246))
+- Transcribe long recordings and videos ([#247](https://github.com/thomasjiangcy/lumkin/pull/247))
+- Decode recordings on the server ([#249](https://github.com/thomasjiangcy/lumkin/pull/249))
+- Keep Lumkin's design in one file, and check styles against it ([#250](https://github.com/thomasjiangcy/lumkin/pull/250))
+- Settle on nine spaces, and check styles against them ([#251](https://github.com/thomasjiangcy/lumkin/pull/251))
+- Transcribe recordings on the server itself ([#252](https://github.com/thomasjiangcy/lumkin/pull/252))
+- Download what transcribes on the server ([#253](https://github.com/thomasjiangcy/lumkin/pull/253))
+- Choose on the page how audio is transcribed ([#256](https://github.com/thomasjiangcy/lumkin/pull/256))
+- Add an iOS app that connects with a code ([#255](https://github.com/thomasjiangcy/lumkin/pull/255))
+- Choose from Telegram how audio is transcribed ([#257](https://github.com/thomasjiangcy/lumkin/pull/257))
+- Turn transcription off by asking ([#258](https://github.com/thomasjiangcy/lumkin/pull/258))
+- Say in Telegram that a forgotten key still works ([#259](https://github.com/thomasjiangcy/lumkin/pull/259))
+- See where you're signed in, and sign out from there ([#260](https://github.com/thomasjiangcy/lumkin/pull/260))
+- Ask "Was it you?" when a new device signs in ([#261](https://github.com/thomasjiangcy/lumkin/pull/261))
+- Keep Google calendars in step with Lumkin's own ([#262](https://github.com/thomasjiangcy/lumkin/pull/262))
+- Read your threads in the iOS app ([#265](https://github.com/thomasjiangcy/lumkin/pull/265))
 
 ### Fixed
 
 - Let Claude say which models a plan has ([#225](https://github.com/thomasjiangcy/lumkin/pull/225))
+- Say when a Telegram file is too large, and to use the page ([#237](https://github.com/thomasjiangcy/lumkin/pull/237))
+- Keep the thread open when two step results are open ([#248](https://github.com/thomasjiangcy/lumkin/pull/248))
+- Keep email addresses out of traces, and log failed calendar checks ([#263](https://github.com/thomasjiangcy/lumkin/pull/263))
 
 ## 0.13.0 (2026-12-22)
 
