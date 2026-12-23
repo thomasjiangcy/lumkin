@@ -297,6 +297,7 @@ export const Line = (
         .children(Icon(h, Check), item.words);
     case "pending":
     case "steps":
+    case "files":
     case "sent":
       return null;
     case "failed":
@@ -362,6 +363,21 @@ export const Bubble = (
     );
 };
 
+export const Files = (h: H, item: Extract<Item, { kind: "files" }>, last: boolean, clock: Clock) =>
+  h.div
+    .key(item.key)
+    .class("lumkin", last && "last")
+    .children(
+      last && Avatar(h, false),
+      h.div
+        .class("sent-files")
+        .children(
+          item.files.map((file, index) =>
+            SentFile(h, file, { key: `${item.key}-${index}`, clock, waiting: false }),
+          ),
+        ),
+    );
+
 export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<typeof StepsLine>) =>
   h.div
     .key(item.key)
@@ -374,7 +390,10 @@ export const StepsBubble = (h: H, item: Steps, last: boolean, line: ReturnType<t
     );
 
 export const isBubble = (item: Item | undefined) =>
-  item?.kind === "said" || item?.kind === "pending" || item?.kind === "steps";
+  item?.kind === "said" ||
+  item?.kind === "files" ||
+  item?.kind === "pending" ||
+  item?.kind === "steps";
 
 const wordsOf = (why: Why | null, clock: Clock) =>
   failureWords(why, {

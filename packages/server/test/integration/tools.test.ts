@@ -414,6 +414,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "set_main_calendar",
       "fetch_files",
       "transcribe",
+      "send_files",
       "create_reminder",
       "create_event_reminder",
       "create_automation",
@@ -427,9 +428,9 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "edit_file",
       "shell",
     ]);
-    expect(yield* shown(run?.run({ command: "echo here" }, context) ?? Effect.succeed([]))).toBe(
-      "here\n[Exit code 0.]",
-    );
+    expect(yield* run?.run({ command: "echo here" }, context) ?? Effect.void).toEqual([
+      { type: "text", text: "here\n[Exit code 0.]" },
+    ]);
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

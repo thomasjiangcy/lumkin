@@ -58,6 +58,7 @@ import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { replyInThread } from "./reply-in-thread.ts";
+import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
 import { shell } from "./shell.ts";
 import { webFetch } from "./web-fetch.ts";
@@ -134,6 +135,7 @@ export const toolsFor = (
     kind === "automation" || kind === "shared-automation"
       ? [withContext(sendMessage, services)]
       : [
+          withContext(withService(sendFiles, Environment, environment), services),
           withContext(createReminder, services),
           withContext(createEventReminder, services),
           withContext(createAutomation, services),

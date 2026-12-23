@@ -349,7 +349,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
 ];
 
 const searchesTheWeb = ["web_search"];
-const canOpenAnyFile = ["read_file", "write_file", "edit_file", "shell"];
+const canOpenAnyFile = ["read_file", "send_files", "write_file", "edit_file", "shell"];
 
 const says = (id: string, words: string, tools: ReadonlyArray<ToolCall>) => ({
   id,

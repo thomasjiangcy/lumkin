@@ -847,6 +847,27 @@
       "skipped": "Skipped sending a message"
     },
     {
+      "tool": "send_files",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Sending files",
+      "did": "Sent files",
+      "done": [
+        "Sent files",
+        "Sent files",
+        "Sent files"
+      ],
+      "waiting": "Asked about sending files",
+      "skipped": "Skipped sending files"
+    },
+    {
       "tool": "read_output",
       "arguments": {
         "command": "ls",

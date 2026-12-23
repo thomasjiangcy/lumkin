@@ -1,7 +1,7 @@
 import { Schema, Struct, Tuple } from "effect";
 
 import { Id } from "./ids.ts";
-import { Content, Text } from "./content.ts";
+import { Content, StoredFile, Text } from "./content.ts";
 import { Connected, ModelProvider } from "./providers.ts";
 
 export const turnFinished = "turn-finished";
@@ -69,6 +69,7 @@ export const ToolFinished = Schema.Struct({
   isError: Schema.Boolean,
   asked: Schema.optionalKey(Schema.Boolean),
   stopped: Schema.optionalKey(Schema.Boolean),
+  sent: Schema.optionalKey(Schema.Array(StoredFile)),
 });
 
 export const Answered = Schema.Struct({

@@ -27,6 +27,11 @@ export const withoutFinishedSteps = (
           kept.push(event);
         }
         break;
+      case "tool-finished":
+        if (event.data.sent !== undefined) {
+          kept.push(event);
+        }
+        break;
       case "sent":
       case "run-failed":
         kept.push(event);

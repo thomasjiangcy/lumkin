@@ -746,6 +746,52 @@ const sentFiles = [
   finished("done", today + (8 * 60 + 12) * minute + 4100),
 ];
 
+const list = file("list", "Karuizawa packing list.pdf", "application/pdf", 84_000);
+
+const sending = (
+  queueId: number,
+  said: string,
+  sent: ReadonlyArray<ReturnType<typeof file>>,
+  reply: string,
+  at: number,
+): Array<Unnumbered> => {
+  const id = `call-send-${queueId}`;
+
+  return [
+    input(queueId, said, at),
+    responded(
+      [call(id, ["send_files", { files: sent.map(({ name }) => name) }, "Sent."])],
+      at + 2000,
+    ),
+    started(id, at + 2100),
+    {
+      type: "tool-finished",
+      data: { toolCallId: id, content: text("Sent."), isError: false, sent },
+      createdAt: at + 2600,
+    },
+    responded(reply === "" ? [] : text(reply), at + 5000),
+    finished("done", at + 5100),
+  ];
+};
+
+const filesFromLumkin = [
+  ...history,
+  ...sending(
+    22,
+    "Can you make the packing list a PDF?",
+    [list],
+    "Here it is. I added a warm layer for the evenings.",
+    today + (8 * 60 + 9) * minute,
+  ),
+  ...sending(
+    23,
+    "And send me the two photos and the quote again?",
+    [dusk, larches, quote],
+    "",
+    today + (8 * 60 + 12) * minute,
+  ),
+];
+
 const notDownloaded = [
   ...history,
   {
@@ -1519,6 +1565,11 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
   "sent-files": { props, layer: showing(sentFiles) },
+  "files-from-lumkin": { props, layer: showing(filesFromLumkin) },
+  "files-from-lumkin-without-steps": {
+    props,
+    layer: showing(filesFromLumkin, true, true, [], false),
+  },
   audio: { props, layer: showing(audio) },
   videos: { props, layer: showing(videos) },
   "videos-of-unknown-shape": { props, layer: showing(videosOfUnknownShape) },
