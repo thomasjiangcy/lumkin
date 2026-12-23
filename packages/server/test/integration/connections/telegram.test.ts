@@ -1343,7 +1343,7 @@ it.live(
       const files: Record<string, Hosted> = {
         ...hosted,
         late: { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late"), stalls: true },
-        said: { path: "voice/file_7.oga", bytes: bytes("said"), stalls: true },
+        said: { path: "video_notes/file_7.mp4", bytes: bytes("said"), stalls: true },
       };
       const api = yield* startTelegramApi(Redacted.value(bot.token), files);
 
@@ -1360,7 +1360,7 @@ it.live(
               }),
               message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
-              message(25, { voice: { file_id: "said", duration: 6 } }),
+              message(25, { video_note: { file_id: "said", duration: 6, length: 384 } }),
               message(24, { text: "Did those come through?" }),
             ]) {
               yield* givingUpOnStalls(api, answer(bot.username, update));
@@ -1372,7 +1372,7 @@ it.live(
             ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
-            files.said = { path: "voice/file_7.oga", bytes: bytes("said") };
+            files.said = { path: "video_notes/file_7.mp4", bytes: bytes("said") };
             const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
             select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
@@ -1410,9 +1410,10 @@ it.live(
               {
                 type: "file",
                 hash: sha256("said"),
-                mediaType: "audio/ogg",
+                mediaType: "video/mp4",
                 size: 4,
                 seconds: 6,
+                dimensions: { width: 384, height: 384 },
                 recorded: true,
                 transcript: { missing: "not-connected" },
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
