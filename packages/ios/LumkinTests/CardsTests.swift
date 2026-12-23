@@ -4,14 +4,6 @@ import WebKit
 
 @testable import Lumkin
 
-private func shown(_ view: some View) throws -> UIWindow {
-  let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-  let window = UIWindow(windowScene: scene)
-  window.rootViewController = UIHostingController(rootView: view)
-  window.makeKeyAndVisible()
-  return window
-}
-
 @Observable private final class Waiting {
   var cards: [OpenCard]
 
@@ -30,7 +22,7 @@ private struct Pinned: View {
 
 private final class Sheet {
   let page: CardPage
-  private let window: UIWindow
+  let window: UIWindow
 
   init(_ card: OpenCard, as session: Session, at address: URL? = nil) throws {
     let address = address ?? LumkinServer(address: session.address).page(of: card)
@@ -89,7 +81,9 @@ private final class Sheet {
       try await until("The card has loaded") { sheet.page.isReady }
       _ = try await sheet.page.web.callJavaScript("location.href = '/sign-in'")
       _ = try await sheet.page.web.callJavaScript("location.href = '/connections/google/start'")
-      try await until("The app hears about the link") { sheet.page.link == .google }
+      try await until("The app tries the sign-in") {
+        sheet.window.says("That sign-in didn't finish")
+      }
       #expect(try await sheet.read("location.pathname") == "/asks/\(card.id)")
       try await sheet.press("Not now")
     }
@@ -123,16 +117,15 @@ private final class Sheet {
     let search = OpenCard(id: "search", mark: .parallel, title: "Turn on web search")
     let waiting = Waiting([google, search])
     let window = try shown(Pinned(waiting: waiting))
-    var isOpen: Bool { window.rootViewController?.presentedViewController != nil }
 
     try await until("The cards are there") { window.button(title) != nil }
     try window.press(title)
-    try await until("The card opens") { isOpen }
+    try await until("The card opens") { window.isShowingSheet }
     waiting.cards = [google]
     try await Task.sleep(for: .milliseconds(300))
-    #expect(isOpen)
+    #expect(window.isShowingSheet)
     waiting.cards = []
-    try await until("The card closes") { !isOpen }
+    try await until("The card closes") { !window.isShowingSheet }
   }
 
   @Test func keepsTheSessionFromThePage() throws {

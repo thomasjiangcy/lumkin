@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
+import { Laptop, Smartphone, Tablet } from "lucide";
 
 import { type Ask, ConnectionKind, filesPerMessage, maxUploadBytes } from "../api/src/api.ts";
+import { Device } from "../api/src/login.ts";
 import { NoTranscript } from "../api/src/content.ts";
 import { ModelProvider } from "../api/src/providers.ts";
 import { failureWords } from "../web/src/domain/failures.ts";
@@ -11,6 +13,7 @@ import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
+import { deviceIcon, newSignInTitle } from "../web/src/thread/components/devices.ts";
 import { titleFor } from "../web/src/domain/asks.ts";
 import { uuid } from "../web/src/workbench/uuid.ts";
 
@@ -125,6 +128,16 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
 ];
 
+const marks = new Map([
+  [Laptop, "laptop"],
+  [Smartphone, "smartphone"],
+  [Tablet, "tablet"],
+]);
+
+const devices = Device.fields.app.literals.flatMap((app) =>
+  Device.fields.system.literals.map((system) => ({ app, system })),
+);
+
 const heard = [
   { ...stored, seconds: 9 },
   { ...stored, recorded: true as const },
@@ -177,6 +190,11 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
       };
     }),
     asks: asks.map((ask) => ({ ask, title: titleFor(ask) })),
+    devices: devices.map((device) => ({
+      device,
+      title: newSignInTitle(device),
+      mark: marks.get(deviceIcon(device)),
+    })),
     connected: connected.map((made) => ({ connected: made, words: connectedWords(made) })),
     heard: heard.flatMap((file) =>
       [true, false].map((waiting) => ({

@@ -12,6 +12,10 @@ struct Writing {
   var attaching = Attaching()
   var cards: [OpenCard] = []
   var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
+  var newSignIns: [NewSignIn] = []
+  var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
+
+  var waiting: [OpenCard] { newSignIns.map(\.card) + cards }
 }
 
 struct Attaching {
@@ -31,6 +35,7 @@ struct Dock: View {
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
   @State private var opened: CardPage?
+  @State private var asked: NewSignIn?
   @State private var before = 0
 
   var body: some View {
@@ -49,8 +54,8 @@ struct Dock: View {
           .padding(.horizontal, .space4)
           .transition(.opacity)
       }
-      if !writing.cards.isEmpty {
-        PinnedCards(cards: writing.cards, open: open).transition(.rise(still: still))
+      if !writing.waiting.isEmpty {
+        PinnedCards(cards: writing.waiting, open: open).transition(.rise(still: still))
       }
       MessageBox(
         writing: writing, label: writing.isClosed ? "Connect a provider to start" : label,
@@ -58,7 +63,7 @@ struct Dock: View {
     }
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.problem)
-    .animation(making, value: writing.cards)
+    .animation(making, value: writing.waiting)
     .frame(maxWidth: 620)
     .frame(maxWidth: .infinity)
     .padding(.horizontal, .space20)
@@ -70,23 +75,30 @@ struct Dock: View {
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
-    .onChange(of: writing.cards, initial: true) { _, cards in
-      before = cards.count
-      if let id = opened?.id, !cards.contains(where: { $0.id == id }) { opened = nil }
+    .sheet(item: $asked) { NewSignInSheet(signIn: $0, answer: writing.answer) }
+    .onChange(of: writing.waiting, initial: true) { _, waiting in
+      before = waiting.count
+      let left = Set(waiting.map(\.id))
+      if let id = opened?.id, !left.contains(id) { opened = nil }
+      if let id = asked?.id, !left.contains(id) { asked = nil }
     }
   }
 
   private func open(_ card: OpenCard) {
+    if let signIn = writing.newSignIns.first(where: { $0.id == card.id }) {
+      asked = signIn
+      return
+    }
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }
   }
 
   private var making: Animation? {
-    if still { nil } else if writing.cards.count < before { .change } else { .arrive }
+    if still { nil } else if writing.waiting.count < before { .change } else { .arrive }
   }
 
-  private var hasNote: Bool { isOffline || writing.problem != nil || !writing.cards.isEmpty }
+  private var hasNote: Bool { isOffline || writing.problem != nil || !writing.waiting.isEmpty }
 }
 
 private struct MessageBox: View {

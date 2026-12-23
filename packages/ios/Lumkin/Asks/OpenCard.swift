@@ -3,7 +3,7 @@ import Foundation
 nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
   enum Mark {
     case flame, openai, anthropic, google, telegram, parallel, audioLines, hardDrive
-    case monitorSmartphone, pcCase, tabletSmartphone, userPlus
+    case laptop, monitorSmartphone, pcCase, smartphone, tablet, tabletSmartphone, userPlus
   }
 
   private struct Subject: Decodable {
