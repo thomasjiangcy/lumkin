@@ -73,6 +73,23 @@ a.button {
   text-decoration: none;
 }
 
+.button,
+.reach {
+  @media (pointer: coarse) {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
 .button.quiet {
   background: none;
   box-shadow: none;

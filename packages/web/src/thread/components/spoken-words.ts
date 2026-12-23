@@ -30,7 +30,7 @@ export const SpokenWords = Html.component({
       words !== null && h.p.class("words", long && !unfolded && "folded").children(words),
       long &&
         h.button
-          .class("more", unfolded && "open")
+          .class("more", "reach", unfolded && "open")
           .attrs({ type: "button", "aria-expanded": String(unfolded) })
           .on("click", SpokenWordsMessage.Toggled())
           .children(unfolded ? "Show less" : "Show all", Icon(h, ChevronDown)),

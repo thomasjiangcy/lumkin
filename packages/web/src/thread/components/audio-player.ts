@@ -104,7 +104,7 @@ export const AudioPlayer = Html.component({
           .onMount(Sound({ playing })),
         h.div.class("player").children(
           h.button
-            .class("play")
+            .class("play", "reach")
             .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
             .on("click", AudioMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),

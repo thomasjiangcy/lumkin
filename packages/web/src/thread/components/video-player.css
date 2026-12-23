@@ -78,6 +78,10 @@
     transition:
       opacity var(--time-change) var(--ease),
       translate var(--time-change) var(--ease);
+
+    @media (pointer: coarse) {
+      height: 2.75rem;
+    }
   }
 
   :scope.waiting .controls {
@@ -106,6 +110,11 @@
 
     &:active {
       scale: 0.95;
+    }
+
+    @media (pointer: coarse) {
+      width: 2.75rem;
+      height: 2.75rem;
     }
 
     &:focus-visible {
@@ -144,6 +153,10 @@
     flex: 1;
     min-width: 0;
     height: 2rem;
+
+    @media (pointer: coarse) {
+      height: 2.75rem;
+    }
 
     &::before,
     &::after {

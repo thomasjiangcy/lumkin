@@ -428,7 +428,7 @@ const ModelAsk = (
             : SignInSteps(h, steps, done),
           steps === null &&
             h.button
-              .class("ask-other")
+              .class("ask-other", "reach")
               .attr("type", "button")
               .on("click", ModelCardMessage.RequestedKey())
               .children("Or use an OpenAI API key"),

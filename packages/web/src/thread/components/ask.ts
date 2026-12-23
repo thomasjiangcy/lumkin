@@ -26,7 +26,7 @@ export const AskHead = <M>(
     head.back !== undefined &&
       head.back !== false &&
       h.button
-        .class("ask-back")
+        .class("ask-back", "reach")
         .attrs({ type: "button", "aria-label": "Back" })
         .disabled(head.disabled ?? false)
         .on("click", head.back)

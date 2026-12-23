@@ -220,6 +220,12 @@ Everything uses `ease`, except the drawer opening and those three.
 - Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working.
 - Avoid: Moving anything when someone has asked for less motion.
 
+## Touch
+
+Everything that can be pressed answers across at least 44 by 44 pixels on a touch screen, however small it looks. The page does this with `reach`.
+
+- Avoid: `reach` on rows stacked closer than that. Their areas would cover each other. Make the rows themselves 2.75rem tall on a touch screen, with no gap.
+
 ## Parts
 
 What each part is, on every platform. Each app builds them its own way.

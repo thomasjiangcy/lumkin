@@ -331,6 +331,12 @@
       color: var(--ink);
     }
 
+    .steps-list > .tool > & {
+      @media (pointer: coarse) {
+        padding-block: calc((2.75rem - 1lh) / 2);
+      }
+    }
+
     .open > & {
       align-items: flex-start;
 
@@ -393,6 +399,11 @@
     padding-left: 0.875rem;
     border-left: 1px solid var(--line);
     animation: rise var(--time-arrive) var(--ease) both;
+
+    @media (pointer: coarse) {
+      gap: 0;
+      margin-top: 0.5rem;
+    }
 
     > .tool {
       margin-top: 0;
