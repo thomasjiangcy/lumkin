@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
@@ -201,6 +203,41 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
         },
       ],
     });
+
+    yield* setRules(emulator.url, [
+      { id: "watch", match: {}, reply: [{ type: "text", text: "Nice view." }] },
+    ]);
+    const video = yield* fs.readFile(
+      fileURLToPath(new URL("../../../web/src/workbench/files/steps", import.meta.url)),
+    );
+    const shapes = yield* Effect.promise(async () => {
+      const shapeOf = () => page.getByRole("group", { name: "steps.mp4" }).boundingBox();
+      const send = page.getByRole("button", { name: "Send" });
+      let show = () => {};
+      const shown = new Promise<void>((resolve) => (show = resolve));
+
+      await page.getByLabel("Attach files").setInputFiles({
+        name: "steps.mp4",
+        mimeType: "video/mp4",
+        buffer: Buffer.from(video),
+      });
+      await send.click({ trial: true });
+      await page.route("**/files/*", async (route) => {
+        await shown;
+        await route.continue();
+      });
+      await send.click();
+      await page.getByText("Nice view.", { exact: true }).waitFor();
+      const loading = await shapeOf();
+      show();
+      await page.locator(".video.appeared").waitFor();
+
+      return [loading, await shapeOf()].map((box) => [box?.width, box?.height]);
+    });
+    expect(shapes).toEqual([
+      [180, 320],
+      [180, 320],
+    ]);
     expect((yield* stop).code).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

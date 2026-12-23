@@ -952,6 +952,51 @@ it.live("uploads files as they're attached, and sends them with what's written",
   }),
 );
 
+it.live("sends an attached video with its shape", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const film = new File(["film"], "walk.mp4", { type: "video/mp4" });
+    const uploadFilm = UploadFile.make({ key: "file-1", file: film });
+    const dimensions = { width: 1080, height: 1920 };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .change(attach, { files: [film] })
+      .expectExact(uploadFilm)
+      .next(uploadFilm, ThreadViewMessage.Uploaded({ key: "file-1", hash: "h1", dimensions }))
+      .end(uploadFilm)
+      .click(send)
+      .expectExact(
+        SendMessage.make({
+          thread: "main",
+          key: "sent-1",
+          text: "",
+          files: [
+            {
+              type: "file",
+              hash: "h1",
+              name: "walk.mp4",
+              mediaType: "video/mp4",
+              size: 4,
+              dimensions,
+            },
+          ],
+        }),
+      )
+      .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
+      .resolve(
+        SendMessage,
+        ThreadViewMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: uuid(2),
+          time: props.now,
+        }),
+      );
+  }),
+);
+
 it.live("shows the same video or audio each time it's sent", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

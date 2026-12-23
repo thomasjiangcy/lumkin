@@ -750,6 +750,82 @@ it.live(
     ),
 );
 
+it.live("keeps who a message was forwarded from, on its own and in a group", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+
+      const group = { chat: -100, type: "group" };
+      const handle = `@${bot.username}`;
+
+      for (const [index, forward_origin] of [
+        { type: "user", sender_user: { id: 8, first_name: "Mei", last_name: "Lin" } },
+        { type: "user", sender_user: { id: 9, first_name: "Ana" } },
+        { type: "hidden_user", sender_user_name: "Chanel" },
+        { type: "chat", sender_chat: { id: -300, type: "group", title: "Climbing" } },
+        { type: "channel", chat: { id: -400, type: "channel", title: "News" }, message_id: 3 },
+        { type: "something new" },
+        undefined,
+      ].entries()) {
+        yield* answer(
+          bot.username,
+          message(10 + index, {
+            text: `Message ${index}`,
+            ...(forward_origin === undefined ? {} : { forward_origin }),
+          }),
+        );
+      }
+      yield* answer(
+        bot.username,
+        message(
+          20,
+          { text: "Ryokan", forward_origin: { type: "hidden_user", sender_user_name: "Ken" } },
+          { ...group, from: 8 },
+        ),
+      );
+      yield* answer(
+        bot.username,
+        message(
+          21,
+          {
+            text: `${handle} is it any good?`,
+            entities: [{ type: "mention", offset: 0, length: handle.length }],
+          },
+          group,
+        ),
+      );
+
+      expect(
+        yield* sql`
+          select text, forwarded from (
+            select 0 as waits, seq, json_extract(data, '$.content[0].text') as text,
+              json_extract(data, '$.forwardedFrom') as forwarded
+            from events where type = 'input'
+            union all
+            select 1, seq, json_extract(data, '$.content[0].text'),
+              json_extract(data, '$.forwardedFrom')
+            from queue
+          ) order by text
+        `,
+      ).toEqual([
+        { text: `${handle} is it any good?`, forwarded: null },
+        { text: "Message 0", forwarded: "Mei Lin" },
+        { text: "Message 1", forwarded: "Ana" },
+        { text: "Message 2", forwarded: "Chanel" },
+        { text: "Message 3", forwarded: "Climbing" },
+        { text: "Message 4", forwarded: "News" },
+        { text: "Message 5", forwarded: "unknown" },
+        { text: "Message 6", forwarded: null },
+        { text: "Ryokan", forwarded: "Ken" },
+      ]);
+    }),
+    [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
+  ),
+);
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 const hosted = {
@@ -759,6 +835,7 @@ const hosted = {
   song: { path: "music/file_10.mp3", bytes: bytes("a song") },
   walk: { path: "videos/file_11.mp4", bytes: bytes("a walk") },
   round: { path: "video_notes/file_12.mp4", bytes: bytes("a round one") },
+  wave: { path: "animations/file_13.mp4", bytes: bytes("a wave") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -847,6 +924,11 @@ it.live(
               }),
               message(19, { video: { file_id: "walk", duration: 14, width: 1080, height: 1920 } }),
               message(20, { video_note: { file_id: "round", duration: 9, length: 384 } }),
+              message(21, {
+                animation: { file_id: "wave", duration: 2, width: 320, height: 240 },
+                document: { file_id: "wave", file_name: "wave.mp4", mime_type: "video/mp4" },
+              }),
+              message(22, { video: { file_id: "walk", duration: 14, width: 0, height: 0 } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
@@ -930,6 +1012,7 @@ it.live(
                   mediaType: "video/mp4",
                   size: 6,
                   seconds: 14,
+                  dimensions: { width: 1080, height: 1920 },
                   origin: origin(19, "walk"),
                 },
               ],
@@ -941,7 +1024,29 @@ it.live(
                   size: 11,
                   seconds: 9,
                   recorded: true,
+                  dimensions: { width: 384, height: 384 },
                   origin: origin(20, "round"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a wave"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  name: "wave.mp4",
+                  dimensions: { width: 320, height: 240 },
+                  origin: origin(21, "wave"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a walk"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  seconds: 14,
+                  origin: origin(22, "walk"),
                 },
               ],
               [
@@ -963,6 +1068,8 @@ it.live(
               "song",
               "walk",
               "round",
+              "wave",
+              "walk",
               "slow",
             ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
@@ -1418,7 +1525,7 @@ it.live(
       const files: Record<string, Hosted> = {
         ...hosted,
         late: { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late"), stalls: true },
-        said: { path: "voice/file_7.oga", bytes: bytes("said"), stalls: true },
+        said: { path: "video_notes/file_7.mp4", bytes: bytes("said"), stalls: true },
       };
       const api = yield* startTelegramApi(Redacted.value(bot.token), files);
 
@@ -1435,7 +1542,7 @@ it.live(
               }),
               message(22, { document: { file_id: "gone", file_name: "old.zip" } }),
               message(23, { document: { file_id: "slow", file_name: "big.bin" } }),
-              message(25, { voice: { file_id: "said", duration: 6 } }),
+              message(25, { video_note: { file_id: "said", duration: 6, length: 384 } }),
               message(24, { text: "Did those come through?" }),
             ]) {
               yield* givingUpOnStalls(api, answer(bot.username, update));
@@ -1447,7 +1554,7 @@ it.live(
             ).pipe(TestClock.withLive);
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
-            files.said = { path: "voice/file_7.oga", bytes: bytes("said") };
+            files.said = { path: "video_notes/file_7.mp4", bytes: bytes("said") };
             const inputs = yield* sql<{ readonly seq: number; readonly threadId: string }>`
             select seq, thread_id as threadId from events where type = 'input' order by seq
           `;
@@ -1485,9 +1592,10 @@ it.live(
               {
                 type: "file",
                 hash: sha256("said"),
-                mediaType: "audio/ogg",
+                mediaType: "video/mp4",
                 size: 4,
                 seconds: 6,
+                dimensions: { width: 384, height: 384 },
                 recorded: true,
                 transcript: { missing: "not-connected" },
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },

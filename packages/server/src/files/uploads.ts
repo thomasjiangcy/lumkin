@@ -2,6 +2,7 @@ import { Clock, Context, Data, Effect, Option, Schema, Stream } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { maxUploadBytes, Upload } from "@lumkin/api";
+import type { Dimensions } from "@lumkin/api/content.ts";
 import { FileStore } from "./store.ts";
 
 export const MaxUploadBytes = Context.Reference<number>("lumkin/MaxUploadBytes", {
@@ -20,6 +21,7 @@ export type FileReference = {
   readonly type: "file";
   readonly hash: string;
   readonly name?: string;
+  readonly dimensions?: typeof Dimensions.Type;
 };
 
 export const findFile = Effect.fnUntraced(function* (hash: string) {
