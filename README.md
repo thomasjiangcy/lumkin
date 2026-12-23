@@ -56,10 +56,19 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 | `LUMKIN_URL`                  | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made                                                                                |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none                            | Where to send traces, logs and metrics, over OTLP/HTTP. The other standard `OTEL_*` settings work too, such as `OTEL_EXPORTER_OTLP_HEADERS` for a key, or `OTEL_METRICS_EXPORTER=none` for a backend that takes no metrics |
 
+### The workspace
+
 Threads work in the owner's `workspace` folder, and each group's in a folder of its own. That's only where they start: they can open any file, run any command and use the internet, as the user Lumkin runs as.
 
 > [!WARNING]
 > This is the simplest setup, for one person on a computer where nothing else matters. It isn't recommended when more than one person uses Lumkin, groups included: anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it.
+
+Nothing limits what a command does, so:
+
+- **Memory:** one command can use all of it. Under systemd, set `OOMPolicy=continue` in Lumkin's service. Without it, a command that runs out of memory takes Lumkin down too.
+- **Disk:** nothing is cleaned up, and files people send are kept twice, in `files/` and in the workspace.
+- **Backups:** a command can delete anything, so keep a copy of `LUMKIN_DATA_DIR` on another computer.
+- **Time:** a command is stopped after four minutes at most, and whatever it started stops with it.
 
 ### Connecting the model
 
