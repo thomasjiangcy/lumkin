@@ -650,6 +650,7 @@ const hosted = {
   "photo-small": { path: "photos/file_1.jpg", bytes: bytes("small picture") },
   "photo-large": { path: "photos/file_2.jpg", bytes: bytes("large picture") },
   voice: { path: "voice/file_9.oga", bytes: bytes("a recording") },
+  song: { path: "music/file_10.mp3", bytes: bytes("a song") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -727,6 +728,9 @@ it.live(
                 voice: { file_id: "voice", duration: 72, mime_type: "audio/ogg", file_size: 10 },
                 caption: "Listen to this",
               }),
+              message(18, {
+                audio: { file_id: "song", duration: 185, title: "Our song", file_size: 6 },
+              }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
@@ -792,8 +796,14 @@ it.live(
                   hash: sha256("a recording"),
                   mediaType: "audio/ogg",
                   size: 11,
-                  voiceNote: { seconds: 72 },
+                  seconds: 72,
                   origin: origin(17, "voice"),
+                },
+              ],
+              [
+                {
+                  ...file("Our song", "audio/mpeg", "a song", origin(18, "song")),
+                  seconds: 185,
                 },
               ],
               [
@@ -806,7 +816,15 @@ it.live(
                 },
               ],
             ]);
-            expect(api.looked).toEqual(["photo-large", "plan", "notes", "gone", "voice", "slow"]);
+            expect(api.looked).toEqual([
+              "photo-large",
+              "plan",
+              "notes",
+              "gone",
+              "voice",
+              "song",
+              "slow",
+            ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
 
             const parts = yield* soon(
@@ -849,7 +867,7 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^A voice note \(1:12\) is at attachments\/[0-9a-f]{8}\/file\. You can't listen to voice notes yet\.\n<\/message>$/,
+                /^A file \(audio\/ogg, 1:12 long, 11 bytes\) is at attachments\/[0-9a-f]{8}\/file\. You can't listen to audio yet\.\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({
@@ -1329,7 +1347,7 @@ it.live(
                 hash: sha256("said"),
                 mediaType: "audio/ogg",
                 size: 4,
-                voiceNote: { seconds: 6 },
+                seconds: 6,
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
               },
             ]);

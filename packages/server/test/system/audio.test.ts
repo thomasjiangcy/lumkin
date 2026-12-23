@@ -1,13 +1,12 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
-import { inDatabase, run, serve } from "./lumkin.ts";
+import { run, serve } from "./lumkin.ts";
 
 const silence = (seconds: number) => {
   const rate = 8000;
@@ -30,7 +29,7 @@ const silence = (seconds: number) => {
 };
 
 it.live(
-  "plays a voice note on the page",
+  "plays audio on the page",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -59,7 +58,7 @@ it.live(
             await send(
               "/threads/main/messages",
               "application/json",
-              JSON.stringify({ content: [{ type: "file", hash }] }),
+              JSON.stringify({ content: [{ type: "file", hash, name: "bell.wav" }] }),
             );
           },
           {
@@ -70,32 +69,18 @@ it.live(
         );
         await page.getByText("Got it.", { exact: true }).waitFor();
       });
-      yield* inDatabase(
-        directory,
-        Effect.flatMap(
-          SqlClient.SqlClient,
-          (sql) => sql`
-            insert into events (id, thread_id, type, data, created_at)
-            select ${randomUUID()}, thread_id, type, json_set(
-              data,
-              '$.queueId', ${randomUUID()},
-              '$.content[0].voiceNote', json('{"seconds":2}')
-            ), created_at
-            from events where type = 'input'
-          `,
-        ),
-      );
 
       yield* Effect.promise(async () => {
-        await page.reload();
-        const note = page.getByRole("group", { name: "Voice note, 0:02" });
+        const player = page.getByRole("group", { name: "bell.wav" });
 
-        await note.getByRole("button", { name: "Play" }).click();
-        await note.getByRole("button", { name: "Pause" }).waitFor();
-        await note.getByText("0:01", { exact: true }).waitFor();
-        await note.getByRole("button", { name: "Play" }).waitFor();
-        await note.getByText("0:02", { exact: true }).waitFor();
-        expect(await note.getByText("Couldn't play this.").count()).toBe(0);
+        await player.getByText("0:02", { exact: true }).waitFor();
+
+        await player.getByRole("button", { name: "Play" }).click();
+        await player.getByRole("button", { name: "Pause" }).waitFor();
+        await player.getByText("0:01", { exact: true }).waitFor();
+        await player.getByRole("button", { name: "Play" }).waitFor();
+        await player.getByText("0:02", { exact: true }).waitFor();
+        expect(await player.getByText("Couldn't play this.").count()).toBe(0);
       });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   60_000,

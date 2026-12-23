@@ -420,7 +420,7 @@ export const groups: ReadonlyArray<Group> = [
           },
         ],
         n: [
-          "No file name. Until transcription exists, the model only knows a voice note arrived, and how long it is.",
+          "No file name. Until transcription exists, the model only knows some audio arrived, and how long it is.",
           "Transcription would later read this stored file and add the text.",
         ],
       },
@@ -493,7 +493,7 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "An audio file",
         code: ["audio"],
-        s: "proposed",
+        s: "built",
         tg: [
           {
             m: {
@@ -521,8 +521,7 @@ export const groups: ReadonlyArray<Group> = [
             ],
           },
         ],
-        today: "[sent an audio file]",
-        n: ["performer and title are dropped."],
+        n: ["performer is dropped, and title is only used when there's no file name."],
       },
       {
         t: "A sticker",

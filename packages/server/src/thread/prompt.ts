@@ -4,6 +4,7 @@ import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 import {
   type Content,
   type File,
+  isAudio,
   lengthOf,
   type MissingFile,
   type StoredFile,
@@ -16,10 +17,8 @@ import type { Event } from "./events.ts";
 type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };
 
-const nameOf = ({ name, mediaType, size, voiceNote }: typeof File.Type) =>
-  voiceNote !== undefined
-    ? `A voice note (${lengthOf(voiceNote)})`
-    : `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size === undefined ? "size unknown" : `${size} bytes`})`;
+const nameOf = ({ name, mediaType, size, seconds }: typeof File.Type) =>
+  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
 
 export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
@@ -34,7 +33,7 @@ const missing = (file: typeof MissingFile.Type, messageId?: number) =>
 
 const describeFile = (file: typeof File.Type) =>
   "hash" in file
-    ? `${nameOf(file)} can't be ${file.voiceNote === undefined ? "shown" : "listened to"} yet.`
+    ? `${nameOf(file)} can't be ${isAudio(file.mediaType) ? "listened to" : "shown"} yet.`
     : missing(file);
 
 const storedParts = (
@@ -71,7 +70,7 @@ const storedParts = (
       type: "text",
       text: !workspace
         ? describeFile(file)
-        : `${nameOf(file)} is at ${workspacePath(file)}.${file.voiceNote === undefined ? "" : " You can't listen to voice notes yet."}`,
+        : `${nameOf(file)} is at ${workspacePath(file)}.${isAudio(file.mediaType) ? " You can't listen to audio yet." : ""}`,
     },
   ];
 };

@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Content, Origin, VoiceNote } from "@lumkin/api/content.ts";
+import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { Update } from "#connections/telegram.ts";
 import { downloadTime, SourceUnavailable } from "#files/sources.ts";
 import { upload } from "#files/uploads.ts";
@@ -79,19 +79,24 @@ const Document = Schema.Struct({
   }),
 });
 
-const Voice = Schema.Struct({
-  voice: Schema.Struct({
-    ...Sized,
-    duration: Schema.Int,
-    mime_type: Schema.optionalKey(Schema.String),
-  }),
+const Recording = Schema.Struct({
+  ...Sized,
+  duration: Schema.Int,
+  file_name: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  mime_type: Schema.optionalKey(Schema.String),
 });
+
+const Audio = Schema.Union([
+  Schema.Struct({ voice: Recording }),
+  Schema.Struct({ audio: Recording }),
+]);
 
 type Attachment = {
   readonly fileId: string;
   readonly size: number | undefined;
   readonly mediaType: string;
-  readonly about: { readonly name: string } | { readonly voiceNote: typeof VoiceNote.Type };
+  readonly about: { readonly name?: string; readonly seconds?: number };
 };
 
 const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option<Attachment> =>
@@ -115,12 +120,17 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
       })),
   ).pipe(
     Option.orElse(() =>
-      Option.map(Schema.decodeUnknownOption(Voice)(message), ({ voice }) => ({
-        fileId: voice.file_id,
-        size: voice.file_size,
-        mediaType: voice.mime_type ?? "audio/ogg",
-        about: { voiceNote: { seconds: voice.duration } },
-      })),
+      Option.map(Schema.decodeUnknownOption(Audio)(message), (sent) => {
+        const recording = "voice" in sent ? sent.voice : sent.audio;
+        const name = recording.file_name ?? recording.title;
+
+        return {
+          fileId: recording.file_id,
+          size: recording.file_size,
+          mediaType: recording.mime_type ?? ("voice" in sent ? "audio/ogg" : "audio/mpeg"),
+          about: { ...(name === undefined ? {} : { name }), seconds: recording.duration },
+        };
+      }),
     ),
   );
 

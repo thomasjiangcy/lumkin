@@ -3,15 +3,15 @@ import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { Sound, VoiceNote, VoiceNoteMessage } from "./voice-note.ts";
+import { AudioMessage, AudioPlayer, Sound } from "./audio-player.ts";
 
-const props = { hash: "h1", seconds: 72 };
+const props = { hash: "h1", name: null, seconds: 72 };
 const play = HtmlLocator.role("button", { name: "Play" });
 const pause = HtmlLocator.role("button", { name: "Pause" });
 
 it.live("plays and pauses, showing how far it is", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(VoiceNote, props);
+    const scene = yield* HtmlScene.make(AudioPlayer, props);
 
     scene
       .expectMount(Sound({ playing: false }))
@@ -19,12 +19,12 @@ it.live("plays and pauses, showing how far it is", () =>
       .toHaveCount(1)
       .click(play)
       .expectMount(Sound({ playing: true }))
-      .mounted(Sound, VoiceNoteMessage.Played({ seconds: 5.8 }))
+      .mounted(Sound, AudioMessage.Played({ seconds: 5.8 }))
       .expect(Locator.text("0:05"))
       .toHaveCount(1)
       .click(pause)
       .expectMount(Sound({ playing: false }))
-      .mounted(Sound, VoiceNoteMessage.Stopped({ seconds: 6 }))
+      .mounted(Sound, AudioMessage.Stopped({ seconds: 6 }))
       .expect(Locator.text("0:06"))
       .toHaveCount(1);
   }),
@@ -32,14 +32,14 @@ it.live("plays and pauses, showing how far it is", () =>
 
 it.live("goes back to the start when it ends", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(VoiceNote, props);
+    const scene = yield* HtmlScene.make(AudioPlayer, props);
 
     scene
       .expectMount(Sound({ playing: false }))
       .click(play)
       .expectMount(Sound({ playing: true }))
-      .mounted(Sound, VoiceNoteMessage.Played({ seconds: 71 }))
-      .mounted(Sound, VoiceNoteMessage.Stopped({ seconds: 0 }))
+      .mounted(Sound, AudioMessage.Played({ seconds: 71 }))
+      .mounted(Sound, AudioMessage.Stopped({ seconds: 0 }))
       .expectMount(Sound({ playing: false }))
       .expect(Locator.text("1:12"))
       .toHaveCount(1);
@@ -48,18 +48,37 @@ it.live("goes back to the start when it ends", () =>
 
 it.live("says when it couldn't be played, until it's tried again", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(VoiceNote, props);
+    const scene = yield* HtmlScene.make(AudioPlayer, props);
     const failed = Locator.text("Couldn't play this.");
 
     scene
       .expectMount(Sound({ playing: false }))
       .click(play)
       .expectMount(Sound({ playing: true }))
-      .mounted(Sound, VoiceNoteMessage.Failed())
+      .mounted(Sound, AudioMessage.Failed())
       .expect(failed)
       .toHaveCount(1)
       .click(play)
       .expect(failed)
       .toBeAbsent();
+  }),
+);
+
+it.live("learns how long it is when it wasn't told, and names the file it plays", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(AudioPlayer, {
+      hash: "h1",
+      name: "interview.mp3",
+      seconds: null,
+    });
+
+    scene
+      .expect(HtmlLocator.role("link", { name: "Download interview.mp3" }))
+      .toHaveCount(1)
+      .expect(Locator.text("30:34"))
+      .toBeAbsent()
+      .mounted(Sound, AudioMessage.Measured({ seconds: 1834.6 }))
+      .expect(Locator.text("30:34"))
+      .toHaveCount(1);
   }),
 );

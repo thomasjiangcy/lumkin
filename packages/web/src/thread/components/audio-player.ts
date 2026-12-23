@@ -6,7 +6,8 @@ import { Pause, Play } from "lucide";
 import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
 
-export const VoiceNoteMessage = UiSchema.TaggedEnum({
+export const AudioMessage = UiSchema.TaggedEnum({
+  Measured: { seconds: Schema.Finite },
   Toggled: {},
   Played: { seconds: Schema.Finite },
   Stopped: { seconds: Schema.Finite },
@@ -17,16 +18,18 @@ export const Sound = Mount.makeStream(
   "Sound",
   { args: { playing: Schema.Boolean } },
   (audio: HTMLAudioElement, _args, changes) =>
-    Stream.callback<typeof VoiceNoteMessage.Type>(
+    Stream.callback<typeof AudioMessage.Type>(
       Effect.fnUntraced(function* (queue) {
-        const tell = (message: typeof VoiceNoteMessage.Type) => () =>
-          Queue.offerUnsafe(queue, message);
-        const failed = tell(VoiceNoteMessage.Failed());
+        const tell = (message: typeof AudioMessage.Type) => () => Queue.offerUnsafe(queue, message);
+        const failed = tell(AudioMessage.Failed());
         const heard = {
+          loadedmetadata: () =>
+            Number.isFinite(audio.duration) &&
+            tell(AudioMessage.Measured({ seconds: audio.duration }))(),
           timeupdate: () =>
-            audio.paused || tell(VoiceNoteMessage.Played({ seconds: audio.currentTime }))(),
+            audio.paused || tell(AudioMessage.Played({ seconds: audio.currentTime }))(),
           pause: () =>
-            tell(VoiceNoteMessage.Stopped({ seconds: audio.ended ? 0 : audio.currentTime }))(),
+            tell(AudioMessage.Stopped({ seconds: audio.ended ? 0 : audio.currentTime }))(),
           error: failed,
         };
 
@@ -61,41 +64,62 @@ export const Sound = Mount.makeStream(
     ),
 );
 
-export const VoiceNote = Html.component({
-  name: "VoiceNote",
-  props: Schema.Struct({ hash: Schema.String, seconds: Schema.Int }),
-  model: Schema.Struct({ playing: Schema.Boolean, at: Schema.Finite, failed: Schema.Boolean }),
-  message: VoiceNoteMessage,
+export const AudioPlayer = Html.component({
+  name: "AudioPlayer",
+  props: Schema.Struct({
+    hash: Schema.String,
+    name: Schema.NullOr(Schema.String),
+    seconds: Schema.NullOr(Schema.Int),
+  }),
+  model: Schema.Struct({
+    playing: Schema.Boolean,
+    at: Schema.Finite,
+    measured: Schema.NullOr(Schema.Finite),
+    failed: Schema.Boolean,
+  }),
+  message: AudioMessage,
 }).make({
-  init: () => ({ playing: false, at: 0, failed: false }),
+  init: () => ({ playing: false, at: 0, measured: null, failed: false }),
   update: {
+    Measured: ($, { seconds }) => $.evolve({ measured: seconds }),
     Toggled: ($) => $.evolve({ playing: !$.model.playing, failed: false }),
     Played: ($, { seconds }) => $.evolve({ at: seconds }),
     Stopped: ($, { seconds }) => $.evolve({ playing: false, at: seconds }),
     Failed: ($) => $.evolve({ playing: false, at: 0, failed: true }),
   },
-  view: (h, { playing, at, failed }) => {
-    const length = lengthOf(h.props);
+  view: (h, { playing, at, measured, failed }) => {
+    const { hash, name, seconds } = h.props;
+    const src = `/files/${hash}`;
+    const total = seconds ?? measured;
+    const length = total === null ? "" : lengthOf(Math.floor(total));
 
     return h.div
-      .class("bubble", "filled", "voice-note")
-      .attrs({ role: "group", "aria-label": `Voice note, ${length}` })
+      .class("bubble", "filled", "audio-player")
+      .attrs({ role: "group", "aria-label": name ?? "Audio" })
       .children(
         h.audio
-          .attrs({ src: `/files/${h.props.hash}`, preload: "none" })
+          .attrs({ src, preload: seconds === null ? "metadata" : "none" })
           .onMount(Sound({ playing })),
+        name !== null &&
+          h.a
+            .class("name")
+            .attrs({
+              href: `${src}?name=${encodeURIComponent(name)}`,
+              download: name,
+              title: name,
+              "aria-label": `Download ${name}`,
+            })
+            .children(name),
         h.div.class("player").children(
           h.button
             .class("play")
             .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
-            .on("click", VoiceNoteMessage.Toggled())
+            .on("click", AudioMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),
-          h.span
-            .class("track")
-            .style({ "--played": String(Math.min(1, at / Math.max(1, h.props.seconds))) }),
-          h.span
-            .class("length")
-            .children(at === 0 ? length : lengthOf({ seconds: Math.floor(at) })),
+          h.span.class("track").style({
+            "--played": String(total === null ? 0 : Math.min(1, at / Math.max(1, total))),
+          }),
+          h.span.class("length").children(at === 0 ? length : lengthOf(Math.floor(at))),
         ),
         failed && h.p.attr("role", "status").children("Couldn't play this."),
       );

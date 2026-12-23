@@ -1,4 +1,4 @@
-@scope (.voice-note) {
+@scope (.audio-player) {
   :scope {
     display: flex;
     flex-direction: column;
@@ -10,6 +10,24 @@
 
   audio {
     display: none;
+  }
+
+  .name {
+    overflow: hidden;
+    color: inherit;
+    font-size: 0.875rem;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--on-accent);
+      outline-offset: 2px;
+    }
   }
 
   .player {
@@ -73,7 +91,7 @@
   }
 
   .length {
-    min-width: 2rem;
+    min-width: 2.25rem;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     text-align: end;

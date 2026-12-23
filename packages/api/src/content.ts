@@ -11,9 +11,9 @@ export const Origin = Schema.Struct({
 });
 export type Origin = typeof Origin.Type;
 
-export const VoiceNote = Schema.Struct({ seconds: Schema.Int });
+export const isAudio = (mediaType: string) => mediaType.startsWith("audio/");
 
-export const lengthOf = ({ seconds }: typeof VoiceNote.Type) =>
+export const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const StoredFile = Schema.Struct({
@@ -22,7 +22,7 @@ export const StoredFile = Schema.Struct({
   mediaType: Schema.String,
   size: Schema.Int,
   name: Schema.optionalKey(Schema.String),
-  voiceNote: Schema.optionalKey(VoiceNote),
+  seconds: Schema.optionalKey(Schema.Int),
   origin: Schema.optionalKey(Origin),
 });
 
@@ -32,7 +32,7 @@ export const MissingFile = Schema.Struct({
   size: Schema.optionalKey(Schema.Int),
   name: Schema.optionalKey(Schema.String),
   overLimit: Schema.optionalKey(Schema.Int),
-  voiceNote: Schema.optionalKey(VoiceNote),
+  seconds: Schema.optionalKey(Schema.Int),
   origin: Origin,
 });
 

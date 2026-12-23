@@ -35,12 +35,7 @@ export const fetchFiles = makeTool({
 
       const fetched = (file: typeof MissingFile.Type) => {
         const source = sources.get(file.origin.source);
-        const name =
-          file.voiceNote !== undefined
-            ? "the voice note"
-            : file.name === undefined
-              ? "the file"
-              : `"${file.name}"`;
+        const name = file.name === undefined ? "the file" : `"${file.name}"`;
 
         if (source === undefined) {
           return Effect.succeed({
@@ -63,7 +58,7 @@ export const fetchFiles = makeTool({
               type: "file" as const,
               ...stored,
               ...(file.name === undefined ? {} : { name: file.name }),
-              ...(file.voiceNote === undefined ? {} : { voiceNote: file.voiceNote }),
+              ...(file.seconds === undefined ? {} : { seconds: file.seconds }),
               origin: file.origin,
             },
           })),
