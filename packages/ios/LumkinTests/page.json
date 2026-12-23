@@ -2099,6 +2099,11 @@
       "about": "File · 12 MB"
     }
   ],
+  "limits": {
+    "filesPerMessage": 10,
+    "maxUploadBytes": 1073741824,
+    "tooLarge": "Too large: at most 1 GB"
+  },
   "failures": [
     {
       "why": {

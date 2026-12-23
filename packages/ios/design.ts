@@ -1,13 +1,19 @@
 import {
   ArrowDown,
   ArrowUp,
+  Camera,
   Check,
   ChevronRight,
   FileText,
+  Folder,
+  Image,
   Pause,
   Play,
+  Plus,
   Reply,
+  RotateCw,
   Square,
+  X,
 } from "lucide";
 
 import { flame } from "../web/src/components/flame.ts";
@@ -32,13 +38,19 @@ const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 const icons = {
   ArrowDown,
   ArrowUp,
+  Camera,
   Check,
   ChevronRight,
   FileText,
+  Folder,
+  Image,
   Pause,
   Play,
+  Plus,
   Reply,
+  RotateCw,
   Square,
+  X,
 };
 
 const filled = new Set([Pause, Play, Square]);

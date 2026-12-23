@@ -14,7 +14,8 @@ struct ReadingView: View {
     self.account = account
     self.session = session
     let source = FileSource.lumkin(session, kept: account.files)
-    _threads = State(initialValue: LiveThreads(session: session, drafts: account.drafts))
+    _threads = State(
+      initialValue: LiveThreads(session: session, drafts: account.drafts, source: source))
     _shelf = State(initialValue: FileShelf(source: source))
   }
 
@@ -54,7 +55,10 @@ struct ReadingView: View {
       writing: Writing(
         draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
         isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
-        stop: { Task { await thread.stop() } }))
+        stop: { Task { await thread.stop() } }, attached: thread.attachments.shown,
+        attaching: Attaching(
+          add: thread.attachments.add, remove: thread.attachments.remove,
+          retry: thread.attachments.retry, say: thread.attachments.say)))
   }
 
   private func follow() async {

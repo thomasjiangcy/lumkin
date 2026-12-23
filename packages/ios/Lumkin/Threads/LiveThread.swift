@@ -19,10 +19,12 @@ final class LiveThread {
   private var tried: [SentMessage] = []
   var draft: String {
     didSet {
-      if draft.isEmpty { tried = [] }
+      if isEmpty { tried = [] }
       keepDraft()
     }
   }
+
+  let attachments: Attachments
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private var transcript = Transcript()
@@ -33,7 +35,8 @@ final class LiveThread {
   @ObservationIgnored private var sending: Task<Void, Never>?
   @ObservationIgnored private var isStopping = false
 
-  init(main session: Session, drafts: Drafts) {
+  init(main session: Session, drafts: Drafts, source: FileSource) {
+    attachments = Attachments(source: source)
     self.session = session
     self.drafts = drafts
     id = "main"
@@ -43,7 +46,10 @@ final class LiveThread {
     restoreDraft()
   }
 
-  init(on parent: ThreadEvent, id: String?, session: Session, drafts: Drafts) {
+  init(
+    on parent: ThreadEvent, id: String?, session: Session, drafts: Drafts, source: FileSource
+  ) {
+    attachments = Attachments(source: source)
     self.session = session
     self.drafts = drafts
     self.id = id
@@ -60,9 +66,15 @@ final class LiveThread {
 
   var isSending: Bool { sending != nil }
 
+  var isBusy: Bool { isSending || !attachments.isSettled }
+
+  private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
+
   var problem: String? {
     if couldNotStop { return "That didn't stop Lumkin. Check your connection, and try again." }
-    return tried.isEmpty ? nil : "That didn't send. Check your connection, and try again."
+    if attachments.hasTooMany { return Attachments.tooMany }
+    if !tried.isEmpty { return "That didn't send. Check your connection, and try again." }
+    return attachments.problem
   }
 
   var isWorking: Bool { items.last?.isWorking == true }
@@ -162,16 +174,19 @@ final class LiveThread {
 
   func send() {
     let text = draft.trimmed
-    guard !text.isEmpty else { return }
+    let files = attachments.files
+    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return }
 
-    if text == Self.joined(tried) {
+    if text == Self.joined(tried), files == tried.flatMap(\.files) {
       transcript.sent += tried
     } else {
       transcript.sent.append(
         SentMessage(
-          key: UUID().uuidString, text: text, after: transcript.events.last?.seq ?? 0))
+          key: UUID().uuidString, text: text, files: files,
+          after: transcript.events.last?.seq ?? 0))
     }
     couldNotStop = false
+    attachments.empty()
     draft = ""
     sent += 1
     show()
@@ -228,7 +243,8 @@ final class LiveThread {
     while true {
       do {
         let id = try await startedThread()
-        return try await server.say(message.text, key: message.key, in: id, as: session)
+        return try await server.say(
+          message.text, files: message.files, key: message.key, in: id, as: session)
       } catch LumkinServer.Failure.signedOut {
         throw LumkinServer.Failure.signedOut
       } catch {
@@ -260,6 +276,7 @@ final class LiveThread {
     let returned = undelivered
     transcript.sent.removeAll { !$0.isReceived }
     tried = returned
+    attachments.giveBack(returned.flatMap(\.files))
     draft = Self.joined(returned, draft)
     show()
   }
@@ -269,6 +286,7 @@ final class LiveThread {
     let missing = tried.filter { !arrived.contains($0.key) }
     guard missing.count < tried.count else { return }
 
+    attachments.remove(tried.filter { arrived.contains($0.key) }.flatMap(\.files))
     let returned = Self.joined(tried)
     tried = missing
     if draft == returned {
@@ -283,6 +301,8 @@ final class LiveThread {
   private func restoreDraft() {
     let kept = drafts.read(draftName)
 
+    attachments.giveBack(kept.files)
+    attachments.changed = { [weak self] in self?.attachmentsChanged() }
     tried = kept.tried
     draft = kept.text
   }
@@ -290,13 +310,20 @@ final class LiveThread {
   private func keepDraft() {
     let waiting = undelivered
     drafts.save(
-      Draft(text: Self.joined(waiting, draft), tried: waiting + tried), for: draftName)
+      Draft(
+        text: Self.joined(waiting, draft), files: waiting.flatMap(\.files) + attachments.files,
+        tried: waiting + tried), for: draftName)
+  }
+
+  private func attachmentsChanged() {
+    if isEmpty { tried = [] }
+    keepDraft()
   }
 
   private var draftName: String { event ?? "main" }
 
   private static func joined(_ messages: [SentMessage], _ draft: String = "") -> String {
-    (messages.map(\.text) + (draft.isEmpty ? [] : [draft])).joined(separator: "\n\n")
+    (messages.map(\.text) + [draft]).filter { !$0.isEmpty }.joined(separator: "\n\n")
   }
 
   @discardableResult private func show() -> Bool {

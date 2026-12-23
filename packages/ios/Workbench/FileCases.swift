@@ -109,12 +109,31 @@ private let noWords = [
   lumkin("4", "I couldn't listen to that just now. Could you type it?"),
 ]
 
+private func attached(_ id: String, _ state: Attached.State = .ready) -> Attached {
+  switch id {
+  case "dusk", "larches":
+    Attached(
+      id: id, name: "\(id).jpg", about: "", photo: picture(id), isPicture: true, state: state)
+  case "steps":
+    Attached(
+      id: id, name: "onsen-walk.mov", about: "1:35 · 4.2 MB", photo: picture("larches"),
+      isPicture: true, isVideo: true, state: state)
+  default: Attached(id: id, name: "hotel-quote.pdf", about: "PDF · 184 KB", state: state)
+  }
+}
+
 private struct Shown: View {
-  let items: [ThreadItem]
+  var items = trip
+  var draft = ""
+  var attached: [Attached] = []
+  var problem: String?
 
   var body: some View {
     ReadingScreen(
-      main: Conversation(items: items, writing: Writing(draft: .constant(""))),
+      main: Conversation(
+        items: items,
+        writing: Writing(
+          draft: .constant(draft), problem: problem, attached: attached)),
       side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
       signOutFailed: .constant(false), actions: ReadingScreen.Actions()
     )
@@ -125,6 +144,7 @@ extension FileSource {
   private static func place(of file: SentFile) -> URL? {
     switch file.hash {
     case let hash? where hash.hasPrefix("chime"): sample("chime", "m4a")
+    case let hash? where hash.hasPrefix("/"): URL(filePath: hash)
     case let hash?: ["jpg", "mp4", "pdf", "txt"].compactMap { sample(hash, $0) }.first
     case nil: nil
     }
@@ -135,6 +155,17 @@ extension FileSource {
     return place
   } asset: { file in
     place(of: file).map { AVURLAsset(url: $0) }
+  } upload: { prepared, told in
+    for step in 1...8 {
+      try await Task.sleep(for: .milliseconds(200))
+      told(Double(step) / 8)
+    }
+    let place = URL.temporaryDirectory.appending(
+      path: "\(UUID().uuidString)-\(prepared.place.lastPathComponent)")
+    try FileManager.default.copyItem(at: prepared.place, to: place)
+    var file = prepared.file
+    file.hash = place.path(percentEncoded: false)
+    return file
   }
 
   static let stuck = FileSource { _ in
@@ -142,6 +173,8 @@ extension FileSource {
     throw CocoaError(.fileNoSuchFile)
   } asset: { _ in
     nil
+  } upload: { prepared, _ in
+    prepared.file
   }
 }
 
@@ -153,7 +186,63 @@ private struct Stuck: View {
   var body: some View { Shown(items: items).environment(shelf) }
 }
 
+private struct Dropping: View {
+  var body: some View { Shown().overlay { DropVeil(isShown: true) } }
+}
+
+private struct Trying: View {
+  @State var items = trip
+  @State private var draft = ""
+  @State private var sent = 0
+  @State private var attachments = Attachments(source: .bundled)
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(
+        items: items, sent: sent,
+        writing: Writing(
+          draft: $draft, problem: attachments.problem, send: send, attached: attachments.shown,
+          attaching: Attaching(
+            add: attachments.add, remove: attachments.remove, retry: attachments.retry,
+            say: attachments.say))),
+      side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
+      signOutFailed: .constant(false), actions: ReadingScreen.Actions()
+    )
+  }
+
+  private func send() {
+    sent += 1
+    items.append(you("sent-\(sent)", draft.trimmed, files: attachments.files))
+    draft = ""
+    attachments.empty()
+  }
+}
+
 let files = [
+  Case("Files/try-it", Trying()),
+  Case("Files/try-opening", Trying(items: many)),
+  Case(
+    "Files/adding",
+    Shown(
+      draft: "Which of these has the better view from the room?",
+      attached: [
+        attached("dusk"), attached("larches", .uploading(0.4)), attached("quote", .uploading(0.7)),
+      ])),
+  Case(
+    "Files/added",
+    Shown(attached: [attached("dusk"), attached("larches"), attached("steps"), attached("quote")])),
+  Case(
+    "Files/failed",
+    Shown(
+      draft: "Here's the walk",
+      attached: [
+        attached("dusk"), attached("quote", .failed("Didn't upload. Try again", canRetry: true)),
+      ])),
+  Case(
+    "Files/too-large",
+    Shown(
+      draft: "Here's the walk",
+      attached: [attached("steps", .failed("Too large: at most 1 GB", canRetry: false))])),
   Case("Files/photos", Shown(items: photos)),
   Case("Files/photos-loading", Stuck(items: photos)),
   Case("Files/many", Shown(items: many)),
@@ -164,5 +253,6 @@ let files = [
   Case("Files/spoken-video", Shown(items: spokenVideo)),
   Case("Files/from-lumkin", Shown(items: fromLumkin)),
   Case("Files/with-thread", Shown(items: withThread)),
+  Case("Files/dropping", Dropping()),
   Case("Files/no-words", Shown(items: noWords)),
 ]

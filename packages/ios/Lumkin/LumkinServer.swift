@@ -14,7 +14,7 @@ nonisolated private struct Update: Decodable {
   }
 }
 
-nonisolated private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+nonisolated private class NoRedirects: NSObject, URLSessionTaskDelegate {
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -24,10 +24,25 @@ nonisolated private final class NoRedirects: NSObject, URLSessionTaskDelegate {
   }
 }
 
+nonisolated private final class Uploading: NoRedirects, @unchecked Sendable {
+  private let told: @MainActor (Double) -> Void
+
+  init(told: @escaping @MainActor (Double) -> Void) { self.told = told }
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, didSendBodyData bytes: Int64,
+    totalBytesSent sent: Int64, totalBytesExpectedToSend all: Int64
+  ) {
+    let done = all > 0 ? Double(sent) / Double(all) : 0
+    Task { await told(done) }
+  }
+}
+
 nonisolated struct LumkinServer {
   enum Failure: Error {
     case codeRefused
     case signedOut
+    case tooLarge
     case unexpected(status: Int)
   }
 
@@ -61,13 +76,21 @@ nonisolated struct LumkinServer {
     let id: String
   }
 
-  private struct Words: Encodable {
+  private struct Content: Encodable {
     struct Part: Encodable {
-      let type = "text"
-      let text: String
+      let type: String
+      var text: String?
+      var hash: String?
+      var name: String?
+      var dimensions: SentFile.Dimensions?
     }
 
     let content: [Part]
+  }
+
+  struct Uploaded: Decodable {
+    let hash: String
+    let mediaType: String
   }
 
   private struct Connection: Decodable {
@@ -126,11 +149,15 @@ nonisolated struct LumkinServer {
   }
 
   func say(
-    _ text: String, key: String, in thread: String, as session: Session
+    _ text: String, files: [SentFile] = [], key: String, in thread: String, as session: Session
   ) async throws -> Received {
     var request = request("POST", "threads/\(thread)/messages", as: session)
     request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
-    try request.setBody(Words(content: [Words.Part(text: text)]))
+    let words = text.isEmpty ? [] : [Content.Part(type: "text", text: text)]
+    let attached = files.map {
+      Content.Part(type: "file", hash: $0.hash, name: $0.name, dimensions: $0.dimensions)
+    }
+    try request.setBody(Content(content: words + attached))
     let (body, status) = try await send(request)
     try Self.check(status, is: 202)
 
@@ -155,6 +182,21 @@ nonisolated struct LumkinServer {
     try Self.check(try Self.status(of: response), is: 200)
 
     return file
+  }
+
+  func upload(
+    _ file: URL, mediaType: String, as session: Session,
+    told: @escaping @MainActor (Double) -> Void
+  ) async throws -> Uploaded {
+    var request = request("POST", "files", as: session)
+    request.setValue(mediaType, forHTTPHeaderField: "Content-Type")
+    let (body, response) = try await Self.files.upload(
+      for: request, fromFile: file, delegate: Uploading(told: told))
+    let status = try Self.status(of: response)
+    if status == 413 { throw Failure.tooLarge }
+    try Self.check(status, is: 201)
+
+    return try Self.decoder.decode(Uploaded.self, from: body)
   }
 
   func asset(_ hash: String, mediaType: String, as session: Session) -> AVURLAsset {

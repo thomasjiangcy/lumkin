@@ -91,6 +91,12 @@ extension KeptFiles {
   }
 }
 
+extension LiveThreads {
+  convenience init(session: Session, drafts: Drafts) {
+    self.init(session: session, drafts: drafts, source: .lumkin(session, kept: .some()))
+  }
+}
+
 @MainActor func until(
   _ what: Comment, _ isSo: () async throws -> Bool,
   sourceLocation: SourceLocation = #_sourceLocation

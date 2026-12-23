@@ -9,6 +9,7 @@ struct LumkinApp: App {
 
   init() {
     loadFonts()
+    Aside.empty()
   }
 
   var body: some Scene {

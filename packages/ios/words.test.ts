@@ -3,11 +3,12 @@ import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 
+import { filesPerMessage, maxUploadBytes } from "../api/src/api.ts";
 import { NoTranscript } from "../api/src/content.ts";
 import { ModelProvider } from "../api/src/providers.ts";
 import { failureWords } from "../web/src/domain/failures.ts";
 import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
-import { aboutWords } from "../web/src/thread/components/file-notes.ts";
+import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
 
@@ -158,6 +159,7 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
       file,
       about: `${kindOf(file.mediaType, "name" in file ? file.name : undefined, "seconds" in file ? file.seconds : undefined)} · ${sizeOf(file.size)}`,
     })),
+    limits: { filesPerMessage, maxUploadBytes, tooLarge },
     failures: failures.map((why) => ({
       why,
       ...failureWords(why, { resets: () => "RESETS", until: () => "UNTIL" }),

@@ -43,8 +43,15 @@ private struct Page: Decodable {
     let about: String
   }
 
+  struct Limits: Decodable {
+    let filesPerMessage: Int
+    let maxUploadBytes: Int
+    let tooLarge: String
+  }
+
   let heard: [Heard]
   let files: [File]
+  let limits: Limits
   let tools: [Tool]
   let connected: [Connection]
   let failures: [Failed]
@@ -93,6 +100,15 @@ struct PageWordsTests {
     for described in try Page.saved().files {
       #expect(described.file.about == described.about)
     }
+  }
+
+  @Test func hasTheServersLimits() throws {
+    let limits = try Page.saved().limits
+
+    #expect(Attachments.most == limits.filesPerMessage)
+    #expect(Attachments.largest == limits.maxUploadBytes)
+    #expect(Attachments.tooLarge == limits.tooLarge)
+    #expect(Attachments.tooMany.contains(" \(limits.filesPerMessage) "))
   }
 
   @Test func saysWhyLumkinCouldNotAnswerAsThePageDoes() throws {

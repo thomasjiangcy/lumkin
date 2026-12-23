@@ -31,6 +31,7 @@ final class KeptFiles {
   func startOver() -> KeptFiles {
     isForgotten = true
     try? FileManager.default.removeItem(at: directory)
+    Aside.empty()
     return KeptFiles(directory: directory)
   }
 }

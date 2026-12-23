@@ -5,17 +5,13 @@ import Testing
 
 private let today = "What's on today?"
 
-private func nowhere() throws -> Session {
-  Session(address: try #require(ServerAddress("http://localhost:9")), token: "none")
-}
-
 extension LiveThread {
   fileprivate func write(_ text: String) {
     draft = text
     send()
   }
 
-  fileprivate var latest: String? {
+  var latest: String? {
     items.reversed().compactMap { item in
       switch item.kind {
       case .you(let message), .lumkin(let message): message.event
@@ -109,7 +105,7 @@ extension LiveThread {
 
   @Test func keepsWordsThatDidNotSendForTheNextTimeItOpens() async throws {
     let drafts = try Drafts.some()
-    let lost = LiveThreads(session: try nowhere(), drafts: drafts).main
+    let lost = LiveThreads(session: .nowhere, drafts: drafts).main
 
     lost.write(today)
     #expect(drafts.read("main").text == today)
@@ -177,7 +173,7 @@ extension LiveThread {
         .read("main", after: nil, as: session).events.last?.seq ?? 0
       let tried = SentMessage(key: UUID().uuidString, text: today, after: latest)
       drafts.save(Draft(text: today, tried: [tried]), for: "main")
-      let reopened = LiveThread(main: session, drafts: drafts)
+      let reopened = LiveThreads(session: session, drafts: drafts).main
       try await reopened.refresh()
       #expect(reopened.draft == today)
 
@@ -192,7 +188,7 @@ extension LiveThread {
 
   @Test func doesNotBringDraftsBackAfterTheyAreForgotten() async throws {
     let drafts = try Drafts.some()
-    let lost = LiveThreads(session: try nowhere(), drafts: drafts).main
+    let lost = LiveThreads(session: .nowhere, drafts: drafts).main
 
     lost.write(today)
     let next = drafts.startOver()
@@ -233,7 +229,7 @@ extension LiveThread {
   }
 
   @Test func saysWhenItCouldNotStop() async throws {
-    let main = LiveThreads(session: try nowhere(), drafts: try .some()).main
+    let main = LiveThreads(session: .nowhere, drafts: try .some()).main
 
     await main.stop()
     #expect(main.problem == "That didn't stop Lumkin. Check your connection, and try again.")

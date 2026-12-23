@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated struct Draft: Codable, Equatable {
   var text = ""
+  var files: [SentFile] = []
   var tried: [SentMessage] = []
 }
 
@@ -26,7 +27,7 @@ final class Drafts {
 
     let key = Self.prefix + thread
 
-    if draft.text.isEmpty {
+    if draft.text.isEmpty && draft.files.isEmpty {
       store.removeObject(forKey: key)
     } else {
       store.set(try? JSONEncoder().encode(draft), forKey: key)
