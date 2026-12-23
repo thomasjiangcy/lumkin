@@ -59,6 +59,10 @@ export const FollowLatest = Mount.makeStream(
         };
 
         let stuck = true;
+        const stick = (next: boolean) => {
+          stuck = next;
+          scroller.style.overflowAnchor = next ? "none" : "auto";
+        };
         let atLatest = true;
         let held: number | null = null;
         let sent: string | null = null;
@@ -106,7 +110,7 @@ export const FollowLatest = Mount.makeStream(
         };
         const settle = () => {
           remember();
-          stuck = distance() < near || (held !== null && Math.abs(scroller.scrollTop - held) < 1);
+          stick(distance() < near || (held !== null && Math.abs(scroller.scrollTop - held) < 1));
           report();
         };
         const place = () => {
@@ -118,7 +122,7 @@ export const FollowLatest = Mount.makeStream(
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
           const top = topOf(rule) - rem;
           if (top < end()) {
-            stuck = false;
+            stick(false);
             held = null;
             scroller.scrollTop = top;
           }
@@ -135,7 +139,7 @@ export const FollowLatest = Mount.makeStream(
           }
           const folds = button.getAttribute("aria-expanded") === "true";
           const still = folds && topInView(message) < 0 ? button : message;
-          stuck = false;
+          stick(false);
           held = null;
           toggled = { message, still, top: topInView(still), folds };
         };
@@ -149,7 +153,7 @@ export const FollowLatest = Mount.makeStream(
           if (folds) {
             scroller.scrollTop += Math.min(0, topInView(message) - 8);
           }
-          stuck = end() - scroller.scrollTop < near;
+          stick(end() - scroller.scrollTop < near);
         };
         const follow = () => {
           keepToggled();
@@ -196,6 +200,7 @@ export const FollowLatest = Mount.makeStream(
           }
         };
 
+        stick(true);
         scroller.scrollTop = scroller.scrollHeight;
         const resized = new ResizeObserver(follow);
         resized.observe(column);
@@ -220,7 +225,7 @@ export const FollowLatest = Mount.makeStream(
         yield* Stream.runForEach(changes, (args) =>
           Effect.sync(() => {
             if (args.sent !== null && args.sent !== sent) {
-              stuck = true;
+              stick(true);
               held = null;
               scroller.scrollTop = end();
             }
