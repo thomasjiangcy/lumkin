@@ -21,7 +21,7 @@ const program = [process.execPath, ...(sea.isSea() ? [] : process.argv.slice(1, 
 const restartAfter = 60;
 const lingering = "/var/lib/systemd/linger";
 
-const run = Effect.fnUntraced(
+export const run = Effect.fnUntraced(
   function* (command: string, ...args: ReadonlyArray<string>) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const handle = yield* spawner.spawn(ChildProcess.make(command, args));

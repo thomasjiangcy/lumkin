@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
+import { dirname } from "node:path";
 
 import { Data, Duration, Effect, FileSystem, Stream } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { buildHere } from "./builds.ts";
-import { Releases } from "./releases.ts";
+import { isRelease, Releases } from "./releases.ts";
 import { signedDigest } from "./signature.ts";
 
 export class UpdateFailed extends Data.TaggedError("UpdateFailed")<{ readonly message: string }> {}
@@ -13,7 +14,40 @@ export class UpdateFailed extends Data.TaggedError("UpdateFailed")<{ readonly me
 const answersWithin = Duration.seconds(30);
 const downloadsWithin = Duration.minutes(30);
 
-export const replaceWith = Effect.fn("releases.replaceWith")(
+export const flush = Effect.fnUntraced(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const file = yield* fs.open(path);
+
+  yield* file.sync;
+}, Effect.scoped);
+
+export const moveInto = Effect.fnUntraced(function* (file: string, place: string) {
+  const fs = yield* FileSystem.FileSystem;
+
+  yield* flush(file);
+  yield* fs.rename(file, place);
+  yield* flush(dirname(place));
+});
+
+export const newest = Effect.gen(function* () {
+  const { address } = yield* Releases;
+  const { headers } = yield* HttpClient.get(`${address}/latest`).pipe(
+    Effect.timeout(answersWithin),
+  );
+  const [, version] = /\/tag\/v([^/]+)$/.exec(headers["location"] ?? "") ?? [];
+
+  if (version === undefined || !isRelease(version)) {
+    return yield* new UpdateFailed({ message: `${address} doesn't say which release is newest.` });
+  }
+
+  return version;
+}).pipe(
+  Effect.withSpan("releases.newest"),
+  Effect.provide(FetchHttpClient.layer),
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+);
+
+export const download = Effect.fn("releases.download")(
   function* (version: string, executable: string, cache: string) {
     if (buildHere === undefined) {
       return yield* new UpdateFailed({
@@ -55,11 +89,18 @@ export const replaceWith = Effect.fn("releases.replaceWith")(
       return yield* new UpdateFailed({ message: `${file} doesn't run as ${version} here.` });
     }
 
-    yield* fs.rename(partial, executable);
+    return partial;
+  },
+  Effect.mapError((error) => new UpdateFailed({ message: error.message })),
+  Effect.provide(FetchHttpClient.layer),
+);
+
+export const replaceWith = Effect.fn("releases.replaceWith")(
+  function* (version: string, executable: string, cache: string) {
+    yield* moveInto(yield* download(version, executable, cache), executable);
   },
   Effect.scoped,
   Effect.mapError((error) => new UpdateFailed({ message: error.message })),
-  Effect.provide(FetchHttpClient.layer),
 );
 
 export const restartAs = (executable: string, ...args: ReadonlyArray<string>) =>
