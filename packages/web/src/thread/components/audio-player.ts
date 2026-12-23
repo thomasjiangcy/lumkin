@@ -5,6 +5,7 @@ import { Pause, Play } from "lucide";
 
 import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
+import { downloading } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
 import { SpokenWords } from "./spoken-words.ts";
 
@@ -109,16 +110,7 @@ export const AudioPlayer = Html.component({
             .on("click", AudioMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),
           h.div.class("sound").children(
-            name !== null &&
-              h.a
-                .class("name")
-                .attrs({
-                  href: `${src}?name=${encodeURIComponent(name)}`,
-                  download: name,
-                  title: name,
-                  "aria-label": `Download ${name}`,
-                })
-                .children(name),
+            name !== null && h.a.class("name").attrs(downloading({ hash, name })).children(name),
             h.div.class("timeline").children(
               h.span.class("track").style({
                 "--played": String(total === null ? 0 : Math.min(1, at / Math.max(1, total))),

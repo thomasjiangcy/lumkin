@@ -62,8 +62,26 @@
     opacity: 1;
   }
 
-  .controls {
+  .controls,
+  .download {
     position: absolute;
+    color: var(--ink);
+    transition:
+      opacity var(--time-change) var(--ease),
+      translate var(--time-change) var(--ease),
+      scale var(--time-press) var(--ease);
+  }
+
+  .download {
+    --away: -0.5rem;
+
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+
+  .controls {
+    --away: 0.5rem;
+
     inset: auto 0.5rem 0.5rem;
     display: flex;
     align-items: center;
@@ -72,11 +90,7 @@
     height: 2.5rem;
     padding: 0 var(--space-4);
     border-radius: var(--corner-pill);
-    color: var(--ink);
     container-type: inline-size;
-    transition:
-      opacity var(--time-change) var(--ease),
-      translate var(--time-change) var(--ease);
 
     @media (pointer: coarse) {
       height: 2.75rem;
@@ -87,38 +101,43 @@
     transition-delay: var(--time-wait);
   }
 
-  :scope.settled:not(.waiting) .controls:not(:has(:focus-visible)) {
+  :scope.settled:not(.waiting)
+    :is(.controls:not(:has(:focus-visible)), .download:not(:focus-visible)) {
     opacity: 0;
-    translate: 0 0.5rem;
+    translate: 0 var(--away);
     pointer-events: none;
   }
 
-  button {
+  button,
+  .download {
     display: grid;
     flex: none;
     place-items: center;
     width: 2rem;
     height: 2rem;
-    padding: 0;
-    border: none;
     border-radius: 50%;
-    background: none;
-    color: inherit;
     cursor: pointer;
-    transition: scale var(--time-press) var(--ease);
 
     &:active {
       scale: 0.95;
     }
 
-    @media (pointer: coarse) {
-      width: 2.75rem;
-      height: 2.75rem;
-    }
-
     &:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: -2px;
+    }
+  }
+
+  button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    transition: scale var(--time-press) var(--ease);
+
+    @media (pointer: coarse) {
+      width: 2.75rem;
+      height: 2.75rem;
     }
   }
 
@@ -249,6 +268,10 @@
       object-fit: contain;
     }
 
+    .download {
+      inset: 1.5rem 1rem auto auto;
+    }
+
     .controls {
       inset: auto max(1rem, calc(50% - 20rem)) 1.5rem;
     }
@@ -256,11 +279,12 @@
 
   @media (prefers-reduced-motion: reduce) {
     .controls,
+    .download,
     button {
       transition: opacity var(--time-change) linear;
     }
 
-    :scope.settled .controls {
+    :scope.settled :is(.controls, .download) {
       translate: none;
     }
 

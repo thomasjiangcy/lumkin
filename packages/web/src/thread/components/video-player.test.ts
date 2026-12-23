@@ -96,6 +96,21 @@ it.live("fills the screen, until it's left", () =>
   }),
 );
 
+it.live("offers a video that plays as a download too", () =>
+  Effect.gen(function* () {
+    const link = HtmlLocator.role("link", { name: "Download walk.mov" });
+
+    (yield* HtmlScene.make(VideoPlayer, props))
+      .expectMount(Screen(still))
+      .expect(link)
+      .toHaveAttributes({ href: "/files/h1?name=walk.mov", download: "walk.mov" });
+    (yield* HtmlScene.make(VideoPlayer, { ...props, name: null }))
+      .expectMount(Screen(still))
+      .expect(HtmlLocator.role("link", { name: "Download Video" }))
+      .toHaveAttributes({ href: "/files/h1?name=Video", download: "Video" });
+  }),
+);
+
 it.live("offers the file when the browser can't play it", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(VideoPlayer, props);
