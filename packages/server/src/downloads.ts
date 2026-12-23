@@ -6,7 +6,7 @@ import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
 
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Semaphore } from "effect";
 
 export type Wanted = {
   readonly url: string;
@@ -119,37 +119,48 @@ export const downloader = Effect.fn("downloads.make")(function* (
 
   let running: Fiber.Fiber<Download> | undefined;
   const wantedBy = new Set<string>();
+  const oneAtATime = yield* Semaphore.make(1);
 
-  const start = Effect.fnUntraced(function* (memberId: string) {
-    if (state?._tag !== "Downloading") {
-      wantedBy.clear();
-      state = { _tag: "Downloading", received: 0, total: null };
-      running = yield* Effect.forkIn(download, scope);
-    }
-    wantedBy.add(memberId);
+  const start = Effect.fnUntraced(
+    function* (memberId: string) {
+      if (state?._tag !== "Downloading") {
+        wantedBy.clear();
+        state = { _tag: "Downloading", received: 0, total: null };
+        running = yield* Effect.forkIn(download, scope);
+      }
+      wantedBy.add(memberId);
 
-    return state;
-  });
+      return state;
+    },
+    (effect) => oneAtATime.withPermit(effect),
+  );
 
-  const cancel = Effect.fnUntraced(function* (memberId: string) {
-    wantedBy.delete(memberId);
+  const cancel = Effect.fnUntraced(
+    function* (memberId: string) {
+      wantedBy.delete(memberId);
 
-    if (wantedBy.size > 0 || state?._tag !== "Downloading" || running === undefined) {
-      return;
-    }
-    yield* Fiber.interrupt(running);
-    yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
-    running = undefined;
-    state = undefined;
-  });
+      if (wantedBy.size > 0 || state?._tag !== "Downloading" || running === undefined) {
+        return;
+      }
+      yield* Fiber.interrupt(running);
+      yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
+      running = undefined;
+      state = undefined;
+    },
+    (effect) => oneAtATime.withPermit(effect),
+  );
 
   const look = Effect.gen(function* () {
-    if (state === undefined || state._tag === "Ready") {
+    const before = state;
+
+    if (before === undefined || before._tag === "Ready") {
       const all = yield* Effect.promise(() =>
         Promise.all(files.map((file) => present(file, folder))),
       );
 
-      state = all.every(Boolean) ? { _tag: "Ready" } : undefined;
+      if (state === before) {
+        state = all.every(Boolean) ? { _tag: "Ready" } : undefined;
+      }
     }
 
     return state ?? ({ _tag: "Absent" } satisfies Download);

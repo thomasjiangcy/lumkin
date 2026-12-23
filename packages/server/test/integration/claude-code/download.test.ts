@@ -185,6 +185,42 @@ it.live("downloads once for two people, until neither wants it", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.live("keeps a download that starts while the files are being checked", () =>
+  Effect.gen(function* () {
+    const folder = yield* newFolder;
+    const { url, release, requests } = yield* startServer(program, true);
+    const download = yield* claudeCodeDownloader(releaseOf("2.0.0", program), folder, url);
+
+    const checking = yield* Effect.forkChild(download.state, { startImmediately: true });
+    yield* download.start("ana");
+
+    expect((yield* Fiber.join(checking))._tag).toBe("Downloading");
+    expect((yield* download.start("ben"))._tag).toBe("Downloading");
+    yield* release;
+    expect((yield* until(download.state, ({ _tag }) => _tag !== "Downloading"))._tag).toBe("Ready");
+    expect(yield* Ref.get(requests)).toBe(1);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("starts again for someone who asks while it is being cancelled", () =>
+  Effect.gen(function* () {
+    const folder = yield* newFolder;
+    const { url, release, requests } = yield* startServer(program, true);
+    const download = yield* claudeCodeDownloader(releaseOf("2.0.0", program), folder, url);
+
+    yield* download.start("ana");
+    yield* until(download.state, (state) => state._tag === "Downloading" && state.received > 0);
+    const cancelling = yield* Effect.forkChild(download.cancel("ana"), { startImmediately: true });
+    yield* download.start("ben");
+    yield* Fiber.join(cancelling);
+
+    expect((yield* download.state)._tag).toBe("Downloading");
+    yield* release;
+    expect((yield* until(download.state, ({ _tag }) => _tag !== "Downloading"))._tag).toBe("Ready");
+    expect(yield* Ref.get(requests)).toBe(2);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.live("deletes an older release once a newer one is downloaded", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
