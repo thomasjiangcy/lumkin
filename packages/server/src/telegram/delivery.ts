@@ -44,6 +44,7 @@ import { publicUrl } from "#login/public-url.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
+import { fileStoreStatus } from "#files/status.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -305,7 +306,8 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
     const ranOut =
       card.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
-    const asked = { ...card, ranOut, local };
+    const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
+    const asked = { ...card, ranOut, local, files };
     const linked = cardFor(asked, chatId, origin);
     const written = cardFor(asked, chatId, origin, "text");
     const before = yield* sentFor(card.eventId);

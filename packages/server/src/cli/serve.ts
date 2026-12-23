@@ -8,6 +8,8 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { MovingFiles } from "#files/moving.ts";
+import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Members } from "#member/members.ts";
@@ -30,7 +32,7 @@ export const lumkinWith = ({
   cloudflare = Cloudflare.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
 } = {}) =>
-  Layer.merge(Server, Polling).pipe(
+  Layer.mergeAll(Server, Polling, MovingFiles).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide([
@@ -39,6 +41,7 @@ export const lumkinWith = ({
       cloudflare,
       localTranscription,
       TranscriptionProblem.layer,
+      Places.layer,
       JoinCodes.layerMemory,
     ]),
     Layer.provide(ClaudeExecutable.layerHere),

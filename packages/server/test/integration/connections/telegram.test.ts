@@ -40,6 +40,7 @@ import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments } from "#environment/environments.ts";
+import { Places } from "#files/places.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -1551,6 +1552,61 @@ it.live("disconnects web search when the owner presses its button on Telegram", 
         reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "search" } }],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
+    ],
+  ),
+);
+
+it.live("deletes old copies of files only when the owner presses the button on Telegram", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { kept, update } = yield* Places;
+      const place = {
+        kind: "bucket",
+        id: randomUUID(),
+        name: "family",
+        host: "s3.example",
+      } as const;
+      const step = Effect.map(kept, ({ step }) => step);
+
+      yield* update(() => ({
+        step: "moved",
+        place,
+        old: { kind: "server" },
+        files: 3,
+        size: 9,
+        lost: 0,
+      }));
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, message(10, { text: "Are my files moved?" }));
+
+      const [linked] = yield* sql<{ readonly threadId: string }>`
+        select thread_id as threadId from external_threads where external_id = '7'
+      `;
+      const { id, ask } = yield* soon(
+        firstOpenAsk(linked?.threadId ?? "").pipe(
+          Effect.filterOrFail(Option.isSome),
+          Effect.map(({ value }) => value),
+        ),
+      );
+      expect(ask.kind).toBe("files");
+
+      yield* answer(bot.username, pressing(30, 8, `clear:${id}`));
+      expect(yield* step).toBe("moved");
+
+      expect(yield* answer(bot.username, pressing(31, 7, `clear:${id}`))).toEqual(
+        Option.some({ kind: "acknowledge", id: "press-31" }),
+      );
+      expect(yield* step).toBe("deleting");
+    }),
+    [
+      {
+        id: "files",
+        match: { hasToolResult: false },
+        reply: [{ type: "tool_call", name: "connect", arguments: { service: "files" } }],
+      },
+      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Yes." }] },
     ],
   ),
 );

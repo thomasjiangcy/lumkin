@@ -18,6 +18,7 @@ export const statuses = (
     "/connections/google": shown.google ?? { clientSaved: false, accounts: [] },
     "/connections/telegram": shown.telegram ?? { bot: null, paired: false, largeFiles: false },
     "/connections/parallel": shown.parallel ?? { ranOut: false },
+    "/connections/files": { _tag: "Kept", place: { kind: "server" } },
     "/connections/transcription/local": shown.localTranscription ?? { _tag: "Absent" },
   };
 

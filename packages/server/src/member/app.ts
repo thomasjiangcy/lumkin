@@ -16,6 +16,7 @@ import { disconnect } from "#connections/disconnect.ts";
 import { isOperator } from "#control/members.ts";
 import { checkTranscription } from "#transcription/check.ts";
 import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
+import { FileStoreHandlers } from "#connections/file-store-handlers.ts";
 import { LocalTranscriptionHandlers } from "#connections/local-transcription-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
@@ -169,10 +170,17 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
         Effect.catchTags({
           UploadTooLarge: ({ maxBytes }) => Effect.fail(new TooLarge({ maxBytes })),
           FileError: (error) =>
-            error.reason === "NoRoom" ? Effect.fail(new NoRoom()) : Effect.die(error),
+            error.reason === "NoRoom"
+              ? Effect.fail(new NoRoom())
+              : error.reason === "Unavailable"
+                ? Effect.fail(new HttpApiError.ServiceUnavailable())
+                : Effect.die(error),
         }),
         Effect.catchIf(
-          (error) => error._tag !== "TooLarge" && error._tag !== "NoRoom",
+          (error) =>
+            error._tag !== "TooLarge" &&
+            error._tag !== "NoRoom" &&
+            error._tag !== "ServiceUnavailable",
           (error) => Effect.die(error),
         ),
       ),
@@ -262,6 +270,7 @@ const Routes = Layer.mergeAll(
       TelegramHandlers,
       CloudflareHandlers,
       LocalTranscriptionHandlers,
+      FileStoreHandlers,
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,

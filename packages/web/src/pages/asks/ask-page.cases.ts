@@ -41,6 +41,7 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
     layer: showing({ toolCallId: "call_1", kind: "telegram" }),
   },
   "large-files": { props, layer: showing({ toolCallId: "call_1", kind: "large-files" }) },
+  files: { props, layer: showing({ toolCallId: "call_1", kind: "files" }) },
   done: { props, model: { seen: true }, layer: showing(null) },
   "already-answered": { props, layer: showing(null) },
 });

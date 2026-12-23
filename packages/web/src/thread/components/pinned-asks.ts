@@ -1,6 +1,7 @@
 import {
   AudioLines,
   ChevronRight,
+  HardDrive,
   MonitorSmartphone,
   PcCase,
   TabletSmartphone,
@@ -35,6 +36,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return { mark: TelegramMark(h), title: "Download big files from Telegram" };
     case "transcription":
       return { mark: Icon(h, AudioLines), title: "Let Lumkin transcribe audio" };
+    case "files":
+      return { mark: Icon(h, HardDrive), title: "Where files are kept" };
     case "machine":
       return { mark: Icon(h, PcCase), title: "Add a machine" };
     case "ios":
@@ -50,7 +53,10 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
 };
 
 export const inDrawer = (ask: typeof Ask.Type) =>
-  ask.kind === "google" || ask.kind === "model" || ask.kind === "transcription";
+  ask.kind === "google" ||
+  ask.kind === "model" ||
+  ask.kind === "transcription" ||
+  ask.kind === "files";
 
 const Row = <M, R>(
   h: Html.H<M>,

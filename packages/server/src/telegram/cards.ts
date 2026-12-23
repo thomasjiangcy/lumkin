@@ -8,6 +8,7 @@ import {
 } from "@lumkin/api/connections/local-transcription.ts";
 
 import { deviceName } from "@lumkin/api/device-names.ts";
+import type { FilePlace, FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { Device } from "@lumkin/api/login.ts";
 import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
 import type { Button, Card } from "#connections/telegram.ts";
@@ -20,6 +21,7 @@ export interface Asked {
   readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
   readonly local?: typeof LocalTranscriptionStatus.Type | null;
+  readonly files?: typeof FileStoreStatus.Type | null;
 }
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
@@ -124,8 +126,32 @@ const localWords = (
   }
 };
 
+const placeWords = (place: typeof FilePlace.Type) =>
+  place.kind === "server" ? "this server" : `the bucket ${place.name}`;
+
+const deletingWords = "Deleting the old copies of your files";
+
+const filesWords = (status: typeof FileStoreStatus.Type) => {
+  switch (status._tag) {
+    case "Kept":
+      return status.place.kind === "server"
+        ? "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page"
+        : `The files people send are kept in ${placeWords(status.place)}. You can change that on Lumkin's page`;
+    case "Moving":
+      return status.stopped === "no-room"
+        ? `I'm waiting for room on ${placeWords(status.place)} to move your files. You can see how far it is on Lumkin's page`
+        : status.stopped === "unavailable"
+          ? "The bucket isn't answering, so I'll keep trying to move your files. You can see how far it is on Lumkin's page"
+          : `Moving your files to ${placeWords(status.place)}. I'll tell you when it's done. You can see how far it is on Lumkin's page`;
+    case "Moved":
+      return `Your files are in ${placeWords(status.place)} now. ${status.lost > 0 ? `${status.lost} couldn't be moved, because the old copy was damaged or missing. ` : ""}Delete the old copies from ${placeWords(status.old)}? This can't be undone.`;
+    case "Deleting":
+      return deletingWords;
+  }
+};
+
 export const cardFor = (
-  { id, ask, ranOut, local = null }: Asked,
+  { id, ask, ranOut, local = null, files = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
@@ -183,6 +209,21 @@ export const cardFor = (
       },
     };
   }
+  if (ask.kind === "files" && files?._tag === "Moved") {
+    return {
+      chat_id: chatId,
+      text: escape(filesWords(files)),
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "Keep them", callback_data: `no:${id}` },
+            { text: "Delete them", callback_data: `clear:${id}` },
+          ],
+        ],
+      },
+    };
+  }
   const needs =
     ask.kind === "search"
       ? escape(ranOutWords)
@@ -198,7 +239,9 @@ export const cardFor = (
                 ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
                 : ask.kind === "large-files"
                   ? "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page"
-                  : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+                  : ask.kind === "files"
+                    ? escape(filesWords(files ?? { _tag: "Kept", place: { kind: "server" } }))
+                    : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {
@@ -231,7 +274,9 @@ export const cardFor = (
                         ? "Get the link"
                         : ask.kind === "sign-ins"
                           ? "See them"
-                          : "Set it up",
+                          : ask.kind === "files" && files !== null && files._tag !== "Kept"
+                            ? "See it"
+                            : "Set it up",
                 url: page,
               },
             ],
@@ -271,6 +316,9 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
   if (card.accepted && (pressedWith("download") || pressedWith("stop"))) {
     return "I can transcribe audio now.";
   }
+  if (card.accepted && (pressedWith("clear") || sent.text.startsWith(deletingWords))) {
+    return "The old copies of your files are deleted.";
+  }
   const said = !card.accepted
     ? "Not now."
     : sent.text.startsWith(signInsWords)
@@ -285,9 +333,11 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
               ? "Turned off."
               : offered("Get the link")
                 ? "Joined."
-                : pressedWith("disconnect")
-                  ? "Disconnected."
-                  : "Connected.";
+                : offered("See it")
+                  ? "Done."
+                  : pressedWith("disconnect")
+                    ? "Disconnected."
+                    : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
@@ -342,6 +392,7 @@ const answers = {
   disconnect: "disconnect",
   download: "download",
   stop: "stop",
+  clear: "deleteOldFiles",
 } as const;
 
 const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);

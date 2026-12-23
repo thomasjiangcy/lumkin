@@ -109,6 +109,12 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return "Connected the Lumkin app";
     case "large-files":
       return "Turned on big files";
+    case "files":
+      return connected.did === "moved"
+        ? "Moved your files"
+        : connected.did === "deleted-old"
+          ? "Deleted the old copies"
+          : "Changed the bucket's key";
     case "invite":
       return `${connected.name} joined`;
   }
@@ -205,7 +211,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
           ? { doing: "Connecting Telegram", did: "Connected Telegram" }
           : arg("service") === "transcription"
             ? { doing: "Turning on transcription", did: "Turned on transcription" }
-            : { doing: "Connecting Google", did: "Connected Google" };
+            : arg("service") === "files"
+              ? { doing: "Choosing where files are kept", did: "Chose where files are kept" }
+              : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
     case "connect_ios":

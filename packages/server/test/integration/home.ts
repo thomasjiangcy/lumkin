@@ -143,22 +143,36 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
 export const second = "00000000-0000-4000-8000-000000000002";
 export const third = "00000000-0000-4000-8000-000000000003";
 
+export const newHome = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped();
+  const home: Home = { root, url: `http://localhost:${yield* freePort}` };
+  const operator = yield* inControl(home, operatorId);
+  const people: readonly [Person, Person] = [
+    { id: operator, word: "apricot", folder: join(root, "people", operator) },
+    { id: second, word: "walnut", folder: join(root, "people", second) },
+  ];
+
+  yield* addMember(home, second);
+
+  return { home, people };
+}).pipe(Effect.provide(NodeServices.layer));
+
+export const whileRunning = <A, E, R>(
+  home: Home,
+  effect: Effect.Effect<A, E, R>,
+  lumkin: typeof Lumkin = Lumkin,
+) =>
+  Effect.andThen(Layer.build(Layer.fresh(lumkin).pipe(Layer.provide(configOf(home)))), effect).pipe(
+    Effect.scoped,
+  );
+
 export const twoPeople = <A, E>(
   test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,
   lumkinAt: (home: Home) => typeof Lumkin = () => Lumkin,
 ) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const root = yield* fs.makeTempDirectoryScoped();
-    const home = { root, url: `http://localhost:${yield* freePort}` };
-    const operator = yield* inControl(home, operatorId);
-    const people = [
-      { id: operator, word: "apricot", folder: join(root, "people", operator) },
-      { id: second, word: "walnut", folder: join(root, "people", second) },
-    ] as const;
+    const { home, people } = yield* newHome;
 
-    yield* addMember(home, second);
-    yield* Layer.build(Layer.fresh(lumkinAt(home)).pipe(Layer.provide(configOf(home))));
-
-    return yield* test(people, home);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+    return yield* whileRunning(home, test(people, home), lumkinAt(home));
+  }).pipe(Effect.scoped);
