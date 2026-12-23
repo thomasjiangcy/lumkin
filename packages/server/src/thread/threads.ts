@@ -207,11 +207,16 @@ export class KeyUsedElsewhere extends Data.TaggedError("KeyUsedElsewhere")<{
 const sentBefore = (idempotencyKey: string | undefined) =>
   idempotencyKey === undefined ? Effect.succeedNone : findSent(idempotencyKey);
 
+type Arriving = {
+  readonly idempotencyKey?: string | undefined;
+  readonly forwardedFrom?: string | undefined;
+};
+
 const receive = Effect.fnUntraced(function* (
   threadId: string,
   authorId: string,
   content: typeof Content.Type,
-  idempotencyKey: string | undefined,
+  { idempotencyKey, forwardedFrom }: Arriving,
 ) {
   const guest = yield* guestName(authorId);
   const { id, createdAt } = yield* addInput({
@@ -219,6 +224,7 @@ const receive = Effect.fnUntraced(function* (
     data: {
       authorId,
       ...(Option.isNone(guest) ? {} : { authorName: guest.value }),
+      ...(forwardedFrom === undefined ? {} : { forwardedFrom }),
       content,
     },
   });
@@ -234,7 +240,7 @@ export const sendMessage = Effect.fn("threads.send")(function* (
   threadId: string,
   authorId: string,
   content: typeof Content.Type,
-  idempotencyKey?: string,
+  arriving: Arriving = {},
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -243,10 +249,10 @@ export const sendMessage = Effect.fn("threads.send")(function* (
     .withTransaction(
       Effect.gen(function* () {
         yield* ensureExists(threadId);
-        const before = yield* sentBefore(idempotencyKey);
+        const before = yield* sentBefore(arriving.idempotencyKey);
 
         if (Option.isNone(before)) {
-          return yield* receive(threadId, authorId, content, idempotencyKey);
+          return yield* receive(threadId, authorId, content, arriving);
         }
         if (before.value.threadId !== threadId) {
           return yield* new KeyUsedElsewhere({ threadId: before.value.threadId });

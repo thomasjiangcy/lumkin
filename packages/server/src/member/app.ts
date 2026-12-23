@@ -67,7 +67,7 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
     .handle("send", ({ params, headers, payload }) =>
       Effect.all([threadIn(params.id), ownerId(), fillInFiles(payload.content)]).pipe(
         Effect.flatMap(([id, author, content]) =>
-          sendMessage(id, author, content, headers["idempotency-key"]),
+          sendMessage(id, author, content, { idempotencyKey: headers["idempotency-key"] }),
         ),
         Effect.catchTags({
           ThreadNotFound: () => Effect.fail(new HttpApiError.NotFound()),

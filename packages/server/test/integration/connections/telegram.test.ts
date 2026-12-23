@@ -644,6 +644,82 @@ it.live(
     ),
 );
 
+it.live("keeps who a message was forwarded from, on its own and in a group", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+
+      const group = { chat: -100, type: "group" };
+      const handle = `@${bot.username}`;
+
+      for (const [index, forward_origin] of [
+        { type: "user", sender_user: { id: 8, first_name: "Mei", last_name: "Lin" } },
+        { type: "user", sender_user: { id: 9, first_name: "Ana" } },
+        { type: "hidden_user", sender_user_name: "Chanel" },
+        { type: "chat", sender_chat: { id: -300, type: "group", title: "Climbing" } },
+        { type: "channel", chat: { id: -400, type: "channel", title: "News" }, message_id: 3 },
+        { type: "something new" },
+        undefined,
+      ].entries()) {
+        yield* answer(
+          bot.username,
+          message(10 + index, {
+            text: `Message ${index}`,
+            ...(forward_origin === undefined ? {} : { forward_origin }),
+          }),
+        );
+      }
+      yield* answer(
+        bot.username,
+        message(
+          20,
+          { text: "Ryokan", forward_origin: { type: "hidden_user", sender_user_name: "Ken" } },
+          { ...group, from: 8 },
+        ),
+      );
+      yield* answer(
+        bot.username,
+        message(
+          21,
+          {
+            text: `${handle} is it any good?`,
+            entities: [{ type: "mention", offset: 0, length: handle.length }],
+          },
+          group,
+        ),
+      );
+
+      expect(
+        yield* sql`
+          select text, forwarded from (
+            select 0 as waits, seq, json_extract(data, '$.content[0].text') as text,
+              json_extract(data, '$.forwardedFrom') as forwarded
+            from events where type = 'input'
+            union all
+            select 1, seq, json_extract(data, '$.content[0].text'),
+              json_extract(data, '$.forwardedFrom')
+            from queue
+          ) order by text
+        `,
+      ).toEqual([
+        { text: `${handle} is it any good?`, forwarded: null },
+        { text: "Message 0", forwarded: "Mei Lin" },
+        { text: "Message 1", forwarded: "Ana" },
+        { text: "Message 2", forwarded: "Chanel" },
+        { text: "Message 3", forwarded: "Climbing" },
+        { text: "Message 4", forwarded: "News" },
+        { text: "Message 5", forwarded: "unknown" },
+        { text: "Message 6", forwarded: null },
+        { text: "Ryokan", forwarded: "Ken" },
+      ]);
+    }),
+    [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
+  ),
+);
+
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 const hosted = {
