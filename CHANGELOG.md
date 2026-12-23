@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.16.0 (2026-12-23)
+
+### Added
+
+- Ask "Was it you?" about new sign-ins in the iOS app ([#301](https://github.com/thomasjiangcy/lumkin/pull/301))
+- Show the files Lumkin sends in the iOS app ([#302](https://github.com/thomasjiangcy/lumkin/pull/302))
+- Label AI work in traces the standard way ([#303](https://github.com/thomasjiangcy/lumkin/pull/303))
+- Reconnect from the iOS app ([#304](https://github.com/thomasjiangcy/lumkin/pull/304))
+- Keep what each reply was made with ([#305](https://github.com/thomasjiangcy/lumkin/pull/305))
+
+### Fixed
+
+- Accept passkeys from password managers ([#306](https://github.com/thomasjiangcy/lumkin/pull/306))
+
 ## 0.15.0 (2026-12-23)
 
 ### Added
