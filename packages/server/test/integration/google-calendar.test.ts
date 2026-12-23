@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, DateTime, Duration, Effect, Layer, Redacted } from "effect";
+import { ConfigProvider, DateTime, Duration, Effect, Layer, Redacted, Ref } from "effect";
+import { HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -24,6 +25,16 @@ import {
 } from "#tools/calendar.ts";
 import { createEventReminder, listScheduled } from "#tools/automations.ts";
 import { toListeners } from "#updates.ts";
+import {
+  AsJson,
+  collect,
+  Collector,
+  everythingIn,
+  logsIn,
+  sendingTo,
+  spansIn,
+  valueOf,
+} from "./collector.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import {
   dateId,
@@ -544,6 +555,56 @@ it.live("says how old its copy is when the service can't be reached, or ends the
       );
     }),
   ),
+);
+
+const waitingForAnswers = TestClock.adjust("300 millis").pipe(
+  Effect.andThen(TestClock.withLive(Effect.sleep("20 millis"))),
+  Effect.forever,
+);
+
+it.live("keeps people's addresses and events out of what it records, but says what failed", () =>
+  Effect.gen(function* () {
+    const received = yield* collect;
+
+    yield* HttpServer.addressFormattedWith((endpoint) =>
+      withCalendars((google) =>
+        Effect.gen(function* () {
+          yield* signInAs(ana);
+          const id = idOf(yield* listed({ search: ["cleaning"] }), "Dr Tan");
+
+          yield* change({ id, notes: "Bring the card" });
+          google.change(ana, "dentist", { colorId: "5" });
+          yield* change({ id, starts: "2026-12-25T17:00" });
+          google.status = 401;
+          yield* later;
+          yield* listed();
+          yield* why(change({ id, title: "Dentist" }));
+          google.close();
+          yield* why(change({ id, title: "Dentist" })).pipe(Effect.race(waitingForAnswers));
+        }),
+      ).pipe(Effect.provide(AsJson.pipe(Layer.provide(sendingTo(endpoint))))),
+    );
+
+    const all = yield* Ref.get(received);
+    const spans = yield* spansIn(all);
+    const requests = spans.filter(({ name }) => name === "google.request");
+    const statuses = requests.map(({ attributes }) =>
+      valueOf(attributes, "http.response.status_code"),
+    );
+
+    expect(statuses).toEqual(expect.arrayContaining(["200", "412", "401"]));
+    expect(requests.map(({ attributes }) => valueOf(attributes, "error.type"))).toContain(
+      "TransportError",
+    );
+    expect((yield* logsIn(all)).map(({ body }) => body?.stringValue)).toContain(
+      "Couldn't check a Google calendar: CalendarServiceSignedOut",
+    );
+    const everything = everythingIn(all);
+
+    for (const own of [ana, encodeURIComponent(ana), "Dr Tan", "Ebisu", "cleaning", "the card"]) {
+      expect(everything).not.toContain(own);
+    }
+  }).pipe(Effect.scoped, Effect.provide(Collector)),
 );
 
 it.live("puts new events on the first account's main calendar, or where the owner says", () =>

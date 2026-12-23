@@ -55,12 +55,13 @@ export const make = Effect.gen(function* () {
 
   const fresh = (account: string) =>
     google.token(account).pipe(
-      Effect.mapError(() => new McpFailed({ message: `Couldn't sign in to ${account}.` })),
+      Effect.mapError(() => new McpFailed({ message: "Couldn't sign in to that Google account." })),
       Effect.flatMap(
         Option.match({
           onNone: () =>
             new McpFailed({
-              message: `Google no longer lets Lumkin into ${account}. The owner can sign in again with connect.`,
+              message:
+                "Google no longer lets Lumkin into that account. The owner can sign in again with connect.",
             }),
           onSome: (token) => Effect.sync(() => tokens.set(account, Redacted.value(token))),
         }),
@@ -71,9 +72,6 @@ export const make = Effect.gen(function* () {
   const listed = new Map<string, ReadonlyArray<Tool>>();
 
   const keyOf = ({ name, account }: Server) => (account === null ? name : `${name} ${account}`);
-
-  const spanned = ({ name, account }: Server) =>
-    account === null ? { "mcp.server": name } : { "mcp.server": name, "mcp.account": account };
 
   const forget = (key: string, client: Promise<Client>) => {
     if (clients.get(key) === client) {
@@ -164,7 +162,7 @@ export const make = Effect.gen(function* () {
             return tools;
           }).pipe(
             Effect.tap((tools) => Effect.sync(() => listed.set(keyOf(server), tools))),
-            Effect.withSpan("mcp.tools", { attributes: spanned(server) }),
+            Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
           );
     },
     call: (server, tool, args) =>
@@ -180,7 +178,7 @@ export const make = Effect.gen(function* () {
         return result.data;
       }).pipe(
         Effect.withSpan("mcp.call", {
-          attributes: { ...spanned(server), "mcp.tool": tool },
+          attributes: { "mcp.server": server.name, "mcp.tool": tool },
         }),
       ),
   });
