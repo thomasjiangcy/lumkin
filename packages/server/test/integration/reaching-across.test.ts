@@ -96,6 +96,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   },
   { name: "connect", arguments: { service: "google" } },
   { name: "add_machine", arguments: {} },
+  { name: "connect_ios", arguments: {} },
   { name: "invite_person", arguments: { name: word } },
   { name: "disconnect", arguments: { service: "openai_api" } },
   { name: "update_setting", arguments: { key: "model.provider", value: "openai_api" } },
@@ -321,6 +322,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   },
   { name: "connect", arguments: { service: "google" } },
   { name: "add_machine", arguments: {} },
+  { name: "connect_ios", arguments: {} },
   { name: "disconnect", arguments: { service: "openai_api" } },
   { name: "update_setting", arguments: { key: "ui.show_steps", value: true } },
 ];

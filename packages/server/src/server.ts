@@ -10,11 +10,19 @@ import { inviteWith } from "#control/invites.ts";
 import { operatorId } from "#control/members.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
+import { IOSCodes } from "#login/ios-codes.ts";
+import { connectWith, linkFor } from "#login/ios.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/sessions.ts";
+import {
+  endSession,
+  memberWith,
+  newSession,
+  sessionCookieOptions,
+  signedIn,
+} from "#login/sessions.ts";
 import { LinkNotUsable, register, registrationOptions } from "#login/setup.ts";
-import { authenticationOptions, signIn } from "#login/sign-in.ts";
+import { authenticationOptions, memberSigningIn } from "#login/sign-in.ts";
 import { InstallRoute } from "#machines/install.ts";
 import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
@@ -111,11 +119,35 @@ const SignInHandlers = HttpApiBuilder.group(
     return handlers
       .handle("options", () => authenticationOptions(url))
       .handle("signIn", ({ payload }) =>
-        signIn(url, payload.response).pipe(
+        memberSigningIn(url, payload.response).pipe(
+          Effect.flatMap(newSession),
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
           Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("iosLink", ({ payload: { response, thread, toolCallId } }) =>
+        linkFor(url, thread, toolCallId, response).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.fail(new HttpApiError.NotFound()),
+              onSome: Effect.succeed,
+            }),
+          ),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("connectIOS", ({ payload: { code } }) =>
+        connectWith(code).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.fail(new HttpApiError.BadRequest()),
+              onSome: (session) => Effect.succeed({ session }),
+            }),
+          ),
           Effect.orDie,
         ),
       )
@@ -191,5 +223,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide(Challenges.layerMemory),
+  Layer.provide([Challenges.layerMemory, IOSCodes.layerMemory]),
 );

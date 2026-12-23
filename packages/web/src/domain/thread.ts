@@ -105,6 +105,8 @@ const connectedWords = (connected: typeof Connected.Type) => {
       return "Turned on transcription";
     case "machine":
       return `Added ${connected.name}`;
+    case "ios":
+      return "Connected the Lumkin app";
     case "invite":
       return `${connected.name} joined`;
   }
@@ -214,6 +216,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
             : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
+    case "connect_ios":
+      return { doing: "Connecting the Lumkin app", did: "Connected the Lumkin app" };
     case "invite_person":
       return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
     case "list_machines":

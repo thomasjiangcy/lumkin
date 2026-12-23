@@ -18,20 +18,32 @@ const Design = Schema.Struct({
 const named = (prefix: string, values: Readonly<Record<string, string | number>>) =>
   Object.entries(values).map(([name, value]) => [`--${prefix}${name}`, String(value)] as const);
 
-export const tokensIn = (document: string): ReadonlyArray<readonly [string, string]> => {
+export const designIn = (document: string) => {
   const [, values = ""] = document.split(/^---$/m);
-  const design = Schema.decodeUnknownSync(Design)(parse(values));
-  const { light, dark } = design.colors;
+  const { colors, ...design } = Schema.decodeUnknownSync(Design)(parse(values));
+  const { light, dark } = colors;
 
-  return [
-    ...Object.keys({ ...light, ...dark }).map((name) => {
+  return {
+    ...design,
+    colors: Object.keys({ ...light, ...dark }).map((name) => {
       const [day, night] = [light[name], dark[name]];
 
       if (day === undefined || night === undefined) {
         throw new Error(`${name} needs a value in both light and dark.`);
       }
-      return [`--${name}`, day === night ? day : `light-dark(${day}, ${night})`] as const;
+      return { name, day, night };
     }),
+  };
+};
+
+export const tokensIn = (document: string): ReadonlyArray<readonly [string, string]> => {
+  const design = designIn(document);
+
+  return [
+    ...design.colors.map(
+      ({ name, day, night }) =>
+        [`--${name}`, day === night ? day : `light-dark(${day}, ${night})`] as const,
+    ),
     ...named("font-", design.fonts),
     ...named("text-", design.text),
     ...named("leading-", design.leading),
