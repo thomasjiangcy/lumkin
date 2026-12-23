@@ -5,8 +5,9 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlSchema } from "effect/sql";
 
+import { updateSetting } from "#settings.ts";
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
 import { instructionsFor } from "#thread/instructions.ts";
@@ -744,6 +745,85 @@ it.live("stops a turn while a command runs, and the command with it", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+const Setup = Schema.Struct({
+  id: Schema.String,
+  version: Schema.String,
+  instructions: Schema.String,
+  tools: Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({ name: Schema.String, description: Schema.String, inputSchema: Schema.Json }),
+    ),
+  ),
+  effort: Schema.String,
+  time_zone: Schema.String,
+});
+
+const setups = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  return yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Setup,
+    execute: () =>
+      sql`select id, version, instructions, tools, effort, time_zone from setups order by rowid`,
+  })(undefined);
+});
+
+const setupsUsed = (events: Events) =>
+  events.flatMap((event) => (event.type === "model-responded" ? [event.data.setupId] : []));
+
+it.live("keeps what each reply was made with, once for as long as it stays the same", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+    ]);
+    const turns = (count: number) =>
+      eventsOnce(
+        (events) => events.filter(({ type }) => type === "turn-finished").length === count,
+      );
+
+    yield* Effect.gen(function* () {
+      yield* send("One.");
+      yield* turns(1);
+      yield* send("Two.");
+      yield* turns(2);
+
+      const [first, ...others] = yield* setups;
+
+      expect(others).toEqual([]);
+      expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id]);
+
+      yield* updateSetting("locale.time_zone", "Asia/Singapore").pipe(Effect.provide(toListeners));
+      yield* send("Three.");
+      yield* turns(3);
+
+      const [, second] = yield* setups;
+
+      expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id, second?.id]);
+      expect(second).toEqual({ ...first, id: second?.id, time_zone: "Asia/Singapore" });
+      expect(first?.version).toBe("dev");
+      expect(first?.instructions).toContain(instructionsFor.main);
+
+      const [asked] = yield* calls(url);
+
+      expect(first?.tools.map(({ name }) => name)).toEqual(asked.tools);
+      expect(first?.tools[0]).toMatchObject({
+        name: "current_time",
+        description: expect.stringMatching(/./),
+        inputSchema: { type: "object" },
+      });
+
+      const shown = yield* Effect.flatMap(
+        HttpClient.get("/threads/main/events"),
+        ({ text }) => text,
+      );
+
+      expect(shown).toContain("Three.");
+      expect(shown).not.toContain("setupId");
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+  }).pipe(Effect.scoped),
+);
+
 it.live("does nothing when the thread isn't working", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([]);
@@ -788,6 +868,7 @@ it.live(
         expect(events[4]?.data).toMatchObject({
           upTo: 3,
           summary: "The owner is planning Kyoto in spring.",
+          setupId: (yield* setups)[0]?.id,
         });
       }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
 

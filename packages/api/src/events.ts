@@ -1,4 +1,4 @@
-import { Schema, Struct, Tuple } from "effect";
+import { flow, Schema, Struct, Tuple } from "effect";
 
 import { Id } from "./ids.ts";
 import { Content, StoredFile, Text } from "./content.ts";
@@ -49,6 +49,7 @@ export const ModelResponded = Schema.Struct({
   api: Schema.String,
   provider: Schema.String,
   model: Schema.String,
+  setupId: Schema.optionalKey(Id),
   content: Schema.Array(
     ModelPart.mapMembers(Tuple.map(Schema.fieldsAssign({ providerData: ProviderData }))),
   ),
@@ -112,6 +113,7 @@ export const Compacted = Schema.Struct({
   summary: Schema.String,
   provider: Schema.String,
   model: Schema.String,
+  setupId: Schema.optionalKey(Id),
   usage: Usage,
 });
 
@@ -126,7 +128,9 @@ export const ThreadEvent = Schema.Union([
   plainKind("input", Input),
   plainKind(
     "model-responded",
-    ModelResponded.mapFields(Struct.assign({ content: Schema.Array(ModelPart) })),
+    ModelResponded.mapFields(
+      flow(Struct.omit(["setupId"]), Struct.assign({ content: Schema.Array(ModelPart) })),
+    ),
   ),
   plainKind("tool-started", ToolStarted.mapFields(Struct.pick(["toolCallId"]))),
   plainKind("tool-finished", ToolFinished.mapFields(Struct.omit(["content"]))),
@@ -134,5 +138,5 @@ export const ThreadEvent = Schema.Union([
   plainKind("sent", Sent),
   plainKind("run-failed", RunFailed),
   plainKind(turnFinished, TurnFinished),
-  plainKind("compacted", Compacted.mapFields(Struct.omit(["summary"]))),
+  plainKind("compacted", Compacted.mapFields(Struct.omit(["summary", "setupId"]))),
 ]).mapMembers(logged);

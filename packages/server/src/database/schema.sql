@@ -369,3 +369,22 @@ CREATE TABLE calendar_webhooks (
     ) strict;
 
 CREATE INDEX calendar_webhooks_by_calendar on calendar_webhooks (calendar_id);
+
+CREATE TABLE setups (
+      id text primary key,
+      hash text not null unique,
+      version text not null,
+      instructions text not null,
+      tools text not null,
+      effort text not null,
+      time_zone text not null,
+      created_at integer not null
+    ) strict;
+
+CREATE TRIGGER setups_never_change before update on setups begin
+      select raise(abort, 'setups never change');
+    end;
+
+CREATE TRIGGER setups_are_kept before delete on setups begin
+      select raise(abort, 'setups are never deleted');
+    end;

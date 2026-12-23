@@ -14,6 +14,7 @@ import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { instructionsFor } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
+import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
@@ -26,7 +27,7 @@ const callLasts = Duration.minutes(10);
 
 type Responded = Omit<
   Extract<NewEvent, { type: "model-responded" }>["data"],
-  "api" | "provider" | "model"
+  "api" | "provider" | "model" | "setupId"
 >;
 type StopReason = Responded["stopReason"];
 
@@ -191,12 +192,18 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     return handedOff(yield* history(claim)) ? "done" : "continue";
   }
 
+  const instructions = yield* Instructions;
+  const settings = yield* readSettings();
+  const timeZone = settings["locale.time_zone"];
+  const effort = settings["model.reasoning_effort"];
+  const setupId = yield* setupOf({ instructions, tools, effort, timeZone });
   const request: Request = {
-    instructions: yield* Instructions,
+    instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
-    timeZone: (yield* readSettings())["locale.time_zone"],
+    timeZone,
     fork: yield* forkOf(claim.threadId),
+    setupId,
   };
   let compacted = yield* compact(claim, yield* history(claim), request);
 
@@ -225,7 +232,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
     const replied = yield* appendEvent(claim, {
       type: "model-responded",
-      data: { api, provider, model, ...responded, ...error },
+      data: { api, provider, model, setupId, ...responded, ...error },
     });
 
     if (failure === undefined) {

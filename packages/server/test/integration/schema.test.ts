@@ -91,9 +91,36 @@ const hasOneStatement = (database: DatabaseSync, statement: string) => {
 };
 
 describe.each([
-  { name: "lumkin.db", migrations, file: "../../src/database/schema.sql" },
-  { name: "control.db", migrations: controlMigrations, file: "../../src/control/schema.sql" },
-])("$name", ({ migrations, file }) => {
+  {
+    name: "lumkin.db",
+    migrations,
+    file: "../../src/database/schema.sql",
+    released: [
+      "449f8930bf3866c7e99683e470c57ec24dca7ebf626bd2a0e2157957912d090c",
+      "54539ff32b3b6a2266b6e3026087a8339a5ec59b291888e432a68ec6e433b753",
+    ],
+  },
+  {
+    name: "control.db",
+    migrations: controlMigrations,
+    file: "../../src/control/schema.sql",
+    released: [
+      "a6ca2fc91601104efc90b03618921f6dbec1f29c224170fe8b0af08e89947306",
+      "bf76cd0a216f7e8e798ff769f757eff53ae48ea94b3ec0a6c98f4771db2cd8c9",
+    ],
+  },
+])("$name", ({ migrations, file, released }) => {
+  it.live("still has every migration as it was released", () =>
+    Effect.gen(function* () {
+      const hashes = yield* find(
+        Schema.Struct({ hash: Schema.String }),
+        "select hash from migrations order by id",
+      );
+
+      expect(hashes.map(({ hash }) => hash).slice(0, released.length)).toEqual(released);
+    }).pipe(Effect.provide(inNewDatabase(migrations))),
+  );
+
   it.live("follows the schema rules", () =>
     Effect.gen(function* () {
       expect(yield* problems).toEqual([]);
