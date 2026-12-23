@@ -262,9 +262,9 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       const { toolCallId } = yield* asked;
 
       expect((yield* post("/connections/telegram/pairing")).status).toBe(404);
-      expect(yield* status).toEqual({ bot: null, paired: false });
+      expect(yield* status).toEqual({ bot: null, paired: false, largeFiles: false });
       yield* telegram.connect(bot);
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false });
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false, largeFiles: false });
 
       const { username, link } = yield* pairing;
       expect(username).toBe("lumkin_home_bot");
@@ -278,7 +278,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
 
       const events = yield* finishedTurns(2);
       expect(events.find(({ type }) => type === "answered")?.data).toEqual({
@@ -357,10 +357,14 @@ it.live(
           content: [{ type: "text", text: "Use my family bot instead" }],
         });
         yield* asked;
-        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
+        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
 
         yield* telegram.connect(family);
-        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: false });
+        expect(yield* status).toEqual({
+          bot: "lumkin_family_bot",
+          paired: false,
+          largeFiles: false,
+        });
         expect(yield* answer(family.username, added(7))).toEqual(
           Option.some({ kind: "leave", chatId: -100 }),
         );
@@ -370,7 +374,11 @@ it.live(
         expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
           Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
         );
-        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: true });
+        expect(yield* status).toEqual({
+          bot: "lumkin_family_bot",
+          paired: true,
+          largeFiles: false,
+        });
         yield* finishedTurn;
       }),
     ),

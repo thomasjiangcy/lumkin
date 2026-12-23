@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide";
+import { ArrowUpRight, ChevronRight } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
@@ -18,15 +18,26 @@ import {
   Loading,
   Unread,
 } from "./ask.ts";
+import {
+  AppKey,
+  appKeyFrom,
+  AppKeySteps,
+  halfTyped,
+  keyRefusedWords,
+  notTyped,
+} from "./telegram-app-key.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
-const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
+const Failure = Schema.Literals(["refused", "key-refused", "unavailable", "failed"]);
 
 export const TelegramAskMessage = UiSchema.TaggedEnum({
   SucceededReadTelegramStatus: TelegramStatus.fields,
   FailedReadTelegramStatus: {},
   RequestedRead: {},
   UpdatedToken: { text: Schema.String },
+  ToggledLargeFiles: {},
+  UpdatedAppId: { text: Schema.String },
+  UpdatedAppHash: { text: Schema.String },
   RequestedConnect: {},
   SucceededConnectTelegram: { paired: Schema.Boolean },
   FailedConnectTelegram: { failure: Failure },
@@ -63,28 +74,37 @@ export class ReadTelegramStatus extends Command.Service<ReadTelegramStatus>()(
 }
 
 export class ConnectTelegram extends Command.Service<ConnectTelegram>()("thread/ConnectTelegram", {
-  args: { token: Schema.String },
+  args: { token: Schema.String, app: Schema.optionalKey(AppKey) },
   success: TelegramAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ token }) =>
-        lumkin.telegram.connect({ payload: { token: Redacted.make(token.trim()) } }).pipe(
-          Effect.match({
-            onSuccess: ({ paired }) => TelegramAskMessage.SucceededConnectTelegram({ paired }),
-            onFailure: (error) =>
-              TelegramAskMessage.FailedConnectTelegram({
-                failure:
-                  error._tag === "BadRequest"
-                    ? "refused"
-                    : error._tag === "ServiceUnavailable"
-                      ? "unavailable"
-                      : "failed",
-              }),
-          }),
-        );
+      return ({ token, app }) =>
+        lumkin.telegram
+          .connect({
+            payload: {
+              token: Redacted.make(token.trim()),
+              ...(app === undefined ? {} : { app: { id: app.id, hash: Redacted.make(app.hash) } }),
+            },
+          })
+          .pipe(
+            Effect.match({
+              onSuccess: ({ paired }) => TelegramAskMessage.SucceededConnectTelegram({ paired }),
+              onFailure: (error) =>
+                TelegramAskMessage.FailedConnectTelegram({
+                  failure:
+                    error._tag === "BadRequest"
+                      ? "refused"
+                      : error._tag === "UnprocessableEntity"
+                        ? "key-refused"
+                        : error._tag === "ServiceUnavailable"
+                          ? "unavailable"
+                          : "failed",
+                }),
+            }),
+          );
     }),
   );
 }
@@ -132,6 +152,7 @@ export class DeclineTelegramAsk extends Command.Service<DeclineTelegramAsk>()(
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: "Telegram didn't accept that token. Copy it again from BotFather.",
+  "key-refused": keyRefusedWords,
   unavailable: "Telegram didn't answer. Try again in a moment.",
   failed: "That didn't go through. Check your connection, and try again.",
 };
@@ -149,6 +170,9 @@ export const TelegramAskNoDeps = Html.component({
   model: Schema.Struct({
     step: Schema.Literals(["loading", "unread", "retrying", "token", "pair"]),
     token: Schema.String,
+    largeFiles: Schema.Literals(["unknown", "on", "closed", "open"]),
+    appId: Schema.String,
+    appHash: Schema.String,
     connecting: Schema.Boolean,
     connected: Schema.Boolean,
     declining: Schema.Boolean,
@@ -168,6 +192,9 @@ export const TelegramAskNoDeps = Html.component({
     const opened = $.set({
       step: reconnecting === null ? "loading" : "token",
       token: "",
+      largeFiles: "unknown",
+      appId: "",
+      appHash: "",
       connecting: false,
       connected: false,
       declining: false,
@@ -183,23 +210,42 @@ export const TelegramAskNoDeps = Html.component({
     return reconnecting === null ? opened.run(ReadTelegramStatus.make({})) : opened;
   },
   update: {
-    SucceededReadTelegramStatus: ($, { bot, paired }) =>
+    SucceededReadTelegramStatus: ($, { bot, paired, largeFiles }) =>
       bot === null || paired
-        ? $.evolve({ step: "token", replacing: bot })
+        ? $.evolve({
+            step: "token",
+            replacing: bot,
+            largeFiles: largeFiles ? "on" : "closed",
+          })
         : $.evolve({ step: "pair", username: bot }).run(PairTelegram.make({})),
     FailedReadTelegramStatus: ($) => $.evolve({ step: "unread" }),
     RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadTelegramStatus.make({})),
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
-    RequestedConnect: ($) =>
-      $.model.connecting || $.model.connected || $.model.token.trim() === ""
-        ? $.model
-        : $.evolve({ connecting: true, failure: null }).run(
-            ConnectTelegram.make({ token: $.model.token }),
-          ),
+    ToggledLargeFiles: ($) =>
+      $.evolve({ largeFiles: $.model.largeFiles === "open" ? "closed" : "open", failure: null }),
+    UpdatedAppId: ($, { text }) => $.evolve({ appId: text, failure: null }),
+    UpdatedAppHash: ($, { text }) => $.evolve({ appHash: text, failure: null }),
+    RequestedConnect: ($) => {
+      const { connecting, connected, token, largeFiles } = $.model;
+
+      if (connecting || connected || token.trim() === "") {
+        return $.model;
+      }
+      if (largeFiles !== "open" || notTyped($.model)) {
+        return $.evolve({ connecting: true, failure: null }).run(ConnectTelegram.make({ token }));
+      }
+      const app = appKeyFrom($.model);
+
+      return app === null
+        ? $.evolve({ failure: "key-refused" })
+        : $.evolve({ connecting: true, failure: null }).run(ConnectTelegram.make({ token, app }));
+    },
     SucceededConnectTelegram: ($, { paired }) =>
       paired
-        ? $.evolve({ token: "", connecting: false, connected: true })
-        : $.evolve({ token: "", connecting: false, step: "pair" }).run(PairTelegram.make({})),
+        ? $.evolve({ token: "", appId: "", appHash: "", connecting: false, connected: true })
+        : $.evolve({ token: "", appId: "", appHash: "", connecting: false, step: "pair" }).run(
+            PairTelegram.make({}),
+          ),
     FailedConnectTelegram: ($, { failure }) => $.evolve({ connecting: false, failure }),
     SucceededPairTelegram: ($, { username, link, expiresAt }) =>
       $.evolve({ username, link, expiresAt, failure: null }),
@@ -331,8 +377,11 @@ export const TelegramAskNoDeps = Html.component({
         );
     }
 
+    const largeFiles = model.largeFiles === "open";
+    const flag = model.failure === null ? null : failureWords[model.failure];
+
     return h.form
-      .class("ask", "telegram-ask", "paper", model.failure === "refused" && "rejected")
+      .class("ask", "telegram-ask", "paper")
       .attrs({ "aria-labelledby": title })
       .on("submit", TelegramAskMessage.RequestedConnect())
       .children(
@@ -380,7 +429,7 @@ export const TelegramAskNoDeps = Html.component({
                   : "Send /newbot. Call it anything you like. Its username has to end in bot.",
               ),
           ),
-          h.li.children(
+          h.li.class(model.failure === "refused" && "rejected").children(
             h.p.class("ask-note").children("Paste the token BotFather sends back."),
             KeyFields(h, {
               fields: [
@@ -391,10 +440,42 @@ export const TelegramAskNoDeps = Html.component({
                 },
               ],
               disabled: busy,
-              flag: model.failure === null ? null : failureWords[model.failure],
+              flag: model.failure === "key-refused" ? null : flag,
             }),
           ),
         ),
+        (model.largeFiles === "closed" || largeFiles) &&
+          h.div
+            .class("optional", largeFiles && "open", model.failure === "key-refused" && "rejected")
+            .children(
+              h.button
+                .class("optional-head")
+                .attrs({ type: "button", "aria-expanded": String(largeFiles) })
+                .disabled(busy)
+                .on("click", TelegramAskMessage.ToggledLargeFiles())
+                .children(
+                  Icon(h, ChevronRight),
+                  h.span.children("Download files over 20 MB"),
+                  " ",
+                  h.span.class("optional-tag").children("Optional"),
+                ),
+              h.p
+                .class("ask-note")
+                .children(
+                  largeFiles
+                    ? "Telegram lets bots download files up to 20 MB. With your Telegram API key, Lumkin can download files up to 1 GB, like long videos and recordings."
+                    : "Needs your Telegram API key. You can also add it later, when a big file comes in.",
+                ),
+              largeFiles &&
+                AppKeySteps(h, {
+                  appId: model.appId,
+                  appHash: model.appHash,
+                  updatedId: (text) => TelegramAskMessage.UpdatedAppId({ text }),
+                  updatedHash: (text) => TelegramAskMessage.UpdatedAppHash({ text }),
+                  disabled: busy,
+                  flag: model.failure === "key-refused" ? flag : null,
+                }),
+            ),
         model.connected
           ? Connected(h)
           : h.div.class("ask-actions").children(
@@ -402,7 +483,7 @@ export const TelegramAskNoDeps = Html.component({
               h.button
                 .class("button", "primary")
                 .attr("type", "submit")
-                .disabled(busy || model.token.trim() === "")
+                .disabled(busy || model.token.trim() === "" || (largeFiles && halfTyped(model)))
                 .children(
                   model.replacing === null || again !== null
                     ? model.connecting
