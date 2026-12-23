@@ -18,9 +18,10 @@ export const AskCard = <M>(
     readonly ask: typeof Ask.Type;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
+    readonly cloudflare?: boolean;
   },
 ) => {
-  const { ask, thread, origin } = options;
+  const { ask, thread, origin, cloudflare = false } = options;
   const { toolCallId } = ask;
   const key = `ask-${toolCallId}`;
 
@@ -61,7 +62,10 @@ export const AskCard = <M>(
     case "invite":
       return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
     case "transcription":
-      return TranscriptionAsk(h, { key, props: { id: key, thread, toolCallId } });
+      return TranscriptionAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, start: cloudflare ? "cloudflare" : "local" },
+      });
     case "search":
       return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
   }

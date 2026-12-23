@@ -95,7 +95,12 @@ export const TranscriptionStoppedNoDeps = Html.component({
     return reconnecting
       ? TranscriptionAsk(h, {
           key: "transcription-reconnect",
-          props: { id: "transcription-reconnect", thread: "main", toolCallId: null },
+          props: {
+            id: "transcription-reconnect",
+            thread: "main",
+            toolCallId: null,
+            start: "cloudflare",
+          },
           onEmit: { Cancelled: () => TranscriptionStoppedMessage.CancelledReconnect() },
         })
       : Disconnected(h, {

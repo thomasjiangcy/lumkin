@@ -22,7 +22,7 @@ const Ended = (h: Html.H<typeof AskPageMessage.Type>, title: string, note: strin
 
 export const AskPageNoDeps = Html.component({
   name: "AskPage",
-  props: Schema.Struct({ id: Id, origin: Schema.String }),
+  props: Schema.Struct({ id: Id, origin: Schema.String, cloudflare: Schema.Boolean }),
   model: Schema.Struct({ seen: Schema.Boolean }),
   message: AskPageMessage,
   queries: {
@@ -44,18 +44,21 @@ export const AskPageNoDeps = Html.component({
     const result = h.queries.ask;
     const open = AsyncResult.isSuccess(result) ? result.value : undefined;
 
-    return h.main
-      .class("ask-page")
-      .children(
-        h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
-        open === undefined
-          ? null
-          : open === null
-            ? seen
-              ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
-              : Ended(h, "This was already answered", "You can close this page.")
-            : AskCard(h, { ask: open.ask, thread: open.thread, origin: h.props.origin }),
-      );
+    return h.main.class("ask-page").children(
+      h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
+      open === undefined
+        ? null
+        : open === null
+          ? seen
+            ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
+            : Ended(h, "This was already answered", "You can close this page.")
+          : AskCard(h, {
+              ask: open.ask,
+              thread: open.thread,
+              origin: h.props.origin,
+              cloudflare: h.props.cloudflare,
+            }),
+    );
   },
 });
 

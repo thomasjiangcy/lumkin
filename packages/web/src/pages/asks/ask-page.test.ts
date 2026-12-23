@@ -6,7 +6,7 @@ import { uuid } from "#workbench/uuid.ts";
 import { AskPageNoDeps } from "./ask-page.ts";
 
 const status = HtmlLocator.role("status");
-const props = { id: uuid(7), origin: "https://lumkin.example" };
+const props = { id: uuid(7), origin: "https://lumkin.example", cloudflare: false };
 const open = {
   thread: uuid(3),
   ask: { toolCallId: "call_1", kind: "search" },

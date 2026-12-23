@@ -7,7 +7,7 @@ import { ReadAsk } from "#queries/read-ask.ts";
 import { uuid } from "#workbench/uuid.ts";
 import { AskPageNoDeps } from "./ask-page.ts";
 
-const props = { id: uuid(7), origin: "https://lumkin.example" };
+const props = { id: uuid(7), origin: "https://lumkin.example", cloudflare: false };
 
 const showing = (ask: typeof Ask.Type | null) =>
   Layer.merge(

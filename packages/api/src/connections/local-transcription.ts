@@ -3,6 +3,13 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
 import { SignedIn } from "../login.ts";
 
+export const localModel = {
+  name: "Cohere Transcribe 2 Nano",
+  page: "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano",
+  languages: "14 languages",
+  languagesPage: "https://docs.cohere.com/docs/transcribe",
+} as const;
+
 export const LocalTranscriptionStatus = Schema.TaggedUnion({
   Absent: {},
   DoesNotFit: {},

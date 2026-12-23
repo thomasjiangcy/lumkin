@@ -2,7 +2,12 @@ import { Schema } from "effect";
 
 import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
 
-import type { Card } from "#connections/telegram.ts";
+import {
+  localModel,
+  type LocalTranscriptionStatus,
+} from "@lumkin/api/connections/local-transcription.ts";
+
+import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
 import { failureWords, type Why } from "./failures.ts";
 import { escape } from "./format.ts";
@@ -11,6 +16,7 @@ export interface Asked {
   readonly id: string;
   readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
+  readonly local?: typeof LocalTranscriptionStatus.Type | null;
 }
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
@@ -55,8 +61,36 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
   }
 };
 
+const linkTo = (page: string, words: string) => `<a href="${page}">${words}</a>`;
+
+const localWords = (
+  status: Exclude<typeof LocalTranscriptionStatus.Type, { _tag: "DoesNotFit" }>,
+) => {
+  const model = linkTo(localModel.page, localModel.name);
+
+  switch (status._tag) {
+    case "Absent":
+      return {
+        said: `I need a model to transcribe audio. I recommend ${model}, which runs free on your server, in ${linkTo(localModel.languagesPage, localModel.languages)}.`,
+        choose: "Download",
+      };
+    case "Ready":
+      return {
+        said: `I need a model to transcribe audio. ${model} is already on your server.`,
+        choose: "Use it",
+      };
+    case "DownloadFailed":
+      return { said: `The download of ${model} stopped.`, choose: "Try again" };
+    case "Downloading":
+      return {
+        said: `Downloading ${model} to your server. I'll tell you when it's ready.`,
+        choose: null,
+      };
+  }
+};
+
 export const cardFor = (
-  { id, ask, ranOut }: Asked,
+  { id, ask, ranOut, local = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
@@ -88,6 +122,28 @@ export const cardFor = (
               callback_data: `disconnect:${id}`,
             },
           ],
+        ],
+      },
+    };
+  }
+  if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
+    const { said, choose } = localWords(local);
+    const cloudflare = `${page}#cloudflare`;
+    const first: Button =
+      choose === null
+        ? { text: "Cancel", callback_data: `stop:${id}` }
+        : { text: choose, callback_data: `download:${id}` };
+    const written = `${said}\n\nOr use Cloudflare on Lumkin's page:\n\n<code>${escape(cloudflare)}</code>`;
+
+    return {
+      chat_id: chatId,
+      text: pageLinked === "button" ? said : written,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_markup: {
+        inline_keyboard: [
+          pageLinked === "button" ? [first, { text: "Use Cloudflare", url: cloudflare }] : [first],
+          ...(choose === null ? [] : [[notNow]]),
         ],
       },
     };
@@ -170,6 +226,10 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
       .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
   const offered = (words: string) =>
     sent.reply_markup.inline_keyboard.flat().some(({ text }) => text === words);
+
+  if (card.accepted && (pressedWith("download") || pressedWith("stop"))) {
+    return "I can transcribe audio now.";
+  }
   const said = !card.accepted
     ? "Not now."
     : pressedWith("switch")
@@ -187,11 +247,23 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
   return `${sent.text}\n\n${said}`;
 };
 
+export const closedCard = (
+  card: { readonly payload: string; readonly accepted: boolean },
+  chatId: number,
+): Card => ({
+  chat_id: chatId,
+  text: closedText(card),
+  parse_mode: "HTML",
+  link_preview_options: { is_disabled: true },
+});
+
 const answers = {
   no: "decline",
   switch: "switch",
   search: "search",
   disconnect: "disconnect",
+  download: "download",
+  stop: "stop",
 } as const;
 
 const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 
 import type { Disconnecting } from "@lumkin/api";
+import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import type { Provider } from "#model/providers.ts";
 import {
   cardFor,
@@ -111,16 +112,70 @@ it("sends the owner to Lumkin's page for an invite's link, and says when they jo
   expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/Joined\.$/);
 });
 
-it("says what the owner would be turning on when it's listening to audio", () => {
-  expect(
-    cardFor(
-      { id: "4", ask: { toolCallId: "call", kind: "transcription" }, ranOut: false },
-      42,
-      origin,
-    ),
-  ).toMatchObject({
-    text: "I can't transcribe audio yet. You can turn that on from Lumkin's page.",
+const transcribing = (
+  local: typeof LocalTranscriptionStatus.Type,
+  pageLinked: "button" | "text" = "button",
+) =>
+  cardFor(
+    { id: "4", ask: { toolCallId: "call", kind: "transcription" }, ranOut: false, local },
+    42,
+    origin,
+    pageLinked,
+  );
+const model =
+  '<a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2 Nano</a>';
+const cloudflare = { text: "Use Cloudflare", url: "https://lumkin.example/asks/4#cloudflare" };
+const notNow = { text: "Not now", callback_data: "no:4" };
+
+it("recommends what transcribes on the server, and offers Cloudflare", () => {
+  expect(transcribing({ _tag: "Absent" })).toEqual({
+    chat_id: 42,
+    text: `I need a model to transcribe audio. I recommend ${model}, which runs free on your server, in <a href="https://docs.cohere.com/docs/transcribe">14 languages</a>.`,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    reply_markup: {
+      inline_keyboard: [[{ text: "Download", callback_data: "download:4" }, cloudflare], [notNow]],
+    },
   });
+  expect(transcribing({ _tag: "Ready" }).reply_markup?.inline_keyboard[0]?.[0]).toEqual({
+    text: "Use it",
+    callback_data: "download:4",
+  });
+  expect(transcribing({ _tag: "DoesNotFit" })).toMatchObject({
+    text: "I can't transcribe audio yet. You can turn that on from Lumkin's page.",
+    reply_markup: { inline_keyboard: [[notNow, { text: "Set it up" }]] },
+  });
+});
+
+it("shows a download that's running or stopped, the same however far it is", () => {
+  const running = transcribing({ _tag: "Downloading", received: 1, total: null });
+
+  expect(running).toEqual(transcribing({ _tag: "Downloading", received: 200, total: 336 }));
+  expect(running).toMatchObject({
+    text: `Downloading ${model} to your server. I'll tell you when it's ready.`,
+    reply_markup: { inline_keyboard: [[{ text: "Cancel", callback_data: "stop:4" }, cloudflare]] },
+  });
+  expect(transcribing({ _tag: "DownloadFailed" })).toMatchObject({
+    text: `The download of ${model} stopped.`,
+    reply_markup: {
+      inline_keyboard: [[{ text: "Try again", callback_data: "download:4" }, cloudflare], [notNow]],
+    },
+  });
+  expect(closedText({ payload: JSON.stringify(running), accepted: true })).toBe(
+    "I can transcribe audio now.",
+  );
+});
+
+it("writes out Cloudflare's address when Telegram won't take it as a button", () => {
+  const card = transcribing({ _tag: "Absent" }, "text");
+
+  expect(card.text).toMatch(
+    /Or use Cloudflare on Lumkin's page:\n\n<code>https:\/\/lumkin\.example\/asks\/4#cloudflare<\/code>$/,
+  );
+  expect(card.reply_markup?.inline_keyboard).toEqual([
+    [{ text: "Download", callback_data: "download:4" }],
+    [notNow],
+  ]);
 });
 
 it("shows the page's address when Telegram won't take it as a button", () => {
