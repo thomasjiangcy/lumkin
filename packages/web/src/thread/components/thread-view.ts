@@ -819,6 +819,7 @@ export const ThreadView = Html.component({
                 }),
               transcription !== undefined &&
                 transcription.problem !== null &&
+                transcription.provider !== "this_server" &&
                 TranscriptionStopped(h, {
                   key: "transcription-stopped",
                   props: { provider: transcription.provider, problem: transcription.problem },

@@ -23,8 +23,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { IPty } from "node-pty";
 
 import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
+import type { Download } from "#downloads.ts";
 import { Member } from "#member/member.ts";
-import type { Download } from "./download.ts";
 import { ClaudeCodeUnavailable, ClaudeExecutable, unavailable } from "./executable.ts";
 
 const checkFor = Duration.seconds(10);

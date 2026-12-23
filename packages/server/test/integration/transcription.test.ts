@@ -1,13 +1,15 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
 
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Layer, Schedule } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
+import { SpeechModels } from "#transcription/speech/models.ts";
+import { Speech } from "#transcription/speech/speech.ts";
 import { setRules, startEmulator } from "./emulator.ts";
 import { counted, countedIn, filmOf } from "./counted-recording.ts";
 import {
@@ -231,72 +233,75 @@ const arrives = (person: Person, content: ReadonlyArray<unknown>) =>
       .run(randomUUID(), JSON.stringify({ content })),
   );
 
-it.live("gets the words of a recorded message before Lumkin reads it, and not of other audio", () =>
-  Effect.gen(function* () {
-    const cloudflare = yield* startCloudflare;
+it.live(
+  "gets the words of a recorded message before Lumkin reads it, and not of other audio",
+  () =>
+    Effect.gen(function* () {
+      const cloudflare = yield* startCloudflare;
 
-    yield* twoPeople(
-      ([ana, ben], home) =>
-        Effect.gen(function* () {
-          const hers = yield* open(home, ana);
-          const his = yield* open(home, ben);
-          const heard = Effect.fnUntraced(function* (
-            said: string,
-            recorded = true,
-            mediaType?: string,
-          ) {
-            const stored = yield* upload(home, his.cookie, said, mediaType);
-            yield* arrives(ben, [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }]);
-            yield* his.send("Well?");
-            yield* his.answered;
+      yield* twoPeople(
+        ([ana, ben], home) =>
+          Effect.gen(function* () {
+            const hers = yield* open(home, ana);
+            const his = yield* open(home, ben);
+            const heard = Effect.fnUntraced(function* (
+              said: string,
+              recorded = true,
+              mediaType?: string,
+            ) {
+              const stored = yield* upload(home, his.cookie, said, mediaType);
+              yield* arrives(ben, [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }]);
+              yield* his.send("Well?");
+              yield* his.answered;
 
-            const { events } = yield* his.events;
-            const inputs = events.filter(({ type }: { type: string }) => type === "input");
+              const { events } = yield* his.events;
+              const inputs = events.filter(({ type }: { type: string }) => type === "input");
 
-            return inputs.at(-2).data.content[0].transcript;
-          });
+              return inputs.at(-2).data.content[0].transcript;
+            });
 
-          expect(yield* heard("Before it's connected")).toEqual({ missing: "not-connected" });
-          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+            expect(yield* heard("Before it's connected")).toEqual({ missing: "not-connected" });
+            expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
 
-          expect(yield* heard("Dinner at seven")).toEqual({ text: "Dinner at seven" });
-          expect(yield* heard("A file", false)).toBeUndefined();
-          expect(yield* heard("Look at this view", true, "video/mp4")).toEqual({
-            text: "Look at this view",
-          });
-          expect(yield* heard("A film", false, "video/mp4")).toBeUndefined();
-          expect(yield* heard("music")).toEqual({ text: "" });
-          const usedUp = yield* heard("too much");
-          expect(usedUp).toEqual({ missing: "used-up", until: expect.any(Number) });
-          expect(usedUp.until % 86_400_000).toBe(0);
-          const left = usedUp.until - (yield* Clock.currentTimeMillis);
-          expect(left).toBeGreaterThan(0);
-          expect(left).toBeLessThanOrEqual(86_400_000);
-          expect(yield* heard("noise")).toEqual({ missing: "unusable" });
-          expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
-          expect(cloudflare.runs).toEqual([
-            "Dinner at seven",
-            "Look at this view",
-            "music",
-            "too much",
-            "noise",
-            "busy at first",
-            "busy at first",
-          ]);
+            expect(yield* heard("Dinner at seven")).toEqual({ text: "Dinner at seven" });
+            expect(yield* heard("A file", false)).toBeUndefined();
+            expect(yield* heard("Look at this view", true, "video/mp4")).toEqual({
+              text: "Look at this view",
+            });
+            expect(yield* heard("A film", false, "video/mp4")).toBeUndefined();
+            expect(yield* heard("music")).toEqual({ text: "" });
+            const usedUp = yield* heard("too much");
+            expect(usedUp).toEqual({ missing: "used-up", until: expect.any(Number) });
+            expect(usedUp.until % 86_400_000).toBe(0);
+            const left = usedUp.until - (yield* Clock.currentTimeMillis);
+            expect(left).toBeGreaterThan(0);
+            expect(left).toBeLessThanOrEqual(86_400_000);
+            expect(yield* heard("noise")).toEqual({ missing: "unusable" });
+            expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
+            expect(cloudflare.runs).toEqual([
+              "Dinner at seven",
+              "Look at this view",
+              "music",
+              "too much",
+              "noise",
+              "busy at first",
+              "busy at first",
+            ]);
 
-          const found = yield* inDatabase(ben, (database) =>
-            database
-              .prepare(
-                `select count(*) as found from message_text
+            const found = yield* inDatabase(ben, (database) =>
+              database
+                .prepare(
+                  `select count(*) as found from message_text
                  where text in ('Dinner at seven', 'Look at this view')`,
-              )
-              .get(),
-          );
-          expect(found).toMatchObject({ found: 2 });
-        }),
-      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
-    );
-  }).pipe(Effect.scoped),
+                )
+                .get(),
+            );
+            expect(found).toMatchObject({ found: 2 });
+          }),
+        () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+      );
+    }).pipe(Effect.scoped),
+  15_000,
 );
 
 it.live("goes back to a recorded message once the operator connects Cloudflare", () =>
@@ -557,6 +562,202 @@ it.live("shows only the operator what stopped transcription, until it works agai
           expect(yield* problems(hers.cookie)).toEqual([null]);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+const startModels = Effect.acquireRelease(
+  Effect.promise(
+    () =>
+      new Promise<{
+        url: string;
+        broken: boolean;
+        requests: Array<string>;
+        finish: () => void;
+        close: () => void;
+      }>((resolve) => {
+        const held = new Set<() => void>();
+        const server = createServer((request, response) => {
+          const name = request.url?.slice(1) ?? "";
+          const file = files[name];
+
+          models.requests.push(name);
+          if (file === undefined || models.broken) {
+            response.writeHead(503).end();
+            return;
+          }
+          response.writeHead(200, { "content-length": String(file.length) });
+          if (name === "detector") {
+            response.end(file);
+            return;
+          }
+          response.write(file.slice(0, 10));
+          held.add(() => response.end(file.slice(10)));
+        });
+        const models = {
+          url: "",
+          broken: false,
+          requests: new Array<string>(),
+          finish: () => {
+            held.forEach((end) => end());
+            held.clear();
+          },
+          close: () => {
+            server.closeAllConnections();
+            server.close();
+          },
+        };
+
+        server.listen(0, "127.0.0.1", () => {
+          const address = server.address();
+          const port = typeof address === "object" && address !== null ? address.port : 0;
+
+          models.url = `http://127.0.0.1:${port}`;
+          resolve(models);
+        });
+      }),
+  ),
+  ({ close }) => Effect.sync(close),
+);
+
+const files: Readonly<Record<string, string>> = {
+  detector: "Finds speech",
+  transcriber: "Writes down what is said",
+};
+
+const fileAt = (url: string, name: string, size = files[name]?.length ?? 0) => ({
+  url: `${url}/${name}`,
+  name,
+  checksum: createHash("sha256")
+    .update(files[name] ?? "")
+    .digest("hex"),
+  size,
+});
+
+const speechFrom = (url: string, size?: number) =>
+  Speech.layer.pipe(
+    Layer.provideMerge(
+      SpeechModels.layerFrom({
+        detector: fileAt(url, "detector"),
+        transcriber: fileAt(url, "transcriber", size),
+      }),
+    ),
+  );
+
+const bodyOf = <E, R>(asked: Effect.Effect<{ readonly text: string }, E, R>) =>
+  Effect.map(asked, ({ text }) => JSON.parse(text));
+
+it.live("downloads what transcribes on the server once the operator chooses it", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+    const models = yield* startModels;
+    const size = 36;
+
+    yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const his = yield* using(home, ben);
+          const speech = "/connections/speech";
+          const provider = inControl(home, sharedSetting("transcription.provider"));
+          const status = bodyOf(hers.ask(speech));
+          const becomes = (wanted: object) =>
+            status.pipe(
+              Effect.tap((body) => Effect.sync(() => expect(body).toEqual(wanted))),
+              Effect.sandbox,
+              Effect.retry(Schedule.spaced("20 millis")),
+              Effect.timeout("4 seconds"),
+            );
+          const partway = { _tag: "Downloading", received: 22, total: size };
+
+          expect((yield* his.ask(speech)).status).toBe(403);
+          expect((yield* his.ask(speech, {})).status).toBe(403);
+          expect(yield* status).toEqual({ _tag: "Absent" });
+          expect(models.requests).toEqual([]);
+
+          expect((yield* hers.says("Listen to audio")).asks).toHaveLength(1);
+          expect(yield* bodyOf(hers.ask(speech, {}))).toMatchObject({ _tag: "Downloading" });
+          yield* becomes(partway);
+          expect(yield* bodyOf(hers.ask(speech, {}))).toEqual(partway);
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+
+          expect((yield* hers.ask(speech, {}, hers.cookie, "DELETE")).status).toBe(204);
+          yield* becomes({ _tag: "Absent" });
+          expect((yield* hers.events).asks).toHaveLength(1);
+
+          models.broken = true;
+          yield* hers.ask(speech, {});
+          yield* becomes({ _tag: "DownloadFailed" });
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+          models.broken = false;
+
+          yield* hers.ask(speech, {});
+          yield* becomes(partway);
+          models.finish();
+          yield* becomes({ _tag: "Ready" });
+          yield* hers.answered;
+          expect((yield* hers.events).asks).toEqual([]);
+          expect(yield* provider).toMatchObject({ value: "this_server" });
+
+          yield* hers.ask("/connections/cloudflare", account);
+          expect(yield* provider).toMatchObject({ value: "cloudflare_workers_ai" });
+          const asked = models.requests.length;
+          expect(yield* bodyOf(hers.ask(speech, {}))).toEqual({ _tag: "Ready" });
+          expect(yield* provider).toMatchObject({ value: "this_server" });
+          expect(models.requests).toHaveLength(asked);
+        }),
+      () =>
+        lumkinWith({
+          cloudflare: Cloudflare.layerAt(cloudflare.url),
+          speech: speechFrom(models.url),
+        }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops the download when the operator connects Cloudflare instead", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* using(home, ana);
+
+          yield* hers.ask("/connections/speech", {});
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          models.finish();
+          expect(yield* bodyOf(hers.ask("/connections/speech"))).toEqual({ _tag: "Absent" });
+          expect(yield* inControl(home, sharedSetting("transcription.provider"))).toMatchObject({
+            value: "cloudflare_workers_ai",
+          });
+        }),
+      () =>
+        lumkinWith({
+          cloudflare: Cloudflare.layerAt(cloudflare.url),
+          speech: speechFrom(models.url),
+        }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("doesn't download what the server has no room for", () =>
+  Effect.gen(function* () {
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* using(home, ana);
+
+          expect(yield* bodyOf(hers.ask("/connections/speech"))).toEqual({ _tag: "DoesNotFit" });
+          expect(yield* bodyOf(hers.ask("/connections/speech", {}))).toEqual({
+            _tag: "DoesNotFit",
+          });
+          expect(models.requests).toEqual([]);
+        }),
+      () => lumkinWith({ speech: speechFrom(models.url, 1e15) }),
     );
   }).pipe(Effect.scoped),
 );

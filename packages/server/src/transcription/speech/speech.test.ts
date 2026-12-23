@@ -1,23 +1,65 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { ConfigProvider, type Duration, Effect, Layer } from "effect";
 
+import { published, SpeechModels } from "./models.ts";
 import { Speech } from "./speech.ts";
 
-const downloaded = (name: string) =>
+const cached = (name: string) =>
   fileURLToPath(
     new URL(`../../../../../node_modules/.cache/lumkin/speech/${name}`, import.meta.url),
   );
-const models = {
-  transcriber: downloaded("cohere-transcribe-2.0-nano-Q4_K_M.gguf"),
-  detector: downloaded("silero-vad-v6.2-F32.gguf"),
+const here =
+  existsSync(cached(published.transcriber.name)) && existsSync(cached(published.detector.name));
+
+const InNewFolder = Layer.unwrap(
+  Effect.map(
+    Effect.acquireRelease(
+      Effect.promise(() => mkdtemp(join(tmpdir(), "lumkin-speech-"))),
+      (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
+    ),
+    (folder) => ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: folder })),
+  ),
+);
+
+const notModel = "Not a model";
+const wrongFile = {
+  url: `data:text/plain,${encodeURIComponent(notModel)}`,
+  checksum: createHash("sha256").update(notModel).digest("hex"),
+  size: notModel.length,
 };
-const here = existsSync(models.transcriber) && existsSync(models.detector);
+const NotModels = SpeechModels.layerFrom({
+  detector: { ...wrongFile, name: "detector" },
+  transcriber: { ...wrongFile, name: "transcriber" },
+});
+
+const nowhere = "data:,";
+const PublishedModels = SpeechModels.layerFrom({
+  detector: { ...published.detector, url: nowhere },
+  transcriber: { ...published.transcriber, url: nowhere },
+});
+
+const linked = Effect.gen(function* () {
+  const { paths } = yield* SpeechModels;
+
+  yield* Effect.promise(async () => {
+    for (const path of [paths.detector, paths.transcriber]) {
+      await mkdir(dirname(path), { recursive: true });
+      await symlink(cached(basename(path)), path);
+    }
+  });
+});
+
+const speech = (models: typeof NotModels, idle: Duration.Input = "5 minutes") =>
+  Speech.layerIdle(idle).pipe(Layer.provideMerge(models), Layer.provide(InNewFolder));
 
 const tone = Effect.promise(() => readFile(new URL("../tones/tone.ogg", import.meta.url))).pipe(
   Effect.map((bytes) => ({
@@ -35,15 +77,13 @@ const running = Effect.promise(() =>
 );
 
 describe("transcribing on the server itself", { concurrent: false }, () => {
-  it.live("says it couldn't when there is no model", () =>
+  it.live("says it couldn't when the model doesn't work", () =>
     Effect.gen(function* () {
       const { transcribe } = yield* Speech;
 
       expect(yield* Effect.flip(transcribe(yield* tone))).toMatchObject({ why: "unavailable" });
       expect(yield* running).toEqual([]);
-    }).pipe(
-      Effect.provide(Speech.layerFrom({ transcriber: "/missing.gguf", detector: "/missing.gguf" })),
-    ),
+    }).pipe(Effect.provide(speech(NotModels))),
   );
 
   it.live("says a file with no sound in it can't be used", () =>
@@ -61,7 +101,7 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
         ),
       ).toMatchObject({ why: "unusable" });
       expect(yield* running).toEqual([]);
-    }).pipe(Effect.provide(Speech.layerFrom(models))),
+    }).pipe(Effect.provide(speech(NotModels))),
   );
 
   it.live.skipIf(!here)(
@@ -71,6 +111,7 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
         const { transcribe } = yield* Speech;
         const recording = yield* tone;
 
+        yield* linked;
         expect(yield* transcribe(recording)).toBe("");
         const [first = 0] = yield* running;
         process.kill(first, "SIGKILL");
@@ -81,7 +122,7 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
 
         yield* Effect.sleep("1500 millis");
         expect(yield* running).toEqual([]);
-      }).pipe(Effect.provide(Speech.layerFrom(models, "1 second"))),
+      }).pipe(Effect.provide(speech(PublishedModels, "1 second"))),
     30_000,
   );
 });

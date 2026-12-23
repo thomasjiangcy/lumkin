@@ -15,6 +15,7 @@ import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
+import { SpeechGroup } from "./connections/speech.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Text } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
@@ -411,6 +412,7 @@ export const MemberApi = HttpApi.make("member")
   .add(TelegramGroup)
   .add(GoogleGroup)
   .add(CloudflareGroup)
+  .add(SpeechGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SettingsGroup);

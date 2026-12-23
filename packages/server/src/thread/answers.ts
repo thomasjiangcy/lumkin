@@ -87,6 +87,13 @@ export const transcriptionConnected = Effect.fn("answers.transcriptionConnected"
   ),
 );
 
+export const transcriptionOnServer = Effect.fn("answers.transcriptionOnServer")(() =>
+  nowConnected(
+    "transcription",
+    "The owner chose to transcribe audio on this server, for them and anyone they've invited.",
+  ),
+);
+
 export const useFreeSearch = Effect.fn("answers.useFreeSearch")(function* () {
   yield* Effect.flatMap(Search, ({ allowFree }) => allowFree);
   yield* searchConnected();

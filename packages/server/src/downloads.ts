@@ -1,0 +1,180 @@
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { PassThrough, Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createZstdDecompress } from "node:zlib";
+
+import { Effect, Fiber } from "effect";
+
+export type Wanted = {
+  readonly url: string;
+  readonly name: string;
+  readonly checksum: string;
+  readonly size: number;
+  readonly packed?: "zstd";
+};
+
+export type Download =
+  | { readonly _tag: "Absent" }
+  | { readonly _tag: "Ready" }
+  | { readonly _tag: "Downloading"; readonly received: number; readonly total: number | null }
+  | { readonly _tag: "Failed"; readonly message: string };
+
+const each = (chunkOf: (chunk: Buffer) => void) =>
+  new Transform({
+    transform(chunk: Buffer, _, done) {
+      chunkOf(chunk);
+      done(null, chunk);
+    },
+  });
+
+const present = ({ name, size }: Wanted, folder: string) =>
+  stat(join(folder, name)).then(
+    (found) => found.size === size,
+    () => false,
+  );
+
+export const downloader = Effect.fn("downloads.make")(function* (
+  what: string,
+  version: string,
+  files: ReadonlyArray<Wanted>,
+  directory: string,
+) {
+  const scope = yield* Effect.scope;
+  const folder = join(directory, version);
+  const allSizes = files.reduce((sum, { size }) => sum + size, 0);
+  let state: Download | undefined;
+
+  const fetchOne = async (file: Wanted, before: number, signal: AbortSignal) => {
+    const response = await fetch(file.url, { signal });
+
+    if (!response.ok || response.body === null) {
+      throw new Error(`The download answered ${response.status}.`);
+    }
+    const length = Number(response.headers.get("content-length")) || null;
+    const total = length === null ? null : allSizes - file.size + length;
+    const path = join(folder, file.name);
+    const partial = `${path}.partial`;
+    const hash = createHash("sha256");
+    let received = before;
+
+    state = { _tag: "Downloading", received, total };
+    await pipeline(
+      Readable.fromWeb(response.body),
+      each((chunk) => {
+        received += chunk.length;
+        state = { _tag: "Downloading", received, total };
+      }),
+      file.packed === "zstd" ? createZstdDecompress() : new PassThrough(),
+      each((chunk) => hash.update(chunk)),
+      createWriteStream(partial, { mode: 0o755 }),
+      { signal },
+    );
+    if (hash.digest("hex") !== file.checksum) {
+      await rm(partial, { force: true });
+      throw new Error(`What was downloaded isn't the ${what} it should be.`);
+    }
+    await rename(partial, path);
+  };
+
+  const download = Effect.tryPromise({
+    try: async (signal) => {
+      let before = 0;
+
+      await mkdir(folder, { recursive: true });
+      for (const file of files) {
+        if (!(await present(file, folder))) {
+          await fetchOne(file, before, signal);
+        }
+        before += file.size;
+      }
+      for (const other of await readdir(directory)) {
+        if (other !== version) {
+          await rm(join(directory, other), { recursive: true, force: true });
+        }
+      }
+    },
+    catch: (error) => (error instanceof Error ? error.message : String(error)),
+  }).pipe(
+    Effect.match({
+      onSuccess: (): Download => ({ _tag: "Ready" }),
+      onFailure: (message): Download => ({ _tag: "Failed", message }),
+    }),
+    Effect.tap((ended) =>
+      Effect.sync(() => {
+        state = ended;
+      }),
+    ),
+    Effect.tap((ended) =>
+      ended._tag === "Failed"
+        ? Effect.logWarning(`Couldn't download ${what}: ${ended.message}`)
+        : Effect.void,
+    ),
+    Effect.withSpan("downloads.download", {
+      attributes: { "download.what": what, "download.version": version },
+    }),
+  );
+
+  let running: Fiber.Fiber<Download> | undefined;
+  const wantedBy = new Set<string>();
+
+  const start = Effect.fnUntraced(function* (memberId: string) {
+    if (state?._tag !== "Downloading") {
+      wantedBy.clear();
+      state = { _tag: "Downloading", received: 0, total: null };
+      running = yield* Effect.forkIn(download, scope);
+    }
+    wantedBy.add(memberId);
+
+    return state;
+  });
+
+  const cancel = Effect.fnUntraced(function* (memberId: string) {
+    wantedBy.delete(memberId);
+
+    if (wantedBy.size > 0 || state?._tag !== "Downloading" || running === undefined) {
+      return;
+    }
+    yield* Fiber.interrupt(running);
+    yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
+    running = undefined;
+    state = undefined;
+  });
+
+  const look = Effect.gen(function* () {
+    if (state === undefined || state._tag === "Ready") {
+      const all = yield* Effect.promise(() =>
+        Promise.all(files.map((file) => present(file, folder))),
+      );
+
+      state = all.every(Boolean) ? { _tag: "Ready" } : undefined;
+    }
+
+    return state ?? ({ _tag: "Absent" } satisfies Download);
+  });
+
+  const ended = Effect.gen(function* () {
+    if (running !== undefined) {
+      yield* Fiber.await(running);
+    }
+
+    return yield* look;
+  });
+
+  const finished = Effect.fnUntraced(function* (memberId: string) {
+    const now = yield* look;
+
+    if (now._tag === "Ready") {
+      return now;
+    }
+    yield* start(memberId);
+
+    return yield* ended;
+  });
+
+  return { folder, state: look, start, cancel, ended, finished };
+});
+
+export type Downloader = Effect.Success<ReturnType<typeof downloader>>;
