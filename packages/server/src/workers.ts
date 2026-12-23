@@ -1,4 +1,4 @@
-import { Config, Effect, Layer, Option } from "effect";
+import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
@@ -27,6 +27,7 @@ import { inGroup, kindOf } from "#thread/kind.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
+import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { servicesIndex } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
@@ -74,7 +75,12 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Member
   >();
 
+  const { forget } = yield* LoadedFiles;
+
   return yield* step(claim).pipe(
+    Effect.onExit((exit) =>
+      Exit.isSuccess(exit) && exit.value === "continue" ? Effect.void : forget(claim.threadId),
+    ),
     Effect.provideService(
       ToolRegistry,
       toolsFor(kind, yield* isOperator, search, mcp, environment, sources, services),
@@ -96,4 +102,4 @@ export const Workers = Layer.effectDiscard(
 
     yield* Effect.forkScoped(Effect.all(workers, { concurrency: "unbounded", discard: true }));
   }),
-).pipe(Layer.provide(Summaries.layerMemory));
+).pipe(Layer.provide([Summaries.layerMemory, LoadedFiles.layerMemory]));

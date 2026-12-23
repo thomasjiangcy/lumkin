@@ -13,7 +13,7 @@ import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { instructionsFor } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
-import { loadFiles } from "./attachments.ts";
+import { LoadedFiles } from "./loaded-files.ts";
 import { forkOf } from "./threads.ts";
 
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
@@ -95,12 +95,14 @@ type Call = {
 };
 
 const call = Effect.fnUntraced(function* (
+  threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
-): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore> {
+): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
+  const { load } = yield* LoadedFiles;
   const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(events, request.instructions, {
-      files: yield* loadFiles(inPrompt(events).kept),
+      files: yield* load(threadId, inPrompt(events).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
       fork: request.fork,
@@ -200,7 +202,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
   for (;;) {
     const events = yield* history(claim);
-    const { responded, failure } = yield* call(events, request);
+    const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const now = yield* Clock.currentTimeMillis;

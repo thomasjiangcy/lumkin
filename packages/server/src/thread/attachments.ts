@@ -103,7 +103,10 @@ export const join = (chunks: ReadonlyArray<Uint8Array>) => {
   return bytes;
 };
 
-export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: ReadonlyArray<Event>) {
+export const loadFiles = Effect.fn("thread.loadFiles")(function* (
+  events: ReadonlyArray<Event>,
+  before: Loaded = new Map(),
+) {
   const store = yield* FileStore;
   const files = filesIn(events, ["input", "tool-finished"]);
   const loaded = new Map<string, Uint8Array | Page>();
@@ -112,6 +115,12 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (events: Readon
     files.values(),
     (file) =>
       Effect.gen(function* () {
+        const known = before.get(file.hash);
+
+        if (known !== undefined) {
+          loaded.set(file.hash, known);
+          return;
+        }
         switch (shownAs(file)) {
           case "whole": {
             loaded.set(file.hash, join(yield* Stream.runCollect(store.get(file.hash))));

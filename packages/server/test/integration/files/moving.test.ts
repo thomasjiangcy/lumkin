@@ -15,7 +15,7 @@ import {
   using,
   whileRunning,
 } from "../home.ts";
-import { startEmulator } from "../emulator.ts";
+import { calls, startEmulator } from "../emulator.ts";
 import { startBreakableObjectStore, startObjectStore } from "./object-store.ts";
 
 const server = { kind: "server" };
@@ -157,6 +157,53 @@ it.live("moves everyone's files to a bucket by asking, then deletes the old copi
         expect((yield* hers.ask(`/files/${hashOf("His recipe")}`)).status).toBe(404);
         expect(savedBy(ana.folder)).not.toContain("test-secret");
         expect(savedBy(join(ana.folder, "..", ".."))).not.toContain("test-secret");
+      }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("reads a picture from the bucket once for a reply, however many steps it takes", () =>
+  Effect.gen(function* () {
+    const store = yield* startBreakableObjectStore;
+    const model = yield* startEmulator([
+      {
+        id: "checks-the-time",
+        times: 2,
+        match: { textContains: "What is this?" },
+        reply: [{ type: "tool_call", name: "current_time", arguments: {} }],
+      },
+      { id: "reply", reply: [{ type: "text", text: "A picture." }] },
+    ]);
+
+    yield* both((hers) =>
+      Effect.gen(function* () {
+        const text = "Not really a picture";
+        const reads: Array<string> = [];
+
+        yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+        yield* hers.useBucket(store.address);
+        yield* hers.becomes({ _tag: "Kept", place: inBucket(store.address) });
+        const { hash } = yield* hers.upload(text);
+        store.breaks.when = ({ method, path }) => {
+          if (method === "GET" && path.includes(hash)) {
+            reads.push(path);
+          }
+          return false;
+        };
+
+        for (const turns of [1, 2]) {
+          yield* hers.ask("/threads/main/messages", {
+            content: [
+              { type: "text", text: "What is this?" },
+              ...(turns === 1 ? [{ type: "file", hash }] : []),
+            ],
+          });
+          yield* hers.settled(turns);
+        }
+        expect(yield* calls(model.url)).toHaveLength(4);
+        const forTheWorkspace = 1;
+        const forEachReply = 1;
+        expect(reads).toHaveLength(forTheWorkspace + 2 * forEachReply);
       }),
     );
   }).pipe(Effect.scoped),
