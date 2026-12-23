@@ -1,5 +1,7 @@
 import { Effect } from "effect";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
+
+import { run } from "./lumkin.ts";
 
 export const newPage = Effect.gen(function* () {
   const browser = yield* Effect.acquireRelease(
@@ -26,3 +28,53 @@ export const newPage = Effect.gen(function* () {
 
   return page;
 });
+
+export const connectingIOS = [
+  {
+    id: "ask",
+    match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
+    reply: [{ type: "tool_call", name: "connect_ios", arguments: {} }],
+  },
+  { id: "wait", match: {}, reply: [{ type: "text", text: "Ready when you are." }] },
+];
+
+export const signedUpPage = Effect.fnUntraced(function* (
+  directory: string,
+  url: string,
+  model: string,
+) {
+  const [page, init] = yield* Effect.all(
+    [newPage, run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url })],
+    { concurrency: "unbounded" },
+  );
+
+  yield* Effect.promise(async () => {
+    await page.goto(init.stdout.trim());
+    await page.getByRole("button", { name: "Create a passkey" }).click();
+    await page.getByText("Which provider should Lumkin use?").waitFor();
+    await page.evaluate(
+      (url) =>
+        fetch("/connections/openai", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url }),
+        }),
+      `${model}/v1`,
+    );
+  });
+
+  return page;
+});
+
+export const showIOSCode = async (page: Page) => {
+  await page
+    .getByRole("textbox", { name: "Write to Lumkin" })
+    .fill("Connect the app on my iPhone.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Connect the Lumkin app" }).click();
+  await page.getByRole("button", { name: "Use passkey" }).click();
+  const code = page.getByRole("img", { name: "The code for the Lumkin app" });
+  await code.waitFor();
+
+  return code;
+};

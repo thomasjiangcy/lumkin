@@ -1,0 +1,25 @@
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, it } from "@effect/vitest";
+
+import { filesFor } from "./design.ts";
+
+const at = (path: string) => readFileSync(join(import.meta.dirname, path), "utf8");
+
+it("has the values and flame that DESIGN.md and the page have; run pnpm tokens after changing them", () => {
+  for (const [name, text] of Object.entries(filesFor(at("../../DESIGN.md")))) {
+    expect(at(`Lumkin/Design/${name}`), name).toBe(text);
+  }
+});
+
+it("takes every colour, font and size on a screen from DESIGN.md", () => {
+  const own =
+    /\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|black|white|clear|accentColor)\b|(?:foregroundStyle|tint|fill|background)\((?:Color)?\.(?:primary|secondary|tertiary)|(?<!UI)Color\(|\.font\(\.(?!lumkin)|Font\.|systemFont|(?:padding|cornerRadius|spacing)(?:\(|: )(?:\.\w+, )?[1-9]/g;
+  const found = globSync("Lumkin/**/*.swift", {
+    cwd: import.meta.dirname,
+    exclude: ["Lumkin/Design/**"],
+  }).flatMap((path) => [...at(path).matchAll(own)].map(([value]) => `${path}: ${value}`));
+
+  expect(found).toEqual([]);
+});

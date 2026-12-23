@@ -10,7 +10,6 @@ import { Id } from "@lumkin/api/ids.ts";
 import type { AuthenticationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
-import { newSession } from "./sessions.ts";
 import { PasskeyNotVerified } from "./setup.ts";
 
 const Passkey = Schema.Struct({
@@ -52,7 +51,7 @@ export const authenticationOptions = Effect.fn("login.authenticationOptions")(fu
   return { challenge, rpId, timeout, userVerification: "required" as const };
 });
 
-export const signIn = Effect.fn("login.signIn")(function* (
+export const memberSigningIn = Effect.fn("login.memberSigningIn")(function* (
   publicUrl: URL,
   response: typeof AuthenticationResponse.Type,
 ) {
@@ -96,11 +95,8 @@ export const signIn = Effect.fn("login.signIn")(function* (
     return yield* new PasskeyNotVerified();
   }
 
-  return yield* control.withTransaction(
-    Effect.andThen(
-      control`update passkeys set counter = ${verification.authenticationInfo.newCounter}
-        where credential_id = ${response.id}`,
-      newSession(passkey.memberId),
-    ),
-  );
+  yield* control`update passkeys set counter = ${verification.authenticationInfo.newCounter}
+    where credential_id = ${response.id}`;
+
+  return passkey.memberId;
 });

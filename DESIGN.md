@@ -122,7 +122,7 @@ curves:
 
 # Lumkin's design
 
-The values above are the only place a colour, text size, space, corner, shadow or timing is written down. `pnpm tokens` turns them into `packages/web/src/tokens.css`. Other apps get theirs from this file too.
+The values above are the only place a colour, text size, space, corner, shadow or timing is written down. `pnpm tokens` turns them into `packages/web/src/tokens.css` for the page, and into `packages/ios/Lumkin/Design` for the iOS app.
 
 Before adding a value, try the ones here. A slightly lighter grey for one card isn't a reason; something with a new job is.
 

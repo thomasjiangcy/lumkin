@@ -97,11 +97,13 @@ export const cardFor = (
       ? escape(ranOutWords)
       : ask.kind === "machine"
         ? "You can add the machine from Lumkin's page"
-        : ask.kind === "invite"
-          ? `The link to send ${escape(ask.name)} is on Lumkin's page`
-          : ask.kind === "transcription"
-            ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
-            : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+        : ask.kind === "ios"
+          ? "You can connect the Lumkin app from Lumkin's page"
+          : ask.kind === "invite"
+            ? `The link to send ${escape(ask.name)} is on Lumkin's page`
+            : ask.kind === "transcription"
+              ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
+              : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {
