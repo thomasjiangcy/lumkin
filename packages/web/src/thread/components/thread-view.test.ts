@@ -3,7 +3,7 @@ import { Locator, Scene } from "@effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Component } from "@effect/ui";
 import { HtmlCommand } from "@effect/ui/html";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import type { ModelFailure } from "@lumkin/api/events.ts";
 import { uuid } from "#workbench/uuid.ts";
@@ -1227,6 +1227,12 @@ const failedWith = (
 });
 
 const hour = 3_600_000;
+const clockAt = (hours: number) =>
+  DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, hours)), {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+const friday = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 11, 4)), { weekday: "long" });
 
 it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   Effect.gen(function* () {
@@ -1244,10 +1250,10 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text("You've reached your Claude plan's usage limit.", { exact: false }))
       .toHaveCount(1)
-      .expect(Locator.text("It resets at 3:00 PM.", { exact: false }))
+      .expect(Locator.text(`It resets at ${clockAt(15)}.`, { exact: false }))
       .toHaveCount(1)
       .loaded("thread", failedWith({ ...limit, resetAt: props.now + 3 * 24 * hour }))
-      .expect(Locator.text("It resets on Friday at 8:00 AM.", { exact: false }))
+      .expect(Locator.text(`It resets on ${friday} at ${clockAt(8)}.`, { exact: false }))
       .toHaveCount(1);
   }),
 );
@@ -1281,7 +1287,7 @@ it.live("says which reminder didn't finish and why, without asking for a message
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(
         Locator.text(
-          "Bins reminder didn't finish. You've reached your Claude plan's usage limit. It resets at 3:00 PM.",
+          `Bins reminder didn't finish. You've reached your Claude plan's usage limit. It resets at ${clockAt(15)}.`,
           { exact: false },
         ),
       )

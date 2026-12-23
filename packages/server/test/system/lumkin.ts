@@ -19,6 +19,12 @@ export const target = executable === undefined ? "source" : "executable";
 
 const serverPackage = fileURLToPath(new URL("../..", import.meta.url));
 
+const session = {
+  PATH: process.env["PATH"],
+  XDG_RUNTIME_DIR: process.env["XDG_RUNTIME_DIR"],
+  DBUS_SESSION_BUS_ADDRESS: process.env["DBUS_SESSION_BUS_ADDRESS"],
+};
+
 const start = (
   args: ReadonlyArray<string>,
   env: Record<string, string>,
@@ -32,7 +38,7 @@ const start = (
 
   const child = spawn(file ?? "", [...first, ...args], {
     cwd: serverPackage,
-    env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "", ...env },
+    env: { ...session, HOME: process.env["HOME"], ...env },
     stdio: ["pipe", "pipe", "pipe"],
   });
 
@@ -100,7 +106,7 @@ export const runShell = (command: string, env: Record<string, string>) =>
   Effect.suspend(() =>
     watching(
       spawn("sh", ["-c", command], {
-        env: { PATH: process.env["PATH"] ?? "", ...env },
+        env: { ...session, ...env },
         stdio: ["ignore", "pipe", "pipe"],
       }),
     ),
