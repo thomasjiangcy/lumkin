@@ -73,6 +73,23 @@ export const changeInput = Effect.fn("queue.change")(function* (
   yield* sql`update queue set data = ${encoded} where id = ${id}`;
 });
 
+export const recordInputs = Effect.fnUntraced(function* (
+  claim: Claim,
+  inputs: ReadonlyArray<typeof Input.Type>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
+    appendInTransaction(claim, {
+      type: "input",
+      data: { receivedAt: createdAt, ...data, queueId: id },
+    }),
+  );
+
+  yield* Effect.forEach(inputs, ({ id }) => sql`delete from queue where id = ${id}`);
+
+  return events;
+});
+
 export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
@@ -83,16 +100,7 @@ export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
       const unready = waiting.findIndex(({ data }) => data.content.some(awaitsWords));
       const inputs = unready === -1 ? waiting : waiting.slice(0, unready);
 
-      const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
-        appendInTransaction(claim, {
-          type: "input",
-          data: { receivedAt: createdAt, ...data, queueId: id },
-        }),
-      );
-
-      yield* Effect.forEach(inputs, ({ id }) => sql`delete from queue where id = ${id}`);
-
-      return { inputs, events };
+      return { inputs, events: yield* recordInputs(claim, inputs) };
     }),
   );
 

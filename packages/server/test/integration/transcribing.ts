@@ -58,6 +58,9 @@ export const startCloudflare = Effect.acquireRelease(
                   : [200, { success: true, result: heard }];
 
             cloudflare.runs.push(said);
+            if (said === "never heard") {
+              return;
+            }
             expect(vad_filter).toBe(true);
             expect(request.headers.authorization).toBe(`Bearer ${account.token}`);
             response.writeHead(status);

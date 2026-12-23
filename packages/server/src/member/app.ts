@@ -23,7 +23,7 @@ import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
-import { Stops } from "#thread/stops.ts";
+import { stopThread } from "#thread/stops.ts";
 import { decline } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
@@ -125,12 +125,7 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
       ),
     )
     .handle("stop", ({ params }) =>
-      Effect.gen(function* () {
-        const id = yield* threadIn(params.id);
-        const { stop } = yield* Stops;
-
-        yield* stop(id);
-      }).pipe(Effect.orDie),
+      Effect.flatMap(threadIn(params.id), stopThread).pipe(Effect.asVoid, Effect.orDie),
     )
     .handle("ask", ({ params }) =>
       Effect.gen(function* () {

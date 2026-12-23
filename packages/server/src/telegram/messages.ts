@@ -14,7 +14,7 @@ import {
   wasPassed,
 } from "#external/threads.ts";
 import { personFor } from "#people.ts";
-import { Stops } from "#thread/stops.ts";
+import { stopThread } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
 
 const kinds: ReadonlyArray<readonly [string, string]> = [
@@ -369,8 +369,7 @@ export const stopped = Effect.fn("telegram.stopped")(function* (username: string
   if (Option.isNone(external)) {
     return false;
   }
-  const { stop } = yield* Stops;
-  const wasWorking = yield* stop(external.value.threadId);
+  const wasWorking = yield* stopThread(external.value.threadId);
 
   if (wasWorking) {
     yield* recordReceived({
