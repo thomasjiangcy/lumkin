@@ -4,7 +4,7 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
-import { localIn } from "#environment/environments.ts";
+import { Environments, localIn } from "#environment/environments.ts";
 import { copyAttachments, loadFiles, workspacePath } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
 import { threadFor } from "#external/threads.ts";
@@ -74,7 +74,7 @@ it.live("loads pictures whole and a page of text, and only names the rest", () =
 it.live("copies the files a message has into the thread's workspace, under their hash", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const workspace = yield* fs.makeTempDirectoryScoped();
+    const folder = yield* fs.makeTempDirectoryScoped();
     const notes = yield* put(encode("# Trip\nBook seats."));
     const sneaky = yield* put(encode("not outside"));
     const unnamed = yield* put(encode("no name"));
@@ -84,7 +84,7 @@ it.live("copies the files a message has into the thread's workspace, under their
       { ...unnamed, mediaType: "text/plain" },
     ];
 
-    yield* copyAttachments(main, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
+    yield* copyAttachments(main, [sent(files)]).pipe(Effect.provide(localIn(folder)));
 
     expect(files.map(workspacePath)).toEqual([
       `attachments/${notes.hash.slice(0, 8)}/notes.md`,
@@ -93,25 +93,47 @@ it.live("copies the files a message has into the thread's workspace, under their
     ]);
     expect(
       yield* Effect.forEach(files, (file) =>
-        fs.readFileString(`${workspace}/${workspacePath(file)}`),
+        fs.readFileString(`${folder}/workspace/${workspacePath(file)}`),
       ),
     ).toEqual(["# Trip\nBook seats.", "not outside", "no name"]);
   }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
 );
 
-it.live("keeps files sent in a group out of the owner's workspace", () =>
+it.live("keeps the files sent in each group in that group's own folder", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const workspace = yield* fs.makeTempDirectoryScoped();
-    const group = yield* threadFor("telegram", "-100", "shared");
+    const folder = yield* fs.makeTempDirectoryScoped();
+    const climbing = yield* threadFor("telegram", "-100", "shared");
+    const family = yield* threadFor("telegram", "-200", "shared");
     const own = yield* threadFor("telegram", "42", "private");
-    const files = [{ ...(yield* put(encode("Hi."))), mediaType: "text/plain", name: "a.txt" }];
-    const copied = fs.exists(`${workspace}/attachments`);
+    const copy = Effect.fnUntraced(function* (threadId: string, name: string) {
+      const file = { ...(yield* put(encode(name))), mediaType: "text/plain", name };
 
-    yield* copyAttachments(group.threadId, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
-    expect(yield* copied).toBe(false);
+      yield* copyAttachments(threadId, [sent([file])]);
 
-    yield* copyAttachments(own.threadId, [sent(files)]).pipe(Effect.provide(localIn(workspace)));
-    expect(yield* copied).toBe(true);
+      return workspacePath(file);
+    });
+
+    yield* Effect.gen(function* () {
+      const paths = [
+        yield* copy(own.threadId, "own.txt"),
+        yield* copy(climbing.threadId, "climbing.txt"),
+        yield* copy(family.threadId, "family.txt"),
+      ];
+      const folders = yield* Effect.forEach([own, climbing, family], ({ threadId }) =>
+        Effect.flatMap(Environments, ({ forThread }) =>
+          Effect.map(forThread(threadId), ({ cwd }) => cwd),
+        ),
+      );
+      const found = yield* Effect.forEach(folders, (cwd) =>
+        Effect.forEach(paths, (path) => fs.exists(`${cwd}/${path}`)),
+      );
+
+      expect(found).toEqual([
+        [true, false, false],
+        [false, true, false],
+        [false, false, true],
+      ]);
+    }).pipe(Effect.provide(localIn(folder)));
   }).pipe(Effect.scoped, Effect.provide([Local, NodeServices.layer, NewDatabase])),
 );

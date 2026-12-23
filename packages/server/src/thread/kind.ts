@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -9,18 +9,18 @@ export type Kind = typeof Kind.Type;
 
 export const inGroup = (kind: Kind) => kind === "shared" || kind === "shared-automation";
 
-const readKind = Effect.fnUntraced(function* (threadId: string) {
+const read = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Id,
-    Result: Schema.Struct({ kind: Kind, home: Schema.NullOr(Id) }),
+    Result: Schema.Struct({ kind: Kind, home: Schema.NullOr(Id), workspaceId: Schema.NullOr(Id) }),
     execute: (id) => sql`
       select case
         when threads.main = 1 or parent.main = 1 then 'main'
         when external_threads.audience = 'private' then 'private'
         when automation_runs.id is not null then 'automation'
         else 'shared'
-      end as kind, automations.thread_id as home
+      end as kind, automations.thread_id as home, external_threads.workspace_id as workspaceId
       from threads
       left join events on events.id = threads.parent_event_id
       left join threads as parent on parent.id = events.thread_id
@@ -34,8 +34,23 @@ const readKind = Effect.fnUntraced(function* (threadId: string) {
   return yield* find(threadId);
 });
 
-export const kindOf = Effect.fn("threads.kindOf")(function* (threadId: string) {
-  const { kind, home } = yield* readKind(threadId);
+const placeOf = Effect.fnUntraced(function* (threadId: string) {
+  const thread = yield* read(threadId);
 
-  return home !== null && inGroup((yield* readKind(home)).kind) ? "shared-automation" : kind;
+  if (thread.home === null) {
+    return thread;
+  }
+  const home = yield* read(thread.home);
+
+  return inGroup(home.kind) ? { ...home, kind: "shared-automation" as const } : thread;
 });
+
+export const kindOf = Effect.fn("threads.kindOf")((threadId: string) =>
+  Effect.map(placeOf(threadId), ({ kind }) => kind),
+);
+
+export const groupWorkspaceOf = Effect.fn("threads.groupWorkspaceOf")((threadId: string) =>
+  Effect.map(placeOf(threadId), ({ kind, workspaceId }) =>
+    inGroup(kind) ? Option.some(workspaceId ?? threadId) : Option.none(),
+  ),
+);

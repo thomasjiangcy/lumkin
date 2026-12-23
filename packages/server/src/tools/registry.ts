@@ -144,6 +144,13 @@ export const toolsFor = (
           withContext(deleteScheduled, services),
         ];
 
+  const files = [
+    withContext(withService(readFile, Environment, environment), services),
+    withService(writeFile, Environment, environment),
+    withService(editFile, Environment, environment),
+    withService(shell, Environment, environment),
+  ];
+
   if (inGroup(kind)) {
     const [createEvent, listEvents, updateEvent, deleteEvent] = groupCalendar;
 
@@ -157,6 +164,7 @@ export const toolsFor = (
       fetchAgain,
       listen,
       ...scheduling,
+      ...files,
     ];
   }
   const [createEvent, listEvents, updateEvent, deleteEvent] = ownCalendar;
@@ -192,9 +200,6 @@ export const toolsFor = (
     fetchAgain,
     listen,
     ...scheduling,
-    withContext(withService(readFile, Environment, environment), services),
-    withService(writeFile, Environment, environment),
-    withService(editFile, Environment, environment),
-    withService(shell, Environment, environment),
+    ...files,
   ];
 };
