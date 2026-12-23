@@ -1,0 +1,49 @@
+import type { Effect } from "effect";
+
+import type { startTelegramBot } from "./connections/telegram-api.ts";
+
+type Bot = Effect.Success<ReturnType<typeof startTelegramBot>>;
+
+export const chatting = (bot: Bot, username: string) => {
+  const handle = `@${username}`;
+  let last = 0;
+  const arrives = (fields: Record<string, unknown>) => {
+    last += 1;
+    const update = { update_id: last, ...fields };
+    bot.receive({ ...update, raw: update });
+  };
+
+  return {
+    says: (from: number, text: string, chat = from) => {
+      const id = last + 1;
+      arrives({
+        message: {
+          message_id: id,
+          date: 1_797_500_000,
+          chat: { id: chat, type: chat < 0 ? "group" : "private" },
+          from: { id: from, is_bot: false, first_name: `Person ${from}` },
+          text,
+          ...(text.startsWith(handle)
+            ? { entities: [{ type: "mention", offset: 0, length: handle.length }] }
+            : {}),
+        },
+      });
+    },
+    adds: (from: number, chat: number) =>
+      arrives({
+        my_chat_member: {
+          chat: { id: chat, type: "group" },
+          from: { id: from },
+          old_chat_member: { status: "left" },
+          new_chat_member: { status: "member" },
+        },
+      }),
+    presses: (from: number, data: string) =>
+      arrives({ callback_query: { id: `press-${last + 1}`, from: { id: from }, data } }),
+    told: (chat: number) =>
+      bot.asked
+        .filter(({ method, body }) => method === "sendMessage" && body["chat_id"] === chat)
+        .map(({ body }) => body["text"]),
+    did: (method: string) => bot.asked.filter((each) => each.method === method),
+  };
+};

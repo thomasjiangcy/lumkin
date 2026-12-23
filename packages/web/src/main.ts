@@ -66,7 +66,15 @@ const page = (root: HTMLElement) => {
   if (asking !== null) {
     document.title = "Lumkin";
 
-    return BrowserHost.mount(AskPage, { id: asking, origin: location.origin }, root);
+    return BrowserHost.mount(
+      AskPage,
+      {
+        id: asking,
+        origin: location.origin,
+        cloudflare: location.hash === "#cloudflare",
+      },
+      root,
+    );
   }
 
   if (location.pathname === "/sign-in") {

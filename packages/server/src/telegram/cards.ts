@@ -2,7 +2,13 @@ import { Schema } from "effect";
 
 import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
 
-import type { Card } from "#connections/telegram.ts";
+import {
+  localModel,
+  type LocalTranscriptionStatus,
+} from "@lumkin/api/connections/local-transcription.ts";
+
+import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
+import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
 import { failureWords, type Why } from "./failures.ts";
 import { escape } from "./format.ts";
@@ -11,6 +17,7 @@ export interface Asked {
   readonly id: string;
   readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
+  readonly local?: typeof LocalTranscriptionStatus.Type | null;
 }
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
@@ -46,8 +53,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
     }
     case "search":
       return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
-    case "cloudflare":
-      return "Disconnect Cloudflare? I won't be able to transcribe audio from you, or anyone you've invited.";
+    case "transcription":
+      return "Turn off transcription? I won't be able to transcribe audio from you, or anyone you've invited.";
     case "telegram":
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
     case "machine":
@@ -57,8 +64,66 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
 
 const signInsWords = "You can see where you're signed in on Lumkin's page";
 
+const forgets = (site: string, key = "key") =>
+  `\n\nI'll forget your ${site} ${key}. The ${key} itself still works until you delete it at ${site}.`;
+
+const modelKeys: Readonly<Record<typeof ModelProvider.Type, string>> = {
+  claude_plan: "",
+  chatgpt_plan: "",
+  anthropic_api: forgets("Anthropic"),
+  openai_api: forgets("OpenAI"),
+};
+
+const transcriptionKeys: Readonly<Record<typeof TranscriptionService.Type, string>> = {
+  cloudflare_workers_ai: forgets("Cloudflare", "token"),
+};
+
+const forgottenKey = (from: typeof Disconnecting.Type) => {
+  switch (from.kind) {
+    case "model":
+      return modelKeys[from.provider];
+    case "search":
+      return from.withKey ? forgets("Parallel") : "";
+    case "transcription":
+      return from.keyFor === null ? "" : transcriptionKeys[from.keyFor];
+    default:
+      return "";
+  }
+};
+
+const disconnectButton = ({ kind }: typeof Disconnecting.Type) =>
+  kind === "machine" ? "Remove" : kind === "transcription" ? "Turn off" : "Disconnect";
+
+const linkTo = (page: string, words: string) => `<a href="${page}">${words}</a>`;
+
+const localWords = (
+  status: Exclude<typeof LocalTranscriptionStatus.Type, { _tag: "DoesNotFit" }>,
+) => {
+  const model = linkTo(localModel.page, localModel.name);
+
+  switch (status._tag) {
+    case "Absent":
+      return {
+        said: `I need a model to transcribe audio. I recommend ${model}, which runs free on your server, in ${linkTo(localModel.languagesPage, localModel.languages)}.`,
+        choose: "Download",
+      };
+    case "Ready":
+      return {
+        said: `I need a model to transcribe audio. ${model} is already on your server.`,
+        choose: "Use it",
+      };
+    case "DownloadFailed":
+      return { said: `The download of ${model} stopped.`, choose: "Try again" };
+    case "Downloading":
+      return {
+        said: `Downloading ${model} to your server. I'll tell you when it's ready.`,
+        choose: null,
+      };
+  }
+};
+
 export const cardFor = (
-  { id, ask, ranOut }: Asked,
+  { id, ask, ranOut, local = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
@@ -79,17 +144,39 @@ export const cardFor = (
   if (ask.kind === "disconnect") {
     return {
       chat_id: chatId,
-      text: escape(disconnectQuestion(ask.from)),
+      text: escape(`${disconnectQuestion(ask.from)}${forgottenKey(ask.from)}`),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
           [
             notNow,
             {
-              text: ask.from.kind === "machine" ? "Remove" : "Disconnect",
+              text: disconnectButton(ask.from),
               callback_data: `disconnect:${id}`,
             },
           ],
+        ],
+      },
+    };
+  }
+  if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
+    const { said, choose } = localWords(local);
+    const cloudflare = `${page}#cloudflare`;
+    const first: Button =
+      choose === null
+        ? { text: "Cancel", callback_data: `stop:${id}` }
+        : { text: choose, callback_data: `download:${id}` };
+    const written = `${said}\n\nOr use Cloudflare on Lumkin's page:\n\n<code>${escape(cloudflare)}</code>`;
+
+    return {
+      chat_id: chatId,
+      text: pageLinked === "button" ? said : written,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_markup: {
+        inline_keyboard: [
+          pageLinked === "button" ? [first, { text: "Use Cloudflare", url: cloudflare }] : [first],
+          ...(choose === null ? [] : [[notNow]]),
         ],
       },
     };
@@ -176,6 +263,10 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
       .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
   const offered = (words: string) =>
     sent.reply_markup.inline_keyboard.flat().some(({ text }) => text === words);
+
+  if (card.accepted && (pressedWith("download") || pressedWith("stop"))) {
+    return "I can transcribe audio now.";
+  }
   const said = !card.accepted
     ? "Not now."
     : sent.text.startsWith(signInsWords)
@@ -186,20 +277,34 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
           ? "Searching with Parallel."
           : offered("Remove")
             ? "Removed."
-            : offered("Get the link")
-              ? "Joined."
-              : pressedWith("disconnect")
-                ? "Disconnected."
-                : "Connected.";
+            : offered("Turn off")
+              ? "Turned off."
+              : offered("Get the link")
+                ? "Joined."
+                : pressedWith("disconnect")
+                  ? "Disconnected."
+                  : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
+
+export const closedCard = (
+  card: { readonly payload: string; readonly accepted: boolean },
+  chatId: number,
+): Card => ({
+  chat_id: chatId,
+  text: closedText(card),
+  parse_mode: "HTML",
+  link_preview_options: { is_disabled: true },
+});
 
 const answers = {
   no: "decline",
   switch: "switch",
   search: "search",
   disconnect: "disconnect",
+  download: "download",
+  stop: "stop",
 } as const;
 
 const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);

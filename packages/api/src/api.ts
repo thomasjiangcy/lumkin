@@ -27,7 +27,12 @@ import {
   SignedIn,
   SignIn,
 } from "./login.ts";
-import { ModelProvider, TranscriptionProblem, TranscriptionProvider } from "./providers.ts";
+import {
+  ModelProvider,
+  TranscriptionProblem,
+  TranscriptionProvider,
+  TranscriptionService,
+} from "./providers.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -127,7 +132,10 @@ export const Disconnecting = Schema.Union([
     next: Schema.NullOr(ModelProvider),
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
-  Schema.Struct({ kind: Schema.Literal("cloudflare") }),
+  Schema.Struct({
+    kind: Schema.Literal("transcription"),
+    keyFor: Schema.NullOr(TranscriptionService),
+  }),
   Schema.Struct({
     kind: Schema.Literal("telegram"),
     account: Schema.String,

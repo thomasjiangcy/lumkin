@@ -189,6 +189,7 @@ export const TranscriptionAskNoDeps = Html.component({
     id: Schema.String,
     thread: ThreadId,
     toolCallId: Schema.NullOr(Schema.String),
+    start: Schema.Literals(["local", "cloudflare"]),
   }),
   model: Schema.Struct({
     step: Schema.Literals(["loading", "unread", "retrying", "local", "cloudflare"]),
@@ -212,7 +213,7 @@ export const TranscriptionAskNoDeps = Html.component({
       failure: null,
     };
 
-    return $.props.toolCallId === null
+    return $.props.start === "cloudflare"
       ? { ...fresh, step: "cloudflare" as const }
       : $.set({ ...fresh, step: "loading" }).run(ReadLocal.make({}));
   },

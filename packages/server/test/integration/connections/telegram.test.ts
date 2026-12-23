@@ -1026,7 +1026,7 @@ it.live(
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.id}`,
         });
-        expect(yield* sentFor(ask.eventId)).toBe(false);
+        expect(yield* sentFor(ask.eventId)).toEqual(Option.none());
         yield* recordSent({
           externalThreadId,
           externalId: "30",
@@ -1034,7 +1034,7 @@ it.live(
           part: 0,
           payload: JSON.stringify(card),
         });
-        expect(yield* sentFor(ask.eventId)).toBe(true);
+        expect(yield* sentFor(ask.eventId)).toMatchObject({ value: { externalId: "30" } });
         expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
         expect(yield* answer(bot.username, pressing(20, 8, `no:${ask.id}`))).toEqual(

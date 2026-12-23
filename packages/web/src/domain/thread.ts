@@ -135,15 +135,16 @@ const scriptWords = (code: string): ToolWords => {
 };
 
 const disconnectWords = (service: string, account: string): ToolWords => {
+  if (service === "transcription") {
+    return { doing: "Turning off transcription", did: "Turned off transcription" };
+  }
   const what = Schema.is(ModelProvider)(service)
     ? `your ${credentialNames[service]}`
     : service === "search"
       ? "web search"
       : service === "telegram"
         ? "Telegram"
-        : service === "cloudflare"
-          ? "Cloudflare"
-          : account || "Google";
+        : account || "Google";
 
   return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
 };

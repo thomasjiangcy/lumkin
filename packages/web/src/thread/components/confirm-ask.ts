@@ -14,6 +14,7 @@ import {
   onPlan,
   providerNames,
   providerOf,
+  transcriptionServices,
 } from "#domain/providers.ts";
 import { AskFlag, AskHead, declineAsk } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
@@ -78,8 +79,8 @@ const Asked = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("disconnect"), from: Disconnecting }),
 ]);
 
-const forgottenKey = (name: string) =>
-  `Lumkin forgets your ${name} key. The key itself still works until you delete it at ${name}.`;
+const forgottenKey = (name: string, key = "key") =>
+  `Lumkin forgets your ${name} ${key}. The ${key} itself still works until you delete it at ${name}.`;
 
 const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
@@ -125,11 +126,14 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: "Lumkin will ask to connect it again the next time it needs to search.",
         note: from.withKey ? forgottenKey("Parallel") : null,
       };
-    case "cloudflare":
+    case "transcription":
       return {
-        title: "Disconnect Cloudflare?",
+        title: "Turn off transcription?",
         facts: "Lumkin won't be able to transcribe audio from you, or anyone you've invited.",
-        note: "Lumkin forgets your Cloudflare token. The token itself still works until you delete it at Cloudflare.",
+        note:
+          from.keyFor === null
+            ? null
+            : forgottenKey(transcriptionServices[from.keyFor].name, "token"),
       };
     case "telegram":
       return {
@@ -146,6 +150,17 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
   }
 };
 
+const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
+  switch (kind) {
+    case "machine":
+      return { accept: "Remove", accepting: "Removing…", accepted: "Removed" };
+    case "transcription":
+      return { accept: "Turn off", accepting: "Turning off…", accepted: "Turned off" };
+    default:
+      return { accept: "Disconnect", accepting: "Disconnecting…", accepted: "Disconnected" };
+  }
+};
+
 export const wordsFor = (asked: typeof Asked.Type) =>
   asked.kind === "switch-model"
     ? {
@@ -158,13 +173,7 @@ export const wordsFor = (asked: typeof Asked.Type) =>
       }
     : {
         ...disconnectWords(asked.from),
-        ...(asked.from.kind === "machine"
-          ? { accept: "Remove", accepting: "Removing…", accepted: "Removed" }
-          : {
-              accept: "Disconnect",
-              accepting: "Disconnecting…",
-              accepted: "Disconnected",
-            }),
+        ...buttonWords(asked.from),
       };
 
 export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
@@ -178,7 +187,7 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Logo(h, providerOf[asked.from.provider]);
     case "search":
       return ParallelMark(h);
-    case "cloudflare":
+    case "transcription":
       return Icon(h, AudioLines);
     case "telegram":
       return TelegramMark(h);

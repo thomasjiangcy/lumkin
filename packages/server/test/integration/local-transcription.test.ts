@@ -9,7 +9,10 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
-import { inControl, twoPeople, using } from "./home.ts";
+import { Telegram } from "#connections/telegram.ts";
+import { chatting } from "./chatting.ts";
+import { startTelegramBot } from "./connections/telegram-api.ts";
+import { eventually, inControl, twoPeople, using } from "./home.ts";
 import { account, open, startCloudflare } from "./transcribing.ts";
 
 const startModels = Effect.acquireRelease(
@@ -161,6 +164,73 @@ it.live("downloads what transcribes on the server once the operator chooses it",
   }).pipe(Effect.scoped),
 );
 
+it.live("turns off by asking, and is ready to turn on again without another download", () =>
+  Effect.gen(function* () {
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const local = "/connections/transcription/local";
+          const provider = inControl(home, sharedSetting("transcription.provider"));
+
+          expect((yield* hers.says("Stop listening")).said).toContain("Transcription isn't on.");
+          yield* hers.ask(local, {});
+          yield* eventually(
+            Effect.suspend(() => {
+              models.finish();
+              return Effect.flatMap(provider, Effect.fromOption);
+            }),
+          );
+          const { asks } = yield* hers.says("Stop listening");
+          expect(asks).toMatchObject([
+            { kind: "disconnect", from: { kind: "transcription", keyFor: null } },
+          ]);
+          yield* hers.ask(`/threads/main/asks/${asks[0].toolCallId}/disconnect`, {});
+          yield* hers.answered;
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+
+          const requests = models.requests.length;
+          expect(yield* bodyOf(hers.ask(local, {}))).toEqual({ _tag: "Ready" });
+          expect(yield* provider).toMatchObject({ value: "local" });
+          expect(models.requests).toHaveLength(requests);
+        }),
+      () => lumkinWith({ localTranscription: localFrom(models.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a download when transcription is turned off", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+    const models = yield* startModels;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const local = "/connections/transcription/local";
+
+          yield* hers.ask("/connections/cloudflare", account);
+          expect(yield* bodyOf(hers.ask(local, {}))).toMatchObject({ _tag: "Downloading" });
+          const { asks } = yield* hers.says("Stop listening");
+          yield* hers.ask(`/threads/main/asks/${asks[0].toolCallId}/disconnect`, {});
+          models.finish();
+          expect(yield* bodyOf(hers.ask(local))).toEqual({ _tag: "Absent" });
+          expect(yield* inControl(home, sharedSetting("transcription.provider"))).toMatchObject({
+            _tag: "None",
+          });
+        }),
+      () =>
+        lumkinWith({
+          cloudflare: Cloudflare.layerAt(cloudflare.url),
+          localTranscription: localFrom(models.url),
+        }),
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("stops the download when the operator connects Cloudflare instead", () =>
   Effect.gen(function* () {
     const cloudflare = yield* startCloudflare;
@@ -208,6 +278,88 @@ it.live("doesn't download what the server has no room for", () =>
           expect(models.requests).toEqual([]);
         }),
       () => lumkinWith({ localTranscription: localFrom(models.url, 1e15) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("downloads from Telegram, and keeps the card there up to date", () =>
+  Effect.gen(function* () {
+    const token = "123:fake";
+    const models = yield* startModels;
+    const bot = yield* startTelegramBot(token, "lumkin_home_bot");
+    const chat = chatting(bot, "lumkin_home_bot");
+    const account = 7;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const local = "/connections/transcription/local";
+          const card = Effect.sync(() => {
+            const body: Record<string, unknown> =
+              [...chat.did("sendMessage"), ...chat.did("editMessageText")]
+                .map(({ body }) => body)
+                .filter(({ text }) => String(text).includes("ranscribe"))
+                .at(-1) ?? {};
+            const { inline_keyboard: rows = [] } = Object(body["reply_markup"]);
+
+            return {
+              text: String(body["text"]).replaceAll(/<[^>]+>/g, ""),
+              buttons: rows.flat().map(({ text }: { text: string }) => text),
+              press: rows[0]?.[0]?.callback_data,
+            };
+          });
+          const says = (words: string) =>
+            eventually(Effect.filterOrFail(card, ({ text }) => text.startsWith(words)));
+          const press = Effect.map(card, (now) => chat.presses(account, now.press));
+          const provider = inControl(home, sharedSetting("transcription.provider"));
+
+          yield* hers.ask("/connections/telegram", { token });
+          const { text } = yield* hers.ask("/connections/telegram/pairing", {});
+          chat.says(account, `/start ${new URL(JSON.parse(text).link).searchParams.get("start")}`);
+          yield* eventually(
+            Effect.suspend(() =>
+              chat.told(account).length > 0 ? Effect.void : Effect.fail("Not yet"),
+            ),
+          );
+          chat.says(account, "Listen to audio");
+          expect((yield* says("I need a model")).buttons).toEqual([
+            "Download",
+            "Use Cloudflare",
+            "Not now",
+          ]);
+          expect(models.requests).toEqual([]);
+
+          yield* press;
+          expect((yield* says("Downloading")).buttons).toEqual(["Cancel", "Use Cloudflare"]);
+          yield* press;
+          yield* says("I need a model");
+          expect(yield* bodyOf(hers.ask(local))).toEqual({ _tag: "Absent" });
+
+          models.broken = true;
+          yield* press;
+          expect((yield* says("The download of")).buttons).toEqual([
+            "Try again",
+            "Use Cloudflare",
+            "Not now",
+          ]);
+          models.broken = false;
+
+          yield* hers.ask(local, {});
+          yield* says("Downloading");
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+          yield* eventually(
+            Effect.filterOrFail(bodyOf(hers.ask(local)), ({ received }) => received === 22),
+          );
+          models.finish();
+          expect(yield* says("I can transcribe audio now.")).toMatchObject({ buttons: [] });
+          expect(yield* provider).toMatchObject({ value: "local" });
+        }),
+      () =>
+        lumkinWith({
+          telegram: Telegram.layerAt(bot.url),
+          localTranscription: localFrom(models.url),
+        }),
     );
   }).pipe(Effect.scoped),
 );

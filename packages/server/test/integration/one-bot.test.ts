@@ -7,6 +7,7 @@ import { lumkinWith } from "#cli/serve.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { pairedWords, takenWords } from "#telegram/polling.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";
+import { chatting } from "./chatting.ts";
 import { startEmulator } from "./emulator.ts";
 import {
   eventually,
@@ -24,51 +25,6 @@ const handle = `@${username}`;
 const accounts = { ana: 7, ben: 8, stranger: 9 };
 const herGroup = -100;
 const hisGroup = -200;
-
-type Bot = Effect.Success<ReturnType<typeof startTelegramBot>>;
-
-const chatting = (bot: Bot) => {
-  let last = 0;
-  const arrives = (fields: Record<string, unknown>) => {
-    last += 1;
-    const update = { update_id: last, ...fields };
-    bot.receive({ ...update, raw: update });
-  };
-
-  return {
-    says: (from: number, text: string, chat = from) => {
-      const id = last + 1;
-      arrives({
-        message: {
-          message_id: id,
-          date: 1_797_500_000,
-          chat: { id: chat, type: chat < 0 ? "group" : "private" },
-          from: { id: from, is_bot: false, first_name: `Person ${from}` },
-          text,
-          ...(text.startsWith(handle)
-            ? { entities: [{ type: "mention", offset: 0, length: handle.length }] }
-            : {}),
-        },
-      });
-    },
-    adds: (from: number, chat: number) =>
-      arrives({
-        my_chat_member: {
-          chat: { id: chat, type: "group" },
-          from: { id: from },
-          old_chat_member: { status: "left" },
-          new_chat_member: { status: "member" },
-        },
-      }),
-    presses: (from: number, data: string) =>
-      arrives({ callback_query: { id: `press-${last + 1}`, from: { id: from }, data } }),
-    told: (chat: number) =>
-      bot.asked
-        .filter(({ method, body }) => method === "sendMessage" && body["chat_id"] === chat)
-        .map(({ body }) => body["text"]),
-    did: (method: string) => bot.asked.filter((each) => each.method === method),
-  };
-};
 
 const until = (done: () => boolean) =>
   eventually(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
@@ -113,7 +69,7 @@ const withOneBot = <A, E>(
 ) =>
   Effect.gen(function* () {
     const bot = yield* startTelegramBot(token, username);
-    const chat = chatting(bot);
+    const chat = chatting(bot, username);
 
     return yield* twoPeople(
       ([ana, ben], home) =>

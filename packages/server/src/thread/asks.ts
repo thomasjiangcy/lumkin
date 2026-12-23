@@ -91,6 +91,19 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: string
   });
 });
 
+export const threadsAsking = Effect.fn("asks.threadsAsking")(function* (kind: Kind) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: AskKind,
+    Result: Schema.Struct({ threadId: Id }),
+    execute: (kind) => sql`
+      select distinct thread_id as threadId from asks where kind = ${kind} and answer is null
+    `,
+  });
+
+  return (yield* find(kind)).map(({ threadId }) => threadId);
+});
+
 export const askById = Effect.fn("asks.byId")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({

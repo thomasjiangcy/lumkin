@@ -6,7 +6,8 @@ const props = {
   thread: "main" as const,
   id: "ask-call-audio",
   toolCallId: "call-audio",
-};
+  start: "local",
+} as const;
 const local = {
   step: "local",
   local: { state: "absent" },
