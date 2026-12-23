@@ -151,7 +151,8 @@ export const make = Effect.fn("chatgpt.make")(function* (issuerUrl: string) {
 
   const finish = Effect.fn("chatgpt.finish")(function* (address: Redacted.Redacted<string>) {
     const failed = (reason: string) => Effect.fail(new SignInFailed({ reason }));
-    const callback = URL.parse(Redacted.value(address).trim());
+    const pasted = Redacted.value(address).trim();
+    const callback = URL.parse(pasted) ?? URL.parse(`http://${pasted}`);
 
     if (callback === null) {
       return yield* failed("what was pasted isn't an address");
