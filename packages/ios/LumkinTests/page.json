@@ -1223,6 +1223,12 @@
     },
     {
       "connected": {
+        "kind": "large-files"
+      },
+      "words": "Turned on big files"
+    },
+    {
+      "connected": {
         "kind": "invite",
         "name": "Ana"
       },

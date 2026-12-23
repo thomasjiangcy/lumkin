@@ -31,6 +31,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return { mark: GoogleMark(h), title: "Connect Google" };
     case "telegram":
       return { mark: TelegramMark(h), title: "Connect Telegram" };
+    case "large-files":
+      return { mark: TelegramMark(h), title: "Download big files from Telegram" };
     case "transcription":
       return { mark: Icon(h, AudioLines), title: "Let Lumkin transcribe audio" };
     case "machine":

@@ -10,7 +10,7 @@ import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { workspacePath } from "#thread/attachments.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { withWords } from "#thread/recordings.ts";
-import { makeTool, ToolFailed } from "./tool.ts";
+import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
 
 const transcribingLasts = Duration.minutes(5);
 
@@ -18,7 +18,11 @@ const Row = Schema.Struct({ seq: Schema.Int, content: Schema.fromJsonString(Cont
 
 type Part = (typeof Content.Type)[number];
 
-type Fetched = { readonly ok: boolean; readonly parts: ReadonlyArray<Part> };
+type Fetched = {
+  readonly ok: boolean;
+  readonly needsSetup?: boolean;
+  readonly parts: ReadonlyArray<Part>;
+};
 
 const said = (text: string): Part => ({ type: "text", text });
 
@@ -133,11 +137,16 @@ export const fetchFiles = makeTool({
                 ),
               ),
             SourceNeedsSetup: ({ upTo }) =>
-              Effect.succeed(
-                failed(
-                  `Couldn't get ${name}: ${source.name} only gives Lumkin files up to ${megabytes(upTo)}. ${operator ? "" : "Only the person who runs this Lumkin can set up bigger ones, once for everyone. "}Ask the owner to attach it on Lumkin's page instead.`,
+              Effect.succeed({
+                ...failed(
+                  `Couldn't get ${name}: ${source.name} only gives Lumkin files up to ${megabytes(upTo)}. ${
+                    operator
+                      ? "To ask the owner to set up bigger ones, fetch this message on its own."
+                      : "Only the person who runs this Lumkin can set up bigger ones, once for everyone. Ask the owner to attach it on Lumkin's page instead."
+                  }`,
                 ),
-              ),
+                needsSetup: true,
+              }),
             UploadTooLarge: () => Effect.succeed(failed(tooLarge)),
             FileError: () =>
               Effect.succeed(failed(`Couldn't get ${name}: it couldn't be saved on the server.`)),
@@ -159,6 +168,7 @@ export const fetchFiles = makeTool({
             if (content === undefined) {
               return {
                 failed: true,
+                needsSetup: false,
                 parts: [said(`Message ${id}: there's no such message in this thread.`)],
               };
             }
@@ -169,6 +179,7 @@ export const fetchFiles = makeTool({
             if (missing.length === 0) {
               return {
                 failed: false,
+                needsSetup: false,
                 parts: [said(`Message ${id}: nothing to fetch. Its files are already here.`)],
               };
             }
@@ -176,6 +187,7 @@ export const fetchFiles = makeTool({
 
             return {
               failed: each.every(({ ok }) => !ok),
+              needsSetup: each.some(({ needsSetup }) => needsSetup === true),
               parts: [said(`Message ${id}:`), ...each.flatMap(({ parts }) => parts)],
             };
           }),
@@ -183,6 +195,9 @@ export const fetchFiles = makeTool({
       );
 
       if (results.every(({ failed }) => failed)) {
+        if (operator && results.some(({ needsSetup }) => needsSetup)) {
+          return yield* new AskOwner({ asking: { kind: "large-files" } });
+        }
         return yield* new ToolFailed({
           message: results
             .flatMap(({ parts }) =>

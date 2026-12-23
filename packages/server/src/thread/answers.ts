@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
 
+import type { Connected } from "@lumkin/api/providers.ts";
 import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
 import { updateSetting } from "#settings.ts";
@@ -63,11 +64,11 @@ export const modelConnected = Effect.fn("answers.modelConnected")(function* (pro
 
 export const searchConnectedResult = "The owner turned on web search.";
 
-const nowConnected = Effect.fnUntraced(function* (
-  kind: "search" | "transcription",
+export const nowConnected = Effect.fnUntraced(function* (
+  connected: typeof Connected.Type,
   result: string,
 ) {
-  const waited = yield* connectedAsks(kind, { kind }, result);
+  const waited = yield* connectedAsks(connected.kind, connected, result);
 
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   if (waited.length > 0) {
@@ -77,19 +78,19 @@ const nowConnected = Effect.fnUntraced(function* (
 });
 
 export const searchConnected = Effect.fn("answers.searchConnected")(() =>
-  nowConnected("search", searchConnectedResult),
+  nowConnected({ kind: "search" }, searchConnectedResult),
 );
 
 export const transcriptionConnected = Effect.fn("answers.transcriptionConnected")(() =>
   nowConnected(
-    "transcription",
+    { kind: "transcription" },
     "The owner connected Cloudflare, which turns audio into text for them and anyone they've invited.",
   ),
 );
 
 export const transcribingLocally = Effect.fn("answers.transcribingLocally")(() =>
   nowConnected(
-    "transcription",
+    { kind: "transcription" },
     "The owner chose to transcribe audio on this server, for them and anyone they've invited.",
   ),
 );

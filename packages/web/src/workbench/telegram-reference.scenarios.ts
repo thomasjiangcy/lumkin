@@ -132,7 +132,7 @@ const pathOf = (f: FilePart) => `attachments/${(f.hash ?? "").slice(0, 8)}/${f.n
 export const human = (n: number) =>
   n >= MB ? `${(n / MB).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`;
 const tooBig =
-  "Couldn't get \"trip.mov\": Telegram only gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.";
+  'Couldn\'t get "trip.mov": Telegram only gives Lumkin files up to 20 MB. To ask the owner to set up bigger ones, fetch this message on its own.';
 
 const fileParts = (f: FilePart, ws: boolean): ReadonlyArray<Rendered> => {
   if (!f.hash) {
@@ -586,7 +586,7 @@ export const groups: ReadonlyArray<Group> = [
           "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip",
         n: [
           "Telegram says the size up front, so Lumkin never calls getFile.",
-          "fetch_files gets it through the owner's Telegram API key, up to 1 GB. Without one, Lumkin says what's missing.",
+          "fetch_files gets it through the owner's Telegram API key, up to 1 GB. Without one, Lumkin asks for it with a card.",
         ],
       },
       {

@@ -34,6 +34,18 @@ export const TelegramGroup = HttpApiGroup.make("telegram")
     }),
   )
   .add(
+    HttpApiEndpoint.post("allowLargeFiles", "/connections/telegram/app", {
+      payload: TelegramApp,
+      error: [
+        HttpApiError.BadRequestNoContent,
+        HttpApiError.ForbiddenNoContent,
+        HttpApiError.NotFoundNoContent,
+        HttpApiError.UnprocessableEntityNoContent,
+        HttpApiError.ServiceUnavailableNoContent,
+      ],
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("pair", "/connections/telegram/pairing", {
       success: Schema.Struct({
         username: Schema.String,

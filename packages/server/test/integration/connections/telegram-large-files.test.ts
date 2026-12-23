@@ -22,7 +22,10 @@ import { FileStore } from "#files/store.ts";
 import { MaxUploadBytes } from "#files/uploads.ts";
 import { Member } from "#member/member.ts";
 import { loadFiles } from "#thread/attachments.ts";
-import { runCalls } from "#thread/calls.ts";
+import { decline } from "#thread/answers.ts";
+import { openAsks } from "#thread/asks.ts";
+import { alreadyAskedResult, askedResult, runCalls } from "#thread/calls.ts";
+import { largeFilesAllowed, largeFilesResult } from "#telegram/inbox.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { startThread } from "#thread/threads.ts";
@@ -55,6 +58,7 @@ type Sending = ReturnType<typeof sending>;
 const fetched = Effect.fnUntraced(function* (
   files: ReadonlyArray<Sending>,
   threadId: string = main,
+  callId = "call",
 ) {
   const sql = yield* SqlClient.SqlClient;
   const insert = (id: string, type: string, data: unknown) =>
@@ -79,7 +83,7 @@ const fetched = Effect.fnUntraced(function* (
 
   yield* runCalls(
     claim,
-    [{ type: "toolCall", id: "call", name: "fetch_files", arguments: { from_messages: [seq] } }],
+    [{ type: "toolCall", id: callId, name: "fetch_files", arguments: { from_messages: [seq] } }],
     [tool],
   );
   yield* releaseClaim(claim);
@@ -216,34 +220,68 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-it.live("says what's missing when there's no key, or Telegram turned it down", () =>
+it.live("asks the owner for a key when there's none, or Telegram turned it down", () =>
   Effect.gen(function* () {
     const app = telegramForApps(bot.token, { "7/3": film });
 
     yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
       const telegram = yield* Telegram;
       yield* telegram.connect(bot);
       const trip = [sending(3, "trip.mov", 25 * megabyte)];
-      const needsKey = (seq: number) => [
-        `Message ${seq}:
-Couldn't get "trip.mov": Telegram only gives Lumkin files up to 20 MB. Ask the owner to attach it on Lumkin's page instead.`,
-      ];
 
-      const without = yield* fetched(trip);
-      expect(without).toMatchObject({ isError: true, said: needsKey(without.seq) });
-
-      const member = yield* fetched(trip).pipe(
+      const member = yield* fetched(trip, main, "theirs").pipe(
         Effect.provideService(Member, { ...(yield* Member), id: crypto.randomUUID() }),
       );
-      expect(member.said[0]).toContain("Only the person who runs this Lumkin can");
+      expect(member).toMatchObject({
+        isError: true,
+        said: [
+          `Message ${member.seq}:\nCouldn't get "trip.mov": Telegram only gives Lumkin files up to 20 MB. Only the person who runs this Lumkin can set up bigger ones, once for everyone. Ask the owner to attach it on Lumkin's page instead.`,
+        ],
+      });
+      expect(yield* openAsks(main)).toEqual([]);
+
+      expect((yield* fetched(trip, main, "first")).said).toEqual([askedResult]);
+      expect(yield* openAsks(main)).toEqual([{ toolCallId: "first", kind: "large-files" }]);
+      expect((yield* fetched(trip, main, "again")).said).toEqual([alreadyAskedResult]);
+
+      yield* decline(main, "first");
+      expect((yield* fetched(trip, main, "later")).said).toEqual([askedResult]);
 
       yield* telegram.saveApp(yield* telegram.signInApp(appKey, bot.token));
+      yield* largeFilesAllowed();
+      expect(yield* openAsks(main)).toEqual([]);
+      expect(yield* sql`select answer, result from asks where answer = 'connected'`).toEqual([
+        { answer: "connected", result: largeFilesResult },
+      ]);
+
       app.state.keyWorks = false;
-      const refused = yield* fetched(trip);
-      expect(refused).toMatchObject({ isError: true, said: needsKey(refused.seq) });
+      expect((yield* fetched(trip, main, "refused")).said).toEqual([askedResult]);
       expect(yield* telegram.app).toEqual(Option.none());
       expect(app.opened).toEqual([]);
     }).pipe(Effect.provide(lumkin("http://127.0.0.1:9", app)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("says how to ask for a key when it got the other files", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramApi(Redacted.value(bot.token), hosted);
+    const app = telegramForApps(bot.token);
+
+    yield* Effect.gen(function* () {
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      const { files, said, isError } = yield* fetched([
+        sending(1, "small.mov", 3),
+        sending(3, "trip.mov", 25 * megabyte),
+      ]);
+
+      expect(isError).toBe(false);
+      expect(files).toHaveLength(1);
+      expect(said.at(-1)).toBe(
+        `Couldn't get "trip.mov": Telegram only gives Lumkin files up to 20 MB. To ask the owner to set up bigger ones, fetch this message on its own.`,
+      );
+      expect(yield* openAsks(main)).toEqual([]);
+    }).pipe(Effect.provide(lumkin(api.url, app)));
   }).pipe(Effect.scoped),
 );
 

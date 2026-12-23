@@ -176,6 +176,7 @@ nonisolated extension Connected {
     case "transcription": "Turned on transcription"
     case "machine": name.map { "Added \($0)" }
     case "ios": "Connected the Lumkin app"
+    case "large-files": "Turned on big files"
     case "invite": name.map { "\($0) joined" }
     default: nil
     }

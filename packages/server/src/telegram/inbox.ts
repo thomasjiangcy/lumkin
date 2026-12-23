@@ -10,10 +10,9 @@ import { confirmSignIn } from "#login/new-sign-ins.ts";
 import { endSignIn } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
 import { ownerId } from "#people.ts";
-import { decline, switchModel, useFreeSearch } from "#thread/answers.ts";
-import { askById, connectedAsks } from "#thread/asks.ts";
+import { decline, nowConnected, switchModel, useFreeSearch } from "#thread/answers.ts";
+import { askById } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
-import { Wakeup } from "#thread/wakeup.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
@@ -27,20 +26,16 @@ export type Action =
 export const connectedResult = (username: string) =>
   `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
 
-export const telegramConnected = Effect.fn("telegram.connected")(function* (username: string) {
-  const waited = yield* connectedAsks(
-    "telegram",
-    { kind: "telegram", account: username },
-    connectedResult(username),
-  );
-  const { send } = yield* Updates;
+export const telegramConnected = Effect.fn("telegram.connected")((username: string) =>
+  nowConnected({ kind: "telegram", account: username }, connectedResult(username)),
+);
 
-  yield* send({ type: "connections-changed" });
-  if (waited.length > 0) {
-    yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
-    yield* Effect.forEach(waited, threadChanged, { discard: true });
-  }
-});
+export const largeFilesResult =
+  "The owner set up downloading files over 20 MB from Telegram. Call fetch_files again for the ones they sent.";
+
+export const largeFilesAllowed = Effect.fn("telegram.largeFilesAllowed")(() =>
+  nowConnected({ kind: "large-files" }, largeFilesResult),
+);
 
 export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
 

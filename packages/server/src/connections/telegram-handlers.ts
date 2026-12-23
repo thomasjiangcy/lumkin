@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { MemberApi } from "@lumkin/api";
 import type { TelegramApp } from "@lumkin/api/connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
-import { telegramConnected } from "#telegram/inbox.ts";
+import { largeFilesAllowed, telegramConnected } from "#telegram/inbox.ts";
 import { newPairingLink, pairedBot } from "#telegram/pairing.ts";
 import { Telegram } from "./telegram.ts";
 
@@ -76,6 +76,7 @@ export const TelegramHandlers = HttpApiBuilder.group(
           yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
           if (app !== undefined) {
             yield* Effect.orDie(telegram.saveApp(app));
+            yield* Effect.orDie(largeFilesAllowed());
           }
           const paired = Option.isSome(yield* pairedBot);
 
@@ -84,6 +85,22 @@ export const TelegramHandlers = HttpApiBuilder.group(
           }
 
           return { paired };
+        }),
+      )
+      .handle("allowLargeFiles", ({ payload }) =>
+        Effect.gen(function* () {
+          if (!(yield* Effect.orDie(isOperator))) {
+            return yield* new HttpApiError.Forbidden();
+          }
+          const bot = yield* Effect.orDie(telegram.bot);
+
+          if (Option.isNone(bot)) {
+            return yield* new HttpApiError.NotFound();
+          }
+          const app = yield* checkedApp(telegram, payload, bot.value.token);
+
+          yield* Effect.orDie(telegram.saveApp(app));
+          yield* Effect.orDie(largeFilesAllowed());
         }),
       )
       .handle("pair", () =>

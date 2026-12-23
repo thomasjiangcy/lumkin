@@ -278,8 +278,25 @@ it.live("lets someone leave Telegram alone, and stops it for everyone when the b
 );
 
 it.live("takes the key for large files from the person who runs Lumkin, for everyone", () =>
-  withOneBot((_chat, { hers, his }, { root }) =>
+  withOneBot((_chat, { ana, hers, his }, { root }) =>
     Effect.gen(function* () {
+      const asking = inDatabase(ana, (database) =>
+        database
+          .prepare(
+            `insert into asks (id, thread_id, tool_call_id, kind, created_at)
+              select ?, id, ?, 'large-files', 0 from threads where main = 1`,
+          )
+          .run(randomUUID(), randomUUID()),
+      );
+      const answered = hers
+        .settled(1)
+        .pipe(
+          Effect.map(({ events }) =>
+            events.flatMap(({ type, data }: { type: string; data: { connected?: unknown } }) =>
+              type === "answered" ? [data.connected] : [],
+            ),
+          ),
+        );
       const app = { id: appKey.id, hash: Redacted.value(appKey.hash) };
 
       expect((yield* his.ask("/connections/telegram", { token, app })).status).toBe(403);
@@ -289,7 +306,9 @@ it.live("takes the key for large files from the person who runs Lumkin, for ever
       ).toBe(422);
       expect(yield* statusOf(hers)).toEqual({ bot: null, paired: false, largeFiles: false });
 
+      yield* asking;
       expect((yield* hers.ask("/connections/telegram", { token, app })).status).toBe(200);
+      expect(yield* answered).toEqual([{ kind: "large-files" }]);
       expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: true });
       expect((yield* hers.ask("/connections/telegram", { token })).status).toBe(200);
       expect(yield* statusOf(hers)).toEqual({ bot: username, paired: false, largeFiles: true });
@@ -299,9 +318,20 @@ it.live("takes the key for large files from the person who runs Lumkin, for ever
       expect(saved).not.toContain("the-session");
 
       yield* hers.send("Disconnect Telegram");
-      yield* hers.settled(1);
+      yield* hers.settled(2);
       yield* accept(hers);
       expect(yield* statusOf(hers)).toEqual({ bot: null, paired: false, largeFiles: false });
+
+      const later = "/connections/telegram/app";
+      expect((yield* hers.ask(later, app)).status).toBe(404);
+      expect((yield* hers.ask("/connections/telegram", { token })).status).toBe(200);
+      expect((yield* his.ask(later, app)).status).toBe(403);
+      expect((yield* hers.ask(later, { ...app, hash: "wrong" })).status).toBe(422);
+      expect(yield* statusOf(hers)).toEqual({ bot: username, paired: false, largeFiles: false });
+      yield* asking;
+      expect((yield* hers.ask(later, app)).status).toBe(204);
+      expect((yield* hers.events).asks).toEqual([]);
+      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: true });
     }),
   ),
 );

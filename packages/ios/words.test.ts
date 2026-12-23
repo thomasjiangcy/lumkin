@@ -50,6 +50,7 @@ const connected = [
   { kind: "transcription" as const },
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
+  { kind: "large-files" as const },
   { kind: "invite" as const, name: "Ana" },
 ];
 
