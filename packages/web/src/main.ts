@@ -11,6 +11,7 @@ import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/
 import { ReadAgain } from "#thread/components/tool-output.ts";
 import { OpenThread } from "#pages/open-thread.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
+import { Reconnectable, ReconnectPage } from "#pages/reconnect/reconnect-page.ts";
 import { ExpiredPage } from "#pages/shared/expired-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
@@ -29,6 +30,12 @@ const askAt = (path: string) => {
   const id = /^\/asks\/(.+)$/.exec(path)?.[1];
 
   return Schema.is(Id)(id) ? id : null;
+};
+
+const reconnectingAt = (path: string) => {
+  const kind = /^\/reconnect\/(.+)$/.exec(path)?.[1];
+
+  return Schema.is(Reconnectable)(kind) ? kind : null;
 };
 
 const page = (root: HTMLElement) => {
@@ -78,6 +85,14 @@ const page = (root: HTMLElement) => {
       },
       root,
     );
+  }
+
+  const reconnecting = reconnectingAt(location.pathname);
+
+  if (reconnecting !== null) {
+    document.title = "Lumkin";
+
+    return BrowserHost.mount(ReconnectPage, { kind: reconnecting }, root);
   }
 
   if (location.pathname.startsWith("/shared/")) {

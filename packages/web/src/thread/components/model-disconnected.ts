@@ -6,6 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { ModelProvider } from "@lumkin/api/providers.ts";
 import { Logo } from "#components/logos.ts";
+import { problemTitle } from "#domain/problems.ts";
 import { connectionNames, providerOf } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
 
@@ -68,7 +69,7 @@ export const ModelDisconnectedNoDeps = Html.component({
     return Disconnected(h, {
       key: "model-disconnected",
       mark: Logo(h, providerOf[provider]),
-      title: `${connectionNames[provider]} is disconnected`,
+      title: problemTitle({ kind: "model", provider }),
       meaning:
         others.length === 0
           ? "Lumkin can't reply anywhere until you reconnect."

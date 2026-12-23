@@ -10,12 +10,19 @@ struct Writing {
   var stop: () -> Void = {}
   var attached: [Attached] = []
   var attaching = Attaching()
+  var broken: [OpenCard] = []
   var cards: [OpenCard] = []
   var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
   var newSignIns: [NewSignIn] = []
   var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
 
-  var waiting: [OpenCard] { newSignIns.map(\.card) + cards }
+  var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }
+
+  var withoutBroken: Writing {
+    var writing = self
+    writing.broken = []
+    return writing
+  }
 }
 
 struct Attaching {
@@ -76,10 +83,11 @@ struct Dock: View {
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
     .sheet(item: $asked) { NewSignInSheet(signIn: $0, answer: writing.answer) }
+    .onChange(of: opened?.isDone) { _, isDone in if isDone == true { opened = nil } }
     .onChange(of: writing.waiting, initial: true) { _, waiting in
       before = waiting.count
       let left = Set(waiting.map(\.id))
-      if let id = opened?.id, !left.contains(id) { opened = nil }
+      if let opened, !left.contains(opened.id), !opened.staysUntilDone { self.opened = nil }
       if let id = asked?.id, !left.contains(id) { asked = nil }
     }
   }

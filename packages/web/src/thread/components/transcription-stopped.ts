@@ -7,6 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { TranscriptionProblem, TranscriptionService } from "@lumkin/api/providers.ts";
 import { Icon } from "#components/icons.ts";
+import { problemTitle } from "#domain/problems.ts";
 import { transcriptionServices } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
@@ -63,12 +64,13 @@ export const TranscriptionStoppedNoDeps = Html.component({
   view: (h, { reconnecting, checking, outcome }) => {
     const { name, site } = transcriptionServices[h.props.provider];
     const mark = Icon(h, AudioLines);
+    const title = problemTitle({ kind: "transcription", ...h.props });
 
     if (h.props.problem === "account") {
       return Disconnected(h, {
         key: "transcription-account",
         mark,
-        title: `${name} needs your attention`,
+        title,
         meaning: "It refuses to transcribe audio for your account.",
         flag:
           outcome === "refused"
@@ -106,7 +108,7 @@ export const TranscriptionStoppedNoDeps = Html.component({
       : Disconnected(h, {
           key: "transcription-disconnected",
           mark,
-          title: `${name} is disconnected`,
+          title,
           meaning: "Lumkin can't transcribe audio until you reconnect.",
           reconnect: TranscriptionStoppedMessage.RequestedReconnect(),
         });

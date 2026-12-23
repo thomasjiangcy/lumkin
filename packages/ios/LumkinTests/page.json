@@ -1543,6 +1543,188 @@
       "title": "Remove Studio?"
     }
   ],
+  "services": [
+    {
+      "service": {
+        "kind": "model",
+        "provider": "claude_plan",
+        "refused": true
+      },
+      "title": "Claude plan is disconnected",
+      "logo": "anthropic"
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "chatgpt_plan",
+        "refused": true
+      },
+      "title": "ChatGPT plan is disconnected",
+      "logo": "openai"
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "anthropic_api",
+        "refused": true
+      },
+      "title": "Anthropic API is disconnected",
+      "logo": "anthropic"
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "openai_api",
+        "refused": true
+      },
+      "title": "OpenAI API is disconnected",
+      "logo": "openai"
+    },
+    {
+      "service": {
+        "kind": "telegram",
+        "account": "lumkin_bot",
+        "canReconnect": true,
+        "refused": true
+      },
+      "title": "@lumkin_bot is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "google",
+        "account": "ana@example.com",
+        "refused": true
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "search",
+        "refused": true
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "claude_plan",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "chatgpt_plan",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "anthropic_api",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "openai_api",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "telegram",
+        "account": "lumkin_bot",
+        "canReconnect": true,
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "google",
+        "account": "ana@example.com",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "search",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "local",
+        "problem": null
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "local",
+        "problem": "refused"
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "local",
+        "problem": "account"
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "cloudflare_workers_ai",
+        "problem": null
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "cloudflare_workers_ai",
+        "problem": "refused"
+      },
+      "title": "Cloudflare is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "transcription",
+        "provider": "cloudflare_workers_ai",
+        "problem": "account"
+      },
+      "title": "Cloudflare needs your attention",
+      "logo": null
+    }
+  ],
   "devices": [
     {
       "device": {

@@ -31,6 +31,9 @@ struct ReadingView: View {
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
     }
+    .onChange(of: threads.broken(in: threads.main)) { before, now in
+      now.filter { !before.contains($0) }.map(\.title).forEach(announce)
+    }
     .onChange(of: threads.connection) { before, now in
       if now == .lost { announce("Can't reach Lumkin") }
       if before == .lost { announce("Connected") }
@@ -61,7 +64,7 @@ struct ReadingView: View {
         attaching: Attaching(
           add: thread.attachments.add, remove: thread.attachments.remove,
           retry: thread.attachments.retry, say: thread.attachments.say),
-        cards: thread.cards, page: page,
+        broken: threads.broken(in: thread), cards: isClosed ? [] : thread.cards, page: page,
         newSignIns: thread === threads.main ? threads.newSignIns : [], answer: answer))
   }
 

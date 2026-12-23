@@ -84,7 +84,7 @@ const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,
 );
 
-const mainThread = Effect.flatMap(signedIn, (member) =>
+const forMember = Effect.flatMap(signedIn, (member) =>
   Option.isSome(member) ? page : Effect.succeed(HttpServerResponse.redirect("/sign-in")),
 );
 
@@ -116,11 +116,14 @@ const download = Effect.gen(function* () {
 });
 
 export const Pages = Layer.mergeAll(
-  HttpRouter.add("GET", "/", mainThread),
+  HttpRouter.add("GET", "/", forMember),
   HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/invite", page),
   HttpRouter.add("GET", "/sign-in", page),
   HttpRouter.add("GET", "/asks/:id", ask),
+  HttpRouter.add("GET", "/reconnect/model", forMember),
+  HttpRouter.add("GET", "/reconnect/telegram", forMember),
+  HttpRouter.add("GET", "/reconnect/transcription", forMember),
   HttpRouter.add("GET", "/download/:hash", download),
   HttpRouter.add("GET", "/assets/:name", asset),
 );

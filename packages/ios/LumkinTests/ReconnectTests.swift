@@ -1,0 +1,127 @@
+import SwiftUI
+import Testing
+
+@testable import Lumkin
+
+@Observable private final class Broken {
+  var cards: [OpenCard]
+
+  init(_ cards: [OpenCard]) { self.cards = cards }
+}
+
+private struct Pinned: View {
+  let broken: Broken
+  let page: CardPage
+
+  var body: some View {
+    Dock(
+      writing: Writing(draft: .constant(""), broken: broken.cards, page: { _ in page }),
+      label: "Write to Lumkin", isOffline: false, ground: .bg)
+  }
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1))) struct ReconnectTests {
+  private let title = "OpenAI API is disconnected"
+
+  @Test func asksToReconnectAModelInEveryThreadUntilItWorks() async throws {
+    let session = try await RealLumkin.session()
+
+    try await following(as: session) { threads in
+      try await RealLumkin.say("What's on today?")
+      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      let read = try await LumkinServer(address: session.address).read(
+        "main", after: nil, as: session)
+      let reply = try #require(
+        read.events.last { if case .responded = $0.what { true } else { false } })
+      threads.open(on: reply.id)
+      let side = try #require(threads.side)
+      #expect(threads.broken(in: threads.main) == [])
+
+      try await RealLumkin.say("Are you signed in?")
+      try await until("The model is disconnected") {
+        threads.broken(in: threads.main).map(\.title) == [title]
+      }
+      let card = try #require(threads.broken(in: side).first)
+      #expect(card.title == title && card.isProblem)
+
+      let sheet = try Sheet(card, as: session)
+      try await until("The card has loaded") { sheet.page.isReady }
+      #expect(try await sheet.read("location.pathname") == "/reconnect/model")
+      #expect(try await sheet.read("document.body.innerText")?.contains(title) == true)
+      try await sheet.press("Reconnect")
+      try await until("It asks which provider") {
+        try await sheet.read("document.body.innerText")?
+          .contains("Which provider should Lumkin use?") == true
+      }
+
+      try await RealLumkin.page("POST", "connections/model", ["provider": "openai_api"])
+      try await until("The model works again") { threads.broken(in: threads.main).isEmpty }
+      #expect(threads.broken(in: side).isEmpty)
+    }
+  }
+
+  @Test func staysOpenUntilThePageIsDone() async throws {
+    let session = try await RealLumkin.session()
+
+    try await following(as: session) { threads in
+      try await RealLumkin.say("Are you signed in?")
+      try await until("The model is disconnected") {
+        !threads.broken(in: threads.main).isEmpty
+      }
+      let card = try #require(threads.broken(in: threads.main).first)
+      let page = CardPage(
+        card, at: LumkinServer(address: session.address).page(of: card), as: session)
+      let broken = Broken([card])
+      let window = try shown(Pinned(broken: broken, page: page))
+
+      try await until("The row is there") { window.button(title) != nil }
+      try window.press(title)
+      try await until("The card has loaded") { page.isReady }
+      broken.cards = []
+      try await Task.sleep(for: .milliseconds(300))
+      #expect(window.isShowingSheet)
+
+      try await RealLumkin.page("POST", "connections/model", ["provider": "openai_api"])
+      try await until("The card closes") { !window.isShowingSheet }
+    }
+  }
+
+  @Test func showsAWideThreadsRowOnlyBesideTheMainThread() async throws {
+    let card = OpenCard(
+      id: "reconnect-model", mark: .openai, title: title, path: "reconnect/model",
+      isProblem: true)
+    let google = OpenCard(id: "google", mark: .google, title: "Connect Google")
+    let window = try shown(
+      ReadingScreen(
+        main: Conversation(items: [], writing: Writing(draft: .constant(""))),
+        side: Conversation(
+          items: [], writing: Writing(draft: .constant(""), broken: [card], cards: [google])),
+        opened: "event", connection: .connected, lumkin: "", signOutFailed: .constant(false),
+        actions: ReadingScreen.Actions()
+      )
+      .environment(FileShelf(source: .lumkin(.nowhere, kept: .some())))
+      .frame(width: 900))
+
+    try await until("The thread is beside the main one") { window.button("Connect Google") != nil }
+    #expect(window.button(title) == nil)
+  }
+
+  @Test func saysOnlyInTheMainThreadWhatOtherThreadsCanDoWithout() {
+    let services = [
+      Service(kind: "model", provider: "claude_plan", refused: true),
+      Service(kind: "telegram", account: "lumkin_bot", refused: true),
+      Service(kind: "transcription", provider: "cloudflare_workers_ai", problem: "account"),
+    ]
+
+    #expect(
+      services.broken(inMain: true).map(\.path) == [
+        "reconnect/model", "reconnect/telegram", "reconnect/transcription",
+      ])
+    #expect(services.broken(inMain: false).map(\.path) == ["reconnect/model"])
+  }
+
+  @Test func asksForAFirstModelInEveryThread() {
+    #expect([Service]().broken(inMain: true).map(\.title) == ["Connect a provider"])
+    #expect([Service]().broken(inMain: false).map(\.path) == ["reconnect/model"])
+  }
+}

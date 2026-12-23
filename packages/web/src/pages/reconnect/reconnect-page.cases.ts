@@ -1,0 +1,42 @@
+import { Case } from "@effect/ui/testing";
+import { Layer, Stream } from "effect";
+
+import type { Connection } from "@lumkin/api";
+import { ReadConnections } from "#queries/read-connections.ts";
+import { statuses } from "#workbench/statuses.ts";
+import { ReconnectPageNoDeps } from "./reconnect-page.ts";
+
+const plan = { kind: "model", provider: "chatgpt_plan", refused: true } as const;
+const claude = { kind: "model", provider: "claude_plan", refused: false } as const;
+const bot = {
+  kind: "telegram",
+  account: "lumkin_home_bot",
+  canReconnect: true,
+  refused: true,
+} as const;
+const cloudflare = { kind: "transcription", provider: "cloudflare_workers_ai" } as const;
+
+const showing = (
+  kind: "model" | "telegram" | "transcription",
+  connections: ReadonlyArray<typeof Connection.Type>,
+  reconnecting = false,
+) => ({
+  props: { kind },
+  model: { connections, reconnecting, done: false },
+  layer: Layer.merge(
+    ReadConnections.toLayer(() => Stream.concat(Stream.make(connections), Stream.never)),
+    statuses(),
+  ),
+});
+
+export const ReconnectPageCases = Case.make(ReconnectPageNoDeps, {
+  first: showing("model", []),
+  model: showing("model", [plan]),
+  "model-another": showing("model", [plan, claude]),
+  "model-signing-in": showing("model", [plan], true),
+  telegram: showing("telegram", [bot]),
+  "telegram-token": showing("telegram", [bot], true),
+  "telegram-guest": showing("telegram", [{ ...bot, canReconnect: false }]),
+  transcription: showing("transcription", [{ ...cloudflare, problem: "refused" }]),
+  "transcription-account": showing("transcription", [{ ...cloudflare, problem: "account" }]),
+});

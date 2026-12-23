@@ -94,10 +94,6 @@ nonisolated struct LumkinServer {
     let mediaType: String
   }
 
-  private struct Connection: Decodable {
-    let kind: String
-  }
-
   let address: ServerAddress
 
   func openSession(with code: String, on device: String) async throws -> Session {
@@ -171,10 +167,8 @@ nonisolated struct LumkinServer {
     try Self.check(status, is: 204)
   }
 
-  func hasModel(as session: Session) async throws -> Bool {
-    let connections: [Connection] = try await get("connections", [], as: session)
-
-    return connections.contains { $0.kind == "model" }
+  func services(as session: Session) async throws -> [Service] {
+    try await get("connections", [], as: session)
   }
 
   func newSignIns(as session: Session) async throws -> [NewSignIn] {
@@ -220,7 +214,7 @@ nonisolated struct LumkinServer {
     return try Self.decoder.decode(Uploaded.self, from: body)
   }
 
-  func page(of card: OpenCard) -> URL { address.url.appending(path: "asks/\(card.id)") }
+  func page(of card: OpenCard) -> URL { address.url.appending(path: card.path) }
 
   func startSignIn(at path: String, as session: Session) async throws -> URL {
     var request = request("GET", path, as: session)
