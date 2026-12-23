@@ -219,6 +219,11 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Adding a machine", did: "Added a machine" };
     case "connect_ios":
       return { doing: "Connecting the Lumkin app", did: "Connected the Lumkin app" };
+    case "show_sign_ins":
+      return {
+        doing: "Finding where you're signed in",
+        did: "Showed where you're signed in",
+      };
     case "invite_person":
       return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
     case "list_machines":

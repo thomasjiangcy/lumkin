@@ -22,6 +22,7 @@ import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
 import { connectIOS } from "./connect-ios.ts";
+import { showSignIns } from "./show-sign-ins.ts";
 import {
   updateAutomation,
   updateEventReminder,
@@ -150,6 +151,7 @@ export const toolsFor = (
     withContext(connect, services),
     addMachine,
     connectIOS,
+    showSignIns,
     ...(operator ? [invitePerson] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),

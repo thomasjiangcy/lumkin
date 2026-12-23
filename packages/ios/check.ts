@@ -55,7 +55,8 @@ const test = Effect.gen(function* () {
     ],
     { concurrency: "unbounded" },
   );
-  const card = yield* cardOn(yield* signedUpPage(directory, url, model.url));
+  const page = yield* signedUpPage(directory, url, model.url);
+  const card = yield* cardOn(page);
   const output = yield* xcrun(
     [
       "xcodebuild",
@@ -74,6 +75,13 @@ const test = Effect.gen(function* () {
 
   if (ran === null) {
     return yield* new CommandFailed({ message: `${output}\nNo tests ran` });
+  }
+  const signIns = yield* Effect.promise(() =>
+    page.evaluate<string>("fetch('/sign-ins').then((response) => response.text())"),
+  );
+
+  if (!signIns.includes('"app":"lumkin","system":"iphone"')) {
+    return yield* new CommandFailed({ message: `The app isn't in the list: ${signIns}` });
   }
   yield* Effect.sync(() => process.stdout.write(`${ran[0]}\n`));
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));

@@ -390,6 +390,7 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       "connect",
       "add_machine",
       "connect_ios",
+      "show_sign_ins",
       "list_machines",
       "rename_machine",
       "remove_machine",

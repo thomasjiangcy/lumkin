@@ -42,7 +42,10 @@ export const linkFor = Effect.fn("ios.linkFor")(function* (
   return Option.some({ url: new URL(`/#${code}`, publicUrl).href, expiresAt });
 }, Effect.scoped);
 
-export const connectWith = Effect.fn("ios.connectWith")(function* (code: string) {
+export const connectWith = Effect.fn("ios.connectWith")(function* (
+  code: string,
+  userAgent?: string,
+) {
   const { open } = yield* Members;
   const card = yield* (yield* IOSCodes).take(code);
 
@@ -58,7 +61,7 @@ export const connectWith = Effect.fn("ios.connectWith")(function* (code: string)
   if (!accepted) {
     return Option.none();
   }
-  const session = yield* newSession(memberId);
+  const session = yield* newSession(memberId, userAgent);
 
   yield* Effect.provideContext(carryOn(threadId), lumkin);
 

@@ -62,6 +62,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
   }
 };
 
+const signInsWords = "You can see where you're signed in on Lumkin's page";
+
 const forgets = (site: string, key = "key") =>
   `\n\nI'll forget your ${site} ${key}. The ${key} itself still works until you delete it at ${site}.`;
 
@@ -186,11 +188,13 @@ export const cardFor = (
         ? "You can add the machine from Lumkin's page"
         : ask.kind === "ios"
           ? "You can connect the Lumkin app from Lumkin's page"
-          : ask.kind === "invite"
-            ? `The link to send ${escape(ask.name)} is on Lumkin's page`
-            : ask.kind === "transcription"
-              ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
-              : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+          : ask.kind === "sign-ins"
+            ? signInsWords
+            : ask.kind === "invite"
+              ? `The link to send ${escape(ask.name)} is on Lumkin's page`
+              : ask.kind === "transcription"
+                ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
+                : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {
@@ -221,7 +225,9 @@ export const cardFor = (
                       ? "Add it"
                       : ask.kind === "invite"
                         ? "Get the link"
-                        : "Set it up",
+                        : ask.kind === "sign-ins"
+                          ? "See them"
+                          : "Set it up",
                 url: page,
               },
             ],
@@ -263,19 +269,21 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
   }
   const said = !card.accepted
     ? "Not now."
-    : pressedWith("switch")
-      ? "Switched."
-      : pressedWith("search")
-        ? "Searching with Parallel."
-        : offered("Remove")
-          ? "Removed."
-          : offered("Turn off")
-            ? "Turned off."
-            : offered("Get the link")
-              ? "Joined."
-              : pressedWith("disconnect")
-                ? "Disconnected."
-                : "Connected.";
+    : sent.text.startsWith(signInsWords)
+      ? "Done."
+      : pressedWith("switch")
+        ? "Switched."
+        : pressedWith("search")
+          ? "Searching with Parallel."
+          : offered("Remove")
+            ? "Removed."
+            : offered("Turn off")
+              ? "Turned off."
+              : offered("Get the link")
+                ? "Joined."
+                : pressedWith("disconnect")
+                  ? "Disconnected."
+                  : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

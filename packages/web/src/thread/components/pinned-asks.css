@@ -73,6 +73,7 @@
       animation: none;
     }
 
+    .ask-head:has(.ask-title:only-child),
     .ask-head > .ask-mark,
     .ask-title {
       display: none;

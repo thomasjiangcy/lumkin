@@ -9,6 +9,7 @@ import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
 import { SearchAsk } from "./search-ask.ts";
+import { SignInsAsk } from "./sign-ins-ask.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 
@@ -59,6 +60,8 @@ export const AskCard = <M>(
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "ios":
       return IOSAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "sign-ins":
+      return SignInsAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "invite":
       return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
     case "transcription":

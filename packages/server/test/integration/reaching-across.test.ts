@@ -6,10 +6,12 @@ import { expect, it } from "@effect/vitest";
 import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
+import { newSession } from "#login/sessions.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   eventually,
   type Home,
+  inControl,
   inDatabase,
   type Person,
   savedBy,
@@ -97,6 +99,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "connect", arguments: { service: "google" } },
   { name: "add_machine", arguments: {} },
   { name: "connect_ios", arguments: {} },
+  { name: "show_sign_ins", arguments: {} },
   { name: "invite_person", arguments: { name: word } },
   { name: "disconnect", arguments: { service: "openai_api" } },
   { name: "update_setting", arguments: { key: "model.provider", value: "openai_api" } },
@@ -126,6 +129,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     asksFor: {
       google: yield* ask("google"),
       machine: yield* ask("machine"),
+      signIns: yield* ask("sign-ins"),
       invite: yield* ask("invite"),
       disconnect: yield* ask("disconnect"),
       switchModel: yield* ask("switch-model"),
@@ -143,7 +147,12 @@ interface Request {
   readonly refused?: number;
 }
 
-const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): ReadonlyArray<Request> => {
+const requestsFor = (
+  ids: Ids,
+  signIn: string,
+  chatGptState: string,
+  modelUrl: string,
+): ReadonlyArray<Request> => {
   const { thread } = ids;
   const hello = { type: "text", text: "Hello." };
   const file = { type: "file", hash: ids.file };
@@ -213,6 +222,15 @@ const requestsFor = (ids: Ids, chatGptState: string, modelUrl: string): Readonly
       body: {},
       refused: 404,
     },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/sign-ins",
+      params: { id: "main", toolCallId: ids.asksFor.signIns },
+      body: {},
+      refused: 404,
+    },
+    { to: "GET /sign-ins" },
+    { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
+    { to: "DELETE /sign-ins" },
     {
       to: "POST /connections/chatgpt/finish",
       body: { address: `http://127.0.0.1/?state=${chatGptState}&code=theirs` },
@@ -323,6 +341,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "connect", arguments: { service: "google" } },
   { name: "add_machine", arguments: {} },
   { name: "connect_ios", arguments: {} },
+  { name: "show_sign_ins", arguments: {} },
   { name: "disconnect", arguments: { service: "openai_api" } },
   { name: "update_setting", arguments: { key: "ui.show_steps", value: true } },
 ];
@@ -397,11 +416,19 @@ it.live(
         const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
         const google = yield* hers.page.ask("/connections/google/start");
 
+        yield* inControl(home, newSession(ana.id));
+        const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
+        const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
         const ids = yield* idsOf(ana);
         const heard = yield* his.page.listen;
         const before = yield* everythingOf(ana);
         const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
-        const requests = requestsFor(ids, stateIn(JSON.parse(chatGpt.text).url), his.model.url);
+        const requests = requestsFor(
+          ids,
+          elsewhere,
+          stateIn(JSON.parse(chatGpt.text).url),
+          his.model.url,
+        );
         const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 
         const send = ({ page }: typeof his, request: Request) =>

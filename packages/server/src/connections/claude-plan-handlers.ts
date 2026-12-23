@@ -6,6 +6,7 @@ import { Socket } from "effect/socket";
 import { MemberApi } from "@lumkin/api";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
 import { modelConnected } from "#thread/answers.ts";
 import { ClaudePlan } from "./claude-plan.ts";
 
@@ -56,8 +57,9 @@ export const ClaudePlanHandlers = HttpApiBuilder.group(
           Effect.forever,
         );
         const toPage = Stream.runForEach(terminal.output, write);
+        const signedOut = Stream.runDrain(yield* updatesWhileSignedIn);
 
-        yield* Effect.raceFirst(toPage, fromPage).pipe(
+        yield* Effect.raceAllFirst([toPage, fromPage, signedOut]).pipe(
           Effect.timeoutOption(signInLasts),
           Effect.ignore,
         );

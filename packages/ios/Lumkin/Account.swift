@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 @Observable
 final class Account {
@@ -19,7 +20,7 @@ final class Account {
 
   func connect(with link: ConnectLink) async throws {
     let lumkin = LumkinServer(address: link.address)
-    let opened = try await lumkin.openSession(with: link.code)
+    let opened = try await lumkin.openSession(with: link.code, on: UIDevice.current.model)
 
     do {
       try saved.save(opened)

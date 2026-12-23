@@ -1,12 +1,35 @@
 import { Schema } from "effect";
 import { HttpApiError, HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 
+import { Id } from "./ids.ts";
+
 export const SessionCookie = HttpApiSecurity.apiKey({ key: "__Host-lumkin_session", in: "cookie" });
 
 export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/SignedIn", {
   security: { session: SessionCookie },
   error: HttpApiError.UnauthorizedNoContent,
 }) {}
+
+export const Device = Schema.Struct({
+  app: Schema.Literals(["lumkin", "safari", "chrome", "edge", "firefox", "other"]),
+  system: Schema.Literals([
+    "mac",
+    "windows",
+    "linux",
+    "chromeos",
+    "iphone",
+    "ipad",
+    "android",
+    "other",
+  ]),
+});
+
+export const SignIn = Schema.Struct({
+  id: Id,
+  device: Device,
+  lastUsedAt: Schema.Int,
+  here: Schema.Boolean,
+});
 
 const Descriptor = Schema.Struct({
   id: Schema.String,

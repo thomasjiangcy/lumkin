@@ -40,9 +40,10 @@ nonisolated struct LumkinServer {
 
   let address: ServerAddress
 
-  func openSession(with code: String) async throws -> Session {
+  func openSession(with code: String, on device: String) async throws -> Session {
     var request = request("POST", "sign-in/ios")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue("Lumkin (\(device))", forHTTPHeaderField: "User-Agent")
     request.httpBody = try JSONEncoder().encode(Connecting(code: code))
     let (body, status) = try await send(request)
 

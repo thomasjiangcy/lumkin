@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Redacted, Scope, Stream } from "effect";
+import { Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import {
   type HttpServerError,
   HttpRouter,
@@ -9,7 +9,6 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi, TooLarge } from "@lumkin/api";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
-import { SessionCookie } from "@lumkin/api/login.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
@@ -43,8 +42,9 @@ import { FileStore } from "#files/store.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
+import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
+import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
 import { readSettings } from "#settings.ts";
-import { Updates } from "#updates.ts";
 
 const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
   Effect.flatMap(
@@ -151,12 +151,8 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
 
 const UpdateHandlers = HttpApiBuilder.group(MemberApi, "updates", (handlers) =>
   handlers.handle("listen", () =>
-    Effect.map(
-      Effect.flatMap(
-        Effect.zip(Updates, HttpApiBuilder.securityDecode(SessionCookie)),
-        ([{ listen }, session]) => listen(Redacted.value(session)),
-      ),
-      (sent) => Stream.concat(Stream.make({ type: "listening" as const }), sent),
+    Effect.map(updatesWhileSignedIn, (sent) =>
+      Stream.concat(Stream.make({ type: "listening" as const }), sent),
     ),
   ),
 );
@@ -271,6 +267,7 @@ const Routes = Layer.mergeAll(
       MachineHandlers,
       InviteHandlers,
       SettingsHandlers,
+      SignInsHandlers,
     ]),
     Layer.provide(SignedInAsMember),
   ),

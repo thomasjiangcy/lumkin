@@ -83,6 +83,7 @@ export const register = Effect.fn("login.register")(function* (
   publicUrl: URL,
   token: string,
   response: typeof RegistrationResponse.Type,
+  userAgent?: string,
 ) {
   const control = yield* Control;
   const challenges = yield* Challenges;
@@ -138,7 +139,7 @@ export const register = Effect.fn("login.register")(function* (
         created_at: now,
       })}`;
 
-      return { memberId, invite, session: yield* newSession(memberId) };
+      return { memberId, invite, session: yield* newSession(memberId, userAgent) };
     }),
   );
 });

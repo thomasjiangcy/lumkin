@@ -25,6 +25,7 @@ import {
   RegistrationResponse,
   RequestOptions,
   SignedIn,
+  SignIn,
 } from "./login.ts";
 import {
   ModelProvider,
@@ -107,6 +108,7 @@ export const ConnectionKind = Schema.Literals([
 
 export const AskKind = Schema.Literals([
   ...ConnectionKind.literals,
+  "sign-ins",
   "invite",
   "switch-model",
   "disconnect",
@@ -144,6 +146,7 @@ export const Disconnecting = Schema.Union([
 
 export const Ask = Schema.Union([
   Schema.Struct({ toolCallId: Schema.String, kind: ConnectionKind }),
+  Schema.Struct({ toolCallId: Schema.String, kind: Schema.Literal("sign-ins") }),
   Schema.Struct({
     toolCallId: Schema.String,
     kind: Schema.Literal("invite"),
@@ -341,6 +344,23 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
+const SignInsGroup = HttpApiGroup.make("signIns")
+  .add(HttpApiEndpoint.get("list", "/sign-ins", { success: Schema.Array(SignIn) }))
+  .add(
+    HttpApiEndpoint.delete("end", "/sign-ins/:id", {
+      params: { id: Id },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(HttpApiEndpoint.delete("endOthers", "/sign-ins"))
+  .add(
+    HttpApiEndpoint.post("finish", "/threads/:id/asks/:toolCallId/sign-ins", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(SignedIn);
+
 const refused = { refused: Schema.Boolean };
 
 export const Connection = Schema.Union([
@@ -442,6 +462,7 @@ export const MemberApi = HttpApi.make("member")
   .add(LocalTranscriptionGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
-  .add(SettingsGroup);
+  .add(SettingsGroup)
+  .add(SignInsGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

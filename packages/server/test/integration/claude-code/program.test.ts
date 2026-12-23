@@ -228,11 +228,13 @@ it.live("fails to start a sign-in when Claude Code isn't there", () =>
   }).pipe(Effect.scoped, Effect.provide(Missing)),
 );
 
+const host = Effect.map(HttpServer.HttpServer, ({ address }) =>
+  address._tag === "UnixPathAddress" ? "" : `127.0.0.1:${address.port}`,
+);
+
 const openSignIn = (headers: Record<string, string>) =>
   Effect.gen(function* () {
-    const { address } = yield* HttpServer.HttpServer;
-    const port = address._tag === "UnixPathAddress" ? 0 : address.port;
-    const url = `ws://127.0.0.1:${port}/connections/claude/sign-in?columns=100&rows=24`;
+    const url = `ws://${yield* host}/connections/claude/sign-in?columns=100&rows=24`;
     const shown = yield* Ref.make("");
     const closed = yield* Ref.make<number | "failed" | null>(null);
     const socket = yield* Effect.acquireRelease(
@@ -270,6 +272,21 @@ it.live("opens the sign-in to the owner's page, and closes it when Claude Code e
     socket.send(JSON.stringify({ input: "not-a-code\r" }));
     expect(yield* until(shown, /full code/)).toContain("not-a-code");
     socket.send(JSON.stringify({ input: "\u0003" }));
+    expect(yield* closedWith(closed)).toBe(1000);
+  }).pipe(Effect.scoped, Effect.provide(TestServer(InNewHome()))),
+);
+
+it.live("closes the sign-in once the page it's on is signed out", () =>
+  Effect.gen(function* () {
+    const session = yield* asOwner;
+    const { shown, closed } = yield* openSignIn(session);
+    yield* until(shown, /Paste code here/);
+
+    const address = `http://${yield* host}`;
+    const signedOut = yield* Effect.promise(() =>
+      fetch(`${address}/sign-out`, { method: "POST", headers: session }),
+    );
+    expect(signedOut.status).toBe(204);
     expect(yield* closedWith(closed)).toBe(1000);
   }).pipe(Effect.scoped, Effect.provide(TestServer(InNewHome()))),
 );
