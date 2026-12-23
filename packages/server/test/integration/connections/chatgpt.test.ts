@@ -179,6 +179,18 @@ it.live("signs in with the address pasted back, and keeps who it is for next tim
   ),
 );
 
+it.live("signs in with an address copied without its http://, as Safari does", () =>
+  withIssuer((issuer) =>
+    Effect.gen(function* () {
+      const address = issuer.signIn(yield* startSignIn);
+
+      expect(address).toMatch(/^http:\/\/127\.0\.0\.1:1455\//);
+      expect(yield* finish(address.replace("http://", ""))).toBe(204);
+      expect(yield* token).toEqual(Option.some("access-1"));
+    }),
+  ),
+);
+
 it.live("turns down an address from no sign-in started here, or one used already", () =>
   withIssuer((issuer) =>
     Effect.gen(function* () {
