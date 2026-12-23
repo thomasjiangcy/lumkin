@@ -22,11 +22,14 @@ const props = {
   reconnecting: null,
 };
 
-const opened = (bot: string | null = null, paired = false) =>
+const opened = (bot: string | null = null, paired = false, largeFiles = false) =>
   Effect.map(HtmlScene.make(TelegramAskNoDeps, props), (scene) =>
     scene
       .expectExact(ReadTelegramStatus.make({}))
-      .resolve(ReadTelegramStatus, TelegramAskMessage.SucceededReadTelegramStatus({ bot, paired })),
+      .resolve(
+        ReadTelegramStatus,
+        TelegramAskMessage.SucceededReadTelegramStatus({ bot, paired, largeFiles }),
+      ),
   );
 const link = "https://t.me/lumkin_home_bot?start=Zx8mQ2";
 const expiresAt = 1_800_000_000_000;
@@ -92,6 +95,57 @@ it.live("says when Telegram didn't answer, or the token didn't reach Lumkin", ()
       .resolve(ConnectTelegram, TelegramAskMessage.FailedConnectTelegram({ failure: "failed" }))
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't go through. Check your connection, and try again.");
+  }),
+);
+
+const largeFiles = HtmlLocator.role("button", { name: "Download files over 20 MB Optional" });
+const idBox = HtmlLocator.placeholder("App api_id");
+const hashBox = HtmlLocator.placeholder("App api_hash");
+const hash = "6f1c09b2e4a87d3355c0e1f7a9b4d220";
+
+it.live("takes the key for large files along with the bot's token, when the owner opens that", () =>
+  Effect.gen(function* () {
+    const scene = yield* opened();
+
+    scene
+      .type(tokenBox, "123:right")
+      .expect(largeFiles)
+      .toHaveAttribute("aria-expanded", "false")
+      .expect(idBox)
+      .toBeAbsent()
+      .click(largeFiles)
+      .expect(largeFiles)
+      .toHaveAttribute("aria-expanded", "true")
+      .expect(HtmlLocator.role("link", { name: "Open my.telegram.org" }))
+      .toHaveAttribute("href", "https://my.telegram.org/apps")
+      .type(idBox, "28409l7")
+      .expect(connect)
+      .toBeDisabled()
+      .type(hashBox, hash)
+      .click(connect)
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("Telegram didn't accept that key. Copy both again from my.telegram.org.")
+      .type(idBox, " 2840917 ")
+      .click(connect)
+      .expectExact(ConnectTelegram.make({ token: "123:right", app: { id: 2840917, hash } }))
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.FailedConnectTelegram({ failure: "key-refused" }),
+      )
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("Telegram didn't accept that key. Copy both again from my.telegram.org.")
+      .click(largeFiles)
+      .click(connect)
+      .expectExact(ConnectTelegram.make({ token: "123:right" }))
+      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: true }));
+  }),
+);
+
+it.live("doesn't offer large files again once they're on", () =>
+  Effect.gen(function* () {
+    const scene = yield* opened("lumkin_home_bot", true, true);
+
+    scene.expect(largeFiles).toBeAbsent();
   }),
 );
 

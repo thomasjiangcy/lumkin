@@ -9,6 +9,7 @@ export interface Hosted {
   readonly path: string;
   readonly bytes: Uint8Array;
   readonly stalls?: boolean;
+  readonly tooBig?: boolean;
 }
 
 export const startTelegramApi = (token: string, files: Readonly<Record<string, Hosted>>) =>
@@ -31,13 +32,19 @@ export const startTelegramApi = (token: string, files: Readonly<Record<string, H
             const fileId = String(JSON.parse(text).file_id);
             const file = files[fileId];
             looked.push(fileId);
-            response.writeHead(file === undefined ? 400 : 200, {
+            const refusal =
+              file === undefined
+                ? "Bad Request: invalid file_id"
+                : file.tooBig === true
+                  ? "Bad Request: file is too big"
+                  : undefined;
+            response.writeHead(refusal === undefined ? 200 : 400, {
               "content-type": "application/json",
             });
             response.end(
               JSON.stringify(
-                file === undefined
-                  ? { ok: false, error_code: 400, description: "Bad Request: invalid file_id" }
+                file === undefined || refusal !== undefined
+                  ? { ok: false, error_code: 400, description: refusal }
                   : {
                       ok: true,
                       result: {

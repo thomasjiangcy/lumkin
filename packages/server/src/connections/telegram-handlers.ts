@@ -1,11 +1,29 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, type Redacted } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
+import type { TelegramApp } from "@lumkin/api/connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
-import { telegramConnected } from "#telegram/inbox.ts";
+import { largeFilesAllowed, telegramConnected } from "#telegram/inbox.ts";
 import { newPairingLink, pairedBot } from "#telegram/pairing.ts";
 import { Telegram } from "./telegram.ts";
+
+const checkedApp = (
+  telegram: typeof Telegram.Service,
+  key: typeof TelegramApp.Type,
+  token: Redacted.Redacted<string>,
+) =>
+  telegram.signInApp(key, token).pipe(
+    Effect.catchTags({
+      KeyRefused: () => Effect.fail(new HttpApiError.UnprocessableEntity()),
+      BotRefused: () => Effect.fail(new HttpApiError.BadRequest()),
+      Unreachable: () =>
+        Effect.andThen(
+          Effect.logWarning("Couldn't ask Telegram about the app's key"),
+          Effect.fail(new HttpApiError.ServiceUnavailable()),
+        ),
+    }),
+  );
 
 export const TelegramHandlers = HttpApiBuilder.group(
   MemberApi,
@@ -21,6 +39,7 @@ export const TelegramHandlers = HttpApiBuilder.group(
           return {
             bot: Option.match(bot, { onNone: () => null, onSome: ({ username }) => username }),
             paired: Option.isSome(yield* pairedBot),
+            largeFiles: Option.isSome(yield* Effect.orDie(telegram.app)),
           };
         }),
       )
@@ -40,6 +59,11 @@ export const TelegramHandlers = HttpApiBuilder.group(
             }),
           );
 
+          const app =
+            payload.app === undefined
+              ? undefined
+              : yield* checkedApp(telegram, payload.app, payload.token);
+
           if (Option.isNone(yield* Effect.orDie(telegram.bot))) {
             yield* telegram
               .skipWaiting(payload.token)
@@ -50,6 +74,10 @@ export const TelegramHandlers = HttpApiBuilder.group(
               );
           }
           yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
+          if (app !== undefined) {
+            yield* Effect.orDie(telegram.saveApp(app));
+            yield* Effect.orDie(largeFilesAllowed());
+          }
           const paired = Option.isSome(yield* pairedBot);
 
           if (paired) {
@@ -57,6 +85,22 @@ export const TelegramHandlers = HttpApiBuilder.group(
           }
 
           return { paired };
+        }),
+      )
+      .handle("allowLargeFiles", ({ payload }) =>
+        Effect.gen(function* () {
+          if (!(yield* Effect.orDie(isOperator))) {
+            return yield* new HttpApiError.Forbidden();
+          }
+          const bot = yield* Effect.orDie(telegram.bot);
+
+          if (Option.isNone(bot)) {
+            return yield* new HttpApiError.NotFound();
+          }
+          const app = yield* checkedApp(telegram, payload, bot.value.token);
+
+          yield* Effect.orDie(telegram.saveApp(app));
+          yield* Effect.orDie(largeFilesAllowed());
         }),
       )
       .handle("pair", () =>

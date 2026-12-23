@@ -239,6 +239,11 @@ const requestsFor = (
     },
     { to: "POST /connections/telegram/pairing", body: {}, refused: 404 },
     { to: "POST /connections/telegram", body: { token: "123:mine" }, refused: 403 },
+    {
+      to: "POST /connections/telegram/app",
+      body: { id: 1234567, hash: "mine" },
+      refused: 403,
+    },
     { to: "GET /settings" },
     { to: "GET /connections" },
     { to: "GET /connections/claude" },

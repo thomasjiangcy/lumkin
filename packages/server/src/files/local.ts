@@ -4,6 +4,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { Effect, FileSystem, Layer, Path, type PlatformError, Random, Sink, Stream } from "effect";
 
+import { hasRoomFor } from "#disk.ts";
 import { Member } from "#member/member.ts";
 import { FileError, FileStore, type Part } from "./store.ts";
 
@@ -55,7 +56,11 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
       ? fs.stream(resolve(hash), part).pipe(Stream.mapError(toFileError))
       : Stream.fail(new FileError({ reason: "NotFound", message: `No file ${hash}` }));
 
-  return FileStore.of({ put, get });
+  return FileStore.of({
+    put,
+    get,
+    hasRoomFor: (size) => Effect.promise(() => hasRoomFor(root, size)),
+  });
 });
 
 export const layerAt = (directory: string) => Layer.effect(FileStore, local(directory));

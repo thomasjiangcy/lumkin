@@ -2,6 +2,7 @@ import { Effect, Stream } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
 import { Environments } from "#environment/environments.ts";
+import { largeFile } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
@@ -23,7 +24,10 @@ export const largestShown = (mediaType: string) =>
       ? 30 * megabytes
       : undefined;
 
-export const shownAs = ({ mediaType, size }: Attached) => {
+export const shownAs = ({ mediaType, size, origin }: Attached) => {
+  if (origin !== undefined && size > largeFile) {
+    return "named";
+  }
   const largest = largestShown(mediaType);
 
   return largest !== undefined

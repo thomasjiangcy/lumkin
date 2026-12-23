@@ -21,6 +21,7 @@ import { GoogleSetup } from "#connections/google-setup.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
+import type { Mtproto } from "#connections/telegram-mtproto.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
@@ -117,7 +118,7 @@ export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecu
 
 export const ServerCalendars = OnlyOwnCalendars.pipe(Layer.provide(toListeners));
 
-export const serverDatabase = (telegramUrl?: string) =>
+export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
   Models.layer.pipe(
     Layer.provide(ClaudeConversations.layer()),
     Layer.provideMerge(
@@ -135,7 +136,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         Online.layerMemory,
         ServerCalendars,
         withTelegramFiles(
-          telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl),
+          telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl, mtproto),
         ),
       ),
     ),

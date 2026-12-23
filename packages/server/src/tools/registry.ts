@@ -123,7 +123,10 @@ export const toolsFor = (
   >,
 ): ReadonlyArray<RegisteredTool> => {
   const searchWeb = withService(webSearch, Search, search);
-  const fetchAgain = withContext(withService(fetchFiles, FileSources, sources), services);
+  const fetchAgain = withContext(
+    withService(withService(fetchFiles, FileSources, sources), Environment, environment),
+    services,
+  );
 
   const listen = withContext(transcribe, services);
 

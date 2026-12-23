@@ -6,10 +6,17 @@ import { SignedIn } from "../login.ts";
 export const TelegramStatus = Schema.Struct({
   bot: Schema.NullOr(Schema.String),
   paired: Schema.Boolean,
+  largeFiles: Schema.Boolean,
+});
+
+export const TelegramApp = Schema.Struct({
+  id: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2 ** 31 - 1 })),
+  hash: Schema.Redacted(Schema.NonEmptyString),
 });
 
 export const TelegramConnection = Schema.Struct({
   token: Schema.Redacted(Schema.NonEmptyString),
+  app: Schema.optionalKey(TelegramApp),
 });
 
 export const TelegramGroup = HttpApiGroup.make("telegram")
@@ -21,6 +28,19 @@ export const TelegramGroup = HttpApiGroup.make("telegram")
       error: [
         HttpApiError.BadRequestNoContent,
         HttpApiError.ForbiddenNoContent,
+        HttpApiError.UnprocessableEntityNoContent,
+        HttpApiError.ServiceUnavailableNoContent,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("allowLargeFiles", "/connections/telegram/app", {
+      payload: TelegramApp,
+      error: [
+        HttpApiError.BadRequestNoContent,
+        HttpApiError.ForbiddenNoContent,
+        HttpApiError.NotFoundNoContent,
+        HttpApiError.UnprocessableEntityNoContent,
         HttpApiError.ServiceUnavailableNoContent,
       ],
     }),

@@ -107,6 +107,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return `Added ${connected.name}`;
     case "ios":
       return "Connected the Lumkin app";
+    case "large-files":
+      return "Turned on big files";
     case "invite":
       return `${connected.name} joined`;
   }

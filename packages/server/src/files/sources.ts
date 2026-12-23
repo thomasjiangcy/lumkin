@@ -6,12 +6,17 @@ export class SourceUnavailable extends Data.TaggedError("SourceUnavailable") {}
 
 export class SourceGone extends Data.TaggedError("SourceGone") {}
 
+export class SourceNeedsSetup extends Data.TaggedError("SourceNeedsSetup")<{
+  readonly upTo: number;
+}> {}
+
 export interface FileSource {
   readonly source: string;
   readonly name: string;
   readonly fetch: (
     ref: Origin["ref"],
-  ) => Effect.Effect<Stream.Stream<Uint8Array, SourceUnavailable>, SourceUnavailable | SourceGone>;
+    size?: number,
+  ) => Stream.Stream<Uint8Array, SourceUnavailable | SourceGone | SourceNeedsSetup>;
 }
 
 export class FileSources extends Context.Service<FileSources, ReadonlyMap<string, FileSource>>()(
@@ -25,3 +30,5 @@ export class FileSources extends Context.Service<FileSources, ReadonlyMap<string
 }
 
 export const downloadTime = Duration.minutes(2);
+
+export const largeFile = 20 * 1024 ** 2;

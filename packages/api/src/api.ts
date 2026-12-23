@@ -105,6 +105,7 @@ export const ConnectionKind = Schema.Literals([
   "transcription",
   "machine",
   "ios",
+  "large-files",
 ]);
 
 export const AskKind = Schema.Literals([

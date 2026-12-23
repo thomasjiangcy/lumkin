@@ -94,6 +94,26 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
   });
 });
 
+it("sends the owner to Lumkin's page for the key that large files need", () => {
+  expect(
+    cardFor(
+      { id: "8", ask: { toolCallId: "call", kind: "large-files" }, ranOut: false },
+      42,
+      origin,
+    ),
+  ).toMatchObject({
+    text: "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page.",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Not now", callback_data: "no:8" },
+          { text: "Set it up", url: "https://lumkin.example/asks/8" },
+        ],
+      ],
+    },
+  });
+});
+
 it.each(["button", "text"] as const)(
   "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
   (pageLinked) => {

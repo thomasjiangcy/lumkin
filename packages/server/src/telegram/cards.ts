@@ -196,7 +196,9 @@ export const cardFor = (
               ? `The link to send ${escape(ask.name)} is on Lumkin's page`
               : ask.kind === "transcription"
                 ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
-                : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+                : ask.kind === "large-files"
+                  ? "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page"
+                  : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {

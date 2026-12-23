@@ -710,7 +710,7 @@ const notDownloaded = [
   } satisfies Unnumbered,
   responded(
     text(
-      "Telegram only lets bots download files up to 20 MB, so I couldn't get trip.mov. Could you send it another way?",
+      "trip.mov is too big for me to get from Telegram yet. Once you've set that up, I'll download it.",
     ),
     today + (8 * 60 + 9) * minute + 5000,
   ),
@@ -1464,7 +1464,10 @@ export const ThreadViewCases = Case.make(ThreadView, {
       },
     ]),
   },
-  "sent-file-not-downloaded": { props, layer: showing(notDownloaded) },
+  "sent-file-not-downloaded": {
+    props,
+    layer: showing(notDownloaded, true, true, [{ toolCallId: "call-files", kind: "large-files" }]),
+  },
   attaching: {
     props,
     model: model({

@@ -31,6 +31,8 @@ import { answeredCards, recordEdited, recordSent, sentFor, threadFor } from "#ex
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
 import { openCards } from "#thread/asks.ts";
+import { Environment } from "#environment/environment.ts";
+import { Environments } from "#environment/environments.ts";
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -195,8 +197,8 @@ const serving = <A, E, R>(
           Layer.provideMerge(
             running.pipe(
               Layer.provideMerge(NodeHttpServer.layerTest),
-              Layer.provide([ConnectedToEmulator(url), NewWorkspace, toWorkers]),
-              Layer.provideMerge([inProcess, toListeners]),
+              Layer.provide([ConnectedToEmulator(url), toWorkers]),
+              Layer.provideMerge([inProcess, toListeners, NewWorkspace]),
               Layer.provideMerge(
                 inNewDataDirectory(
                   Layer.mergeAll(serverDatabase(telegramUrl), LocalOutputs.layer, LocalFiles.layer),
@@ -260,9 +262,9 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       const { toolCallId } = yield* asked;
 
       expect((yield* post("/connections/telegram/pairing")).status).toBe(404);
-      expect(yield* status).toEqual({ bot: null, paired: false });
+      expect(yield* status).toEqual({ bot: null, paired: false, largeFiles: false });
       yield* telegram.connect(bot);
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false });
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false, largeFiles: false });
 
       const { username, link } = yield* pairing;
       expect(username).toBe("lumkin_home_bot");
@@ -276,7 +278,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
+      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
 
       const events = yield* finishedTurns(2);
       expect(events.find(({ type }) => type === "answered")?.data).toEqual({
@@ -355,10 +357,14 @@ it.live(
           content: [{ type: "text", text: "Use my family bot instead" }],
         });
         yield* asked;
-        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true });
+        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
 
         yield* telegram.connect(family);
-        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: false });
+        expect(yield* status).toEqual({
+          bot: "lumkin_family_bot",
+          paired: false,
+          largeFiles: false,
+        });
         expect(yield* answer(family.username, added(7))).toEqual(
           Option.some({ kind: "leave", chatId: -100 }),
         );
@@ -368,7 +374,11 @@ it.live(
         expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
           Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
         );
-        expect(yield* status).toEqual({ bot: "lumkin_family_bot", paired: true });
+        expect(yield* status).toEqual({
+          bot: "lumkin_family_bot",
+          paired: true,
+          largeFiles: false,
+        });
         yield* finishedTurn;
       }),
     ),
@@ -934,6 +944,9 @@ it.live(
               }),
               message(22, { video: { file_id: "walk", duration: 14, width: 0, height: 0 } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
+              message(26, {
+                document: { file_id: "backup", file_name: "backup.zip", file_size: 3 * 1024 ** 3 },
+              }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
                 Option.none(),
@@ -979,7 +992,6 @@ it.live(
                   mediaType: "video/quicktime",
                   size: 25 * 1024 ** 2,
                   name: "trip.mov",
-                  overLimit: 20 * 1024 ** 2,
                   origin: origin(14, "film"),
                 },
               ],
@@ -1062,6 +1074,16 @@ it.live(
                   origin: origin(16, "slow"),
                 },
               ],
+              [
+                {
+                  type: "file",
+                  mediaType: "application/octet-stream",
+                  size: 3 * 1024 ** 3,
+                  name: "backup.zip",
+                  overLimit: 1024 ** 3,
+                  origin: origin(26, "backup"),
+                },
+              ],
             ]);
             expect(api.looked).toEqual([
               "photo-large",
@@ -1084,7 +1106,7 @@ it.live(
                 Effect.flatMap(Schema.decodeUnknownEffect(Called)),
                 Effect.map(({ messages }) => messages.flatMap(({ parts }) => parts)),
                 Effect.filterOrFail((parts) =>
-                  parts.some(({ text }) => typeof text === "string" && text.includes("big.bin")),
+                  parts.some(({ text }) => typeof text === "string" && text.includes("backup.zip")),
                 ),
               ),
             ).pipe(TestClock.withLive);
@@ -1123,7 +1145,15 @@ it.live(
             });
             expect(parts).toContainEqual({
               type: "text",
-              text: `The file "trip.mov" (video/quicktime, 26214400 bytes) is too large to download from where it was sent, which allows up to 20 MB. Ask the owner to attach it on Lumkin's page instead.\n</message>`,
+              text: expect.stringContaining(
+                `The file "backup.zip" (application/octet-stream, 3221225472 bytes) is too large. Lumkin takes files up to 1 GB.`,
+              ),
+            });
+            expect(parts).toContainEqual({
+              type: "text",
+              text: expect.stringMatching(
+                /^The file "trip\.mov" \(video\/quicktime, 26214400 bytes\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
+              ),
             });
           }),
         [{ id: "reply", reply: [{ type: "text", text: "Got it." }] }],
@@ -1565,9 +1595,19 @@ it.live(
             const [late, gone, slow, said, text] = inputs;
             const threadId = late?.threadId ?? "";
             const fetch = (ids: ReadonlyArray<number>, at = threadId) =>
-              fetchFiles.run(
-                { from_messages: [ids[0] ?? 0, ...ids.slice(1)] },
-                { threadId: at, callId: "call" },
+              Effect.flatMap(Environments, (environments) =>
+                environments
+                  .forThread(at)
+                  .pipe(
+                    Effect.flatMap((environment) =>
+                      fetchFiles
+                        .run(
+                          { from_messages: [ids[0] ?? 0, ...ids.slice(1)] },
+                          { threadId: at, callId: "call" },
+                        )
+                        .pipe(Effect.provideService(Environment, environment)),
+                    ),
+                  ),
               );
 
             expect(yield* fetch([late?.seq ?? 0, gone?.seq ?? 0, text?.seq ?? 0, 999])).toEqual([

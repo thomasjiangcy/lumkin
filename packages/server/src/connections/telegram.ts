@@ -17,6 +17,16 @@ import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
+import { type App, makeApp, type NoApp } from "./telegram-app.ts";
+import {
+  type AppKey,
+  type BotRefused,
+  type FileGone,
+  type KeyRefused,
+  Mtproto,
+  type Sent as SentMessage,
+  type Unreachable,
+} from "./telegram-mtproto.ts";
 
 const secretName = "telegram";
 
@@ -26,8 +36,11 @@ export class TelegramUnavailable extends Data.TaggedError("TelegramUnavailable")
   readonly retryAfter?: Duration.Duration;
 }> {}
 
+export class TooLargeForBots extends Data.TaggedError("TooLargeForBots") {}
+
 export class MessageRefused extends Data.TaggedError("MessageRefused")<{
   readonly chatGone: boolean;
+  readonly fileTooLarge: boolean;
 }> {}
 
 export type Button =
@@ -111,6 +124,7 @@ export const make = Effect.fn(function* (url: string) {
   const control = yield* Control;
   const client = yield* HttpClient.HttpClient;
   const version = yield* SubscriptionRef.make(0);
+  const app = yield* makeApp(secrets);
 
   const call = (token: Redacted.Redacted<string>, method: string, body: object) =>
     Effect.gen(function* () {
@@ -143,6 +157,7 @@ export const make = Effect.fn(function* (url: string) {
       if (reply.error_code === 403 || reply.error_code === 400) {
         return yield* new MessageRefused({
           chatGone: reply.error_code === 403 || /chat not found/i.test(reply.description ?? ""),
+          fileTooLarge: /file is too big/i.test(reply.description ?? ""),
         });
       }
       if (reply.error_code === 409) {
@@ -219,6 +234,7 @@ export const make = Effect.fn(function* (url: string) {
     forget: secrets
       .remove(secretName)
       .pipe(
+        Effect.andThen(app.forget),
         Effect.andThen(unpairEveryone),
         Effect.andThen(SubscriptionRef.update(version, (n) => n + 1)),
         Effect.withSpan("telegram.forget"),
@@ -300,6 +316,9 @@ export const make = Effect.fn(function* (url: string) {
         Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
         Effect.flatMap(Schema.decodeUnknownEffect(Found)),
         Effect.catchTag("SchemaError", unavailable),
+        Effect.catchTag("MessageRefused", (refused) =>
+          Effect.fail(refused.fileTooLarge ? new TooLargeForBots() : refused),
+        ),
       );
       const response = yield* client
         .get(`${url}/file/bot${Redacted.value(token)}/${found.file_path}`)
@@ -311,6 +330,10 @@ export const make = Effect.fn(function* (url: string) {
 
       return Stream.mapError(response.stream, () => new TelegramUnavailable({}));
     }),
+    app: app.saved,
+    signInApp: app.signIn,
+    saveApp: app.save,
+    largeFile: app.file,
   });
 });
 
@@ -365,13 +388,23 @@ export class Telegram extends Context.Service<
       fileId: string,
     ) => Effect.Effect<
       Stream.Stream<Uint8Array, TelegramUnavailable>,
-      TokenRefused | TelegramUnavailable | MessageRefused
+      TokenRefused | TelegramUnavailable | MessageRefused | TooLargeForBots
     >;
+    readonly app: Effect.Effect<Option.Option<App>, SecretError>;
+    readonly signInApp: (
+      key: AppKey,
+      token: Redacted.Redacted<string>,
+    ) => Effect.Effect<App, KeyRefused | BotRefused | Unreachable>;
+    readonly saveApp: (app: App) => Effect.Effect<void, SecretError>;
+    readonly largeFile: (
+      token: Redacted.Redacted<string>,
+      sent: SentMessage,
+    ) => Stream.Stream<Uint8Array, NoApp | BotRefused | FileGone | Unreachable | SecretError>;
   }
 >()("lumkin/connections/Telegram") {
-  static readonly layerAt = (url: string) =>
+  static readonly layerAt = (url: string, mtproto = Mtproto.layer) =>
     Layer.effect(Telegram, make(url)).pipe(
-      Layer.provide([LocalSecrets.shared, FetchHttpClient.layer]),
+      Layer.provide([LocalSecrets.shared, FetchHttpClient.layer, mtproto]),
     );
 
   static readonly layer = Telegram.layerAt("https://api.telegram.org");

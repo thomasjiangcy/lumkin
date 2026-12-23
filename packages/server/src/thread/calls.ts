@@ -1,4 +1,4 @@
-import { Cause, Duration, Effect, Result, Schema } from "effect";
+import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
@@ -107,7 +107,7 @@ const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly.")
 
 const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: string) =>
   tool.run(args, { threadId, callId }).pipe(
-    Effect.timeout(toolLasts),
+    tool.limitsItself === true ? identity : Effect.timeout(toolLasts),
     Effect.map((content): Ran => ({ content, isError: false })),
     Effect.catchTags({
       ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),
