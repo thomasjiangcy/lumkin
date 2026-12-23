@@ -17,6 +17,7 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { step } from "#thread/step.ts";
+import { LoadedFiles } from "#thread/loaded-files.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
@@ -36,6 +37,7 @@ const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
   Summaries.layerMemory,
+  LoadedFiles.layerMemory,
   NewWorkspace,
 );
 
