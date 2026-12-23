@@ -1,7 +1,7 @@
 import { Context, Data, type Effect, type Stream } from "effect";
 
 export class FileError extends Data.TaggedError("FileError")<{
-  readonly reason: "NotFound" | "Other";
+  readonly reason: "NotFound" | "NoRoom" | "Other";
   readonly message: string;
 }> {}
 
@@ -22,6 +22,5 @@ export class FileStore extends Context.Service<
       contents: Stream.Stream<Uint8Array, E>,
     ) => Effect.Effect<Stored, FileError | E>;
     readonly get: (hash: string, part?: Part) => Stream.Stream<Uint8Array, FileError>;
-    readonly hasRoomFor: (size: number) => Effect.Effect<boolean>;
   }
 >()("lumkin/FileStore") {}

@@ -7,7 +7,7 @@ import {
 } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { MemberApi, TooLarge } from "@lumkin/api";
+import { MemberApi, NoRoom, TooLarge } from "@lumkin/api";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
@@ -37,7 +37,7 @@ import {
   startThreadOn,
   threadIn,
 } from "#thread/threads.ts";
-import { fillInFiles, findFile, UploadTooLarge, upload } from "#files/uploads.ts";
+import { fillInFiles, findFile, upload } from "#files/uploads.ts";
 import { FileStore } from "#files/store.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
@@ -166,10 +166,14 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
   handlers
     .handleRaw("upload", ({ request, headers }) =>
       upload(request.stream, headers["content-type"]).pipe(
-        Effect.catch((error) =>
-          error instanceof UploadTooLarge
-            ? Effect.fail(new TooLarge({ maxBytes: error.maxBytes }))
-            : Effect.die(error),
+        Effect.catchTags({
+          UploadTooLarge: ({ maxBytes }) => Effect.fail(new TooLarge({ maxBytes })),
+          FileError: (error) =>
+            error.reason === "NoRoom" ? Effect.fail(new NoRoom()) : Effect.die(error),
+        }),
+        Effect.catchIf(
+          (error) => error._tag !== "TooLarge" && error._tag !== "NoRoom",
+          (error) => Effect.die(error),
         ),
       ),
     )

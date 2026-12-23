@@ -259,12 +259,14 @@ export class TooLarge extends Schema.TaggedError<TooLarge>()(
   { httpApiStatus: 413 },
 ) {}
 
+export class NoRoom extends Schema.TaggedError<NoRoom>()("NoRoom", {}, { httpApiStatus: 507 }) {}
+
 const FilesGroup = HttpApiGroup.make("files")
   .add(
     HttpApiEndpoint.post("upload", "/files", {
       headers: { "content-type": Schema.String },
       success: Upload.pipe(HttpApiSchema.status(201)),
-      error: TooLarge,
+      error: [TooLarge, NoRoom],
     }),
   )
   .add(

@@ -14,6 +14,7 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { DiskFull, whileRoomIn } from "#disk.ts";
 import {
   Environment,
   ExecError,
@@ -58,7 +59,17 @@ export const local = Effect.fn("environment.local")(function* (directory: string
       yield* fs
         .makeDirectory(path.dirname(target), { recursive: true })
         .pipe(Effect.mapError(toError));
-      yield* Stream.run(contents, fs.sink(partial).pipe(Sink.mapError(toError))).pipe(
+      yield* Stream.run(
+        whileRoomIn(cwd, contents),
+        fs.sink(partial).pipe(Sink.mapError(toError)),
+      ).pipe(
+        Effect.catchIf(
+          (error) => error instanceof DiskFull,
+          () =>
+            Effect.fail(
+              new FileError({ reason: "NoRoom", path: file, message: "The disk is full." }),
+            ),
+        ),
         Effect.andThen(fs.rename(partial, target).pipe(Effect.mapError(toError))),
         Effect.onError(() => Effect.ignore(fs.remove(partial, { force: true }))),
       );
