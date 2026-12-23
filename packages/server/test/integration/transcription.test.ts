@@ -100,6 +100,15 @@ const rules = [
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];
 
+const lastResult = (person: Person) =>
+  inDatabase(person, (database) =>
+    String(
+      database.prepare("select result from tool_call order by rowid desc limit 1").get()?.[
+        "result"
+      ],
+    ),
+  );
+
 const open = Effect.fnUntraced(function* (home: Home, person: Person) {
   const model = yield* startEmulator(rules);
   const page = yield* using(home, person);
@@ -121,11 +130,7 @@ const open = Effect.fnUntraced(function* (home: Home, person: Person) {
       yield* settled;
 
       const { asks } = yield* page.events;
-      const [last] = yield* inDatabase(person, (database) =>
-        database.prepare("select result from tool_call order by rowid desc limit 1").all(),
-      );
-
-      return { asks, said: String(last?.["result"]) };
+      return { asks, said: yield* lastResult(person) };
     }),
   };
 });
@@ -253,6 +258,48 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
               .get(),
           );
           expect(found).toMatchObject({ found: 1 });
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("goes back to a recorded message once the operator connects Cloudflare", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const calls = (id: string, words: string, name: string, args: unknown) => ({
+            id,
+            match: { textContains: words, hasToolResult: false },
+            reply: [{ type: "tool_call", name, arguments: args }],
+          });
+
+          yield* setRules(hers.model, [
+            calls("connect", "isn't set up", "connect", { service: "transcription" }),
+            { id: "waiting", reply: [{ type: "text", text: "I can't listen yet." }] },
+          ]);
+          const stored = yield* upload(home, hers.cookie, "Move dinner to seven");
+          yield* arrives(ana, [{ type: "file", ...stored, recorded: true }]);
+          const { asks } = yield* hers.says("Well?");
+          expect(asks).toMatchObject([{ kind: "transcription" }]);
+
+          const { events } = yield* hers.events;
+          const { seq } = events.find(({ type }: { type: string }) => type === "input");
+          yield* setRules(hers.model, [
+            calls("again", "<answer", "transcribe", { from_messages: [seq] }),
+            { id: "done", reply: [{ type: "text", text: "Dinner is at seven." }] },
+          ]);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          yield* hers.answered;
+
+          expect(cloudflare.runs).toEqual(["Move dinner to seven"]);
+          expect(yield* lastResult(ana)).toContain(
+            "transcribed automatically:\nMove dinner to seven",
+          );
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

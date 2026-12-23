@@ -874,7 +874,7 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^A recorded message \(audio\/ogg, 1:12 long, 11 bytes\), at attachments\/[0-9a-f]{8}\/file\. You can't listen to it, because transcribing audio isn't set up\.\n<\/message>$/,
+                /^A recorded message \(audio\/ogg, 1:12 long, 11 bytes\), at attachments\/[0-9a-f]{8}\/file\. You can't listen to it, because transcribing audio isn't set up\..+Once it's on: transcribe\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({

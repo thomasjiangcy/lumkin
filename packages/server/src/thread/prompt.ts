@@ -35,7 +35,8 @@ const missing = (file: typeof MissingFile.Type, messageId?: number) =>
   `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
 const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
-  "not-connected": "You can't listen to it, because transcribing audio isn't set up.",
+  "not-connected":
+    "You can't listen to it, because transcribing audio isn't set up. The person who runs this Lumkin can turn it on for everyone, if they ask you in their own thread.",
   refused:
     "You can't listen to it, because the transcription service refused Lumkin's sign-in. The person who runs this Lumkin has to connect it again.",
   "used-up": "You can't listen to it, because today's allowance for transcribing is used up.",
@@ -74,8 +75,8 @@ const storedParts = (
     const again =
       messageId !== undefined &&
       "missing" in file.transcript &&
-      file.transcript.missing === "unavailable"
-        ? ` To try again: ${transcribeCall(messageId)}`
+      file.transcript.missing !== "unusable"
+        ? ` ${file.transcript.missing === "not-connected" ? "Once it's on" : "To try again"}: ${transcribeCall(messageId)}`
         : "";
 
     return [{ type: "text", text: `${transcribed(file, file.transcript, workspace)}${again}` }];
