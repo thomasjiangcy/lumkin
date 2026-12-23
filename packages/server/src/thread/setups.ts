@@ -1,0 +1,55 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { Clock, Effect, Option, Schema } from "effect";
+import { Tool as AiTool } from "effect/ai";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { Id } from "@lumkin/api/ids.ts";
+import type { RegisteredTool } from "#tools/registry.ts";
+import { version } from "#version.ts";
+import { toToolkit } from "./prompt.ts";
+
+const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
+  JSON.stringify(
+    Object.values(toToolkit(tools).tools).map((tool) => ({
+      name: tool.name,
+      description: AiTool.getDescription(tool),
+      inputSchema: AiTool.getJsonSchema(tool),
+    })),
+  );
+
+export const setupOf = Effect.fn("setups.of")(function* (made: {
+  readonly instructions: string;
+  readonly tools: ReadonlyArray<RegisteredTool>;
+  readonly effort: string;
+  readonly timeZone: string;
+}) {
+  const sql = yield* SqlClient.SqlClient;
+  const setup = {
+    version,
+    instructions: made.instructions,
+    tools: describeTools(made.tools),
+    effort: made.effort,
+    time_zone: made.timeZone,
+  };
+  const hash = createHash("sha256").update(JSON.stringify(setup)).digest("hex");
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({ id: Id }),
+    execute: (wanted) => sql`select id from setups where hash = ${wanted}`,
+  })(hash);
+  const known = yield* find;
+
+  if (Option.isSome(known)) {
+    return known.value.id;
+  }
+
+  yield* sql`insert into setups ${sql.insert({
+    id: randomUUID(),
+    hash,
+    ...setup,
+    created_at: yield* Clock.currentTimeMillis,
+  })} on conflict (hash) do nothing`;
+
+  return yield* Effect.map(Effect.flatMap(find, Effect.fromOption), ({ id }) => id);
+});

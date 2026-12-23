@@ -123,6 +123,7 @@ export interface Request {
   readonly workspace: boolean;
   readonly timeZone: string;
   readonly fork: Fork | undefined;
+  readonly setupId: string;
 }
 
 const keepFor = (contextWindow: number | undefined) =>
@@ -173,7 +174,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
   }
 
   return {
-    data: { upTo, summary, provider, model, usage: toUsage(reply.usage) },
+    data: { upTo, summary, provider, model, setupId: request.setupId, usage: toUsage(reply.usage) },
     after,
   } satisfies Summary;
 });
