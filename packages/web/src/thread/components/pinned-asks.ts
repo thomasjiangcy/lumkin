@@ -1,4 +1,4 @@
-import { ChevronRight, PcCase, UserPlus } from "lucide";
+import { AudioLines, ChevronRight, PcCase, UserPlus } from "lucide";
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
@@ -19,6 +19,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return { mark: GoogleMark(h), title: "Connect Google" };
     case "telegram":
       return { mark: TelegramMark(h), title: "Connect Telegram" };
+    case "transcription":
+      return { mark: Icon(h, AudioLines), title: "Let Lumkin listen to audio" };
     case "machine":
       return { mark: Icon(h, PcCase), title: "Add a machine" };
     case "invite":
@@ -29,7 +31,8 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   }
 };
 
-export const inDrawer = (ask: typeof Ask.Type) => ask.kind === "google" || ask.kind === "model";
+export const inDrawer = (ask: typeof Ask.Type) =>
+  ask.kind === "google" || ask.kind === "model" || ask.kind === "transcription";
 
 export const PinnedAsks = <M>(
   h: Html.H<M>,

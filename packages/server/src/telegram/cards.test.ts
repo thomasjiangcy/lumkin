@@ -98,6 +98,18 @@ it("sends the owner to Lumkin's page for an invite's link, and says when they jo
   expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/Joined\.$/);
 });
 
+it("says what the owner would be turning on when it's listening to audio", () => {
+  expect(
+    cardFor(
+      { id: "4", ask: { toolCallId: "call", kind: "transcription" }, ranOut: false },
+      42,
+      origin,
+    ),
+  ).toMatchObject({
+    text: "I can't listen to audio yet. You can turn that on from Lumkin's page.",
+  });
+});
+
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
     cardFor(

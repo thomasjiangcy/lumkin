@@ -8,6 +8,7 @@ import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
 import { SearchAsk } from "./search-ask.ts";
+import { TranscriptionAsk } from "./transcription-ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 
 export const AskCard = <M>(
@@ -56,6 +57,8 @@ export const AskCard = <M>(
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "invite":
       return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
+    case "transcription":
+      return TranscriptionAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "search":
       return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
   }

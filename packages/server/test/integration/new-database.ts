@@ -11,6 +11,7 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -114,6 +115,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         OpenAiApi.layer,
         AnthropicApi.layer,
         ClaudePlan.layer,
+        Cloudflare.layer,
         ServerSearch,
         McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,

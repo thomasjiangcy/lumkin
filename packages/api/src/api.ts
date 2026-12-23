@@ -11,6 +11,7 @@ import { Id } from "./ids.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
+import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
@@ -88,7 +89,14 @@ export const ThreadOn = Schema.Struct({
 
 export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 
-export const ConnectionKind = Schema.Literals(["google", "telegram", "model", "search", "machine"]);
+export const ConnectionKind = Schema.Literals([
+  "google",
+  "telegram",
+  "model",
+  "search",
+  "transcription",
+  "machine",
+]);
 
 export const AskKind = Schema.Literals([
   ...ConnectionKind.literals,
@@ -115,6 +123,7 @@ export const Disconnecting = Schema.Union([
     next: Schema.NullOr(ModelProvider),
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("cloudflare") }),
   Schema.Struct({
     kind: Schema.Literal("telegram"),
     account: Schema.String,
@@ -390,6 +399,7 @@ export const MemberApi = HttpApi.make("member")
   .add(ParallelGroup)
   .add(TelegramGroup)
   .add(GoogleGroup)
+  .add(CloudflareGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SettingsGroup);

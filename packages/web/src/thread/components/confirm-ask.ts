@@ -1,4 +1,4 @@
-import { Check, PcCase } from "lucide";
+import { AudioLines, Check, PcCase } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -125,6 +125,12 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: "Lumkin will ask to connect it again the next time it needs to search.",
         note: from.withKey ? forgottenKey("Parallel") : null,
       };
+    case "cloudflare":
+      return {
+        title: "Disconnect Cloudflare?",
+        facts: "Lumkin won't be able to listen to audio from you, or anyone you've invited.",
+        note: "Lumkin forgets your Cloudflare token. The token itself still works until you delete it at Cloudflare.",
+      };
     case "telegram":
       return {
         title: `Disconnect @${from.account}?`,
@@ -172,6 +178,8 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Logo(h, providerOf[asked.from.provider]);
     case "search":
       return ParallelMark(h);
+    case "cloudflare":
+      return Icon(h, AudioLines);
     case "telegram":
       return TelegramMark(h);
     case "machine":

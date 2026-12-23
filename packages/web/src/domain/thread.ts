@@ -100,6 +100,8 @@ const connectedWords = (connected: typeof Connected.Type) => {
       return `Connected @${connected.account}`;
     case "search":
       return "Connected web search";
+    case "transcription":
+      return "Connected Cloudflare";
     case "machine":
       return `Added ${connected.name}`;
     case "invite":
@@ -136,7 +138,9 @@ const disconnectWords = (service: string, account: string): ToolWords => {
       ? "web search"
       : service === "telegram"
         ? "Telegram"
-        : account || "Google";
+        : service === "cloudflare"
+          ? "Cloudflare"
+          : account || "Google";
 
   return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
 };
@@ -198,7 +202,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         ? { doing: "Connecting a model", did: "Connected a model" }
         : arg("service") === "telegram"
           ? { doing: "Connecting Telegram", did: "Connected Telegram" }
-          : { doing: "Connecting Google", did: "Connected Google" };
+          : arg("service") === "transcription"
+            ? { doing: "Connecting Cloudflare", did: "Connected Cloudflare" }
+            : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
     case "invite_person":

@@ -18,6 +18,7 @@ const showing = (ask: typeof Ask.Type | null) =>
   );
 
 export const AskPageCases = Case.make(AskPageNoDeps, {
+  transcription: { props, layer: showing({ toolCallId: "call_1", kind: "transcription" }) },
   search: { props, layer: showing({ toolCallId: "call_1", kind: "search" }) },
   google: {
     props,

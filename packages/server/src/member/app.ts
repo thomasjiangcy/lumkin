@@ -14,6 +14,7 @@ import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
 import { disconnect } from "#connections/disconnect.ts";
+import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { connections } from "#connections/list.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
@@ -251,6 +252,7 @@ const Routes = Layer.mergeAll(
       OpenAiApiHandlers,
       ParallelHandlers,
       TelegramHandlers,
+      CloudflareHandlers,
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,

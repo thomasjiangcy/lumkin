@@ -9,6 +9,7 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -61,6 +62,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
+                    Cloudflare.layer,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     BundledClaudeCode,

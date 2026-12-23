@@ -63,8 +63,11 @@ export const modelConnected = Effect.fn("answers.modelConnected")(function* (pro
 
 export const searchConnectedResult = "The owner turned on web search.";
 
-export const searchConnected = Effect.fn("answers.searchConnected")(function* () {
-  const waited = yield* connectedAsks("search", { kind: "search" }, searchConnectedResult);
+const nowConnected = Effect.fnUntraced(function* (
+  kind: "search" | "transcription",
+  result: string,
+) {
+  const waited = yield* connectedAsks(kind, { kind }, result);
 
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   if (waited.length > 0) {
@@ -72,6 +75,17 @@ export const searchConnected = Effect.fn("answers.searchConnected")(function* ()
     yield* Effect.forEach(waited, threadChanged, { discard: true });
   }
 });
+
+export const searchConnected = Effect.fn("answers.searchConnected")(() =>
+  nowConnected("search", searchConnectedResult),
+);
+
+export const transcriptionConnected = Effect.fn("answers.transcriptionConnected")(() =>
+  nowConnected(
+    "transcription",
+    "The owner connected Cloudflare, which turns audio into text for them and anyone they've invited.",
+  ),
+);
 
 export const useFreeSearch = Effect.fn("answers.useFreeSearch")(function* () {
   yield* Effect.flatMap(Search, ({ allowFree }) => allowFree);

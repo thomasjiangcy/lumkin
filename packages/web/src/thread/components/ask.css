@@ -94,6 +94,11 @@
     color: var(--ink-3);
     font-size: 0.8125rem;
     text-wrap: pretty;
+
+    strong {
+      color: var(--ink-2);
+      font-weight: 500;
+    }
   }
 
   .ask-key {
