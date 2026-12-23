@@ -15,6 +15,7 @@ final class LiveThread {
   private(set) var earlierShown = 0
   private(set) var isLoaded = false
   private(set) var sent = 0
+  private(set) var cards: [OpenCard] = []
   private(set) var couldNotStop = false
   private var tried: [SentMessage] = []
   var draft: String {
@@ -119,6 +120,8 @@ final class LiveThread {
     transcript.showSteps = read.showSteps
     transcript.events = read.showSteps ? events : events.withoutFinishedSteps
     transcript.waiting = read.waiting
+    let asked = read.asks.compactMap(\.card)
+    if cards != asked { cards = asked }
     transcript.threads = read.threads
     transcript.findSent()
     if isSending { keepDraft() }

@@ -10,6 +10,8 @@ struct Writing {
   var stop: () -> Void = {}
   var attached: [Attached] = []
   var attaching = Attaching()
+  var cards: [OpenCard] = []
+  var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
 }
 
 struct Attaching {
@@ -25,7 +27,11 @@ struct Dock: View {
   let isOffline: Bool
   let ground: Color
 
+  @Environment(\.accessibilityReduceMotion) private var still
   @FocusState private var isTyping: Bool
+  @Environment(\.openURL) private var openURL
+  @State private var opened: CardPage?
+  @State private var before = 0
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
@@ -43,12 +49,16 @@ struct Dock: View {
           .padding(.horizontal, .space4)
           .transition(.opacity)
       }
+      if !writing.cards.isEmpty {
+        PinnedCards(cards: writing.cards, open: open).transition(.rise(still: still))
+      }
       MessageBox(
         writing: writing, label: writing.isClosed ? "Connect a provider to start" : label,
         isTyping: $isTyping)
     }
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.problem)
+    .animation(making, value: writing.cards)
     .frame(maxWidth: 620)
     .frame(maxWidth: .infinity)
     .padding(.horizontal, .space20)
@@ -59,9 +69,24 @@ struct Dock: View {
     }
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
+    .sheet(item: $opened) { CardSheet(page: $0) }
+    .onChange(of: writing.cards, initial: true) { _, cards in
+      before = cards.count
+      if let id = opened?.id, !cards.contains(where: { $0.id == id }) { opened = nil }
+    }
   }
 
-  private var hasNote: Bool { isOffline || writing.problem != nil }
+  private func open(_ card: OpenCard) {
+    let page = writing.page(card)
+
+    if card.needsPasskey { openURL(page.address) } else { opened = page }
+  }
+
+  private var making: Animation? {
+    if still { nil } else if writing.cards.count < before { .change } else { .arrive }
+  }
+
+  private var hasNote: Bool { isOffline || writing.problem != nil || !writing.cards.isEmpty }
 }
 
 private struct MessageBox: View {
@@ -104,12 +129,7 @@ private struct MessageBox: View {
     .animation(.change, value: writing.attached.isEmpty)
     .background {
       RoundedRectangle(cornerRadius: .cornerCard)
-        .fill(
-          .surface
-            .shadow(.inner(color: .edgeLight, radius: 0, y: 1))
-            .shadow(.drop(color: .edgeDark, radius: 0, y: 1))
-            .shadow(.drop(color: .lift, radius: 2.5, y: 2))
-        )
+        .fill(.paper)
         .strokeBorder(.hairline)
         .onTapGesture { isTyping.wrappedValue = true }
     }

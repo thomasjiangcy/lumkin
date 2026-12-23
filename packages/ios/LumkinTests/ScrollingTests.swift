@@ -75,21 +75,9 @@ private final class Screen {
     window.rootViewController?.additionalSafeAreaInsets.bottom += height
   }
 
-  func button(_ label: String) -> NSObject? {
-    var elements: [NSObject] = [window]
-    while let element = elements.popLast() {
-      if element.accessibilityLabel == label, element.accessibilityTraits.contains(.button) {
-        return element
-      }
-      elements += (element.accessibilityElements ?? []).compactMap { $0 as? NSObject }
-      elements += (element as? UIView)?.subviews ?? []
-    }
-    return nil
-  }
+  func button(_ label: String) -> NSObject? { window.button(label) }
 
-  func press(_ label: String) throws {
-    #expect(try #require(button(label)).accessibilityActivate())
-  }
+  func press(_ label: String) throws { try window.press(label) }
 
   func top(of label: String) throws -> CGFloat {
     try #require(button(label)).accessibilityFrame.minY

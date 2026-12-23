@@ -227,6 +227,12 @@ nonisolated struct ThreadOn: Decodable, Equatable {
 }
 
 nonisolated struct ThreadRead: Decodable {
+  struct Asked: Decodable {
+    let card: OpenCard?
+
+    init(from decoder: any Decoder) throws { card = try? OpenCard(from: decoder) }
+  }
+
   struct Waiting: Decodable {
     let id: String
     let content: [ContentPart]
@@ -239,6 +245,7 @@ nonisolated struct ThreadRead: Decodable {
   let readUpTo: Int?
   let events: [ThreadEvent]
   let waiting: [Waiting]
+  let asks: [Asked]
   let threads: [ThreadOn]
 }
 

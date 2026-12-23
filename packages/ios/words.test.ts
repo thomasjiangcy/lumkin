@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 
-import { filesPerMessage, maxUploadBytes } from "../api/src/api.ts";
+import { type Ask, ConnectionKind, filesPerMessage, maxUploadBytes } from "../api/src/api.ts";
 import { NoTranscript } from "../api/src/content.ts";
 import { ModelProvider } from "../api/src/providers.ts";
 import { failureWords } from "../web/src/domain/failures.ts";
@@ -11,6 +11,8 @@ import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
+import { titleFor } from "../web/src/domain/asks.ts";
+import { uuid } from "../web/src/workbench/uuid.ts";
 
 const source = readFileSync(join(import.meta.dirname, "../web/src/domain/thread.ts"), "utf8");
 const tools = new Set(
@@ -93,6 +95,36 @@ const stored = { type: "file" as const, hash: "a", mediaType: "audio/ogg", size:
 const now = 1_800_000_000_000;
 const clock = { now, timeZone: "UTC" };
 
+const asked = { id: uuid(7), toolCallId: "call" };
+
+const asks: ReadonlyArray<typeof Ask.Type> = [
+  ...ConnectionKind.literals.map((kind) => ({ ...asked, kind })),
+  { ...asked, kind: "sign-ins" },
+  { ...asked, kind: "invite", name: "Ben" },
+  ...ModelProvider.literals.flatMap((provider) =>
+    [null, "", "Sonnet"].map((name) => ({
+      ...asked,
+      kind: "switch-model" as const,
+      to: { provider, name },
+    })),
+  ),
+  ...(
+    [
+      { kind: "google", account: "ana@example.com", usedByOthers: false },
+      ...ModelProvider.literals.map((provider) => ({
+        kind: "model" as const,
+        provider,
+        inUse: true,
+        next: null,
+      })),
+      { kind: "search", withKey: true },
+      { kind: "transcription", keyFor: null },
+      { kind: "telegram", account: "lumkin_bot", ends: "bot" },
+      { kind: "machine", id: uuid(8), name: "Studio" },
+    ] as const
+  ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
+];
+
 const heard = [
   { ...stored, seconds: 9 },
   { ...stored, recorded: true as const },
@@ -144,6 +176,7 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
         skipped: summary(said, 1, "skipped"),
       };
     }),
+    asks: asks.map((ask) => ({ ask, title: titleFor(ask) })),
     connected: connected.map((made) => ({ connected: made, words: connectedWords(made) })),
     heard: heard.flatMap((file) =>
       [true, false].map((waiting) => ({

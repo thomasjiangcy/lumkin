@@ -1189,6 +1189,360 @@
       "skipped": "Skipped running a script"
     }
   ],
+  "asks": [
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "google"
+      },
+      "title": "Connect Google"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "telegram"
+      },
+      "title": "Connect Telegram"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "model"
+      },
+      "title": "Connect a model to think with"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "search"
+      },
+      "title": "Turn on web search"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "transcription"
+      },
+      "title": "Let Lumkin transcribe audio"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "machine"
+      },
+      "title": "Add a machine"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "ios"
+      },
+      "title": "Connect the Lumkin app"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "large-files"
+      },
+      "title": "Download big files from Telegram"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "files"
+      },
+      "title": "Where files are kept"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "sign-ins"
+      },
+      "title": "Where you're signed in"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "invite",
+        "name": "Ben"
+      },
+      "title": "Invite Ben"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "claude_plan",
+          "name": null
+        }
+      },
+      "title": "Switch to your Claude plan?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "claude_plan",
+          "name": ""
+        }
+      },
+      "title": "Switch back to your Claude plan's own model?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "claude_plan",
+          "name": "Sonnet"
+        }
+      },
+      "title": "Switch to Sonnet?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "chatgpt_plan",
+          "name": null
+        }
+      },
+      "title": "Switch to your ChatGPT plan?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "chatgpt_plan",
+          "name": ""
+        }
+      },
+      "title": "Switch back to your ChatGPT plan's own model?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "chatgpt_plan",
+          "name": "Sonnet"
+        }
+      },
+      "title": "Switch to Sonnet?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "anthropic_api",
+          "name": null
+        }
+      },
+      "title": "Switch to your Anthropic API?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "anthropic_api",
+          "name": ""
+        }
+      },
+      "title": "Switch back to your Anthropic API's own model?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "anthropic_api",
+          "name": "Sonnet"
+        }
+      },
+      "title": "Switch to Sonnet?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "openai_api",
+          "name": null
+        }
+      },
+      "title": "Switch to your OpenAI API?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "openai_api",
+          "name": ""
+        }
+      },
+      "title": "Switch back to your OpenAI API's own model?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "openai_api",
+          "name": "Sonnet"
+        }
+      },
+      "title": "Switch to Sonnet?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "google",
+          "account": "ana@example.com",
+          "usedByOthers": false
+        }
+      },
+      "title": "Disconnect ana@example.com?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "model",
+          "provider": "claude_plan",
+          "inUse": true,
+          "next": null
+        }
+      },
+      "title": "Disconnect your Claude plan?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "model",
+          "provider": "chatgpt_plan",
+          "inUse": true,
+          "next": null
+        }
+      },
+      "title": "Disconnect your ChatGPT plan?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "model",
+          "provider": "anthropic_api",
+          "inUse": true,
+          "next": null
+        }
+      },
+      "title": "Disconnect your Anthropic API key?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "model",
+          "provider": "openai_api",
+          "inUse": true,
+          "next": null
+        }
+      },
+      "title": "Disconnect your OpenAI API key?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "search",
+          "withKey": true
+        }
+      },
+      "title": "Disconnect web search?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "transcription",
+          "keyFor": null
+        }
+      },
+      "title": "Turn off transcription?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "telegram",
+          "account": "lumkin_bot",
+          "ends": "bot"
+        }
+      },
+      "title": "Disconnect @lumkin_bot?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "machine",
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Studio"
+        }
+      },
+      "title": "Remove Studio?"
+    }
+  ],
   "connected": [
     {
       "connected": {

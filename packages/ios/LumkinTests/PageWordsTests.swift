@@ -38,6 +38,11 @@ private struct Page: Decodable {
     let note: String?
   }
 
+  struct Asked: Decodable {
+    let ask: OpenCard
+    let title: String
+  }
+
   struct File: Decodable {
     let file: SentFile
     let about: String
@@ -53,6 +58,7 @@ private struct Page: Decodable {
   let files: [File]
   let limits: Limits
   let tools: [Tool]
+  let asks: [Asked]
   let connected: [Connection]
   let failures: [Failed]
 
@@ -82,6 +88,12 @@ struct PageWordsTests {
   @Test func saysWhatWasConnectedAsThePageDoes() throws {
     for connection in try Page.saved().connected {
       #expect(connection.connected.words == connection.words)
+    }
+  }
+
+  @Test func titlesEachCardAsThePageDoes() throws {
+    for asked in try Page.saved().asks {
+      #expect(asked.ask.title == asked.title)
     }
   }
 
