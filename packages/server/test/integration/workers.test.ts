@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule, Schema } from "effect";
+import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { toListeners } from "#updates.ts";
@@ -19,6 +19,15 @@ import { type Environments, localIn } from "#environment/environments.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "./emulator.ts";
+import {
+  AsJson,
+  collect,
+  Collector,
+  everythingIn,
+  sendingTo,
+  spansIn,
+  valueOf,
+} from "./collector.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { eventAt, inNewDataDirectory, NewWorkspace, ServerDatabase } from "./new-database.ts";
 import { ServerForOne } from "./one-person.ts";
@@ -89,6 +98,70 @@ const answer = {
   match: { hasToolResult: true },
   reply: [{ type: "text", text: "Done." }],
 };
+
+it.live("labels a reply, its model calls and its tools the standard way, without the words", () =>
+  Effect.gen(function* () {
+    const envelopes = yield* collect;
+    const { url } = yield* startEmulator([
+      { ...answer, reply: [{ type: "text", text: "Said-by-Lumkin." }] },
+      {
+        id: "call",
+        reply: [{ type: "tool_call", name: "read_file", arguments: { path: "asked-the-tool" } }],
+      },
+    ]);
+    const thread = yield* HttpServer.addressFormattedWith((endpoint) =>
+      Effect.gen(function* () {
+        yield* send("Said-by-me.");
+        yield* finishedTurn;
+
+        return yield* mainThread();
+      }).pipe(
+        Effect.provide(
+          Lumkin(url, NewWorkspace).pipe(
+            Layer.provide(AsJson.pipe(Layer.provide(sendingTo(endpoint)))),
+          ),
+        ),
+      ),
+    );
+
+    const received = yield* Ref.get(envelopes);
+    const labels = (yield* spansIn(received)).flatMap(({ attributes }) => {
+      const found = Object.fromEntries(
+        attributes.flatMap(({ key }) =>
+          key.startsWith("gen_ai.") ? [[key, valueOf(attributes, key)]] : [],
+        ),
+      );
+
+      return Object.keys(found).length === 0 ? [] : [found];
+    });
+    const labelled = (operation: string) =>
+      labels.filter((found) => found["gen_ai.operation.name"] === operation);
+
+    expect(labels.every((found) => found["gen_ai.conversation.id"] === thread)).toBe(true);
+    expect(labelled("execute_tool")).toEqual([
+      expect.objectContaining({
+        "gen_ai.tool.name": "read_file",
+        "gen_ai.tool.call.id": expect.any(String),
+      }),
+    ]);
+    expect(labelled("chat")).toHaveLength(2);
+    for (const chat of labelled("chat")) {
+      expect(chat).toMatchObject({
+        "gen_ai.provider.name": "openai",
+        "gen_ai.request.model": "gpt-x",
+        "gen_ai.usage.input_tokens": expect.stringMatching(/^[1-9]/),
+        "gen_ai.usage.output_tokens": expect.stringMatching(/^[1-9]/),
+        "gen_ai.usage.cache_read.input_tokens": expect.stringMatching(/^\d/),
+      });
+    }
+
+    const everything = everythingIn(received);
+
+    for (const words of ["Said-by-me", "Said-by-Lumkin", "asked-the-tool"]) {
+      expect(everything).not.toContain(words);
+    }
+  }).pipe(Effect.scoped, Effect.provide(Collector)),
+);
 
 it.live("answers a message sent through the API", () =>
   Effect.gen(function* () {

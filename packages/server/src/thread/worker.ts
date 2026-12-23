@@ -211,7 +211,10 @@ const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger
           Effect.raceFirst(Deferred.await(stopped)),
           Effect.as(true),
           Effect.withSpan("worker.work", {
-            attributes: { "thread.id": claim.threadId, "worker.trigger": trigger },
+            attributes: {
+              "gen_ai.conversation.id": claim.threadId,
+              "worker.trigger": trigger,
+            },
           }),
         ),
     }),

@@ -150,9 +150,10 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: 
     ),
     Effect.withSpan("thread.runTool", {
       attributes: {
-        "tool.name": tool.name,
-        "thread.id": threadId,
-        "tool.call_id": callId,
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.tool.name": tool.name,
+        "gen_ai.tool.call.id": callId,
+        "gen_ai.conversation.id": threadId,
       },
     }),
   );

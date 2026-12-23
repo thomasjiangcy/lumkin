@@ -19,6 +19,7 @@ import type { Member } from "#member/member.ts";
 import { CurrentThread } from "#model/model.ts";
 import { connected, Models } from "#model/models.ts";
 import { type ModelConnections, providerNames } from "#model/providers.ts";
+import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import { telegramInstructions } from "#telegram/instructions.ts";
 import type { Claim } from "#thread/claims.ts";
@@ -91,6 +92,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     ),
     Effect.provide(model.value.layer),
     Effect.provideService(CurrentThread, claim.threadId),
+    labelSpansWith(claim.threadId),
   );
 });
 

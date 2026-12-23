@@ -11,11 +11,12 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Ref,
   Schedule,
   Schema,
 } from "effect";
 import { LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
@@ -45,6 +46,15 @@ import { CurrentThread } from "#model/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
 import { stoppedNote } from "#thread/prompt.ts";
+import {
+  AsJson,
+  collect,
+  Collector,
+  everythingIn,
+  sendingTo,
+  spansIn,
+  valueOf,
+} from "./collector.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   LocalGoogle,
@@ -480,6 +490,38 @@ const noteThenDone = [
     ],
   },
 ];
+
+it.live("labels a reply on the plan with its model and tokens, without the words", () =>
+  Effect.gen(function* () {
+    const envelopes = yield* collect;
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "Said-by-Claude." }] },
+    ]);
+    const home = yield* withHome;
+    const reply = yield* HttpServer.addressFormattedWith((endpoint) =>
+      ask([system, { role: "user", content: "Said-by-me." }]).pipe(
+        Effect.provide(
+          ClaudeCodeAt(url, home).pipe(
+            Layer.provideMerge(AsJson.pipe(Layer.provide(sendingTo(endpoint)))),
+          ),
+        ),
+      ),
+    );
+
+    const received = yield* Ref.get(envelopes);
+    const chat = (yield* spansIn(received)).find(({ name }) => name === "LanguageModel.streamText");
+    const label = (key: string) => valueOf(chat?.attributes ?? [], `gen_ai.${key}`);
+
+    expect(reply.text).toBe("Said-by-Claude.");
+    expect(label("provider.name")).toBe("anthropic");
+    expect(label("operation.name")).toBe("chat");
+    expect(label("request.model")).toBe("claude-opus-5-5");
+    expect(label("response.id")).toBeDefined();
+    expect(label("usage.input_tokens")).toBe(String(reply.usage.inputTokens.total));
+    expect(label("usage.output_tokens")).toBe(String(reply.usage.outputTokens.total));
+    expect(everythingIn(received)).not.toMatch(/Said-by/);
+  }).pipe(Effect.scoped, Effect.provide(Collector)),
+);
 
 it.live("asks Claude itself whether the plan has a model, not a list", () =>
   Effect.gen(function* () {

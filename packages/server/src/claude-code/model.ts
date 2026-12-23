@@ -3,8 +3,18 @@ import { mkdir } from "node:fs/promises";
 
 import type { ModelInfo, Query, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { Context, DateTime, Duration, Effect, Fiber, Layer, Queue, Stream } from "effect";
-import { AiError, LanguageModel, Prompt, type Response, Tool } from "effect/ai";
+import {
+  Context,
+  DateTime,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Queue,
+  Stream,
+  type Tracer,
+} from "effect";
+import { AiError, LanguageModel, Prompt, type Response, Telemetry, Tool } from "effect/ai";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { CurrentThread, type Effort, Model } from "#model/model.ts";
@@ -278,6 +288,20 @@ const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
   tool_use: "tool-calls",
   refusal: "content-filter",
   pause_turn: "pause",
+};
+
+const annotateReply = (span: Tracer.Span, part: Response.StreamPartEncoded) => {
+  if (part.type === "response-metadata") {
+    Telemetry.addGenAIAnnotations(span, { response: { id: part.id, model: part.modelId } });
+  } else if (part.type === "finish") {
+    Telemetry.addGenAIAnnotations(span, {
+      response: { finishReasons: [part.reason] },
+      usage: {
+        inputTokens: part.usage.inputTokens.total,
+        outputTokens: part.usage.outputTokens.total,
+      },
+    });
+  }
 };
 
 interface Held {
@@ -799,6 +823,11 @@ export const make = Effect.fn("claudeConversations.make")(function* (
   ) =>
     Stream.unwrap(
       Effect.gen(function* () {
+        Telemetry.addGenAIAnnotations(options.span, {
+          provider: { name: "anthropic" },
+          operation: { name: "chat" },
+          request: { model },
+        });
         const prompt = options.prompt.content;
         const first = prompt[0];
         const instructions = first?.role === "system" ? first.content : "";
@@ -887,7 +916,10 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           ),
         );
       }),
-    ).pipe(Stream.withSpan("claudeConversations.reply", { attributes: { "thread.id": thread } }));
+    ).pipe(
+      Stream.tap((part) => Effect.sync(() => annotateReply(options.span, part))),
+      Stream.withSpan("claudeConversations.reply"),
+    );
 
   const models = Effect.gen(function* () {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
