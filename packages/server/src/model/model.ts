@@ -66,9 +66,11 @@ export const openAi = (options: {
       connection: options.connection ?? "openai_api",
     }),
     Layer.unwrap(
-      Effect.promise(() => import("#model/openai.ts")).pipe(
-        Effect.map(({ layer }) => layer(options)),
-      ),
+      Effect.gen(function* () {
+        const { layer } = yield* Effect.promise(() => import("#model/openai.ts"));
+
+        return layer({ ...options, thread: yield* CurrentThread });
+      }),
     ),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 
@@ -100,11 +102,8 @@ export const chatGpt = (options: {
   readonly apiUrl?: string;
   readonly effort?: Effort | undefined;
 }) =>
-  Effect.gen(function* () {
-    const { token } = yield* ChatGpt;
-    const thread = yield* CurrentThread;
-
-    return openAi({
+  Effect.map(ChatGpt, ({ token }) =>
+    openAi({
       ...options,
       connection: "chatgpt_plan",
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
@@ -121,11 +120,10 @@ export const chatGpt = (options: {
               onSome: (value) => HttpClientRequest.bearerToken(request, value),
             }),
           ),
-          Effect.map(HttpClientRequest.setHeader("session-id", thread)),
         ),
       ),
-    });
-  }).pipe(Layer.unwrap);
+    }),
+  ).pipe(Layer.unwrap);
 
 type Metadata = Response.ProviderMetadata;
 

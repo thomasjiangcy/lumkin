@@ -322,7 +322,11 @@ it.live("keeps each thread's requests together, so OpenAI reuses what it already
       yield* askIn("one");
     }).pipe(Effect.provide(TestLumkin(ServerForOne, issuer.url, recorder.url)));
 
-    expect(recorder.headers.map((headers) => headers["session-id"])).toEqual(["one", "two", "one"]);
+    expect(recorder.requests.map(({ headers }) => headers["session-id"])).toEqual([
+      "one",
+      "two",
+      "one",
+    ]);
   }).pipe(Effect.scoped),
 );
 
