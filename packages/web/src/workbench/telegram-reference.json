@@ -687,13 +687,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes) can't be shown yet.\n</message>"
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't watch or listen to videos yet.\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes) is at attachments/25d2b007/giphy.mp4.\n</message>"
+          "text": "<message id=\"409\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't watch or listen to videos yet.\n</message>"
         }
       ]
     }
@@ -734,7 +734,21 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent a video] First steps!"
+            "text": "First steps!"
+          },
+          {
+            "type": "file",
+            "mediaType": "video/mp4",
+            "size": 8812345,
+            "seconds": 14,
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 10,
+                "file": "video"
+              }
+            }
           }
         ]
       }
@@ -743,13 +757,21 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"410\">\n[sent a video] First steps!\n</message>"
+          "text": "<message id=\"410\">\nFirst steps!"
+        },
+        {
+          "type": "text",
+          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[410]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"410\">\n[sent a video] First steps!\n</message>"
+          "text": "<message id=\"410\">\nFirst steps!"
+        },
+        {
+          "type": "text",
+          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[410]})\n</message>"
         }
       ]
     }
@@ -850,8 +872,19 @@
         "event": 412,
         "content": [
           {
-            "type": "text",
-            "text": "[sent a video message]"
+            "type": "file",
+            "mediaType": "video/mp4",
+            "size": 1204331,
+            "seconds": 9,
+            "recorded": true,
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 12,
+                "file": "note"
+              }
+            }
           }
         ]
       }
@@ -860,13 +893,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"412\">\n[sent a video message]\n</message>"
+          "text": "<message id=\"412\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[412]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"412\">\n[sent a video message]\n</message>"
+          "text": "<message id=\"412\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[412]})\n</message>"
         }
       ]
     }

@@ -779,6 +779,33 @@ const audio = [
   } satisfies Unnumbered,
 ];
 
+const video = (minutes: number, hash: string, name?: string, seconds?: number) =>
+  ({
+    type: "input",
+    data: {
+      queueId: uuid(20 + minutes),
+      authorId: uuid(1),
+      receivedAt: today + (8 * 60 + minutes) * minute,
+      content: [
+        {
+          type: "file" as const,
+          mediaType: "video/mp4",
+          hash,
+          size: 8_812_345,
+          ...(name === undefined ? {} : { name }),
+          ...(seconds === undefined ? {} : { seconds }),
+        },
+      ],
+    },
+    createdAt: today + (8 * 60 + minutes) * minute,
+  }) satisfies Unnumbered;
+const videos = [
+  ...history,
+  video(9, "walk", "onsen-walk.mp4", 5),
+  video(10, "steps", undefined, 5),
+  video(11, "unplayable", "old-camera.avi", 95),
+];
+
 const said = (
   minutes: number,
   seconds: number,
@@ -837,7 +864,7 @@ const attaching = (
   failure: null,
   ...changes,
 });
-const video = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
+const film = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
 
 const using = (provider: typeof ModelProvider.Type, refused = false) => ({
   kind: "model" as const,
@@ -1336,6 +1363,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "scrolled-up": { props, model: model({ atLatest: false }), layer: showing(history) },
   "sent-files": { props, layer: showing(sentFiles) },
   audio: { props, layer: showing(audio) },
+  videos: { props, layer: showing(videos) },
   "audio-words": { props, layer: showing(spoken) },
   "audio-listening": {
     props,
@@ -1386,7 +1414,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
       draft: "Here's the walk to the onsen",
       attached: [
         attaching("file-1", dusk),
-        attaching("file-2", video, { hash: null, failure: "Too large: at most 1 GB" }),
+        attaching("file-2", film, { hash: null, failure: "Too large: at most 1 GB" }),
       ],
     }),
     layer: showing(history),

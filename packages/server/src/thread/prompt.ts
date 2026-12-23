@@ -5,6 +5,7 @@ import {
   type Content,
   type File,
   isAudio,
+  isVideo,
   lengthOf,
   type MissingFile,
   type NoTranscript,
@@ -91,6 +92,14 @@ const storedParts = (
           messageId === undefined
             ? head
             : `${head} To get what's said in it: ${transcribeCall(messageId)}`,
+      },
+    ];
+  }
+  if (isVideo(file.mediaType)) {
+    return [
+      {
+        type: "text",
+        text: `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}. You can't watch or listen to videos yet.`,
       },
     ];
   }

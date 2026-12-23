@@ -13,6 +13,8 @@ export type Origin = typeof Origin.Type;
 
 export const isAudio = (mediaType: string) => mediaType.startsWith("audio/");
 
+export const isVideo = (mediaType: string) => mediaType.startsWith("video/");
+
 export const lengthOf = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 

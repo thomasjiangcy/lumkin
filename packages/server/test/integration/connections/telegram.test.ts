@@ -387,7 +387,7 @@ it.live(
         for (const update of [
           thursday,
           thursday,
-          message(11, { video: { file_id: "v1" }, caption: "Watch this" }),
+          message(11, { poll: { id: "p1" }, caption: "Watch this" }),
           message(12, { sticker: { file_id: "s1" } }),
           message(13, { text: "/start" }),
           message(14, { text: "hi" }, { from: 8, chat: 8 }),
@@ -421,7 +421,7 @@ it.live(
       `;
         expect(said).toEqual([
           { author: owner, text: "Can you check Thursday?" },
-          { author: owner, text: "[sent a video] Watch this" },
+          { author: owner, text: "[sent a poll] Watch this" },
           { author: owner, text: "[sent a sticker]" },
         ]);
 
@@ -651,6 +651,8 @@ const hosted = {
   "photo-large": { path: "photos/file_2.jpg", bytes: bytes("large picture") },
   voice: { path: "voice/file_9.oga", bytes: bytes("a recording") },
   song: { path: "music/file_10.mp3", bytes: bytes("a song") },
+  walk: { path: "videos/file_11.mp4", bytes: bytes("a walk") },
+  round: { path: "video_notes/file_12.mp4", bytes: bytes("a round one") },
   plan: { path: "documents/file_3.pdf", bytes: bytes("%PDF-1.4 the plan") },
   notes: { path: "documents/file_4.txt", bytes: bytes("Pack the tent.\nBuy gas.") },
   slow: { path: "documents/file_5.bin", bytes: bytes("the first part"), stalls: true },
@@ -737,6 +739,8 @@ it.live(
               message(18, {
                 audio: { file_id: "song", duration: 185, title: "Our song", file_size: 6 },
               }),
+              message(19, { video: { file_id: "walk", duration: 14, width: 1080, height: 1920 } }),
+              message(20, { video_note: { file_id: "round", duration: 9, length: 384 } }),
               message(16, { document: { file_id: "slow", file_name: "big.bin", file_size: 4096 } }),
             ]) {
               expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
@@ -816,6 +820,27 @@ it.live(
               [
                 {
                   type: "file",
+                  hash: sha256("a walk"),
+                  mediaType: "video/mp4",
+                  size: 6,
+                  seconds: 14,
+                  origin: origin(19, "walk"),
+                },
+              ],
+              [
+                {
+                  type: "file",
+                  hash: sha256("a round one"),
+                  mediaType: "video/mp4",
+                  size: 11,
+                  seconds: 9,
+                  recorded: true,
+                  origin: origin(20, "round"),
+                },
+              ],
+              [
+                {
+                  type: "file",
                   mediaType: "application/octet-stream",
                   size: 4096,
                   name: "big.bin",
@@ -830,6 +855,8 @@ it.live(
               "gone",
               "voice",
               "song",
+              "walk",
+              "round",
               "slow",
             ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
