@@ -30,15 +30,10 @@ export const command = (args: ReadonlyArray<string>): [string, ...Array<string>]
     ? [process.execPath, `${serverPackage}src/cli/main.ts`, ...args]
     : [resolve(executable), ...args];
 
-const start = (
-  args: ReadonlyArray<string>,
-  env: Record<string, string>,
-  input?: string,
-  within: ReadonlyArray<string> = [],
-) => {
-  const [file, ...rest] = [...within, ...command(args)];
+const start = (args: ReadonlyArray<string>, env: Record<string, string>, input?: string) => {
+  const [file, ...rest] = command(args);
 
-  const child = spawn(file ?? "", rest, {
+  const child = spawn(file, rest, {
     cwd: serverPackage,
     env: { ...session, HOME: process.env["HOME"], ...env },
     stdio: ["pipe", "pipe", "pipe"],
@@ -59,10 +54,9 @@ export const run = (
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
   input?: string,
-  within?: ReadonlyArray<string>,
 ) =>
   Effect.callback<Exited>((resume) => {
-    const child = start(args, env, input, within);
+    const child = start(args, env, input);
     let stdout = "";
     let stderr = "";
 

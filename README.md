@@ -56,10 +56,10 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 | `LUMKIN_URL`                  | Required                        | The address people open Lumkin at, such as `https://lumkin.example.com`. Passkeys belong to its domain, so it can't change once one is made                                                                                |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none                            | Where to send traces, logs and metrics, over OTLP/HTTP. The other standard `OTEL_*` settings work too, such as `OTEL_EXPORTER_OTLP_HEADERS` for a key, or `OTEL_METRICS_EXPORTER=none` for a backend that takes no metrics |
 
-Threads use files and run commands in the owner's `workspace` folder, and nowhere else. Each group has a folder of its own instead, which everyone in it shares. Threads are locked to their folder, with [bubblewrap](https://github.com/containers/bubblewrap) on Linux and Seatbelt on macOS. They can't read anything else of yours, and have no internet. Lumkin doesn't start if it can't lock the folder, and says why. On Linux, install bubblewrap first (`apt install bubblewrap`). Ubuntu 24.04 also blocks it until you allow it, such as with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`.
+Threads work in the owner's `workspace` folder, and each group's in a folder of its own. That's only where they start: they can open any file, run any command and use the internet, as the user Lumkin runs as.
 
-> [!NOTE]
-> This keeps a model that's been tricked away from your files and keys. It shares your system's kernel, so it isn't meant for running code from people you don't trust. Keep the system updated.
+> [!WARNING]
+> This is the simplest setup, for one person on a computer where nothing else matters. It isn't recommended when more than one person uses Lumkin, groups included: anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it.
 
 ### Connecting the model
 

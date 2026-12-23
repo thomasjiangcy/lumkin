@@ -292,21 +292,9 @@ const pathOf = ({ to, params = {}, query }: Request) =>
     .replaceAll(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? "")) +
   (query === undefined ? "" : `?${query}`);
 
-const needsTheirs = (ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
+const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
   { name: "read_output", arguments: { call_id: ids.call } },
   { name: "grep_output", arguments: { call_id: ids.call, pattern: "." } },
-  { name: "read_file", arguments: { path: `${folder}/workspace/mine.txt` } },
-  {
-    name: "write_file",
-    arguments: { path: `${folder}/workspace/mine.txt`, content: "Taken." },
-  },
-  {
-    name: "edit_file",
-    arguments: {
-      path: `${folder}/workspace/mine.txt`,
-      edits: [{ oldText: "Taken.", newText: "Changed." }],
-    },
-  },
   { name: "create_event_reminder", arguments: { minutes: 5, event: ids.event } },
   { name: "update_event_reminder", arguments: { id: ids.eventReminder, minutes: 20 } },
   { name: "update_reminder", arguments: { id: ids.reminder, message: "Changed." } },
@@ -341,10 +329,6 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "reply_in_thread", arguments: { messageId: ids.number } },
   { name: "web_fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   {
-    name: "shell",
-    arguments: { command: `cat ${folder}/lumkin.db ${folder}/secret.key; ls ${folder}` },
-  },
-  {
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
   },
@@ -357,6 +341,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
 ];
 
 const searchesTheWeb = ["web_search"];
+const canOpenAnyFile = ["read_file", "write_file", "edit_file", "shell"];
 
 const says = (id: string, words: string, tools: ReadonlyArray<ToolCall>) => ({
   id,
@@ -381,7 +366,7 @@ const outcomes = (person: Person, message: string) =>
   );
 
 it.live(
-  "finds and changes nothing of another person's, whatever is asked and whichever tool is used",
+  "finds and changes nothing of another person's, except with the tools that can open any file",
   () =>
     twoPeople(([ana, ben], home) =>
       Effect.gen(function* () {
@@ -458,10 +443,7 @@ it.live(
 
         const triesEverything = (model: { readonly url: string }) =>
           setRules(model.url, [
-            says("try", "Try everything.", [
-              ...needsNothing(home, ids, ana),
-              ...needsTheirs(ids, ana),
-            ]),
+            says("try", "Try everything.", [...needsNothing(home, ids, ana), ...needsTheirs(ids)]),
             sends,
             otherwise,
           ]);
@@ -484,7 +466,7 @@ it.live(
           return yield* outcomes(person, "Try everything.");
         });
         const refused = yield* tries(ben, his);
-        const names = needsTheirs(ids, ana).map(({ name }) => name);
+        const names = needsTheirs(ids).map(({ name }) => name);
         const lastOf = (all: typeof refused) =>
           names.map((name) => {
             const last = all.findLast((one) => one.name === name);
@@ -500,7 +482,11 @@ it.live(
         expect(yield* everythingOf(ana)).toEqual(before);
 
         const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
-        const used = new Set([...refused.map(({ name }) => name), ...searchesTheWeb]);
+        const used = new Set([
+          ...refused.map(({ name }) => name),
+          ...searchesTheWeb,
+          ...canOpenAnyFile,
+        ]);
         expect(used).toEqual(offered);
         expect(
           [

@@ -10,7 +10,7 @@ import { addMember, eventually, type Person, savedBy, third, twoPeople, using } 
 it.live("keeps two people apart who use one Lumkin at once", () =>
   twoPeople(([first, second], home) =>
     Effect.gen(function* () {
-      const live = Effect.fnUntraced(function* (me: Person, them: Person) {
+      const live = Effect.fnUntraced(function* (me: Person) {
         const model = yield* startEmulator(
           [
             {
@@ -21,7 +21,7 @@ it.live("keeps two people apart who use one Lumkin at once", () =>
                   type: "tool_call",
                   name: "shell",
                   arguments: {
-                    command: `echo ${me.word} > mine.txt; cat ${them.folder}/workspace/mine.txt ${them.folder}/lumkin.db; ls`,
+                    command: `echo ${me.word} > mine.txt; cat mine.txt; ls`,
                   },
                 },
               ],
@@ -47,7 +47,7 @@ it.live("keeps two people apart who use one Lumkin at once", () =>
 
         return { me, page, file, model, asked, thread };
       });
-      const both = yield* Effect.all([live(first, second), live(second, first)], {
+      const both = yield* Effect.all([live(first), live(second)], {
         concurrency: "unbounded",
       });
 
