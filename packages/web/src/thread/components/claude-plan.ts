@@ -3,7 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
 import { Logo } from "#components/logos.ts";
-import { AskFlag, AskHead, Connected } from "./ask.ts";
+import { AskFlag, AskHead, Connected, Download, DownloadBar, downloadWords } from "./ask.ts";
 
 export const ClaudeState = Schema.Struct({
   state: Schema.Literals([
@@ -19,7 +19,7 @@ export const ClaudeState = Schema.Struct({
     "no-sign-in",
   ]),
   plan: Schema.NullOr(Schema.String),
-  download: Schema.optionalKey(Schema.Struct({ received: Schema.Number, total: Schema.Number })),
+  download: Schema.optionalKey(Download),
 });
 
 export const checking = { state: "checking", plan: null } as const;
@@ -83,8 +83,6 @@ export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement
   }),
 );
 
-const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
-
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
   checking: "Checking…",
   absent: "Needs a 150 MB download",
@@ -118,20 +116,12 @@ export const ClaudeAsk = <M>(
       h.span
         .class("plan-status", flagged && "flagged")
         .attr("role", "status")
-        .children(
-          download === undefined
-            ? claudeStatus[claude.state]
-            : `Downloading · ${megabytes(download.received)} of ${megabytes(download.total)} MB`,
-        ),
+        .children(download === undefined ? claudeStatus[claude.state] : downloadWords(download)),
     ),
   );
   const action =
     claude.state === "downloading"
-      ? h.progress.class("download").attrs({
-          max: String(download?.total ?? 1),
-          ...(download === undefined ? {} : { value: String(download.received) }),
-          "aria-label": "Download",
-        })
+      ? DownloadBar(h, download)
       : claude.state === "unavailable" || claude.state === "download-failed"
         ? h.button
             .class("button")

@@ -2,6 +2,7 @@ import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import type { GoogleStatus } from "@lumkin/api/connections/google.ts";
+import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import type { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
 import type { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 
@@ -10,12 +11,14 @@ export const statuses = (
     readonly google?: typeof GoogleStatus.Type;
     readonly telegram?: typeof TelegramStatus.Type;
     readonly parallel?: typeof ParallelStatus.Type;
+    readonly localTranscription?: typeof LocalTranscriptionStatus.Type;
   } = {},
 ) => {
   const answers: Readonly<Record<string, unknown>> = {
     "/connections/google": shown.google ?? { clientSaved: false, accounts: [] },
     "/connections/telegram": shown.telegram ?? { bot: null, paired: false },
     "/connections/parallel": shown.parallel ?? { ranOut: false },
+    "/connections/transcription/local": shown.localTranscription ?? { _tag: "Absent" },
   };
 
   return Layer.succeed(

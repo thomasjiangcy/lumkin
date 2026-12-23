@@ -132,10 +132,11 @@
     padding: var(--space-8) calc(2rem + var(--space-16)) var(--space-12) var(--space-20);
     border-bottom: 1px solid var(--line);
     background: var(--surface);
+  }
 
-    &:has(> .ask-back) {
-      padding-left: var(--space-12);
-    }
+  .ask .ask-head:has(> .ask-back) {
+    margin-left: calc(-1 * var(--space-20));
+    padding-left: var(--space-12);
   }
 
   .ask-actions {

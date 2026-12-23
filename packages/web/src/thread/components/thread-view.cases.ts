@@ -731,7 +731,7 @@ const audio = [
     createdAt: today + (8 * 60 + 9) * minute,
   } satisfies Unnumbered,
   responded(
-    text("I can't listen to audio yet. Could you type it for me?"),
+    text("I can't transcribe audio yet. Could you type it for me?"),
     today + (8 * 60 + 9) * minute + 5000,
   ),
   finished("done", today + (8 * 60 + 9) * minute + 5100),
@@ -1485,6 +1485,13 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     model: model({ drawer: { ask: { toolCallId: "call-connect", kind: "google" }, open: true } }),
     layer: showing(askingForTwo, true, true, twoAsks),
+  },
+  "transcription-drawer": {
+    props,
+    model: model({
+      drawer: { ask: { toolCallId: "call-audio", kind: "transcription" }, open: true },
+    }),
+    layer: showing(history, true, true, [{ toolCallId: "call-audio", kind: "transcription" }]),
   },
   "google-ask-signing-in": {
     props,

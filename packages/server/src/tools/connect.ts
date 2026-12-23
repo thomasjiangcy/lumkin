@@ -50,7 +50,7 @@ const canPair = Effect.gen(function* () {
 export const connect = makeTool({
   name: "connect",
   description:
-    'Asks the owner to connect a service, with a card in the thread, and waits for them. "google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, a service is listed in your instructions and used through the codemode tool. "model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead. "telegram" is for talking to you on Telegram. "transcription" is Cloudflare, which turns audio into text for the owner and anyone they invited.',
+    'Asks the owner to connect a service, with a card in the thread, and waits for them. "google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, a service is listed in your instructions and used through the codemode tool. "model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead. "telegram" is for talking to you on Telegram. "transcription" turns audio into text for the owner and anyone they invited, on this server or through Cloudflare: they choose on the card.',
   parameters: Schema.Struct({
     service: Schema.Literals(["google", "model", "telegram", "transcription"]),
   }),

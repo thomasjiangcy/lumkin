@@ -8,7 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
@@ -279,34 +279,26 @@ export const GoogleAskNoDeps = Html.component({
             ),
             h.li.children(
               h.p.class("ask-note").children("Paste the client's ID and secret."),
-              h.input
-                .class("ask-key")
-                .attrs({
-                  type: "text",
-                  placeholder: "Client ID",
-                  "aria-label": "Client ID",
-                  autocomplete: "off",
-                  spellcheck: "false",
-                })
-                .value(model.clientId)
-                .disabled(busy)
-                .on("input", ({ value }) => GoogleAskMessage.UpdatedClientId({ text: value })),
-              h.input
-                .class("ask-key")
-                .attrs({
-                  type: "password",
-                  placeholder: "Client secret",
-                  "aria-label": "Client secret",
-                  autocomplete: "off",
-                  spellcheck: "false",
-                })
-                .value(model.secret)
-                .disabled(busy)
-                .on("input", ({ value }) => GoogleAskMessage.UpdatedSecret({ text: value })),
+              KeyFields(h, {
+                fields: [
+                  {
+                    name: "Client ID",
+                    shown: true,
+                    value: model.clientId,
+                    update: (text) => GoogleAskMessage.UpdatedClientId({ text }),
+                  },
+                  {
+                    name: "Client secret",
+                    value: model.secret,
+                    update: (text) => GoogleAskMessage.UpdatedSecret({ text }),
+                  },
+                ],
+                disabled: busy,
+                flag: model.flag === null ? null : flagWords[model.flag],
+              }),
             ),
           ),
-          AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
-          h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+
           h.div.class("ask-actions").children(
             notNow,
             h.button

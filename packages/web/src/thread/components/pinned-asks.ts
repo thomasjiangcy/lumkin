@@ -20,7 +20,7 @@ export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "telegram":
       return { mark: TelegramMark(h), title: "Connect Telegram" };
     case "transcription":
-      return { mark: Icon(h, AudioLines), title: "Let Lumkin listen to audio" };
+      return { mark: Icon(h, AudioLines), title: "Let Lumkin transcribe audio" };
     case "machine":
       return { mark: Icon(h, PcCase), title: "Add a machine" };
     case "invite":

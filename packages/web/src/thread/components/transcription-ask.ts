@@ -5,13 +5,27 @@ import { Effect, Redacted, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
+import { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
-import { AskFlag, AskHead, declineAsk } from "./ask.ts";
+import { AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { LocalTranscription, LocalTranscriptionAsk } from "./local-transcription.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
 export const TranscriptionAskMessage = UiSchema.TaggedEnum({
+  SucceededReadLocal: { status: LocalTranscriptionStatus },
+  FailedReadLocal: {},
+  RequestedRead: {},
+  RequestedLocal: {},
+  SucceededChooseLocal: { status: LocalTranscriptionStatus },
+  FailedChooseLocal: {},
+  WaitedForDownload: {},
+  RequestedCancelDownload: {},
+  SucceededCancelDownload: {},
+  FailedCancelDownload: {},
+  RequestedCloudflare: {},
+  RequestedBack: {},
   UpdatedAccountId: { text: Schema.String },
   UpdatedToken: { text: Schema.String },
   RequestedConnect: {},
@@ -24,6 +38,67 @@ export const TranscriptionAskMessage = UiSchema.TaggedEnum({
 });
 
 export const TranscriptionAskEvents = UiSchema.TaggedEnum({ Cancelled: {} });
+
+export class ReadLocal extends Command.Service<ReadLocal>()("thread/ReadLocal", {
+  args: {},
+  success: TranscriptionAskMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.localTranscription.status().pipe(
+          Effect.match({
+            onSuccess: (status) => TranscriptionAskMessage.SucceededReadLocal({ status }),
+            onFailure: () => TranscriptionAskMessage.FailedReadLocal(),
+          }),
+        );
+    }),
+  );
+}
+
+export class ChooseLocal extends Command.Service<ChooseLocal>()("thread/ChooseLocal", {
+  args: {},
+  success: TranscriptionAskMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.localTranscription.choose().pipe(
+          Effect.match({
+            onSuccess: (status) => TranscriptionAskMessage.SucceededChooseLocal({ status }),
+            onFailure: () => TranscriptionAskMessage.FailedChooseLocal(),
+          }),
+        );
+    }),
+  );
+}
+
+export class CancelDownload extends Command.Service<CancelDownload>()("thread/CancelDownload", {
+  args: {},
+  success: TranscriptionAskMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const lumkin = yield* HttpApiClient.make(LumkinApi);
+
+      return () =>
+        lumkin.localTranscription.cancel().pipe(
+          Effect.match({
+            onSuccess: () => TranscriptionAskMessage.SucceededCancelDownload(),
+            onFailure: () => TranscriptionAskMessage.FailedCancelDownload(),
+          }),
+        );
+    }),
+  );
+}
+
+export const WaitForDownload = Command.make("WaitForDownload", {}, () =>
+  Effect.as(Effect.sleep(1000), TranscriptionAskMessage.WaitedForDownload()),
+);
 
 export class ConnectCloudflare extends Command.Service<ConnectCloudflare>()(
   "thread/ConnectCloudflare",
@@ -84,6 +159,30 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
+const heard = (
+  status: typeof LocalTranscriptionStatus.Type,
+  chosen: boolean,
+): typeof LocalTranscription.Type | null => {
+  switch (status._tag) {
+    case "Absent":
+      return { state: "absent" };
+    case "DoesNotFit":
+      return null;
+    case "DownloadFailed":
+      return { state: "failed" };
+    case "Ready":
+      return { state: chosen ? "ready" : "unused" };
+    case "Downloading": {
+      const { received, total } = status;
+
+      return {
+        state: "downloading",
+        ...(total === null ? {} : { download: { received, total } }),
+      };
+    }
+  }
+};
+
 export const TranscriptionAskNoDeps = Html.component({
   name: "TranscriptionAsk",
   props: Schema.Struct({
@@ -92,6 +191,8 @@ export const TranscriptionAskNoDeps = Html.component({
     toolCallId: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
+    step: Schema.Literals(["loading", "unread", "retrying", "local", "cloudflare"]),
+    local: Schema.NullOr(LocalTranscription),
     accountId: Schema.String,
     token: Schema.String,
     connecting: Schema.Boolean,
@@ -101,8 +202,78 @@ export const TranscriptionAskNoDeps = Html.component({
   message: TranscriptionAskMessage,
   events: TranscriptionAskEvents,
 }).make({
-  init: () => ({ accountId: "", token: "", connecting: false, declining: false, failure: null }),
+  init: ($) => {
+    const fresh = {
+      local: null,
+      accountId: "",
+      token: "",
+      connecting: false,
+      declining: false,
+      failure: null,
+    };
+
+    return $.props.toolCallId === null
+      ? { ...fresh, step: "cloudflare" as const }
+      : $.set({ ...fresh, step: "loading" }).run(ReadLocal.make({}));
+  },
   update: {
+    SucceededReadLocal: ($, { status }) => {
+      const { step, local } = $.model;
+      const waiting = local?.state === "downloading";
+
+      if (step === "cloudflare" || (step === "local" && !waiting)) {
+        return $.model;
+      }
+      const now = heard(status, waiting);
+      const next = $.evolve({ step: now === null ? "cloudflare" : "local", local: now });
+
+      return now?.state === "downloading" ? next.run(WaitForDownload.make()) : next;
+    },
+    FailedReadLocal: ($) =>
+      $.model.local?.state === "downloading"
+        ? $.run(WaitForDownload.make())
+        : $.model.step === "loading" || $.model.step === "retrying"
+          ? $.evolve({ step: "unread" })
+          : $.model,
+    RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadLocal.make({})),
+    RequestedLocal: ($) =>
+      $.evolve({
+        local: { state: $.model.local?.state === "unused" ? "starting" : "downloading" },
+        failure: null,
+      }).run(ChooseLocal.make({})),
+    SucceededChooseLocal: ($, { status }) => {
+      const { local } = $.model;
+
+      if (local?.state !== "downloading" && local?.state !== "starting") {
+        return $.model;
+      }
+      const now = heard(status, true);
+      const next = $.evolve({ step: now === null ? "cloudflare" : "local", local: now });
+
+      return now?.state === "downloading" ? next.run(WaitForDownload.make()) : next;
+    },
+    FailedChooseLocal: ($) =>
+      $.evolve({
+        local: { state: $.model.local?.state === "starting" ? "unused" : "absent" },
+        failure: "failed",
+      }),
+    WaitedForDownload: ($) =>
+      $.model.local?.state === "downloading" ? $.run(ReadLocal.make({})) : $.model,
+    RequestedCancelDownload: ($) =>
+      $.evolve({ local: { state: "absent" }, failure: null }).run(CancelDownload.make({})),
+    SucceededCancelDownload: ($) => $.model,
+    FailedCancelDownload: ($) =>
+      $.evolve({ step: "local", local: { state: "downloading" }, failure: "failed" }).run(
+        ReadLocal.make({}),
+      ),
+    RequestedCloudflare: ($) => {
+      const next = $.evolve({ step: "cloudflare", failure: null });
+
+      return $.model.local?.state === "downloading"
+        ? next.evolve({ local: { state: "absent" } }).run(CancelDownload.make({}))
+        : next;
+    },
+    RequestedBack: ($) => $.evolve({ step: "local", failure: null }),
     UpdatedAccountId: ($, { text }) => $.evolve({ accountId: text, failure: null }),
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
     RequestedConnect: ($) => {
@@ -129,18 +300,61 @@ export const TranscriptionAskNoDeps = Html.component({
     SucceededDeclineTranscription: ($) => $.evolve({ declining: false }),
     FailedDeclineTranscription: ($) => $.evolve({ declining: false, failure: "failed" }),
   },
-  view: (h, { accountId, token, connecting, declining, failure }) => {
+  view: (h, { step, local, accountId, token, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
     const busy = connecting || declining;
+    const flag = failure === null ? null : failureWords[failure];
+    const notNow = h.button
+      .class("button", "quiet")
+      .attr("type", "button")
+      .disabled(busy)
+      .on(
+        "click",
+        h.props.toolCallId === null
+          ? TranscriptionAskMessage.RequestedCancel()
+          : TranscriptionAskMessage.RequestedDecline(),
+      )
+      .children(h.props.toolCallId === null ? "Cancel" : declining ? "Skipping…" : "Not now");
+
+    if (step === "loading") {
+      return Loading(h);
+    }
+    if (step === "unread" || step === "retrying") {
+      return Unread(h, {
+        id: title,
+        mark: Icon(h, AudioLines),
+        title: "Let Lumkin transcribe audio",
+        retrying: step === "retrying",
+        retry: TranscriptionAskMessage.RequestedRead(),
+        notNow,
+      });
+    }
+    if (step === "local" && local !== null) {
+      return LocalTranscriptionAsk(h, title, local, {
+        flag,
+        declining,
+        choose: TranscriptionAskMessage.RequestedLocal(),
+        cancel: TranscriptionAskMessage.RequestedCancelDownload(),
+        useCloudflare: TranscriptionAskMessage.RequestedCloudflare(),
+        decline: TranscriptionAskMessage.RequestedDecline(),
+      });
+    }
 
     return h.form
+      .key("cloudflare")
       .class("ask", "paper", failure === "refused" && "rejected")
       .attrs({ "aria-labelledby": title })
       .on("submit", TranscriptionAskMessage.RequestedConnect())
       .children(
         AskHead(
           h,
-          { id: title, mark: Icon(h, AudioLines), title: "Let Lumkin listen to audio" },
+          {
+            id: title,
+            mark: Icon(h, AudioLines),
+            title: local === null ? "Let Lumkin transcribe audio" : "Use Cloudflare for audio",
+            back: local !== null && TranscriptionAskMessage.RequestedBack(),
+            disabled: busy,
+          },
           h.p.class("ask-facts").children("Audio is transcribed through Cloudflare Workers AI."),
         ),
         h.ol.class("steps").children(
@@ -165,48 +379,28 @@ export const TranscriptionAskNoDeps = Html.component({
           ),
           h.li.children(
             h.p.class("ask-note").children("Paste your account ID and the new token."),
-            h.input
-              .class("ask-key")
-              .attrs({
-                type: "text",
-                placeholder: "Account ID",
-                "aria-label": "Account ID",
-                autocomplete: "off",
-                spellcheck: "false",
-              })
-              .value(accountId)
-              .disabled(busy)
-              .on("input", ({ value }) =>
-                TranscriptionAskMessage.UpdatedAccountId({ text: value }),
-              ),
-            h.input
-              .class("ask-key")
-              .attrs({
-                type: "password",
-                placeholder: "API token",
-                "aria-label": "API token",
-                autocomplete: "off",
-                spellcheck: "false",
-              })
-              .value(token)
-              .disabled(busy)
-              .on("input", ({ value }) => TranscriptionAskMessage.UpdatedToken({ text: value })),
-            AskFlag(h, failure === null ? null : failureWords[failure]),
+            KeyFields(h, {
+              fields: [
+                {
+                  name: "Account ID",
+                  shown: true,
+                  value: accountId,
+                  update: (text) => TranscriptionAskMessage.UpdatedAccountId({ text }),
+                },
+                {
+                  name: "API token",
+                  value: token,
+                  update: (text) => TranscriptionAskMessage.UpdatedToken({ text }),
+                },
+              ],
+              disabled: busy,
+              flag,
+            }),
           ),
         ),
-        h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+
         h.div.class("ask-actions").children(
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(busy)
-            .on(
-              "click",
-              h.props.toolCallId === null
-                ? TranscriptionAskMessage.RequestedCancel()
-                : TranscriptionAskMessage.RequestedDecline(),
-            )
-            .children(h.props.toolCallId === null ? "Cancel" : declining ? "Skipping…" : "Not now"),
+          notNow,
           h.button
             .class("button", "primary")
             .attr("type", "submit")
@@ -218,5 +412,11 @@ export const TranscriptionAskNoDeps = Html.component({
 });
 
 export const TranscriptionAsk = TranscriptionAskNoDeps.pipe(
-  Component.provide([ConnectCloudflare.layer, DeclineTranscription.layer]),
+  Component.provide([
+    ReadLocal.layer,
+    ChooseLocal.layer,
+    CancelDownload.layer,
+    ConnectCloudflare.layer,
+    DeclineTranscription.layer,
+  ]),
 );

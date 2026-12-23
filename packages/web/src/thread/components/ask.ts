@@ -80,6 +80,52 @@ export const Connected = <M>(h: Html.H<M>) =>
       h.span.class("connected").attr("role", "status").children(Icon(h, Check), "Connected"),
     );
 
+export const KeyFields = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly fields: ReadonlyArray<{
+      readonly name: string;
+      readonly shown?: boolean;
+      readonly value: string;
+      readonly update: (text: string) => M;
+    }>;
+    readonly disabled: boolean;
+    readonly flag: string | null;
+  },
+) =>
+  h.div.class("key-fields").children(
+    ...options.fields.map(({ name, shown, value, update }) =>
+      h.input
+        .class("ask-key")
+        .attrs({
+          type: shown ? "text" : "password",
+          placeholder: name,
+          "aria-label": name,
+          autocomplete: "off",
+          spellcheck: "false",
+        })
+        .value(value)
+        .disabled(options.disabled)
+        .on("input", ({ value }) => update(value)),
+    ),
+    AskFlag(h, options.flag),
+    h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+  );
+
+export const Download = Schema.Struct({ received: Schema.Number, total: Schema.Number });
+
+const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
+
+export const downloadWords = ({ received, total }: typeof Download.Type) =>
+  `Downloading · ${megabytes(received)} of ${megabytes(total)} MB`;
+
+export const DownloadBar = <M>(h: Html.H<M>, download: typeof Download.Type | undefined) =>
+  h.progress.class("download").attrs({
+    max: String(download?.total ?? 1),
+    ...(download === undefined ? {} : { value: String(download.received) }),
+    "aria-label": "Download",
+  });
+
 export const declineAsk = Effect.map(
   HttpApiClient.make(LumkinApi),
   (lumkin) => (thread: typeof ThreadId.Type, toolCallId: string) =>
