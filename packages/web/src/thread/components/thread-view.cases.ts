@@ -850,6 +850,40 @@ const spoken = [
   ...replied(18, "I couldn't listen to that just now. Could you type it?"),
 ];
 
+const recordedVideo = (
+  minutes: number,
+  hash: string,
+  transcript?: (typeof StoredFile.Type)["transcript"],
+) => {
+  const sent = video(minutes, hash, undefined, 5);
+
+  return {
+    ...sent,
+    data: {
+      ...sent.data,
+      content: sent.data.content.map((part) => ({
+        ...part,
+        recorded: true as const,
+        ...(transcript === undefined ? {} : { transcript }),
+      })),
+    },
+  };
+};
+const spokenVideos = [
+  ...history,
+  recordedVideo(9, "walk", {
+    text: "Look at this view! Can you find us somewhere to eat nearby?",
+  }),
+  ...replied(9, "Kawakami-an is an 8 minute walk from there, and open until 9."),
+  recordedVideo(12, "steps", {
+    text: "So we're at the top now, and the path down on the other side looks closed. Could you check if there's another way back to the station, and what time the last bus goes? Mum's a bit tired so not too many stairs if you can help it.",
+  }),
+  ...replied(12, "The path by the river is open and flat. The last bus is at 17:40."),
+  recordedVideo(15, "walk", { missing: "unavailable" }),
+  ...replied(15, "I couldn't listen to that just now. Could you type it?"),
+  recordedVideo(18, "unplayable", { text: "This one's from the old camera." }),
+];
+
 type Attached = Model["attached"][number];
 const attaching = (
   key: string,
@@ -1380,6 +1414,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   audio: { props, layer: showing(audio) },
   videos: { props, layer: showing(videos) },
   "audio-words": { props, layer: showing(spoken) },
+  "video-words": { props, layer: showing(spokenVideos) },
   "audio-listening": {
     props,
     layer: showing(history, true, true, [], true, undefined, [

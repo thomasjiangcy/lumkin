@@ -881,6 +881,40 @@ it.live("uploads files as they're attached, and sends them with what's written",
   }),
 );
 
+it.live("shows the same video or audio each time it's sent", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const files = ["video/mp4", "audio/ogg"].map((mediaType) => ({
+      type: "file" as const,
+      hash: mediaType,
+      mediaType,
+      size: 11,
+      seconds: 5,
+    }));
+    const sent = (seq: number) => ({
+      id: uuid(500 + seq),
+      seq: 500 + seq,
+      threadId: "main",
+      createdAt: props.now,
+      type: "input" as const,
+      data: {
+        queueId: uuid(600 + seq),
+        authorId: uuid(1),
+        receivedAt: props.now,
+        content: [...files, ...files],
+      },
+    });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, events: [sent(1), sent(2)] })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .expect(Locator.attr("class", "sent-files"))
+      .toHaveCount(2);
+  }),
+);
+
 it.live("sends files alone, dropped anywhere on the page", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

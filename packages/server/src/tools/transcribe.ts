@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Content, isAudio } from "@lumkin/api/content.ts";
+import { canTranscribe, Content } from "@lumkin/api/content.ts";
 import { transcribed } from "#thread/prompt.ts";
 import { transcriptOf } from "#thread/recordings.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
@@ -14,7 +14,7 @@ const sameOrigin = Schema.toEquivalence(Schema.Json);
 export const transcribe = makeTool({
   name: "transcribe",
   description:
-    "Turns the audio in these messages into text. You can't hear audio, so use it when you need what's said in an audio file, or to try a recorded message again. It gives you words only, so it's no use for music without any.",
+    "Turns the audio in these messages into text. You can't hear audio, so use it when you need what's said in an audio file, or to try a recorded message again, whether it's audio or video. It doesn't work on other videos yet. It gives you words only, so it's no use for music without any.",
   parameters: Schema.Struct({
     from_messages: Schema.NonEmptyArray(Schema.Int).annotate({
       description: "The ids in the messages' <message> tags.",
@@ -45,7 +45,7 @@ export const transcribe = makeTool({
       );
 
       const wordsOf = Effect.fnUntraced(function* (part: Content[number]) {
-        if (part.type !== "file" || !isAudio(part.mediaType)) {
+        if (part.type !== "file" || !canTranscribe(part)) {
           return [];
         }
         const stored =
@@ -57,7 +57,7 @@ export const transcribe = makeTool({
               );
 
         if (stored === undefined) {
-          return [{ ok: false, words: "Its audio isn't downloaded yet. Use fetch_files first." }];
+          return [{ ok: false, words: "It isn't downloaded yet. Use fetch_files first." }];
         }
         const transcript =
           stored.transcript !== undefined && "text" in stored.transcript
@@ -79,7 +79,7 @@ export const transcribe = makeTool({
             const each = (yield* Effect.forEach(content, wordsOf)).flat();
 
             return each.length === 0
-              ? { ok: false, words: `Message ${id}: there's no audio in it.` }
+              ? { ok: false, words: `Message ${id}: there's no audio or recorded message in it.` }
               : {
                   ok: each.some(({ ok }) => ok),
                   words: [`Message ${id}:`, ...each.map(({ words }) => words)].join("\n"),

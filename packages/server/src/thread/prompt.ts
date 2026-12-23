@@ -2,9 +2,9 @@ import { DateTime } from "effect";
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
 import {
+  canTranscribe,
   type Content,
   type File,
-  isAudio,
   isVideo,
   lengthOf,
   type MissingFile,
@@ -56,18 +56,20 @@ export const transcribed = (
 ) => {
   const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}`;
 
+  const unseen = isVideo(file.mediaType) ? " You can't see its picture." : "";
+
   return "missing" in transcript
-    ? `${head}. ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
+    ? `${head}.${unseen} ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
     : transcript.text === ""
-      ? `${head}. No speech was heard in it.`
-      : `${head}, transcribed automatically:\n${untagged(transcript.text)}`;
+      ? `${head}.${unseen} No speech was heard in it.`
+      : `${head}${unseen === "" ? "," : `.${unseen} What's said in it,`} transcribed automatically:\n${untagged(transcript.text)}`;
 };
 
 const describeFile = (file: typeof File.Type) =>
   "hash" in file && file.transcript !== undefined
     ? transcribed(file, file.transcript, false)
     : "hash" in file
-      ? `${nameOf(file)} ${isAudio(file.mediaType) ? "hasn't been transcribed" : "can't be shown yet"}.`
+      ? `${nameOf(file)} ${canTranscribe(file) ? "hasn't been transcribed" : "can't be shown yet"}.`
       : missing(file);
 
 const storedParts = (
@@ -86,7 +88,7 @@ const storedParts = (
 
     return [{ type: "text", text: `${transcribed(file, file.transcript, workspace)}${again}` }];
   }
-  if (isAudio(file.mediaType)) {
+  if (canTranscribe(file)) {
     const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.`;
 
     return [
