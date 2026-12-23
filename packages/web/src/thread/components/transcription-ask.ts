@@ -129,11 +129,7 @@ export const TranscriptionAskNoDeps = Html.component({
         AskHead(
           h,
           { id: title, mark: Icon(h, AudioLines), title: "Let Lumkin listen to audio" },
-          h.p
-            .class("ask-facts")
-            .children(
-              "Audio goes to Cloudflare to be turned into text. About 3 hours a day is free.",
-            ),
+          h.p.class("ask-facts").children("Audio is transcribed through Cloudflare Workers AI."),
         ),
         h.ol.class("steps").children(
           h.li.children(
