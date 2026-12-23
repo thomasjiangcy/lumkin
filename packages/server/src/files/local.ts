@@ -2,11 +2,21 @@ import { createHash } from "node:crypto";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
-import { Effect, FileSystem, Layer, Path, type PlatformError, Random, Sink, Stream } from "effect";
+import {
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  type PlatformError,
+  Random,
+  Sink,
+  Stream,
+} from "effect";
 
 import { DiskFull, whileRoomIn } from "#disk.ts";
 import { Member } from "#member/member.ts";
-import { FileError, FileStore, type Part } from "./store.ts";
+import { FileError, FileStore, isHash, type Part } from "./store.ts";
 
 const toFileError = (error: PlatformError.PlatformError) =>
   new FileError({
@@ -15,8 +25,6 @@ const toFileError = (error: PlatformError.PlatformError) =>
   });
 
 const noRoom = new FileError({ reason: "NoRoom", message: "The disk is full." });
-
-const isHash = (hash: string) => /^[0-9a-f]{64}$/.test(hash);
 
 export const local = Effect.fn("files.local")(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -63,9 +71,28 @@ export const local = Effect.fn("files.local")(function* (directory: string) {
       ? fs.stream(resolve(hash), part).pipe(Stream.mapError(toFileError))
       : Stream.fail(new FileError({ reason: "NotFound", message: `No file ${hash}` }));
 
+  const has = (hash: string) =>
+    isHash(hash)
+      ? fs.stat(resolve(hash)).pipe(
+          Effect.map(({ size }) => Option.some(Number(size))),
+          Effect.catchIf(
+            (error) => error.reason._tag === "NotFound",
+            () => Effect.succeedNone,
+          ),
+          Effect.mapError(toFileError),
+        )
+      : Effect.succeedNone;
+
+  const remove = (hash: string) =>
+    isHash(hash)
+      ? fs.remove(resolve(hash), { force: true }).pipe(Effect.mapError(toFileError))
+      : Effect.void;
+
   return FileStore.of({
     put,
     get,
+    has,
+    remove,
   });
 });
 
