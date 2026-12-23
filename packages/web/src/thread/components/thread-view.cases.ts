@@ -1122,6 +1122,18 @@ const arrived = {
 const withNewSignIn = (asks: ReadonlyArray<typeof Ask.Type> = []) =>
   showing(history, true, true, asks, true, undefined, [], [arrived]);
 
+const family = { kind: "bucket", name: "family-files", host: "4f1c09b2.example.com" } as const;
+const filesInBucket = { _tag: "Kept", place: family } as const;
+const filesMoved = {
+  _tag: "Moved",
+  place: family,
+  old: { kind: "server" },
+  files: 214,
+  size: 3_410_000_000,
+  lost: 0,
+} as const;
+const filesDeleting = { _tag: "Deleting", place: family, old: { kind: "server" } } as const;
+
 export const ThreadViewCases = Case.make(ThreadView, {
   "new-sign-in": { props, layer: withNewSignIn() },
   "new-sign-in-open": {
@@ -1585,6 +1597,30 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     model: model({ drawer: { ask: { toolCallId: "call-connect", kind: "google" }, open: true } }),
     layer: showing(askingForTwo, true, true, twoAsks),
+  },
+  "files-drawer": {
+    props,
+    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    layer: Layer.merge(
+      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      statuses({ files: filesInBucket }),
+    ),
+  },
+  "files-moved-drawer": {
+    props,
+    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    layer: Layer.merge(
+      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      statuses({ files: filesMoved }),
+    ),
+  },
+  "files-deleting-drawer": {
+    props,
+    model: model({ drawer: { ask: { toolCallId: "call-files", kind: "files" }, open: true } }),
+    layer: Layer.merge(
+      showing(history, true, true, [{ toolCallId: "call-files", kind: "files" }]),
+      statuses({ files: filesDeleting }),
+    ),
   },
   "transcription-drawer": {
     props,
