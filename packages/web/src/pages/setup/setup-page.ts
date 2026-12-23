@@ -5,9 +5,9 @@ import { DateTime, Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { RegistrationResponse } from "@lumkin/api/login.ts";
 
 import { OpenThread } from "#pages/open-thread.ts";
+import { askForNew } from "#queries/passkey-reply.ts";
 
 const Outcome = Schema.Literals(["done", "unusable", "refused", "cancelled"]);
 
@@ -27,17 +27,8 @@ export class CreatePasskey extends Command.Service<CreatePasskey>()("setup/Creat
       return ({ token }) =>
         Effect.gen(function* () {
           const options = yield* lumkin.setup.options({ payload: { token } });
-          const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
-          const credential = yield* Effect.tryPromise(() =>
-            navigator.credentials.create({ publicKey }),
-          );
-
-          if (!(credential instanceof PublicKeyCredential)) {
-            return "cancelled" as const;
-          }
-
-          const response = yield* Schema.decodeUnknownEffect(RegistrationResponse)(
-            credential.toJSON(),
+          const response = yield* askForNew(
+            PublicKeyCredential.parseCreationOptionsFromJSON(options),
           );
 
           yield* lumkin.setup.register({
