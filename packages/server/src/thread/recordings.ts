@@ -7,7 +7,7 @@ import { join } from "./attachments.ts";
 import { threadChanged } from "./events.ts";
 import { changeInput, waitingInputs } from "./queue.ts";
 
-const transcriptOf = Effect.fn("recordings.transcriptOf")(function* (hash: string) {
+export const transcriptOf = Effect.fn("recordings.transcriptOf")(function* (hash: string) {
   const store = yield* FileStore;
   const { transcribe } = yield* Transcription;
 

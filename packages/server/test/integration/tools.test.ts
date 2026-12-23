@@ -403,6 +403,7 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       "list_calendars",
       "share_calendar",
       "fetch_files",
+      "transcribe",
       "create_reminder",
       "create_event_reminder",
       "create_automation",

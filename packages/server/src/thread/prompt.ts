@@ -23,6 +23,8 @@ const nameOf = ({ name, mediaType, size, seconds, recorded }: typeof File.Type) 
 
 export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
+const transcribeCall = (messageId: number) => `transcribe({"from_messages":[${messageId}]})`;
+
 const notDownloaded = (messageId?: number) =>
   `isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
 
@@ -41,7 +43,7 @@ const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
   unusable: "You can't listen to it, because the recording couldn't be transcribed.",
 };
 
-const transcribed = (
+export const transcribed = (
   file: typeof StoredFile.Type,
   transcript: NonNullable<(typeof StoredFile.Type)["transcript"]>,
   workspace: boolean,
@@ -59,16 +61,37 @@ const describeFile = (file: typeof File.Type) =>
   "hash" in file && file.transcript !== undefined
     ? transcribed(file, file.transcript, false)
     : "hash" in file
-      ? `${nameOf(file)} can't be ${isAudio(file.mediaType) ? "listened to" : "shown"} yet.`
+      ? `${nameOf(file)} ${isAudio(file.mediaType) ? "hasn't been transcribed" : "can't be shown yet"}.`
       : missing(file);
 
 const storedParts = (
   file: typeof StoredFile.Type,
   files: Loaded,
   workspace: boolean,
+  messageId?: number,
 ): Array<Prompt.UserMessagePartEncoded> => {
   if (file.transcript !== undefined) {
-    return [{ type: "text", text: transcribed(file, file.transcript, workspace) }];
+    const again =
+      messageId !== undefined &&
+      "missing" in file.transcript &&
+      file.transcript.missing === "unavailable"
+        ? ` To try again: ${transcribeCall(messageId)}`
+        : "";
+
+    return [{ type: "text", text: `${transcribed(file, file.transcript, workspace)}${again}` }];
+  }
+  if (isAudio(file.mediaType)) {
+    const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.`;
+
+    return [
+      {
+        type: "text",
+        text:
+          messageId === undefined
+            ? head
+            : `${head} To get what's said in it: ${transcribeCall(messageId)}`,
+      },
+    ];
   }
   const loaded = files.get(file.hash);
   const head = workspace ? `${nameOf(file)}, at ${workspacePath(file)}:` : `${nameOf(file)}:`;
@@ -97,9 +120,7 @@ const storedParts = (
   return [
     {
       type: "text",
-      text: !workspace
-        ? describeFile(file)
-        : `${nameOf(file)} is at ${workspacePath(file)}.${isAudio(file.mediaType) ? " You can't listen to audio yet." : ""}`,
+      text: !workspace ? describeFile(file) : `${nameOf(file)} is at ${workspacePath(file)}.`,
     },
   ];
 };
@@ -111,7 +132,7 @@ const fileParts = (
   messageId?: number,
 ): Array<Prompt.UserMessagePartEncoded> =>
   "hash" in file
-    ? storedParts(file, files, workspace)
+    ? storedParts(file, files, workspace, messageId)
     : [{ type: "text", text: missing(file, messageId) }];
 
 export const stoppedNote =
