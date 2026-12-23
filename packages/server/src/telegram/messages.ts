@@ -8,6 +8,7 @@ import { upload } from "#files/uploads.ts";
 import { source, telegramFiles } from "./files.ts";
 import { findThread, recordReceived, threadFor, unpassed, wasPassed } from "#external/threads.ts";
 import { personFor } from "#people.ts";
+import { Stops } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
 
 const kinds: ReadonlyArray<readonly [string, string]> = [
@@ -341,6 +342,42 @@ const repliedTo = (message: Written) =>
 const forLumkin = (username: string, message: Written) =>
   tags(username, message) ||
   Option.exists(repliedTo(message), (reply) => isLumkin(username, reply));
+
+const onlyStop = (username: string, { text = "" }: Written) =>
+  /^[\s,:]*stop[\s.!]*$/.test(text.toLowerCase().replace(`@${username}`.toLowerCase(), ""));
+
+export const stopped = Effect.fn("telegram.stopped")(function* (username: string, update: Update) {
+  const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
+    Effect.orDie,
+  );
+  const message = written(payload);
+  const chat = update.message?.chat;
+
+  if (
+    chat === undefined ||
+    Option.isNone(message) ||
+    !onlyStop(username, message.value) ||
+    (chat.type !== "private" && !forLumkin(username, message.value))
+  ) {
+    return false;
+  }
+  const external = yield* findThread("telegram", String(chat.id));
+
+  if (Option.isNone(external)) {
+    return false;
+  }
+  const { stop } = yield* Stops;
+  const wasWorking = yield* stop(external.value.threadId);
+
+  if (wasWorking) {
+    yield* recordReceived({
+      externalThreadId: external.value.id,
+      externalId: String(message.value.message_id),
+      payload,
+    });
+  }
+  return wasWorking;
+});
 
 const passedBefore = 10;
 
