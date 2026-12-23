@@ -1,0 +1,55 @@
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Duration, Effect, FileSystem, Redacted, Schedule } from "effect";
+
+import type { Bucket } from "#files/s3.ts";
+import { freePort } from "../../system/lumkin.ts";
+
+export const startObjectStore = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const folder = yield* fs.makeTempDirectoryScoped();
+  const port = yield* freePort;
+  const address = `http://127.0.0.1:${port}`;
+  const bucket: Bucket = {
+    url: `${address}/family`,
+    name: "family",
+    region: "us-east-1",
+    keyId: "test-key",
+    key: Redacted.make("test-secret"),
+  };
+
+  mkdirSync(`${folder}/family`);
+
+  const child = spawn(
+    "versitygw",
+    ["--port", `127.0.0.1:${port}`, "--health", "/health", "--quiet", "posix", folder],
+    {
+      env: {
+        PATH: process.env["PATH"],
+        ROOT_ACCESS_KEY: bucket.keyId,
+        ROOT_SECRET_KEY: Redacted.value(bucket.key),
+      },
+      stdio: "ignore",
+    },
+  );
+  const missing = new Promise<never>((_, failed) => {
+    child.on("error", () => failed(new Error("versitygw isn't installed. Run mise install.")));
+  });
+  const closed = new Promise<void>((done) => child.on("close", () => done()));
+  const stop = Effect.promise(() => {
+    child.kill("SIGKILL");
+
+    return closed;
+  });
+
+  yield* Effect.addFinalizer(() => stop);
+  yield* Effect.tryPromise(() => fetch(`${address}/health`)).pipe(
+    Effect.retry({ times: 500, schedule: Schedule.spaced(Duration.millis(20)) }),
+    Effect.raceFirst(Effect.promise(() => missing)),
+    Effect.orDie,
+  );
+
+  return { address, bucket, folder: `${folder}/family`, stop };
+}).pipe(Effect.provide(NodeServices.layer));
