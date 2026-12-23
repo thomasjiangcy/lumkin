@@ -39,10 +39,7 @@ export const make = Effect.gen(function* () {
 
     return [
       ...added.map((server): Server => ({ ...server, account: null })),
-      ...accounts.flatMap((account): ReadonlyArray<Server> => [
-        { name: "gmail", url: urls.gmail, account },
-        { name: "calendar", url: urls.calendar, account },
-      ]),
+      ...accounts.map((account): Server => ({ name: "gmail", url: urls.gmail, account })),
     ];
   }).pipe(Effect.orDie);
 

@@ -1,6 +1,8 @@
 import { Effect, Option } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
+import { CalendarSync } from "#calendar/sync.ts";
+import { service } from "#google/calendars.ts";
 import { isOperator } from "#control/members.ts";
 import { clearShared } from "#control/settings.ts";
 import { unlinkMember } from "#control/linked.ts";
@@ -38,9 +40,15 @@ export const withoutProvider = Effect.fn("disconnect.withoutProvider")(function*
 
 const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnecting.Type) {
   switch (from.kind) {
-    case "google":
+    case "google": {
+      const calendars = yield* CalendarSync;
+      const account = { service, account: from.account };
+
+      yield* calendars.release(account);
       yield* Effect.flatMap(Google, ({ disconnect }) => disconnect(from.account));
+      yield* calendars.forget(account);
       return yield* Effect.flatMap(McpServers, ({ signOut }) => signOut(from.account));
+    }
     case "model": {
       const { inUse, next } = yield* withoutProvider(from.provider);
 
@@ -71,7 +79,7 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
 export const disconnectedResult = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
-      return `The owner disconnected ${from.account}, so you can't use it anymore.`;
+      return `The owner disconnected ${from.account}, so you can't use it anymore. Your copy of its calendars is gone, and so are the reminders about those events.`;
     case "model":
       return `The owner disconnected their ${providerNames[from.provider]}.`;
     case "search":

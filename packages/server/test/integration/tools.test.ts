@@ -1,3 +1,5 @@
+import type { CalendarServices } from "#calendar/services.ts";
+import type { CalendarSync } from "#calendar/sync.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
@@ -358,6 +360,8 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       | SqlClient.SqlClient
       | Wakeup
       | Updates
+      | CalendarServices
+      | CalendarSync
       | FileStore
       | ModelConnections
       | Models
@@ -402,8 +406,10 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       "list_events",
       "update_event",
       "delete_event",
+      "answer_invitation",
       "list_calendars",
       "share_calendar",
+      "set_main_calendar",
       "fetch_files",
       "transcribe",
       "create_reminder",

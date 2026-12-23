@@ -41,8 +41,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
       return from.usedByOthers
-        ? `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. What I already read stays in your threads.`
-        : `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
+        ? `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. I'll forget its events, and your reminders about them. What I already read stays in your threads.`
+        : `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. I'll forget its events, and your reminders about them. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
     case "model": {
       const name = providerNames[from.provider];
       const asked = `Disconnect your ${from.provider.endsWith("_api") ? `${name} key` : name}?`;

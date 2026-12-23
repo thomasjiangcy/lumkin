@@ -31,6 +31,8 @@ export const SignedInAsMember = Layer.effect(
   }),
 );
 
+const webhooks = "/api/webhooks/";
+
 export const SameOrigin = HttpRouter.middleware(
   Effect.gen(function* () {
     const { origin } = yield* publicUrl;
@@ -39,7 +41,8 @@ export const SameOrigin = HttpRouter.middleware(
       Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
         request.method === "GET" ||
         request.method === "HEAD" ||
-        request.headers["origin"] === origin
+        request.headers["origin"] === origin ||
+        request.url.startsWith(webhooks)
           ? httpEffect
           : Effect.succeed(HttpServerResponse.empty({ status: 403 })),
       );

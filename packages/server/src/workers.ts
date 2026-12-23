@@ -1,6 +1,8 @@
 import { Config, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { CalendarServices } from "#calendar/services.ts";
+import type { CalendarSync } from "#calendar/sync.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
 import type { GoogleSetup } from "#connections/google-setup.ts";
@@ -57,6 +59,8 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | SqlClient.SqlClient
     | Wakeup
     | Updates
+    | CalendarServices
+    | CalendarSync
     | FileStore
     | ModelConnections
     | Models

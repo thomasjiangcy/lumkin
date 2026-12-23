@@ -114,25 +114,14 @@ const connectedWords = (connected: typeof Connected.Type) => {
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
 
-const serviceNames = [
-  ["gmail", "Gmail"],
-  ["calendar", "your calendar"],
-] as const;
-
-const scriptWords = (code: string): ToolWords => {
-  const used = serviceNames
-    .filter(([service]) => new RegExp(`\\b${service}\\.\\w+\\s*\\(`).test(code))
-    .map(([, name]) => name)
-    .join(" and ");
-
-  return used === ""
-    ? {
+const scriptWords = (code: string): ToolWords =>
+  /\bgmail\.\w+\s*\(/.test(code)
+    ? { doing: "Using Gmail", did: "Used Gmail" }
+    : {
         doing: "Running a script",
         did: "Ran a script",
         tally: counted("ran a script", (n) => `ran ${n} scripts`),
-      }
-    : { doing: `Using ${used}`, did: `Used ${used}` };
-};
+      };
 
 const disconnectWords = (service: string, account: string): ToolWords => {
   if (service === "transcription") {
@@ -307,6 +296,10 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Checked your calendars",
         tally: counted("checked your calendars", () => "checked your calendars"),
       };
+    case "answer_invitation":
+      return { doing: "Answering an invitation", did: "Answered an invitation" };
+    case "set_main_calendar":
+      return { doing: "Changing where new events go", did: "Changed where new events go" };
     case "share_calendar":
       return { doing: "Changing who sees a calendar", did: "Changed who sees a calendar" };
     case "query":

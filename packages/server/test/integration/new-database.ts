@@ -1,3 +1,5 @@
+import { CalendarServices } from "#calendar/services.ts";
+import { CalendarSync } from "#calendar/sync.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -23,6 +25,7 @@ import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
+import { toListeners } from "#updates.ts";
 import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { Member } from "#member/member.ts";
@@ -87,6 +90,10 @@ export const NewWorkspace = Effect.gen(function* () {
 
 export const NewDatabase = inNewDataDirectory(Database);
 
+export const OnlyOwnCalendars = CalendarSync.layer.pipe(
+  Layer.provideMerge(CalendarServices.layerFrom<never>()),
+);
+
 export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: string) =>
   ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(
     Layer.provideMerge(
@@ -108,6 +115,8 @@ export const LocalGoogle = Google.layer.pipe(Layer.provideMerge(GoogleSetup.laye
 
 export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecutable.layer));
 
+export const ServerCalendars = OnlyOwnCalendars.pipe(Layer.provide(toListeners));
+
 export const serverDatabase = (telegramUrl?: string) =>
   Models.layer.pipe(
     Layer.provide(ClaudeConversations.layer()),
@@ -124,6 +133,7 @@ export const serverDatabase = (telegramUrl?: string) =>
         McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,
         Online.layerMemory,
+        ServerCalendars,
         withTelegramFiles(
           telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl),
         ),

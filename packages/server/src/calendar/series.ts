@@ -1,14 +1,15 @@
 import { datesFrom } from "#repeats.ts";
+import type { Repeats } from "./recurrence.ts";
 import { dayBefore, isDay, movedEnd, type Times } from "./times.ts";
 
-export type Series = Times & { readonly rule: string };
+export type Series = Times & Repeats;
 
 const zoneOf = ({ timeZone }: Times) => timeZone ?? "UTC";
 
 const written = (date: Temporal.PlainDateTime, like: string) =>
   isDay(like) ? date.toPlainDate().toString() : date.toString({ smallestUnit: "minute" });
 
-export function* datesOf(series: Series, from = series.starts, before?: string) {
+function* everyDateOf(series: Series, from: string, before?: string) {
   const { starts: start, rule } = series;
 
   for (const date of datesFrom({ start, rule }, zoneOf(series), from)) {
@@ -20,6 +21,9 @@ export function* datesOf(series: Series, from = series.starts, before?: string) 
     yield next;
   }
 }
+
+export const datesOf = (series: Series, from = series.starts, before?: string) =>
+  everyDateOf(series, from, before).filter((date) => !series.skipped.includes(date));
 
 const firstOf = (series: Series, from?: string) => {
   const [first] = datesOf(series, from).take(1);
@@ -42,6 +46,7 @@ export const timesOn = (series: Times, starts: string): Times => ({
 export const startingOnItsDays = (series: Series): Series => ({
   ...timesOn(series, firstOf(series) ?? series.starts),
   rule: series.rule,
+  skipped: series.skipped,
 });
 
 const without = (rule: string, part: string) =>
@@ -51,7 +56,7 @@ const without = (rule: string, part: string) =>
     .join(";");
 
 export const splitAt = (series: Series, on: string) => {
-  const before = datesOf(series, series.starts, on).toArray();
+  const before = everyDateOf(series, series.starts, on).toArray();
   const last = before.at(-1);
 
   if (last === undefined) {
@@ -62,11 +67,17 @@ export const splitAt = (series: Series, on: string) => {
   const kept = without(without(series.rule, "COUNT"), "UNTIL");
 
   return {
-    earlier: `${kept};UNTIL=${ends.replaceAll(/[-:]/g, "")}`,
-    later:
-      count === undefined
-        ? series.rule
-        : `${without(series.rule, "COUNT")};COUNT=${Number(count) - before.length}`,
+    earlier: {
+      rule: `${kept};UNTIL=${ends.replaceAll(/[-:]/g, "")}`,
+      skipped: series.skipped.filter((date) => date < on),
+    },
+    later: {
+      rule:
+        count === undefined
+          ? series.rule
+          : `${without(series.rule, "COUNT")};COUNT=${Number(count) - before.length}`,
+      skipped: series.skipped.filter((date) => date >= on),
+    },
   };
 };
 

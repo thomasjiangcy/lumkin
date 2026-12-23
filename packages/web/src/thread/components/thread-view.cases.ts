@@ -507,11 +507,9 @@ const pages = [
   page("https://www.princehotels.com/karuizawa/", "Fetch failed: 503 Service Unavailable"),
 ];
 const week: Tool = [
-  "codemode",
-  {
-    code: 'return await calendar.list_events({ timeMin: "2026-12-12", timeMax: "2026-12-15" });',
-  },
-  '[Returned]\n[\n  "Dinner with Ken (Sat 12 Dec, 19:00)"\n]',
+  "list_events",
+  { from: "2026-12-12", to: "2026-12-14" },
+  "Times are in Asia/Tokyo.\nDinner with Ken, Sat 2026-12-12T19:00 to 21:00",
 ];
 const planned = asked;
 const planning: Array<Unnumbered> = [

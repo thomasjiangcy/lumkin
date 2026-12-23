@@ -31,6 +31,7 @@ import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
   LocalGoogle,
   BundledClaudeCode,
+  ServerCalendars,
   inNewDataDirectory,
   ServerSearch,
   withTelegramFiles,
@@ -68,6 +69,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     TranscriptionProblem.layer,
                     TranscriptionModels.layer,
                     withTelegramFiles(Telegram.layer),
+                    ServerCalendars,
                     McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     BundledClaudeCode,
                   ),

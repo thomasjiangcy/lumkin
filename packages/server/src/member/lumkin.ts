@@ -1,6 +1,10 @@
 import { Layer } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { RunAutomations } from "#automations/runs.ts";
+import { CalendarServices } from "#calendar/services.ts";
+import { CalendarSync } from "#calendar/sync.ts";
+import { googleCalendars } from "#google/calendars.ts";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -31,6 +35,10 @@ import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
 
+const Calendars = CalendarServices.layerFrom(googleCalendars).pipe(
+  Layer.provide(FetchHttpClient.layer),
+);
+
 export const MemberLumkin = Layer.mergeAll(
   MemberApp.layer,
   Workers,
@@ -41,6 +49,8 @@ export const MemberLumkin = Layer.mergeAll(
   RunAutomations,
   WatchProblem,
 ).pipe(
+  Layer.provideMerge(CalendarSync.layer),
+  Layer.provide(Calendars),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,

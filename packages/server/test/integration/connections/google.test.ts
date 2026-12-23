@@ -123,11 +123,11 @@ it.live("takes the account to use once there are several", () =>
       yield* signInAs("bo@example.com");
 
       expect(yield* servicesIndex).toContain(
-        "## calendar\nAs ana@example.com or bo@example.com. Each function takes the account.",
+        "## gmail\nAs ana@example.com or bo@example.com. Each function takes the account.",
       );
       expect(
         yield* run(
-          'return await Promise.all([gmail.whoami({ account: "bo@example.com" }), calendar.whoami({ account: "ana@example.com" })])',
+          'return await Promise.all([gmail.whoami({ account: "bo@example.com" }), gmail.whoami({ account: "ana@example.com" })])',
         ),
       ).toBe('[Returned]\n[\n  "bo@example.com",\n  "ana@example.com"\n]');
       expect(yield* failure("await gmail.whoami({})")).toBe(

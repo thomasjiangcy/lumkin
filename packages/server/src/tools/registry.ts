@@ -1,6 +1,8 @@
 import { Context, Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { CalendarServices } from "#calendar/services.ts";
+import type { CalendarSync } from "#calendar/sync.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
 import type { GoogleSetup } from "#connections/google-setup.ts";
@@ -33,7 +35,14 @@ import {
   deleteScheduled,
   listScheduled,
 } from "./automations.ts";
-import { calendarTools, listCalendars, shareCalendar } from "./calendar.ts";
+import {
+  answerInvitation,
+  groupCalendar,
+  listCalendars,
+  ownCalendar,
+  setMainCalendar,
+  shareCalendar,
+} from "./calendar.ts";
 import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
 import { codemode } from "./codemode.ts";
@@ -98,6 +107,8 @@ export const toolsFor = (
     | SqlClient.SqlClient
     | Wakeup
     | Updates
+    | CalendarServices
+    | CalendarSync
     | FileStore
     | ModelConnections
     | Models
@@ -130,19 +141,22 @@ export const toolsFor = (
           withContext(deleteScheduled, services),
         ];
 
-  const [createEvent, listEvents, updateEvent, deleteEvent] = calendarTools(
-    inGroup(kind) ? "group" : "own",
-  );
-  const calendar = [
-    withContext(createEvent, services),
-    withContext(listEvents, services),
-    withContext(updateEvent, services),
-    withContext(deleteEvent, services),
-  ];
-
   if (inGroup(kind)) {
-    return [...inEveryThread, searchWeb, ...calendar, fetchAgain, listen, ...scheduling];
+    const [createEvent, listEvents, updateEvent, deleteEvent] = groupCalendar;
+
+    return [
+      ...inEveryThread,
+      searchWeb,
+      withContext(createEvent, services),
+      withContext(listEvents, services),
+      withContext(updateEvent, services),
+      withContext(deleteEvent, services),
+      fetchAgain,
+      listen,
+      ...scheduling,
+    ];
   }
+  const [createEvent, listEvents, updateEvent, deleteEvent] = ownCalendar;
 
   return [
     ...inEveryThread,
@@ -160,10 +174,18 @@ export const toolsFor = (
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(updateSetting, services),
     withContext(query, services),
-    ...calendar,
+    withContext(createEvent, services),
+    withContext(listEvents, services),
+    withContext(updateEvent, services),
+    withContext(deleteEvent, services),
+    withContext(answerInvitation, services),
     ...(kind === "automation"
       ? []
-      : [withContext(listCalendars, services), withContext(shareCalendar, services)]),
+      : [
+          withContext(listCalendars, services),
+          withContext(shareCalendar, services),
+          withContext(setMainCalendar, services),
+        ]),
     fetchAgain,
     listen,
     ...scheduling,

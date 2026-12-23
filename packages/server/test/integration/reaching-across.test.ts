@@ -307,6 +307,7 @@ const needsTheirs = (ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
   { name: "delete_scheduled", arguments: { id: ids.automation } },
   { name: "update_event", arguments: { id: ids.event, title: "Changed" } },
   { name: "delete_event", arguments: { id: ids.event } },
+  { name: "set_main_calendar", arguments: { calendar: ids.calendar } },
   {
     name: "share_calendar",
     arguments: { calendar: ids.calendar, group: ids.group, level: "details" },
@@ -323,6 +324,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "list_events", arguments: {} },
   { name: "list_scheduled", arguments: {} },
   { name: "list_calendars", arguments: {} },
+  { name: "answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
   { name: "list_machines", arguments: {} },
   { name: "create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
   { name: "create_reminder", arguments: { message: "Mine.", at: later } },
