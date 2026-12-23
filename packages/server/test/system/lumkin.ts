@@ -115,9 +115,14 @@ export const runShell = (command: string, env: Record<string, string>) =>
   );
 
 const portsNoSystemHandsOut = { from: 20_000, to: 32_000 };
+const portsPerWorker = 300;
+const workers = (portsNoSystemHandsOut.to - portsNoSystemHandsOut.from) / portsPerWorker;
+const worker = Number(process.env["VITEST_POOL_ID"] ?? 0) % workers;
+const workersFirstPort = portsNoSystemHandsOut.from + worker * portsPerWorker;
+let portsTried = randomInt(portsPerWorker);
 
 export const freePort = Effect.callback<number, Error>((resume) => {
-  const port = randomInt(portsNoSystemHandsOut.from, portsNoSystemHandsOut.to);
+  const port = workersFirstPort + (portsTried++ % portsPerWorker);
   const probe = createServer()
     .once("error", (error) => resume(Effect.fail(error)))
     .listen(port, "127.0.0.1", () => probe.close(() => resume(Effect.succeed(port))));
