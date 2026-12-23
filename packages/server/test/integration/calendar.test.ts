@@ -10,10 +10,10 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { recordReceived, threadFor } from "#external/threads.ts";
-import { calendarTools, listCalendars, shareCalendar } from "#tools/calendar.ts";
+import { groupCalendar, listCalendars, ownCalendar, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { main, NewDatabase } from "./new-database.ts";
+import { main, NewDatabase, OnlyOwnCalendars } from "./new-database.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 
 const start = Effect.gen(function* () {
@@ -29,9 +29,9 @@ const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
 
 type Numbered<Given> = Omit<Given, "id"> & { readonly id: number };
 
-const toolsOf = (where: "own" | "group") => {
-  const [createEvent, listEvents, updateEvent, deleteEvent] = calendarTools(where);
-
+const toolsOf = ([createEvent, listEvents, updateEvent, deleteEvent]:
+  | typeof ownCalendar
+  | typeof groupCalendar) => {
   return (threadId: string) => {
     const context = { threadId, callId: "call" };
 
@@ -51,8 +51,8 @@ const toolsOf = (where: "own" | "group") => {
     };
   };
 };
-const ownIn = toolsOf("own");
-const groupIn = toolsOf("group");
+const ownIn = toolsOf(ownCalendar);
+const groupIn = toolsOf(groupCalendar);
 const { add, list, change, remove } = ownIn(main);
 
 const speaks = (threadId: string, authorId: string) =>
@@ -96,7 +96,9 @@ const moveTo = (zone: string) =>
       sql`update settings set value = ${JSON.stringify(zone)} where key = 'locale.time_zone'`,
   );
 
-const Services = Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer());
+const Services = OnlyOwnCalendars.pipe(
+  Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer())),
+);
 
 it.live("adds an event, then lists, changes and deletes it", () =>
   Effect.gen(function* () {
@@ -184,11 +186,11 @@ it.live("lists from today unless told otherwise, soonest first, by any words", (
     expect(titles(yield* list())).toEqual(["Overnight", "This morning", "Midnight", "Later"]);
     expect(titles(yield* list({ to: "2026-12-22" }))).toEqual(["Overnight", "This morning"]);
     expect(titles(yield* list({ from: "2026-12-23", to: "2026-12-23" }))).toEqual(["Midnight"]);
-    expect(titles(yield* list({ from: "2026-01-01", search: "clinic" }))).toEqual([
+    expect(titles(yield* list({ from: "2026-01-01", search: ["clinic"] }))).toEqual([
       "Yesterday",
       "Later",
     ]);
-    expect(titles(yield* list({ from: "2026-01-01", search: "floor CLINIC" }))).toEqual([
+    expect(titles(yield* list({ from: "2026-01-01", search: ["floor CLINIC"] }))).toEqual([
       "Yesterday",
     ]);
 
@@ -253,7 +255,7 @@ it.live("keeps a group to its own calendar, and shows the owner every one", () =
     );
     expect(titles(yield* groupIn(family).list())).toEqual(["Dinner", "Lunch"]);
     expect(titles(yield* groupIn(club).list())).toEqual(["Chapter 3"]);
-    expect(titles(yield* groupIn(family).list({ search: "dentist" }))).toEqual([]);
+    expect(titles(yield* groupIn(family).list({ search: ["dentist"] }))).toEqual([]);
 
     for (const id of [1, 3]) {
       expect(yield* why(groupIn(family).change({ id, title: "Mine" }))).toContain(
@@ -378,8 +380,8 @@ it.live("lists each date of a repeating event, among the others", () =>
         "1 on 2027-01-19T17:00: Piano",
       ].map((title) => title.replace(/^\d+: /, "")),
     );
-    expect(dates(yield* list({ search: "rent" }))).toEqual(["12-31", "01-31", "02-28"]);
-    expect(yield* list({ search: "piano" })).toMatch(/There are more than these 50\.$/);
+    expect(dates(yield* list({ search: ["rent"] }))).toEqual(["12-31", "01-31", "02-28"]);
+    expect(yield* list({ search: ["piano"] })).toMatch(/There are more than these 50\.$/);
     expect(dates(yield* list({ from: "2036-01-01", to: "2036-01-08" }))).toEqual([
       "01-01T17:00",
       "01-08T17:00",
@@ -596,7 +598,7 @@ it.live("sets an event by another place's clock, and keeps it there when clocks 
 
     yield* add({ title: "Sync", starts: "2027-03-09T07:00", repeats: "FREQ=WEEKLY" });
     yield* change({ id: 3, on: "2027-03-09", which: "all", ...newYork });
-    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+    expect(dates(yield* list({ ...march, search: ["sync"] }))).toEqual([
       "03-09T07:00",
       "03-16T06:00",
     ]);
@@ -607,13 +609,13 @@ it.live("sets an event by another place's clock, and keeps it there when clocks 
       starts: "2027-03-08T10:00",
       ...newYork,
     });
-    expect(dates(yield* list({ ...march, search: "sync" }))).toEqual([
+    expect(dates(yield* list({ ...march, search: ["sync"] }))).toEqual([
       "03-09T00:00",
       "03-15T23:00",
     ]);
 
     yield* change({ id: 1, starts: "2026-12-28T10:00", ...newYork });
-    expect(yield* list({ search: "call" })).toContain("Tue 2026-12-29T00:00 to 01:00");
+    expect(yield* list({ search: ["call"] })).toContain("Tue 2026-12-29T00:00 to 01:00");
     expect(yield* why(add({ title: "x", starts: "2026-12-28T09:00", time_zone: "New York" }))).toBe(
       "There's no time zone called New York. Give one like America/New_York.",
     );
@@ -655,7 +657,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
       "The owner is busy, Wed 2026-12-30T10:00 to 11:00",
       "The owner has also shared when they're busy. They may have plans that aren't on it, so never promise they're free.",
     ]);
-    expect(yield* groupIn(family).list({ search: "therapy" })).toContain("Nothing found.");
+    expect(yield* groupIn(family).list({ search: ["therapy"] })).toContain("Nothing found.");
     expect(yield* groupIn(club).list()).toContain("hasn't shared any other calendar");
     for (const attempt of [
       groupIn(family).change({ id: 1, on: "2026-12-23", which: "this", title: "x" }),

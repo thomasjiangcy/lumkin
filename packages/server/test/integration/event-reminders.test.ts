@@ -27,15 +27,20 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewWorkspace, nothing } from "./new-database.ts";
+import { inNewDataDirectory, NewWorkspace, nothing, OnlyOwnCalendars } from "./new-database.ts";
+import { says } from "./saying.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 
-const Services = Layer.mergeAll(
-  inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
-  toListeners,
-  inProcess,
-  NewWorkspace,
-  TestClock.layer(),
+const Services = OnlyOwnCalendars.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
+      toListeners,
+      inProcess,
+      NewWorkspace,
+      TestClock.layer(),
+    ),
+  ),
 );
 
 const at = (local: string) =>
@@ -44,15 +49,6 @@ const goTo = (local: string) => TestClock.setTime(at(local));
 
 const said = (content: typeof Content.Type) =>
   content.map((part) => (part.type === "text" ? part.text : "")).join("");
-
-const says = (threadId: string, authorId: string) =>
-  Effect.gen(function* () {
-    yield* addInput({ threadId, data: { authorId, content: [{ type: "text", text: "Hi." }] } });
-    const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
-    yield* takeInputs(claim);
-    yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
-    yield* releaseClaim(claim);
-  });
 
 const start = Effect.gen(function* () {
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-22T00:00:00Z")));

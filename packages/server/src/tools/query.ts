@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { CalendarSync } from "#calendar/sync.ts";
 import { QueryFailed, runQuery } from "#query/run.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -20,7 +21,10 @@ export const query = makeTool({
   replay: "safe",
   execution: "parallel",
   run: ({ sql }, { threadId }) =>
-    runQuery(threadId, sql).pipe(
+    Effect.flatMap(CalendarSync, ({ latest }) =>
+      /\bcalendar\b/i.test(sql) ? latest : Effect.void,
+    ).pipe(
+      Effect.andThen(runQuery(threadId, sql)),
       Effect.map(({ columns, rows, more, zone }) =>
         text(
           rows.length === 0

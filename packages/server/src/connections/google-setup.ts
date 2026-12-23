@@ -18,7 +18,7 @@ const googleUrls: GoogleUrls = {
   revoke: "https://oauth2.googleapis.com/revoke",
   userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
   gmail: "https://gmailmcp.googleapis.com/mcp/v1self",
-  calendar: "https://calendarmcp.googleapis.com/mcp/v1self",
+  calendar: "https://www.googleapis.com/calendar/v3",
 };
 
 const clientName = "google/client";

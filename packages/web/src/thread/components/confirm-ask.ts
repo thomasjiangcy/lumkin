@@ -107,7 +107,7 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: from.usedByOthers
           ? "Lumkin won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected."
           : "Lumkin won't be able to use its Gmail or Calendar, and its access ends at Google too.",
-        note: `What it already read stays in your threads.${from.usedByOthers ? "" : " Another Lumkin set up with the same Google app loses this account as well."}`,
+        note: `Lumkin's copy of its calendars goes, with your reminders about those events. What it already read stays in your threads.${from.usedByOthers ? "" : " Another Lumkin set up with the same Google app loses this account as well."}`,
       };
     case "model":
       return {

@@ -15,10 +15,12 @@ import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { query } from "#tools/query.ts";
 import { toListeners } from "#updates.ts";
-import { main, NewDatabase, side } from "./new-database.ts";
+import { main, NewDatabase, OnlyOwnCalendars, side } from "./new-database.ts";
 import { rowId } from "./row-numbers.ts";
 
-const Services = Layer.mergeAll(NewDatabase, toListeners, inProcess);
+const Services = OnlyOwnCalendars.pipe(
+  Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess)),
+);
 
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 

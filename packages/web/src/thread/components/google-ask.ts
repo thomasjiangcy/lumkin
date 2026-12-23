@@ -119,7 +119,7 @@ const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
 const signInAddress = "/connections/google/start";
 
 const enableApis =
-  "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com,calendarmcp.googleapis.com";
+  "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com";
 
 const Open = <M>(h: Html.H<M>, href: string, words: string) =>
   h.a
@@ -331,7 +331,7 @@ export const GoogleAskNoDeps = Html.component({
             .children(
               account !== null
                 ? `Google stopped letting Lumkin into ${account}, as happens when access is removed or the password changes.`
-                : "Lumkin can read, search, draft and label your mail, and see and change your calendar. It can't send email or delete events yet.",
+                : "Lumkin can read, search, draft and label your mail, and see and change your calendar. It can't send email yet.",
             ),
           model.signingIn
             ? h.p

@@ -5,7 +5,7 @@ type Repeat = { readonly start: string; readonly rule: string };
 const longestShift = { hours: 3 };
 const countsHours = (rule: string) =>
   /(^|;)FREQ=(HOURLY|MINUTELY)(;|$)/.test(rule) && !/(^|;)BY/.test(rule);
-const until = /(^|;)UNTIL=(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?(?=;|$)/;
+const until = /(^|[;:])UNTIL=(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?(?=;|$)/;
 
 const digits = (time: Temporal.PlainDateTime) =>
   time.toString({ smallestUnit: "second" }).replaceAll(/[-:]/g, "");
@@ -94,6 +94,14 @@ export const ruleFrom = (given: string) =>
     .trim()
     .replace(/^RRULE:/i, "")
     .toUpperCase();
+
+export const endingInUtc = (line: string, zone: string | null) =>
+  zone === null
+    ? line.replace(
+        until,
+        (_, before: string, year, month, day) => `${before}UNTIL=${year}${month}${day}`,
+      )
+    : withUntil(line, zone, (local) => `${digits(wallTime(instantOf(local, zone), "UTC"))}Z`);
 
 export const endingByDay = ({ start, rule }: Repeat, zone: string) =>
   /(^|;)(FREQ=(HOURLY|MINUTELY)|BYHOUR=|BYMINUTE=)/.test(rule)

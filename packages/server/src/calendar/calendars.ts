@@ -6,6 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { Updates } from "#updates.ts";
+import { putNewEventsOn } from "./copies.ts";
 
 export class CantSchedule extends Data.TaggedError("CantSchedule")<{ readonly why: string }> {}
 
@@ -15,6 +16,8 @@ export type Level = typeof Level.Type;
 const Calendar = Schema.Struct({
   id: Id,
   name: Schema.String,
+  account: Schema.NullOr(Schema.String),
+  canEdit: Schema.BooleanFromBit,
   addsHere: Schema.BooleanFromBit,
   level: Level,
 });
@@ -53,7 +56,11 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
       Request: Schema.Void,
       Result: Calendar,
       execute: () => sql`
-        select calendars.id, calendars.name, calendar_access.level,
+        select calendars.id, calendars.account, calendars.can_edit as canEdit,
+          case when calendars.name = calendars.account then 'owner''s own'
+            else calendars.name end as name,
+          case when calendar_access.level = 'edit' and calendars.can_edit = 0 then 'details'
+            else calendar_access.level end as level,
           calendar_access.adds_here is not null as addsHere
         from calendar_access join calendars on calendars.id = calendar_access.calendar_id
         where calendar_access.thread_id = ${place.id}
@@ -67,7 +74,9 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
     Request: Schema.Void,
     Result: Calendar,
     execute: () => sql`
-      select id, name, main is not null as addsHere, 'edit' as level from calendars
+      select id, name, account, can_edit as canEdit, main is not null as addsHere,
+        case when can_edit = 1 then 'edit' else 'details' end as level
+      from calendars
       order by main is null, created_at, id
     `,
   });
@@ -96,7 +105,7 @@ const startCalendar = Effect.fnUntraced(function* (threadId: string) {
     created_at: now,
   })}`;
 
-  return { id, name, addsHere: true, level: "edit" as const };
+  return { id, name, account: null, canEdit: true, addsHere: true, level: "edit" as const };
 });
 
 const Group = Schema.Struct({
@@ -220,6 +229,11 @@ export const shareCalendar = Effect.fn("calendar.share")(function* (
           ),
         );
 
+        if (level === "edit" && !calendar.canEdit) {
+          return yield* new CantSchedule({
+            why: `The owner can only look at ${calendar.name}, not change it, so a group can't either. Give details or busy instead.`,
+          });
+        }
         if (level !== "edit" && given.newEventsHere === true) {
           return yield* new CantSchedule({
             why: "A group can only put new events on a calendar it can edit.",
@@ -256,4 +270,18 @@ export const shareCalendar = Effect.fn("calendar.share")(function* (
       }),
     )
     .pipe(Effect.tap(Effect.flatMap(Updates, ({ send }) => send({ type: "calendar-changed" }))));
+});
+
+export const mainCalendar = Effect.fn("calendar.main")(function* (threadId: string, name: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const calendar = yield* only("calendar", yield* calendarsIn(threadId), name);
+
+  if (!calendar.canEdit) {
+    return yield* new CantSchedule({
+      why: `The owner can only look at ${calendar.name}, so new events can't go there.`,
+    });
+  }
+  yield* sql.withTransaction(putNewEventsOn(calendar.id));
+
+  return calendar;
 });

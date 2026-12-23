@@ -52,14 +52,14 @@ export const whoami = (googleUrl: string) => (request: IncomingMessage) => {
   return server;
 };
 
-export const googleSetupAt = (url: string, mcpUrl: string) =>
+export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http://127.0.0.1:9") =>
   GoogleSetup.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
     token: `${url}/oauth2/token`,
     revoke: `${url}/oauth2/revoke`,
     userinfo: `${url}/oauth2/v2/userinfo`,
     gmail: mcpUrl,
-    calendar: mcpUrl,
+    calendar: calendarUrl,
   });
 
 export const consent = (address: string, email: string) =>

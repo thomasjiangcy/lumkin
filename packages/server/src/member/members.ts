@@ -2,6 +2,7 @@ import { Context, Duration, Effect, Layer, LayerMap, Option, RcMap, Scope } from
 import type { SqlClient } from "effect/sql";
 
 import { memberIds } from "#control/members.ts";
+import type { CalendarSync } from "#calendar/sync.ts";
 import type { MachineSessions } from "#machines/sessions.ts";
 import type { Inbox } from "#telegram/inbox.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -10,7 +11,14 @@ import type { MemberApp } from "./app.ts";
 import { MemberLumkin } from "./lumkin.ts";
 import { Member } from "./member.ts";
 
-export type Opened = MemberApp | SqlClient.SqlClient | Updates | Wakeup | Inbox | MachineSessions;
+export type Opened =
+  | MemberApp
+  | SqlClient.SqlClient
+  | Updates
+  | Wakeup
+  | Inbox
+  | MachineSessions
+  | CalendarSync;
 
 export class Members extends Context.Service<
   Members,

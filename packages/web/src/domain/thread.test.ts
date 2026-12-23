@@ -136,11 +136,6 @@ describe("project", () => {
     expect(
       toolWords("codemode", { code: 'return await gmail.search_threads({ query: "x" })' }),
     ).toEqual({ doing: "Using Gmail", did: "Used Gmail" });
-    expect(
-      toolWords("codemode", {
-        code: "await Promise.all([calendar.list_events({}), gmail.get_thread({ id })])",
-      }).did,
-    ).toBe("Used Gmail and your calendar");
     expect(toolWords("codemode", { code: 'return await docs("gmail")' }).did).toBe("Ran a script");
 
     const connect = { type: "toolCall" as const, id: "call-1", name: "connect", arguments: {} };
@@ -529,9 +524,9 @@ describe("summaryOf", () => {
         tool("web_search"),
         tool("web_fetch"),
         tool("web_fetch", {}, { failed: true }),
-        tool("codemode", { code: "calendar.list_events({})" }),
+        tool("codemode", { code: "gmail.get_thread({ id })" }),
       ]),
-    ).toBe("Searched the web twice, fetched 3 pages, used your calendar");
+    ).toBe("Searched the web twice, fetched 3 pages, used Gmail");
   });
 
   it("names three kinds, then how many more", () => {

@@ -3,7 +3,9 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { calendarsIn } from "./calendars.ts";
+import { repeatsOf } from "./recurrence.ts";
 import { type Series, timesOn } from "./series.ts";
+import { Guest, Response } from "./services.ts";
 import type { Times } from "./times.ts";
 
 const Row = Schema.Struct({
@@ -21,12 +23,44 @@ const Row = Schema.Struct({
   place: Schema.String,
   notes: Schema.String,
   addedBy: Schema.NullOr(Id),
-  guest: Schema.NullOr(Schema.String),
+  addedByName: Schema.NullOr(Schema.String),
+  externalId: Schema.NullOr(Schema.String),
+  etag: Schema.NullOr(Schema.String),
+  guests: Schema.fromJsonString(Schema.Array(Guest)),
+  videoLink: Schema.String,
+  response: Schema.NullOr(Response),
+  deletedAt: Schema.NullOr(Schema.Int),
   busy: Schema.BooleanFromBit,
   private: Schema.BooleanFromBit,
   changedAt: Schema.Int,
 });
 export type Row = typeof Row.Type;
+
+const columns = (sql: SqlClient.SqlClient) => sql`
+  id, calendar_id as calendarId, uid, series_id as seriesId,
+  original_start as originalStart, title, starts, ends, time_zone as timeZone,
+  recurrence, status, place, notes, busy, private, added_by as addedBy,
+  changed_at as changedAt,
+  (select coalesce((select name from identities where person_id = people.id
+        order by identities.created_at desc, identities.id limit 1), '')
+      from people where people.id = added_by and people.owner is null) as addedByName,
+  external_id as externalId, etag, guests, video_link as videoLink,
+  owner_response as response, deleted_at as deletedAt
+`;
+
+export const rowsAbout = Effect.fn("calendar.rowsAbout")(function* (ids: ReadonlyArray<string>) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Array(Id),
+    Result: Row,
+    execute: (ids) => sql`
+      select ${columns(sql)} from calendar_events
+      where ${sql.in("id", ids)} or ${sql.in("series_id", ids)}
+    `,
+  });
+
+  return yield* find(ids);
+});
 
 export type Occurrence = Times & {
   readonly id: string;
@@ -34,7 +68,11 @@ export type Occurrence = Times & {
   readonly title: string;
   readonly place: string;
   readonly notes: string;
-  readonly guest: string | null;
+  readonly addedByName: string | null;
+  readonly guests: ReadonlyArray<Guest>;
+  readonly videoLink: string;
+  readonly response: Response | null;
+  readonly uid: string;
   readonly busy: boolean;
   readonly private: boolean;
   readonly changedAt: number;
@@ -46,20 +84,11 @@ export type Occurrence = Times & {
 
 export type Kept = { readonly event: Row; readonly changes: ReadonlyMap<string, Row> };
 
-const prefix = "RRULE:";
+export const seriesOf = ({ starts, ends, timeZone, recurrence }: Row): Series | undefined => {
+  const times = { starts, ends, timeZone };
+  const repeats = repeatsOf(recurrence, times);
 
-export const recurrenceOf = (rule: string | null) =>
-  JSON.stringify(rule === null ? [] : [`${prefix}${rule}`]);
-
-export const ruleOf = ({ recurrence }: Row) =>
-  recurrence.find((line) => line.startsWith(prefix))?.slice(prefix.length) ?? null;
-
-export const seriesOf = (row: Row): Series | undefined => {
-  const rule = ruleOf(row);
-
-  return rule === null
-    ? undefined
-    : { starts: row.starts, ends: row.ends, timeZone: row.timeZone, rule };
+  return repeats === undefined ? undefined : { ...times, ...repeats };
 };
 
 export const single = (row: Row): Occurrence => ({
@@ -72,11 +101,19 @@ export const single = (row: Row): Occurrence => ({
 
 export const occurrenceOn = ({ event, changes }: Kept, on: string): Occurrence => {
   const change = changes.get(on);
-  const rule = ruleOf(event);
+  const rule = seriesOf(event)?.rule ?? null;
 
   return change === undefined
     ? { ...event, ...timesOn(event, on), on, rule, changed: false, hidden: false }
-    : { ...change, id: event.id, guest: event.guest, on, rule, changed: true, hidden: false };
+    : {
+        ...change,
+        id: event.id,
+        addedByName: event.addedByName,
+        on,
+        rule,
+        changed: true,
+        hidden: false,
+      };
 };
 
 export const keptIn = Effect.fnUntraced(function* (threadId: string, which: Statement.Fragment) {
@@ -96,14 +133,7 @@ export const keptIn = Effect.fnUntraced(function* (threadId: string, which: Stat
         union all
         select changes.* from calendar_events changes join found on found.id = changes.series_id
       )
-      select id, calendar_id as calendarId, uid, series_id as seriesId,
-        original_start as originalStart, title, starts, ends, time_zone as timeZone,
-        recurrence, status, place, notes, busy, private, added_by as addedBy,
-        changed_at as changedAt,
-        (select coalesce((select name from identities where person_id = people.id
-            order by identities.created_at desc, identities.id limit 1), '')
-          from people where people.id = added_by and people.owner is null) as guest
-      from wanted
+      select ${columns(sql)} from wanted
     `,
   });
   const rows = calendars.length === 0 ? [] : yield* find(calendars.map(({ id }) => id));

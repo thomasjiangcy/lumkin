@@ -293,7 +293,7 @@ const make = Effect.gen(function* () {
 }).pipe(Effect.withSpan("google.make"));
 
 export const connectedResult = (account: string) =>
-  `The owner connected ${account}. Its services are listed in your instructions from now on.`;
+  `The owner connected ${account}. Its calendars are with the calendar tools, and Gmail is listed in your instructions, from now on.`;
 
 export class Google extends Context.Service<
   Google,

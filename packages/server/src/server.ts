@@ -23,6 +23,7 @@ import { InstallRoute } from "#machines/install.ts";
 import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
+import { GoogleNotices } from "#google/notices.ts";
 import { Pages } from "./pages.ts";
 import { guessTimeZone } from "./settings.ts";
 import { Updates } from "./updates.ts";
@@ -202,6 +203,7 @@ const Routes = Layer.mergeAll(
   Pages,
   InstallRoute,
   MachineRoute,
+  GoogleNotices,
   ToMembers,
   SameOrigin,
 );
