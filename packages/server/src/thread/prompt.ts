@@ -1,7 +1,14 @@
 import { DateTime } from "effect";
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
-import type { Content, File, MissingFile, StoredFile } from "@lumkin/api/content.ts";
+import {
+  type Content,
+  type File,
+  isAudio,
+  lengthOf,
+  type MissingFile,
+  type StoredFile,
+} from "@lumkin/api/content.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { formatPage } from "#tools/pages.ts";
 import { type Loaded, workspacePath } from "./attachments.ts";
@@ -10,8 +17,8 @@ import type { Event } from "./events.ts";
 type ToolCall = { readonly id: string; readonly name: string };
 type ToolResult = { readonly content: typeof Content.Type; readonly isError: boolean };
 
-const nameOf = ({ name, mediaType, size }: typeof File.Type) =>
-  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${size === undefined ? "size unknown" : `${size} bytes`})`;
+const nameOf = ({ name, mediaType, size, seconds }: typeof File.Type) =>
+  `${name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
 
 export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
 
@@ -25,7 +32,9 @@ const missing = (file: typeof MissingFile.Type, messageId?: number) =>
   `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
 const describeFile = (file: typeof File.Type) =>
-  "hash" in file ? `${nameOf(file)} can't be shown yet.` : missing(file);
+  "hash" in file
+    ? `${nameOf(file)} can't be ${isAudio(file.mediaType) ? "listened to" : "shown"} yet.`
+    : missing(file);
 
 const storedParts = (
   file: typeof StoredFile.Type,
@@ -59,7 +68,9 @@ const storedParts = (
   return [
     {
       type: "text",
-      text: workspace ? `${nameOf(file)} is at ${workspacePath(file)}.` : describeFile(file),
+      text: !workspace
+        ? describeFile(file)
+        : `${nameOf(file)} is at ${workspacePath(file)}.${isAudio(file.mediaType) ? " You can't listen to audio yet." : ""}`,
     },
   ];
 };

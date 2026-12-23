@@ -79,11 +79,24 @@ const Document = Schema.Struct({
   }),
 });
 
+const Recording = Schema.Struct({
+  ...Sized,
+  duration: Schema.Int,
+  file_name: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  mime_type: Schema.optionalKey(Schema.String),
+});
+
+const Audio = Schema.Union([
+  Schema.Struct({ voice: Recording }),
+  Schema.Struct({ audio: Recording }),
+]);
+
 type Attachment = {
   readonly fileId: string;
   readonly size: number | undefined;
   readonly mediaType: string;
-  readonly name: string;
+  readonly about: { readonly name?: string; readonly seconds?: number };
 };
 
 const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option<Attachment> =>
@@ -95,7 +108,7 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         fileId: largest.file_id,
         size: largest.file_size,
         mediaType: "image/jpeg",
-        name: "photo.jpg",
+        about: { name: "photo.jpg" },
       };
     }),
     () =>
@@ -103,8 +116,22 @@ const attachmentIn = (message: Readonly<Record<string, unknown>>): Option.Option
         fileId: document.file_id,
         size: document.file_size,
         mediaType: document.mime_type ?? "application/octet-stream",
-        name: document.file_name ?? "file",
+        about: { name: document.file_name ?? "file" },
       })),
+  ).pipe(
+    Option.orElse(() =>
+      Option.map(Schema.decodeUnknownOption(Audio)(message), (sent) => {
+        const recording = "voice" in sent ? sent.voice : sent.audio;
+        const name = recording.file_name ?? recording.title;
+
+        return {
+          fileId: recording.file_id,
+          size: recording.file_size,
+          mediaType: recording.mime_type ?? ("voice" in sent ? "audio/ogg" : "audio/mpeg"),
+          about: { ...(name === undefined ? {} : { name }), seconds: recording.duration },
+        };
+      }),
+    ),
   );
 
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
@@ -132,14 +159,14 @@ const contentOf = Effect.fn("telegram.content")(function* (
   if (Option.isNone(attachment)) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { fileId, size, mediaType, name } = attachment.value;
+  const { fileId, size, mediaType, about } = attachment.value;
   const origin: Origin = { source, ref: { ...at, file: fileId } };
   const tooLarge = size !== undefined && size > largestDownload;
   const missing = {
     type: "file" as const,
     mediaType,
     ...(size === undefined ? {} : { size }),
-    name,
+    ...about,
     ...(tooLarge ? { overLimit: largestDownload } : {}),
     origin,
   };
@@ -152,7 +179,7 @@ const contentOf = Effect.fn("telegram.content")(function* (
           const contents = yield* telegram.fetch(origin.ref);
           const stored = yield* upload(contents, mediaType);
 
-          return { type: "file" as const, ...stored, name, origin };
+          return { type: "file" as const, ...stored, ...about, origin };
         }).pipe(
           Effect.timeoutOrElse({
             duration: downloadTime,

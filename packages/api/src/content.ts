@@ -11,12 +11,18 @@ export const Origin = Schema.Struct({
 });
 export type Origin = typeof Origin.Type;
 
+export const isAudio = (mediaType: string) => mediaType.startsWith("audio/");
+
+export const lengthOf = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 export const StoredFile = Schema.Struct({
   type: Schema.Literal("file"),
   hash: Schema.String,
   mediaType: Schema.String,
   size: Schema.Int,
   name: Schema.optionalKey(Schema.String),
+  seconds: Schema.optionalKey(Schema.Int),
   origin: Schema.optionalKey(Origin),
 });
 
@@ -26,6 +32,7 @@ export const MissingFile = Schema.Struct({
   size: Schema.optionalKey(Schema.Int),
   name: Schema.optionalKey(Schema.String),
   overLimit: Schema.optionalKey(Schema.Int),
+  seconds: Schema.optionalKey(Schema.Int),
   origin: Origin,
 });
 

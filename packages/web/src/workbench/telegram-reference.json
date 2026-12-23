@@ -786,8 +786,18 @@
         "event": 411,
         "content": [
           {
-            "type": "text",
-            "text": "[sent a voice message]"
+            "type": "file",
+            "mediaType": "audio/ogg",
+            "size": 28455,
+            "seconds": 7,
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 11,
+                "file": "voice"
+              }
+            }
           }
         ]
       }
@@ -796,13 +806,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+          "text": "<message id=\"411\">\nA file (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"411\">\n[sent a voice message]\n</message>"
+          "text": "<message id=\"411\">\nA file (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ]
     }
@@ -895,8 +905,19 @@
         "event": 413,
         "content": [
           {
-            "type": "text",
-            "text": "[sent an audio file]"
+            "type": "file",
+            "mediaType": "audio/mpeg",
+            "size": 6291456,
+            "name": "interview.mp3",
+            "seconds": 1834,
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 13,
+                "file": "audio"
+              }
+            }
           }
         ]
       }
@@ -905,13 +926,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"413\">\n[sent an audio file]\n</message>"
+          "text": "<message id=\"413\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[413]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"413\">\n[sent an audio file]\n</message>"
+          "text": "<message id=\"413\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[413]})\n</message>"
         }
       ]
     }
