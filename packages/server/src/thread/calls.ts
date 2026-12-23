@@ -1,6 +1,6 @@
 import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 
-import type { Content } from "@lumkin/api/content.ts";
+import type { Content, StoredFile } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { text } from "#tools/tool.ts";
@@ -109,7 +109,11 @@ const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
 type Ran =
-  | { readonly content: typeof Content.Type; readonly isError: boolean }
+  | {
+      readonly content: typeof Content.Type;
+      readonly isError: boolean;
+      readonly sent?: ReadonlyArray<typeof StoredFile.Type>;
+    }
   | { readonly asked: Asking };
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
@@ -117,7 +121,9 @@ const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly.")
 const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: string) =>
   tool.run(args, { threadId, callId }).pipe(
     tool.limitsItself === true ? identity : Effect.timeout(toolLasts),
-    Effect.map((content): Ran => ({ content, isError: false })),
+    Effect.map((result): Ran =>
+      "sent" in result ? { ...result, isError: false } : { content: result, isError: false },
+    ),
     Effect.catchTags({
       ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),
       AskOwner: ({ asking }) => Effect.succeed<Ran>({ asked: asking }),
@@ -134,8 +140,8 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: 
       "asked" in result
         ? Effect.succeed<Ran>(result)
         : Effect.map(spill({ threadId, callId }, result.content), (shown): Ran => ({
+            ...result,
             content: shown,
-            isError: result.isError,
           })),
     ),
     Effect.tap((result) =>
@@ -193,7 +199,10 @@ const runCall = Effect.fnUntraced(function* (
     });
   }
 
-  return yield* finish(result.content, result.isError);
+  return yield* appendEvent(claim, {
+    type: "tool-finished",
+    data: { toolCallId: call.id, ...result },
+  });
 });
 
 export const runCalls = Effect.fn("thread.runCalls")(function* (

@@ -289,6 +289,10 @@
     margin: 0 0 var(--space-6);
   }
 
+  .bubble > .steps:only-child {
+    margin: 0;
+  }
+
   code {
     font-family: var(--font-mono);
     font-size: 0.86em;
@@ -533,6 +537,11 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-6);
+
+    .lumkin > & {
+      justify-content: flex-start;
+      max-width: 85%;
+    }
   }
 
   .drop {

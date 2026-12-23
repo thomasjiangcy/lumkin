@@ -1,7 +1,7 @@
 import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
-import type { Content } from "@lumkin/api/content.ts";
+import type { Content, StoredFile } from "@lumkin/api/content.ts";
 import type { Asking } from "#thread/asks.ts";
 
 export type ToolContext = {
@@ -18,7 +18,18 @@ export type Arguments = Schema.Top & {
   readonly EncodingServices: never;
 };
 
-export type Tool<Parameters extends Arguments = Arguments, R = never> = {
+export type Sending = {
+  readonly content: typeof Content.Type;
+  readonly sent: ReadonlyArray<typeof StoredFile.Type>;
+};
+
+export type ToolResult = typeof Content.Type | Sending;
+
+export type Tool<
+  Parameters extends Arguments = Arguments,
+  R = never,
+  Result extends ToolResult = ToolResult,
+> = {
   readonly name: string;
   readonly description: string;
   readonly parameters: Parameters;
@@ -29,12 +40,17 @@ export type Tool<Parameters extends Arguments = Arguments, R = never> = {
   run(
     args: Parameters["Type"],
     context: ToolContext,
-  ): Effect.Effect<typeof Content.Type, ToolFailed | AskOwner, R>;
+  ): Effect.Effect<Result, ToolFailed | AskOwner, R>;
 };
 
 export const text = (text: string): typeof Content.Type => [{ type: "text", text }];
 
 export const noArguments = AiTool.EmptyParams;
 
-export const makeTool = <Parameters extends Arguments, R = never>(tool: Tool<Parameters, R>) =>
-  tool;
+export const makeTool = <
+  Parameters extends Arguments,
+  R = never,
+  Result extends ToolResult = ToolResult,
+>(
+  tool: Tool<Parameters, R, Result>,
+) => tool;

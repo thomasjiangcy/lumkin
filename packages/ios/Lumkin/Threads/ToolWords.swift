@@ -111,6 +111,7 @@ nonisolated struct ToolWords: Equatable {
       case "share_calendar":
         Self("Changing who sees a calendar", "Changed who sees a calendar")
       case "query": Self("Looking through your history", "Looked through your history")
+      case "send_files": Self("Sending files", "Sent files")
       case "send_message":
         Self(
           "Sending a message", "Sent a message", tally: Tally("sent a message", "sent % messages"))

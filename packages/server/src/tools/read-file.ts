@@ -1,28 +1,11 @@
 import { Effect, Option, Schema, Stream } from "effect";
 
 import { Environment, FileError } from "#environment/environment.ts";
+import { mediaTypeOf } from "#files/media-type.ts";
 import { MaxUploadBytes, upload, UploadTooLarge } from "#files/uploads.ts";
 import { largestShown } from "#thread/attachments.ts";
 import { formatPage, pageArguments, readPage } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
-
-const bytesOf = (text: string) => Array.from(text, (character) => character.charCodeAt(0));
-
-const startsWith = (head: Uint8Array, bytes: ReadonlyArray<number>, at = 0) =>
-  bytes.every((byte, index) => head[at + index] === byte);
-
-const mediaTypeOf = (head: Uint8Array) =>
-  startsWith(head, [0x89, ...bytesOf("PNG\r\n\u001a\n")])
-    ? Option.some("image/png")
-    : startsWith(head, [0xff, 0xd8, 0xff])
-      ? Option.some("image/jpeg")
-      : startsWith(head, bytesOf("GIF87a")) || startsWith(head, bytesOf("GIF89a"))
-        ? Option.some("image/gif")
-        : startsWith(head, bytesOf("RIFF")) && startsWith(head, bytesOf("WEBP"), 8)
-          ? Option.some("image/webp")
-          : startsWith(head, bytesOf("%PDF-"))
-            ? Option.some("application/pdf")
-            : Option.none();
 
 const failed = (path: string) => (error: FileError) =>
   new ToolFailed({

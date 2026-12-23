@@ -750,6 +750,37 @@ describe("withoutFinishedSteps", () => {
     expect(JSON.stringify(trimmed)).not.toMatch(/shell|Looking|Where to look/);
   });
 
+  it("keeps the files Lumkin sent, before the words that follow them", () => {
+    const list = {
+      type: "file" as const,
+      hash: "a1",
+      mediaType: "application/pdf",
+      size: 84_000,
+      name: "Tokyo packing list.pdf",
+    };
+    const sending = logged({
+      type: "tool-finished",
+      data: { toolCallId: "call-1", isError: false, sent: [list] },
+    });
+    const events = [
+      input(1, "Make me a packing list."),
+      responded([call("call-1", "send_files")], "toolUse"),
+      sending,
+      responded(text("Here you go.")),
+      finished("done"),
+    ];
+    const trimmed = withoutFinishedSteps(events);
+
+    expect(project(trimmed, [], zone).items).toMatchObject([
+      { kind: "day" },
+      { kind: "you" },
+      { kind: "files", key: `files-${sending.id}`, files: [list] },
+      { kind: "said", text: "Here you go." },
+    ]);
+    expect(project(trimmed, [], zone).items).toEqual(hidden(events));
+    expect(firstNew(hidden(events), events, sending.seq - 1)).toBe(`files-${sending.id}`);
+  });
+
   it("keeps why a turn failed, and only that", () => {
     const failing = (message: string) =>
       logged({

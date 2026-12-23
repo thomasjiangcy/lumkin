@@ -40,6 +40,11 @@ export type Item =
     }
   | { readonly kind: "said"; readonly key: string; readonly text: string }
   | {
+      readonly kind: "files";
+      readonly key: string;
+      readonly files: ReadonlyArray<typeof StoredFile.Type>;
+    }
+  | {
       readonly kind: "sent";
       readonly key: string;
       readonly name: string | null;
@@ -324,6 +329,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         did: "Sent a message",
         tally: counted("sent a message", (n) => `sent ${n} messages`),
       };
+    case "send_files":
+      return {
+        doing: "Sending files",
+        did: "Sent files",
+        tally: counted("sent files", () => "sent files"),
+      };
     case "read_output":
       return { doing: "Reading the output", did: "Read the output" };
     case "grep_output":
@@ -453,6 +464,9 @@ export const project = (
                 failed: event.data.isError,
               },
         );
+        if (event.data.sent !== undefined) {
+          items.push({ kind: "files", key: `files-${event.id}`, files: event.data.sent });
+        }
         break;
       case "answered": {
         const { toolCallId, answer, connected } = event.data;
@@ -644,6 +658,7 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
       item.kind === "you" ||
       item.kind === "day" ||
       item.kind === "connected" ||
+      item.kind === "files" ||
       item.kind === "sent" ||
       item.kind === "run-failed"
     ) {
@@ -744,7 +759,7 @@ export const firstNew = (
     ),
   );
   const orderOf = (key: string): number | undefined => {
-    const own = /^(?:said|sent|thought|failed|stopped)-([\da-f-]{36})/.exec(key);
+    const own = /^(?:said|sent|files|thought|failed|stopped)-([\da-f-]{36})/.exec(key);
     const tool = /^tool-(.+)$/.exec(key);
     const steps = /^steps-(.+)$/.exec(key);
 

@@ -42,6 +42,7 @@ import {
   Bubble,
   countWords,
   EarlierFailed,
+  Files,
   isBubble,
   Line,
   EventLine,
@@ -709,6 +710,8 @@ export const ThreadView = Html.component({
             reply: reply(item.key),
           });
         }
+        case "files":
+          return Files(h, item, !isBubble(next), clock);
         case "sent":
           return Bubble(h, item, NameLine(h, item.event?.title ?? item.name ?? "Reminder"), {
             about: item.event !== null && EventLine(h, item.event, item.time, clock),
