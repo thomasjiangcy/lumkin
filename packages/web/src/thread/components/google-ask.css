@@ -5,8 +5,8 @@
     gap: 0.25rem;
     min-width: 0;
     padding-left: 0.75rem;
-    border-radius: 0.625rem;
-    background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+    border-radius: var(--corner-control);
+    background: var(--recessed);
     box-shadow: inset 0 0 0 1px var(--line);
 
     code {
@@ -14,7 +14,7 @@
       min-width: 0;
       overflow: hidden;
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: var(--text-note);
       text-overflow: ellipsis;
       white-space: nowrap;
     }

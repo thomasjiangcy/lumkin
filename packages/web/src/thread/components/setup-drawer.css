@@ -1,8 +1,7 @@
 @scope (.setup-drawer) {
   :scope {
-    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-    --drawer-in: 450ms;
-    --drawer-out: 250ms;
+    --drawer-in: var(--time-drawer);
+    --drawer-out: var(--time-change);
 
     position: fixed;
     inset: 0;
@@ -32,9 +31,9 @@
   .drawer-scrim {
     position: absolute;
     inset: 0;
-    background: rgb(20 30 45 / 28%);
+    background: var(--scrim);
     opacity: 0;
-    transition: opacity var(--drawer-out) ease-out;
+    transition: opacity var(--drawer-out) var(--ease);
   }
 
   :scope[open] .drawer-scrim {
@@ -57,11 +56,11 @@
     width: min(38rem, 100%);
     max-height: calc(100% - env(safe-area-inset-top) - 2rem);
     margin-inline: auto;
-    border-radius: 1.25rem 1.25rem 0 0;
+    border-radius: var(--corner-card) var(--corner-card) 0 0;
     background: var(--surface);
-    box-shadow: 0 -0.5rem 2.5rem rgb(15 23 42 / 16%);
+    box-shadow: var(--floating);
     transform: translateY(100%);
-    transition: transform var(--drawer-out) ease-out;
+    transition: transform var(--drawer-out) var(--ease);
   }
 
   :scope[open] .drawer {
@@ -78,7 +77,7 @@
     width: 2.25rem;
     height: 0.3125rem;
     margin: 0.5rem auto 0;
-    border-radius: 1rem;
+    border-radius: var(--corner-pill);
     background: var(--line);
   }
 

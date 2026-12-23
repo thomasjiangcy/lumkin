@@ -152,7 +152,7 @@ export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: str
           .attrs({ role: "progressbar", "aria-label": `Uploading ${file.name}` })
           .style({ "--progress": String(file.progress) }),
       h.button
-        .class("remove")
+        .class("remove", "reach")
         .attrs({ type: "button", "aria-label": `Remove ${file.name}` })
         .on("click", removed(file.key))
         .children(Icon(h, X)),

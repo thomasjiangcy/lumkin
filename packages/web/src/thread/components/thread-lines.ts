@@ -47,7 +47,7 @@ export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
     (thread.replies > 0 || thread.working) &&
     h.button
       .key(`thread-${thread.id}`)
-      .class("thread-line", current && "current", marked && "unread")
+      .class("thread-line", "reach", current && "current", marked && "unread")
       .attrs({
         type: "button",
         title: thread.asking
@@ -163,7 +163,7 @@ export const StepsLine = (
     .class("tool", "steps", "opens", isOpen && "open")
     .children(
       h.button
-        .class("tool-head")
+        .class("tool-head", "reach")
         .attrs({ type: "button", "aria-expanded": String(isOpen) })
         .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
         .children(

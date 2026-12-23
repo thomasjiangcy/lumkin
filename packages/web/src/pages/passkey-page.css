@@ -8,6 +8,6 @@
   p {
     margin: 0 0 1.75rem;
     color: var(--ink-2);
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
   }
 }

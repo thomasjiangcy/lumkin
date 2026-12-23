@@ -573,7 +573,7 @@ it.live("says under a message what its thread has, in plain words, and opens it"
       .loaded("thread", kyoto)
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(booked)
-      .toHaveAttribute("class", "thread-line current")
+      .toHaveAttribute("class", "thread-line reach current")
       .expect(Locator.text("Booked two nights: Shiraume"))
       .toHaveCount(1)
       .expect(HtmlLocator.role("button", { name: "1 reply. Lumkin is replying" }))
@@ -642,11 +642,11 @@ it.live("marks a thread's line while it has answers not yet read, unless it's th
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(unread) })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("button", { name: "New replies. 1 reply. Lumkin is replying" }))
-      .toHaveAttribute("class", "thread-line unread")
+      .toHaveAttribute("class", "thread-line reach unread")
       .expect(
         HtmlLocator.role("button", { name: "2 replies. Latest: Booked two nights: Shiraume" }),
       )
-      .toHaveAttribute("class", "thread-line current");
+      .toHaveAttribute("class", "thread-line reach current");
   }),
 );
 
@@ -664,7 +664,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(waiting)
-      .toHaveAttribute("class", "thread-line unread")
+      .toHaveAttribute("class", "thread-line reach unread")
       .expect(waiting)
       .toHaveAttribute("title", "Lumkin is waiting for your answer in this thread")
       .expect(Locator.text("Waiting for you"))
@@ -676,7 +676,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(waiting)
-      .toHaveAttribute("class", "thread-line current");
+      .toHaveAttribute("class", "thread-line reach current");
   }),
 );
 
