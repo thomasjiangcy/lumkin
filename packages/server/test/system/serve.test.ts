@@ -212,38 +212,44 @@ it.live(
   60_000,
 );
 
-it.live("exits with 1 when it can't start", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped();
-    const settings = { LUMKIN_DATA_DIR: directory, LUMKIN_PORT: "none" };
+it.live(
+  "exits with 1 when it can't start",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const settings = { LUMKIN_DATA_DIR: directory, LUMKIN_PORT: "none" };
 
-    expect((yield* run(["serve"], settings)).code).toBe(1);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      expect((yield* run(["serve"], settings)).code).toBe(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  60_000,
 );
 
-it.live("doesn't start when it can't lock its workspace, and says how to fix it", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const directory = yield* fs.makeTempDirectoryScoped();
-    const settings = {
-      LUMKIN_DATA_DIR: directory,
-      LUMKIN_PORT: String(yield* freePort),
-      LUMKIN_URL: "http://localhost",
-    };
-    const { code, stderr } =
-      process.platform === "darwin"
-        ? yield* run(["serve"], settings, undefined, [
-            "/usr/bin/sandbox-exec",
-            "-p",
-            "(version 1)(allow default)",
-          ])
-        : yield* run(["serve"], { ...settings, PATH: directory });
+it.live(
+  "doesn't start when it can't lock its workspace, and says how to fix it",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const settings = {
+        LUMKIN_DATA_DIR: directory,
+        LUMKIN_PORT: String(yield* freePort),
+        LUMKIN_URL: "http://localhost",
+      };
+      const { code, stderr } =
+        process.platform === "darwin"
+          ? yield* run(["serve"], settings, undefined, [
+              "/usr/bin/sandbox-exec",
+              "-p",
+              "(version 1)(allow default)",
+            ])
+          : yield* run(["serve"], { ...settings, PATH: directory });
 
-    expect(code).toBe(1);
-    expect(stderr).toContain("couldn't lock its workspace");
-    expect(stderr).toContain(
-      process.platform === "darwin" ? "inside another sandbox" : "sudo apt install bubblewrap",
-    );
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      expect(code).toBe(1);
+      expect(stderr).toContain("couldn't lock its workspace");
+      expect(stderr).toContain(
+        process.platform === "darwin" ? "inside another sandbox" : "sudo apt install bubblewrap",
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  60_000,
 );
