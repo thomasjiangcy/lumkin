@@ -1,6 +1,6 @@
 @scope (.thread-page) {
   :scope {
-    --slide: 320ms;
+    --slide: var(--time-arrive);
     --panel: clamp(22rem, 36vw, 28rem);
     position: relative;
     display: grid;
@@ -50,7 +50,7 @@
   }
 
   .thread-panel {
-    --bg: light-dark(#e9f1f5, #27324c);
+    --bg: var(--recessed);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -90,7 +90,7 @@
       grid-column: 1;
       margin: 0;
       padding-left: 0.75rem;
-      font-size: 0.9375rem;
+      font-size: var(--text-label);
       font-weight: 600;
     }
   }
@@ -137,7 +137,7 @@
       display: block;
       position: absolute;
       inset: 0;
-      background: rgb(20 30 45 / 28%);
+      background: var(--scrim);
       opacity: 0;
       transition: opacity var(--slide) var(--ease);
     }
@@ -157,8 +157,8 @@
       height: auto;
       overflow: hidden;
       border-left: none;
-      border-radius: 1rem 1rem 0 0;
-      box-shadow: 0 -2px 12px var(--lift);
+      border-radius: var(--corner-card) var(--corner-card) 0 0;
+      box-shadow: var(--floating);
       translate: 0 100%;
     }
 

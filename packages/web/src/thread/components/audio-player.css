@@ -20,14 +20,14 @@
 
   [role="status"] {
     margin: 0;
-    font-size: 0.875rem;
+    font-size: var(--text-small);
   }
 
   .name {
     display: block;
     overflow: hidden;
     color: inherit;
-    font-size: 0.875rem;
+    font-size: var(--text-small);
     text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -60,7 +60,6 @@
   }
 
   .play {
-    position: relative;
     display: grid;
     flex: none;
     place-items: center;
@@ -72,13 +71,7 @@
     background: var(--on-accent);
     color: var(--accent);
     cursor: pointer;
-    transition: scale 140ms var(--ease);
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -0.375rem;
-    }
+    transition: scale var(--time-press) var(--ease);
 
     &:active {
       scale: 0.95;
@@ -100,8 +93,8 @@
     flex: 1;
     height: 3px;
     overflow: hidden;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--on-accent) 35%, transparent);
+    border-radius: var(--corner-pill);
+    background: var(--on-accent-line);
 
     &::after {
       content: "";
@@ -115,7 +108,7 @@
 
   .length {
     min-width: 2.25rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-note);
     font-variant-numeric: tabular-nums;
     text-align: end;
   }

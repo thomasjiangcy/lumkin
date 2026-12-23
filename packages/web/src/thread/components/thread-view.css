@@ -34,8 +34,8 @@
   .day {
     align-self: center;
     margin: 2rem 0 0.25rem;
-    color: var(--ink-3);
-    font-size: 0.78125rem;
+    color: var(--ink-2);
+    font-size: var(--text-note);
     font-variant-numeric: tabular-nums;
 
     .exchange:first-child > &:first-child {
@@ -70,7 +70,7 @@
     }
 
     &:not(:has(+ .you)) > .bubble {
-      border-bottom-right-radius: 0.375rem;
+      border-bottom-right-radius: var(--corner-small);
     }
   }
 
@@ -78,9 +78,9 @@
     position: relative;
     min-width: 0;
     padding: 0.5625rem 0.875rem;
-    border-radius: 1.125rem;
-    font-size: 0.96875rem;
-    line-height: 1.55;
+    border-radius: var(--corner-bubble);
+    font-size: var(--text-body);
+    line-height: var(--leading-message);
     overflow-wrap: anywhere;
 
     &.filled {
@@ -97,13 +97,13 @@
       top: 50%;
       right: calc(100% + 0.75rem);
       translate: 0 -50%;
-      color: var(--ink-3);
-      font-size: 0.75rem;
+      color: var(--ink-2);
+      font-size: var(--text-note);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 300ms var(--ease);
+      transition: opacity var(--time-arrive) var(--ease);
     }
 
     @media (hover: hover) {
@@ -155,16 +155,16 @@
 
     code {
       padding: 1px 0.375rem;
-      border-radius: 0.375rem;
+      border-radius: var(--corner-small);
       background: var(--bg);
     }
 
     pre {
       padding: 0.625rem 0.75rem;
-      border-radius: 0.625rem;
+      border-radius: var(--corner-control);
       background: var(--bg);
       overflow-x: auto;
-      line-height: 1.6;
+      line-height: var(--leading-text);
     }
 
     pre code {
@@ -193,7 +193,7 @@
     }
 
     &.last .bubble {
-      border-bottom-left-radius: 0.375rem;
+      border-bottom-left-radius: var(--corner-small);
     }
 
     &.aside {
@@ -248,7 +248,6 @@
   }
 
   .name-line {
-    --ring: color-mix(in srgb, var(--line) 70%, transparent);
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -257,13 +256,13 @@
     min-height: 2.25rem;
     margin: -0.5625rem -0.875rem 0.5625rem;
     padding: 0 0.875rem;
-    border-radius: 1.125rem 1.125rem 0 0;
-    background: color-mix(in oklab, var(--flame) 24%, var(--surface));
+    border-radius: var(--corner-bubble) var(--corner-bubble) 0 0;
+    background: var(--flame-tint);
     box-shadow:
-      inset 0 1px 0 var(--ring),
-      inset 1px 0 0 var(--ring),
-      inset -1px 0 0 var(--ring);
-    font-size: 0.875rem;
+      inset 0 1px 0 var(--hairline),
+      inset 1px 0 0 var(--hairline),
+      inset -1px 0 0 var(--hairline);
+    font-size: var(--text-small);
     font-weight: 600;
 
     > span {
@@ -277,7 +276,7 @@
   .event-line {
     margin: 0;
     color: var(--ink-2);
-    font-size: 0.9375rem;
+    font-size: var(--text-label);
   }
 
   .lumkin + .lumkin:has(.name-line),
@@ -306,7 +305,7 @@
     }
 
     .aside {
-      color: var(--ink-3);
+      color: var(--ink-2);
     }
   }
 
@@ -316,9 +315,9 @@
     gap: 0.4375rem;
     max-width: 100%;
     padding-block: 0.1875rem;
-    border-radius: 0.375rem;
+    border-radius: var(--corner-small);
     color: var(--ink-2);
-    font-size: 0.875rem;
+    font-size: var(--text-small);
     text-align: left;
 
     .label {
@@ -351,8 +350,8 @@
     height: 0.875rem;
     opacity: 0;
     transition:
-      transform 300ms var(--ease),
-      opacity 300ms var(--ease);
+      transform var(--time-arrive) var(--ease),
+      opacity var(--time-arrive) var(--ease);
 
     .opens > .tool-head > & {
       opacity: 0.7;
@@ -393,7 +392,7 @@
     margin: 0.375rem 0 0.25rem;
     padding-left: 0.875rem;
     border-left: 1px solid var(--line);
-    animation: rise 300ms var(--ease) both;
+    animation: rise var(--time-arrive) var(--ease) both;
 
     > .tool {
       margin-top: 0;
@@ -402,8 +401,8 @@
     > .said {
       margin: 0.25rem 0;
       color: var(--ink-2);
-      font-size: 0.875rem;
-      line-height: 1.6;
+      font-size: var(--text-small);
+      line-height: var(--leading-text);
 
       > :last-child {
         margin-bottom: 0;
@@ -416,9 +415,9 @@
     padding: 0.125rem 0 0.125rem 0.875rem;
     border-left: 1px solid var(--line);
     color: var(--ink-2);
-    font-size: 0.875rem;
-    line-height: 1.6;
-    animation: rise 300ms var(--ease) both;
+    font-size: var(--text-small);
+    line-height: var(--leading-text);
+    animation: rise var(--time-arrive) var(--ease) both;
 
     p {
       margin: 0 0 0.5rem;
@@ -431,9 +430,9 @@
 
   .tool-waits {
     margin: 0.375rem 0 0.25rem;
-    color: var(--ink-3);
-    font-size: 0.8125rem;
-    animation: arrive 300ms 400ms var(--ease) both;
+    color: var(--ink-2);
+    font-size: var(--text-note);
+    animation: arrive var(--time-arrive) var(--time-wait) var(--ease) both;
   }
 
   .tool-output {
@@ -441,16 +440,16 @@
     margin: 0.375rem 0 0.25rem;
     padding: 0.75rem 0.875rem;
     overflow-y: auto;
-    border-radius: 0.75rem;
+    border-radius: var(--corner-control);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
     color: var(--ink-2);
     font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    line-height: 1.65;
+    font-size: var(--text-note);
+    line-height: var(--leading-text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    animation: rise 300ms var(--ease) both;
+    animation: rise var(--time-arrive) var(--ease) both;
   }
 
   .ask {
@@ -466,8 +465,8 @@
     gap: 0.4375rem;
     margin: 0;
     color: var(--ink-2);
-    font-size: 0.875rem;
-    animation: arrive 260ms var(--ease) both;
+    font-size: var(--text-small);
+    animation: arrive var(--time-arrive) var(--ease) both;
 
     svg {
       width: 1rem;
@@ -478,15 +477,15 @@
 
   .stopped {
     margin: 0;
-    color: var(--ink-3);
-    font-size: 0.9375rem;
+    color: var(--ink-2);
+    font-size: var(--text-label);
   }
 
   .failed {
     margin: 0;
     color: var(--danger);
-    font-size: 0.9375rem;
-    line-height: 1.6;
+    font-size: var(--text-label);
+    line-height: var(--leading-text);
 
     span {
       color: var(--ink-2);
@@ -507,15 +506,15 @@
     .said-why {
       display: block;
       margin-top: 0.25rem;
-      color: var(--ink-3);
-      font-size: 0.8125rem;
+      color: var(--ink-2);
+      font-size: var(--text-note);
     }
   }
 
   .earlier-failed {
     align-self: center;
     margin-top: 1.25rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-note);
   }
 
   .sent-files {
@@ -531,17 +530,17 @@
     z-index: 10;
     display: grid;
     place-items: center;
-    border: 2px dashed color-mix(in srgb, var(--ink-2) 60%, transparent);
-    border-radius: 1.25rem;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    border: 2px dashed var(--ink-3);
+    border-radius: var(--corner-card);
+    background: var(--veil);
     backdrop-filter: blur(2px);
     pointer-events: none;
-    animation: arrive 200ms var(--ease) both;
+    animation: arrive var(--time-change) var(--ease) both;
 
     p {
       margin: 0;
       color: var(--ink);
-      font-size: 1.0625rem;
+      font-size: var(--text-lead);
     }
   }
 
@@ -563,20 +562,20 @@
     p {
       margin: 0;
       color: var(--ink-2);
-      font-size: 1.0625rem;
+      font-size: var(--text-lead);
     }
 
     &.leaves > :not(.flame) {
       opacity: 0;
-      transition: opacity 220ms var(--ease);
+      transition: opacity var(--time-change) var(--ease);
     }
 
     &.arrives > :not(.flame) {
-      animation: arrive 360ms var(--ease) 200ms both;
+      animation: arrive var(--time-arrive) var(--ease) var(--time-change) both;
     }
 
     &.arrives > p {
-      animation-delay: 260ms;
+      animation-delay: var(--time-arrive);
     }
   }
 
@@ -586,14 +585,8 @@
         max(1.25rem, env(safe-area-inset-right));
     }
 
-    .hello {
-      h1 {
-        font-size: 2.375rem;
-      }
-
-      p {
-        font-size: 1rem;
-      }
+    .hello p {
+      font-size: var(--text-body);
     }
   }
 
@@ -607,14 +600,14 @@
     margin: 0.125rem -0.5rem 0;
     padding: 0 0.5rem;
     border: 0;
-    border-radius: 0.5rem;
+    border-radius: var(--corner-small);
     background: none;
     color: var(--ink-2);
     font: inherit;
-    font-size: 0.8125rem;
-    line-height: 1.4;
+    font-size: var(--text-note);
+    line-height: var(--leading-stacked);
     cursor: pointer;
-    transition: background-color 200ms var(--ease);
+    transition: background-color var(--time-change) var(--ease);
 
     @media (hover: hover) {
       &:hover {
@@ -655,7 +648,7 @@
       color: var(--ink);
 
       .count {
-        font-weight: 700;
+        font-weight: 600;
       }
     }
 
@@ -699,7 +692,7 @@
       min-height: 2rem;
       margin: 0;
       padding: 0 0.875rem;
-      border-radius: 0 0 1.125rem 1.125rem;
+      border-radius: 0 0 var(--corner-bubble) var(--corner-bubble);
     }
   }
 
@@ -709,19 +702,19 @@
     }
 
     > .thread-line {
-      border-top: 1px solid color-mix(in oklab, var(--on-accent) 16%, transparent);
+      border-top: 1px solid var(--on-accent-line);
       background: var(--accent);
-      color: color-mix(in oklab, var(--on-accent) 72%, transparent);
+      color: var(--on-accent-2);
       box-shadow: 0 1px 0 var(--accent-edge-dark);
 
       @media (hover: hover) {
         &:hover {
-          background: color-mix(in oklab, var(--accent), var(--on-accent) 7%);
+          background: var(--accent-2);
         }
       }
 
       &.current {
-        background: color-mix(in oklab, var(--accent), var(--on-accent) 10%);
+        background: var(--accent-2);
         box-shadow: 0 1px 0 var(--accent-edge-dark);
         color: var(--on-accent);
       }
@@ -737,7 +730,7 @@
   }
 
   .you:not(:has(+ .you)) > .threaded > .thread-line {
-    border-bottom-right-radius: 0.375rem;
+    border-bottom-right-radius: var(--corner-small);
   }
 
   .lumkin > .message.threaded {
@@ -745,33 +738,33 @@
       border-bottom-left-radius: 0;
       box-shadow:
         inset 0 1px 0 var(--edge-light),
-        inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+        inset 0 0 0 1px var(--hairline);
     }
 
     > .thread-line {
       background: var(--surface);
       box-shadow:
-        inset 1px 0 0 color-mix(in srgb, var(--line) 70%, transparent),
-        inset -1px 0 0 color-mix(in srgb, var(--line) 70%, transparent),
-        inset 0 -1px 0 color-mix(in srgb, var(--line) 70%, transparent),
+        inset 1px 0 0 var(--hairline),
+        inset -1px 0 0 var(--hairline),
+        inset 0 -1px 0 var(--hairline),
         0 1px 0 var(--edge-dark),
         0 2px 5px -1px var(--lift);
 
       @media (hover: hover) {
         &:hover {
-          background: color-mix(in oklab, var(--surface), var(--ink) 4%);
+          background: var(--recessed);
         }
       }
 
       &.current {
-        background: color-mix(in oklab, var(--surface), var(--ink) 6%);
+        background: var(--recessed-2);
         color: var(--ink);
       }
     }
   }
 
   .lumkin.last > .message.threaded > .thread-line {
-    border-bottom-left-radius: 0.375rem;
+    border-bottom-left-radius: var(--corner-small);
   }
 
   .reply {
@@ -789,8 +782,8 @@
     cursor: pointer;
     opacity: 0;
     transition:
-      opacity 200ms var(--ease),
-      color 200ms var(--ease);
+      opacity var(--time-change) var(--ease),
+      color var(--time-change) var(--ease);
 
     .reply-icon {
       width: 0.875rem;
@@ -835,7 +828,7 @@
     gap: 0.75rem;
     margin: 1.5rem 0 -0.5rem;
     color: var(--accent);
-    font-size: 0.75rem;
+    font-size: var(--text-note);
     font-weight: 600;
 
     &::after {
@@ -851,7 +844,7 @@
     gap: 0.75rem;
     margin: 1.5rem 0 0;
     color: var(--ink-2);
-    font-size: 0.75rem;
+    font-size: var(--text-note);
 
     &::before,
     &::after {
