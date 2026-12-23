@@ -36,7 +36,6 @@ export const DownloadCard = <M>(
   mark = File,
 ) =>
   h.a
-    .key(file.hash)
     .class("file", "paper")
     .attrs({
       href: `/files/${file.hash}?name=${encodeURIComponent(file.name)}`,

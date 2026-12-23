@@ -690,6 +690,43 @@ it("tells the model it can't watch or listen to a video", () => {
   );
 });
 
+it("gives the model the words of a recorded video, and says it can't see it", () => {
+  const recorded = {
+    type: "file",
+    hash: "0123456789abcdef",
+    mediaType: "video/mp4",
+    size: 11,
+    seconds: 14,
+    recorded: true,
+  } as const;
+  const shown = (transcript?: { text: string } | { missing: "unavailable" }) =>
+    JSON.stringify(
+      buildPrompt(
+        log([
+          {
+            type: "input",
+            data: {
+              queueId: "1",
+              authorId: "1",
+              receivedAt: 0,
+              content: [{ ...recorded, ...(transcript === undefined ? {} : { transcript }) }],
+            },
+          },
+        ]),
+        "Be brief.",
+      ),
+    );
+
+  expect(shown({ text: "Look at this!" })).toContain(
+    String.raw`A recorded message (video/mp4, 0:14 long, 11 bytes). You can't see its picture. What's said in it, transcribed automatically:\nLook at this!`,
+  );
+  expect(shown({ text: "" })).toContain("You can't see its picture. No speech was heard in it.");
+  expect(shown({ missing: "unavailable" })).toContain(
+    "You can't see its picture. You can't listen to it, because",
+  );
+  expect(shown()).toContain("To get what's said in it: transcribe(");
+});
+
 it("gives the model the words of a recorded message, or why there are none", () => {
   const recorded = {
     type: "file",

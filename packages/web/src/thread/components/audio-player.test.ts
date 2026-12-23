@@ -82,28 +82,3 @@ it.live("learns how long it is when it wasn't told, and names the file it plays"
       .toHaveCount(1);
   }),
 );
-
-it.live("shows what was said, folding it when it's long", () =>
-  Effect.gen(function* () {
-    const more = HtmlLocator.role("button", { name: "Show all" });
-    const short = yield* HtmlScene.make(AudioPlayer, { ...props, words: "Dinner at seven?" });
-    const long = yield* HtmlScene.make(AudioPlayer, {
-      ...props,
-      words: "And the cake. ".repeat(20),
-    });
-
-    short
-      .expectMount(Sound({ playing: false }))
-      .expect(Locator.text("Dinner at seven?"))
-      .toHaveCount(1)
-      .expect(more)
-      .toBeAbsent();
-    long
-      .expectMount(Sound({ playing: false }))
-      .expect(more)
-      .toHaveAttribute("aria-expanded", "false")
-      .click(more)
-      .expect(HtmlLocator.role("button", { name: "Show less" }))
-      .toHaveAttribute("aria-expanded", "true");
-  }),
-);

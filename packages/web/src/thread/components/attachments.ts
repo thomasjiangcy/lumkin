@@ -52,7 +52,15 @@ export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => 
     : "Couldn't be listened to";
 };
 
-export const SentFile = <M>(h: Html.H<M>, file: Attachment, clock: Clock, waiting = false) => {
+export const SentFile = <M>(
+  h: Html.H<M>,
+  file: Attachment,
+  {
+    key,
+    clock,
+    waiting,
+  }: { readonly key: string; readonly clock: Clock; readonly waiting: boolean },
+) => {
   const audio = isAudio(file.mediaType);
   const video = isVideo(file.mediaType);
   const name = file.name ?? (audio ? "Audio" : video ? "Video" : "Untitled");
@@ -60,6 +68,7 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment, clock: Clock, waitin
 
   if (!("hash" in file)) {
     return h.span
+      .key(key)
       .class("file", "paper")
       .attr("title", name)
       .children(
@@ -67,18 +76,22 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment, clock: Clock, waitin
         FileWords(h, name, `${kind} · not downloaded`),
       );
   }
+  const said = {
+    words:
+      file.transcript !== undefined && "text" in file.transcript && file.transcript.text !== ""
+        ? file.transcript.text
+        : null,
+    note: aboutWords(file, waiting, clock),
+  };
+
   if (audio) {
     return AudioPlayer(h, {
-      key: file.hash,
+      key,
       props: {
         hash: file.hash,
         name: file.name ?? null,
         seconds: file.seconds ?? null,
-        words:
-          file.transcript !== undefined && "text" in file.transcript && file.transcript.text !== ""
-            ? file.transcript.text
-            : null,
-        note: aboutWords(file, waiting, clock),
+        ...said,
       },
     });
   }
@@ -86,19 +99,25 @@ export const SentFile = <M>(h: Html.H<M>, file: Attachment, clock: Clock, waitin
 
   if (video) {
     return VideoPlayer(h, {
-      key: file.hash,
-      props: { hash: file.hash, name: file.name ?? null, seconds: file.seconds ?? null, below },
+      key,
+      props: {
+        hash: file.hash,
+        name: file.name ?? null,
+        seconds: file.seconds ?? null,
+        below,
+        ...said,
+      },
     });
   }
   const href = `/files/${file.hash}`;
 
   return pictures.has(file.mediaType)
     ? h.a
-        .key(file.hash)
+        .key(key)
         .class("shot")
         .attrs({ href, target: "_blank", rel: "noopener", "aria-label": `Open ${name}` })
         .children(h.img.attrs({ src: href, alt: name, loading: "lazy" }))
-    : DownloadCard(h, { hash: file.hash, name, below });
+    : DownloadCard(h, { hash: file.hash, name, below }).key(key);
 };
 
 export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: string) => M) => {

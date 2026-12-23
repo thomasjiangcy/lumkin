@@ -7,6 +7,7 @@ import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
 import { DownloadCard } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
+import { SpokenWords } from "./spoken-words.ts";
 
 export const VideoMessage = UiSchema.TaggedEnum({
   Measured: { seconds: Schema.Finite },
@@ -154,6 +155,8 @@ export const VideoPlayer = Html.component({
     name: Schema.NullOr(Schema.String),
     seconds: Schema.NullOr(Schema.Int),
     below: Schema.String,
+    words: Schema.NullOr(Schema.String),
+    note: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
     playing: Schema.Boolean,
@@ -202,62 +205,67 @@ export const VideoPlayer = Html.component({
     h,
     { playing, at, sought, measured, appeared, buffered, waiting, full, settled, failed },
   ) => {
-    const { hash, name, seconds, below } = h.props;
-
-    if (failed) {
-      return DownloadCard(h, { hash, name: name ?? "Video", below }, Film);
-    }
+    const { hash, name, seconds, below, words, note } = h.props;
+    const spoken = words !== null || note !== null;
     const total = measured ?? seconds;
     const part = (time: number) =>
       String(total === null || total === 0 ? 0 : Math.min(1, time / total));
     const clock = (time: number) => lengthOf(Math.floor(time));
 
-    return h.div
-      .class(
-        "video",
-        measured !== null && "measured",
-        appeared && "appeared",
-        waiting && "waiting",
-        playing && settled && "settled",
-      )
-      .attrs({ role: "group", "aria-label": name ?? "Video", "aria-busy": String(waiting) })
-      .children(
-        h.video
-          .attrs({ src: `/files/${hash}`, playsinline: "", preload: "metadata" })
-          .on("click", VideoMessage.Toggled())
-          .onMount(Screen({ playing, sought, full })),
-        h.div.class("controls", "paper").children(
-          h.button
-            .class("play")
-            .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
-            .on("click", VideoMessage.Toggled())
-            .children(Icon(h, playing ? Pause : Play)),
-          h.div
-            .class("timeline", playing && "moving")
-            .style({
-              "--at": part(at),
-              "--buffered": part(buffered),
-            })
-            .children(
-              h.span.class("handle"),
-              h.input
-                .attrs({
-                  type: "range",
-                  min: "0",
-                  max: String(total ?? 0),
-                  step: "0.1",
-                  "aria-label": "Position",
-                  "aria-valuetext": total === null ? clock(at) : `${clock(at)} of ${clock(total)}`,
+    const shown = failed
+      ? DownloadCard(h, { hash, name: name ?? "Video", below }, Film)
+      : h.div
+          .class(
+            "video",
+            measured !== null && "measured",
+            appeared && "appeared",
+            waiting && "waiting",
+            playing && settled && "settled",
+          )
+          .attrs({ role: "group", "aria-label": name ?? "Video", "aria-busy": String(waiting) })
+          .children(
+            h.video
+              .attrs({ src: `/files/${hash}`, playsinline: "", preload: "metadata" })
+              .on("click", VideoMessage.Toggled())
+              .onMount(Screen({ playing, sought, full })),
+            h.div.class("controls", "paper").children(
+              h.button
+                .class("play")
+                .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
+                .on("click", VideoMessage.Toggled())
+                .children(Icon(h, playing ? Pause : Play)),
+              h.div
+                .class("timeline", playing && "moving")
+                .style({
+                  "--at": part(at),
+                  "--buffered": part(buffered),
                 })
-                .value(String(at))
-                .on("input", ({ value }) => VideoMessage.Sought({ seconds: Number(value) })),
+                .children(
+                  h.span.class("handle"),
+                  h.input
+                    .attrs({
+                      type: "range",
+                      min: "0",
+                      max: String(total ?? 0),
+                      step: "0.1",
+                      "aria-label": "Position",
+                      "aria-valuetext":
+                        total === null ? clock(at) : `${clock(at)} of ${clock(total)}`,
+                    })
+                    .value(String(at))
+                    .on("input", ({ value }) => VideoMessage.Sought({ seconds: Number(value) })),
+                ),
+              total !== null &&
+                h.span.class("length").children(at === 0 ? clock(total) : clock(at)),
+              h.button
+                .attrs({ type: "button", "aria-label": full ? "Leave full screen" : "Full screen" })
+                .on("click", VideoMessage.ToggledFull())
+                .children(Icon(h, full ? Minimize2 : Maximize2)),
             ),
-          total !== null && h.span.class("length").children(at === 0 ? clock(total) : clock(at)),
-          h.button
-            .attrs({ type: "button", "aria-label": full ? "Leave full screen" : "Full screen" })
-            .on("click", VideoMessage.ToggledFull())
-            .children(Icon(h, full ? Minimize2 : Maximize2)),
-        ),
-      );
+          );
+
+    return h.div
+      .class("video-message", spoken && "bubble", spoken && "filled")
+      .children(shown, spoken && SpokenWords(h, { key: "spoken", props: { words, note } }));
   },
 });

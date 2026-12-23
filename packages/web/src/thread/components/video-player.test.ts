@@ -5,7 +5,14 @@ import { Effect } from "effect";
 
 import { Screen, VideoMessage, VideoPlayer } from "./video-player.ts";
 
-const props = { hash: "h1", name: "walk.mov", seconds: 74, below: "1:14 · 8.8 MB" };
+const props = {
+  hash: "h1",
+  name: "walk.mov",
+  seconds: 74,
+  below: "1:14 · 8.8 MB",
+  words: null,
+  note: null,
+};
 const still = { playing: false, sought: null, full: false };
 const position = HtmlLocator.role("slider", { name: "Position" });
 const button = (name: string) => HtmlLocator.role("button", { name });

@@ -199,11 +199,11 @@ it.live("lets only the operator connect what turns audio into text, once for eve
   }).pipe(Effect.scoped),
 );
 
-const upload = (home: Home, cookie: string, said: string) =>
+const upload = (home: Home, cookie: string, said: string, mediaType = "audio/ogg") =>
   Effect.promise(async () => {
     const response = await fetch(`${home.url}/files`, {
       method: "POST",
-      headers: { cookie, origin: home.url, "content-type": "audio/ogg" },
+      headers: { cookie, origin: home.url, "content-type": mediaType },
       body: said,
     });
 
@@ -230,8 +230,12 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
         Effect.gen(function* () {
           const hers = yield* open(home, ana);
           const his = yield* open(home, ben);
-          const heard = Effect.fnUntraced(function* (said: string, recorded = true) {
-            const stored = yield* upload(home, his.cookie, said);
+          const heard = Effect.fnUntraced(function* (
+            said: string,
+            recorded = true,
+            mediaType?: string,
+          ) {
+            const stored = yield* upload(home, his.cookie, said, mediaType);
             yield* arrives(ben, [{ type: "file", ...stored, ...(recorded ? { recorded } : {}) }]);
             yield* his.send("Well?");
             yield* his.answered;
@@ -247,6 +251,10 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
 
           expect(yield* heard("Dinner at seven")).toEqual({ text: "Dinner at seven" });
           expect(yield* heard("A file", false)).toBeUndefined();
+          expect(yield* heard("Look at this view", true, "video/mp4")).toEqual({
+            text: "Look at this view",
+          });
+          expect(yield* heard("A film", false, "video/mp4")).toBeUndefined();
           expect(yield* heard("music")).toEqual({ text: "" });
           const usedUp = yield* heard("too much");
           expect(usedUp).toEqual({ missing: "used-up", until: expect.any(Number) });
@@ -258,6 +266,7 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
           expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
           expect(cloudflare.runs).toEqual([
             "Dinner at seven",
+            "Look at this view",
             "music",
             "too much",
             "noise",
@@ -267,10 +276,13 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
 
           const found = yield* inDatabase(ben, (database) =>
             database
-              .prepare("select count(*) as found from message_text where text = 'Dinner at seven'")
+              .prepare(
+                `select count(*) as found from message_text
+                 where text in ('Dinner at seven', 'Look at this view')`,
+              )
               .get(),
           );
-          expect(found).toMatchObject({ found: 1 });
+          expect(found).toMatchObject({ found: 2 });
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );
@@ -332,6 +344,9 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           const meeting = yield* upload(home, hers.cookie, "The meeting is on Friday");
           const later = yield* upload(home, hers.cookie, "Sent late");
           const noise = yield* upload(home, hers.cookie, "noise");
+          const film = yield* upload(home, hers.cookie, "A film", "video/mp4");
+          const view = yield* upload(home, hers.cookie, "Look at this view", "video/mp4");
+          const unheard = { recorded: true, transcript: { missing: "unavailable" } };
           const origin = { source: "telegram", ref: { chat: 7, message: 25, file: "late" } };
 
           for (const file of [
@@ -339,6 +354,8 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
             { mediaType: "audio/mpeg", origin },
             { mediaType: "audio/mpeg", origin: { ...origin, ref: { chat: 7, message: 26 } } },
             noise,
+            film,
+            { ...view, ...unheard },
           ]) {
             yield* arrives(ana, [{ type: "file", ...file }]);
           }
@@ -347,7 +364,7 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           expect(cloudflare.runs).toEqual([]);
 
           const { events } = yield* hers.events;
-          const [file, late, missing, broken, words] = events
+          const [file, late, missing, broken, movie, round, words] = events
             .filter(({ type }: { type: string }) => type === "input")
             .map(({ seq }: { seq: number }) => seq);
           yield* inDatabase(ana, (database) =>
@@ -380,12 +397,20 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
             return (yield* hers.says("Go on")).said;
           });
 
-          const said = yield* transcribing([file, late, missing, words]);
+          const said = yield* transcribing([file, late, missing, movie, round, words]);
           expect(said).toContain("transcribed automatically:\nThe meeting is on Friday");
           expect(said).toContain("transcribed automatically:\nSent late");
-          expect(said).toContain(`Message ${missing}:\nIts audio isn't downloaded yet.`);
-          expect(said).toContain(`Message ${words}: there's no audio in it.`);
-          expect(cloudflare.runs.toSorted()).toEqual(["Sent late", "The meeting is on Friday"]);
+          expect(said).toContain(`Message ${missing}:\nIt isn't downloaded yet.`);
+          expect(said).toContain(
+            "You can't see its picture. What's said in it, transcribed automatically:\nLook at this view",
+          );
+          expect(said).toContain(`Message ${movie}: there's no audio or recorded message in it.`);
+          expect(said).toContain(`Message ${words}: there's no audio or recorded message in it.`);
+          expect(cloudflare.runs.toSorted()).toEqual([
+            "Look at this view",
+            "Sent late",
+            "The meeting is on Friday",
+          ]);
 
           expect(yield* transcribing([broken])).toContain("couldn't be transcribed");
         }),
