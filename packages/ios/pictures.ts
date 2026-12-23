@@ -4,7 +4,7 @@ import { Effect, FileSystem } from "effect";
 
 import { simulatorNamed, workbench, workbenchOn, xcrun } from "./simulator.ts";
 
-const looks = ["light", "dark", "large-text", "duo-closed", "duo-open", "ipad"];
+const looks = ["light", "dark", "large-text", "duo-closed", "duo-open", "ipad", "ipad-wide"];
 
 const page = (states: ReadonlyArray<string>) => `<!doctype html>
 <meta charset="utf-8">

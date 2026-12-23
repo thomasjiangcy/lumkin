@@ -273,6 +273,9 @@ importers:
       effect:
         specifier: 4.1.7
         version: 4.1.7
+      lucide:
+        specifier: 1.94.0
+        version: 1.94.0
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1

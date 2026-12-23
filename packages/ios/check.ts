@@ -1,4 +1,5 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
+import { text } from "node:stream/consumers";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -10,12 +11,53 @@ import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/
 import { freePort, serve } from "../server/test/system/lumkin.ts";
 import { CommandFailed, simulatorNamed, xcrun } from "./simulator.ts";
 
+const reading = [
+  ...connectingIOS.slice(0, 1),
+  {
+    id: "today",
+    match: { textContains: "What's on today?" },
+    reply: [{ type: "text", text: "Nothing is planned." }],
+  },
+  {
+    id: "tomorrow",
+    match: { textContains: "And tomorrow?" },
+    reply: [{ type: "text", text: "Dentist at eleven." }],
+  },
+  ...connectingIOS.slice(1),
+];
+
+const asThePage = async (page: Page, request: IncomingMessage, path: string) => {
+  const body = await text(request);
+
+  return page.evaluate(
+    async ([method, path, body]) => {
+      const response = await fetch(path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: method === "GET" ? null : body,
+      });
+
+      return { status: response.status, body: await response.text() };
+    },
+    [request.method ?? "GET", path, body] as const,
+  );
+};
+
 const cardOn = Effect.fnUntraced(function* (page: Page) {
   const port = yield* freePort;
 
   yield* Effect.acquireRelease(
     Effect.sync(() =>
       createServer((request, response) => {
+        const [, path] = /^\/page(\/.+)/.exec(request.url ?? "") ?? [];
+
+        if (path !== undefined) {
+          void asThePage(page, request, path).then(
+            ({ status, body }) => response.writeHead(status).end(body),
+            (error: unknown) => response.writeHead(500).end(String(error)),
+          );
+          return;
+        }
         if (request.url !== "/card") {
           response.writeHead(302, { location: "/card" }).end();
           return;
@@ -48,11 +90,7 @@ const test = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
   const [device, { url }, model] = yield* Effect.all(
-    [
-      simulatorNamed("Lumkin tests"),
-      serve({ LUMKIN_DATA_DIR: directory }),
-      startEmulator(connectingIOS),
-    ],
+    [simulatorNamed("Lumkin tests"), serve({ LUMKIN_DATA_DIR: directory }), startEmulator(reading)],
     { concurrency: "unbounded" },
   );
   const page = yield* signedUpPage(directory, url, model.url);
@@ -68,7 +106,11 @@ const test = Effect.gen(function* () {
       "-destination",
       `platform=iOS Simulator,id=${device}`,
     ],
-    { TEST_RUNNER_CARD_URL: `${card}/card`, TEST_RUNNER_REDIRECTING_URL: card },
+    {
+      TEST_RUNNER_CARD_URL: `${card}/card`,
+      TEST_RUNNER_PAGE_URL: `${card}/page`,
+      TEST_RUNNER_REDIRECTING_URL: card,
+    },
   );
 
   const ran = /Test run with [1-9]\d* tests.* passed.*/.exec(output);

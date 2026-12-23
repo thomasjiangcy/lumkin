@@ -12,6 +12,7 @@
   "devDependencies": {
     "@effect/platform-node": "4.1.7",
     "effect": "4.1.7",
+    "lucide": "1.94.0",
     "playwright-core": "1.65.1"
   }
 }

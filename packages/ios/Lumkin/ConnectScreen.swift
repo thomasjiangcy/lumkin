@@ -38,6 +38,7 @@ struct ConnectScreen: View {
           .buttonStyle(.lumkin(.primary, busy: connecting))
       }
     }
+    .background(.bg)
     .disabled(connecting)
   }
 }

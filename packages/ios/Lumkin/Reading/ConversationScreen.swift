@@ -1,0 +1,327 @@
+import SwiftUI
+
+struct Conversation {
+  var items: [ThreadItem]
+  var earlierShown = 0
+  var earlier = LiveThread.Earlier.none
+  var loadEarlier: () -> Void = {}
+  var showEarlier: () -> Void = {}
+}
+
+struct ConversationScreen: View {
+  let conversation: Conversation
+  var opened: String?
+  var openThread: (String) -> Void = { _ in }
+
+  @Environment(\.accessibilityReduceMotion) private var still
+  @State private var position = ScrollPosition()
+  @State private var follows = true
+  @State private var place = Place()
+
+  private var items: [ThreadItem] { conversation.items }
+
+  var body: some View {
+    GeometryReader { room in conversation(filling: room.size.height) }
+  }
+
+  private func conversation(filling height: CGFloat) -> some View {
+    ScrollView {
+      VStack(spacing: 0) {
+        if conversation.earlier == .failed { EarlierFailed(tryAgain: conversation.loadEarlier) }
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
+          row(items[index], last: isLast(index))
+            .geometryGroup()
+            .padding(.top, gap(above: index))
+            .transition(.rise(still: still))
+            .onGeometryChange(for: CGFloat.self) {
+              $0.frame(in: .named(Place.conversation)).minY
+            } action: { [id = items[index].id] in
+              place.tops[id] = $0
+            }
+        }
+      }
+      .transaction(value: items) { $0.animation = still || showsEarlier ? nil : .arrive }
+      .frame(maxWidth: 620)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, .space20)
+      .padding(.bottom, .space24)
+      .frame(minHeight: height, alignment: .bottom)
+      .coordinateSpace(.named(Place.conversation))
+    }
+    .transaction(value: items) { $0.animation = nil }
+    .defaultScrollAnchor(.bottom, for: .initialOffset)
+    .scrollPosition($position)
+    .onScrollGeometryChange(for: Room.self, of: Room.init) { before, now in
+      settle(from: before, to: now)
+    }
+    .onScrollGeometryChange(for: Bool.self) {
+      $0.contentOffset.y < $0.containerSize.height * 3
+    } action: { _, isNear in
+      place.isNearEarliest = isNear
+      seeToEarlier()
+    }
+    .onScrollGeometryChange(for: CGFloat.self) {
+      $0.contentOffset.y + $0.contentInsets.top
+    } action: {
+      place.top = $1
+    }
+    .onScrollPhaseChange { before, now, scroll in
+      place.isAtRest = now == .idle
+      if now == .idle {
+        noteWhere(scroll.geometry, movedByHand: before != .animating)
+        seeToEarlier()
+      }
+    }
+    .onChange(of: conversation.earlier) { seeToEarlier() }
+    .onChange(of: items) { before, now in
+      if before.last != now.last { place.changedAt = .now }
+    }
+    .onAppear {
+      if let new = items.first(where: { $0.kind == .new }) {
+        Task {
+          follows = place.tops[new.id].map { $0 - .space8 >= place.end } ?? true
+          scroll(to: new.id)
+        }
+      }
+    }
+  }
+
+  private func seeToEarlier() {
+    switch conversation.earlier {
+    case .available where place.isNearEarliest: conversation.loadEarlier()
+    case .ready where place.isAtRest: conversation.showEarlier()
+    default: break
+    }
+  }
+
+  private func settle(from before: Room, to now: Room) {
+    let wasAtEnd = place.top >= place.end - 1
+    place.end = now.content - now.size.height
+
+    if showsEarlier {
+      place.earlierShown = conversation.earlierShown
+      position.scrollTo(y: place.top + now.content - before.content)
+    } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
+      if wasAtEnd {
+        position.scrollTo(y: place.end)
+      } else if let replyStart {
+        Task { scroll(to: replyStart) }
+      }
+    } else if before.content != now.content, place.changedAt.duration(to: .now) < .seconds(1) {
+      Task { if follows { followReply() } }
+    }
+  }
+
+  private func noteWhere(_ scroll: ScrollGeometry, movedByHand: Bool) {
+    let end = scroll.contentSize.height + scroll.contentInsets.bottom
+    let isAtEnd = scroll.visibleRect.maxY >= end - 24
+    let top = scroll.contentOffset.y + scroll.contentInsets.top
+    let movedUp = top < place.restedAt - 1
+
+    if isAtEnd {
+      follows = true
+    } else if movedByHand || movedUp {
+      follows = false
+    }
+    place.restedAt = top
+  }
+
+  private func followReply() {
+    withAnimation(still ? nil : .arrive) {
+      if let replyStart, let top = place.tops[replyStart], top >= place.top {
+        scroll(to: replyStart)
+      } else {
+        position.scrollTo(y: place.end)
+      }
+    }
+  }
+
+  private func scroll(to id: ThreadItem.ID) {
+    if let top = place.tops[id] { position.scrollTo(y: min(top - .space8, place.end)) }
+  }
+
+  private var showsEarlier: Bool { place.earlierShown != conversation.earlierShown }
+
+  private var replyStart: String? {
+    let yours = items.lastIndex { if case .you = $0.kind { true } else { false } }
+    return yours.flatMap { $0 + 1 < items.count ? items[$0 + 1].id : nil }
+  }
+
+  @ViewBuilder private func row(_ item: ThreadItem, last: Bool) -> some View {
+    switch item.kind {
+    case .day(let name):
+      Text(name)
+        .font(.lumkinNote)
+        .foregroundStyle(.ink2)
+        .accessibilityAddTraits(.isHeader)
+    case .new:
+      NewRule()
+    case .you(let message):
+      HStack(spacing: 0) {
+        Spacer(minLength: .space64)
+        bubble(message, mine: true, last: last)
+      }
+    default:
+      Beside(flame: last && item.hasFlame, working: item.isWorking) {
+        said(item, last: last).transition(.rise(still: still))
+      }
+    }
+  }
+
+  @ViewBuilder private func said(_ item: ThreadItem, last: Bool) -> some View {
+    switch item.kind {
+    case .lumkin(let message): bubble(message, mine: false, last: last)
+    case .working(let words): WorkingLine(words: words)
+    case .connected(let words): ConnectedLine(words: words)
+    case .failed(let words): FailedLine(words: words)
+    case .stopped: Text("Stopped.").font(.lumkinLabel).foregroundStyle(.ink2)
+    case .day, .new, .you: EmptyView()
+    }
+  }
+
+  private func bubble(_ message: Message, mine: Bool, last: Bool) -> some View {
+    Bubble(
+      message: message, mine: mine, last: last,
+      selected: opened != nil && message.thread?.id == opened, openThread: openThread)
+  }
+
+  private func isLast(_ index: Int) -> Bool {
+    index + 1 == items.count || !items[index].isRun(with: items[index + 1])
+  }
+
+  private func gap(above index: Int) -> CGFloat {
+    guard index > 0 else { return .space8 }
+    let (before, now) = (items[index - 1], items[index])
+
+    switch (before.kind, now.kind) {
+    case (_, .day): return .space32
+    case (.day, _): return .space16
+    case (_, .new): return .space24
+    case (.new, _): return .space16
+    case (.you(let message), .you), (.lumkin(let message), .lumkin):
+      return before.isRun(with: now) && message.thread == nil ? .space4 : .space16
+    case (_, .you): return .space32
+    default: return .space16
+    }
+  }
+}
+
+private final class Place {
+  static let conversation = "conversation"
+
+  var earlierShown = 0
+  var isNearEarliest = false
+  var isAtRest = true
+  var top: CGFloat = 0
+  var end: CGFloat = 0
+  var restedAt: CGFloat = 0
+  var changedAt = ContinuousClock.now
+  var tops: [ThreadItem.ID: CGFloat] = [:]
+}
+
+nonisolated extension ThreadItem {
+  fileprivate func isRun(with next: ThreadItem) -> Bool {
+    switch (kind, next.kind) {
+    case (.you, .you): true
+    case (.lumkin(let message), .lumkin(let after)): message.from == nil && after.from == nil
+    case (.lumkin(let message), .working): message.from == nil
+    default: false
+    }
+  }
+
+  fileprivate var hasFlame: Bool {
+    switch kind {
+    case .lumkin, .working: true
+    default: false
+    }
+  }
+
+  fileprivate var isWorking: Bool {
+    if case .working = kind { true } else { false }
+  }
+}
+
+private struct Beside<Content: View>: View {
+  let flame: Bool
+  let working: Bool
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: .space8) {
+      Flame(working: working).opacity(flame ? 1 : 0)
+      content
+      Spacer(minLength: .space32)
+    }
+  }
+}
+
+private struct ConnectedLine: View {
+  let words: String
+
+  var body: some View {
+    HStack(spacing: .space8) {
+      Icon(image: .check, size: 16).foregroundStyle(.warm)
+      Text(words)
+    }
+    .font(.lumkinSmall)
+    .foregroundStyle(.ink2)
+  }
+}
+
+private struct FailedLine: View {
+  let words: FailureWords
+
+  var body: some View {
+    let then = [words.wait, words.next].compactMap(\.self).joined(separator: " ")
+
+    VStack(alignment: .leading, spacing: .space4) {
+      Text("\(Text(words.said).foregroundStyle(.danger)) \(then)")
+        .font(.lumkinLabel)
+        .lineHeight(.multiple(factor: .leadingText))
+      if let detail = words.detail, !detail.isEmpty {
+        Text(detail).font(.lumkinNote)
+      }
+    }
+    .foregroundStyle(.ink2)
+  }
+}
+
+private struct NewRule: View {
+  var body: some View {
+    HStack(spacing: .space12) {
+      Text("New").font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
+      Rectangle().fill(.warm).frame(height: 1)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
+  }
+}
+
+private struct EarlierFailed: View {
+  let tryAgain: () -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Text("Earlier messages didn't load.").foregroundStyle(.ink2)
+      Button(action: tryAgain) {
+        Text("Try again").underline().frame(minHeight: 44).contentShape(.rect)
+      }
+      .buttonStyle(.quietPress)
+      .foregroundStyle(.ink)
+    }
+    .font(.lumkinNote)
+    .padding(.top, .space20)
+  }
+}
+
+private nonisolated struct Room: Equatable {
+  let size: CGSize
+  let insets: EdgeInsets
+  let content: CGFloat
+
+  init(_ scroll: ScrollGeometry) {
+    size = scroll.containerSize
+    insets = scroll.contentInsets
+    content = scroll.contentSize.height
+  }
+}

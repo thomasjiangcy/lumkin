@@ -1,0 +1,2109 @@
+{
+  "tools": [
+    {
+      "tool": "shell",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Running",
+      "did": "Ran",
+      "code": "ls",
+      "done": [
+        "Ran a command",
+        "Ran 2 commands",
+        "Ran 3 commands"
+      ],
+      "waiting": "Asked about running",
+      "skipped": "Skipped running"
+    },
+    {
+      "tool": "read_file",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Reading",
+      "did": "Read",
+      "code": "notes/trip.md",
+      "done": [
+        "Read a file",
+        "Read 2 files",
+        "Read 3 files"
+      ],
+      "waiting": "Asked about reading",
+      "skipped": "Skipped reading"
+    },
+    {
+      "tool": "write_file",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Writing",
+      "did": "Wrote",
+      "code": "notes/trip.md",
+      "done": [
+        "Wrote a file",
+        "Wrote 2 files",
+        "Wrote 3 files"
+      ],
+      "waiting": "Asked about writing",
+      "skipped": "Skipped writing"
+    },
+    {
+      "tool": "edit_file",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Editing",
+      "did": "Edited",
+      "code": "notes/trip.md",
+      "done": [
+        "Edited a file",
+        "Edited 2 files",
+        "Edited 3 files"
+      ],
+      "waiting": "Asked about editing",
+      "skipped": "Skipped editing"
+    },
+    {
+      "tool": "fetch_files",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Getting your files",
+      "did": "Got your files",
+      "done": [
+        "Got your files",
+        "Got your files",
+        "Got your files"
+      ],
+      "waiting": "Asked about getting your files",
+      "skipped": "Skipped getting your files"
+    },
+    {
+      "tool": "transcribe",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Transcribing audio",
+      "did": "Transcribed audio",
+      "done": [
+        "Transcribed audio",
+        "Transcribed audio",
+        "Transcribed audio"
+      ],
+      "waiting": "Asked about transcribing audio",
+      "skipped": "Skipped transcribing audio"
+    },
+    {
+      "tool": "web_fetch",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Fetching",
+      "did": "Fetched",
+      "code": "https://example.com",
+      "done": [
+        "Fetched a page",
+        "Fetched 2 pages",
+        "Fetched 3 pages"
+      ],
+      "waiting": "Asked about fetching",
+      "skipped": "Skipped fetching"
+    },
+    {
+      "tool": "web_search",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Searching the web for",
+      "did": "Searched the web for",
+      "code": "trains",
+      "done": [
+        "Searched the web",
+        "Searched the web twice",
+        "Searched the web 3 times"
+      ],
+      "waiting": "Asked about searching the web",
+      "skipped": "Skipped searching the web"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Connecting Google",
+      "did": "Connected Google",
+      "done": [
+        "Connected Google",
+        "Connected Google",
+        "Connected Google"
+      ],
+      "waiting": "Asked about connecting Google",
+      "skipped": "Skipped connecting Google"
+    },
+    {
+      "tool": "add_machine",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Adding a machine",
+      "did": "Added a machine",
+      "done": [
+        "Added a machine",
+        "Added a machine",
+        "Added a machine"
+      ],
+      "waiting": "Asked about adding a machine",
+      "skipped": "Skipped adding a machine"
+    },
+    {
+      "tool": "connect_ios",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Connecting the Lumkin app",
+      "did": "Connected the Lumkin app",
+      "done": [
+        "Connected the Lumkin app",
+        "Connected the Lumkin app",
+        "Connected the Lumkin app"
+      ],
+      "waiting": "Asked about connecting the Lumkin app",
+      "skipped": "Skipped connecting the Lumkin app"
+    },
+    {
+      "tool": "show_sign_ins",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Finding where you're signed in",
+      "did": "Showed where you're signed in",
+      "done": [
+        "Showed where you're signed in",
+        "Showed where you're signed in",
+        "Showed where you're signed in"
+      ],
+      "waiting": "Asked about finding where you're signed in",
+      "skipped": "Skipped finding where you're signed in"
+    },
+    {
+      "tool": "invite_person",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Inviting Morning summary",
+      "did": "Invited Morning summary",
+      "done": [
+        "Invited Morning summary",
+        "Invited Morning summary",
+        "Invited Morning summary"
+      ],
+      "waiting": "Asked about inviting Morning summary",
+      "skipped": "Skipped inviting Morning summary"
+    },
+    {
+      "tool": "list_machines",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking your machines",
+      "did": "Checked your machines",
+      "done": [
+        "Checked your machines",
+        "Checked your machines",
+        "Checked your machines"
+      ],
+      "waiting": "Asked about checking your machines",
+      "skipped": "Skipped checking your machines"
+    },
+    {
+      "tool": "rename_machine",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Renaming a machine",
+      "did": "Renamed a machine",
+      "done": [
+        "Renamed a machine",
+        "Renamed a machine",
+        "Renamed a machine"
+      ],
+      "waiting": "Asked about renaming a machine",
+      "skipped": "Skipped renaming a machine"
+    },
+    {
+      "tool": "remove_machine",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Removing a machine",
+      "did": "Removed a machine",
+      "done": [
+        "Removed a machine",
+        "Removed a machine",
+        "Removed a machine"
+      ],
+      "waiting": "Asked about removing a machine",
+      "skipped": "Skipped removing a machine"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Disconnecting Google",
+      "did": "Disconnected Google",
+      "done": [
+        "Disconnected Google",
+        "Disconnected Google",
+        "Disconnected Google"
+      ],
+      "waiting": "Asked about disconnecting Google",
+      "skipped": "Skipped disconnecting Google"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Running a script",
+      "did": "Ran a script",
+      "done": [
+        "Ran a script",
+        "Ran 2 scripts",
+        "Ran 3 scripts"
+      ],
+      "waiting": "Asked about running a script",
+      "skipped": "Skipped running a script"
+    },
+    {
+      "tool": "current_time",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking the time",
+      "did": "Checked the time",
+      "done": [
+        "Checked the time",
+        "Checked the time",
+        "Checked the time"
+      ],
+      "waiting": "Asked about checking the time",
+      "skipped": "Skipped checking the time"
+    },
+    {
+      "tool": "change_setting",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing a setting",
+      "did": "Changed a setting",
+      "done": [
+        "Changed a setting",
+        "Changed 2 settings",
+        "Changed 3 settings"
+      ],
+      "waiting": "Asked about changing a setting",
+      "skipped": "Skipped changing a setting"
+    },
+    {
+      "tool": "update_setting",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing a setting",
+      "did": "Changed a setting",
+      "done": [
+        "Changed a setting",
+        "Changed 2 settings",
+        "Changed 3 settings"
+      ],
+      "waiting": "Asked about changing a setting",
+      "skipped": "Skipped changing a setting"
+    },
+    {
+      "tool": "reply_in_thread",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Answering in a thread",
+      "did": "Answered in a thread",
+      "done": [
+        "Answered in a thread",
+        "Answered in 2 threads",
+        "Answered in 3 threads"
+      ],
+      "waiting": "Asked about answering in a thread",
+      "skipped": "Skipped answering in a thread"
+    },
+    {
+      "tool": "create_event_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Setting a reminder",
+      "did": "Set a reminder",
+      "done": [
+        "Set a reminder",
+        "Set 2 reminders",
+        "Set 3 reminders"
+      ],
+      "waiting": "Asked about setting a reminder",
+      "skipped": "Skipped setting a reminder"
+    },
+    {
+      "tool": "create_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Setting a reminder",
+      "did": "Set a reminder",
+      "done": [
+        "Set a reminder",
+        "Set 2 reminders",
+        "Set 3 reminders"
+      ],
+      "waiting": "Asked about setting a reminder",
+      "skipped": "Skipped setting a reminder"
+    },
+    {
+      "tool": "update_event_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing a reminder",
+      "did": "Changed a reminder",
+      "done": [
+        "Changed a reminder",
+        "Changed a reminder",
+        "Changed a reminder"
+      ],
+      "waiting": "Asked about changing a reminder",
+      "skipped": "Skipped changing a reminder"
+    },
+    {
+      "tool": "update_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing a reminder",
+      "did": "Changed a reminder",
+      "done": [
+        "Changed a reminder",
+        "Changed a reminder",
+        "Changed a reminder"
+      ],
+      "waiting": "Asked about changing a reminder",
+      "skipped": "Skipped changing a reminder"
+    },
+    {
+      "tool": "create_automation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Setting up Morning summary",
+      "did": "Set up Morning summary",
+      "done": [
+        "Set up Morning summary",
+        "Set up Morning summary",
+        "Set up Morning summary"
+      ],
+      "waiting": "Asked about setting up Morning summary",
+      "skipped": "Skipped setting up Morning summary"
+    },
+    {
+      "tool": "list_scheduled",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking what's set up",
+      "did": "Checked what's set up",
+      "done": [
+        "Checked what's set up",
+        "Checked what's set up",
+        "Checked what's set up"
+      ],
+      "waiting": "Asked about checking what's set up",
+      "skipped": "Skipped checking what's set up"
+    },
+    {
+      "tool": "update_automation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing what's set up",
+      "did": "Changed what's set up",
+      "done": [
+        "Changed what's set up",
+        "Changed what's set up",
+        "Changed what's set up"
+      ],
+      "waiting": "Asked about changing what's set up",
+      "skipped": "Skipped changing what's set up"
+    },
+    {
+      "tool": "delete_scheduled",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Deleting what was set up",
+      "did": "Deleted what was set up",
+      "done": [
+        "Deleted what was set up",
+        "Deleted what was set up",
+        "Deleted what was set up"
+      ],
+      "waiting": "Asked about deleting what was set up",
+      "skipped": "Skipped deleting what was set up"
+    },
+    {
+      "tool": "create_event",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Adding Dentist to your calendar",
+      "did": "Added Dentist to your calendar",
+      "done": [
+        "Added an event",
+        "Added 2 events",
+        "Added 3 events"
+      ],
+      "waiting": "Asked about adding Dentist to your calendar",
+      "skipped": "Skipped adding Dentist to your calendar"
+    },
+    {
+      "tool": "list_events",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking your calendar",
+      "did": "Checked your calendar",
+      "done": [
+        "Checked your calendar",
+        "Checked your calendar",
+        "Checked your calendar"
+      ],
+      "waiting": "Asked about checking your calendar",
+      "skipped": "Skipped checking your calendar"
+    },
+    {
+      "tool": "update_event",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing an event",
+      "did": "Changed an event",
+      "done": [
+        "Changed an event",
+        "Changed 2 events",
+        "Changed 3 events"
+      ],
+      "waiting": "Asked about changing an event",
+      "skipped": "Skipped changing an event"
+    },
+    {
+      "tool": "delete_event",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Deleting an event",
+      "did": "Deleted an event",
+      "done": [
+        "Deleted an event",
+        "Deleted 2 events",
+        "Deleted 3 events"
+      ],
+      "waiting": "Asked about deleting an event",
+      "skipped": "Skipped deleting an event"
+    },
+    {
+      "tool": "list_calendars",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking your calendars",
+      "did": "Checked your calendars",
+      "done": [
+        "Checked your calendars",
+        "Checked your calendars",
+        "Checked your calendars"
+      ],
+      "waiting": "Asked about checking your calendars",
+      "skipped": "Skipped checking your calendars"
+    },
+    {
+      "tool": "answer_invitation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Answering an invitation",
+      "did": "Answered an invitation",
+      "done": [
+        "Answered an invitation",
+        "Answered an invitation",
+        "Answered an invitation"
+      ],
+      "waiting": "Asked about answering an invitation",
+      "skipped": "Skipped answering an invitation"
+    },
+    {
+      "tool": "set_main_calendar",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing where new events go",
+      "did": "Changed where new events go",
+      "done": [
+        "Changed where new events go",
+        "Changed where new events go",
+        "Changed where new events go"
+      ],
+      "waiting": "Asked about changing where new events go",
+      "skipped": "Skipped changing where new events go"
+    },
+    {
+      "tool": "share_calendar",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Changing who sees a calendar",
+      "did": "Changed who sees a calendar",
+      "done": [
+        "Changed who sees a calendar",
+        "Changed who sees a calendar",
+        "Changed who sees a calendar"
+      ],
+      "waiting": "Asked about changing who sees a calendar",
+      "skipped": "Skipped changing who sees a calendar"
+    },
+    {
+      "tool": "query",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Looking through your history",
+      "did": "Looked through your history",
+      "done": [
+        "Looked through your history",
+        "Looked through your history",
+        "Looked through your history"
+      ],
+      "waiting": "Asked about looking through your history",
+      "skipped": "Skipped looking through your history"
+    },
+    {
+      "tool": "send_message",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Sending a message",
+      "did": "Sent a message",
+      "done": [
+        "Sent a message",
+        "Sent 2 messages",
+        "Sent 3 messages"
+      ],
+      "waiting": "Asked about sending a message",
+      "skipped": "Skipped sending a message"
+    },
+    {
+      "tool": "read_output",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Reading the output",
+      "did": "Read the output",
+      "done": [
+        "Read the output",
+        "Read the output",
+        "Read the output"
+      ],
+      "waiting": "Asked about reading the output",
+      "skipped": "Skipped reading the output"
+    },
+    {
+      "tool": "grep_output",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Searching the output for",
+      "did": "Searched the output for",
+      "code": "error",
+      "done": [
+        "Searched the output",
+        "Searched the output twice",
+        "Searched the output 3 times"
+      ],
+      "waiting": "Asked about searching the output",
+      "skipped": "Skipped searching the output"
+    },
+    {
+      "tool": "something_new",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Using",
+      "did": "Used",
+      "code": "something_new",
+      "done": [
+        "Used something_new",
+        "Used something_new",
+        "Used something_new"
+      ],
+      "waiting": "Asked about using",
+      "skipped": "Skipped using"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
+        "service": "model"
+      },
+      "doing": "Connecting a model",
+      "did": "Connected a model",
+      "done": [
+        "Connected a model",
+        "Connected a model",
+        "Connected a model"
+      ],
+      "waiting": "Asked about connecting a model",
+      "skipped": "Skipped connecting a model"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
+        "service": "telegram"
+      },
+      "doing": "Connecting Telegram",
+      "did": "Connected Telegram",
+      "done": [
+        "Connected Telegram",
+        "Connected Telegram",
+        "Connected Telegram"
+      ],
+      "waiting": "Asked about connecting Telegram",
+      "skipped": "Skipped connecting Telegram"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
+        "service": "transcription"
+      },
+      "doing": "Turning on transcription",
+      "did": "Turned on transcription",
+      "done": [
+        "Turned on transcription",
+        "Turned on transcription",
+        "Turned on transcription"
+      ],
+      "waiting": "Asked about turning on transcription",
+      "skipped": "Skipped turning on transcription"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
+        "service": "google"
+      },
+      "doing": "Connecting Google",
+      "did": "Connected Google",
+      "done": [
+        "Connected Google",
+        "Connected Google",
+        "Connected Google"
+      ],
+      "waiting": "Asked about connecting Google",
+      "skipped": "Skipped connecting Google"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "search"
+      },
+      "doing": "Disconnecting web search",
+      "did": "Disconnected web search",
+      "done": [
+        "Disconnected web search",
+        "Disconnected web search",
+        "Disconnected web search"
+      ],
+      "waiting": "Asked about disconnecting web search",
+      "skipped": "Skipped disconnecting web search"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "telegram"
+      },
+      "doing": "Disconnecting Telegram",
+      "did": "Disconnected Telegram",
+      "done": [
+        "Disconnected Telegram",
+        "Disconnected Telegram",
+        "Disconnected Telegram"
+      ],
+      "waiting": "Asked about disconnecting Telegram",
+      "skipped": "Skipped disconnecting Telegram"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "transcription"
+      },
+      "doing": "Turning off transcription",
+      "did": "Turned off transcription",
+      "done": [
+        "Turned off transcription",
+        "Turned off transcription",
+        "Turned off transcription"
+      ],
+      "waiting": "Asked about turning off transcription",
+      "skipped": "Skipped turning off transcription"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "google"
+      },
+      "doing": "Disconnecting Google",
+      "did": "Disconnected Google",
+      "done": [
+        "Disconnected Google",
+        "Disconnected Google",
+        "Disconnected Google"
+      ],
+      "waiting": "Asked about disconnecting Google",
+      "skipped": "Skipped disconnecting Google"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "claude_plan"
+      },
+      "doing": "Disconnecting your Claude plan",
+      "did": "Disconnected your Claude plan",
+      "done": [
+        "Disconnected your Claude plan",
+        "Disconnected your Claude plan",
+        "Disconnected your Claude plan"
+      ],
+      "waiting": "Asked about disconnecting your Claude plan",
+      "skipped": "Skipped disconnecting your Claude plan"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "chatgpt_plan"
+      },
+      "doing": "Disconnecting your ChatGPT plan",
+      "did": "Disconnected your ChatGPT plan",
+      "done": [
+        "Disconnected your ChatGPT plan",
+        "Disconnected your ChatGPT plan",
+        "Disconnected your ChatGPT plan"
+      ],
+      "waiting": "Asked about disconnecting your ChatGPT plan",
+      "skipped": "Skipped disconnecting your ChatGPT plan"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "anthropic_api"
+      },
+      "doing": "Disconnecting your Anthropic API key",
+      "did": "Disconnected your Anthropic API key",
+      "done": [
+        "Disconnected your Anthropic API key",
+        "Disconnected your Anthropic API key",
+        "Disconnected your Anthropic API key"
+      ],
+      "waiting": "Asked about disconnecting your Anthropic API key",
+      "skipped": "Skipped disconnecting your Anthropic API key"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "openai_api"
+      },
+      "doing": "Disconnecting your OpenAI API key",
+      "did": "Disconnected your OpenAI API key",
+      "done": [
+        "Disconnected your OpenAI API key",
+        "Disconnected your OpenAI API key",
+        "Disconnected your OpenAI API key"
+      ],
+      "waiting": "Asked about disconnecting your OpenAI API key",
+      "skipped": "Skipped disconnecting your OpenAI API key"
+    },
+    {
+      "tool": "disconnect",
+      "arguments": {
+        "service": "google",
+        "account": "ana@example.com"
+      },
+      "doing": "Disconnecting ana@example.com",
+      "did": "Disconnected ana@example.com",
+      "done": [
+        "Disconnected ana@example.com",
+        "Disconnected ana@example.com",
+        "Disconnected ana@example.com"
+      ],
+      "waiting": "Asked about disconnecting ana@example.com",
+      "skipped": "Skipped disconnecting ana@example.com"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "gmail.search({})"
+      },
+      "doing": "Using Gmail",
+      "did": "Used Gmail",
+      "done": [
+        "Used Gmail",
+        "Used Gmail",
+        "Used Gmail"
+      ],
+      "waiting": "Asked about using Gmail",
+      "skipped": "Skipped using Gmail"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "calendar.list ()"
+      },
+      "doing": "Running a script",
+      "did": "Ran a script",
+      "done": [
+        "Ran a script",
+        "Ran 2 scripts",
+        "Ran 3 scripts"
+      ],
+      "waiting": "Asked about running a script",
+      "skipped": "Skipped running a script"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "gmail"
+      },
+      "doing": "Running a script",
+      "did": "Ran a script",
+      "done": [
+        "Ran a script",
+        "Ran 2 scripts",
+        "Ran 3 scripts"
+      ],
+      "waiting": "Asked about running a script",
+      "skipped": "Skipped running a script"
+    }
+  ],
+  "connected": [
+    {
+      "connected": {
+        "kind": "model",
+        "provider": "claude_plan"
+      },
+      "words": "Connected Claude plan"
+    },
+    {
+      "connected": {
+        "kind": "model",
+        "provider": "chatgpt_plan"
+      },
+      "words": "Connected ChatGPT plan"
+    },
+    {
+      "connected": {
+        "kind": "model",
+        "provider": "anthropic_api"
+      },
+      "words": "Connected Anthropic API"
+    },
+    {
+      "connected": {
+        "kind": "model",
+        "provider": "openai_api"
+      },
+      "words": "Connected OpenAI API"
+    },
+    {
+      "connected": {
+        "kind": "google",
+        "account": "ana@example.com"
+      },
+      "words": "Connected ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "telegram",
+        "account": "lumkin_bot"
+      },
+      "words": "Connected @lumkin_bot"
+    },
+    {
+      "connected": {
+        "kind": "search"
+      },
+      "words": "Connected web search"
+    },
+    {
+      "connected": {
+        "kind": "transcription"
+      },
+      "words": "Turned on transcription"
+    },
+    {
+      "connected": {
+        "kind": "machine",
+        "name": "Studio"
+      },
+      "words": "Added Studio"
+    },
+    {
+      "connected": {
+        "kind": "ios"
+      },
+      "words": "Connected the Lumkin app"
+    },
+    {
+      "connected": {
+        "kind": "invite",
+        "name": "Ana"
+      },
+      "words": "Ana joined"
+    }
+  ],
+  "failures": [
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false
+      },
+      "said": "The model couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "claude_plan"
+      },
+      "said": "You've reached your Claude plan's usage limit.",
+      "wait": null,
+      "next": "Send a message once it resets to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "You've reached your Claude plan's usage limit.",
+      "wait": "It resets RESETS.",
+      "next": "Send a message then to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "claude_plan"
+      },
+      "said": "Lumkin isn't signed in to your Claude plan any more.",
+      "wait": null,
+      "next": null,
+      "reconnect": "claude_plan",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin isn't signed in to your Claude plan any more.",
+      "wait": null,
+      "next": null,
+      "reconnect": "claude_plan",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "claude_plan"
+      },
+      "said": "Claude has had too many requests.",
+      "wait": null,
+      "next": "Wait a minute, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Claude has had too many requests.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "claude_plan"
+      },
+      "said": "Claude had a problem on its side.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Claude had a problem on its side.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "claude_plan"
+      },
+      "said": "Lumkin couldn't reach Claude.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin couldn't reach Claude.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "claude_plan"
+      },
+      "said": "Claude took too long to reply.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Claude took too long to reply.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "claude_plan"
+      },
+      "said": "Claude's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Claude's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "claude_plan"
+      },
+      "said": "Claude couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "claude_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Claude couldn't answer this.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "You've reached your ChatGPT plan's usage limit.",
+      "wait": null,
+      "next": "Send a message once it resets to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "You've reached your ChatGPT plan's usage limit.",
+      "wait": "It resets RESETS.",
+      "next": "Send a message then to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "Lumkin isn't signed in to your ChatGPT plan any more.",
+      "wait": null,
+      "next": null,
+      "reconnect": "chatgpt_plan",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin isn't signed in to your ChatGPT plan any more.",
+      "wait": null,
+      "next": null,
+      "reconnect": "chatgpt_plan",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "ChatGPT has had too many requests.",
+      "wait": null,
+      "next": "Wait a minute, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "ChatGPT has had too many requests.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "ChatGPT had a problem on its side.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "ChatGPT had a problem on its side.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "Lumkin couldn't reach ChatGPT.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin couldn't reach ChatGPT.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "ChatGPT took too long to reply.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "ChatGPT took too long to reply.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "chatgpt_plan"
+      },
+      "said": "ChatGPT's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "ChatGPT's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "chatgpt_plan"
+      },
+      "said": "ChatGPT couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "chatgpt_plan",
+        "resetAt": 1900000000000
+      },
+      "said": "ChatGPT couldn't answer this.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "anthropic_api"
+      },
+      "said": "Your Anthropic account is out of credit or over its limit.",
+      "wait": null,
+      "next": "Check your plan or billing with Anthropic, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Your Anthropic account is out of credit or over its limit.",
+      "wait": "It resets RESETS.",
+      "next": "Send a message then to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "anthropic_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "anthropic_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic has had too many requests.",
+      "wait": null,
+      "next": "Wait a minute, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic has had too many requests.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic had a problem on its side.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic had a problem on its side.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "anthropic_api"
+      },
+      "said": "Lumkin couldn't reach Anthropic.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin couldn't reach Anthropic.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic took too long to reply.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic took too long to reply.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "anthropic_api"
+      },
+      "said": "Anthropic couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "anthropic_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Anthropic couldn't answer this.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "openai_api"
+      },
+      "said": "Your OpenAI account is out of credit or over its limit.",
+      "wait": null,
+      "next": "Check your plan or billing with OpenAI, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "QuotaExhaustedError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Your OpenAI account is out of credit or over its limit.",
+      "wait": "It resets RESETS.",
+      "next": "Send a message then to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "openai_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "AuthenticationError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "openai_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI has had too many requests.",
+      "wait": null,
+      "next": "Wait a minute, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "RateLimitError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI has had too many requests.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI had a problem on its side.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "InternalProviderError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI had a problem on its side.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "openai_api"
+      },
+      "said": "Lumkin couldn't reach OpenAI.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "NetworkError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin couldn't reach OpenAI.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI took too long to reply.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "TimeoutError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI took too long to reply.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "ContentPolicyError",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "openai_api"
+      },
+      "said": "OpenAI couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "retryable": false,
+        "reason": "SomethingNew",
+        "provider": "openai_api",
+        "resetAt": 1900000000000
+      },
+      "said": "OpenAI couldn't answer this.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    }
+  ]
+}

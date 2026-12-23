@@ -4,6 +4,7 @@ struct Workbench: View {
   @AppStorage("case") private var opened = ""
   @AppStorage("dark") private var dark = false
   @AppStorage("large") private var large = false
+  @AppStorage("controls") private var hasControls = true
 
   private var index: Int? {
     cases.firstIndex { $0.id == opened }
@@ -15,7 +16,7 @@ struct Workbench: View {
         cases[index].screen
           .id(opened)
           .dynamicTypeSize(large ? .accessibility3 : .large)
-          .safeAreaInset(edge: .bottom) { controls(from: index) }
+          .safeAreaInset(edge: .bottom) { if hasControls { controls(from: index) } }
       } else {
         NavigationStack {
           List(cases) { shown in

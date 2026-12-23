@@ -16,6 +16,7 @@ private let looks = [
   Look(name: "duo-closed", width: 466, height: 678, clockBeside: 84),
   Look(name: "duo-open", width: 951, height: 669, clockBeside: 84),
   Look(name: "ipad", width: 834, height: 1210),
+  Look(name: "ipad-wide", width: 1210, height: 834),
 ]
 
 func takePictures() async {
@@ -24,6 +25,7 @@ func takePictures() async {
   guard let scene = scenes.first else { fatalError("There's no window to draw in") }
   let window = UIWindow(windowScene: scene)
   window.makeKeyAndVisible()
+  UIView.setAnimationsEnabled(false)
 
   do {
     for shown in cases {

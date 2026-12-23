@@ -91,7 +91,7 @@ export const textOf = (content: Content) =>
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
 
-const connectedWords = (connected: typeof Connected.Type) => {
+export const connectedWords = (connected: typeof Connected.Type) => {
   switch (connected.kind) {
     case "model":
       return `Connected ${connectionNames[connected.provider]}`;

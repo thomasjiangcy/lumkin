@@ -1,0 +1,284 @@
+import Foundation
+import Testing
+
+@testable import Lumkin
+
+private let morning = 1_796_000_400_000
+
+private struct Told {
+  var showSteps = true
+  var parent: String?
+  var threads: [String] = []
+  var waiting: [String] = []
+  var newAfter: Int?
+
+  func items(_ events: String...) throws -> [ThreadItem] {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .millisecondsSince1970
+    let logged = events.enumerated().map { Self.logged($0.offset + 1, $0.element) }
+    let read = try decoder.decode(
+      ThreadRead.self,
+      from: Data(
+        """
+        {"parent": \(parent.map { Self.logged(0, $0) } ?? "null"), "showSteps": \(showSteps),
+        "earlier": null, "readUpTo": null, "events": [\(logged.joined(separator: ","))],
+        "waiting": [\(waiting.joined(separator: ","))], "asks": [],
+        "threads": [\(threads.joined(separator: ","))]}
+        """.utf8))
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    calendar.locale = Locale(identifier: "en_GB")
+    var transcript = Transcript()
+    transcript.clock = Clock(
+      now: Date(timeIntervalSince1970: Double(morning) / 1000), calendar: calendar)
+    transcript.parent = read.parent
+    transcript.showSteps = read.showSteps
+    transcript.events = showSteps ? read.events : read.events.withoutFinishedSteps
+    transcript.waiting = read.waiting
+    transcript.threads = read.threads
+    transcript.newAfter = newAfter
+    return transcript.items
+  }
+
+  private static func logged(_ seq: Int, _ event: String) -> String {
+    #"{"id": "e\#(seq)", "seq": \#(seq), "threadId": "t", "createdAt": \#(morning), \#(event)}"#
+  }
+}
+
+private func input(_ text: String, _ queueId: String = "q1", at time: Int = morning) -> String {
+  """
+  "type": "input", "data": {"queueId": "\(queueId)", "authorId": "a", "receivedAt": \(time),
+  "content": [{"type": "text", "text": "\(text)"}]}
+  """
+}
+
+private func responded(_ parts: String..., stop: String = "stop", error: String? = nil) -> String {
+  """
+  "type": "model-responded", "data": {"api": "a", "provider": "p", "model": "m",
+  "content": [\(parts.joined(separator: ","))], "stopReason": "\(stop)",
+  "usage": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
+  \(error.map { ", \"error\": \($0)" } ?? "")}
+  """
+}
+
+private func text(_ words: String) -> String { #"{"type": "text", "text": "\#(words)"}"# }
+
+private func call(_ id: String, _ name: String, _ arguments: String = "{}") -> String {
+  #"{"type": "toolCall", "id": "\#(id)", "name": "\#(name)", "arguments": \#(arguments)}"#
+}
+
+private func finished(_ id: String, isError: Bool = false) -> String {
+  #""type": "tool-finished", "data": {"toolCallId": "\#(id)", "isError": \#(isError)}"#
+}
+
+private func ended(_ reason: String = "done") -> String {
+  #""type": "turn-finished", "data": {"reason": "\#(reason)"}"#
+}
+
+private func thread(on event: String, replies: Int = 2) -> String {
+  """
+  {"id": "side", "parentEventId": "\(event)", "replies": \(replies), "latest": "Yes.",
+  "working": false, "unread": true, "asking": false}
+  """
+}
+
+extension ThreadItem {
+  fileprivate var words: String {
+    switch kind {
+    case .day(let name): "day \(name)"
+    case .you(let message): "you \(message.text)"
+    case .lumkin(let message):
+      [
+        "lumkin", message.from, message.steps.isEmpty ? nil : "[\(message.steps.summary)]",
+        message.about, message.text,
+      ].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ")
+    case .working(let words): "working \(words?.doing ?? "")"
+    case .connected(let words): words
+    case .failed(let words): "failed \(words.said)"
+    case .stopped: "stopped"
+    case .new: "new"
+    }
+  }
+}
+
+struct TranscriptTests {
+  private let search = [
+    input("Where should I stay?"),
+    responded(
+      #"{"type": "thinking", "thinking": "**Searching**\nNear the station."}"#,
+      call("c1", "web_search"), stop: "toolUse"),
+    finished("c1"),
+    responded(text("Two look good."), call("c2", "web_fetch"), stop: "toolUse"),
+    finished("c2", isError: true),
+    responded(text("Stay at Tombo-no-yu.")),
+    ended(),
+  ]
+
+  @Test func putsWhatItDidOnTheAnswer() throws {
+    let items = try Told().items(
+      search[0], search[1], search[2], search[3], search[4], search[5], search[6])
+
+    #expect(
+      items.map(\.words) == [
+        "day Today", "you Where should I stay?",
+        "lumkin [Searched the web, fetched a page] Stay at Tombo-no-yu.",
+      ])
+    guard case .lumkin(let message) = items.last?.kind else { return }
+    #expect(message.steps.count == 4)
+    #expect(message.steps[0].kind == .thought(heading: "Searching", text: "Near the station."))
+    #expect(message.steps[2].kind == .said("Two look good."))
+  }
+
+  @Test func leavesFinishedStepsOutUnlessAskedFor() throws {
+    let items = try Told(showSteps: false).items(
+      search[0], search[1], search[2], search[3], search[4], search[5], search[6])
+
+    #expect(
+      items.map(\.words) == [
+        "day Today", "you Where should I stay?", "lumkin Stay at Tombo-no-yu.",
+      ])
+  }
+
+  @Test func showsWhatItIsDoingInTheReplysPlace() throws {
+    let thinking = try Told().items(search[0])
+    let searching = try Told().items(search[0], search[1])
+    let answered = try Told().items(
+      search[0], search[1], search[2], search[3], search[4], search[5])
+
+    #expect(thinking.last?.words == "working ")
+    #expect(searching.last?.words == "working Searching the web for")
+    #expect(Set([thinking, searching, answered].map { $0.last?.id }).count == 1)
+  }
+
+  @Test func showsAMessageThatIsStillWaiting() throws {
+    let waiting = try Told(waiting: [
+      #"{"id": "q1", "createdAt": \#(morning), "content": [{"type": "text", "text": "Hi"}]}"#
+    ]).items()
+    let taken = try Told().items(input("Hi"))
+
+    #expect(waiting.map(\.words) == ["day Today", "you Hi", "working "])
+    #expect(waiting == taken)
+  }
+
+  @Test func putsAThreadUnderTheMessageItIsOn() throws {
+    let items = try Told(threads: [thread(on: "e2"), thread(on: "e4", replies: 0)]).items(
+      input("Hi"), responded(text("Hello."), text("How are you?")), ended(), input("Fine", "q2"))
+    let threads = items.map { item -> Int? in
+      switch item.kind {
+      case .you(let message), .lumkin(let message): message.thread?.replies
+      default: nil
+      }
+    }
+
+    #expect(threads == [nil, nil, nil, 2, nil, nil])
+  }
+
+  @Test func startsAThreadWithTheMessageItIsOn() throws {
+    let items = try Told(
+      parent: responded(call("c1", "read_file"), text("It's ready.")), threads: [thread(on: "e0")],
+      newAfter: 1
+    ).items(input("Which one?"), responded(text("The first.")), ended())
+
+    #expect(
+      items.map(\.words) == ["lumkin It's ready.", "you Which one?", "new", "lumkin The first."])
+  }
+
+  @Test func saysWhyATurnEnded() throws {
+    let limit =
+      #"{"message": "No", "retryable": true, "reason": "TimeoutError", "provider": "claude_plan"}"#
+    let items = try Told().items(
+      input("Hi"), responded(stop: "error", error: limit), ended("failed"), input("Again", "q2"),
+      ended("stopped"), input("And again", "q3"), ended("failed"))
+
+    #expect(
+      items.map(\.words) == [
+        "day Today", "you Hi", "failed Claude took too long to reply.", "you Again", "stopped",
+        "you And again", "failed Lumkin couldn't finish this.",
+      ])
+  }
+
+  @Test func showsWhatLumkinSentOnItsOwn() throws {
+    let tomorrow = morning + 86_400_000
+    let items = try Told().items(
+      """
+      "type": "sent", "data": {"name": "Morning summary",
+      "content": [{"type": "text", "text": "Rain from three."}]}
+      """,
+      """
+      "type": "sent", "data": {"content": [], "event": {"title": "Dentist", "place": "Ebisu",
+      "from": \(tomorrow), "to": \(tomorrow + 1_800_000), "allDay": false}}
+      """,
+      #""type": "run-failed", "data": {"name": "Evening summary"}"#)
+
+    #expect(
+      items.map(\.words) == [
+        "day Today", "lumkin Morning summary Rain from three.",
+        "lumkin Dentist Tomorrow, 10:00 to 10:30, at Ebisu",
+        "failed Evening summary didn't finish.",
+      ])
+  }
+
+  @Test func saysHowACardWasAnswered() throws {
+    let asked = [
+      input("Connect my calendar"),
+      responded(call("c1", "connect", #"{"service": "google"}"#), stop: "toolUse"),
+      #""type": "tool-finished", "data": {"toolCallId": "c1", "isError": false, "asked": true}"#,
+      responded(text("Go ahead.")), ended(),
+    ]
+    let answer = { (words: String) in
+      #""type": "answered", "data": {"toolCallId": "c1", \#(words)}"#
+    }
+    let waiting = try Told().items(asked[0], asked[1], asked[2], asked[3], asked[4])
+    let connected = try Told().items(
+      asked[0], asked[1], asked[2], asked[3], asked[4],
+      answer(
+        #""answer": "connected", "connected": {"kind": "google", "account": "ana@example.com"}"#))
+    let declined = try Told().items(
+      asked[0], asked[1], asked[2], asked[3], asked[4], answer(#""answer": "declined""#))
+
+    #expect(waiting.last?.words == "lumkin [Asked about connecting Google] Go ahead.")
+    #expect(
+      connected.suffix(2).map(\.words) == [
+        "lumkin [Connected ana@example.com] Go ahead.", "Connected ana@example.com",
+      ])
+    #expect(declined.last?.words == "lumkin [Skipped connecting Google] Go ahead.")
+  }
+
+  @Test func namesEachDayOnce() throws {
+    let day = 86_400_000
+    let items = try Told().items(
+      input("One", "q1", at: morning - 2 * day), ended(), input("Two", "q2", at: morning - day),
+      ended(), input("Three", "q3", at: morning - day), ended(), input("Four", "q4"), ended())
+
+    #expect(
+      items.map(\.words) == [
+        "day Saturday 28 November", "you One", "day Yesterday", "you Two", "you Three", "day Today",
+        "you Four",
+      ])
+  }
+
+  @Test func givesARepeatedDayItsOwnName() throws {
+    let items = try Told().items(
+      input("One", "q1"), ended(), input("Two", "q2", at: morning - 86_400_000), ended(),
+      input("Three", "q3"), ended())
+
+    #expect(items.filter { $0.words == "day Today" }.count == 2)
+    #expect(Set(items.map(\.id)).count == items.count)
+  }
+
+  @Test func leavesOutWhatItDoesNotKnowYet() throws {
+    let items = try Told().items(
+      input("Hi"), #""type": "something-new", "data": {"for": "a later app"}"#,
+      responded(#"{"type": "drawing", "lines": 3}"#, text("Hello.")), ended())
+
+    #expect(items.map(\.words) == ["day Today", "you Hi", "lumkin Hello."])
+  }
+
+  @Test func givesEveryRowItsOwnName() throws {
+    let items = try Told(newAfter: 2).items(
+      search[0], search[1], search[2], search[3], search[4], search[5], search[6],
+      input("Thanks", "q2"), responded(text("Any time.")), ended(), input("Bye", "q3"))
+
+    #expect(Set(items.map(\.id)).count == items.count)
+  }
+}
