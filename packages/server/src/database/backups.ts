@@ -1,0 +1,48 @@
+import { join } from "node:path";
+
+import { Effect, FileSystem } from "effect";
+
+const filesIn = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+
+  return yield* fs.readDirectory(folder).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.succeed([]),
+    ),
+  );
+});
+
+const madeAt = (backup: string) => Number(/^(\d+)-before-.+\.db$/.exec(backup)?.[1] ?? Number.NaN);
+
+export const backupsSince = Effect.fn("database.backupsSince")(function* (
+  data: string,
+  since: number,
+) {
+  const people = join(data, "people");
+  const databases = [
+    { folder: data, name: "control.db" },
+    ...(yield* filesIn(people)).map((id) => ({ folder: join(people, id), name: "lumkin.db" })),
+  ];
+
+  return yield* Effect.forEach(databases, ({ folder, name }) =>
+    Effect.map(filesIn(join(folder, "backups")), (files) => ({
+      database: join(folder, name),
+      backups: files
+        .filter((file) => madeAt(file) >= since)
+        .sort((one, other) => madeAt(one) - madeAt(other))
+        .map((file) => join(folder, "backups", file)),
+    })),
+  );
+});
+
+export const restoreFrom = Effect.fn("database.restoreFrom")(function* (
+  database: string,
+  backup: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+
+  yield* fs.remove(`${database}-wal`, { force: true });
+  yield* fs.remove(`${database}-shm`, { force: true });
+  yield* fs.rename(backup, database);
+});
