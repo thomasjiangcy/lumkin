@@ -125,6 +125,8 @@ describe("project", () => {
     });
     expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
     expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
+    expect(toolWords("connect", { service: "transcription" }).did).toBe("Connected Cloudflare");
+    expect(toolWords("disconnect", { service: "cloudflare" }).did).toBe("Disconnected Cloudflare");
   });
 
   it("says which services a script used, and which account was connected", () => {

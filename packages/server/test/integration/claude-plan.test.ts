@@ -23,6 +23,7 @@ import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
@@ -395,6 +396,7 @@ const LumkinOnClaude = (
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
+                    Cloudflare.layer,
                     withTelegramFiles(Telegram.layer),
                     McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
                     Layer.fresh(BundledClaudeCode),

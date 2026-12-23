@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from "effect";
 import type { Disconnecting } from "@lumkin/api";
 import { ModelProvider } from "@lumkin/api/providers.ts";
 import { withoutProvider } from "#connections/disconnect.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
 import { Google } from "#connections/google.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -73,12 +74,31 @@ const telegram = Effect.gen(function* () {
     : new ToolFailed({ message: "Telegram isn't connected." });
 });
 
+const cloudflare = Effect.gen(function* () {
+  if (!(yield* Effect.orDie(isOperator))) {
+    return yield* new ToolFailed({
+      message: "Only the person who runs this Lumkin can disconnect Cloudflare.",
+    });
+  }
+  const account = yield* Effect.orDie(Effect.flatMap(Cloudflare, ({ account }) => account));
+
+  return yield* Option.isSome(account)
+    ? ask({ kind: "cloudflare" })
+    : new ToolFailed({ message: "Cloudflare isn't connected." });
+});
+
 export const disconnect = makeTool({
   name: "disconnect",
   description:
-    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. The others are what you think with.',
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. "cloudflare" is what turns audio into text for the owner and anyone they invited. The others are what you think with.',
   parameters: Schema.Struct({
-    service: Schema.Literals(["google", "search", "telegram", ...ModelProvider.literals]),
+    service: Schema.Literals([
+      "google",
+      "search",
+      "telegram",
+      "cloudflare",
+      ...ModelProvider.literals,
+    ]),
     account: Schema.optionalKey(
       Schema.String.annotate({
         description: "Which Google account, by its email address, when several are connected.",
@@ -95,6 +115,8 @@ export const disconnect = makeTool({
           return yield* search;
         case "telegram":
           return yield* telegram;
+        case "cloudflare":
+          return yield* cloudflare;
         default:
           return yield* model(service);
       }

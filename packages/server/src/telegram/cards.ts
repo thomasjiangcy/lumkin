@@ -46,6 +46,8 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
     }
     case "search":
       return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
+    case "cloudflare":
+      return "Disconnect Cloudflare? I won't be able to listen to audio from you, or anyone you've invited.";
     case "telegram":
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
     case "machine":
@@ -97,7 +99,9 @@ export const cardFor = (
         ? "You can add the machine from Lumkin's page"
         : ask.kind === "invite"
           ? `The link to send ${escape(ask.name)} is on Lumkin's page`
-          : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+          : ask.kind === "transcription"
+            ? "I can't listen to audio yet. You can turn that on from Lumkin's page"
+            : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
   if (ask.kind === "search" && !ranOut) {
     return {

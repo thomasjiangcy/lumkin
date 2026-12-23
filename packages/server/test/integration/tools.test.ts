@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import type { Google } from "#connections/google.ts";
+import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { GoogleSetup } from "#connections/google-setup.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
@@ -361,6 +362,7 @@ it.live("offers the tools that act in the workspace in every thread but a group'
       | ModelConnections
       | Models
       | Google
+      | Cloudflare
       | GoogleSetup
       | Online
       | Parallel

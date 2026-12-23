@@ -4,6 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Layer } from "effect";
 
 import { ClaudeExecutable } from "#claude-code/executable.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
@@ -19,11 +20,15 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
   websocket: Config.succeed({ maxPayload: 1024 ** 2 }),
 });
 
-export const lumkinWith = ({ telegram = Telegram.layer, google = GoogleSetup.layer } = {}) =>
+export const lumkinWith = ({
+  telegram = Telegram.layer,
+  google = GoogleSetup.layer,
+  cloudflare = Cloudflare.layer,
+} = {}) =>
   Layer.merge(Server, Polling).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide([telegram, google, JoinCodes.layerMemory]),
+    Layer.provide([telegram, google, cloudflare, JoinCodes.layerMemory]),
     Layer.provide(ClaudeExecutable.layerHere),
     Layer.provide(NodeHttpServer.layerHttpServices),
     Layer.provide(Control.layer),

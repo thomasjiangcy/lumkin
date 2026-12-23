@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
+import { clearShared } from "#control/settings.ts";
 import { unlinkMember } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { remove } from "#machines/machines.ts";
@@ -18,6 +19,7 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
 import { closeAnswered } from "#telegram/closing.ts";
 import { Updates } from "#updates.ts";
+import { Cloudflare } from "./cloudflare.ts";
 import { Google } from "./google.ts";
 import { Parallel } from "./parallel.ts";
 import { Telegram } from "./telegram.ts";
@@ -47,6 +49,9 @@ const forget = Effect.fn("disconnect.forget")(function* (from: typeof Disconnect
     }
     case "search":
       return yield* Effect.flatMap(Parallel, ({ forget }) => forget);
+    case "cloudflare":
+      yield* clearShared("transcription.provider");
+      return yield* Effect.flatMap(Cloudflare, ({ forget }) => forget);
     case "telegram":
       return (yield* isOperator)
         ? yield* Effect.flatMap(Telegram, ({ forget }) => forget)
@@ -64,6 +69,8 @@ export const disconnectedResult = (from: typeof Disconnecting.Type) => {
       return `The owner disconnected their ${providerNames[from.provider]}.`;
     case "search":
       return "The owner disconnected web search. Searching asks them to connect it again.";
+    case "cloudflare":
+      return "The owner disconnected Cloudflare, so audio isn't turned into text anymore, for them or anyone they've invited.";
     case "telegram":
       return `The owner disconnected Telegram, which they used through @${from.account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
     case "machine":

@@ -1,6 +1,7 @@
 import { Context, Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
 import type { GoogleSetup } from "#connections/google-setup.ts";
 import type { Parallel } from "#connections/parallel.ts";
@@ -97,6 +98,7 @@ export const toolsFor = (
     | FileStore
     | ModelConnections
     | Models
+    | Cloudflare
     | Google
     | GoogleSetup
     | Online

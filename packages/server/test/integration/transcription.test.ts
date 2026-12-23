@@ -1,0 +1,144 @@
+import { createServer } from "node:http";
+
+import { expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+
+import { lumkinWith } from "#cli/serve.ts";
+import { Cloudflare } from "#connections/cloudflare.ts";
+import { sharedSetting } from "#control/settings.ts";
+import { startEmulator } from "./emulator.ts";
+import {
+  type Home,
+  inControl,
+  inDatabase,
+  type Person,
+  savedBy,
+  twoPeople,
+  using,
+} from "./home.ts";
+
+const account = { accountId: "0123456789abcdef0123456789abcdef", token: "cf-token-for-tests" };
+
+const startCloudflare = Effect.acquireRelease(
+  Effect.promise(
+    () =>
+      new Promise<{ url: string; down: boolean; close: () => void }>((resolve) => {
+        const server = createServer((request, response) => {
+          const known =
+            request.url?.startsWith(`/accounts/${account.accountId}/ai/models/search?`) === true &&
+            request.headers.authorization === `Bearer ${account.token}`;
+
+          response.writeHead(cloudflare.down ? 503 : known ? 200 : 401);
+          response.end(JSON.stringify({ success: known, errors: [], messages: [], result: [] }));
+        });
+        const cloudflare = { url: "", down: false, close: () => server.close() };
+
+        server.listen(0, "127.0.0.1", () => {
+          const address = server.address();
+          const port = typeof address === "object" && address !== null ? address.port : 0;
+
+          cloudflare.url = `http://127.0.0.1:${port}`;
+          resolve(cloudflare);
+        });
+      }),
+  ),
+  ({ close }) => Effect.sync(close),
+);
+
+const calling = (id: string, words: string, name: string, service: string) => ({
+  id,
+  match: { textContains: words, hasToolResult: false },
+  reply: [{ type: "tool_call", name, arguments: { service } }],
+});
+
+const rules = [
+  { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
+  calling("connect", "Listen to audio", "connect", "transcription"),
+  calling("disconnect", "Stop listening", "disconnect", "cloudflare"),
+  { id: "done", reply: [{ type: "text", text: "Done." }] },
+];
+
+const open = Effect.fnUntraced(function* (home: Home, person: Person) {
+  const model = yield* startEmulator(rules);
+  const page = yield* using(home, person);
+  let turns = 0;
+
+  yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+
+  const settled = Effect.suspend(() => {
+    turns += 1;
+    return page.settled(turns);
+  });
+
+  return {
+    ...page,
+    answered: settled,
+    says: Effect.fnUntraced(function* (text: string) {
+      yield* page.send(text);
+      yield* settled;
+
+      const { asks } = yield* page.events;
+      const [last] = yield* inDatabase(person, (database) =>
+        database.prepare("select result from tool_call order by rowid desc limit 1").all(),
+      );
+
+      return { asks, said: String(last?.["result"]) };
+    }),
+  };
+});
+
+it.live("lets only the operator connect what turns audio into text, once for everyone", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const his = yield* open(home, ben);
+          const connect = "/connections/cloudflare";
+          const provider = inControl(home, sharedSetting("transcription.provider"));
+
+          expect((yield* his.ask(connect, account)).status).toBe(403);
+          const refused = yield* his.says("Listen to audio");
+          expect(refused.asks).toEqual([]);
+          expect(refused.said).toContain("Only the person who runs this Lumkin can set up");
+
+          expect((yield* hers.says("Listen to audio")).asks).toMatchObject([
+            { kind: "transcription" },
+          ]);
+          expect((yield* hers.ask(connect, { ...account, token: "wrong" })).status).toBe(400);
+          expect((yield* hers.ask(connect, { ...account, accountId: "../user" })).status).toBe(400);
+          cloudflare.down = true;
+          expect((yield* hers.ask(connect, account)).status).toBe(503);
+          cloudflare.down = false;
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+          expect((yield* hers.events).asks).toHaveLength(1);
+
+          expect((yield* hers.ask(connect, account)).status).toBe(204);
+          yield* hers.answered;
+          expect((yield* hers.events).asks).toEqual([]);
+          expect(yield* provider).toMatchObject({ value: "cloudflare_workers_ai" });
+          expect(savedBy(home.root)).not.toContain(account.token);
+
+          const notHis = yield* his.says("Stop listening");
+          expect(notHis.asks).toEqual([]);
+          expect(notHis.said).toContain("Only the person who runs this Lumkin can disconnect");
+
+          const { asks } = yield* hers.says("Stop listening");
+          expect(asks).toMatchObject([{ kind: "disconnect", from: { kind: "cloudflare" } }]);
+          const accepted = yield* hers.ask(
+            `/threads/main/asks/${asks[0].toolCallId}/disconnect`,
+            {},
+          );
+          expect(accepted.status).toBe(204);
+          yield* hers.answered;
+          expect(yield* provider).toMatchObject({ _tag: "None" });
+          const again = yield* hers.says("Stop listening");
+          expect(again.asks).toEqual([]);
+          expect(again.said).toContain("Cloudflare isn't connected.");
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
