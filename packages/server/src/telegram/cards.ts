@@ -7,6 +7,7 @@ import {
   type LocalTranscriptionStatus,
 } from "@lumkin/api/connections/local-transcription.ts";
 
+import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
 import { failureWords, type Why } from "./failures.ts";
@@ -58,6 +59,33 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
     case "machine":
       return `Remove ${from.name}? It disconnects now, and can't connect again unless you add it again.`;
+  }
+};
+
+const forgets = (site: string, key = "key") =>
+  `\n\nI'll forget your ${site} ${key}. The ${key} itself still works until you delete it at ${site}.`;
+
+const modelKeys: Readonly<Record<typeof ModelProvider.Type, string>> = {
+  claude_plan: "",
+  chatgpt_plan: "",
+  anthropic_api: forgets("Anthropic"),
+  openai_api: forgets("OpenAI"),
+};
+
+const transcriptionKeys: Readonly<Record<typeof TranscriptionService.Type, string>> = {
+  cloudflare_workers_ai: forgets("Cloudflare", "token"),
+};
+
+const forgottenKey = (from: typeof Disconnecting.Type) => {
+  switch (from.kind) {
+    case "model":
+      return modelKeys[from.provider];
+    case "search":
+      return from.withKey ? forgets("Parallel") : "";
+    case "transcription":
+      return from.keyFor === null ? "" : transcriptionKeys[from.keyFor];
+    default:
+      return "";
   }
 };
 
@@ -114,7 +142,7 @@ export const cardFor = (
   if (ask.kind === "disconnect") {
     return {
       chat_id: chatId,
-      text: escape(disconnectQuestion(ask.from)),
+      text: escape(`${disconnectQuestion(ask.from)}${forgottenKey(ask.from)}`),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [

@@ -294,13 +294,13 @@ it("says what disconnecting changes, with a Disconnect button", () => {
   expect(disconnecting({ ...telegram, ends: "everyone" }).text).toBe(
     `${quiet} It goes quiet for everyone else here too.`,
   );
-  expect(disconnecting({ ...model, inUse: true, next: "claude_plan" }).text).toBe(
-    "Disconnect your OpenAI API key? I'll think with your Claude plan instead.",
+  expect(disconnecting({ ...model, inUse: true, next: "claude_plan" }).text).toMatch(
+    /^Disconnect your OpenAI API key\? I'll think with your Claude plan instead\.\n\n/,
   );
-  expect(disconnecting({ ...model, inUse: false, next: "claude_plan" }).text).toBe(
-    "Disconnect your OpenAI API key? I'm not using it now, so my replies don't change.",
+  expect(disconnecting({ ...model, inUse: false, next: "claude_plan" }).text).toMatch(
+    /^Disconnect your OpenAI API key\? I'm not using it now, so my replies don't change\.\n\n/,
   );
-  expect(disconnecting({ ...model, inUse: true, next: null }).text).toBe(
+  expect(disconnecting({ ...model, inUse: true, next: null }).text).toContain(
     "Disconnect your OpenAI API key? It's the only one connected, so I can't reply anywhere until you connect another on Lumkin's page.",
   );
 });
@@ -456,4 +456,27 @@ it("asks before turning off transcription, with a Turn off button", () => {
   expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(
     /\n\nTurned off\.$/,
   );
+});
+
+it("says a key it forgets still works until it's deleted where it came from", () => {
+  const model = { kind: "model", inUse: false, next: "claude_plan" } as const;
+  const forgets = (site: string, key: string) =>
+    `\n\nI'll forget your ${site} ${key}. The ${key} itself still works until you delete it at ${site}.`;
+
+  for (const [from, said] of [
+    [{ ...model, provider: "openai_api" }, forgets("OpenAI", "key")],
+    [{ ...model, provider: "anthropic_api" }, forgets("Anthropic", "key")],
+    [{ kind: "search", withKey: true }, forgets("Parallel", "key")],
+    [{ kind: "transcription", keyFor: "cloudflare_workers_ai" }, forgets("Cloudflare", "token")],
+  ] as const) {
+    expect(disconnecting(from).text.endsWith(said)).toBe(true);
+  }
+  for (const from of [
+    { ...model, provider: "chatgpt_plan" },
+    { ...model, provider: "claude_plan" },
+    { kind: "search", withKey: false },
+    { kind: "transcription", keyFor: null },
+  ] as const) {
+    expect(disconnecting(from).text).not.toContain("forget");
+  }
 });
