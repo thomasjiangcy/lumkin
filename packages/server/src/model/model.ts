@@ -100,8 +100,11 @@ export const chatGpt = (options: {
   readonly apiUrl?: string;
   readonly effort?: Effort | undefined;
 }) =>
-  Effect.map(ChatGpt, ({ token }) =>
-    openAi({
+  Effect.gen(function* () {
+    const { token } = yield* ChatGpt;
+    const thread = yield* CurrentThread;
+
+    return openAi({
       ...options,
       connection: "chatgpt_plan",
       apiUrl: options.apiUrl ?? "https://api.openai.com/v1",
@@ -118,10 +121,11 @@ export const chatGpt = (options: {
               onSome: (value) => HttpClientRequest.bearerToken(request, value),
             }),
           ),
+          Effect.map(HttpClientRequest.setHeader("session-id", thread)),
         ),
       ),
-    }),
-  ).pipe(Layer.unwrap);
+    });
+  }).pipe(Layer.unwrap);
 
 type Metadata = Response.ProviderMetadata;
 
