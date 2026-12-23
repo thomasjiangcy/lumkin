@@ -440,3 +440,20 @@ it("keeps the reason a group's reminder failed out of the group", () => {
     "⚠️ Bins reminder didn't finish in “Dinner club”. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
   );
 });
+
+it("asks before turning off transcription, with a Turn off button", () => {
+  const card = disconnecting({ kind: "transcription", keyFor: null });
+
+  expect(card.text).toBe(
+    "Turn off transcription? I won't be able to transcribe audio from you, or anyone you've invited.",
+  );
+  expect(card.reply_markup?.inline_keyboard).toEqual([
+    [
+      { text: "Not now", callback_data: "no:9" },
+      { text: "Turn off", callback_data: "disconnect:9" },
+    ],
+  ]);
+  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(
+    /\n\nTurned off\.$/,
+  );
+});

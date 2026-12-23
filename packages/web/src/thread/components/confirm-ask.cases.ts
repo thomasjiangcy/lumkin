@@ -31,7 +31,7 @@ const from = (
   account:
     | typeof google
     | { kind: "search"; withKey: boolean }
-    | { kind: "cloudflare" }
+    | { kind: "transcription"; keyFor: "cloudflare_workers_ai" | null }
     | { kind: "telegram"; account: string; ends: "pairing" | "bot" | "everyone" }
     | { kind: "machine"; id: string; name: string },
 ) => ({
@@ -67,7 +67,15 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   "disconnect-model-in-use": modelOf("chatgpt_plan", true, "claude_plan"),
   "disconnect-only-model": modelOf("claude_plan", true, null),
   "disconnect-unused-key": modelOf("openai_api", false, "claude_plan"),
-  "disconnect-cloudflare": { props: from({ kind: "cloudflare" }), model },
+  "turn-off-transcription": { props: from({ kind: "transcription", keyFor: null }), model },
+  "turn-off-transcription-with-key": {
+    props: from({ kind: "transcription", keyFor: "cloudflare_workers_ai" }),
+    model,
+  },
+  "turned-off-transcription": {
+    props: from({ kind: "transcription", keyFor: null }),
+    model: { ...model, accepted: true },
+  },
   "disconnect-search": { props: from({ kind: "search", withKey: true }), model },
   "disconnect-telegram": {
     props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "bot" }),

@@ -9,6 +9,7 @@ import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
 import { othersLinked } from "#control/linked.ts";
+import { sharedSetting } from "#control/settings.ts";
 import { Member } from "#member/member.ts";
 import { connectedProviders, type Provider, providerNames } from "#model/providers.ts";
 import { pairedBot } from "#telegram/pairing.ts";
@@ -74,29 +75,33 @@ const telegram = Effect.gen(function* () {
     : new ToolFailed({ message: "Telegram isn't connected." });
 });
 
-const cloudflare = Effect.gen(function* () {
+const transcription = Effect.gen(function* () {
   if (!(yield* Effect.orDie(isOperator))) {
     return yield* new ToolFailed({
-      message: "Only the person who runs this Lumkin can disconnect Cloudflare.",
+      message: "Only the person who runs this Lumkin can turn off transcription.",
     });
   }
+  const provider = yield* Effect.orDie(sharedSetting("transcription.provider"));
   const account = yield* Effect.orDie(Effect.flatMap(Cloudflare, ({ account }) => account));
 
-  return yield* Option.isSome(account)
-    ? ask({ kind: "cloudflare" })
-    : new ToolFailed({ message: "Cloudflare isn't connected." });
+  return yield* Option.isSome(provider)
+    ? ask({
+        kind: "transcription",
+        keyFor: Option.isSome(account) ? "cloudflare_workers_ai" : null,
+      })
+    : new ToolFailed({ message: "Transcription isn't on." });
 });
 
 export const disconnect = makeTool({
   name: "disconnect",
   description:
-    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. "cloudflare" is what turns audio into text for the owner and anyone they invited. The others are what you think with.',
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. "transcription" is turning audio into text, for the owner and anyone they invited, whether Cloudflare or their own server does it. The others are what you think with.',
   parameters: Schema.Struct({
     service: Schema.Literals([
       "google",
       "search",
       "telegram",
-      "cloudflare",
+      "transcription",
       ...ModelProvider.literals,
     ]),
     account: Schema.optionalKey(
@@ -115,8 +120,8 @@ export const disconnect = makeTool({
           return yield* search;
         case "telegram":
           return yield* telegram;
-        case "cloudflare":
-          return yield* cloudflare;
+        case "transcription":
+          return yield* transcription;
         default:
           return yield* model(service);
       }

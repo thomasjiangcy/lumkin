@@ -47,10 +47,17 @@ it.live("lets only the operator connect what turns audio into text, once for eve
 
           const notHis = yield* his.says("Stop listening");
           expect(notHis.asks).toEqual([]);
-          expect(notHis.said).toContain("Only the person who runs this Lumkin can disconnect");
+          expect(notHis.said).toContain(
+            "Only the person who runs this Lumkin can turn off transcription.",
+          );
 
           const { asks } = yield* hers.says("Stop listening");
-          expect(asks).toMatchObject([{ kind: "disconnect", from: { kind: "cloudflare" } }]);
+          expect(asks).toMatchObject([
+            {
+              kind: "disconnect",
+              from: { kind: "transcription", keyFor: "cloudflare_workers_ai" },
+            },
+          ]);
           const accepted = yield* hers.ask(
             `/threads/main/asks/${asks[0].toolCallId}/disconnect`,
             {},
@@ -60,7 +67,7 @@ it.live("lets only the operator connect what turns audio into text, once for eve
           expect(yield* provider).toMatchObject({ _tag: "None" });
           const again = yield* hers.says("Stop listening");
           expect(again.asks).toEqual([]);
-          expect(again.said).toContain("Cloudflare isn't connected.");
+          expect(again.said).toContain("Transcription isn't on.");
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

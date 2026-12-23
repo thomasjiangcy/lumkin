@@ -184,3 +184,26 @@ it.live("mentions the Parallel key only when there is one", () =>
     (yield* disconnecting({ kind: "search", withKey: false })).expect(note).toHaveCount(0);
   }),
 );
+
+it.live("turns off transcription, and says whose token Lumkin forgets", () =>
+  Effect.gen(function* () {
+    const token = Locator.text(
+      "Lumkin forgets your Cloudflare token. The token itself still works until you delete it at Cloudflare.",
+    );
+    const turnOff = HtmlLocator.role("button", { name: "Turn off" });
+
+    (yield* disconnecting({ kind: "transcription", keyFor: "cloudflare_workers_ai" }))
+      .expect(token)
+      .toHaveCount(1);
+    (yield* disconnecting({ kind: "transcription", keyFor: null }))
+      .expect(HtmlLocator.role("form", { name: "Turn off transcription?" }))
+      .toHaveCount(1)
+      .expect(token)
+      .toHaveCount(0)
+      .click(turnOff)
+      .expectExact(AcceptAsk.make({ ...calls, kind: "disconnect" }))
+      .resolve(AcceptAsk, ConfirmAskMessage.SucceededAccept())
+      .expect(HtmlLocator.role("status"))
+      .toHaveText("Turned off");
+  }),
+);
