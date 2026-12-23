@@ -46,6 +46,8 @@ for (const file of ptyFiles) {
   assets[`node-pty/${file}`] = join(pty, file);
 }
 
+assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
+
 const sdk = dirname(server.resolve("@anthropic-ai/claude-agent-sdk"));
 const manifest = JSON.parse(readFileSync(join(sdk, "manifest.json"), "utf8"));
 const claudeCode = {

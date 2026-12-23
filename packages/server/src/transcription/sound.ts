@@ -13,10 +13,10 @@ import type { Recording } from "./transcription.ts";
 
 export class SoundError extends Data.TaggedError("SoundError")<{ readonly cause: unknown }> {}
 
-const attempt = <A>(work: () => Promise<A>) =>
+export const attempt = <A>(work: () => Promise<A>) =>
   Effect.tryPromise({ try: work, catch: (cause) => new SoundError({ cause }) });
 
-export const soundIn = Effect.fn("sound.open")(function* ({ size, read }: Recording) {
+export const openSound = Effect.fn("sound.open")(function* ({ size, read }: Recording) {
   const run = Effect.runPromiseWith(yield* Effect.context<never>());
   const input = yield* Effect.acquireRelease(
     Effect.sync(
@@ -35,9 +35,17 @@ export const soundIn = Effect.fn("sound.open")(function* ({ size, read }: Record
   );
   const track = yield* attempt(() => input.getPrimaryAudioTrack());
 
-  if (track === null) {
+  return track === null ? null : { input, track };
+});
+
+export const soundIn = Effect.fn("sound.parts")(function* (recording: Recording) {
+  const sound = yield* openSound(recording);
+
+  if (sound === null) {
     return null;
   }
+
+  const { input, track } = sound;
 
   const between = Effect.fn("sound.between")(function* (start: number, end: number) {
     const target = new BufferTarget();
