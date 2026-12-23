@@ -1,0 +1,17 @@
+@scope (.long-words) {
+  :scope {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .words {
+    margin: 0;
+  }
+
+  .folded {
+    max-height: 10lh;
+    overflow: clip;
+    mask-image: linear-gradient(to bottom, black calc(100% - 2lh), transparent);
+  }
+}

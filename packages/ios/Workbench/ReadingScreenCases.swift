@@ -45,6 +45,42 @@ private let started = """
   **Things to do**. Tell me what to add whenever it comes up.
   """
 
+let innEmail = """
+  Can you pull the dates and the total out of this?
+
+  From: Tombo-no-yu
+  Subject: Your stay in Karuizawa
+
+  Thank you for choosing Tombo-no-yu. We're happy to confirm your booking.
+
+  Arrival: Friday 18 December, from 15:00
+  Departure: Sunday 20 December, by 11:00
+  Room: Family room on the ground floor, garden side
+  Guests: 3 adults and 1 child
+
+  Dinner is served between 17:30 and 19:30. Please tell us by Wednesday which sitting you'd like, and about any allergies. You mentioned nuts, and the kitchen has noted it for breakfast and dinner on both days.
+
+  The road by the lake closes at noon while the bridge is repaired. If you arrive after that, please come by the north gate. There is space for a pram beside the front desk, and it stays dry.
+
+  Room, two nights: ¥88,000
+  Dinner, two evenings: ¥36,000
+  Bath tax: ¥900
+  Total: ¥124,900, to pay when you leave
+
+  You can change or cancel without a fee until Monday 14 December. After that, we charge half of the room.
+
+  We look forward to seeing you.
+  """
+
+private let pastedEmail =
+  trip + [
+    you("30", innEmail),
+    lumkin(
+      "31",
+      "Friday 18 to Sunday 20 December, two nights. The total is **¥124,900**, and you pay when you leave."
+    ),
+  ]
+
 let trip = [
   day("Yesterday"),
   you("2", "Can you start a notes file for the Karuizawa trip?"),
@@ -245,6 +281,13 @@ let readingScreen = [
       main: trip,
       side: family.prefix(3) + [ThreadItem(id: "new", kind: .new)] + family.suffix(3)
         + trip.dropFirst(),
+      opened: "3")),
+  Case("ReadingScreen/pasted-email", Reading(main: pastedEmail)),
+  Case(
+    "ReadingScreen/pasted-email-thread",
+    Reading(
+      main: pastedEmail,
+      side: [you("30", innEmail), lumkin("32", "Dinner is the one thing they need by Wednesday.")],
       opened: "3")),
   Case(
     "ReadingScreen/arriving",

@@ -1,9 +1,8 @@
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
-import { ChevronDown } from "lucide";
 
-import { Icon } from "#components/icons.ts";
+import { ShowAll } from "./show-all.ts";
 
 const SpokenWordsMessage = UiSchema.TaggedEnum({ Toggled: {} });
 
@@ -26,15 +25,12 @@ export const SpokenWords = Html.component({
     const { words, note } = h.props;
     const long = words !== null && words.length > shownBeforeFolding;
 
-    return h.div.class("spoken").children(
-      words !== null && h.p.class("words", long && !unfolded && "folded").children(words),
-      long &&
-        h.button
-          .class("more", "reach", unfolded && "open")
-          .attrs({ type: "button", "aria-expanded": String(unfolded) })
-          .on("click", SpokenWordsMessage.Toggled())
-          .children(unfolded ? "Show less" : "Show all", Icon(h, ChevronDown)),
-      note !== null && h.p.class("note").children(note),
-    );
+    return h.div
+      .class("spoken")
+      .children(
+        words !== null && h.p.class("words", long && !unfolded && "folded").children(words),
+        long && ShowAll(h, unfolded).on("click", SpokenWordsMessage.Toggled()),
+        note !== null && h.p.class("note").children(note),
+      );
   },
 });

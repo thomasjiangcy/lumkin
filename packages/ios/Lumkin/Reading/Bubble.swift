@@ -6,6 +6,7 @@ struct Bubble: View {
   let last: Bool
   let selected: Bool
   let open: (() -> Void)?
+  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -14,7 +15,11 @@ struct Bubble: View {
         if !message.steps.isEmpty { StepsLine(steps: message.steps) }
         ForEach(message.files.indices, id: \.self) { FileRow(file: message.files[$0]) }
         if !message.text.isEmpty {
-          if mine { Words(text: message.text) } else { Said(text: message.text) }
+          if mine {
+            LongWords(text: message.text, toggle: toggle)
+          } else {
+            Said(text: message.text)
+          }
         }
         if let about = message.about {
           Text(about).font(.lumkinLabel).foregroundStyle(.ink2)
@@ -85,16 +90,6 @@ private struct NameStrip: View {
       .padding(.vertical, .space8)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(.flameTint)
-  }
-}
-
-private struct Words: View {
-  let text: String
-
-  var body: some View {
-    Text(verbatim: text)
-      .font(.lumkinBody)
-      .lineHeight(.multiple(factor: .leadingMessage))
   }
 }
 

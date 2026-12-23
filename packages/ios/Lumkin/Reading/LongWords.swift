@@ -1,0 +1,82 @@
+import SwiftUI
+
+struct LongWords: View {
+  let text: String
+  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+
+  @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
+  @State private var unfolded = false
+
+  var body: some View {
+    UpTo(height: line * 13.5) {
+      ViewThatFits(in: .vertical) {
+        Words(text: text)
+        VStack(alignment: .leading, spacing: .space4) {
+          Words(text: text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: unfolded ? nil : line * 10, alignment: .top)
+            .clipped()
+            .mask { fade }
+            .accessibilityHidden(true)
+            .overlay {
+              Rectangle().fill(.opacity(0)).accessibilityElement().accessibilityLabel(text)
+                .accessibilityAddTraits(.isStaticText)
+            }
+          showAll
+        }
+        .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private var fade: some View {
+    VStack(spacing: 0) {
+      Rectangle()
+      LinearGradient(
+        colors: [.ink, .ink.opacity(unfolded ? 1 : 0)], startPoint: .top, endPoint: .bottom
+      )
+      .frame(height: line * 2)
+    }
+  }
+
+  private var showAll: some View {
+    Button {
+      toggle(unfolded) { unfolded.toggle() }
+    } label: {
+      HStack(spacing: .space4) {
+        Text(unfolded ? "Show less" : "Show all")
+        Icon(image: .chevronRight, size: 14).rotationEffect(.degrees(unfolded ? -90 : 90))
+      }
+      .font(.lumkinSmall)
+      .fontWeight(.medium)
+      .frame(minHeight: 28)
+      .contentShape(.rect.inset(by: -.space8))
+    }
+    .buttonStyle(.quietPress)
+  }
+}
+
+private struct Words: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.lumkinBody)
+      .lineHeight(.multiple(factor: .leadingMessage))
+  }
+}
+
+private struct UpTo: Layout {
+  let height: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews[0].place(
+      at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: height))
+  }
+}

@@ -20,6 +20,7 @@ import { SentFile } from "./attachments.ts";
 import { type Clock, dayLabel, eventTime, resetsAt, timeOf } from "./clock.ts";
 import { documentOf, plainOf } from "./documents.ts";
 import { Counting } from "./follow-latest.ts";
+import { LongWords, mayFold } from "./long-words.ts";
 import { type H, ThreadViewMessage } from "./thread-view-message.ts";
 import { ToolOutput } from "./tool-output.ts";
 
@@ -204,7 +205,12 @@ export const Line = (
         (item.text !== "" || item.files.length === 0) &&
         h.div
           .class("bubble", "filled")
-          .children(item.time !== null && h.time.children(timeOf(item.time, clock)), item.text);
+          .children(
+            item.time !== null && h.time.children(timeOf(item.time, clock)),
+            mayFold(item.text)
+              ? LongWords(h, { key: `${item.key}-words`, props: { words: item.text } })
+              : item.text,
+          );
 
       return h.div
         .key(item.key)

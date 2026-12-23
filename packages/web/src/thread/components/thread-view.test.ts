@@ -19,6 +19,7 @@ import {
   WaitToWelcome,
 } from "./thread-view.ts";
 import { ThreadViewMessage } from "./thread-view-message.ts";
+import { LongWords } from "./long-words.ts";
 import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { PastedFiles } from "./composer.ts";
@@ -610,6 +611,52 @@ it.live("cuts a long latest reply short in plain words, without its markdown", (
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(Locator.text(`${gardens.slice(0, 199)}…`))
       .toHaveCount(1);
+  }),
+);
+
+it.live("folds each long message of yours by itself, and none of Lumkin's", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const long = (words: string) => `${words}. `.repeat(80).trim();
+    const said = (id: number, words: string) => ({
+      ...asked,
+      data: {
+        ...asked.data,
+        queueId: uuid(id),
+        content: [{ type: "text" as const, text: long(words) }],
+      },
+      id: uuid(id),
+      seq: id,
+      threadId: uuid(1),
+      createdAt: props.now,
+    });
+    const answered = {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [{ type: "text" as const, text: long("Noted") }],
+        usage,
+        stopReason: "stop" as const,
+      },
+      id: uuid(3),
+      seq: 3,
+      threadId: uuid(1),
+      createdAt: props.now,
+    };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, events: [said(1, "Pack"), said(2, "Cook"), answered] })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .check(() =>
+        expect(Scene.children(scene.view, LongWords).map(({ props }) => props)).toEqual([
+          { words: long("Pack") },
+          { words: long("Cook") },
+        ]),
+      );
   }),
 );
 

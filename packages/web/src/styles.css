@@ -21,7 +21,9 @@
 @import "./pages/passkey-page.css" layer(pages);
 @import "./thread/components/audio-player.css" layer(pages);
 @import "./thread/components/video-player.css" layer(pages);
+@import "./thread/components/show-all.css" layer(components);
 @import "./thread/components/spoken-words.css" layer(pages);
+@import "./thread/components/long-words.css" layer(pages);
 @import "./thread/components/thread-view.css" layer(pages);
 @import "./pages/thread-page.css" layer(pages);
 @import "./pages/asks/ask-page.css" layer(pages);
