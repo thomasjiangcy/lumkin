@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.16.0 (2026-12-23)
+## 0.17.0 (2026-12-23)
 
 ### Added
 
@@ -13,6 +13,9 @@
 ### Fixed
 
 - Accept passkeys from password managers ([#306](https://github.com/thomasjiangcy/lumkin/pull/306))
+- Keep an invite link working after a refresh ([#308](https://github.com/thomasjiangcy/lumkin/pull/308))
+- Accept the ChatGPT address without its http:// ([#309](https://github.com/thomasjiangcy/lumkin/pull/309))
+- Release without the macOS build for now ([#310](https://github.com/thomasjiangcy/lumkin/pull/310))
 
 ## 0.15.0 (2026-12-23)
 

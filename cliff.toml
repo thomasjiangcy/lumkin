@@ -19,6 +19,8 @@ body = """
 trim = true
 
 [git]
+# v0.16.0 was tagged but never published, so its changes are listed under v0.17.0.
+ignore_tags = "^v0\\.16\\.0$"
 conventional_commits = true
 filter_unconventional = true
 commit_preprocessors = [
