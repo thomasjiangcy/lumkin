@@ -103,55 +103,7 @@
   .drawer > .ask {
     flex: 0 1 auto;
     min-height: 0;
-    padding: 0 var(--space-20);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    animation: none;
-  }
-
-  .drawer > .ask:not(:has(.ask-actions)) {
-    padding-bottom: calc(var(--space-20) + env(safe-area-inset-bottom));
-  }
-
-  .step:not(:has(> .ask-head)) {
-    padding-top: var(--space-16);
-
-    > .ask-title {
-      padding-right: calc(2rem + var(--space-4));
-    }
-  }
-
-  .ask-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 calc(-1 * var(--space-20));
-    padding: var(--space-8) calc(2rem + var(--space-16)) var(--space-12) var(--space-20);
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
-  }
-
-  .ask-head:has(+ .ask-actions),
-  .ask-head:last-child {
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-
-  .ask .ask-head:has(> .ask-back) {
-    margin-left: calc(-1 * var(--space-20));
-    padding-left: var(--space-12);
-  }
-
-  .ask-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin: var(--space-4) calc(-1 * var(--space-20)) 0;
-    padding: var(--space-12) var(--space-20) calc(var(--space-12) + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
-    background: var(--surface);
   }
 }

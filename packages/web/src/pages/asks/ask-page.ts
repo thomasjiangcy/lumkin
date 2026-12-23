@@ -6,7 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Id } from "@lumkin/api/ids.ts";
 
 import { Flame } from "#components/flame.ts";
-import { ReadAsk } from "#queries/read-ask.ts";
+import { OpenAsk, ReadAsk } from "#queries/read-ask.ts";
 import { AskCard } from "#thread/components/ask-card.ts";
 
 export const AskPageMessage = UiSchema.TaggedEnum({ ChangedAsk: {} });
@@ -22,8 +22,13 @@ const Ended = (h: Html.H<typeof AskPageMessage.Type>, title: string, note: strin
 
 export const AskPageNoDeps = Html.component({
   name: "AskPage",
-  props: Schema.Struct({ id: Id, origin: Schema.String, cloudflare: Schema.Boolean }),
-  model: Schema.Struct({ seen: Schema.Boolean }),
+  props: Schema.Struct({
+    id: Id,
+    origin: Schema.String,
+    cloudflare: Schema.Boolean,
+    inApp: Schema.Boolean,
+  }),
+  model: Schema.Struct({ last: OpenAsk }),
   message: AskPageMessage,
   queries: {
     ask: {
@@ -33,23 +38,23 @@ export const AskPageNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ seen: false }),
+  init: () => ({ last: null }),
   update: {
     ChangedAsk: ($) =>
-      !$.model.seen && AsyncResult.isSuccess($.queries.ask) && $.queries.ask.value !== null
-        ? $.evolve({ seen: true })
+      AsyncResult.isSuccess($.queries.ask) && $.queries.ask.value !== null
+        ? $.evolve({ last: $.queries.ask.value })
         : $.model,
   },
-  view: (h, { seen }) => {
+  view: (h, { last }) => {
     const result = h.queries.ask;
-    const open = AsyncResult.isSuccess(result) ? result.value : undefined;
+    const now = AsyncResult.isSuccess(result) ? result.value : undefined;
+    const open = h.props.inApp ? (now ?? last ?? now) : now;
 
-    return h.main.class("ask-page").children(
-      h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
+    const card =
       open === undefined
         ? null
         : open === null
-          ? seen
+          ? last !== null
             ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
             : Ended(h, "This was already answered", "You can close this page.")
           : AskCard(h, {
@@ -57,8 +62,16 @@ export const AskPageNoDeps = Html.component({
               thread: open.thread,
               origin: h.props.origin,
               cloudflare: h.props.cloudflare,
-            }),
-    );
+            });
+
+    return h.props.inApp
+      ? h.main.class("in-app", "sheet").children(card)
+      : h.main
+          .class("ask-page")
+          .children(
+            h.div.class("ask-page-brand").children(Flame(h), h.span.children("Lumkin")),
+            card,
+          );
   },
 });
 

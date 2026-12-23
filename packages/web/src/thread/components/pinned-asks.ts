@@ -12,43 +12,43 @@ import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
 import type { NewSignIn } from "@lumkin/api/login.ts";
+import { titleFor } from "#domain/asks.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import type { Clock } from "./clock.ts";
-import { markFor, wordsFor } from "./confirm-ask.ts";
+import { markFor } from "./confirm-ask.ts";
 import { deviceIcon, newSignInTitle } from "./devices.ts";
 import { NewSignInAsk } from "./new-sign-in-ask.ts";
 
-export const headFor = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
+const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
-      return { mark: Flame(h), title: "Connect a model to think with" };
+      return Flame(h);
     case "search":
-      return { mark: ParallelMark(h), title: "Turn on web search" };
+      return ParallelMark(h);
     case "google":
-      return { mark: GoogleMark(h), title: "Connect Google" };
+      return GoogleMark(h);
     case "telegram":
-      return { mark: TelegramMark(h), title: "Connect Telegram" };
     case "large-files":
-      return { mark: TelegramMark(h), title: "Download big files from Telegram" };
+      return TelegramMark(h);
     case "transcription":
-      return { mark: Icon(h, AudioLines), title: "Let Lumkin transcribe audio" };
+      return Icon(h, AudioLines);
     case "files":
-      return { mark: Icon(h, HardDrive), title: "Where files are kept" };
+      return Icon(h, HardDrive);
     case "machine":
-      return { mark: Icon(h, PcCase), title: "Add a machine" };
+      return Icon(h, PcCase);
     case "ios":
-      return { mark: Icon(h, TabletSmartphone), title: "Connect the Lumkin app" };
+      return Icon(h, TabletSmartphone);
     case "sign-ins":
-      return { mark: Icon(h, MonitorSmartphone), title: "Where you're signed in" };
+      return Icon(h, MonitorSmartphone);
     case "invite":
-      return { mark: Icon(h, UserPlus), title: `Invite ${ask.name}` };
+      return Icon(h, UserPlus);
     case "switch-model":
     case "disconnect":
-      return { mark: markFor(h, ask), title: wordsFor(ask).title };
+      return markFor(h, ask);
   }
 };
 
@@ -132,7 +132,8 @@ export const PinnedAsks = <M>(
           h,
           {
             key,
-            ...headFor(h, ask),
+            mark: markOf(h, ask),
+            title: titleFor(ask),
             open: drawn ? "drawer" : options.expanded === key,
             press: drawn ? options.openDrawer(ask) : options.toggle(key),
           },

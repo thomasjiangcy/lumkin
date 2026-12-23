@@ -5,7 +5,7 @@ import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Icon } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
-import { headFor } from "./pinned-asks.ts";
+import { titleFor } from "#domain/asks.ts";
 
 export const SetupDrawer = <M>(
   h: Html.H<M>,
@@ -20,13 +20,13 @@ export const SetupDrawer = <M>(
   h.dialog
     .key("setup-drawer")
     .class("setup-drawer")
-    .attr("aria-label", headFor(h, options.ask).title)
+    .attr("aria-label", titleFor(options.ask))
     .modal(options.open)
     .on("cancel", options.close)
     .children(
       h.div.class("drawer-scrim").on("click", options.close),
       h.div
-        .class("drawer")
+        .class("drawer", "sheet")
         .children(
           h.div.class("drawer-handle"),
           h.button

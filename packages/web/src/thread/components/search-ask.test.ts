@@ -32,7 +32,7 @@ const notNow = HtmlLocator.role("button", { name: "Not now" });
 const useKey = HtmlLocator.role("button", { name: "use an API key" });
 const signIn = HtmlLocator.role("link", { name: "Sign in to Parallel" });
 const openAgain = HtmlLocator.role("link", { name: "Open Parallel again" });
-const finish = Locator.text("Finish signing in on Parallel's page, in the other tab.");
+const finish = Locator.text("Finish signing in on Parallel's page.");
 const free = HtmlLocator.role("button", { name: "Search with Parallel" });
 
 it.live(

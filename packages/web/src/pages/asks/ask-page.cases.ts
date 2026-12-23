@@ -7,7 +7,8 @@ import { ReadAsk } from "#queries/read-ask.ts";
 import { uuid } from "#workbench/uuid.ts";
 import { AskPageNoDeps } from "./ask-page.ts";
 
-const props = { id: uuid(7), origin: "https://lumkin.example", cloudflare: false };
+const props = { id: uuid(7), origin: "https://lumkin.example", cloudflare: false, inApp: false };
+const inApp = { ...props, inApp: true };
 
 const showing = (ask: typeof Ask.Type | null) =>
   Layer.merge(
@@ -18,19 +19,24 @@ const showing = (ask: typeof Ask.Type | null) =>
   );
 
 export const AskPageCases = Case.make(AskPageNoDeps, {
-  transcription: { props, layer: showing({ toolCallId: "call_1", kind: "transcription" }) },
-  search: { props, layer: showing({ toolCallId: "call_1", kind: "search" }) },
+  transcription: {
+    props,
+    layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "transcription" }),
+  },
+  search: { props, layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "search" }) },
   google: {
     props,
     layer: showing({
+      id: uuid(7),
       toolCallId: "call_1",
       kind: "google",
     }),
   },
-  model: { props, layer: showing({ toolCallId: "call_1", kind: "model" }) },
+  model: { props, layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "model" }) },
   switch: {
     props,
     layer: showing({
+      id: uuid(7),
       toolCallId: "call_1",
       kind: "switch-model",
       to: { provider: "claude_plan", name: null },
@@ -38,10 +44,39 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
   },
   telegram: {
     props,
-    layer: showing({ toolCallId: "call_1", kind: "telegram" }),
+    layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "telegram" }),
   },
-  "large-files": { props, layer: showing({ toolCallId: "call_1", kind: "large-files" }) },
-  files: { props, layer: showing({ toolCallId: "call_1", kind: "files" }) },
-  done: { props, model: { seen: true }, layer: showing(null) },
+  "large-files": {
+    props,
+    layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "large-files" }),
+  },
+  files: { props, layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "files" }) },
+  done: {
+    props,
+    model: {
+      last: { thread: uuid(3), ask: { id: uuid(7), toolCallId: "call_1", kind: "search" } },
+    },
+    layer: showing(null),
+  },
+  ...Object.fromEntries(
+    (
+      [
+        ["model", { id: uuid(7), toolCallId: "call_1", kind: "model" }],
+        ["google", { id: uuid(7), toolCallId: "call_1", kind: "google" }],
+        ["telegram", { id: uuid(7), toolCallId: "call_1", kind: "telegram" }],
+        ["transcription", { id: uuid(7), toolCallId: "call_1", kind: "transcription" }],
+        ["search", { id: uuid(7), toolCallId: "call_1", kind: "search" }],
+        [
+          "switch",
+          {
+            id: uuid(7),
+            toolCallId: "call_1",
+            kind: "switch-model",
+            to: { provider: "claude_plan", name: null },
+          },
+        ],
+      ] satisfies ReadonlyArray<readonly [string, typeof Ask.Type]>
+    ).map(([name, ask]) => [`in-app-${name}`, { props: inApp, layer: showing(ask) }]),
+  ),
   "already-answered": { props, layer: showing(null) },
 });
