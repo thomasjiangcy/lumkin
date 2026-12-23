@@ -27,6 +27,14 @@ it("takes every colour, text size, space, corner and timing from DESIGN.md", () 
   ).toEqual([]);
 });
 
+it("has one way to paste a key, so the fields and the words under them line up everywhere", () => {
+  expect(
+    sources("**/*.ts")
+      .filter((path) => !path.endsWith(".test.ts"))
+      .filter((path) => /"password"|Kept encrypted/.test(at(path))),
+  ).toEqual(["thread/components/ask.ts"]);
+});
+
 it("catches a value that isn't in DESIGN.md, and says what to use", () => {
   const css = `.card {
     padding: 1px 0.875rem;

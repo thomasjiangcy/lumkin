@@ -1,25 +1,4 @@
 @scope (.model-card) {
-  .step {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-8);
-    animation: arrive var(--time-change) var(--ease) both;
-  }
-
-  .ask-other {
-    align-self: flex-start;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--ink-2);
-    font: inherit;
-    font-size: var(--text-note);
-    text-decoration: underline;
-    text-decoration-color: var(--line);
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-  }
-
   .providers {
     display: flex;
     flex-direction: column;
@@ -74,67 +53,6 @@
   .provider-ways {
     color: var(--ink-2);
     font-size: var(--text-note);
-  }
-
-  .ask-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-8);
-    margin-top: var(--space-4);
-  }
-
-  .plan {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: var(--space-12);
-    min-width: 0;
-    min-height: 2.5rem;
-  }
-
-  .plan-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: var(--leading-stacked);
-  }
-
-  .plan-status {
-    color: var(--ink-2);
-    font-size: var(--text-note);
-
-    &.flagged {
-      color: var(--danger);
-    }
-  }
-
-  .download {
-    flex: none;
-    appearance: none;
-    box-sizing: border-box;
-    width: 6rem;
-    height: 0.375rem;
-    margin: 0;
-    border: none;
-    border-radius: var(--corner-pill);
-    background: var(--recessed);
-    box-shadow: inset 0 0 0 1px var(--line);
-    overflow: hidden;
-
-    &::-webkit-progress-bar {
-      background: transparent;
-    }
-
-    &::-webkit-progress-value {
-      border-radius: var(--corner-pill);
-      background: var(--warm);
-      transition: width var(--time-arrive) var(--ease);
-    }
-
-    &::-moz-progress-bar {
-      border-radius: var(--corner-pill);
-      background: var(--warm);
-    }
   }
 
   .terminal {

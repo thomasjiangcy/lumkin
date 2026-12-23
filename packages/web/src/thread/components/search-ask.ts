@@ -8,7 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
 import { Icon } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAsk, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -196,7 +196,7 @@ export const SearchAskNoDeps = Html.component({
   view: (h, { step, ranOut, signingIn, key, allowing, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
     const busy = allowing || connecting || declining;
-    const flag = AskFlag(h, failure === null ? null : failureWords[failure]);
+    const flag = failure === null ? null : failureWords[failure];
     const toKey = (words: string) =>
       h.button
         .class("inline")
@@ -252,7 +252,7 @@ export const SearchAskNoDeps = Html.component({
               h.p
                 .class("ask-note")
                 .children("Finish signing in on Parallel's page, in the other tab."),
-            flag,
+            AskFlag(h, flag),
           ),
           h.div.class("ask-actions").children(
             notNow(h, busy, declining),
@@ -314,20 +314,17 @@ export const SearchAskNoDeps = Html.component({
           .class("button", "ask-open")
           .attrs({ href: "https://platform.parallel.ai", target: "_blank", rel: "noreferrer" })
           .children("Get a key from Parallel", Icon(h, ArrowUpRight).class("external")),
-        h.input
-          .class("ask-key")
-          .attrs({
-            type: "password",
-            placeholder,
-            "aria-label": placeholder,
-            autocomplete: "off",
-            spellcheck: "false",
-          })
-          .value(key)
-          .disabled(busy)
-          .on("input", ({ value }) => SearchAskMessage.UpdatedKey({ text: value })),
-        flag,
-        h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+        KeyFields(h, {
+          fields: [
+            {
+              name: placeholder,
+              value: key,
+              update: (text) => SearchAskMessage.UpdatedKey({ text }),
+            },
+          ],
+          disabled: busy,
+          flag,
+        }),
         h.div.class("ask-actions").children(
           notNow(h, busy, declining),
           h.button

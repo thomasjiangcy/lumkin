@@ -102,7 +102,7 @@ const connectedWords = (connected: typeof Connected.Type) => {
     case "search":
       return "Connected web search";
     case "transcription":
-      return "Connected Cloudflare";
+      return "Turned on transcription";
     case "machine":
       return `Added ${connected.name}`;
     case "invite":
@@ -186,9 +186,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       };
     case "transcribe":
       return {
-        doing: "Listening",
-        did: "Listened to audio",
-        tally: counted("listened to audio", () => "listened to audio"),
+        doing: "Transcribing audio",
+        did: "Transcribed audio",
+        tally: counted("transcribed audio", () => "transcribed audio"),
       };
     case "web_fetch":
       return {
@@ -210,7 +210,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         : arg("service") === "telegram"
           ? { doing: "Connecting Telegram", did: "Connected Telegram" }
           : arg("service") === "transcription"
-            ? { doing: "Connecting Cloudflare", did: "Connected Cloudflare" }
+            ? { doing: "Turning on transcription", did: "Turned on transcription" }
             : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };

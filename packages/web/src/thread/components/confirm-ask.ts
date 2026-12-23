@@ -128,7 +128,7 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
     case "cloudflare":
       return {
         title: "Disconnect Cloudflare?",
-        facts: "Lumkin won't be able to listen to audio from you, or anyone you've invited.",
+        facts: "Lumkin won't be able to transcribe audio from you, or anyone you've invited.",
         note: "Lumkin forgets your Cloudflare token. The token itself still works until you delete it at Cloudflare.",
       };
     case "telegram":

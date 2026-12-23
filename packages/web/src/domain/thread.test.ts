@@ -119,14 +119,14 @@ describe("project", () => {
     expect(toolWords("update_setting", {}).tally?.many(2)).toBe("changed 2 settings");
     expect(toolWords("reply_in_thread", {}).did).toBe("Answered in a thread");
     expect(toolWords("reply_in_thread", {}).tally?.many(3)).toBe("answered in 3 threads");
-    expect(toolWords("transcribe", { from_messages: [3] }).did).toBe("Listened to audio");
+    expect(toolWords("transcribe", { from_messages: [3] }).did).toBe("Transcribed audio");
     expect(toolWords("fetch_files", { from_messages: [3] })).toMatchObject({
       doing: "Getting your files",
       did: "Got your files",
     });
     expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
     expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
-    expect(toolWords("connect", { service: "transcription" }).did).toBe("Connected Cloudflare");
+    expect(toolWords("connect", { service: "transcription" }).did).toBe("Turned on transcription");
     expect(toolWords("disconnect", { service: "cloudflare" }).did).toBe("Disconnected Cloudflare");
   });
 
