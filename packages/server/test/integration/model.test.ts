@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Clock, Duration, Effect, Layer, Option, Redacted } from "effect";
-import { LanguageModel } from "effect/ai";
+import { Cause, Clock, Duration, Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
+import { LanguageModel, Tool, Toolkit } from "effect/ai";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -9,6 +9,7 @@ import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
+import { startRecorder } from "./recorder.ts";
 
 const describeFailure = (failure: Failure) =>
   failure.kind === "retry" && failure.after !== undefined
@@ -158,4 +159,66 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
       contextWindow: 1_000_000,
     });
   }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
+);
+
+it.live("keeps a thread's requests together with an OpenAI key too", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const recorder = yield* startRecorder(url);
+    const { connect } = yield* OpenAiApi;
+    const { current } = yield* Models;
+
+    yield* connect({ url: `${recorder.url}/v1`, key: Redacted.make("sk-test") });
+    const { layer } = Option.getOrThrow(yield* current);
+
+    for (const thread of ["one", "two"]) {
+      yield* LanguageModel.generateText({ prompt: "Hello." }).pipe(
+        Effect.provide(layer),
+        Effect.provideService(CurrentThread, thread),
+      );
+    }
+
+    expect(recorder.requests.map(({ headers }) => headers["session-id"])).toEqual(["one", "two"]);
+    expect(recorder.requests.map(({ headers }) => headers["authorization"])).toEqual([
+      "Bearer sk-test",
+      "Bearer sk-test",
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
+);
+
+it.live("has Anthropic keep the instructions and tools for the next thread", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const recorder = yield* startRecorder(url);
+    const note = Tool.make("note", { parameters: Schema.Struct({ text: Schema.String }) });
+
+    yield* LanguageModel.streamText({
+      prompt: [
+        { role: "system", content: "Be brief." },
+        { role: "system", content: "This thread is about lunch." },
+        { role: "user", content: "Hello." },
+      ],
+      toolkit: Toolkit.make(note),
+      disableToolCallResolution: true,
+    }).pipe(
+      Stream.runDrain,
+      Effect.provide(
+        anthropic({
+          model: "claude-opus-5-5",
+          apiKey: Redacted.make("test"),
+          apiUrl: recorder.url,
+        }),
+      ),
+    );
+
+    expect(recorder.requests.map(({ body }) => body)).toEqual([
+      expect.objectContaining({
+        cache_control: { type: "ephemeral" },
+        system: [
+          expect.objectContaining({ text: "Be brief.", cache_control: { type: "ephemeral" } }),
+          expect.objectContaining({ text: "This thread is about lunch.", cache_control: null }),
+        ],
+      }),
+    ]);
+  }).pipe(Effect.scoped),
 );

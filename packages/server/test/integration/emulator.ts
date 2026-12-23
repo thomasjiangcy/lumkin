@@ -2,7 +2,7 @@ import { createEmulator } from "emulate";
 import { Effect, Layer, Redacted } from "effect";
 
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { openAi } from "#model/model.ts";
+import { CurrentThread, openAi } from "#model/model.ts";
 
 export const startEmulator = (rules: ReadonlyArray<unknown>, chunkDelayMs = 0) =>
   Effect.acquireRelease(
@@ -33,7 +33,12 @@ export const calls = (url: string) =>
   });
 
 export const emulatedModel = (url: string, contextWindow?: number) =>
-  openAi({ model: "gpt-x", contextWindow, apiKey: Redacted.make("test"), apiUrl: `${url}/v1` });
+  openAi({
+    model: "gpt-x",
+    contextWindow,
+    apiKey: Redacted.make("test"),
+    apiUrl: `${url}/v1`,
+  }).pipe(Layer.provide(Layer.succeed(CurrentThread, "thread")));
 
 export const ConnectedToEmulator = (url: string, contextWindow?: number) =>
   Layer.effectDiscard(
