@@ -203,6 +203,9 @@ const planFor = (
                   guests,
                   write: () => ({ kind: "change" as const, target, fields, besides }),
                 },
+                ...(fields.starts === undefined
+                  ? []
+                  : dates.flatMap((date) => datePlan(to, main, undefined, date, {}))),
               ],
         adds: [],
         removes: removing,
@@ -292,12 +295,15 @@ const settle = Effect.fnUntraced(function* (accepted: ReadonlyArray<Accepted>) {
         where id = ${planned.row.id}
       `;
     }
-    if (
-      write.kind === "change" &&
-      planned.row.seriesId === null &&
-      (write.fields.starts !== undefined || write.fields.recurrence !== undefined)
-    ) {
-      yield* sql`delete from calendar_events where series_id = ${planned.row.id}`;
+    if (write.kind === "change" && planned.row.seriesId === null) {
+      if (write.fields.starts !== undefined) {
+        yield* sql`
+          update calendar_events set external_id = null, etag = null
+          where series_id = ${planned.row.id}
+        `;
+      } else if (write.fields.recurrence !== undefined) {
+        yield* sql`delete from calendar_events where series_id = ${planned.row.id}`;
+      }
     }
     if (Option.isSome(event)) {
       yield* keepChanges(planned.calendar.id, [event.value]);

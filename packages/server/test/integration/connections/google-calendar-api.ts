@@ -198,9 +198,13 @@ export class GoogleCalendarApi {
     const until = /UNTIL=(\d{8})/.exec(lines?.[0] ?? "")?.[1] ?? "99999999";
 
     for (const { body } of this.dates(calendar, id)) {
-      const kept = !("start" in changes) && body.id.slice(id.length + 1, id.length + 9) <= until;
+      if ("start" in changes) {
+        this.in(calendar).delete(body.id);
+      } else {
+        const kept = body.id.slice(id.length + 1, id.length + 9) <= until;
 
-      this.put(calendar, kept ? body : this.cancelled(body));
+        this.put(calendar, kept ? body : this.cancelled(body));
+      }
     }
 
     return after;

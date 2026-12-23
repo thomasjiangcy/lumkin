@@ -286,6 +286,52 @@ it.live("adds, changes and deletes events at the service, by the same tools", ()
   ),
 );
 
+it.live("keeps the dates that were changed or deleted when the whole series moves", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      yield* listed();
+      const added = yield* add({
+        title: "Gym",
+        starts: "2026-12-24T18:00",
+        ends: "2026-12-24T19:00",
+        repeats: "FREQ=WEEKLY;COUNT=5",
+      });
+      const id = idOf(added, "Gym");
+      const all = Effect.map(listed({ search: ["gym", "swim"] }), (listed) =>
+        events(listed).map((line) => line.split(", ").slice(0, 2).join(" ")),
+      );
+
+      yield* change({ id, on: "2026-12-31", which: "this", starts: "2026-12-30T12:00" });
+      yield* drop({ id, on: "2027-01-07", which: "this" });
+      yield* change({ id, on: "2027-01-14", which: "this", title: "Swim" });
+      yield* change({ id, on: "2026-12-24", which: "all", starts: "2026-12-24T17:00" });
+
+      const moved = [
+        "Gym Thu 2026-12-24T17:00 to 18:00",
+        "Gym Wed 2026-12-30T12:00 to 13:00",
+        "Swim Thu 2027-01-14T17:00 to 18:00",
+        "Gym Thu 2027-01-21T17:00 to 18:00",
+      ];
+      expect(yield* all).toEqual(moved);
+      google.forgetBookmarks();
+      yield* later;
+      expect(yield* all).toEqual(moved);
+
+      google.change(ana, id.replaceAll("-", ""), {
+        start: at("2026-12-24T09:00"),
+        end: at("2026-12-24T10:00"),
+      });
+      yield* later;
+      expect(yield* all).toEqual(
+        ["2026-12-24", "2026-12-31", "2027-01-07", "2027-01-14", "2027-01-21"].map(
+          (day) => `Gym Thu ${day}T09:00 to 10:00`,
+        ),
+      );
+    }),
+  ),
+);
+
 it.live("changes the latest version of an event, unless it says something else by now", () =>
   withCalendars((google) =>
     Effect.gen(function* () {
