@@ -25,7 +25,8 @@ import {
 import { Flame } from "#components/flame.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
-import { Attached, pictures, tooLarge } from "./attachments.ts";
+import { Attached, pictures } from "./attachments.ts";
+import { tooLarge } from "./file-notes.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { TelegramDisconnected } from "./disconnected.ts";

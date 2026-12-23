@@ -17,8 +17,12 @@ private struct Showing: View {
   let shown: Shown
   let still: Bool
 
+  @State private var shelf = FileShelf(
+    source: .lumkin(.nowhere, kept: .some()))
+
   var body: some View {
     ConversationScreen(conversation: shown.conversation)
+      .environment(shelf)
       .environment(\._accessibilityReduceMotion, still)
       .onChange(of: shown.conversation.items) {
         guard let next = shown.next else { return }
@@ -307,5 +311,41 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(before.left > before.height)
     #expect(after.left > after.height)
     #expect(after.top >= before.top)
+  }
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1))) struct ViewerTests {
+  @Test(arguments: [0, 1, 2]) func staysOnThePhotoYouOpened(first: Int) async throws {
+    let files = (0..<3).map { SentFile(hash: "\($0)", mediaType: "image/png") }
+    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIHostingController(
+      rootView: PictureViewer(files: files, first: first).environment(shelf))
+    window.makeKeyAndVisible()
+
+    for size in [
+      CGSize(width: 390, height: 800), .init(width: 390, height: 500),
+      .init(width: 700, height: 500),
+    ] {
+      window.frame = CGRect(origin: .zero, size: size)
+      try await until("It shows photo \(first + 1) at \(size)") {
+        window.layoutIfNeeded()
+        guard let pages = window.pages else { return false }
+        return pages.bounds.width == size.width
+          && pages.contentOffset.x == CGFloat(first) * size.width
+      }
+      try await Task.sleep(for: .milliseconds(300))
+      #expect(window.pages?.contentOffset.x == CGFloat(first) * size.width)
+    }
+  }
+}
+
+extension UIView {
+  fileprivate var pages: UIScrollView? {
+    if let scroll = self as? UIScrollView, scroll.contentSize.width > scroll.bounds.width * 2 {
+      return scroll
+    }
+    return subviews.lazy.compactMap(\.pages).first
   }
 }

@@ -1,0 +1,168 @@
+import AVFoundation
+import SwiftUI
+
+private func sample(_ name: String, _ type: String) -> URL? {
+  Bundle.main.url(forResource: name, withExtension: type)
+}
+
+private func picture(_ name: String) -> UIImage? {
+  sample(name, "jpg").flatMap { UIImage(contentsOfFile: $0.path) }
+}
+
+nonisolated private let dusk = SentFile(
+  hash: "dusk", mediaType: "image/jpeg", size: 58_000, name: "IMG_0412.jpg")
+nonisolated private let larches = SentFile(
+  hash: "larches", mediaType: "image/jpeg", size: 94_000, name: "IMG_0413.jpg")
+nonisolated private let walk = SentFile(
+  hash: "steps", mediaType: "video/mp4", size: 4_200_000, name: "IMG_0414.mov", seconds: 3)
+nonisolated private let quote = SentFile(
+  hash: "quote", mediaType: "application/pdf", size: 184_000, name: "hotel-quote.pdf")
+nonisolated private let packing = SentFile(
+  hash: "packing", mediaType: "text/plain", size: 1_200, name: "packing-list.txt")
+
+nonisolated private func spoken(_ hash: String, _ seconds: Int, _ words: SentFile.Transcript?)
+  -> SentFile
+{
+  SentFile(
+    hash: "chime-\(hash)", mediaType: "audio/mp4", size: 60_000, seconds: seconds, recorded: true,
+    transcript: words)
+}
+
+private let remember = """
+  Oh, before I forget, can you put the cake down for Friday? It's the one from the place by the \
+  station, not the usual one, and they close at six. Grandma's arriving on the four o'clock \
+  train, so if you could remind me at about two to leave the house, that would be great. And \
+  ask Yui whether she still wants the small candles.
+  """
+
+private let photos = [
+  you("1", "Which has the better view?", files: [dusk]),
+  lumkin("2", "This one, looking across the lake. It's the side the family room faces."),
+  you("3", files: [dusk, larches]),
+  you("4", "And the three from this morning", files: [larches, dusk, larches]),
+  lumkin("5", "The larches are at their best this week."),
+]
+
+private let many = [
+  you("1", "All of the walk", files: [dusk, larches, larches, dusk, larches, dusk, walk, dusk]),
+  lumkin("2", "Lovely. Eight in all. Shall I put them with the trip notes?"),
+  you("3", files: [larches]),
+]
+
+private let videos = [
+  you("1", "The walk up to the onsen", files: [walk]),
+  lumkin("2", "It looks steep near the top. Grandma may prefer the bus."),
+  you("3", files: [walk, larches]),
+]
+
+private let documents = [
+  you("1", "Which of these has the better price?", files: [quote, packing]),
+  lumkin("2", "The quote is ¥38,000 a night with breakfast."),
+  you("3", files: [quote]),
+  you("4", "And this one", files: [dusk, quote]),
+  lumkin("5", "The first one is cheaper, and the room faces the lake."),
+]
+
+private let heard = [
+  you("1", files: [spoken("a", 12, SentFile.Transcript(text: "What time does the inn open?"))]),
+  lumkin("2", "At three on Friday."),
+  you("3", files: [spoken("b", 12, SentFile.Transcript(text: remember))]),
+  lumkin("4", "The cake is in for Friday, and I'll remind you at two."),
+  you("5", files: [spoken("c", 12, nil)]),
+  ThreadItem(id: "6", kind: .working(nil)),
+]
+
+private let filmed = SentFile(
+  hash: "steps", mediaType: "video/mp4", size: 4_200_000, seconds: 12, recorded: true,
+  transcript: SentFile.Transcript(text: "Look how steep it gets up here."))
+
+private let spokenVideo = [
+  you("1", files: [filmed]),
+  lumkin("2", "It does look steep. Grandma may prefer the bus."),
+]
+
+nonisolated private func sent(_ id: String, _ text: String, _ files: SentFile...) -> ThreadItem {
+  ThreadItem(id: id, kind: .lumkin(Message(files: files, text: text)))
+}
+
+private let fromLumkin = [
+  you("1", "Can you send me the quote and the picture of the lake?"),
+  sent("2", "Here are both.", dusk, quote),
+  you("3", "And read me the packing list"),
+  sent(
+    "4", "", spoken("a", 12, SentFile.Transcript(text: "Two jumpers, the blue coat, and boots."))),
+]
+
+private let replies = ThreadOn(
+  id: "side", parentEventId: "", replies: 2, latest: "The one on the left faces the lake.",
+  working: false, unread: false, asking: false)
+
+private let withThread = [
+  you("1", files: [dusk, larches], thread: replies),
+  you("2", files: [quote], thread: replies),
+]
+
+private let noWords = [
+  you("1", files: [spoken("a", 12, SentFile.Transcript(text: ""))]),
+  lumkin("2", "I couldn't hear anyone speaking in that one."),
+  you("3", files: [spoken("b", 12, SentFile.Transcript(missing: "unusable"))]),
+  lumkin("4", "I couldn't listen to that just now. Could you type it?"),
+]
+
+private struct Shown: View {
+  let items: [ThreadItem]
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(items: items, writing: Writing(draft: .constant(""))),
+      side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
+      signOutFailed: .constant(false), actions: ReadingScreen.Actions()
+    )
+  }
+}
+
+extension FileSource {
+  private static func place(of file: SentFile) -> URL? {
+    switch file.hash {
+    case let hash? where hash.hasPrefix("chime"): sample("chime", "m4a")
+    case let hash?: ["jpg", "mp4", "pdf", "txt"].compactMap { sample(hash, $0) }.first
+    case nil: nil
+    }
+  }
+
+  static let bundled = FileSource { file in
+    guard let place = place(of: file) else { throw CocoaError(.fileNoSuchFile) }
+    return place
+  } asset: { file in
+    place(of: file).map { AVURLAsset(url: $0) }
+  }
+
+  static let stuck = FileSource { _ in
+    try await Task.sleep(for: .seconds(3600))
+    throw CocoaError(.fileNoSuchFile)
+  } asset: { _ in
+    nil
+  }
+}
+
+private struct Stuck: View {
+  let items: [ThreadItem]
+
+  @State private var shelf = FileShelf(source: .stuck)
+
+  var body: some View { Shown(items: items).environment(shelf) }
+}
+
+let files = [
+  Case("Files/photos", Shown(items: photos)),
+  Case("Files/photos-loading", Stuck(items: photos)),
+  Case("Files/many", Shown(items: many)),
+  Case("Files/videos", Shown(items: videos)),
+  Case("Files/documents", Shown(items: documents)),
+  Case("Files/documents-opening", Stuck(items: documents)),
+  Case("Files/audio", Shown(items: heard)),
+  Case("Files/spoken-video", Shown(items: spokenVideo)),
+  Case("Files/from-lumkin", Shown(items: fromLumkin)),
+  Case("Files/with-thread", Shown(items: withThread)),
+  Case("Files/no-words", Shown(items: noWords)),
+]

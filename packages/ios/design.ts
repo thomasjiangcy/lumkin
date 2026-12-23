@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowUp, Check, ChevronRight, FileText, Reply, Square } from "lucide";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  FileText,
+  Pause,
+  Play,
+  Reply,
+  Square,
+} from "lucide";
 
 import { flame } from "../web/src/components/flame.ts";
 import { designIn } from "../web/design.ts";
@@ -19,7 +29,19 @@ const points = (value: string) => {
 
 const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 
-const icons = { ArrowDown, ArrowUp, Check, ChevronRight, FileText, Reply, Square };
+const icons = {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  FileText,
+  Pause,
+  Play,
+  Reply,
+  Square,
+};
+
+const filled = new Set([Pause, Play, Square]);
 
 const drawn = (icon: (typeof icons)[keyof typeof icons]) => {
   const shapes = icon.map(
@@ -29,7 +51,7 @@ const drawn = (icon: (typeof icons)[keyof typeof icons]) => {
         .join(" ")}/>`,
   );
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${icon === Square ? "#000" : "none"}" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes.join("")}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${filled.has(icon) ? "#000" : "none"}" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes.join("")}</svg>\n`;
 };
 
 const growsWith: Readonly<Record<string, string>> = {

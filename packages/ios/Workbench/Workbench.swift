@@ -5,6 +5,7 @@ struct Workbench: View {
   @AppStorage("dark") private var dark = false
   @AppStorage("large") private var large = false
   @AppStorage("controls") private var hasControls = true
+  @State private var shelf = FileShelf(source: .bundled)
 
   private var index: Int? {
     cases.firstIndex { $0.id == opened }
@@ -26,6 +27,7 @@ struct Workbench: View {
         }
       }
     }
+    .environment(shelf)
     .preferredColorScheme(dark ? .dark : .light)
   }
 

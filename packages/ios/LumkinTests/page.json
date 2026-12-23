@@ -1271,6 +1271,834 @@
       "words": "Ana joined"
     }
   ],
+  "heard": [
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "seconds": 9
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": null
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "seconds": 9
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": null
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Listening…"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": null
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "text": "Hello"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": null
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "text": "Hello"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": null
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "text": ""
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "No words in this"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "text": ""
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "No words in this"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "not-connected",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Not listened to yet"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "refused",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "account",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "outdated",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Limit reached"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Limit reached"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "used-up",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unavailable",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable"
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable"
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable",
+          "until": 1799999999000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable",
+          "until": 1799999999000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Couldn't be listened to"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable",
+          "until": 1800003600000
+        }
+      },
+      "waiting": true,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 60000,
+        "recorded": true,
+        "transcript": {
+          "missing": "unusable",
+          "until": 1800003600000
+        }
+      },
+      "waiting": false,
+      "now": 1800000000000,
+      "note": "Can't listen until UNTIL"
+    }
+  ],
+  "files": [
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 999,
+        "name": "bell.ogg"
+      },
+      "about": "OGG · 999 B"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "audio/ogg",
+        "size": 1000,
+        "seconds": 95
+      },
+      "about": "1:35 · 1 KB"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "application/pdf",
+        "size": 999499,
+        "name": "quote.pdf"
+      },
+      "about": "PDF · 999 KB"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "text/plain",
+        "size": 1000000
+      },
+      "about": "Text · 1.0 MB"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "text/plain",
+        "size": 9960000,
+        "name": "packing.txt"
+      },
+      "about": "TXT · 10.0 MB"
+    },
+    {
+      "file": {
+        "type": "file",
+        "hash": "a",
+        "mediaType": "application/zip",
+        "size": 12400000
+      },
+      "about": "File · 12 MB"
+    }
+  ],
   "failures": [
     {
       "why": {

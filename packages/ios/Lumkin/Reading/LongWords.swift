@@ -2,19 +2,20 @@ import SwiftUI
 
 struct LongWords: View {
   let text: String
+  var folds: (over: CGFloat, to: CGFloat) = (over: 13, to: 10)
   let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
 
   @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
   @State private var unfolded = false
 
   var body: some View {
-    UpTo(height: line * 13.5) {
+    UpTo(height: line * (folds.over + 0.5)) {
       ViewThatFits(in: .vertical) {
         Words(text: text)
         VStack(alignment: .leading, spacing: .space4) {
           Words(text: text)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(height: unfolded ? nil : line * 10, alignment: .top)
+            .frame(height: unfolded ? nil : line * folds.to, alignment: .top)
             .clipped()
             .mask { fade }
             .accessibilityHidden(true)
@@ -35,7 +36,7 @@ struct LongWords: View {
       LinearGradient(
         colors: [.ink, .ink.opacity(unfolded ? 1 : 0)], startPoint: .top, endPoint: .bottom
       )
-      .frame(height: line * 2)
+      .frame(height: line * folds.to / 5)
     }
   }
 

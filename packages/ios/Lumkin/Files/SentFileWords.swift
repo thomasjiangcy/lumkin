@@ -5,6 +5,28 @@ nonisolated extension SentFile {
 
   var isVideo: Bool { mediaType.hasPrefix("video/") }
 
+  var isPicture: Bool {
+    guard hash != nil else { return false }
+    return isVideo || ["image/png", "image/jpeg", "image/gif", "image/webp"].contains(mediaType)
+  }
+
+  var words: String? {
+    transcript?.text.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  func note(isWaiting: Bool, clock: Clock = Clock()) -> String? {
+    guard isAudio || isVideo else { return nil }
+    guard let transcript else { return isWaiting && recorded == true ? "Listening…" : nil }
+
+    if transcript.text != nil { return words == nil ? "No words in this" : nil }
+    if transcript.missing == "not-connected" { return "Not listened to yet" }
+    if let until = transcript.until, until > clock.now {
+      return "Can't listen until \(clock.time(until))"
+    }
+    return transcript.missing == "used-up" && transcript.until == nil
+      ? "Limit reached" : "Couldn't be listened to"
+  }
+
   var shownName: String {
     name ?? (isAudio ? "Audio" : isVideo ? "Video" : "Untitled")
   }

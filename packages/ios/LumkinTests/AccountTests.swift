@@ -6,6 +6,7 @@ import Testing
 @Suite(.serialized) final class AccountTests {
   private let saved = SavedSession(service: "test-\(UUID().uuidString)")
   private let drafts: Drafts
+  private let files = KeptFiles.some()
 
   init() throws {
     drafts = try .some()
@@ -16,25 +17,30 @@ import Testing
   }
 
   @Test func staysConnectedWhenOpenedAgain() async throws {
-    let account = Account(saved: saved, drafts: drafts)
+    let account = Account(saved: saved, drafts: drafts, files: files)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
-    let reopened = try #require(Account(saved: saved, drafts: drafts).session)
+    let reopened = try #require(Account(saved: saved, drafts: drafts, files: files).session)
 
     #expect(reopened == session)
     _ = try await LumkinServer(address: reopened.address).read("main", after: nil, as: reopened)
   }
 
   @Test func signingOutEndsTheSessionOnTheServerToo() async throws {
-    let account = Account(saved: saved, drafts: drafts)
+    let account = Account(saved: saved, drafts: drafts, files: files)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
     drafts.save(Draft(text: "Only for me"), for: "main")
+    let file = SentFile(hash: "a", mediaType: "text/plain", name: "list.txt")
+    let written = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try Data("Only for me".utf8).write(to: written)
+    try account.files.keep(written, at: account.files.place(for: file, hash: "a"))
     try await account.signOut()
 
     #expect(account.session == nil)
     #expect(drafts.read("main") == Draft())
-    #expect(Account(saved: saved, drafts: drafts).session == nil)
+    #expect(!account.files.has(account.files.place(for: file, hash: "a")))
+    #expect(Account(saved: saved, drafts: drafts, files: files).session == nil)
     await #expect {
       _ = try await LumkinServer(address: session.address).read("main", after: nil, as: session)
     } throws: { error in
@@ -45,9 +51,9 @@ import Testing
 
   @Test func aCodeConnectsOnlyOneDevice() async throws {
     let link = try await RealLumkin.shownCode()
-    try await Account(saved: saved, drafts: drafts).connect(with: link)
+    try await Account(saved: saved, drafts: drafts, files: files).connect(with: link)
     let another = Account(
-      saved: SavedSession(service: "test-\(UUID().uuidString)"), drafts: drafts)
+      saved: SavedSession(service: "test-\(UUID().uuidString)"), drafts: drafts, files: files)
 
     await #expect {
       try await another.connect(with: link)

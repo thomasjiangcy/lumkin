@@ -3,12 +3,12 @@ import { Icon } from "#components/icons.ts";
 import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
-import { maxUploadBytes } from "@lumkin/api";
-import { awaitsWords, Dimensions, isAudio, isVideo } from "@lumkin/api/content.ts";
+import { Dimensions, isAudio, isVideo } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { AudioPlayer } from "./audio-player.ts";
-import { type Clock, timeOf } from "./clock.ts";
+import type { Clock } from "./clock.ts";
 import { DownloadCard, FileWords, kindOf, sizeOf } from "./file-card.ts";
+import { aboutWords } from "./file-notes.ts";
 import { VideoPlayer } from "./video-player.ts";
 
 export const Attached = Schema.Struct({
@@ -25,33 +25,6 @@ export const Attached = Schema.Struct({
 export type Attached = typeof Attached.Type;
 
 export const pictures = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-
-export const tooLarge = `Too large: at most ${maxUploadBytes / 1024 ** 3} GB`;
-
-export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => {
-  if (awaitsWords(file)) {
-    return waiting ? "Listening…" : null;
-  }
-  const transcript = "hash" in file ? file.transcript : undefined;
-
-  if (transcript === undefined) {
-    return null;
-  }
-  if ("text" in transcript) {
-    return transcript.text === "" ? "No words in this" : null;
-  }
-  const { missing, until } = transcript;
-
-  if (missing === "not-connected") {
-    return "Not listened to yet";
-  }
-  if (missing === "used-up" && until === undefined) {
-    return "Limit reached";
-  }
-  return until !== undefined && until > clock.now
-    ? `Can't listen until ${timeOf(until, clock)}`
-    : "Couldn't be listened to";
-};
 
 export const SentFile = <M>(
   h: Html.H<M>,

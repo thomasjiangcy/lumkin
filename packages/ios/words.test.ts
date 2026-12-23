@@ -3,9 +3,13 @@ import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 
+import { NoTranscript } from "../api/src/content.ts";
 import { ModelProvider } from "../api/src/providers.ts";
 import { failureWords } from "../web/src/domain/failures.ts";
 import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
+import { aboutWords } from "../web/src/thread/components/file-notes.ts";
+import { timeOf } from "../web/src/thread/components/clock.ts";
+import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
 
 const source = readFileSync(join(import.meta.dirname, "../web/src/domain/thread.ts"), "utf8");
 const tools = new Set(
@@ -84,6 +88,33 @@ const failures = [
   ),
 ];
 
+const stored = { type: "file" as const, hash: "a", mediaType: "audio/ogg", size: 60_000 };
+const now = 1_800_000_000_000;
+const clock = { now, timeZone: "UTC" };
+
+const heard = [
+  { ...stored, seconds: 9 },
+  { ...stored, recorded: true as const },
+  ...[
+    { text: "Hello" },
+    { text: "" },
+    ...NoTranscript.literals.flatMap((missing) => [
+      { missing },
+      { missing, until: now - 1000 },
+      { missing, until: now + 3_600_000 },
+    ]),
+  ].map((transcript) => ({ ...stored, recorded: true as const, transcript })),
+];
+
+const files = [
+  { ...stored, name: "bell.ogg", size: 999 },
+  { ...stored, seconds: 95, size: 1000 },
+  { ...stored, mediaType: "application/pdf", name: "quote.pdf", size: 999_499 },
+  { ...stored, mediaType: "text/plain", size: 1_000_000 },
+  { ...stored, mediaType: "text/plain", name: "packing.txt", size: 9_960_000 },
+  { ...stored, mediaType: "application/zip", size: 12_400_000 },
+];
+
 const summary = (words: ToolWords, count: number, state: "done" | "waiting" | "skipped" = "done") =>
   summaryOf(
     Array.from({ length: count }, (_, index) => ({
@@ -113,6 +144,20 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
       };
     }),
     connected: connected.map((made) => ({ connected: made, words: connectedWords(made) })),
+    heard: heard.flatMap((file) =>
+      [true, false].map((waiting) => ({
+        file,
+        waiting,
+        now,
+        note:
+          aboutWords(file, waiting, clock)?.replace(timeOf(now + 3_600_000, clock), "UNTIL") ??
+          null,
+      })),
+    ),
+    files: files.map((file) => ({
+      file,
+      about: `${kindOf(file.mediaType, "name" in file ? file.name : undefined, "seconds" in file ? file.seconds : undefined)} · ${sizeOf(file.size)}`,
+    })),
     failures: failures.map((why) => ({
       why,
       ...failureWords(why, { resets: () => "RESETS", until: () => "UNTIL" }),

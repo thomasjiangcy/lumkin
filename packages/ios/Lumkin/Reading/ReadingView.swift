@@ -6,13 +6,16 @@ struct ReadingView: View {
 
   @Environment(\.scenePhase) private var scenePhase
   @State private var threads: LiveThreads
+  @State private var shelf: FileShelf
   @State private var signingOut = false
   @State private var signOutFailed = false
 
   init(account: Account, session: Session) {
     self.account = account
     self.session = session
+    let source = FileSource.lumkin(session, kept: account.files)
     _threads = State(initialValue: LiveThreads(session: session, drafts: account.drafts))
+    _shelf = State(initialValue: FileShelf(source: source))
   }
 
   var body: some View {
@@ -21,6 +24,7 @@ struct ReadingView: View {
       connection: threads.connection, lumkin: session.address.name, signingOut: signingOut,
       signOutFailed: $signOutFailed, actions: actions
     )
+    .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
     }
