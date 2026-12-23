@@ -49,6 +49,9 @@ const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
   unusable: "You can't listen to it, because the recording couldn't be transcribed.",
 };
 
+const unseenIn = ({ mediaType }: typeof File.Type) =>
+  isVideo(mediaType) ? " You can't see its picture." : "";
+
 export const transcribed = (
   file: typeof StoredFile.Type,
   transcript: NonNullable<(typeof StoredFile.Type)["transcript"]>,
@@ -56,7 +59,7 @@ export const transcribed = (
 ) => {
   const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}`;
 
-  const unseen = isVideo(file.mediaType) ? " You can't see its picture." : "";
+  const unseen = unseenIn(file);
 
   return "missing" in transcript
     ? `${head}.${unseen} ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
@@ -69,7 +72,7 @@ const describeFile = (file: typeof File.Type) =>
   "hash" in file && file.transcript !== undefined
     ? transcribed(file, file.transcript, false)
     : "hash" in file
-      ? `${nameOf(file)} ${canTranscribe(file) ? "hasn't been transcribed" : "can't be shown yet"}.`
+      ? `${nameOf(file)} ${canTranscribe(file.mediaType) ? "hasn't been transcribed" : "can't be shown yet"}.`
       : missing(file);
 
 const storedParts = (
@@ -88,8 +91,8 @@ const storedParts = (
 
     return [{ type: "text", text: `${transcribed(file, file.transcript, workspace)}${again}` }];
   }
-  if (canTranscribe(file)) {
-    const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.`;
+  if (canTranscribe(file.mediaType)) {
+    const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.${unseenIn(file)}`;
 
     return [
       {
@@ -98,14 +101,6 @@ const storedParts = (
           messageId === undefined
             ? head
             : `${head} To get what's said in it: ${transcribeCall(messageId)}`,
-      },
-    ];
-  }
-  if (isVideo(file.mediaType)) {
-    return [
-      {
-        type: "text",
-        text: `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}. You can't watch or listen to videos yet.`,
       },
     ];
   }

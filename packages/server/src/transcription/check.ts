@@ -4,7 +4,7 @@ import { Transcription } from "./transcription.ts";
 
 const rate = 8000;
 
-const silence = () => {
+const makeSilence = () => {
   const samples = Buffer.alloc(rate);
   const head = Buffer.alloc(44);
 
@@ -24,10 +24,15 @@ const silence = () => {
   return new Uint8Array(Buffer.concat([head, samples]));
 };
 
+const silence = makeSilence();
+
 export const checkTranscription = Effect.fn("transcription.check")(function* () {
   const { transcribe } = yield* Transcription;
 
-  return yield* transcribe(silence()).pipe(
+  return yield* transcribe({
+    size: silence.length,
+    read: (offset, bytesToRead) => Effect.succeed(silence.subarray(offset, offset + bytesToRead)),
+  }).pipe(
     Effect.as({ works: true }),
     Effect.catchIf(
       ({ why }) => why !== "unavailable",

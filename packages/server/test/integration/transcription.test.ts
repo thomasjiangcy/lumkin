@@ -9,6 +9,7 @@ import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
 import { setRules, startEmulator } from "./emulator.ts";
+import { counted, countedIn, filmOf } from "./counted-recording.ts";
 import {
   type Home,
   inControl,
@@ -55,11 +56,15 @@ const startCloudflare = Effect.acquireRelease(
         const server = createServer(async (request, response) => {
           if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
             const { audio, vad_filter } = JSON.parse(await text(request));
-            const said = Buffer.from(audio, "base64").toString();
+            const sent = Buffer.from(audio, "base64");
+            const heard = await countedIn(sent);
+            const said = heard?.text ?? sent.toString();
             const [status, body] =
-              cloudflare.refusing === null
-                ? answerTo(said, cloudflare.runs.includes(said))
-                : [cloudflare.refusing[0], failing(cloudflare.refusing[1])];
+              cloudflare.refusing !== null
+                ? [cloudflare.refusing[0], failing(cloudflare.refusing[1])]
+                : heard === null
+                  ? answerTo(said, cloudflare.runs.includes(said))
+                  : [200, { success: true, result: heard }];
 
             cloudflare.runs.push(said);
             expect(vad_filter).toBe(true);
@@ -199,7 +204,12 @@ it.live("lets only the operator connect what turns audio into text, once for eve
   }).pipe(Effect.scoped),
 );
 
-const upload = (home: Home, cookie: string, said: string, mediaType = "audio/ogg") =>
+const upload = (
+  home: Home,
+  cookie: string,
+  said: string | Uint8Array<ArrayBuffer>,
+  mediaType = "audio/ogg",
+) =>
   Effect.promise(async () => {
     const response = await fetch(`${home.url}/files`, {
       method: "POST",
@@ -344,7 +354,6 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           const meeting = yield* upload(home, hers.cookie, "The meeting is on Friday");
           const later = yield* upload(home, hers.cookie, "Sent late");
           const noise = yield* upload(home, hers.cookie, "noise");
-          const film = yield* upload(home, hers.cookie, "A film", "video/mp4");
           const view = yield* upload(home, hers.cookie, "Look at this view", "video/mp4");
           const unheard = { recorded: true, transcript: { missing: "unavailable" } };
           const origin = { source: "telegram", ref: { chat: 7, message: 25, file: "late" } };
@@ -354,7 +363,6 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
             { mediaType: "audio/mpeg", origin },
             { mediaType: "audio/mpeg", origin: { ...origin, ref: { chat: 7, message: 26 } } },
             noise,
-            film,
             { ...view, ...unheard },
           ]) {
             yield* arrives(ana, [{ type: "file", ...file }]);
@@ -364,7 +372,7 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           expect(cloudflare.runs).toEqual([]);
 
           const { events } = yield* hers.events;
-          const [file, late, missing, broken, movie, round, words] = events
+          const [file, late, missing, broken, round, words] = events
             .filter(({ type }: { type: string }) => type === "input")
             .map(({ seq }: { seq: number }) => seq);
           yield* inDatabase(ana, (database) =>
@@ -397,15 +405,14 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
             return (yield* hers.says("Go on")).said;
           });
 
-          const said = yield* transcribing([file, late, missing, movie, round, words]);
+          const said = yield* transcribing([file, late, missing, round, words]);
           expect(said).toContain("transcribed automatically:\nThe meeting is on Friday");
           expect(said).toContain("transcribed automatically:\nSent late");
           expect(said).toContain(`Message ${missing}:\nIt isn't downloaded yet.`);
           expect(said).toContain(
             "You can't see its picture. What's said in it, transcribed automatically:\nLook at this view",
           );
-          expect(said).toContain(`Message ${movie}: there's no audio or recorded message in it.`);
-          expect(said).toContain(`Message ${words}: there's no audio or recorded message in it.`);
+          expect(said).toContain(`Message ${words}: there's no audio or video in it.`);
           expect(cloudflare.runs.toSorted()).toEqual([
             "Look at this view",
             "Sent late",
@@ -413,6 +420,63 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           ]);
 
           expect(yield* transcribing([broken])).toContain("couldn't be transcribed");
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("transcribes long recordings and videos in parts, without losing or repeating a word", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          yield* hers.ask("/connections/cloudflare", account);
+          const seconds = 760;
+          const words = Array.from({ length: seconds }, (_, index) => `w${index + 1}`).join(" ");
+          const recording = counted(seconds);
+          const film = yield* Effect.promise(() => filmOf(recording));
+          const silent = yield* Effect.promise(() => filmOf(null));
+
+          yield* arrives(ana, [
+            { type: "file", ...(yield* upload(home, hers.cookie, recording)), recorded: true },
+          ]);
+          for (const sent of [film, silent]) {
+            yield* arrives(ana, [
+              { type: "file", ...(yield* upload(home, hers.cookie, sent, "video/x-matroska")) },
+            ]);
+          }
+          yield* hers.send("Well?");
+          yield* hers.answered;
+
+          const { events } = yield* hers.events;
+          const [first, ...videos] = events.filter(
+            ({ type }: { type: string }) => type === "input",
+          );
+          expect(first.data.content[0].transcript).toEqual({ text: words });
+          expect(cloudflare.runs).toHaveLength(3);
+
+          yield* setRules(hers.model, [
+            {
+              id: "transcribe",
+              match: { textContains: "Go on", hasToolResult: false },
+              reply: [
+                {
+                  type: "tool_call",
+                  name: "transcribe",
+                  arguments: { from_messages: [videos[0].seq, videos[1].seq] },
+                },
+              ],
+            },
+            { id: "done", reply: [{ type: "text", text: "Done." }] },
+          ]);
+          const { said } = yield* hers.says("Go on");
+          expect(said).toContain(`transcribed automatically:\n${words}\n`);
+          expect(said).toContain("You can't see its picture. No speech was heard in it.");
+          expect(cloudflare.runs).toHaveLength(6);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

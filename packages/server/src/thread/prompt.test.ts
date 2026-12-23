@@ -672,7 +672,7 @@ it("tells the model how to get the words of an audio file", () => {
   );
 });
 
-it("tells the model it can't watch or listen to a video", () => {
+it("tells the model it can't see a video, and how to get what's said in it", () => {
   const walk = {
     type: "file",
     hash: "0123456789abcdef",
@@ -686,7 +686,7 @@ it("tells the model it can't watch or listen to a video", () => {
   ]);
 
   expect(JSON.stringify(buildPrompt(events, "Be brief.", { workspace: true }))).toContain(
-    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't watch or listen to videos yet.`,
+    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't see its picture. To get what's said in it: transcribe(`,
   );
 });
 
