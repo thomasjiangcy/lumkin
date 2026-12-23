@@ -1,13 +1,13 @@
 @scope (.passkey-page) {
   :scope {
     max-width: 28rem;
-    margin: 6rem auto;
-    padding: 0 1.5rem;
+    margin: var(--space-64) auto;
+    padding: 0 var(--space-24);
   }
 
   p {
-    margin: 0 0 1.75rem;
+    margin: 0 0 var(--space-24);
     color: var(--ink-2);
-    font-size: 1.0625rem;
+    font-size: var(--text-lead);
   }
 }

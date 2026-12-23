@@ -5,8 +5,8 @@
     max-height: min(32rem, 60vh);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-radius: 1rem;
-    animation: rise 300ms var(--ease) both;
+    border-radius: var(--corner-card);
+    animation: rise var(--time-arrive) var(--ease) both;
   }
 
   .pinned-ask + .pinned-ask {
@@ -16,14 +16,14 @@
   .pinned-head {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-12);
     width: 100%;
-    padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+    padding: var(--space-8) var(--space-16) var(--space-8) var(--space-12);
     text-align: left;
 
     @media (hover: hover) and (pointer: fine) {
       &:hover {
-        background: color-mix(in srgb, var(--bg) 35%, var(--surface));
+        background: var(--recessed);
       }
     }
   }
@@ -34,7 +34,7 @@
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border-radius: 0.5625rem;
+    border-radius: var(--corner-control);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
 
@@ -47,7 +47,7 @@
   .pinned-title {
     flex: 1;
     min-width: 0;
-    font-size: 0.9375rem;
+    font-size: var(--text-label);
     font-weight: 500;
   }
 
@@ -56,7 +56,7 @@
     color: var(--ink-3);
 
     svg {
-      transition: transform 200ms var(--ease);
+      transition: transform var(--time-change) var(--ease);
     }
   }
 

@@ -1,0 +1,52 @@
+import { globSync, readFileSync } from "node:fs";
+
+import { expect, it } from "@effect/vitest";
+
+import { problemsIn, stylesheet, tokensIn } from "../design.ts";
+
+const at = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const tokens = tokensIn(at("../../../DESIGN.md"));
+
+const sources = (pattern: string) =>
+  globSync(pattern, { cwd: import.meta.dirname }).filter((path) => !path.startsWith("workbench"));
+
+it("has the tokens that DESIGN.md describes; run pnpm tokens after changing it", () => {
+  expect(at("tokens.css")).toBe(stylesheet(tokens));
+});
+
+it("takes every colour, text size, space, corner and timing from DESIGN.md", () => {
+  const styles = sources("**/*.css").filter((path) => !["tokens.css", "fonts.css"].includes(path));
+  const set = [...styles, ...sources("**/*.ts")].flatMap((path) =>
+    [...at(path).matchAll(/(--[\w-]+)(?=["']?\s*[:,\]])/g)].map(([name]) => name),
+  );
+  const known = new Set([...tokens.map(([name]) => name), ...set]);
+
+  expect(
+    styles.flatMap((path) => problemsIn(at(path), known).map((problem) => `${path}: ${problem}`)),
+  ).toEqual([]);
+});
+
+it("catches a value that isn't in DESIGN.md, and says what to use", () => {
+  const css = `.card {
+    padding: 1px 0.875rem;
+    margin: calc(-1 * var(--space-8)) 0;
+    border-radius: 12px;
+    color: #ff0000;
+    transition: opacity 220ms var(--ease);
+
+    .note { color: var(--ink-3); font-size: var(--text-note); }
+    .field::placeholder { color: var(--ink-3); }
+    .odd { color: var(--ink-9); }
+  }`;
+
+  expect(problemsIn(css, new Set(tokens.map(([name]) => name)))).toEqual([
+    "color: var(--ink-3) is too faint for words. Use var(--ink-2).",
+    "color: var(--ink-3) is too faint for words. Use var(--placeholder).",
+    "color: var(--ink-9) uses --ink-9, which doesn't exist.",
+    "padding: 1px 0.875rem should use a space, such as var(--space-8).",
+    "border-radius: 12px should use a corner, such as var(--corner-control).",
+    "color: #ff0000 should use a colour from DESIGN.md.",
+    "transition: opacity 220ms var(--ease) should use a duration, such as var(--time-change).",
+  ]);
+});

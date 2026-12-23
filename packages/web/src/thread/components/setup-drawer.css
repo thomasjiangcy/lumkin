@@ -1,8 +1,7 @@
 @scope (.setup-drawer) {
   :scope {
-    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-    --drawer-in: 450ms;
-    --drawer-out: 250ms;
+    --drawer-in: var(--time-drawer);
+    --drawer-out: var(--time-change);
 
     position: fixed;
     inset: 0;
@@ -32,9 +31,9 @@
   .drawer-scrim {
     position: absolute;
     inset: 0;
-    background: rgb(20 30 45 / 28%);
+    background: var(--scrim);
     opacity: 0;
-    transition: opacity var(--drawer-out) ease-out;
+    transition: opacity var(--drawer-out) var(--ease);
   }
 
   :scope[open] .drawer-scrim {
@@ -57,11 +56,11 @@
     width: min(38rem, 100%);
     max-height: calc(100% - env(safe-area-inset-top) - 2rem);
     margin-inline: auto;
-    border-radius: 1.25rem 1.25rem 0 0;
+    border-radius: var(--corner-card) var(--corner-card) 0 0;
     background: var(--surface);
-    box-shadow: 0 -0.5rem 2.5rem rgb(15 23 42 / 16%);
+    box-shadow: var(--floating);
     transform: translateY(100%);
-    transition: transform var(--drawer-out) ease-out;
+    transition: transform var(--drawer-out) var(--ease);
   }
 
   :scope[open] .drawer {
@@ -77,8 +76,8 @@
     flex: none;
     width: 2.25rem;
     height: 0.3125rem;
-    margin: 0.5rem auto 0;
-    border-radius: 1rem;
+    margin: var(--space-8) auto 0;
+    border-radius: var(--corner-pill);
     background: var(--line);
   }
 
@@ -104,7 +103,7 @@
   .drawer > .ask {
     flex: 0 1 auto;
     min-height: 0;
-    padding: 0 1.25rem;
+    padding: 0 var(--space-20);
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 0;
@@ -114,14 +113,14 @@
   }
 
   .drawer > .ask:not(:has(.ask-actions)) {
-    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--space-20) + env(safe-area-inset-bottom));
   }
 
   .step:not(:has(> .ask-head)) {
-    padding-top: 0.875rem;
+    padding-top: var(--space-16);
 
     > .ask-title {
-      padding-right: 2.25rem;
+      padding-right: calc(2rem + var(--space-4));
     }
   }
 
@@ -129,13 +128,13 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    margin: 0 -1.25rem;
-    padding: 0.5rem 3rem 0.875rem 1.25rem;
+    margin: 0 calc(-1 * var(--space-20));
+    padding: var(--space-8) calc(2rem + var(--space-16)) var(--space-12) var(--space-20);
     border-bottom: 1px solid var(--line);
     background: var(--surface);
 
     &:has(> .ask-back) {
-      padding-left: 0.75rem;
+      padding-left: var(--space-12);
     }
   }
 
@@ -143,8 +142,8 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
-    margin: 0.25rem -1.25rem 0;
-    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    margin: var(--space-4) calc(-1 * var(--space-20)) 0;
+    padding: var(--space-12) var(--space-20) calc(var(--space-12) + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: var(--surface);
   }

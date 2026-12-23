@@ -208,7 +208,7 @@ export const ClaudeAsk = <M>(
           !signingIn &&
             !done &&
             h.button
-              .class("ask-other")
+              .class("ask-other", "reach")
               .attr("type", "button")
               .disabled(claude.state === "connecting")
               .on("click", on.useKey)
