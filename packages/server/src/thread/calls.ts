@@ -21,6 +21,15 @@ type Call = Extract<
   { type: "toolCall" }
 >;
 
+export const callsPending = (event: Event | undefined) =>
+  event?.type === "model-responded" && event.data.content.some(({ type }) => type === "toolCall");
+
+export const hasReplied = (event: Event | undefined) =>
+  event?.type === "model-responded" &&
+  event.data.stopReason !== "error" &&
+  event.data.stopReason !== "aborted" &&
+  !callsPending(event);
+
 const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
   tools.find((tool) => tool.name === name);
 

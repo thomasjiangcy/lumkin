@@ -6,9 +6,17 @@ import { Clock, Effect } from "effect";
 import { lumkinWith } from "#cli/serve.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
-import { setRules } from "./emulator.ts";
+import { calls, setRules } from "./emulator.ts";
 import { counted, filmOf } from "./counted-recording.ts";
-import { type Home, inControl, inDatabase, type Person, savedBy, twoPeople } from "./home.ts";
+import {
+  eventually,
+  type Home,
+  inControl,
+  inDatabase,
+  type Person,
+  savedBy,
+  twoPeople,
+} from "./home.ts";
 import { account, lastResult, open, startCloudflare } from "./transcribing.ts";
 
 it.live("lets only the operator connect what turns audio into text, once for everyone", () =>
@@ -163,6 +171,88 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
               .get(),
           );
           expect(found).toMatchObject({ found: 2 });
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a recorded message while its words are still being made out", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+
+          const stored = yield* upload(home, hers.cookie, "never heard");
+          yield* arrives(ana, [{ type: "file", ...stored, recorded: true }]);
+          yield* hers.send("Well?");
+          yield* eventually(
+            Effect.filterOrFail(
+              Effect.sync(() => cloudflare.runs.length),
+              (runs) => runs > 0,
+            ),
+          );
+          expect((yield* hers.ask("/threads/main/stop", {})).status).toBe(204);
+          yield* hers.answered;
+
+          const { events, waiting } = yield* hers.events;
+          expect(events.map(({ type }: { type: string }) => type)).toEqual([
+            "input",
+            "input",
+            "turn-finished",
+          ]);
+          expect(events[2].data).toEqual({ reason: "stopped" });
+          expect(waiting).toEqual([]);
+          expect(cloudflare.runs).toEqual(["never heard"]);
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a recorded message that came during a reply, once the reply is there", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+          yield* setRules(hers.model, [
+            {
+              id: "slow",
+              reply: [{ type: "text", text: "ANA 15." }],
+              timing: { ttftMs: 1_000 },
+            },
+          ]);
+
+          const stored = yield* upload(home, hers.cookie, "never heard");
+          yield* hers.send("Find flights to Kyoto.");
+          yield* eventually(Effect.filterOrFail(calls(hers.model), (asked) => asked.length > 0));
+          yield* arrives(ana, [{ type: "file", ...stored, recorded: true }]);
+          yield* eventually(
+            Effect.filterOrFail(
+              Effect.sync(() => cloudflare.runs.length),
+              (runs) => runs > 0,
+            ),
+          );
+          expect((yield* hers.ask("/threads/main/stop", {})).status).toBe(204);
+          yield* hers.answered;
+
+          const { events, waiting } = yield* hers.events;
+          expect(events.map(({ type }: { type: string }) => type)).toEqual([
+            "input",
+            "model-responded",
+            "input",
+            "turn-finished",
+          ]);
+          expect(events[3].data).toEqual({ reason: "stopped" });
+          expect(waiting).toEqual([]);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
     );

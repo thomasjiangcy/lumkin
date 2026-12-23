@@ -1,28 +1,18 @@
-import { Cause, Clock, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
+import { Cause, Clock, Deferred, Duration, Effect, Exit, Metric, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
 import { messageSent, waitingMessages } from "#automations/messages.ts";
-import { text } from "#tools/tool.ts";
-import {
-  type Claim,
-  claimThread,
-  claimLasts,
-  nextExpiry,
-  releaseClaim,
-  renewClaim,
-} from "./claims.ts";
+import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
-import { unfinishedCalls } from "./calls.ts";
-import { appendInTransaction, type Event, lastEvent, readEvents, threadChanged } from "./events.ts";
+import { callsPending } from "./calls.ts";
+import { appendInTransaction, lastEvent, threadChanged, unansweredInputs } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { transcribeWaiting } from "./recordings.ts";
-import { Stops } from "./stops.ts";
+import { letGo, takeThread } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
-
-export const stoppedResult = "Stopped before it finished.";
 
 export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
 
@@ -54,38 +44,6 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
     yield* threadChanged(claim.threadId);
   }
 });
-
-const endStopped = Effect.fn("worker.endStopped")(function* (claim: Claim) {
-  const sql = yield* SqlClient.SqlClient;
-
-  const ended = yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const events = yield* readEvents(claim.threadId);
-
-      if (events.at(-1)?.type === turnFinished) {
-        return false;
-      }
-
-      for (const toolCallId of unfinishedCalls(events)) {
-        yield* appendInTransaction(claim, {
-          type: "tool-finished",
-          data: { toolCallId, content: text(stoppedResult), isError: true, stopped: true },
-        });
-      }
-
-      yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "stopped" } });
-
-      return true;
-    }),
-  );
-
-  if (ended) {
-    yield* threadChanged(claim.threadId);
-  }
-});
-
-const callsPending = (event: Event | undefined) =>
-  event?.type === "model-responded" && event.data.content.some(({ type }) => type === "toolCall");
 
 const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
@@ -197,7 +155,8 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   }
 
   yield* transcribeWaiting(claim.threadId);
-  yield* copyAttachments(claim.threadId, yield* takeInputs(claim));
+  yield* takeInputs(claim);
+  yield* copyAttachments(claim.threadId, yield* unansweredInputs(claim.threadId));
 
   const outcome = yield* step(claim);
 
@@ -244,35 +203,19 @@ const untraced = Effect.withTracerEnabled(false);
 
 const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger: Trigger) =>
   Effect.acquireUseRelease(
-    untraced(Effect.flatMap(ready, (yes) => (yes ? claimThread() : Effect.succeedNone))),
+    untraced(Effect.flatMap(ready, (yes) => (yes ? takeThread() : Effect.succeedNone))),
     Option.match({
       onNone: () => Effect.succeed(false),
-      onSome: (claim) =>
-        Effect.gen(function* () {
-          const { whenStopped } = yield* Stops;
-          const stopped = yield* whenStopped(claim.threadId);
-          const run = Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim));
-          const wasStopped = yield* Effect.raceFirst(
-            Effect.as(run, false),
-            Effect.as(stopped, true),
-          );
-
-          if (wasStopped) {
-            yield* endStopped(claim);
-          }
-
-          return true;
-        }).pipe(
-          Effect.scoped,
+      onSome: ({ claim, stopped }) =>
+        Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim)).pipe(
+          Effect.raceFirst(Deferred.await(stopped)),
+          Effect.as(true),
           Effect.withSpan("worker.work", {
             attributes: { "thread.id": claim.threadId, "worker.trigger": trigger },
           }),
         ),
     }),
-    (claim, exit) =>
-      Option.isSome(claim) && (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause))
-        ? untraced(releaseClaim(claim.value))
-        : Effect.void,
+    (held, exit) => (Option.isSome(held) ? letGo(held.value, exit) : Effect.void),
   );
 
 const workOrWait = Effect.fnUntraced(function* <E, R>(

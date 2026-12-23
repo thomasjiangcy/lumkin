@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
@@ -56,7 +56,10 @@ const send = (text: string) =>
 
 type Events = Effect.Success<typeof log>;
 
-const stop = HttpClient.execute(HttpClientRequest.post("/threads/main/stop"));
+const stopIn = (threadId: string) =>
+  HttpClient.execute(HttpClientRequest.post(`/threads/${threadId}/stop`));
+
+const stop = stopIn("main");
 
 const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
@@ -870,6 +873,186 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
     expect(asked).not.toContain("weather");
     expect(asked).not.toContain("Dry and cold.");
   }).pipe(Effect.scoped),
+);
+
+it.live("stops a message sent just before, whether or not a worker has it yet", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Hi.");
+      expect((yield* stop).status).toBe(204);
+
+      const events = yield* finishedTurn;
+
+      expect(types(events)).toEqual(["input", "turn-finished"]);
+      expect(events[1]?.data).toEqual({ reason: "stopped" });
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a message in a thread while main is still working on the one it's about", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Find flights to Kyoto.");
+      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+
+      const thread = yield* startThread(yield* eventAt(1));
+      yield* sendTo(thread, "Book the 9:00.");
+      expect((yield* stopIn(thread)).status).toBe(204);
+
+      const events = yield* finishedIn(thread);
+
+      expect(types(events)).toEqual(["input", "turn-finished"]);
+      expect(events[1]?.data).toEqual({ reason: "stopped" });
+      expect(types(yield* log)).toEqual(["input"]);
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    expect(yield* calls(url)).toHaveLength(1);
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops a message while every worker is busy elsewhere", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "quick", times: 1, reply: [{ type: "text", text: "ANA 15 at 9:00." }] },
+      { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Find flights to Kyoto.");
+      yield* finishedTurn;
+
+      const thread = yield* startThread(yield* eventAt(1));
+      yield* send("What's the weather like?");
+      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
+      yield* sendTo(thread, "Book the 9:00.");
+      expect((yield* stopIn(thread)).status).toBe(204);
+
+      const events = yield* finishedIn(thread);
+
+      expect(types(events)).toEqual(["input", "turn-finished"]);
+      expect(events[1]?.data).toEqual({ reason: "stopped" });
+      expect((yield* log).at(-1)?.type).toBe("input");
+    }).pipe(
+      Effect.provide(
+        Lumkin(url, NewWorkspace).pipe(
+          Layer.provide(
+            ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_WORKERS: "1" }), {
+              asPrimary: true,
+            }),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("answers a message sent after the stop, with main's reply before the stopped one", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "booked",
+        match: { textContains: "Book the 10:00." },
+        reply: [{ type: "text", text: "Booked." }],
+      },
+      {
+        id: "flights",
+        reply: [{ type: "text", text: "ANA 15 or JAL 107." }],
+        timing: { ttftMs: 2_000 },
+      },
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Find flights to Kyoto.");
+      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+
+      const thread = yield* startThread(yield* eventAt(1));
+      yield* sendTo(thread, "Book the 9:00.");
+      yield* stopIn(thread);
+      yield* sendTo(thread, "Book the 10:00.");
+
+      const events = yield* readEvents(thread).pipe(
+        Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
+        eventually,
+        Effect.andThen(finishedIn(thread)),
+      );
+
+      expect(types(events)).toEqual([
+        "input",
+        "turn-finished",
+        "input",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[1]?.data).toEqual({ reason: "stopped" });
+      expect(events[4]?.data).toEqual({ reason: "done" });
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const asked = JSON.stringify((yield* calls(url)).at(-1));
+    const places = [
+      "Find flights",
+      "ANA 15",
+      "Book the 9:00.",
+      "You were stopped",
+      "Book the 10:00.",
+    ];
+
+    expect(places.map((words) => asked.indexOf(words))).not.toContain(-1);
+    expect(places.toSorted((a, b) => asked.indexOf(a) - asked.indexOf(b))).toEqual(places);
+  }).pipe(Effect.scoped),
+);
+
+it.live("keeps a stopped message's file, which is in the workspace for the next one", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      {
+        id: "read",
+        match: { textContains: "What did I send?" },
+        reply: [{ type: "text", text: "Rows." }],
+      },
+      {
+        id: "flights",
+        reply: [{ type: "text", text: "ANA 15." }],
+        timing: { ttftMs: 1_000 },
+      },
+    ]);
+
+    yield* Effect.gen(function* () {
+      const { hash } = yield* HttpClientRequest.post("/files").pipe(
+        HttpClientRequest.bodyText("1,2,3", "text/csv"),
+        HttpClient.execute,
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ hash: Schema.String }))),
+      );
+      yield* send("Find flights to Kyoto.");
+      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+
+      const thread = yield* startThread(yield* eventAt(1));
+      yield* HttpClientRequest.post(`/threads/${thread}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "file", hash, name: "rows.csv" }] }),
+        HttpClient.execute,
+      );
+      yield* stopIn(thread);
+      yield* sendTo(thread, "What did I send?");
+      yield* readEvents(thread).pipe(
+        Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
+        eventually,
+      );
+
+      expect(
+        yield* fs.readFileString(`${directory}/workspace/attachments/${hash.slice(0, 8)}/rows.csv`),
+      ).toBe("1,2,3");
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live(

@@ -18,9 +18,21 @@ const expiry = Effect.map(Clock.currentTimeMillis, (now) => ({
   expiresAt: now + Duration.toMillis(claimLasts),
 }));
 
-export const claimThread = Effect.fn("claims.claim")(function* () {
+export const claimThread = Effect.fn("claims.claim")(function* (stopping?: string) {
   const sql = yield* SqlClient.SqlClient;
   const { now, expiresAt } = yield* expiry;
+  const wanted =
+    stopping === undefined
+      ? sql`not exists (
+          select 1 from threads join events as parent on parent.id = threads.parent_event_id
+          where threads.id = ready.thread_id and threads.handed_off = 0
+          and not exists (
+            select 1 from events
+            where events.thread_id = parent.thread_id and events.type = ${turnFinished}
+            and events.seq > parent.seq
+          )
+        )`
+      : sql`ready.thread_id = ${stopping}`;
   const claim = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Claim,
@@ -56,15 +68,7 @@ export const claimThread = Effect.fn("claims.claim")(function* () {
         select 1 from claims
         where claims.thread_id = ready.thread_id and claims.expires_at > ${now}
       )
-      and not exists (
-        select 1 from threads join events as parent on parent.id = threads.parent_event_id
-        where threads.id = ready.thread_id and threads.handed_off = 0
-        and not exists (
-          select 1 from events
-          where events.thread_id = parent.thread_id and events.type = ${turnFinished}
-          and events.seq > parent.seq
-        )
-      )
+      and ${wanted}
       order by latest.seq
       limit 1
       returning id, thread_id as threadId
