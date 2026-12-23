@@ -69,12 +69,19 @@ const query = Command.make("query", {}, () =>
   Command.withDescription("Answers one of the server's own questions. Not for running yourself."),
 );
 
+const speech = Command.make("speech", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#transcription/speech/program.ts")),
+    ({ answerParent }) => answerParent,
+  ),
+).pipe(Command.withDescription("Transcribes for the server. Not for running yourself."));
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
 const cli = Command.make("lumkin").pipe(
-  Command.withSubcommands([serve, init, node, query, printVersion]),
+  Command.withSubcommands([serve, init, node, query, speech, printVersion]),
 );
 
 const teardown: Runtime.Teardown = (exit, onExit) =>
