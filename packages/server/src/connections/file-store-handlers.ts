@@ -27,7 +27,7 @@ const moveTo = Effect.fnUntraced(function* (place: Place) {
 
 const useBucket = Effect.fn("files.useBucket")(
   function* (access: Parameters<typeof tryBucket>[0]) {
-    const { kept, keep, isAt, rekey, forget } = yield* Places;
+    const { kept, keep, isAt, leave, rekey, forget } = yield* Places;
     const bucket = yield* tryBucket(access);
     const now = yield* kept;
     const known = now.step === "kept" ? [now.place] : [now.place, now.old];
@@ -54,7 +54,11 @@ const useBucket = Effect.fn("files.useBucket")(
     const place = yield* keep(bucket);
 
     yield* moveTo(place).pipe(
-      Effect.tapError(() => (place.kind === "bucket" ? forget(place.id) : Effect.void)),
+      Effect.tapError(() =>
+        place.kind === "bucket"
+          ? Effect.andThen(Effect.ignore(leave(place.id)), forget(place.id))
+          : Effect.void,
+      ),
     );
   },
   Effect.catchTags({
