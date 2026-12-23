@@ -6,5 +6,6 @@ export default defineConfig({
     isolate: false,
     maxWorkers: "50%",
     sequence: { concurrent: true },
+    testTimeout: 60_000,
   },
 });

@@ -485,5 +485,4 @@ it.live(
         expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
       }),
     ),
-  60_000,
 );

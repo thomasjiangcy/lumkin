@@ -107,5 +107,4 @@ it.live(
       const again = yield* run(["node"], { HOME: home });
       expect(again.stderr).toContain("hasn't joined a Lumkin yet");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  60_000,
 );

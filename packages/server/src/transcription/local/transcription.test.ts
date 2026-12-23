@@ -104,25 +104,22 @@ describe("transcribing on the server itself", { concurrent: false }, () => {
     }).pipe(Effect.provide(locally(NotModels))),
   );
 
-  it.live.skipIf(!here)(
-    "hears no words in a tone, and starts again after it is killed",
-    () =>
-      Effect.gen(function* () {
-        const { transcribe } = yield* LocalTranscription;
-        const recording = yield* tone;
+  it.live.skipIf(!here)("hears no words in a tone, and starts again after it is killed", () =>
+    Effect.gen(function* () {
+      const { transcribe } = yield* LocalTranscription;
+      const recording = yield* tone;
 
-        yield* linked;
-        expect(yield* transcribe(recording)).toBe("");
-        const [first = 0] = yield* running;
-        process.kill(first, "SIGKILL");
+      yield* linked;
+      expect(yield* transcribe(recording)).toBe("");
+      const [first = 0] = yield* running;
+      process.kill(first, "SIGKILL");
 
-        expect(yield* transcribe(recording)).toBe("");
-        const [second] = yield* running;
-        expect(second).not.toBe(first);
+      expect(yield* transcribe(recording)).toBe("");
+      const [second] = yield* running;
+      expect(second).not.toBe(first);
 
-        yield* Effect.sleep("1500 millis");
-        expect(yield* running).toEqual([]);
-      }).pipe(Effect.provide(locally(PublishedModels, "1 second"))),
-    30_000,
+      yield* Effect.sleep("1500 millis");
+      expect(yield* running).toEqual([]);
+    }).pipe(Effect.provide(locally(PublishedModels, "1 second"))),
   );
 });

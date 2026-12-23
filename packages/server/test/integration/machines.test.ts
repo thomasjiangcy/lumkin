@@ -506,50 +506,43 @@ it.live(
       expect(yield* fs.readFileString(`${home}/.local/bin/lumkin`)).toBe(fromSource);
       expect(yield* Effect.provideContext(machines, server)).toHaveLength(1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  30_000,
 );
 
-it.live(
-  "stops connecting in the background when told to, and once it's removed",
-  () =>
-    Effect.gen(function* () {
-      const { fs, home, installing: script, server } = yield* installing(sumsOf(fromSource));
-      const services = Effect.map(fs.readDirectory(home, { recursive: true }), (files) =>
-        files.filter((file) => /lumkin-node.*\.(plist|service)$/.test(file)),
-      );
+it.live("stops connecting in the background when told to, and once it's removed", () =>
+  Effect.gen(function* () {
+    const { fs, home, installing: script, server } = yield* installing(sumsOf(fromSource));
+    const services = Effect.map(fs.readDirectory(home, { recursive: true }), (files) =>
+      files.filter((file) => /lumkin-node.*\.(plist|service)$/.test(file)),
+    );
 
-      expect(yield* script.ended).toBe(0);
-      yield* Effect.provideContext(isOnline(true), server);
-      expect(yield* services).toHaveLength(1);
+    expect(yield* script.ended).toBe(0);
+    yield* Effect.provideContext(isOnline(true), server);
+    expect(yield* services).toHaveLength(1);
 
-      expect(yield* run(["node", "uninstall"], { HOME: home })).toMatchObject({ code: 0 });
-      yield* Effect.provideContext(isOnline(false), server);
-      expect(yield* services).toHaveLength(0);
+    expect(yield* run(["node", "uninstall"], { HOME: home })).toMatchObject({ code: 0 });
+    yield* Effect.provideContext(isOnline(false), server);
+    expect(yield* services).toHaveLength(0);
 
-      expect(yield* run(["node", "install"], { HOME: home })).toMatchObject({ code: 0 });
-      yield* Effect.provideContext(isOnline(true), server);
-      const [machine] = yield* Effect.provideContext(allMachines(), server);
-      yield* Effect.provideContext(remove(machine?.id ?? ""), server);
-      yield* Effect.provideContext(isOnline(false), server);
-      yield* services.pipe(
-        Effect.filterOrFail((files) => files.length === 0),
-        Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
-      );
-      expect(yield* fs.exists(identityFile(home))).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  60_000,
+    expect(yield* run(["node", "install"], { HOME: home })).toMatchObject({ code: 0 });
+    yield* Effect.provideContext(isOnline(true), server);
+    const [machine] = yield* Effect.provideContext(allMachines(), server);
+    yield* Effect.provideContext(remove(machine?.id ?? ""), server);
+    yield* Effect.provideContext(isOnline(false), server);
+    yield* services.pipe(
+      Effect.filterOrFail((files) => files.length === 0),
+      Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
+    );
+    expect(yield* fs.exists(identityFile(home))).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.live(
-  "installs nothing when the download doesn't match its checksum",
-  () =>
-    Effect.gen(function* () {
-      const { fs, home, installing: script, server } = yield* installing(sumsOf("something else"));
+it.live("installs nothing when the download doesn't match its checksum", () =>
+  Effect.gen(function* () {
+    const { fs, home, installing: script, server } = yield* installing(sumsOf("something else"));
 
-      yield* script.says("doesn't match its checksum");
-      expect(yield* script.ended).toBe(1);
-      expect(yield* fs.exists(`${home}/.local/bin/lumkin`)).toBe(false);
-      expect(yield* Effect.provideContext(machines, server)).toEqual([]);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  30_000,
+    yield* script.says("doesn't match its checksum");
+    expect(yield* script.ended).toBe(1);
+    expect(yield* fs.exists(`${home}/.local/bin/lumkin`)).toBe(false);
+    expect(yield* Effect.provideContext(machines, server)).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
