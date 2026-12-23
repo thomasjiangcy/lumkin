@@ -154,6 +154,74 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
   }),
 );
 
+it.live("shows what two steps gave back at once, and closes one without the other", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const finished = (id: number, toolCallId: string, text: string) => ({
+      type: "tool-finished" as const,
+      data: { toolCallId, content: [{ type: "text" as const, text }], isError: false },
+      id: uuid(id),
+      seq: id,
+      threadId: uuid(1),
+      createdAt: props.now,
+    });
+    const first = step("Ran ls");
+    const second = step("Ran pwd");
+    const outputs = () => Scene.children(scene.view, ToolOutput).map(({ props }) => props);
+    const listed = { thread: "main", eventId: uuid(3) };
+    const located = { thread: "main", eventId: uuid(4) };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...thread,
+        events: [
+          { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
+          {
+            type: "model-responded" as const,
+            data: {
+              api: "a",
+              provider: "p",
+              model: "m",
+              content: [
+                {
+                  type: "toolCall" as const,
+                  id: "call-1",
+                  name: "shell",
+                  arguments: { command: "ls" },
+                },
+                {
+                  type: "toolCall" as const,
+                  id: "call-2",
+                  name: "shell",
+                  arguments: { command: "pwd" },
+                },
+              ],
+              usage,
+              stopReason: "toolUse" as const,
+            },
+            id: uuid(2),
+            seq: 2,
+            threadId: uuid(1),
+            createdAt: props.now,
+          },
+          finished(3, "call-1", "trip.md"),
+          finished(4, "call-2", "/home/lumkin"),
+        ],
+      })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .click(thinkingLine)
+      .click(first)
+      .click(second)
+      .check(() => expect(outputs()).toEqual([listed, located]))
+      .click(first)
+      .check(() => expect(outputs()).toEqual([located]))
+      .click(second)
+      .check(() => expect(outputs()).toEqual([]));
+  }),
+);
+
 it.live("says the running call on the turn's line, and opens a step before it's done", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

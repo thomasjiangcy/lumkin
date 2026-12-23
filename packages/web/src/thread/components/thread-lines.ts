@@ -280,7 +280,7 @@ export const Line = (
           isOpen &&
             at !== null &&
             item.outputIn !== null &&
-            ToolOutput(h, { key: "output", props: { thread: at, eventId: item.outputIn } }),
+            ToolOutput(h, { key: item.outputIn, props: { thread: at, eventId: item.outputIn } }),
         );
     }
     case "connected":
