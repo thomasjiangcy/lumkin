@@ -1,0 +1,106 @@
+import SwiftUI
+
+private let model = OpenCard(id: "model", mark: .flame, title: "Connect a model to think with")
+private let google = OpenCard(id: "google", mark: .google, title: "Connect Google")
+private let telegram = OpenCard(id: "telegram", mark: .telegram, title: "Connect Telegram")
+private let transcription = OpenCard(
+  id: "transcription", mark: .audioLines, title: "Let Lumkin transcribe audio")
+private let search = OpenCard(id: "search", mark: .parallel, title: "Turn on web search")
+private let change = OpenCard(
+  id: "switch", mark: .anthropic, title: "Switch to your Claude plan?")
+private let lost = OpenCard(id: "lost", mark: .google, title: "Connect Google")
+
+private func page(of card: OpenCard) -> CardPage {
+  let sample = "http://localhost:5183/__workbench/AskPage/in-app-\(card.id)"
+  guard let address = URL(string: card == lost ? "http://localhost:1" : sample) else {
+    preconditionFailure("\(card.id) has no sample page")
+  }
+
+  return CardPage(card, at: address)
+}
+
+private let asked =
+  trip + [
+    you("20", "Can you put the inn in my calendar?"),
+    lumkin("21", "Yes, once Google is connected. I'll add it as soon as that's done."),
+  ]
+
+private struct Cards: View {
+  var cards: [OpenCard]
+  var items = asked
+  var draft = ""
+  var opened: String?
+  var startsTyping = false
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(
+        items: items,
+        writing: Writing(
+          draft: .constant(draft), startsTyping: startsTyping, cards: opened == nil ? cards : [],
+          page: page)),
+      side: Conversation(
+        items: family,
+        writing: Writing(draft: .constant(""), cards: opened == nil ? [] : cards, page: page)),
+      opened: opened, connection: .connected, lumkin: "lumkin.example.com",
+      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+  }
+}
+
+private struct Opened: View {
+  let card: OpenCard
+
+  @State private var isOpen = false
+
+  var body: some View {
+    Cards(cards: [card])
+      .sheet(isPresented: $isOpen) { CardSheet(page: page(of: card)) }
+      .task { isOpen = true }
+  }
+}
+
+private struct Answered: View {
+  @State private var isAnswered = false
+
+  var body: some View {
+    Cards(
+      cards: isAnswered ? [] : [change],
+      items: isAnswered
+        ? asked + [ThreadItem(id: "22", kind: .connected("Switched to your Claude plan"))] : asked
+    )
+    .task {
+      try? await Task.sleep(for: .seconds(7))
+      isAnswered = true
+    }
+  }
+}
+
+private struct Changing: View {
+  @State private var shown: [OpenCard] = []
+
+  var body: some View {
+    Cards(cards: shown).task {
+      for next in [[google], [google, transcription, change], [google, change], []] {
+        try? await Task.sleep(for: .seconds(1.5))
+        shown = next
+      }
+    }
+  }
+}
+
+let cards = [
+  Case("Cards/one", Cards(cards: [google])),
+  Case("Cards/some", Cards(cards: [google, transcription, change])),
+  Case("Cards/many", Cards(cards: [google, transcription, change, telegram, search, model])),
+  Case("Cards/answered", Answered()),
+  Case("Cards/changing", Changing()),
+  Case("Cards/typing", Cards(cards: [google], startsTyping: true)),
+  Case("Cards/thread", Cards(cards: [google], opened: "3")),
+  Case("Cards/open-google", Opened(card: google)),
+  Case("Cards/open-model", Opened(card: model)),
+  Case("Cards/open-telegram", Opened(card: telegram)),
+  Case("Cards/open-transcription", Opened(card: transcription)),
+  Case("Cards/open-search", Opened(card: search)),
+  Case("Cards/open-switch", Opened(card: change)),
+  Case("Cards/did-not-open", Opened(card: lost)),
+]

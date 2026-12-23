@@ -17,7 +17,7 @@ export const statuses = (
   } = {},
 ) => {
   const answers: Readonly<Record<string, unknown>> = {
-    "/connections/google": shown.google ?? { clientSaved: false, accounts: [] },
+    "/connections/google": shown.google ?? { clientSaved: false, canSetUp: true, accounts: [] },
     "/connections/telegram": shown.telegram ?? { bot: null, paired: false, largeFiles: false },
     "/connections/parallel": shown.parallel ?? { ranOut: false },
     "/connections/files": shown.files ?? { _tag: "Kept", place: { kind: "server" } },

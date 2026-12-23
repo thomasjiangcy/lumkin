@@ -58,7 +58,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
     Result: Schema.Struct({ ask: Schema.fromJsonString(Ask) }),
     execute: (id) => sql`
       select json_patch(coalesce(detail, '{}'),
-        json_object('toolCallId', tool_call_id, 'kind', kind)) as ask
+        json_object('id', id, 'toolCallId', tool_call_id, 'kind', kind)) as ask
       from asks where thread_id = ${id} and answer is null
       order by created_at, (select seq from events where events.thread_id = asks.thread_id
         and events.type = 'tool-started'
@@ -73,9 +73,9 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: string
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Id,
-    Result: Schema.Struct({ id: Id, eventId: Id, toolCallId: Schema.String }),
+    Result: Schema.Struct({ eventId: Id, toolCallId: Schema.String }),
     execute: (id) => sql`
-      select asks.id, events.id as eventId, asks.tool_call_id as toolCallId
+      select events.id as eventId, asks.tool_call_id as toolCallId
       from asks join events on events.thread_id = asks.thread_id
         and events.type = 'tool-started'
         and json_extract(events.data, '$.toolCallId') = asks.tool_call_id
@@ -85,9 +85,9 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: string
   });
   const open = yield* openAsks(threadId);
 
-  return (yield* find(threadId)).flatMap(({ id, eventId, toolCallId }) => {
+  return (yield* find(threadId)).flatMap(({ eventId, toolCallId }) => {
     const ask = open.find((open) => open.toolCallId === toolCallId);
-    return ask === undefined ? [] : [{ id, eventId, ask }];
+    return ask === undefined ? [] : [{ eventId, ask }];
   });
 });
 

@@ -1,3 +1,7 @@
 @import "../styles.css";
 @import "./brand-page.css" layer(pages);
 @import "./telegram-reference.css" layer(pages);
+
+body:has(.in-app) > iframe {
+  display: none;
+}

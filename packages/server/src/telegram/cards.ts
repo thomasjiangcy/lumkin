@@ -17,7 +17,6 @@ import { failureWords, type Why } from "./failures.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
-  readonly id: string;
   readonly ask: typeof Ask.Type;
   readonly ranOut: boolean;
   readonly local?: typeof LocalTranscriptionStatus.Type | null;
@@ -151,11 +150,12 @@ const filesWords = (status: typeof FileStoreStatus.Type) => {
 };
 
 export const cardFor = (
-  { id, ask, ranOut, local = null, files = null }: Asked,
+  { ask, ranOut, local = null, files = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
 ): Card => {
+  const { id } = ask;
   const notNow = { text: "Not now", callback_data: `no:${id}` };
   const page = `${origin}/asks/${id}`;
 

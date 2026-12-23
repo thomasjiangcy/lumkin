@@ -16,19 +16,23 @@ import {
 
 const origin = "https://lumkin.example";
 const google = cardFor(
-  { id: "4", ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+  { ask: { id: "4", toolCallId: "call", kind: "google" }, ranOut: false },
   42,
   origin,
 );
 const search = cardFor(
-  { id: "7", ask: { toolCallId: "call", kind: "search" }, ranOut: false },
+  { ask: { id: "7", toolCallId: "call", kind: "search" }, ranOut: false },
   42,
   origin,
 );
 const switching = cardFor(
   {
-    id: "5",
-    ask: { toolCallId: "call", kind: "switch-model", to: { provider: "claude_plan", name: null } },
+    ask: {
+      id: "5",
+      toolCallId: "call",
+      kind: "switch-model",
+      to: { provider: "claude_plan", name: null },
+    },
     ranOut: false,
   },
   42,
@@ -66,7 +70,7 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
 
 it("sends the owner to Lumkin's page to add a machine, with no code in the chat", () => {
   expect(
-    cardFor({ id: "8", ask: { toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
+    cardFor({ ask: { id: "8", toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
   ).toEqual({
     chat_id: 42,
     text: "You can add the machine from Lumkin's page.",
@@ -84,7 +88,7 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
 
 it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
   expect(
-    cardFor({ id: "8", ask: { toolCallId: "call", kind: "ios" }, ranOut: false }, 42, origin),
+    cardFor({ ask: { id: "8", toolCallId: "call", kind: "ios" }, ranOut: false }, 42, origin),
   ).toMatchObject({
     text: "You can connect the Lumkin app from Lumkin's page.",
     reply_markup: {
@@ -98,7 +102,7 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
 it("sends the owner to Lumkin's page for the key that large files need", () => {
   expect(
     cardFor(
-      { id: "8", ask: { toolCallId: "call", kind: "large-files" }, ranOut: false },
+      { ask: { id: "8", toolCallId: "call", kind: "large-files" }, ranOut: false },
       42,
       origin,
     ),
@@ -119,7 +123,7 @@ it.each(["button", "text"] as const)(
   "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
   (pageLinked) => {
     const card = cardFor(
-      { id: "7", ask: { toolCallId: "call", kind: "sign-ins" }, ranOut: false },
+      { ask: { id: "7", toolCallId: "call", kind: "sign-ins" }, ranOut: false },
       42,
       origin,
       pageLinked,
@@ -134,7 +138,7 @@ it.each(["button", "text"] as const)(
 
 it("sends the owner to Lumkin's page for an invite's link, and says when they joined", () => {
   const card = cardFor(
-    { id: "9", ask: { toolCallId: "call", kind: "invite", name: "Ana & Co" }, ranOut: false },
+    { ask: { id: "9", toolCallId: "call", kind: "invite", name: "Ana & Co" }, ranOut: false },
     42,
     origin,
   );
@@ -155,7 +159,7 @@ const transcribing = (
   pageLinked: "button" | "text" = "button",
 ) =>
   cardFor(
-    { id: "4", ask: { toolCallId: "call", kind: "transcription" }, ranOut: false, local },
+    { ask: { id: "4", toolCallId: "call", kind: "transcription" }, ranOut: false, local },
     42,
     origin,
     pageLinked,
@@ -219,7 +223,7 @@ it("writes out Cloudflare's address when Telegram won't take it as a button", ()
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
     cardFor(
-      { id: "4", ask: { toolCallId: "call", kind: "google" }, ranOut: false },
+      { ask: { id: "4", toolCallId: "call", kind: "google" }, ranOut: false },
       42,
       origin,
       "text",
@@ -247,7 +251,7 @@ it("asks before searching with Parallel's free tier, and offers a key once it ru
     },
   });
   expect(
-    cardFor({ id: "7", ask: { toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
+    cardFor({ ask: { id: "7", toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
   ).toEqual({
     chat_id: 42,
     text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
@@ -267,8 +271,8 @@ it("escapes what the card says", () => {
   expect(
     cardFor(
       {
-        id: "6",
         ask: {
+          id: "6",
           toolCallId: "call",
           kind: "switch-model",
           to: { provider: "openai_api", name: "a<b>&c" },
@@ -300,7 +304,7 @@ it("says how a card was answered, from the recorded answer", () => {
 
 const disconnecting = (from: typeof Disconnecting.Type) =>
   cardFor(
-    { id: "9", ask: { toolCallId: "call", kind: "disconnect", from }, ranOut: false },
+    { ask: { id: "9", toolCallId: "call", kind: "disconnect", from }, ranOut: false },
     42,
     origin,
   );
@@ -521,7 +525,7 @@ it("says a key it forgets still works until it's deleted where it came from", ()
 
 const keepingFiles = (files: typeof FileStoreStatus.Type) =>
   cardFor(
-    { id: "6", ask: { toolCallId: "call", kind: "files" }, ranOut: false, files },
+    { ask: { id: "6", toolCallId: "call", kind: "files" }, ranOut: false, files },
     42,
     origin,
   );

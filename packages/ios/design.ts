@@ -1,22 +1,29 @@
 import {
   ArrowDown,
   ArrowUp,
+  AudioLines,
   Camera,
   Check,
   ChevronRight,
   FileText,
   Folder,
+  HardDrive,
   Image,
+  MonitorSmartphone,
   Pause,
+  PcCase,
   Play,
   Plus,
   Reply,
   RotateCw,
   Square,
+  TabletSmartphone,
+  UserPlus,
   X,
 } from "lucide";
 
 import { flame } from "../web/src/components/flame.ts";
+import { marks } from "../web/src/components/logos.ts";
 import { designIn } from "../web/design.ts";
 
 const camel = (name: string) =>
@@ -38,18 +45,24 @@ const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 const icons = {
   ArrowDown,
   ArrowUp,
+  AudioLines,
   Camera,
   Check,
   ChevronRight,
   FileText,
   Folder,
+  HardDrive,
   Image,
+  MonitorSmartphone,
   Pause,
+  PcCase,
   Play,
   Plus,
   Reply,
   RotateCw,
   Square,
+  TabletSmartphone,
+  UserPlus,
   X,
 };
 
@@ -65,6 +78,34 @@ const drawn = (icon: (typeof icons)[keyof typeof icons]) => {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${filled.has(icon) ? "#000" : "none"}" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes.join("")}</svg>\n`;
 };
+
+const contents = (rest: object) =>
+  `${JSON.stringify({ ...rest, info: { author: "xcode", version: 1 } }, null, 2)}\n`;
+
+const markFiles = Object.entries(marks).flatMap(([name, { viewBox, paths }]) => {
+  const shapes = paths.map(
+    ({ d, fill }) =>
+      `<path fill-rule="evenodd" fill="${fill === "currentColor" ? "#000" : fill}" d="${d}"/>`,
+  );
+  const isOneColour = paths.every(({ fill }) => fill === "currentColor");
+
+  return [
+    [
+      `Assets.xcassets/${capital(name)}.imageset/Contents.json`,
+      contents({
+        images: [{ filename: "mark.svg", idiom: "universal" }],
+        properties: {
+          "preserves-vector-representation": true,
+          "template-rendering-intent": isOneColour ? "template" : "original",
+        },
+      }),
+    ],
+    [
+      `Assets.xcassets/${capital(name)}.imageset/mark.svg`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="${viewBox}">${shapes.join("")}</svg>\n`,
+    ],
+  ] as const;
+});
 
 const growsWith: Readonly<Record<string, string>> = {
   title: "largeTitle",
@@ -127,9 +168,6 @@ const eyesIn = (drawing = "") =>
 
 const extension = (type: string, lines: ReadonlyArray<string>) =>
   `nonisolated extension ${type} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
-
-const contents = (rest: object) =>
-  `${JSON.stringify({ ...rest, info: { author: "xcode", version: 1 } }, null, 2)}\n`;
 
 export const filesFor = (document: string): Readonly<Record<string, string>> => {
   const design = designIn(document);
@@ -216,6 +254,7 @@ ${eyesIn(flame.eyes)
     }),
     "Assets.xcassets/Flame.imageset/light.svg": flameIn("day"),
     "Assets.xcassets/Flame.imageset/dark.svg": flameIn("night"),
+    ...Object.fromEntries(markFiles),
     ...Object.fromEntries(
       Object.entries(icons).flatMap(([name, icon]) => [
         [

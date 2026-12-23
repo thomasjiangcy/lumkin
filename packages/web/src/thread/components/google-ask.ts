@@ -337,7 +337,7 @@ export const GoogleAskNoDeps = Html.component({
             ? h.p
                 .class("ask-note")
                 .children(
-                  `Finish signing in on Google's page, in the other tab. If Google shows an error there, ${model.canSetUp ? "check the return address on your client" : "tell whoever runs this Lumkin"}.`,
+                  `Finish signing in on Google's page. If Google shows an error there, ${model.canSetUp ? "check the return address on your client" : "tell whoever runs this Lumkin"}.`,
                 )
             : h.p
                 .class("ask-note")

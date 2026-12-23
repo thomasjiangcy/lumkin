@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node check.ts",
+    "check": "pnpm --filter @lumkin/web build && node check.ts",
     "format": "xcrun swift-format format --in-place --recursive Lumkin LumkinTests Workbench",
     "pictures": "node pictures.ts",
     "workbench": "node --watch-path=Lumkin --watch-path=Workbench workbench.ts"

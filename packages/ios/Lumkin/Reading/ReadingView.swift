@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct ReadingView: View {
   let account: Account
@@ -7,6 +8,7 @@ struct ReadingView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var threads: LiveThreads
   @State private var shelf: FileShelf
+  @State private var kept = WKWebsiteDataStore.nonPersistent()
   @State private var signingOut = false
   @State private var signOutFailed = false
 
@@ -58,7 +60,13 @@ struct ReadingView: View {
         stop: { Task { await thread.stop() } }, attached: thread.attachments.shown,
         attaching: Attaching(
           add: thread.attachments.add, remove: thread.attachments.remove,
-          retry: thread.attachments.retry, say: thread.attachments.say)))
+          retry: thread.attachments.retry, say: thread.attachments.say),
+        cards: thread.cards, page: page))
+  }
+
+  private func page(of card: OpenCard) -> CardPage {
+    CardPage(
+      card, at: LumkinServer(address: session.address).page(of: card), as: session, kept: kept)
   }
 
   private func follow() async {

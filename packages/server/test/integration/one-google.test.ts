@@ -123,3 +123,34 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
     (home) => lumkinWith({ google: google(home) }),
   ),
 );
+
+it.live("brings a sign-in started in the app back to it, for the person who started it", () =>
+  twoPeople(
+    ([ana, ben], home) =>
+      Effect.gen(function* () {
+        const hers = yield* using(home, ana);
+        const his = yield* using(home, ben);
+        const finish = "/connections/google/finish";
+        yield* hers.ask("/connections/google/client", client);
+
+        const signIn = Effect.gen(function* () {
+          const { location } = yield* hers.ask("/connections/google/start?app");
+          const sentBack = yield* consent(location ?? "", "ana@example.com");
+          const back = yield* hers.ask(`${finish}?${sentBack.toString()}`, undefined, "");
+
+          expect(back.status).toBe(302);
+          return new URL(back.location ?? "");
+        });
+
+        const first = yield* signIn;
+        expect(first.href).toMatch(/^lumkin:\/\/google\?/);
+        expect((yield* his.ask(`${finish}${first.search}`)).status).toBe(400);
+        expect((yield* hers.ask(`${finish}${first.search}`)).status).toBe(200);
+        expect((yield* hers.ask(`${finish}${first.search}`)).status).toBe(400);
+
+        const { text } = yield* hers.ask("/connections/google");
+        expect(JSON.parse(text)).toMatchObject({ accounts: ["ana@example.com"] });
+      }),
+    (home) => lumkinWith({ google: google(home) }),
+  ),
+);
