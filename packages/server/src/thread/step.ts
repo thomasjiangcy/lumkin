@@ -2,6 +2,7 @@ import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } fro
 import { LanguageModel, type Response } from "effect/ai";
 
 import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
+import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
 import { ToolRegistry } from "#tools/registry.ts";
@@ -101,6 +102,7 @@ const call = Effect.fnUntraced(function* (
     prompt: buildPrompt(events, request.instructions, {
       files: yield* loadFiles(inPrompt(events).kept),
       workspace: request.workspace,
+      timeZone: request.timeZone,
       fork: request.fork,
     }),
     toolkit: toToolkit(request.tools),
@@ -191,6 +193,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     instructions: yield* Instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
+    timeZone: (yield* readSettings())["locale.time_zone"],
     fork: yield* forkOf(claim.threadId),
   };
   let compacted = yield* compact(claim, yield* history(claim), request);

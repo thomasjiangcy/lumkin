@@ -195,7 +195,7 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       parts: [
         {
           type: "text",
-          text: expect.stringMatching(/^<message id="\d+">\nHere are my notes\.$/),
+          text: expect.stringMatching(/^<message id="\d+" at="[^"]+">\nHere are my notes\.$/),
         },
         {
           type: "text",

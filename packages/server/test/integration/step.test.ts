@@ -23,6 +23,7 @@ import { Database } from "#database/database.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import * as LocalFiles from "#files/local.ts";
 import { upload } from "#files/uploads.ts";
+import { guessTimeZone } from "#settings.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
@@ -120,19 +121,53 @@ it.live("records the reply and its reasoning, and sends both back", () =>
       stream: true,
       messages: [
         { role: "developer", parts: [{ type: "text", text: expect.stringContaining("Lumkin") }] },
-        { role: "user", parts: [{ type: "text", text: '<message id="1">\nHi.\n</message>' }] },
+        {
+          role: "user",
+          parts: [
+            {
+              type: "text",
+              text: expect.stringMatching(
+                /^<message id="1" at="\w{3} [\d-]{10}T[\d:]{5}Z">\nHi\.\n<\/message>$/,
+              ),
+            },
+          ],
+        },
         { role: "assistant", parts: [{ type: "text", text: "Hello." }] },
         {
           role: "user",
           parts: [
             {
               type: "text",
-              text: expect.stringMatching(/^<message id="\d+">\nAgain\.\n<\/message>$/),
+              text: expect.stringMatching(
+                /^<message id="\d+" at="\w{3} [\d-]{10}T[\d:]{5}Z">\nAgain\.\n<\/message>$/,
+              ),
             },
           ],
         },
       ],
     });
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("tells the model when each message was sent, in the owner's time zone", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+    ]);
+
+    yield* guessTimeZone("Asia/Tokyo");
+    yield* addInput({
+      threadId: main,
+      data: {
+        authorId: owner,
+        receivedAt: Date.UTC(2026, 11, 23, 16, 5),
+        content: [{ type: "text", text: "Hi." }],
+      },
+    }).pipe(Effect.andThen(iterate), Effect.provide(emulatedModel(url)));
+
+    expect((yield* calls(url))[0].messages.at(-1).parts[0].text).toBe(
+      '<message id="1" at="Thu 2026-12-24T01:05+09:00">\nHi.\n</message>',
+    );
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
@@ -162,7 +197,12 @@ it.live("sends the model the files a message has", () =>
         {
           role: "user",
           parts: [
-            { type: "text", text: '<message id="1">\nWhat\'s this?' },
+            {
+              type: "text",
+              text: expect.stringMatching(
+                /^<message id="1" at="\w{3} [\d-]{10}T[\d:]{5}Z">\nWhat's this\?$/,
+              ),
+            },
             { type: "text", text: 'The file "cat.png" (image/png, 9 bytes):' },
             { type: "file", mediaType: "image/png", bytes: 9 },
             {

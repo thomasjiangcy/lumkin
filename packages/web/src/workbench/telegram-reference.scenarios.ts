@@ -164,7 +164,7 @@ const fileParts = (f: FilePart, ws: boolean): ReadonlyArray<Rendered> => {
 
 export const tagged = (id: number, parts: ReadonlyArray<Rendered>): ReadonlyArray<Rendered> => {
   const w = [...parts];
-  const open = `<message id="${id}">`;
+  const open = `<message id="${id}" at="Thu 2026-12-17T17:33+08:00">`;
   const close = "</message>";
   const first = w[0];
   if (first?.k === "text") w[0] = { k: "text", s: `${open}\n${first.s}` };
