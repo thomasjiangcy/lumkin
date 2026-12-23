@@ -11,12 +11,14 @@ import {
   Stream,
 } from "effect";
 
+import type { StoredFile } from "@lumkin/api/content.ts";
 import {
   type Bot,
   type Card,
+  largestSent,
   type MessageRefused,
   Telegram,
-  type TelegramUnavailable,
+  TelegramUnavailable,
   type TokenRefused,
 } from "#connections/telegram.ts";
 import {
@@ -45,6 +47,7 @@ import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { openCards } from "#thread/asks.ts";
 import { fileStoreStatus } from "#files/status.ts";
+import { FileStore } from "#files/store.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -57,8 +60,9 @@ import {
   newSignInCard,
   runFailureNotice,
 } from "./cards.ts";
+import { fileElsewhere, fileLost } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
-import { eventWords, headed, parts } from "./format.ts";
+import { eventWords, headed, type Part, parts } from "./format.ts";
 
 const provider = "telegram";
 
@@ -81,6 +85,12 @@ type Next = {
       readonly html: string;
       readonly plain: string;
     }
+  | {
+      readonly kind: "file";
+      readonly index: number;
+      readonly file: typeof StoredFile.Type;
+      readonly original: boolean;
+    }
 );
 
 export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: string, since = 0) {
@@ -101,6 +111,21 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
           eventId: unsent.eventId,
           name: unsent.name,
           why: unsent.why,
+        });
+      }
+      continue;
+    }
+    if (unsent.kind === "files") {
+      const file = unsent.files?.sent?.[unsent.sent];
+
+      if (file !== undefined) {
+        return Option.some<Next>({
+          ...at,
+          kind: "file",
+          eventId: unsent.eventId,
+          index: unsent.sent,
+          file,
+          original: unsent.files?.originals === true,
         });
       }
       continue;
@@ -191,6 +216,57 @@ const persist = <A, R>(
         ),
     }),
   );
+
+const sendNotice = (
+  telegram: typeof Telegram.Service,
+  { token }: Bot,
+  chatId: number,
+  { html, plain }: Part,
+) => {
+  const card = { chat_id: chatId, link_preview_options: { is_disabled: true } } as const;
+
+  return telegram
+    .sendCard(token, { ...card, text: html, parse_mode: "HTML" })
+    .pipe(
+      Effect.catchTag("MessageRefused", (refused) =>
+        refused.chatGone
+          ? Effect.fail(refused)
+          : telegram.sendCard(token, { ...card, text: plain }),
+      ),
+    );
+};
+
+const sendFile = Effect.fn("telegram.sendFile")(function* (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  chatId: number,
+  { file, original }: Extract<Next, { kind: "file" }>,
+  elsewhere: Part,
+) {
+  const store = yield* FileStore;
+  const kept = yield* Effect.mapError(store.has(file.hash), () => new TelegramUnavailable({}));
+
+  if (Option.isNone(kept)) {
+    return yield* sendNotice(telegram, bot, chatId, fileLost(file));
+  }
+  if (file.size > largestSent) {
+    return yield* sendNotice(telegram, bot, chatId, elsewhere);
+  }
+
+  return yield* telegram
+    .sendFile(bot.token, chatId, {
+      name: file.name ?? "file",
+      mediaType: file.mediaType,
+      size: file.size,
+      contents: store.get(file.hash),
+      original,
+    })
+    .pipe(
+      Effect.catchTag("MessageRefused", (refused) =>
+        refused.chatGone ? Effect.fail(refused) : sendNotice(telegram, bot, chatId, elsewhere),
+      ),
+    );
+});
 
 const closeCards = Effect.fn("telegram.closeCards")(function* (
   telegram: typeof Telegram.Service,
@@ -404,6 +480,27 @@ const deliver = Effect.fn("telegram.deliver")(function* (
         eventId,
         part: 0,
       });
+      continue;
+    }
+    if (next.value.kind === "file") {
+      const { eventId, index, file } = next.value;
+      const sent = yield* persist(
+        telegram,
+        bot,
+        chatId,
+        sendFile(
+          telegram,
+          bot,
+          chatId,
+          next.value,
+          fileElsewhere(file, linked.value.audience, origin),
+        ),
+      );
+
+      if (Option.isNone(sent)) {
+        return;
+      }
+      yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
       continue;
     }
     const { eventId, index, html, plain } = next.value;

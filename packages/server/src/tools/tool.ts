@@ -21,6 +21,7 @@ export type Arguments = Schema.Top & {
 export type Sending = {
   readonly content: typeof Content.Type;
   readonly sent: ReadonlyArray<typeof StoredFile.Type>;
+  readonly originals?: boolean;
 };
 
 export type ToolResult = typeof Content.Type | Sending;

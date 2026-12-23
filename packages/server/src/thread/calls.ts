@@ -113,6 +113,7 @@ type Ran =
       readonly content: typeof Content.Type;
       readonly isError: boolean;
       readonly sent?: ReadonlyArray<typeof StoredFile.Type>;
+      readonly originals?: boolean;
     }
   | { readonly asked: Asking };
 

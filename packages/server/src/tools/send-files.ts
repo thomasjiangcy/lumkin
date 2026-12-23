@@ -52,11 +52,16 @@ export const sendFiles = makeTool({
     files: Schema.NonEmptyArray(Schema.String)
       .check(Schema.isMaxLength(filesPerMessage))
       .annotate({ description: "Paths, relative to the working folder or absolute." }),
+    originals: Schema.optionalKey(Schema.Boolean).annotate({
+      description:
+        "Chat apps shrink pictures. Set this when someone asks for the original or full quality.",
+    }),
   }),
   replay: "safe",
-  run: ({ files }) =>
+  run: ({ files, originals }) =>
     Effect.map(Effect.forEach([...new Set(files)], kept), (sent) => ({
       content: text(`Sent ${sent.map(({ name }) => name).join(", ")}.`),
       sent,
+      ...(originals === true ? { originals } : {}),
     })),
 });

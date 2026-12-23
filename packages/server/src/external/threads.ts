@@ -4,7 +4,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ModelFailure, turnFinished, UpcomingEvent } from "@lumkin/api/events.ts";
+import { ModelFailure, ToolFinished, turnFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
 
 export type Audience = "private" | "shared";
@@ -325,6 +325,7 @@ const Texts = Schema.fromJsonString(
 
 const Failure = Schema.fromJsonString(ModelFailure);
 const About = Schema.fromJsonString(UpcomingEvent);
+const Files = Schema.fromJsonString(ToolFinished);
 
 export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   externalThreadId: string,
@@ -338,24 +339,33 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     Request: Id,
     Result: Schema.Struct({
       eventId: Id,
-      kind: Schema.Literals(["reply", "failed"]),
+      kind: Schema.Literals(["reply", "files", "failed"]),
       name: Schema.NullOr(Schema.String),
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
       about: Schema.NullOr(About),
+      files: Schema.NullOr(Files),
       sent: Schema.Int,
     }),
     execute: (id) => sql`
       select events.seq, events.id as eventId, 'reply' as kind,
         case when events.type = 'sent' then coalesce(json_extract(events.data, '$.name'), '') end as name,
         json_extract(events.data, '$.content') as content, null as why,
-        json_extract(events.data, '$.event') as about,
+        json_extract(events.data, '$.event') as about, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.created_at >= ${since}
         and (events.type = 'sent' or (events.type = 'model-responded'
           and json_extract(events.data, '$.stopReason') = 'stop'))
+        and events.seq >= ${lastSent}
+      union all
+      select events.seq, events.id, 'files', null, null, null, null, events.data,
+        (select count(*) from external_messages
+          where external_messages.event_id = events.id)
+      from external_threads join events on events.thread_id = external_threads.thread_id
+      where external_threads.id = ${id} and events.type = 'tool-finished'
+        and json_extract(events.data, '$.sent') is not null and events.created_at >= ${since}
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', null, null,
@@ -367,7 +377,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
               where input.thread_id = events.thread_id and input.type = 'input'
                 and input.seq < events.seq), 0)
           order by responded.seq desc limit 1),
-        null,
+        null, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -376,7 +386,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', json_extract(events.data, '$.name'), null,
-        json_extract(events.data, '$.error'), null,
+        json_extract(events.data, '$.error'), null, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -387,18 +397,25 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     `,
   });
 
-  return (yield* find(externalThreadId)).map(({ eventId, kind, name, content, why, about, sent }) =>
-    kind === "failed"
-      ? { kind, eventId, sent, name, why }
-      : {
-          kind,
-          eventId,
-          sent,
-          name,
-          about,
-          text: (content ?? [])
-            .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
-            .join("\n\n"),
-        },
+  return (yield* find(externalThreadId)).map(
+    ({ eventId, kind, name, content, why, about, files, sent }) => {
+      switch (kind) {
+        case "failed":
+          return { kind, eventId, sent, name, why };
+        case "files":
+          return { kind, eventId, sent, files };
+        case "reply":
+          return {
+            kind,
+            eventId,
+            sent,
+            name,
+            about,
+            text: (content ?? [])
+              .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
+              .join("\n\n"),
+          };
+      }
+    },
   );
 });

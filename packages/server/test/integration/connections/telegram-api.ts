@@ -113,6 +113,25 @@ interface Asked {
 
 const Body = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 
+const uploaded = async (bytes: Buffer, contentType: string) => {
+  const form = await new Response(new Uint8Array(bytes), {
+    headers: { "content-type": contentType },
+  }).formData();
+  const fields: Record<string, unknown> = {};
+
+  for (const [name, value] of form) {
+    fields[name] =
+      typeof value === "string"
+        ? value
+        : {
+            name: value.name,
+            type: value.type,
+            text: Buffer.from(await value.arrayBuffer()).toString("latin1"),
+          };
+  }
+  return fields;
+};
+
 export const startTelegramBot = (
   token: string,
   username: string,
@@ -130,18 +149,21 @@ export const startTelegramBot = (
           `/bot${token}/`,
           "",
         );
-        let text = "";
+        const chunks: Array<Buffer> = [];
         const answer = (result: unknown) => {
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify({ ok: true, result }));
         };
 
-        request.setEncoding("utf8");
-        request.on("data", (chunk: string) => {
-          text += chunk;
+        request.on("data", (chunk: Buffer) => {
+          chunks.push(chunk);
         });
-        request.on("end", () => {
-          const body = Schema.decodeSync(Body)(text);
+        request.on("end", async () => {
+          const bytes = Buffer.concat(chunks);
+          const contentType = request.headers["content-type"] ?? "";
+          const body = contentType.startsWith("multipart/form-data")
+            ? await uploaded(bytes, contentType)
+            : Schema.decodeSync(Body)(bytes.toString());
 
           if (method === "getUpdates") {
             const { offset } = body;
