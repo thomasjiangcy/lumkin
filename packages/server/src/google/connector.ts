@@ -9,6 +9,7 @@ import { isOperator } from "#control/members.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
 import { service } from "./calendars.ts";
+import { mailbox } from "./mailbox.ts";
 
 const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
@@ -52,7 +53,7 @@ const disconnect = Effect.fn("google.connector.disconnect")(function* (account: 
     }),
   );
   yield* calendars.forget({ service, account });
-  yield* mcp.signOut(account);
+  yield* mcp.close(yield* mailbox(account));
 
   return { result: disconnectedResult(account) };
 });
