@@ -12,7 +12,7 @@ const rules = [
     id: "add",
     match: { textContains: "Add my laptop" },
     times: 1,
-    reply: [{ type: "tool_call", name: "add_machine", arguments: {} }],
+    reply: [{ type: "tool_call", name: "machines__add", arguments: {} }],
   },
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];

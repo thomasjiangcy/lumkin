@@ -133,7 +133,7 @@ const oneEvent = Effect.fnUntraced(function* (threadId: string, id: string) {
   return (
     found ??
     (yield* new CantSchedule({
-      why: `There's no event ${id} here that you can change. Check with list_events.`,
+      why: `There's no event ${id} here that you can change. Check with calendar__list_events.`,
     }))
   );
 });
@@ -456,14 +456,14 @@ const pick = Effect.fnUntraced(function* (
 ) {
   if (which === undefined || on === undefined) {
     return yield* new CantSchedule({
-      why: `${event.title} repeats, so say which: this, following or all, with the date list_events gives after on. Ask them if it isn't clear.`,
+      why: `${event.title} repeats, so say which: this, following or all, with the date calendar__list_events gives after on. Ask them if it isn't clear.`,
     });
   }
   const date = isDay(on) || isTime(on, "UTC") ? dateOn(series, on) : undefined;
 
   return date === undefined
     ? yield* new CantSchedule({
-        why: `${event.title} isn't on ${on}. Give the date list_events gives after on.`,
+        why: `${event.title} isn't on ${on}. Give the date calendar__list_events gives after on.`,
       })
     : { on: date, which };
 });

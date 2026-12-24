@@ -64,7 +64,7 @@ const finished = (reason: "done" | "failed" | "stopped") =>
 const shell = {
   type: "toolCall" as const,
   id: "call-1",
-  name: "shell",
+  name: "workspace__shell",
   arguments: { command: "ls" },
 };
 
@@ -111,24 +111,26 @@ describe("project", () => {
   });
 
   it("says in plain words what changing a setting or answering in a thread did", () => {
-    expect(toolWords("update_setting", { key: "ui.show_steps", value: true })).toEqual({
+    expect(toolWords("settings__update", { key: "ui.show_steps", value: true })).toEqual({
       doing: "Changing a setting",
       did: "Changed a setting",
       tally: { one: "changed a setting", many: expect.any(Function) },
     });
-    expect(toolWords("update_setting", {}).tally?.many(2)).toBe("changed 2 settings");
-    expect(toolWords("reply_in_thread", {}).did).toBe("Answered in a thread");
-    expect(toolWords("reply_in_thread", {}).tally?.many(3)).toBe("answered in 3 threads");
-    expect(toolWords("transcribe", { from_messages: [3] }).did).toBe("Transcribed audio");
-    expect(toolWords("fetch_files", { from_messages: [3] })).toMatchObject({
+    expect(toolWords("settings__update", {}).tally?.many(2)).toBe("changed 2 settings");
+    expect(toolWords("thread__reply", {}).did).toBe("Answered in a thread");
+    expect(toolWords("thread__reply", {}).tally?.many(3)).toBe("answered in 3 threads");
+    expect(toolWords("thread__transcribe", { from_messages: [3] }).did).toBe("Transcribed audio");
+    expect(toolWords("thread__fetch_files", { from_messages: [3] })).toMatchObject({
       doing: "Getting your files",
       did: "Got your files",
     });
-    expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
-    expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
-    expect(toolWords("connect", { service: "search" }).did).toBe("Got more web searches");
-    expect(toolWords("connect", { service: "transcription" }).did).toBe("Turned on transcription");
-    expect(toolWords("disconnect", { service: "transcription" }).did).toBe(
+    expect(toolWords("settings__connect", { service: "model" }).did).toBe("Connected a model");
+    expect(toolWords("settings__connect", { service: "google" }).did).toBe("Connected Google");
+    expect(toolWords("settings__connect", { service: "search" }).did).toBe("Got more web searches");
+    expect(toolWords("settings__connect", { service: "transcription" }).did).toBe(
+      "Turned on transcription",
+    );
+    expect(toolWords("settings__disconnect", { service: "transcription" }).did).toBe(
       "Turned off transcription",
     );
   });
@@ -139,7 +141,12 @@ describe("project", () => {
     ).toEqual({ doing: "Using Gmail", did: "Used Gmail" });
     expect(toolWords("codemode", { code: 'return await docs("gmail")' }).did).toBe("Ran a script");
 
-    const connect = { type: "toolCall" as const, id: "call-1", name: "connect", arguments: {} };
+    const connect = {
+      type: "toolCall" as const,
+      id: "call-1",
+      name: "settings__connect",
+      arguments: {},
+    };
     const asked = logged({
       type: "tool-finished",
       data: { toolCallId: "call-1", isError: false, asked: true },
@@ -185,7 +192,7 @@ describe("project", () => {
       project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
     ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
 
-    const machine = { ...connect, name: "add_machine" };
+    const machine = { ...connect, name: "machines__add" };
     const added = [
       input(1, "Add my server."),
       responded([machine], "toolUse"),
@@ -206,7 +213,10 @@ describe("project", () => {
     const invited = project(
       [
         input(1, "Invite Ana."),
-        responded([{ ...connect, name: "invite_person", arguments: { name: "Ana" } }], "toolUse"),
+        responded(
+          [{ ...connect, name: "settings__invite_person", arguments: { name: "Ana" } }],
+          "toolUse",
+        ),
         asked,
         answered({ kind: "invite", name: "Ana" }),
       ],
@@ -220,7 +230,7 @@ describe("project", () => {
   });
 
   it("waits on a card it asked with, then says how the owner answered", () => {
-    const search = { type: "toolCall" as const, id: "call-1", name: "web_search", arguments: {} };
+    const search = { type: "toolCall" as const, id: "call-1", name: "web__search", arguments: {} };
     const asked = [
       input(1, "What's the news?"),
       responded([search], "toolUse"),
@@ -404,11 +414,11 @@ describe("folded", () => {
     const events = [
       input(1, "Where should I stay?"),
       responded(
-        [{ type: "thinking", thinking: "Search first." }, call("call-1", "web_search")],
+        [{ type: "thinking", thinking: "Search first." }, call("call-1", "web__search")],
         "toolUse",
       ),
       done("call-1"),
-      responded([...text("Two look good. Checking one."), call("call-2", "web_fetch")], "toolUse"),
+      responded([...text("Two look good. Checking one."), call("call-2", "web__fetch")], "toolUse"),
       done("call-2"),
       responded(text("Stay at Tombo-no-yu.")),
       finished("done"),
@@ -429,7 +439,7 @@ describe("folded", () => {
   it("keeps the line's key as steps come in, and takes over the wait while the turn runs", () => {
     const first = [
       input(1, "Where should I stay?"),
-      responded([call("call-1", "web_search")], "toolUse"),
+      responded([call("call-1", "web__search")], "toolUse"),
     ];
     const later = [...first, done("call-1")];
     const lineOf = (events: ReadonlyArray<ThreadEvent>) => {
@@ -476,7 +486,7 @@ describe("folded", () => {
   it("keeps the reply to a card, and starts a new line of steps once it's answered", () => {
     const events = [
       input(1, "What's new?"),
-      responded([call("call-1", "web_search")], "toolUse"),
+      responded([call("call-1", "web__search")], "toolUse"),
       logged({
         type: "tool-finished",
         data: { toolCallId: "call-1", isError: false, asked: true },
@@ -487,7 +497,7 @@ describe("folded", () => {
         type: "answered",
         data: { toolCallId: "call-1", answer: "connected", connected: { kind: "search" } },
       }),
-      responded([call("call-2", "web_search")], "toolUse"),
+      responded([call("call-2", "web__search")], "toolUse"),
       done("call-2"),
       responded(text("Here's the news.")),
       finished("done"),
@@ -520,11 +530,11 @@ describe("summaryOf", () => {
   it("counts each kind of call in the order it first came, failed ones too", () => {
     expect(
       summaryOf([
-        tool("web_search"),
-        tool("web_fetch"),
-        tool("web_search"),
-        tool("web_fetch"),
-        tool("web_fetch", {}, { failed: true }),
+        tool("web__search"),
+        tool("web__fetch"),
+        tool("web__search"),
+        tool("web__fetch"),
+        tool("web__fetch", {}, { failed: true }),
         tool("codemode", { code: "gmail.get_thread({ id })" }),
       ]),
     ).toBe("Searched the web twice, fetched 3 pages, used Gmail");
@@ -533,12 +543,12 @@ describe("summaryOf", () => {
   it("names three kinds, then how many more", () => {
     expect(
       summaryOf([
-        tool("read_file"),
-        tool("web_search"),
-        tool("shell"),
-        tool("edit_file"),
-        tool("write_file"),
-        tool("read_file"),
+        tool("workspace__read"),
+        tool("web__search"),
+        tool("workspace__shell"),
+        tool("workspace__edit"),
+        tool("workspace__write"),
+        tool("workspace__read"),
       ]),
     ).toBe("Read 2 files, searched the web, ran a command and 2 more");
   });
@@ -547,7 +557,7 @@ describe("summaryOf", () => {
     expect(summaryOf([{ kind: "thought", key: "t", heading: null, text: "Hm." }])).toBe(
       "Thought it over",
     );
-    expect(summaryOf([tool("connect", {}, { state: "skipped" })])).toBe(
+    expect(summaryOf([tool("settings__connect", {}, { state: "skipped" })])).toBe(
       "Skipped connecting Google",
     );
   });
@@ -555,13 +565,13 @@ describe("summaryOf", () => {
 
 describe("runningStep", () => {
   it("shows a running call over one not started, and never one waiting on the owner", () => {
-    const asked = tool("web_fetch", {}, { state: "asked" });
-    const running = tool("shell", {}, { state: "running" });
-    const waiting = tool("connect", {}, { state: "waiting" });
+    const asked = tool("web__fetch", {}, { state: "asked" });
+    const running = tool("workspace__shell", {}, { state: "running" });
+    const waiting = tool("settings__connect", {}, { state: "waiting" });
 
-    expect(runningStep([tool("web_search"), asked, waiting, running])).toBe(running);
+    expect(runningStep([tool("web__search"), asked, waiting, running])).toBe(running);
     expect(runningStep([waiting, asked])).toBe(asked);
-    expect(runningStep([tool("web_search"), waiting])).toBe(null);
+    expect(runningStep([tool("web__search"), waiting])).toBe(null);
   });
 });
 
@@ -610,7 +620,7 @@ describe("handing a message to a thread", () => {
         {
           type: "toolCall",
           id: "call-9",
-          name: "reply_in_thread",
+          name: "thread__reply",
           arguments: { messageId: asked.seq },
         },
       ],
@@ -695,7 +705,7 @@ describe("withoutFinishedSteps", () => {
   it("keeps the line saying what was connected", () => {
     const events = [
       input(1, "Add my server."),
-      responded([call("call-1", "add_machine")], "toolUse"),
+      responded([call("call-1", "machines__add")], "toolUse"),
       logged({
         type: "tool-finished",
         data: { toolCallId: "call-1", isError: false, asked: true },
@@ -731,15 +741,15 @@ describe("withoutFinishedSteps", () => {
   it("leaves a finished turn looking as it did with its steps hidden, and the same when done twice", () => {
     const events = [
       input(1, "Book a ryokan."),
-      responded([thinking, said("Looking."), call("call-1", "shell")], "toolUse"),
+      responded([thinking, said("Looking."), call("call-1", "workspace__shell")], "toolUse"),
       done("call-1"),
       input(2, "With a bath."),
-      responded([call("call-2", "shell")], "toolUse"),
+      responded([call("call-2", "workspace__shell")], "toolUse"),
       done("call-2"),
       responded([thinking, said("Booked."), said("Anything else?")]),
       finished("done"),
       input(3, "No."),
-      responded([said("I'll answer there."), call("call-3", "reply_in_thread")], "toolUse"),
+      responded([said("I'll answer there."), call("call-3", "thread__reply")], "toolUse"),
       done("call-3"),
       responded([]),
       finished("done"),
@@ -765,7 +775,7 @@ describe("withoutFinishedSteps", () => {
     });
     const events = [
       input(1, "Make me a packing list."),
-      responded([call("call-1", "send_files")], "toolUse"),
+      responded([call("call-1", "thread__send_files")], "toolUse"),
       sending,
       responded(text("Here you go.")),
       finished("done"),
@@ -799,7 +809,7 @@ describe("withoutFinishedSteps", () => {
     const events = [
       input(1, "Hi."),
       failing("Busy."),
-      responded([call("call-1", "shell")], "toolUse"),
+      responded([call("call-1", "workspace__shell")], "toolUse"),
       failing("Down."),
       finished("failed"),
     ];
@@ -810,7 +820,7 @@ describe("withoutFinishedSteps", () => {
   });
 
   it("leaves the turn in progress alone", () => {
-    const running = [input(1, "Hi."), responded([call("call-1", "shell")], "toolUse")];
+    const running = [input(1, "Hi."), responded([call("call-1", "workspace__shell")], "toolUse")];
 
     expect(withoutFinishedSteps(running)).toEqual(running);
   });

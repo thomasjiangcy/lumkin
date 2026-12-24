@@ -139,7 +139,7 @@ export const handOff = Effect.fn("threads.handOff")(function* (
   });
 
   if (fromThread !== main) {
-    return yield* new CantHandOff({ why: "reply_in_thread works only in main." });
+    return yield* new CantHandOff({ why: "thread__reply works only in main." });
   }
 
   const id = yield* sql.withTransaction(

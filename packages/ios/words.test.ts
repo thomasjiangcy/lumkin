@@ -51,13 +51,13 @@ const values = {
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
   ...["model", "search", "telegram", "transcription", "files", "google"].map((service) => ({
-    tool: "connect",
+    tool: "settings__connect",
     arguments: { service },
   })),
   ...["search", "telegram", "transcription", "google", ...ModelProvider.literals].map(
-    (service) => ({ tool: "disconnect", arguments: { service } }),
+    (service) => ({ tool: "settings__disconnect", arguments: { service } }),
   ),
-  { tool: "disconnect", arguments: { service: "google", account: "ana@example.com" } },
+  { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
   ...["gmail.search({})", "calendar.list ()", "gmail"].map((code) => ({
     tool: "codemode",
     arguments: { code },

@@ -14,7 +14,7 @@ it.live("invites someone from a card, who gets a Lumkin of their own on the page
       {
         id: "ask",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "invite_person", arguments: { name: "Ana" } }],
+        reply: [{ type: "tool_call", name: "settings__invite_person", arguments: { name: "Ana" } }],
       },
       { id: "wait", match: {}, reply: [{ type: "text", text: "Send her the link." }] },
     ]);

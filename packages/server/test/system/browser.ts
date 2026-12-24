@@ -33,7 +33,7 @@ export const connectingIOS = [
   {
     id: "ask",
     match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "connect_ios", arguments: {} }],
+    reply: [{ type: "tool_call", name: "settings__connect_ios", arguments: {} }],
   },
   { id: "wait", match: {}, reply: [{ type: "text", text: "Ready when you are." }] },
 ];

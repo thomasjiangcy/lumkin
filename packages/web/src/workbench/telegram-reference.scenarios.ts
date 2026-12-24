@@ -136,7 +136,9 @@ const tooBig =
 
 const fileParts = (f: FilePart, ws: boolean): ReadonlyArray<Rendered> => {
   if (!f.hash) {
-    return [{ k: "text", s: `${nameOf(f)} isn't downloaded yet. fetch_files can try to get it.` }];
+    return [
+      { k: "text", s: `${nameOf(f)} isn't downloaded yet. thread__fetch_files can try to get it.` },
+    ];
   }
   const how = shown(f);
   const head = ws ? `${nameOf(f)}, at ${pathOf(f)}:` : `${nameOf(f)}:`;
@@ -291,7 +293,7 @@ export const groups: ReadonlyArray<Group> = [
           },
         ],
         n: [
-          "Text files are inlined as the first page of read_file: up to 1,000 lines or 40,000 bytes, whichever comes first.",
+          "Text files are inlined as the first page of workspace__read: up to 1,000 lines or 40,000 bytes, whichever comes first.",
         ],
       },
       {
@@ -313,7 +315,7 @@ export const groups: ReadonlyArray<Group> = [
         ],
         n: [
           "5,000 lines of about 83 bytes each, so the 40,000-byte page ends at line 478.",
-          "Without a workspace the rest can't be reached. With one, read_file can carry on from line 479 at the path given.",
+          "Without a workspace the rest can't be reached. With one, workspace__read can carry on from line 479 at the path given.",
         ],
       },
       {
@@ -566,7 +568,7 @@ export const groups: ReadonlyArray<Group> = [
     id: "missing",
     title: "Files Lumkin doesn't get",
     intro:
-      "The part keeps its name, type, size and origin but has no hash. Nothing is lost: fetch_files can try again, except for files over 1 GB.",
+      "The part keeps its name, type, size and origin but has no hash. Nothing is lost: thread__fetch_files can try again, except for files over 1 GB.",
     items: [
       {
         t: "Over 20 MB",
@@ -586,7 +588,7 @@ export const groups: ReadonlyArray<Group> = [
           "[sent trip.mov, too big to download, as Telegram gives bots files up to 20 MB] Our trip",
         n: [
           "Telegram says the size up front, so Lumkin never calls getFile.",
-          "fetch_files gets it through the owner's Telegram API key, up to 1 GB. Without one, Lumkin asks for it with a card.",
+          "thread__fetch_files gets it through the owner's Telegram API key, up to 1 GB. Without one, Lumkin asks for it with a card.",
         ],
       },
       {
@@ -600,7 +602,7 @@ export const groups: ReadonlyArray<Group> = [
         today: "[sent plan.pdf, which Lumkin couldn't download]",
         n: [
           "The message still arrives and the turn still starts.",
-          "No reason is stored, so the model can't say why it failed; fetch_files says so if it fails again.",
+          "No reason is stored, so the model can't say why it failed; thread__fetch_files says so if it fails again.",
         ],
       },
       {
@@ -632,7 +634,7 @@ export const groups: ReadonlyArray<Group> = [
         today: "[sent dump.sql, which Lumkin couldn't download]",
         n: [
           "file_size is optional in Telegram's documents, so this can happen.",
-          "The size is unknown, so the part can't show it was too big. The model sees the retry wording, and fetch_files then reports that Telegram says it's too big.",
+          "The size is unknown, so the part can't show it was too big. The model sees the retry wording, and thread__fetch_files then reports that Telegram says it's too big.",
         ],
       },
     ],
@@ -678,7 +680,7 @@ export const groups: ReadonlyArray<Group> = [
           { u: 431, c: [pic("d84f2a6c19", 192210)] },
           {
             call: {
-              name: "web_search",
+              name: "web__search",
               args: { query: "Hakone ryokan with private outdoor bath" },
             },
           },
@@ -769,9 +771,9 @@ export const groups: ReadonlyArray<Group> = [
   },
   {
     id: "retry",
-    title: "Retrying with fetch_files",
+    title: "Retrying with thread__fetch_files",
     intro:
-      "fetch_files { from_messages } fetches every missing file in the messages named. Each message is checked against the calling thread. The fetched file comes back in the tool result, and the original message is left as it was.",
+      "thread__fetch_files { from_messages } fetches every missing file in the messages named. Each message is checked against the calling thread. The fetched file comes back in the tool result, and the original message is left as it was.",
     items: [
       {
         t: "A retry that works",
@@ -779,7 +781,7 @@ export const groups: ReadonlyArray<Group> = [
         tg: [{ m: doc(67, "plan.pdf", "application/pdf", 1048576) }],
         tl: [
           { u: 427, c: [F("plan.pdf", "application/pdf", 1048576, { id: "BQACAgUAAxkB…d67" })] },
-          { call: { name: "fetch_files", args: { from_messages: [427] } } },
+          { call: { name: "thread__fetch_files", args: { from_messages: [427] } } },
           {
             res: [
               T("Message 427:"),
@@ -811,7 +813,7 @@ export const groups: ReadonlyArray<Group> = [
               F("trip.mov", "video/quicktime", 327155712, { id: "BQACAgUAAxkB…d66" }),
             ],
           },
-          { call: { name: "fetch_files", args: { from_messages: [427, 426] } } },
+          { call: { name: "thread__fetch_files", args: { from_messages: [427, 426] } } },
           {
             res: [
               T("Message 427:"),
@@ -834,7 +836,7 @@ export const groups: ReadonlyArray<Group> = [
         s: "proposed",
         tg: [],
         tl: [
-          { call: { name: "fetch_files", args: { from_messages: [999, 412] } } },
+          { call: { name: "thread__fetch_files", args: { from_messages: [999, 412] } } },
           {
             res: "Message 999: there's no such message in this thread.\nMessage 412: nothing to fetch. Its files are already here.",
           },
@@ -848,7 +850,7 @@ export const groups: ReadonlyArray<Group> = [
         s: "proposed",
         tg: [],
         tl: [
-          { call: { name: "fetch_files", args: { from_messages: [427, 429] } } },
+          { call: { name: "thread__fetch_files", args: { from_messages: [427, 429] } } },
           {
             res: 'Message 427: "plan.pdf" still couldn\'t be downloaded: Telegram didn\'t answer. Try again later.\nMessage 429: Telegram says "dump.sql" is too big for bots to download. Ask the owner to send it another way.',
             fail: true,
@@ -897,13 +899,13 @@ export const groups: ReadonlyArray<Group> = [
               },
               {
                 k: "text",
-                s: 'Ben (message 977): The file "photo.jpg" (image/jpeg, 210334 bytes) isn\'t downloaded yet. fetch_files can try to get it.',
+                s: 'Ben (message 977): The file "photo.jpg" (image/jpeg, 210334 bytes) isn\'t downloaded yet. thread__fetch_files can try to get it.',
               },
               { k: "text", s: "Chanel (message 978): anyone been to this ramen place?" },
               { k: "text", s: "Chanel: @LumkinBot is this place any good?" },
             ],
           },
-          { call: { name: "fetch_files", args: { from_messages: [977] } } },
+          { call: { name: "thread__fetch_files", args: { from_messages: [977] } } },
           {
             res: [
               T("Message 977:"),

@@ -61,7 +61,13 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       {
         id: "ask",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "shell", arguments: { command: "echo hi > note.txt" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "workspace__shell",
+            arguments: { command: "echo hi > note.txt" },
+          },
+        ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: done }] },
     ]);

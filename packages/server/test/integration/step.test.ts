@@ -290,7 +290,7 @@ it.live("runs the tool the model calls and sends its result back", () =>
       "started current_time",
       {
         result:
-          "2026-11-26T12:00:00.000Z, in UTC. The owner's time zone isn't known, so ask them where they're based and save it with update_setting.",
+          "2026-11-26T12:00:00.000Z, in UTC. The owner's time zone isn't known, so ask them where they're based and save it with settings__update.",
         isError: false,
       },
       { content: [{ type: "text", text: "Done." }], stopReason: "stop" },
@@ -298,7 +298,7 @@ it.live("runs the tool the model calls and sends its result back", () =>
     ]);
     const [asked, answered] = yield* calls(url);
     expect(asked).toMatchObject({
-      tools: ["current_time", "read_output", "grep_output", "web_fetch"],
+      tools: ["current_time", "outputs__read", "outputs__grep", "web__fetch"],
     });
     expect(JSON.stringify(answered)).toContain("2026-11-26T12:00:00.000Z");
   }).pipe(Effect.scoped, Effect.provide([NewData, TestClock.layer()])),
@@ -467,7 +467,7 @@ it.live("keeps a result too long to send whole, for the model to read in pieces"
     const [, , , finished] = yield* replies;
     expect(finished).toEqual({
       result: expect.stringContaining(
-        `line 1000\n[3000 lines, 29 KB in all. Left out: lines 1001–2000. read_output with call_id "${callId}" and offset 1001 reads them, and grep_output searches all of it.]\nline 2001\n`,
+        `line 1000\n[3000 lines, 29 KB in all. Left out: lines 1001–2000. outputs__read with call_id "${callId}" and offset 1001 reads them, and outputs__grep searches all of it.]\nline 2001\n`,
       ),
       isError: false,
     });

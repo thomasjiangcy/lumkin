@@ -1,7 +1,7 @@
 import type { Kind } from "./kind.ts";
 
 const reaches =
-  "Nobody sees your replies here. Only send_message reaches the thread the automation was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, don't send anything.";
+  "Nobody sees your replies here. Only thread__send_message reaches the thread the automation was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, don't send anything.";
 
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 

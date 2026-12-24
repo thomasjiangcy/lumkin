@@ -36,14 +36,14 @@ const disconnects = {
   id: "disconnect",
   times: 1,
   match: { textContains: "Disconnect Telegram" },
-  reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "telegram" } }],
+  reply: [{ type: "tool_call", name: "settings__disconnect", arguments: { service: "telegram" } }],
 };
 
 const connects = {
   id: "connect",
   times: 1,
   match: { textContains: "Connect Telegram" },
-  reply: [{ type: "tool_call", name: "connect", arguments: { service: "telegram" } }],
+  reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } }],
 };
 
 const changesASetting = {
@@ -51,7 +51,11 @@ const changesASetting = {
   times: 1,
   match: { textContains: "Show your steps" },
   reply: [
-    { type: "tool_call", name: "update_setting", arguments: { key: "ui.show_steps", value: true } },
+    {
+      type: "tool_call",
+      name: "settings__update",
+      arguments: { key: "ui.show_steps", value: true },
+    },
   ],
 };
 

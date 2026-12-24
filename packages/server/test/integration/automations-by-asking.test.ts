@@ -433,9 +433,11 @@ it.live("changes and deletes reminders, and keeps them apart from work", () =>
       "“Bins, blue ones too.” is set for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo].",
     );
     expect(yield* changeReminder(main, { id: 1, paused: true })).toContain("is paused.");
-    expect(yield* why(change(main, { id: 1, name: "x" }))).toContain("so use update_reminder.");
+    expect(yield* why(change(main, { id: 1, name: "x" }))).toContain(
+      "so use schedule__update_reminder.",
+    );
     expect(yield* why(changeReminder(main, { id: 2, message: "x" }))).toBe(
-      "Bins reminder isn't a reminder, so use update_automation.",
+      "Bins reminder isn't a reminder, so use schedule__update_automation.",
     );
     expect(yield* why(changeReminder(main, { id: 9 }))).toBe(
       `There's nothing set up with the id ${nothing} here. There's 1 (“Bins, blue ones too.”), 2 (Bins reminder).`,

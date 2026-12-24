@@ -551,7 +551,7 @@ it.live("says how old its copy is when the service can't be reached, or ends the
       const out = yield* listed();
       expect(events(out)).toHaveLength(2);
       expect(out).toContain(
-        `The calendars of ${ana} couldn't be checked just now, so this is how it was at 2026-12-22T16:00. Google no longer lets you in, and the owner can sign in again with connect.`,
+        `The calendars of ${ana} couldn't be checked just now, so this is how it was at 2026-12-22T16:00. Google no longer lets you in, and the owner can sign in again with settings__connect.`,
       );
     }),
   ),

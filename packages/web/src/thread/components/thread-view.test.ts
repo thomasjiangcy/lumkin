@@ -67,7 +67,12 @@ const thread = {
         provider: "p",
         model: "m",
         content: [
-          { type: "toolCall" as const, id: "call-1", name: "shell", arguments: { command: "ls" } },
+          {
+            type: "toolCall" as const,
+            id: "call-1",
+            name: "workspace__shell",
+            arguments: { command: "ls" },
+          },
         ],
         usage,
         stopReason: "toolUse" as const,
@@ -190,13 +195,13 @@ it.live("shows what two steps gave back at once, and closes one without the othe
                 {
                   type: "toolCall" as const,
                   id: "call-1",
-                  name: "shell",
+                  name: "workspace__shell",
                   arguments: { command: "ls" },
                 },
                 {
                   type: "toolCall" as const,
                   id: "call-2",
-                  name: "shell",
+                  name: "workspace__shell",
                   arguments: { command: "pwd" },
                 },
               ],
@@ -253,7 +258,12 @@ it.live("says the running call on the turn's line, and opens a step before it's 
               provider: "p",
               model: "m",
               content: [
-                { type: "toolCall" as const, id: "call-1", name: "shell", arguments: { command } },
+                {
+                  type: "toolCall" as const,
+                  id: "call-1",
+                  name: "workspace__shell",
+                  arguments: { command },
+                },
                 { type: "toolCall" as const, id: "call-2", name: "current_time", arguments: {} },
               ],
               usage,
@@ -264,7 +274,7 @@ it.live("says the running call on the turn's line, and opens a step before it's 
             threadId: uuid(1),
             createdAt: props.now,
           },
-          started(3, "call-1", "shell"),
+          started(3, "call-1", "workspace__shell"),
           started(4, "call-2", "current_time"),
         ],
       })
@@ -1606,7 +1616,7 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
 const searching = {
   type: "toolCall" as const,
   id: "call-search",
-  name: "web_search",
+  name: "web__search",
   arguments: { objective: "Kyoto concerts this weekend", queries: ["Kyoto Concert Hall"] },
 };
 
@@ -1639,7 +1649,7 @@ const waitingToSearch = {
     }),
     logged(3, {
       type: "tool-started" as const,
-      data: { toolCallId: "call-search", name: "web_search", arguments: searching.arguments },
+      data: { toolCallId: "call-search", name: "web__search", arguments: searching.arguments },
     }),
     logged(4, {
       type: "tool-finished" as const,

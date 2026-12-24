@@ -98,7 +98,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       'model.reasoning_effort takes low, medium, high, xhigh or max, or empty for the usual one for the model, not "huge".',
     );
     expect(yield* refused("model.provider", "chatgpt_plan")).toBe(
-      "The owner hasn't connected their ChatGPT plan, so ask them to with the connect tool. Connected: none.",
+      "The owner hasn't connected their ChatGPT plan, so ask them to with settings__connect. Connected: none.",
     );
     expect(yield* settings).toEqual({
       "ui.show_steps": false,
@@ -119,7 +119,7 @@ it.live("gives the time in the owner's time zone, and asks where they are until 
       {
         type: "text",
         text: expect.stringMatching(
-          /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z, in UTC\. The owner's time zone isn't known, so ask them where they're based and save it with update_setting\.$/,
+          /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z, in UTC\. The owner's time zone isn't known, so ask them where they're based and save it with settings__update\.$/,
         ),
       },
     ]);

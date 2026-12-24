@@ -75,7 +75,7 @@ const whyNot = (reason: string, message: string) => {
     case "accessNotConfigured":
       return "the Google Calendar API is off for the app Lumkin signs in with. Whoever set it up can turn it on at Google.";
     case "insufficientPermissions":
-      return "it wasn't given access to the calendar. The owner can sign in again with connect, and tick Calendar.";
+      return "it wasn't given access to the calendar. The owner can sign in again with settings__connect, and tick Calendar.";
     case "forbiddenForNonOrganizer":
       return "only whoever organises the event can change that.";
     default:

@@ -700,13 +700,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't see its picture. To get what's said in it: transcribe({\"from_messages\":[409]})\n</message>"
+          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't see its picture. To get what's said in it: thread__transcribe({\"from_messages\":[409]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't see its picture. To get what's said in it: transcribe({\"from_messages\":[409]})\n</message>"
+          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't see its picture. To get what's said in it: thread__transcribe({\"from_messages\":[409]})\n</message>"
         }
       ]
     }
@@ -779,7 +779,7 @@
         },
         {
           "type": "text",
-          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[410]})\n</message>"
+          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[410]})\n</message>"
         }
       ],
       "workspace": [
@@ -789,7 +789,7 @@
         },
         {
           "type": "text",
-          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[410]})\n</message>"
+          "text": "A file (video/mp4, 0:14 long, 8812345 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[410]})\n</message>"
         }
       ]
     }
@@ -848,13 +848,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"411\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
+          "text": "<message id=\"411\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"411\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[411]})\n</message>"
+          "text": "<message id=\"411\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (audio/ogg, 0:07 long, 28455 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[411]})\n</message>"
         }
       ]
     }
@@ -917,13 +917,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"412\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[412]})\n</message>"
+          "text": "<message id=\"412\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[412]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"412\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[412]})\n</message>"
+          "text": "<message id=\"412\" at=\"Thu 2026-12-17T17:33+08:00\">\nA recorded message (video/mp4, 0:09 long, 1204331 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[412]})\n</message>"
         }
       ]
     }
@@ -985,13 +985,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"413\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[413]})\n</message>"
+          "text": "<message id=\"413\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[413]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"413\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[413]})\n</message>"
+          "text": "<message id=\"413\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"interview.mp3\" (audio/mpeg, 30:34 long, 6291456 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[413]})\n</message>"
         }
       ]
     }
@@ -1396,7 +1396,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ],
       "workspace": [
@@ -1406,7 +1406,7 @@
         },
         {
           "type": "text",
-          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[420]})\n</message>"
+          "text": "The file \"trip.mov\" (video/quicktime, 327155712 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[420]})\n</message>"
         }
       ]
     }
@@ -1464,13 +1464,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"421\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[421]})\n</message>"
+          "text": "<message id=\"421\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[421]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"421\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[421]})\n</message>"
+          "text": "<message id=\"421\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"plan.pdf\" (application/pdf, 1048576 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[421]})\n</message>"
         }
       ]
     }
@@ -1528,13 +1528,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"422\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[422]})\n</message>"
+          "text": "<message id=\"422\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[422]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"422\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[422]})\n</message>"
+          "text": "<message id=\"422\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"site-photos.zip\" (application/zip, 19922944 bytes) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[422]})\n</message>"
         }
       ]
     }
@@ -1590,13 +1590,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"423\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[423]})\n</message>"
+          "text": "<message id=\"423\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[423]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"423\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: fetch_files({\"from_messages\":[423]})\n</message>"
+          "text": "<message id=\"423\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"dump.sql\" (application/sql, size unknown) isn't downloaded yet. To try again: thread__fetch_files({\"from_messages\":[423]})\n</message>"
         }
       ]
     }

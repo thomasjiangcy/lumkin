@@ -33,7 +33,7 @@ export const telegramConnected = Effect.fn("telegram.connected")((username: stri
 );
 
 export const largeFilesResult =
-  "The owner set up downloading files over 20 MB from Telegram. Call fetch_files again for the ones they sent.";
+  "The owner set up downloading files over 20 MB from Telegram. Call thread__fetch_files again for the ones they sent.";
 
 export const largeFilesAllowed = Effect.fn("telegram.largeFilesAllowed")(() =>
   nowConnected({ kind: "large-files" }, largeFilesResult),

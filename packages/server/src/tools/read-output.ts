@@ -5,7 +5,7 @@ import { formatPage, pageArguments, readPage } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 export const readOutput = makeTool({
-  name: "read_output",
+  name: "outputs__read",
   description:
     "Reads lines of a tool result that was too long to show whole, a page at a time. The result says which call_id and offset to use.",
   parameters: Schema.Struct({

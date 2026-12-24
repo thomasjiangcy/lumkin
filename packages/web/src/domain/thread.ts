@@ -155,61 +155,61 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
   const arg = (key: string) => (Predicate.hasProperty(args, key) ? asString(args[key]) : "");
 
   switch (name) {
-    case "shell":
+    case "workspace__shell":
       return {
         doing: "Running",
         did: "Ran",
         code: arg("command"),
         tally: counted("ran a command", (n) => `ran ${n} commands`),
       };
-    case "read_file":
+    case "workspace__read":
       return {
         doing: "Reading",
         did: "Read",
         code: arg("path"),
         tally: counted("read a file", (n) => `read ${n} files`),
       };
-    case "write_file":
+    case "workspace__write":
       return {
         doing: "Writing",
         did: "Wrote",
         code: arg("path"),
         tally: counted("wrote a file", (n) => `wrote ${n} files`),
       };
-    case "edit_file":
+    case "workspace__edit":
       return {
         doing: "Editing",
         did: "Edited",
         code: arg("path"),
         tally: counted("edited a file", (n) => `edited ${n} files`),
       };
-    case "fetch_files":
+    case "thread__fetch_files":
       return {
         doing: "Getting your files",
         did: "Got your files",
         tally: counted("got your files", () => "got your files"),
       };
-    case "transcribe":
+    case "thread__transcribe":
       return {
         doing: "Transcribing audio",
         did: "Transcribed audio",
         tally: counted("transcribed audio", () => "transcribed audio"),
       };
-    case "web_fetch":
+    case "web__fetch":
       return {
         doing: "Fetching",
         did: "Fetched",
         code: arg("url"),
         tally: counted("fetched a page", (n) => `fetched ${n} pages`),
       };
-    case "web_search":
+    case "web__search":
       return {
         doing: "Searching the web for",
         did: "Searched the web for",
         code: arg("objective"),
         tally: counted("searched the web", (n) => `searched the web ${times(n)}`),
       };
-    case "connect":
+    case "settings__connect":
       return arg("service") === "model"
         ? { doing: "Connecting a model", did: "Connected a model" }
         : arg("service") === "telegram"
@@ -221,127 +221,127 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
               : arg("service") === "search"
                 ? { doing: "Getting more web searches", did: "Got more web searches" }
                 : { doing: "Connecting Google", did: "Connected Google" };
-    case "add_machine":
+    case "machines__add":
       return { doing: "Adding a machine", did: "Added a machine" };
-    case "connect_ios":
+    case "settings__connect_ios":
       return { doing: "Connecting the Lumkin app", did: "Connected the Lumkin app" };
-    case "show_sign_ins":
+    case "settings__show_sign_ins":
       return {
         doing: "Finding where you're signed in",
         did: "Showed where you're signed in",
       };
-    case "invite_person":
+    case "settings__invite_person":
       return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
-    case "list_machines":
+    case "machines__list":
       return {
         doing: "Checking your machines",
         did: "Checked your machines",
         tally: counted("checked your machines", () => "checked your machines"),
       };
-    case "rename_machine":
+    case "machines__rename":
       return { doing: "Renaming a machine", did: "Renamed a machine" };
-    case "remove_machine":
+    case "machines__remove":
       return { doing: "Removing a machine", did: "Removed a machine" };
-    case "close_card":
+    case "thread__close_card":
       return { doing: "Closing a card", did: "Closed a card" };
-    case "disconnect":
+    case "settings__disconnect":
       return disconnectWords(arg("service"), arg("account"));
     case "codemode":
       return scriptWords(arg("code"));
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
     case "change_setting":
-    case "update_setting":
+    case "settings__update":
       return {
         doing: "Changing a setting",
         did: "Changed a setting",
         tally: counted("changed a setting", (n) => `changed ${n} settings`),
       };
-    case "reply_in_thread":
+    case "thread__reply":
       return {
         doing: "Answering in a thread",
         did: "Answered in a thread",
         tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
       };
-    case "create_event_reminder":
-    case "create_reminder":
+    case "schedule__create_event_reminder":
+    case "schedule__create_reminder":
       return {
         doing: "Setting a reminder",
         did: "Set a reminder",
         tally: counted("set a reminder", (n) => `set ${n} reminders`),
       };
-    case "update_event_reminder":
-    case "update_reminder":
+    case "schedule__update_event_reminder":
+    case "schedule__update_reminder":
       return { doing: "Changing a reminder", did: "Changed a reminder" };
-    case "create_automation":
+    case "schedule__create_automation":
       return { doing: `Setting up ${arg("name")}`, did: `Set up ${arg("name")}` };
-    case "list_scheduled":
+    case "schedule__list":
       return {
         doing: "Checking what's set up",
         did: "Checked what's set up",
         tally: counted("checked what's set up", () => "checked what's set up"),
       };
-    case "update_automation":
+    case "schedule__update_automation":
       return { doing: "Changing what's set up", did: "Changed what's set up" };
-    case "delete_scheduled":
+    case "schedule__delete":
       return { doing: "Deleting what was set up", did: "Deleted what was set up" };
-    case "create_event":
+    case "calendar__create_event":
       return {
         doing: `Adding ${arg("title")} to your calendar`,
         did: `Added ${arg("title")} to your calendar`,
         tally: counted("added an event", (n) => `added ${n} events`),
       };
-    case "list_events":
+    case "calendar__list_events":
       return {
         doing: "Checking your calendar",
         did: "Checked your calendar",
         tally: counted("checked your calendar", () => "checked your calendar"),
       };
-    case "update_event":
+    case "calendar__update_event":
       return {
         doing: "Changing an event",
         did: "Changed an event",
         tally: counted("changed an event", (n) => `changed ${n} events`),
       };
-    case "delete_event":
+    case "calendar__delete_event":
       return {
         doing: "Deleting an event",
         did: "Deleted an event",
         tally: counted("deleted an event", (n) => `deleted ${n} events`),
       };
-    case "list_calendars":
+    case "calendar__list_calendars":
       return {
         doing: "Checking your calendars",
         did: "Checked your calendars",
         tally: counted("checked your calendars", () => "checked your calendars"),
       };
-    case "answer_invitation":
+    case "calendar__answer_invitation":
       return { doing: "Answering an invitation", did: "Answered an invitation" };
-    case "set_main_calendar":
+    case "calendar__set_main":
       return { doing: "Changing where new events go", did: "Changed where new events go" };
-    case "share_calendar":
+    case "calendar__share":
       return { doing: "Changing who sees a calendar", did: "Changed who sees a calendar" };
-    case "query":
+    case "history__query":
       return {
         doing: "Looking through your history",
         did: "Looked through your history",
         tally: counted("looked through your history", () => "looked through your history"),
       };
-    case "send_message":
+    case "thread__send_message":
       return {
         doing: "Sending a message",
         did: "Sent a message",
         tally: counted("sent a message", (n) => `sent ${n} messages`),
       };
-    case "send_files":
+    case "thread__send_files":
       return {
         doing: "Sending files",
         did: "Sent files",
         tally: counted("sent files", () => "sent files"),
       };
-    case "read_output":
+    case "outputs__read":
       return { doing: "Reading the output", did: "Read the output" };
-    case "grep_output":
+    case "outputs__grep":
       return {
         doing: "Searching the output for",
         did: "Searched the output for",

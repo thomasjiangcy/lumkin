@@ -41,7 +41,9 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
       const run = yield* find(runThreadId);
 
       if (Option.isNone(run)) {
-        return yield* new CantSend({ why: "send_message works only in an automation's run." });
+        return yield* new CantSend({
+          why: "thread__send_message works only in an automation's run.",
+        });
       }
       if (run.value.deleted) {
         return yield* new CantSend({ why: "This automation was deleted, so nothing was sent." });

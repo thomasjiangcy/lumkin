@@ -27,7 +27,7 @@ const format = (result: RunResult, timeout: Duration.Duration) =>
     .join("\n");
 
 export const shell = makeTool({
-  name: "shell",
+  name: "workspace__shell",
   description:
     "Runs a command with sh in the working folder and returns its output and exit code. Each call starts a new shell, so cd and variables don't carry over. Commands run on the computer Lumkin itself runs on, as its user.",
   parameters: Schema.Struct({

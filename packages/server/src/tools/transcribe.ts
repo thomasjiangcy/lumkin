@@ -12,7 +12,7 @@ const Fetched = Schema.Struct({ content: Schema.fromJsonString(Content) });
 const sameOrigin = Schema.toEquivalence(Schema.Json);
 
 export const transcribe = makeTool({
-  name: "transcribe",
+  name: "thread__transcribe",
   description:
     "Turns the audio in these messages into text. You can't hear audio, so use it when you need what's said in an audio file or a video, or to try a recorded message again. It gives you words only, so it's no use for music without any.",
   parameters: Schema.Struct({
@@ -57,7 +57,7 @@ export const transcribe = makeTool({
               );
 
         if (stored === undefined) {
-          return [{ ok: false, words: "It isn't downloaded yet. Use fetch_files first." }];
+          return [{ ok: false, words: "It isn't downloaded yet. Use thread__fetch_files first." }];
         }
         const transcript =
           stored.transcript !== undefined && "text" in stored.transcript

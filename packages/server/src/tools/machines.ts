@@ -23,7 +23,7 @@ const withId = Effect.fnUntraced(function* (id: string) {
   return machine;
 });
 
-const id = Schema.String.annotate({ description: "The machine's id, from list_machines." });
+const id = Schema.String.annotate({ description: "The machine's id, from machines__list." });
 
 const timeIn = (zone: string) => (time: number) => {
   const at = DateTime.makeUnsafe(time);
@@ -35,7 +35,7 @@ const timeIn = (zone: string) => (time: number) => {
 };
 
 export const listMachines = makeTool({
-  name: "list_machines",
+  name: "machines__list",
   description:
     "Lists the computers the owner added, with each one's id, name, whether it's online, its system, and the Lumkin release it runs.",
   parameters: noArguments,
@@ -63,7 +63,7 @@ export const listMachines = makeTool({
 });
 
 export const renameMachine = makeTool({
-  name: "rename_machine",
+  name: "machines__rename",
   description: "Renames one of the owner's machines, when they ask. No two share a name.",
   parameters: Schema.Struct({
     id,
@@ -88,7 +88,7 @@ export const renameMachine = makeTool({
 });
 
 export const removeMachine = makeTool({
-  name: "remove_machine",
+  name: "machines__remove",
   description:
     "Removes one of the owner's machines, when they ask. It shows them a card in the thread to confirm, and waits for their answer. A removed machine can't connect again unless they add it again.",
   parameters: Schema.Struct({ id }),

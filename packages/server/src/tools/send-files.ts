@@ -75,7 +75,7 @@ const kept = Effect.fnUntraced(function* (threadId: string, path: string) {
 });
 
 export const sendFiles = makeTool({
-  name: "send_files",
+  name: "thread__send_files",
   description:
     "Sends files to the people in this chat. It's the only way they can get a file you made. They arrive right away, before the rest of your reply.",
   parameters: Schema.Struct({

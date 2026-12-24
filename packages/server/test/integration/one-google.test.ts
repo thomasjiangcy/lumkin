@@ -21,13 +21,16 @@ const calling = (id: string, words: string, name: string, input: Record<string, 
 
 const rules = [
   { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
-  calling("connect", "Connect Google", "connect", { service: "google" }),
+  calling("connect", "Connect Google", "settings__connect", { service: "google" }),
   calling("mine", "Whose email", "codemode", { code: "return await gmail.whoami({})" }),
-  calling("hers", "Disconnect Ana", "disconnect", {
+  calling("hers", "Disconnect Ana", "settings__disconnect", {
     service: "google",
     account: "ana@example.com",
   }),
-  calling("his", "Disconnect Bo", "disconnect", { service: "google", account: "bo@example.com" }),
+  calling("his", "Disconnect Bo", "settings__disconnect", {
+    service: "google",
+    account: "bo@example.com",
+  }),
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];
 

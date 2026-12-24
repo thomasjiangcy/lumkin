@@ -46,7 +46,7 @@ const decode = (bytes: Uint8Array, charset: string | undefined) => {
 
 export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
   makeTool({
-    name: "web_fetch",
+    name: "web__fetch",
     description:
       "Fetches a web page and returns its main content as Markdown, under its title, without menus, sidebars or footers. Text that isn't HTML comes back as it is. Only public addresses can be reached.",
     parameters: Schema.Struct({

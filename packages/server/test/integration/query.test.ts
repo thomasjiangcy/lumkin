@@ -31,7 +31,7 @@ const talk = (threadId: string, authorId: string, said: string, answered: string
     yield* takeInputs(claim);
     yield* appendEvent(claim, {
       type: "tool-started",
-      data: { toolCallId: `call-${said}`, name: "web_fetch", arguments: { url: said } },
+      data: { toolCallId: `call-${said}`, name: "web__fetch", arguments: { url: said } },
     });
     yield* appendEvent(claim, {
       type: "tool-finished",
@@ -93,8 +93,8 @@ it.live(
       expect(
         yield* rows("select name, input ->> 'url', result, failed from tool_calls order by input"),
       ).toEqual([
-        ["web_fetch", "Book the dentist", "A page.", 0],
-        ["web_fetch", "Dinner at eight?", "A page.", 0],
+        ["web__fetch", "Book the dentist", "A page.", 0],
+        ["web__fetch", "Dinner at eight?", "A page.", 0],
       ]);
 
       const [sent] = yield* sql<{

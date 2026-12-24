@@ -120,7 +120,7 @@ nonisolated enum ModelPart: Decodable, Equatable {
 
   var isStep: Bool {
     switch self {
-    case .toolCall(_, let name, _): name != "reply_in_thread"
+    case .toolCall(_, let name, _): name != "thread__reply"
     case .thinking(let words): !words.isBlank
     case .text, .other: false
     }

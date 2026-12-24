@@ -103,7 +103,9 @@ it.live("takes Google's word that a calendar changed, for whoever it's about", (
           {
             id: "disconnect",
             match: { textContains: "Disconnect it", hasToolResult: false },
-            reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "google" } }],
+            reply: [
+              { type: "tool_call", name: "settings__disconnect", arguments: { service: "google" } },
+            ],
           },
           { id: "done", reply: [{ type: "text", text: "Done." }] },
         ]);

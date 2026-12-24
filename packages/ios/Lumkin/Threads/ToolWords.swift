@@ -33,91 +33,91 @@ nonisolated struct ToolWords: Equatable {
   init(for tool: String, _ arguments: Arguments) {
     self =
       switch tool {
-      case "shell":
+      case "workspace__shell":
         Self(
           "Running", "Ran", code: arguments["command"],
           tally: Tally("ran a command", "ran % commands"))
-      case "read_file":
+      case "workspace__read":
         Self(
           "Reading", "Read", code: arguments["path"], tally: Tally("read a file", "read % files"))
-      case "write_file":
+      case "workspace__write":
         Self(
           "Writing", "Wrote", code: arguments["path"], tally: Tally("wrote a file", "wrote % files")
         )
-      case "edit_file":
+      case "workspace__edit":
         Self(
           "Editing", "Edited", code: arguments["path"],
           tally: Tally("edited a file", "edited % files"))
-      case "fetch_files": Self("Getting your files", "Got your files")
-      case "transcribe": Self("Transcribing audio", "Transcribed audio")
-      case "web_fetch":
+      case "thread__fetch_files": Self("Getting your files", "Got your files")
+      case "thread__transcribe": Self("Transcribing audio", "Transcribed audio")
+      case "web__fetch":
         Self(
           "Fetching", "Fetched", code: arguments["url"],
           tally: Tally("fetched a page", "fetched % pages"))
-      case "web_search":
+      case "web__search":
         Self(
           "Searching the web for", "Searched the web for", code: arguments["objective"],
           tally: Tally("searched the web", "searched the web %times"))
-      case "connect": Self(connecting: arguments["service"])
-      case "add_machine": Self("Adding a machine", "Added a machine")
-      case "connect_ios": Self("Connecting the Lumkin app", "Connected the Lumkin app")
-      case "show_sign_ins":
+      case "settings__connect": Self(connecting: arguments["service"])
+      case "machines__add": Self("Adding a machine", "Added a machine")
+      case "settings__connect_ios": Self("Connecting the Lumkin app", "Connected the Lumkin app")
+      case "settings__show_sign_ins":
         Self("Finding where you're signed in", "Showed where you're signed in")
-      case "invite_person":
+      case "settings__invite_person":
         Self("Inviting \(arguments["name"])", "Invited \(arguments["name"])")
-      case "list_machines": Self("Checking your machines", "Checked your machines")
-      case "rename_machine": Self("Renaming a machine", "Renamed a machine")
-      case "remove_machine": Self("Removing a machine", "Removed a machine")
-      case "close_card": Self("Closing a card", "Closed a card")
-      case "disconnect":
+      case "machines__list": Self("Checking your machines", "Checked your machines")
+      case "machines__rename": Self("Renaming a machine", "Renamed a machine")
+      case "machines__remove": Self("Removing a machine", "Removed a machine")
+      case "thread__close_card": Self("Closing a card", "Closed a card")
+      case "settings__disconnect":
         Self(disconnecting: arguments["service"], account: arguments["account"])
       case "codemode": Self(running: arguments["code"])
       case "current_time": Self("Checking the time", "Checked the time")
-      case "change_setting", "update_setting":
+      case "change_setting", "settings__update":
         Self(
           "Changing a setting", "Changed a setting",
           tally: Tally("changed a setting", "changed % settings"))
-      case "reply_in_thread":
+      case "thread__reply":
         Self(
           "Answering in a thread", "Answered in a thread",
           tally: Tally("answered in a thread", "answered in % threads"))
-      case "create_event_reminder", "create_reminder":
+      case "schedule__create_event_reminder", "schedule__create_reminder":
         Self(
           "Setting a reminder", "Set a reminder", tally: Tally("set a reminder", "set % reminders"))
-      case "update_event_reminder", "update_reminder":
+      case "schedule__update_event_reminder", "schedule__update_reminder":
         Self("Changing a reminder", "Changed a reminder")
-      case "create_automation":
+      case "schedule__create_automation":
         Self("Setting up \(arguments["name"])", "Set up \(arguments["name"])")
-      case "list_scheduled": Self("Checking what's set up", "Checked what's set up")
-      case "update_automation": Self("Changing what's set up", "Changed what's set up")
-      case "delete_scheduled": Self("Deleting what was set up", "Deleted what was set up")
-      case "create_event":
+      case "schedule__list": Self("Checking what's set up", "Checked what's set up")
+      case "schedule__update_automation": Self("Changing what's set up", "Changed what's set up")
+      case "schedule__delete": Self("Deleting what was set up", "Deleted what was set up")
+      case "calendar__create_event":
         Self(
           "Adding \(arguments["title"]) to your calendar",
           "Added \(arguments["title"]) to your calendar",
           tally: Tally("added an event", "added % events"))
-      case "list_events": Self("Checking your calendar", "Checked your calendar")
-      case "update_event":
+      case "calendar__list_events": Self("Checking your calendar", "Checked your calendar")
+      case "calendar__update_event":
         Self(
           "Changing an event", "Changed an event",
           tally: Tally("changed an event", "changed % events"))
-      case "delete_event":
+      case "calendar__delete_event":
         Self(
           "Deleting an event", "Deleted an event",
           tally: Tally("deleted an event", "deleted % events"))
-      case "list_calendars": Self("Checking your calendars", "Checked your calendars")
-      case "answer_invitation": Self("Answering an invitation", "Answered an invitation")
-      case "set_main_calendar":
+      case "calendar__list_calendars": Self("Checking your calendars", "Checked your calendars")
+      case "calendar__answer_invitation": Self("Answering an invitation", "Answered an invitation")
+      case "calendar__set_main":
         Self("Changing where new events go", "Changed where new events go")
-      case "share_calendar":
+      case "calendar__share":
         Self("Changing who sees a calendar", "Changed who sees a calendar")
-      case "query": Self("Looking through your history", "Looked through your history")
-      case "send_files": Self("Sending files", "Sent files")
-      case "send_message":
+      case "history__query": Self("Looking through your history", "Looked through your history")
+      case "thread__send_files": Self("Sending files", "Sent files")
+      case "thread__send_message":
         Self(
           "Sending a message", "Sent a message", tally: Tally("sent a message", "sent % messages"))
-      case "read_output": Self("Reading the output", "Read the output")
-      case "grep_output":
+      case "outputs__read": Self("Reading the output", "Read the output")
+      case "outputs__grep":
         Self(
           "Searching the output for", "Searched the output for", code: arguments["pattern"],
           tally: Tally("searched the output", "searched the output %times"))

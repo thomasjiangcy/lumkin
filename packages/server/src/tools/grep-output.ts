@@ -15,8 +15,8 @@ const compile = (pattern: string) =>
   });
 
 export const grepOutput = makeTool({
-  name: "grep_output",
-  description: `Finds the lines that match a JavaScript regular expression in a tool result that was too long to show whole. Returns up to ${maxMatches} lines with their numbers, for read_output's offset.`,
+  name: "outputs__grep",
+  description: `Finds the lines that match a JavaScript regular expression in a tool result that was too long to show whole. Returns up to ${maxMatches} lines with their numbers, for outputs__read's offset.`,
   parameters: Schema.Struct({
     call_id: Schema.String.annotate({
       description: "The call_id named where the result was shortened.",

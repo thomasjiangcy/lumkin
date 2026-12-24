@@ -415,7 +415,7 @@ const Hero = (h: H) =>
           .class("lead")
           .children(
             "Every Telegram message becomes one Lumkin message: an optional text part and at most one file part. Whether the model sees the file depends on three things: whether Lumkin got the bytes, the file's type and its size. Files Lumkin couldn't get stay in the message as a reference, and ",
-            h.code("fetch_files"),
+            h.code("thread__fetch_files"),
             " can try again later.",
           ),
         h.p(
@@ -486,7 +486,7 @@ const Hero = (h: H) =>
           Node(
             h,
             true,
-            "fetch_files { from_messages }",
+            "thread__fetch_files { from_messages }",
             "Downloads missing files from those messages. The result carries the file; the original message stays as it was, so the prompt cache holds.",
           ),
         ),
@@ -498,7 +498,7 @@ const sections = [
   ["one", "One file"],
   ["missing", "Not downloaded"],
   ["several", "Several messages"],
-  ["retry", "fetch_files"],
+  ["retry", "thread__fetch_files"],
   ["groups", "Groups"],
 ] as const;
 
@@ -545,10 +545,10 @@ const Summary = (h: H) =>
               " for where they can be fetched from.",
             ],
             [
-              "Files up to Telegram's 20 MB bot limit download at once, with 2 minutes each. Bigger ones wait for fetch_files.",
+              "Files up to Telegram's 20 MB bot limit download at once, with 2 minutes each. Bigger ones wait for thread__fetch_files.",
             ],
             [
-              h.code("fetch_files { from_messages: [...] }"),
+              h.code("thread__fetch_files { from_messages: [...] }"),
               " retries missing files, checked against the calling thread.",
             ],
             ["Album items stay separate messages; the turn waits about 1 second for the rest."],

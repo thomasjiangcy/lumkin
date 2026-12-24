@@ -19,7 +19,7 @@ it.live("keeps two people apart who use one Lumkin at once", () =>
               reply: [
                 {
                   type: "tool_call",
-                  name: "shell",
+                  name: "workspace__shell",
                   arguments: {
                     command: `echo ${me.word} > mine.txt; cat mine.txt; ls`,
                   },
@@ -99,7 +99,11 @@ it.live("stops only the turn of the person who asked", () =>
           id: "wait",
           match: { textContains: "Wait", hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "shell", arguments: { command: "touch going; sleep 2" } },
+            {
+              type: "tool_call",
+              name: "workspace__shell",
+              arguments: { command: "touch going; sleep 2" },
+            },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "Done." }] },

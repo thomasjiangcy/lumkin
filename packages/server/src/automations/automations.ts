@@ -311,7 +311,7 @@ export const createEventReminder = Effect.fn("automations.createEventReminder")(
   if (given.event !== undefined) {
     if ((yield* eventCalled(threadId, given.event)) === undefined) {
       return yield* new CantAutomate({
-        why: `There's no event ${given.event} here. Check with list_events.`,
+        why: `There's no event ${given.event} here. Check with calendar__list_events.`,
       });
     }
     yield* checkInTime(threadId, given.minutes, [given.event]);
@@ -410,14 +410,14 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
 
   if (before.message === null) {
     return yield* new CantAutomate({
-      why: `${calledBy(before)} isn't a reminder, so use update_automation.`,
+      why: `${calledBy(before)} isn't a reminder, so use schedule__update_automation.`,
     });
   }
   const { trigger } = before;
 
   if (trigger.kind === "before-event") {
     return yield* new CantAutomate({
-      why: `Reminder ${id} is for before an event, so use update_event_reminder.`,
+      why: `Reminder ${id} is for before an event, so use schedule__update_event_reminder.`,
     });
   }
 
@@ -443,7 +443,7 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
 
   if (before.message !== null) {
     return yield* new CantAutomate({
-      why: `${calledBy(before)} is a reminder, so use update_reminder.`,
+      why: `${calledBy(before)} is a reminder, so use schedule__update_reminder.`,
     });
   }
   const { trigger } = before;
@@ -475,7 +475,7 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
 
   if (trigger.kind !== "before-event") {
     return yield* new CantAutomate({
-      why: `${calledBy(before)} isn't for before an event, so use ${before.message === null ? "update_automation" : "update_reminder"}.`,
+      why: `${calledBy(before)} isn't for before an event, so use ${before.message === null ? "schedule__update_automation" : "schedule__update_reminder"}.`,
     });
   }
   const now = yield* Clock.currentTimeMillis;

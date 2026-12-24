@@ -398,10 +398,12 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
   const events = log([
     input(1, "How big are my photos?"),
     responded({
-      content: [{ type: "toolCall", id: "du", name: "shell", arguments: { command: "du" } }],
+      content: [
+        { type: "toolCall", id: "du", name: "workspace__shell", arguments: { command: "du" } },
+      ],
       stopReason: "toolUse",
     }),
-    { type: "tool-started", data: { toolCallId: "du", name: "shell", arguments: {} } },
+    { type: "tool-started", data: { toolCallId: "du", name: "workspace__shell", arguments: {} } },
     {
       type: "tool-finished",
       data: { toolCallId: "du", content: [text("Stopped before it finished.")], isError: true },
@@ -418,7 +420,7 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
           {
             type: "tool-result",
             id: "du",
-            name: "shell",
+            name: "workspace__shell",
             isFailure: true,
             result: "Stopped before it finished.",
           },
@@ -457,7 +459,7 @@ it("says why a call wasn't run: the owner wrote again, stopped, or the turn fail
 it("gives the owner's answer to a card as a message, next to what they wrote", () => {
   const asking = (id: string) =>
     responded({
-      content: [{ type: "toolCall", id, name: "web_search", arguments: {} }],
+      content: [{ type: "toolCall", id, name: "web__search", arguments: {} }],
       stopReason: "toolUse",
     });
   const asked = (id: string): NewEvent => ({
@@ -549,7 +551,7 @@ const inThread = (events: ReadonlyArray<Event>, from: number) =>
 
 const forkedFrom = (from: string) => ({
   role: "system" as const,
-  content: `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`,
+  content: `You're in a thread forked from ${from}. thread__reply doesn't work here.`,
 });
 
 it("tells a thread so where main's part ends, after the message it was handed", () => {
@@ -739,7 +741,7 @@ it("tells the model how to get the words of an audio file", () => {
 
   expect(JSON.stringify(buildPrompt(events, "Be brief.").content[1])).toContain(
     JSON.stringify(
-      'The file "song.mp3" (audio/mpeg, 11 bytes). To get what\'s said in it: transcribe({"from_messages":[1]})',
+      'The file "song.mp3" (audio/mpeg, 11 bytes). To get what\'s said in it: thread__transcribe({"from_messages":[1]})',
     ).slice(1, -1),
   );
 });
@@ -758,7 +760,7 @@ it("tells the model it can't see a video, and how to get what's said in it", () 
   ]);
 
   expect(JSON.stringify(buildPrompt(events, "Be brief.", { workspace: true }))).toContain(
-    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't see its picture. To get what's said in it: transcribe(`,
+    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't see its picture. To get what's said in it: thread__transcribe(`,
   );
 });
 
@@ -796,7 +798,7 @@ it("gives the model the words of a recorded video, and says it can't see it", ()
   expect(shown({ missing: "unavailable" })).toContain(
     "You can't see its picture. You can't listen to it, because",
   );
-  expect(shown()).toContain("To get what's said in it: transcribe(");
+  expect(shown()).toContain("To get what's said in it: thread__transcribe(");
 });
 
 it("gives the model the words of a recorded message, or why there are none", () => {

@@ -95,7 +95,7 @@ const transcription = Effect.gen(function* () {
 });
 
 export const disconnect = makeTool({
-  name: "disconnect",
+  name: "settings__disconnect",
   description:
     'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is their own Parallel account, which gives you more web searches: to stop searching the web, change the search.enabled setting instead. "telegram" is talking to you on Telegram. "transcription" is turning audio into text, for the owner and anyone they invited, whether Cloudflare or their own server does it. The others are what you think with.',
   parameters: Schema.Struct({

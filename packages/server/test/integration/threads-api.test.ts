@@ -285,7 +285,7 @@ it.live("reads an open card by its id until it's answered, and opens one of a ki
     for (const toolCallId of ["call_1", "call_2", "call_3"]) {
       yield* appendEvent(thread, {
         type: "tool-started",
-        data: { toolCallId, name: "connect", arguments: {} },
+        data: { toolCallId, name: "settings__connect", arguments: {} },
       });
     }
     expect(yield* openAsk(thread.threadId, "call_1", { kind: "google" })).toBe(true);
@@ -347,7 +347,7 @@ it.live("hands the owner's message to a thread only from main, while its turn an
         error._tag === "CantHandOff" ? error.why : error._tag,
       );
 
-    expect(yield* why(1, handed)).toBe("reply_in_thread works only in main.");
+    expect(yield* why(1, handed)).toBe("thread__reply works only in main.");
     expect(yield* why(99)).toBe("There's no message of the owner's with id 99.");
 
     yield* appendEvent(main, responded([{ type: "text", text: "On it." }]));
@@ -497,12 +497,17 @@ it.live("sends steps without what they gave back or what's private to the model"
     yield* post("/threads/main/messages", message("What's in my notes?"));
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
-    const toolCall = { type: "toolCall" as const, id: "call-1", name: "shell", arguments: {} };
+    const toolCall = {
+      type: "toolCall" as const,
+      id: "call-1",
+      name: "workspace__shell",
+      arguments: {},
+    };
     const secret = { providerData: { openai: { encrypted: "private" } } };
     yield* appendEvent(claim, responded([{ ...toolCall, ...secret }], "toolUse"));
     yield* appendEvent(claim, {
       type: "tool-started",
-      data: { toolCallId: "call-1", name: "shell", arguments: {} },
+      data: { toolCallId: "call-1", name: "workspace__shell", arguments: {} },
     });
     const content = [{ type: "text" as const, text: "trip.md" }];
     const finished = yield* appendEvent(claim, {
@@ -541,7 +546,12 @@ it.live("leaves finished turns' steps out unless they're shown, and keeps the ru
     yield* post("/threads/main/messages", message("What's in my notes?"));
     const claim = Option.getOrThrow(yield* claimThread());
     yield* takeInputs(claim);
-    const call = { type: "toolCall" as const, id: "call-1", name: "shell", arguments: {} };
+    const call = {
+      type: "toolCall" as const,
+      id: "call-1",
+      name: "workspace__shell",
+      arguments: {},
+    };
     const look = responded([{ type: "text", text: "Let me look." }, call], "toolUse");
     yield* appendEvent(claim, look);
     yield* appendEvent(claim, {
