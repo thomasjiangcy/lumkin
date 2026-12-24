@@ -256,7 +256,7 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
   return `You're in a thread forked from ${from}. thread__reply doesn't work here.`;
 };
 
-export type ToolNotes = {
+export type SetupNotes = {
   readonly before: ReadonlyMap<string, string>;
   readonly now: string | undefined;
 };
@@ -312,14 +312,14 @@ export const buildPrompt = (
     workspace = false,
     timeZone = "",
     fork,
-    toolNotes,
+    setupNotes,
   }: {
     readonly ask?: string;
     readonly files?: Loaded;
     readonly workspace?: boolean;
     readonly timeZone?: string;
     readonly fork?: Fork | undefined;
-    readonly toolNotes?: ToolNotes;
+    readonly setupNotes?: SetupNotes;
   } = {},
 ): Prompt.Prompt => {
   const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
@@ -373,7 +373,7 @@ export const buildPrompt = (
   const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
   let noted = fork === undefined;
 
-  const addToolNote = (note: string | undefined) => {
+  const addSetupNote = (note: string | undefined) => {
     if (note !== undefined) {
       answerCalls();
       messages.push({ role: "system", content: note });
@@ -428,7 +428,7 @@ export const buildPrompt = (
         }
 
         answerCalls();
-        addToolNote(toolNotes?.before.get(event.id));
+        addSetupNote(setupNotes?.before.get(event.id));
         messages.push({
           role: "assistant",
           content: content.map((part): Prompt.AssistantMessagePartEncoded => {
@@ -512,7 +512,7 @@ export const buildPrompt = (
   addNote();
 
   if (ask === undefined) {
-    addToolNote(toolNotes?.now);
+    addSetupNote(setupNotes?.now);
   } else {
     addUser([{ type: "text", text: ask }]);
   }

@@ -12,11 +12,11 @@ import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { instructionsFor } from "./instructions.ts";
-import { buildPrompt, inPrompt, type ToolNotes, toToolkit } from "./prompt.ts";
+import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
+import { setupChanges, type Told } from "./setup-changes.ts";
 import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
-import { toolsChanged } from "./tools-changed.ts";
 
 export const Instructions = Context.Reference<string>("lumkin/Instructions", {
   defaultValue: () => instructionsFor.main,
@@ -100,16 +100,16 @@ const call = Effect.fnUntraced(function* (
   threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
-  toolNotes: ToolNotes,
+  { instructions, notes }: Told,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
   const { load } = yield* LoadedFiles;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(events, request.instructions, {
+    prompt: buildPrompt(events, instructions, {
       files: yield* load(threadId, inPrompt(events).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
       fork: request.fork,
-      toolNotes,
+      setupNotes: notes,
     }),
     toolkit: toToolkit(request.tools),
     disableToolCallResolution: true,
@@ -216,7 +216,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       claim.threadId,
       events,
       request,
-      yield* toolsChanged(events, setupId),
+      yield* setupChanges(events, request),
     );
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);

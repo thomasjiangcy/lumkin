@@ -855,17 +855,17 @@ it("puts a note about changed tools after the results of the last call made with
       data: { toolCallId: "read", content: [text("Kyoto.")], isError: false },
     },
   ]);
-  const toolNotes = { before: new Map<string, string>(), now: "Tools changed." };
+  const setupNotes = { before: new Map<string, string>(), now: "Tools changed." };
   const roles = (prompt: Prompt.Prompt) => prompt.content.map(({ role }) => role);
 
-  expect(roles(buildPrompt(events, "Be brief.", { toolNotes }))).toEqual([
+  expect(roles(buildPrompt(events, "Be brief.", { setupNotes }))).toEqual([
     "system",
     "user",
     "assistant",
     "tool",
     "system",
   ]);
-  expect(roles(buildPrompt(events, "Be brief.", { toolNotes, ask: "Summarise." }))).toEqual([
+  expect(roles(buildPrompt(events, "Be brief.", { setupNotes, ask: "Summarise." }))).toEqual([
     "system",
     "user",
     "assistant",
