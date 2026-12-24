@@ -43,8 +43,8 @@ import {
 } from "../new-database.ts";
 import { startRecorder } from "../recorder.ts";
 import { startIssuer } from "./issuer.ts";
-import { disconnectedResult } from "#model/connector.ts";
-import { connectedProviders, connectedResult } from "#model/providers.ts";
+import { connectedResult, disconnectedResult } from "#model/connector.ts";
+import { connectedProviders } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
 import { updateSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#connections/telegram.ts";

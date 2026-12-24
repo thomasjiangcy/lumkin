@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
-import { modelConnected } from "#thread/answers.ts";
+import { modelConnected } from "#model/connector.ts";
 import { ChatGpt } from "./chatgpt.ts";
 
 export const ChatGptHandlers = HttpApiBuilder.group(

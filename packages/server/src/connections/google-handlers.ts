@@ -9,7 +9,8 @@ import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { connectedResult, Google } from "./google.ts";
+import { Google } from "./google.ts";
+import { connectedResult } from "#google/connector.ts";
 import { GoogleSetup } from "./google-setup.ts";
 
 export const GoogleHandlers = HttpApiBuilder.group(

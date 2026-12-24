@@ -21,7 +21,6 @@ export class KeyRefused extends Data.TaggedError("KeyRefused") {}
 export class Search extends Context.Service<
   Search,
   {
-    readonly connected: Effect.Effect<boolean>;
     readonly search: (
       request: Request,
     ) => Effect.Effect<ReadonlyArray<Found>, SearchFailed | RanOut>;

@@ -51,6 +51,18 @@ const blockedReason = Effect.gen(function* () {
       );
 }).pipe(Effect.orDie);
 
+const status = Effect.gen(function* () {
+  const bot = yield* pairedBot;
+  const canReconnect = yield* isOperator;
+
+  return Option.toArray(bot).map(({ username, refused }) => ({
+    kind: "telegram" as const,
+    account: username,
+    canReconnect,
+    refused,
+  }));
+}).pipe(Effect.orDie);
+
 const connected = Effect.gen(function* () {
   const operator = yield* isOperator;
   const bot = operator ? yield* Effect.flatMap(Telegram, ({ bot }) => bot) : yield* pairedBot;
@@ -63,6 +75,9 @@ const connected = Effect.gen(function* () {
     ends: operator ? (others ? ("everyone" as const) : ("bot" as const)) : ("pairing" as const),
   }));
 }).pipe(Effect.orDie);
+
+export const connectedResult = (username: string) =>
+  `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
 
 export const disconnectedResult = (account: string) =>
   `The owner disconnected Telegram, which they used through @${account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
@@ -87,6 +102,7 @@ export const telegramConnector = Effect.map(
     about: '"telegram" is for talking to you on Telegram.',
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
+    status: Effect.provide(status, context),
     connected: Effect.provide(connected, context),
     disconnect: (account) =>
       Effect.map(Effect.provide(disconnect(account), context), ({ afterwards, ...rest }) => ({

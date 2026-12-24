@@ -6,10 +6,13 @@ import { SqlClient } from "effect/sql";
 import { MemberApi } from "@lumkin/api";
 import { publicUrl } from "#login/public-url.ts";
 import { Search } from "#search/search.ts";
-import { searchConnected } from "#thread/answers.ts";
+import { connectedResult } from "#search/connector.ts";
+import { nowConnected } from "#thread/answers.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { Parallel } from "./parallel.ts";
+
+const searchConnected = nowConnected({ kind: "search" }, connectedResult);
 
 export const ParallelHandlers = HttpApiBuilder.group(
   MemberApi,
@@ -32,7 +35,7 @@ export const ParallelHandlers = HttpApiBuilder.group(
         );
         yield* Effect.orDie(parallel.connect(payload.key));
 
-        yield* Effect.orDie(searchConnected());
+        yield* Effect.orDie(searchConnected);
       }),
     );
   }),
@@ -44,7 +47,7 @@ const startSignIn = Effect.gen(function* () {
   const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();
 
   return yield* parallel
-    .signIn(origin, searchConnected().pipe(Effect.provide(context), Effect.orDie))
+    .signIn(origin, searchConnected.pipe(Effect.provide(context), Effect.orDie))
     .pipe(
       Effect.map(({ url }) => HttpServerResponse.redirect(url)),
       Effect.catchTag("ParallelSignInFailed", ({ reason }) =>

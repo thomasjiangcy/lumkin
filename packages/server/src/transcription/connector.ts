@@ -9,6 +9,20 @@ import { Member } from "#member/member.ts";
 import { TranscriptionModels } from "./local/models.ts";
 import { TranscriptionProblem } from "./problem.ts";
 
+const status = Effect.gen(function* () {
+  if (!(yield* isOperator)) {
+    return [];
+  }
+  const provider = yield* sharedSetting("transcription.provider");
+  const problem = yield* Effect.flatMap(TranscriptionProblem, ({ current }) => current);
+
+  return Option.toArray(provider).map((provider) => ({
+    kind: "transcription" as const,
+    provider,
+    problem: Option.getOrNull(problem),
+  }));
+}).pipe(Effect.orDie);
+
 const connected = Effect.gen(function* () {
   if (!(yield* isOperator) || Option.isNone(yield* sharedSetting("transcription.provider"))) {
     return [];
@@ -49,6 +63,7 @@ export const transcriptionConnector = Effect.map(
       ),
       context,
     ),
+    status: Effect.provide(status, context),
     connected: Effect.provide(connected, context),
     disconnect: () => Effect.provide(disconnect, context),
   }),

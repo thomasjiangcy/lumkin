@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { MemberApi } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
 import { setShared } from "#control/settings.ts";
-import { transcriptionConnected } from "#thread/answers.ts";
+import { nowConnected } from "#thread/answers.ts";
 import { Member } from "#member/member.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
@@ -38,7 +38,12 @@ export const CloudflareHandlers = HttpApiBuilder.group(
         yield* Effect.orDie(cloudflare.save(payload));
         yield* Effect.orDie(setShared("transcription.provider", "cloudflare_workers_ai"));
         yield* became(null);
-        yield* Effect.orDie(transcriptionConnected());
+        yield* Effect.orDie(
+          nowConnected(
+            { kind: "transcription" },
+            "The owner connected Cloudflare, which turns audio into text for them and anyone they've invited.",
+          ),
+        );
       }),
     );
   }),

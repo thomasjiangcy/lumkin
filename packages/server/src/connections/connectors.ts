@@ -1,6 +1,6 @@
 import { Context, Data, Effect, Layer, Option } from "effect";
 
-import type { ConnectionKind, Disconnecting } from "@lumkin/api";
+import type { Connection, ConnectionKind, Disconnecting } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
 import type { Sections } from "#prompt/sections.ts";
 
@@ -16,6 +16,7 @@ export interface Connector {
   readonly about: string;
   readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
+  readonly status?: Effect.Effect<ReadonlyArray<typeof Connection.Type>>;
   readonly connected?: Effect.Effect<ReadonlyArray<typeof Disconnecting.Type>>;
   readonly disconnect?: (account: string) => Effect.Effect<Disconnected, Unreachable>;
 }
@@ -38,6 +39,15 @@ export const connectorInstructions = Effect.gen(function* () {
   const found = yield* Effect.forEach(
     yield* Connectors,
     ({ instructions }) => instructions ?? Effect.succeed([]),
+  );
+
+  return found.flat();
+});
+
+export const connections = Effect.gen(function* () {
+  const found = yield* Effect.forEach(
+    yield* Connectors,
+    ({ status }) => status ?? Effect.succeed([]),
   );
 
   return found.flat();
