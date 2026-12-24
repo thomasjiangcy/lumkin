@@ -55,6 +55,7 @@ import { listMachines, removeMachine, renameMachine } from "./machines.ts";
 import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
+import { readSettings } from "./read-settings.ts";
 import { replyInThread } from "./reply-in-thread.ts";
 import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
@@ -184,6 +185,7 @@ export const toolsFor = (
     disconnect(connectors),
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    withContext(readSettings, services),
     withContext(updateSetting, services),
     withContext(query, services),
     withContext(createEvent, services),
