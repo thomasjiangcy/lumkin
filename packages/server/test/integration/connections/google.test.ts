@@ -16,6 +16,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { connectedResult, disconnectedResult } from "#google/connector.ts";
+import { mailbox } from "#google/mailbox.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { forgetConnected, recordConnected } from "#control/connected.ts";
@@ -158,8 +159,7 @@ it.live("keeps the account out of what it records about Gmail", () =>
           yield* subjects;
 
           const { tools } = yield* McpServers;
-          const { urls } = yield* GoogleSetup;
-          const signedOut = { name: "gmail", url: urls.gmail, account: "cy@example.com" };
+          const signedOut = yield* mailbox("cy@example.com");
 
           expect((yield* Effect.flip(tools(signedOut))).message).toBe(
             "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",

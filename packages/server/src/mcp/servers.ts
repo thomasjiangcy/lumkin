@@ -5,19 +5,23 @@ import {
   CallToolResultSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { Clock, Context, Data, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Google } from "#connections/google.ts";
 import { version } from "#version.ts";
 
 const Added = Schema.Struct({ name: Schema.String, url: Schema.String });
 
-export type Server = {
+export interface SignIn {
+  readonly account: string;
+  readonly token: Effect.Effect<Redacted.Redacted<string>, McpFailed>;
+}
+
+export interface Server {
   readonly name: string;
   readonly url: string;
-  readonly account: string | null;
-};
+  readonly signIn?: SignIn;
+}
 
 export class McpFailed extends Data.TaggedError("McpFailed")<{ readonly message: string }> {}
 
@@ -25,46 +29,27 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const google = yield* Google;
   const findAll = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Added,
     execute: () => sql`select name, url from mcp_servers order by created_at, name`,
   });
-  const list = findAll(undefined).pipe(
-    Effect.map((added) => added.map((server): Server => ({ ...server, account: null }))),
-    Effect.orDie,
-  );
 
   const tokens = new Map<string, string>();
   const signedIn =
-    (account: string): typeof fetch =>
+    (key: string): typeof fetch =>
     (input, init) => {
       const headers = new Headers(init?.headers);
-      headers.set("authorization", `Bearer ${tokens.get(account) ?? ""}`);
+      headers.set("authorization", `Bearer ${tokens.get(key) ?? ""}`);
 
       return fetch(input, { ...init, headers });
     };
 
-  const fresh = (account: string) =>
-    google.token(account).pipe(
-      Effect.mapError(() => new McpFailed({ message: "Couldn't sign in to that Google account." })),
-      Effect.flatMap(
-        Option.match({
-          onNone: () =>
-            new McpFailed({
-              message:
-                "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",
-            }),
-          onSome: (token) => Effect.sync(() => tokens.set(account, Redacted.value(token))),
-        }),
-      ),
-    );
-
   const clients = new Map<string, Promise<Client>>();
   const listed = new Map<string, ReadonlyArray<Tool>>();
 
-  const keyOf = ({ name, account }: Server) => (account === null ? name : `${name} ${account}`);
+  const keyOf = ({ name, signIn }: Server) =>
+    signIn === undefined ? name : `${name} ${signIn.account}`;
 
   const forget = (key: string, client: Promise<Client>) => {
     if (clients.get(key) === client) {
@@ -84,7 +69,7 @@ export const make = Effect.gen(function* () {
     const client = new Client({ name: "lumkin", version });
     const transport = new StreamableHTTPClientTransport(
       new URL(server.url),
-      server.account === null ? {} : { fetch: signedIn(server.account) },
+      server.signIn === undefined ? {} : { fetch: signedIn(key) },
     );
     const connected = client.connect(transport).then(() => client);
     clients.set(key, connected);
@@ -101,8 +86,8 @@ export const make = Effect.gen(function* () {
 
   const using = <A>(server: Server, use: (client: Client, signal: AbortSignal) => Promise<A>) =>
     Effect.gen(function* () {
-      if (server.account !== null) {
-        yield* fresh(server.account);
+      if (server.signIn !== undefined) {
+        tokens.set(keyOf(server), Redacted.value(yield* server.signIn.token));
       }
 
       const client = clientFor(server);
@@ -118,14 +103,15 @@ export const make = Effect.gen(function* () {
     });
 
   return McpServers.of({
-    list,
-    signOut: (account) =>
+    list: Effect.orDie(findAll(undefined)),
+    close: (server) =>
       Effect.sync(() => {
-        tokens.delete(account);
-        for (const [key, client] of clients) {
-          if (key.endsWith(` ${account}`)) {
-            forget(key, client);
-          }
+        const key = keyOf(server);
+        const client = clients.get(key);
+
+        tokens.delete(key);
+        if (client !== undefined) {
+          forget(key, client);
         }
       }),
     add: Effect.fn("mcp.add")(function* ({ name, url }) {
@@ -181,7 +167,7 @@ export class McpServers extends Context.Service<
   McpServers,
   {
     readonly list: Effect.Effect<ReadonlyArray<Server>>;
-    readonly signOut: (account: string) => Effect.Effect<void>;
+    readonly close: (server: Server) => Effect.Effect<void>;
     readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
     readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
     readonly call: (

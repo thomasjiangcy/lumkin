@@ -4,6 +4,7 @@ import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { EmailFailed, type EmailService, type Query, type Written } from "#email/services.ts";
 import { attachmentIn } from "./attachments.ts";
+import { mailbox } from "./mailbox.ts";
 import { McpServers } from "#mcp/servers.ts";
 
 const Strings = Schema.optionalKey(Schema.Array(Schema.String));
@@ -151,7 +152,6 @@ const parsed = (text: string): unknown => JSON.parse(text === "" ? "{}" : text);
 export const gmail = Effect.gen(function* () {
   const mcp = yield* McpServers;
   const google = yield* Google;
-  const { urls } = yield* GoogleSetup;
   const context = yield* Effect.context<Google | GoogleSetup>();
 
   const ask = Effect.fnUntraced(function* <A, I>(
@@ -160,8 +160,9 @@ export const gmail = Effect.gen(function* () {
     args: Record<string, unknown>,
     schema: Schema.Codec<A, I>,
   ) {
+    const server = yield* Effect.provideContext(mailbox(account), context);
     const result = yield* mcp
-      .call({ name: "gmail", url: urls.gmail, account }, tool, args)
+      .call(server, tool, args)
       .pipe(Effect.mapError(({ message }) => because(message)));
     const said = result.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 
