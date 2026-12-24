@@ -10,13 +10,23 @@ import { version } from "#version.ts";
 import { toToolkit } from "./prompt.ts";
 import { render, type Sections } from "#prompt/sections.ts";
 
-const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
-  JSON.stringify(
-    Object.values(toToolkit(tools).tools).map((tool) => ({
-      name: tool.name,
-      description: AiTool.getDescription(tool),
-      inputSchema: AiTool.getJsonSchema(tool),
-    })),
+export const ToolDescriptions = Schema.Array(
+  Schema.Struct({
+    name: Schema.String,
+    description: Schema.optionalKey(Schema.String),
+    inputSchema: Schema.Json,
+  }),
+);
+
+export const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
+  Schema.decodeUnknownSync(Schema.fromJsonString(ToolDescriptions))(
+    JSON.stringify(
+      Object.values(toToolkit(tools).tools).map((tool) => ({
+        name: tool.name,
+        description: AiTool.getDescription(tool),
+        inputSchema: AiTool.getJsonSchema(tool),
+      })),
+    ),
   );
 
 export const setupOf = Effect.fn("setups.of")(function* (made: {
@@ -29,8 +39,7 @@ export const setupOf = Effect.fn("setups.of")(function* (made: {
   const setup = {
     version,
     instructions: render(made.instructions),
-    sections: JSON.stringify(made.instructions),
-    tools: describeTools(made.tools),
+    tools: JSON.stringify(describeTools(made.tools)),
     effort: made.effort,
     time_zone: made.timeZone,
   };

@@ -436,7 +436,12 @@ const LumkinOnClaude = (
     ),
   );
 
-const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
+const eventsIn = (threadId: string) =>
+  Effect.map(readEvents(threadId), (events) =>
+    events.filter(({ type }) => type !== "instructions"),
+  );
+
+const log = Effect.flatMap(mainThread(), eventsIn);
 
 it.live("answers the owner's messages on their Claude plan, once connected", () =>
   Effect.gen(function* () {

@@ -15,7 +15,7 @@ import { identityIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
 import type { Sections } from "#prompt/sections.ts";
-import { setupChanges, type Told } from "./setup-changes.ts";
+import { tell } from "./tell.ts";
 import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
@@ -101,16 +101,14 @@ const call = Effect.fnUntraced(function* (
   threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
-  { instructions, notes }: Told,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
   const { load } = yield* LoadedFiles;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(events, instructions, {
+    prompt: buildPrompt(events, {
       files: yield* load(threadId, inPrompt(events).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
       fork: request.fork,
-      setupNotes: notes,
     }),
     toolkit: toToolkit(request.tools),
     disableToolCallResolution: true,
@@ -208,16 +206,12 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     fork: yield* forkOf(claim.threadId),
     setupId,
   };
-  let compacted = yield* compact(claim, yield* history(claim), request);
+  const told = { sections: instructions, tools };
+  let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
 
   for (;;) {
-    const events = yield* history(claim);
-    const { responded, failure } = yield* call(
-      claim.threadId,
-      events,
-      request,
-      yield* setupChanges(events, setupId),
-    );
+    const events = yield* tell(claim, yield* history(claim), told);
+    const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const now = yield* Clock.currentTimeMillis;

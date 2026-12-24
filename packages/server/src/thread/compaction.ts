@@ -5,10 +5,9 @@ import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
-import { buildPrompt, type Fork, inPrompt, toToolkit } from "./prompt.ts";
+import { buildPrompt, type Fork, inPrompt, toldSince, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
-import { setupChanges, type Told } from "./setup-changes.ts";
 
 const compactAt = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
@@ -55,6 +54,8 @@ ${sections}`;
 
 const estimate = (value: unknown) => Math.ceil(JSON.stringify(value).length / 4);
 
+const sizeOf = (event: Event) => (event.type === "instructions" ? 0 : estimate(event.data));
+
 const sum = (sizes: ReadonlyArray<number>) => sizes.reduce((total, size) => total + size, 0);
 
 export const promptSize = (events: ReadonlyArray<Event>) => {
@@ -70,20 +71,12 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
   const measured = kept[last];
 
   if (measured?.type !== "model-responded") {
-    return (
-      (summary === undefined ? 0 : estimate(summary)) + sum(kept.map(({ data }) => estimate(data)))
-    );
+    return (summary === undefined ? 0 : estimate(summary)) + sum(kept.map(sizeOf));
   }
 
   const { input, cacheRead, cacheWrite, output } = measured.data.usage;
 
-  return (
-    input +
-    cacheRead +
-    cacheWrite +
-    output +
-    sum(kept.slice(last + 1).map(({ data }) => estimate(data)))
-  );
+  return input + cacheRead + cacheWrite + output + sum(kept.slice(last + 1).map(sizeOf));
 };
 
 export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
@@ -98,7 +91,7 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
       continue;
     }
 
-    size += estimate(event.data);
+    size += sizeOf(event);
 
     const starts =
       event.type === "input" ||
@@ -139,19 +132,20 @@ const summarise = Effect.fn("thread.summarise")(function* (
   events: ReadonlyArray<Event>,
   upTo: number,
   request: Request,
-  { instructions, notes }: Told,
 ) {
   const { provider, model } = yield* Model;
-  const covered = events.filter((event) => event.seq <= upTo || event.type === "compacted");
+  const [first] = toldSince(events);
+  const covered = events.filter(
+    (event) => event.seq <= upTo || event.type === "compacted" || event === first,
+  );
   const after = covered.findLast((event) => event.type === "compacted")?.id;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(covered, instructions, {
+    prompt: buildPrompt(covered, {
       ask: after === undefined ? firstAsk : updateAsk,
       fork: request.fork,
       files: yield* loadFiles(inPrompt(covered).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
-      setupNotes: notes,
     }),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",
@@ -210,9 +204,7 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
   if (upTo !== undefined) {
     const { prepare } = yield* Summaries;
 
-    const told = yield* setupChanges(events, request.setupId);
-
-    yield* prepare(threadId, summarise(events, upTo, request, told));
+    yield* prepare(threadId, summarise(events, upTo, request));
   }
 });
 
@@ -241,10 +233,7 @@ export const compact = Effect.fn("thread.compact")(function* (
   yield* Effect.annotateCurrentSpan({ "compaction.forced": force });
 
   const upTo = cutPoint(events, keepFor(contextWindow));
-  const summary =
-    upTo === undefined
-      ? undefined
-      : yield* summarise(events, upTo, request, yield* setupChanges(events, request.setupId));
+  const summary = upTo === undefined ? undefined : yield* summarise(events, upTo, request);
 
   if (summary === undefined) {
     yield* Effect.logWarning("The thread couldn't be compacted, so it goes on as it is");

@@ -2,7 +2,8 @@ import { expect, it } from "@effect/vitest";
 import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
-import { buildPrompt, declinedNote, notRun, stoppedNote, summarised } from "./prompt.ts";
+import { render, type Sections } from "#prompt/sections.ts";
+import { buildPrompt as build, declinedNote, notRun, stoppedNote, summarised } from "./prompt.ts";
 import type { Loaded } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
@@ -14,6 +15,20 @@ const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
     threadId: "main",
     createdAt: 0,
   }));
+
+const told = (sections: Sections, tools: Readonly<Record<string, string>> = {}): NewEvent => ({
+  type: "instructions",
+  data: { sections, tools },
+});
+const identity = { name: "Identity", text: "Be brief." };
+const brief = render([identity]);
+const start: Event = { ...told([identity]), id: "start", seq: 0, threadId: "main", createdAt: 0 };
+
+const buildPrompt = (events: ReadonlyArray<Event>, options?: Parameters<typeof build>[1]) => {
+  const begins = events.findLastIndex(({ type }) => type === "compacted") + 1;
+
+  return build([...events.slice(0, begins), start, ...events.slice(begins)], options);
+};
 
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
@@ -52,9 +67,9 @@ it("says who wrote a message when it isn't the owner", () => {
     },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -77,7 +92,6 @@ it("says when each message was sent, on the clock where the owner is", () => {
           data: { queueId: "1", authorId: "1", receivedAt: time, content: [text("Hi.")] },
         },
       ]),
-      "Be brief.",
       { timeZone },
     ).content.slice(1);
 
@@ -117,9 +131,9 @@ it("says who a message was forwarded from, whose words can't pass for the owner'
     },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -149,9 +163,9 @@ it("says which automation a message comes from", () => {
     },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -182,9 +196,9 @@ it("tells the model what its automations sent here", () => {
     },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -202,9 +216,9 @@ it("tells the model what a reminder said here", () => {
     { type: "turn-finished", data: { reason: "done" } },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       { role: "user", content: [text('<sent reminder="5">\nBins.\n</sent>')] },
     ]),
   );
@@ -224,9 +238,9 @@ it("tells the model a run didn't finish, but not why", () => {
     { type: "turn-finished", data: { reason: "done" } },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -247,9 +261,9 @@ it("keeps someone else's name and words inside their own message", () => {
     ),
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -318,9 +332,9 @@ it("builds the prompt from the log", () => {
     { type: "tool-started", data: { toolCallId: "unknown", name: "send", arguments: {} } },
   ]);
 
-  expect(buildPrompt(events, "Be brief.")).toEqual(
+  expect(buildPrompt(events)).toEqual(
     Prompt.make([
-      { role: "system", content: "Be brief." },
+      { role: "system", content: brief },
       {
         role: "user",
         content: [
@@ -412,7 +426,7 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
     input(2, "Never mind."),
   ]);
 
-  expect(buildPrompt(events, "Be brief.").content.slice(3)).toEqual(
+  expect(buildPrompt(events).content.slice(3)).toEqual(
     Prompt.make([
       {
         role: "tool",
@@ -447,7 +461,7 @@ it("says why a call wasn't run: the owner wrote again, stopped, or the turn fail
     asked("failed"),
     { type: "turn-finished", data: { reason: "failed" } },
   ]);
-  const results = buildPrompt(events, "Be brief.").content.flatMap((message) =>
+  const results = buildPrompt(events).content.flatMap((message) =>
     message.role === "tool"
       ? message.content.flatMap((part) => (part.type === "tool-result" ? [part.result] : []))
       : [],
@@ -490,7 +504,7 @@ it("gives the owner's answer to a card as a message, next to what they wrote", (
   ]);
 
   expect(
-    buildPrompt(events, "Be brief.").content.flatMap((message) =>
+    buildPrompt(events).content.flatMap((message) =>
       message.role === "user"
         ? [message.content.map((part) => (part.type === "text" ? part.text : part.type))]
         : [],
@@ -510,7 +524,7 @@ it("keeps messages next to each other as one, with a stop between them", () => {
     input(3, "Thanks."),
   ]);
 
-  expect(buildPrompt(events, "Be brief.").content.slice(1)).toEqual(
+  expect(buildPrompt(events).content.slice(1)).toEqual(
     Prompt.make([
       {
         role: "user",
@@ -538,7 +552,7 @@ it("starts from the latest summary, and leaves out what it covers", () => {
     responded({ content: [text("Which nights?")], stopReason: "stop" }),
   ]);
 
-  expect(buildPrompt(events, "Be brief.").content.slice(1)).toEqual(
+  expect(buildPrompt(events).content.slice(1)).toEqual(
     Prompt.make([
       { role: "user", content: [text(summarised("Train booked.")), said(4, "And the hotel.")] },
       { role: "assistant", content: [text("Which nights?")] },
@@ -558,7 +572,7 @@ it("tells a thread so where main's part ends, after the message it was handed", 
   const handed = log([input(1, "Find flights to Kyoto.")]);
   const fork = { threadId: "fork", parentEventId: "1" };
 
-  expect(buildPrompt(handed, "Be brief.", { fork }).content.slice(1)).toEqual(
+  expect(buildPrompt(handed, { fork }).content.slice(1)).toEqual(
     Prompt.make([
       { role: "user", content: [said(1, "Find flights to Kyoto.")] },
       forkedFrom("message 1"),
@@ -573,14 +587,14 @@ it("tells a thread so where main's part ends, after the message it was handed", 
     2,
   );
 
-  expect(buildPrompt(answered, "Be brief.", { fork }).content.slice(1)).toEqual(
+  expect(buildPrompt(answered, { fork }).content.slice(1)).toEqual(
     Prompt.make([
       { role: "user", content: [said(1, "Find flights to Kyoto.")] },
       forkedFrom("message 1"),
       { role: "assistant", content: [text("ANA 15 at 9:00.")] },
     ]).content,
   );
-  expect(buildPrompt(answered, "Be brief.").content).toHaveLength(3);
+  expect(buildPrompt(answered).content).toHaveLength(3);
 });
 
 it("tells a thread on Lumkin's reply which message the reply was to", () => {
@@ -595,7 +609,7 @@ it("tells a thread on Lumkin's reply which message the reply was to", () => {
   );
 
   expect(
-    buildPrompt(events, "Be brief.", {
+    buildPrompt(events, {
       fork: { threadId: "fork", parentEventId: "2" },
     }).content.slice(1),
   ).toEqual(
@@ -624,7 +638,7 @@ it("tells a thread so after the summary, once its start is summarised", () => {
   );
 
   expect(
-    buildPrompt(events, "Be brief.", {
+    buildPrompt(events, {
       fork: { threadId: "fork", parentEventId: "1" },
     }).content.slice(1),
   ).toEqual(
@@ -663,7 +677,7 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
     ["long", { lines: ["a,b", "1,2"], next: 3 }],
   ]);
 
-  expect(buildPrompt(events, "Be brief.", { files }).content[1]).toEqual(
+  expect(buildPrompt(events, { files }).content[1]).toEqual(
     Prompt.makeMessage("user", {
       content: [
         Prompt.makePart("text", {
@@ -709,7 +723,7 @@ it("tells the model where each file's copy is, when it can read them in a worksp
     ["60303ae22b99", { lines: ["a,b", "1,2"], next: 3 }],
   ]);
 
-  expect(buildPrompt(events, "Be brief.", { files, workspace: true }).content[1]).toEqual(
+  expect(buildPrompt(events, { files, workspace: true }).content[1]).toEqual(
     Prompt.makeMessage("user", {
       content: [
         Prompt.makePart("text", {
@@ -739,7 +753,7 @@ it("tells the model how to get the words of an audio file", () => {
     { type: "input", data: { queueId: "1", authorId: "1", receivedAt: 0, content: [song] } },
   ]);
 
-  expect(JSON.stringify(buildPrompt(events, "Be brief.").content[1])).toContain(
+  expect(JSON.stringify(buildPrompt(events).content[1])).toContain(
     JSON.stringify(
       'The file "song.mp3" (audio/mpeg, 11 bytes). To get what\'s said in it: thread__transcribe({"from_messages":[1]})',
     ).slice(1, -1),
@@ -759,7 +773,7 @@ it("tells the model it can't see a video, and how to get what's said in it", () 
     { type: "input", data: { queueId: "1", authorId: "1", receivedAt: 0, content: [walk] } },
   ]);
 
-  expect(JSON.stringify(buildPrompt(events, "Be brief.", { workspace: true }))).toContain(
+  expect(JSON.stringify(buildPrompt(events, { workspace: true }))).toContain(
     String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't see its picture. To get what's said in it: thread__transcribe(`,
   );
 });
@@ -787,7 +801,6 @@ it("gives the model the words of a recorded video, and says it can't see it", ()
             },
           },
         ]),
-        "Be brief.",
       ),
     );
 
@@ -827,7 +840,6 @@ it("gives the model the words of a recorded message, or why there are none", () 
             },
           },
         ]),
-        "Be brief.",
         { workspace },
       ),
     );
@@ -842,7 +854,8 @@ it("gives the model the words of a recorded message, or why there are none", () 
   );
 });
 
-it("puts a note about changed tools after the results of the last call made with the old ones", () => {
+it("puts a note where the instructions changed, after the results of the calls before it", () => {
+  const telegram = { name: "Telegram", text: "Through @lumkin_bot." };
   const events = log([
     input(1, "Read trip.md."),
     responded({
@@ -854,22 +867,52 @@ it("puts a note about changed tools after the results of the last call made with
       type: "tool-finished",
       data: { toolCallId: "read", content: [text("Kyoto.")], isError: false },
     },
+    told([identity, telegram], { search: "1" }),
+    told([identity], { search: "2" }),
   ]);
-  const setupNotes = { before: new Map<string, string>(), now: "Tools changed." };
-  const roles = (prompt: Prompt.Prompt) => prompt.content.map(({ role }) => role);
+  const [system, , , results, added, removed, ...rest] = buildPrompt(events).content;
 
-  expect(roles(buildPrompt(events, "Be brief.", { setupNotes }))).toEqual([
-    "system",
-    "user",
-    "assistant",
-    "tool",
-    "system",
+  expect(system).toMatchObject({ role: "system", content: brief });
+  expect(results?.role).toBe("tool");
+  expect(added).toMatchObject({
+    role: "system",
+    content: [
+      "Your tools have changed since your last reply.",
+      "<tools-changed>\nNew: search\n</tools-changed>",
+      "",
+      "Your instructions have changed since your last reply.",
+      `<instructions-changed>\n${render([telegram])}\n</instructions-changed>`,
+    ].join("\n"),
+  });
+  expect(removed).toMatchObject({
+    role: "system",
+    content: expect.stringMatching(/Inputs changed: search[^]*No longer applies: Telegram/),
+  });
+  expect(rest).toEqual([]);
+});
+
+it("starts from the first instructions after a summary, and forgets the ones before it", () => {
+  const telegram = { name: "Telegram", text: "Through @lumkin_bot." };
+  const events = log([
+    told([identity]),
+    input(1, "Connect Telegram."),
+    responded({ content: [text("Done.")], stopReason: "stop" }),
+    input(2, "What about Friday?"),
+    told([identity, telegram]),
+    responded({ content: [text("You're free.")], stopReason: "stop" }),
+    {
+      type: "compacted",
+      data: {
+        upTo: 3,
+        summary: "They connected Telegram.",
+        provider: "test",
+        model: "test",
+        usage,
+      },
+    },
+    told([identity, telegram]),
   ]);
-  expect(roles(buildPrompt(events, "Be brief.", { setupNotes, ask: "Summarise." }))).toEqual([
-    "system",
-    "user",
-    "assistant",
-    "tool",
-    "user",
-  ]);
+
+  expect(build(events).content.map(({ role }) => role)).toEqual(["system", "user", "assistant"]);
+  expect(build(events).content[0]).toMatchObject({ content: render([identity, telegram]) });
 });

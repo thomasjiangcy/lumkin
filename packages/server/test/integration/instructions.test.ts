@@ -11,6 +11,7 @@ import { addInput } from "#thread/queue.ts";
 import { render, type Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
+import { readThread } from "#thread/threads.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
@@ -142,7 +143,7 @@ it.live("says nothing when only a tool's wording changed", () =>
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
-const summariseUpTo = (upTo: number, setupId?: string) =>
+const summariseUpTo = (upTo: number) =>
   Effect.gen(function* () {
     yield* addInput({
       threadId: main,
@@ -157,7 +158,6 @@ const summariseUpTo = (upTo: number, setupId?: string) =>
         summary: "They said hi.",
         provider: "test",
         model: "test",
-        ...(setupId === undefined ? {} : { setupId }),
         usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
       },
     });
@@ -165,12 +165,6 @@ const summariseUpTo = (upTo: number, setupId?: string) =>
   });
 
 const lastSeq = Effect.map(readEvents(main), (events) => events.at(-1)?.seq ?? 0);
-
-const lastSetup = Effect.map(readEvents(main), (events) => {
-  const reply = events.findLast((event) => event.type === "model-responded");
-
-  return reply?.type === "model-responded" ? reply.data.setupId : undefined;
-});
 
 it.live("drops the note once every reply made with the old tools is summarised", () =>
   Effect.gen(function* () {
@@ -263,7 +257,7 @@ it.live("starts again from the latest instructions once the thread is summarised
     yield* turnWith(url, [readFile]);
     const upTo = yield* lastSeq;
     yield* turnWith(url, [readFile], withGmail);
-    yield* summariseUpTo(upTo, yield* lastSetup);
+    yield* summariseUpTo(upTo);
 
     expect(yield* turnWith(url, [readFile], withGmail)).toEqual([
       render(withGmail),
@@ -292,32 +286,62 @@ it.live("only ever adds to what it sent, until the thread is summarised", () =>
 
     const upTo = yield* lastSeq;
     yield* turnWith(url, [readFile], withGmail);
-    yield* summariseUpTo(upTo, yield* lastSetup);
+    yield* summariseUpTo(upTo);
     yield* turnWith(url, [readFile], withGmail);
     yield* turnWith(url, [readFile], withBoth);
     expect(yield* rewrites(url)).toEqual([everyKindOfChange.length + 1]);
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
-const forgetSections = Effect.gen(function* () {
+const withoutInstructions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  yield* sql`drop trigger setups_never_change`;
-  yield* sql`update setups set sections = null`;
+  yield* Effect.forEach(
+    yield* sql<{ name: string }>`
+      select name from sqlite_schema where type = 'trigger' and tbl_name = 'events'
+    `,
+    ({ name }) => sql.unsafe(`drop trigger ${name}`),
+  );
+  yield* sql`delete from events where type = 'instructions'`;
 });
 
-it.live("gives the instructions in full when the earlier ones were saved without sections", () =>
+it.live("tells a thread from before instructions were kept which tools changed, once", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(hello);
 
-    yield* turnWith(url, [readFile]);
-    yield* forgetSections;
+    yield* turnWith(url, [readFile, search]);
+    yield* withoutInstructions;
 
-    const sent = yield* turnWith(url, [readFile], withGmail);
-
-    expect(sent[0]).toBe(brief);
-    expect(sent.at(-1)).toBe(
-      instructionsNote("Everything in them now:", "", ...render(withGmail).split("\n")),
-    );
+    expect(yield* turnWith(url, today, withGmail)).toEqual([
+      render(withGmail),
+      "user",
+      "assistant",
+      "user",
+      allChanged,
+    ]);
+    expect((yield* turnWith(url, today, withGmail)).slice(-2)).toEqual(["assistant", "user"]);
   }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live(
+  "adds instructions to a thread only when they change, and never shows them on the page",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator(hello);
+      const kept = Effect.map(readEvents(main), (events) =>
+        events.filter(({ type }) => type === "instructions"),
+      );
+
+      yield* turnWith(url, [readFile]);
+      yield* turnWith(url, [readFile]);
+      expect(yield* kept).toHaveLength(1);
+      yield* turnWith(url, [readFile], withGmail);
+      expect(yield* kept).toHaveLength(2);
+
+      const { events, earlier } = yield* readThread(main);
+      expect(events.map(({ type }) => type)).toEqual(
+        Array.from({ length: 3 }, () => ["input", "model-responded", "turn-finished"]).flat(),
+      );
+      expect(earlier).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
