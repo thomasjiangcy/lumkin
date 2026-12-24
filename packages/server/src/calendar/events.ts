@@ -20,7 +20,7 @@ import {
   seriesOf,
   single,
 } from "./rows.ts";
-import type { Response } from "./services.ts";
+import { type Response, serviceNames } from "./services.ts";
 import {
   dateOn,
   datesOf,
@@ -420,7 +420,8 @@ export const everyDate = Effect.fn("calendar.everyDate")(function* (
   const from = now.subtract({ years: 2 }).epochMilliseconds;
   const to = now.add({ years: 2 }).epochMilliseconds;
   const { calendars, kept } = yield* keptIn(threadId, sql`1 = 1`);
-  const names = new Map(calendars.map(({ id, name }) => [id, name]));
+  const nameOf = yield* serviceNames;
+  const byId = new Map(calendars.map((calendar) => [calendar.id, calendar]));
 
   return kept
     .flatMap((each) =>
@@ -430,6 +431,7 @@ export const everyDate = Effect.fn("calendar.everyDate")(function* (
     )
     .map((event) => {
       const span = spanOf(event, zone);
+      const { name = "", service = null } = byId.get(event.calendarId) ?? {};
 
       return {
         id: event.id,
@@ -438,7 +440,8 @@ export const everyDate = Effect.fn("calendar.everyDate")(function* (
         starts: spelled(span.from, zone),
         ends: spelled(span.to, zone),
         all_day: event.timeZone === null ? 1 : 0,
-        calendar: names.get(event.calendarId) ?? "",
+        calendar: name,
+        service: service === null ? null : nameOf(service),
         place: event.place,
         notes: event.notes,
         repeats: event.rule,

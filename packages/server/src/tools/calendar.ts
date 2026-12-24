@@ -21,7 +21,7 @@ import {
   mostListed,
 } from "#calendar/events.ts";
 import type { Occurrence } from "#calendar/rows.ts";
-import { type Guest, permissionWords, type Response } from "#calendar/services.ts";
+import { type Guest, permissionWords, type Response, serviceNames } from "#calendar/services.ts";
 import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
@@ -110,11 +110,22 @@ const forOwner = ({ guests, videoLink, response }: Occurrence) => [
   ...(videoLink === "" ? [] : [`video call at ${videoLink}`]),
 ];
 
+type NameOf = (service: string) => string;
+
+const calledIn = {
+  group: ({ name }: Calendar) => `the ${oneLine(name)} calendar`,
+  own: ({ name, service }: Calendar, nameOf: NameOf) =>
+    service === null
+      ? `Lumkin's own ${oneLine(name)} calendar`
+      : `the ${oneLine(name)} calendar from ${nameOf(service)}`,
+};
+
 const line = (
   event: Occurrence,
   zone: string,
   calendars: ReadonlyArray<Calendar>,
   where: Whose,
+  nameOf: NameOf,
 ) => {
   if (event.hidden) {
     return `The owner is busy, ${timesIn(event, zone)}`;
@@ -127,7 +138,7 @@ const line = (
     ...(event.place === "" ? [] : [`at ${oneLine(event.place)}`]),
     ...(calendar === undefined || calendars.length < 2
       ? []
-      : [`on the ${oneLine(calendar.name)} calendar`]),
+      : [`on ${calledIn[where](calendar, nameOf)}`]),
     ...(event.rule === null
       ? []
       : [
@@ -151,7 +162,7 @@ const shown = Effect.fnUntraced(function* (
 
   return first === undefined
     ? "with no dates left"
-    : `${line(first, zone, yield* calendarsIn(threadId), where)}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
+    : `${line(first, zone, yield* calendarsIn(threadId), where, yield* serviceNames)}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
 });
 
 const seen = (calendars: ReadonlyArray<Calendar>) => {
@@ -292,6 +303,7 @@ const listing = (where: Whose) =>
             where,
           );
           const { zone, calendars, events, more } = yield* listEvents(threadId, given);
+          const nameOf = yield* serviceNames;
 
           return text(
             [
@@ -299,7 +311,7 @@ const listing = (where: Whose) =>
                 ? ["Nothing found."]
                 : [
                     `Times are in ${zone}.`,
-                    ...events.map((event) => line(event, zone, calendars, where)),
+                    ...events.map((event) => line(event, zone, calendars, where, nameOf)),
                     ...(more ? [`There are more than these ${mostListed}.`] : []),
                   ]),
               ...late,
@@ -457,7 +469,7 @@ const sees: Record<Level, string> = {
 export const listCalendars = makeTool({
   name: "calendar__list_calendars",
   description:
-    "Lists the owner's calendars, from Lumkin and every service they've connected, and what each group can see of them.",
+    "Lists the owner's calendars, Lumkin's own and those of every service they've connected, and what each group can see of them. What's on Lumkin's own is only kept here, so it doesn't show in the owner's other calendar apps.",
   parameters: noArguments,
   replay: "safe",
   execution: "parallel",
@@ -465,6 +477,7 @@ export const listCalendars = makeTool({
     told(
       Effect.gen(function* () {
         const late = yield* outOfDate([], yield* ownersZone, "own");
+        const nameOf = yield* serviceNames;
         const [calendars, all, given] = yield* Effect.all([
           calendarsIn(threadId),
           groups(),
@@ -481,7 +494,9 @@ export const listCalendars = makeTool({
 
           return [
             `${calendar.id}: ${oneLine(calendar.name)}`,
-            ...(calendar.account === null ? [] : [`from ${calendar.account}`]),
+            calendar.service === null
+              ? "Lumkin's own"
+              : `from ${nameOf(calendar.service)} as ${calendar.account}`,
             ...(calendar.canEdit ? [] : ["only to look at"]),
             ...(calendar.addsHere ? ["where the owner's new events go"] : []),
             ...(shared.length === 0 ? ["no group sees it"] : shared),
@@ -547,8 +562,10 @@ export const setMainCalendar = makeTool({
   replay: "safe",
   run: ({ calendar }, { threadId }) =>
     told(
-      Effect.map(mainCalendar(threadId, calendar), ({ name }) =>
-        text(`New events go on ${oneLine(name)} now.`),
-      ),
+      Effect.gen(function* () {
+        const main = yield* mainCalendar(threadId, calendar);
+
+        return text(`New events go on ${calledIn.own(main, yield* serviceNames)} now.`);
+      }),
     ),
 });

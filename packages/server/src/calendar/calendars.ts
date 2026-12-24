@@ -16,6 +16,7 @@ export type Level = typeof Level.Type;
 const Calendar = Schema.Struct({
   id: Id,
   name: Schema.String,
+  service: Schema.NullOr(Schema.String),
   account: Schema.NullOr(Schema.String),
   canEdit: Schema.BooleanFromBit,
   addsHere: Schema.BooleanFromBit,
@@ -56,7 +57,8 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
       Request: Schema.Void,
       Result: Calendar,
       execute: () => sql`
-        select calendars.id, calendars.account, calendars.can_edit as canEdit,
+        select calendars.id, calendars.provider as service, calendars.account,
+          calendars.can_edit as canEdit,
           case when calendars.name = calendars.account then 'owner''s own'
             else calendars.name end as name,
           case when calendar_access.level = 'edit' and calendars.can_edit = 0 then 'details'
@@ -74,7 +76,8 @@ export const calendarsIn = Effect.fn("calendar.calendarsIn")(function* (threadId
     Request: Schema.Void,
     Result: Calendar,
     execute: () => sql`
-      select id, name, account, can_edit as canEdit, main is not null as addsHere,
+      select id, name, provider as service, account, can_edit as canEdit,
+        main is not null as addsHere,
         case when can_edit = 1 then 'edit' else 'details' end as level
       from calendars
       order by main is null, created_at, id
@@ -105,7 +108,15 @@ const startCalendar = Effect.fnUntraced(function* (threadId: string) {
     created_at: now,
   })}`;
 
-  return { id, name, account: null, canEdit: true, addsHere: true, level: "edit" as const };
+  return {
+    id,
+    name,
+    service: null,
+    account: null,
+    canEdit: true,
+    addsHere: true,
+    level: "edit" as const,
+  };
 });
 
 const Group = Schema.Struct({

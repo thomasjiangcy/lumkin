@@ -168,3 +168,8 @@ export class CalendarServices extends Context.Service<
       Effect.map(Effect.all(services), (all) => new Map(all.map((each) => [each.service, each]))),
     );
 }
+
+export const serviceNames = Effect.map(
+  CalendarServices,
+  (services) => (service: string) => services.get(service)?.name ?? service,
+);
