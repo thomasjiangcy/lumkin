@@ -24,8 +24,8 @@ export interface Asked {
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
 
-export const ranOutWords =
-  "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page";
+const moreSearchesWords =
+  "I can search the web more with an account of your own. You set it up on Lumkin's page";
 
 const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
@@ -222,7 +222,7 @@ export const cardFor = (
   }
   const needs =
     ask.kind === "search"
-      ? escape(ranOutWords)
+      ? moreSearchesWords
       : ask.kind === "machine"
         ? "You can add the machine from Lumkin's page"
         : ask.kind === "ios"
@@ -250,17 +250,15 @@ export const cardFor = (
               notNow,
               {
                 text:
-                  ask.kind === "search"
-                    ? "Sign in to Parallel"
-                    : ask.kind === "machine"
-                      ? "Add it"
-                      : ask.kind === "invite"
-                        ? "Get the link"
-                        : ask.kind === "sign-ins"
-                          ? "See them"
-                          : ask.kind === "files" && files !== null && files._tag !== "Kept"
-                            ? "See it"
-                            : "Set it up",
+                  ask.kind === "machine"
+                    ? "Add it"
+                    : ask.kind === "invite"
+                      ? "Get the link"
+                      : ask.kind === "sign-ins"
+                        ? "See them"
+                        : ask.kind === "files" && files !== null && files._tag !== "Kept"
+                          ? "See it"
+                          : "Set it up",
                 url: page,
               },
             ],

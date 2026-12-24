@@ -7,10 +7,7 @@ import { Parallel } from "#connections/parallel.ts";
 import { readSettings } from "#settings.ts";
 import { freeSearch } from "./free.ts";
 import { parallel } from "./parallel.ts";
-import { RanOut, type Request, Search, SearchFailed } from "./search.ts";
-
-export const ranOutMessage =
-  "The free web searches have run out for now, and the owner has been told. Answer without searching.";
+import { Search, SearchFailed } from "./search.ts";
 
 export const turnedOffMessage =
   "The owner turned web search off. Answer without it. They can turn it back on by asking you to.";
@@ -27,26 +24,6 @@ export const layerAt = (
       const sql = yield* SqlClient.SqlClient;
       const free = yield* freeSearch(freeUrl);
 
-      const searchFree = (request: Request) =>
-        Effect.gen(function* () {
-          const ranOutBefore = yield* Effect.orDie(connection.ranOut);
-          const found = yield* free(request).pipe(
-            Effect.catchTag("RanOut", () =>
-              ranOutBefore
-                ? Effect.fail<SearchFailed | RanOut>(new SearchFailed({ message: ranOutMessage }))
-                : Effect.andThen(
-                    Effect.orDie(connection.saveRanOut(true)),
-                    Effect.fail(new RanOut()),
-                  ),
-            ),
-          );
-
-          if (ranOutBefore) {
-            yield* Effect.orDie(connection.saveRanOut(false));
-          }
-          return found;
-        });
-
       return Search.of({
         connected: Effect.map(Effect.orDie(connection.key), Option.isSome),
         search: (request) =>
@@ -59,7 +36,7 @@ export const layerAt = (
             const key = yield* Effect.orDie(connection.key);
 
             return yield* Option.isNone(key)
-              ? searchFree(request)
+              ? free(request)
               : parallel(
                   parallelUrl,
                   key.value,
@@ -67,7 +44,7 @@ export const layerAt = (
                   Effect.catchTag("KeyRefused", () =>
                     Effect.andThen(
                       Effect.logWarning("Parallel refused the key, so this search was a free one."),
-                      searchFree(request),
+                      free(request),
                     ),
                   ),
                 );

@@ -218,7 +218,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
             ? { doing: "Turning on transcription", did: "Turned on transcription" }
             : arg("service") === "files"
               ? { doing: "Choosing where files are kept", did: "Chose where files are kept" }
-              : { doing: "Connecting Google", did: "Connected Google" };
+              : arg("service") === "search"
+                ? { doing: "Getting more web searches", did: "Got more web searches" }
+                : { doing: "Connecting Google", did: "Connected Google" };
     case "add_machine":
       return { doing: "Adding a machine", did: "Added a machine" };
     case "connect_ios":

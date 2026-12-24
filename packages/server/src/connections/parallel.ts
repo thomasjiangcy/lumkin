@@ -17,7 +17,6 @@ import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
 const secretName = "parallel";
-const freeName = "parallel.free";
 const clientName = "parallel.client";
 const appSecret = "parallel.app";
 
@@ -27,8 +26,6 @@ const appName = "Lumkin";
 
 const nameFor = (origin: string) =>
   `${appName} ${new URL(origin).host.replaceAll(/[^A-Za-z0-9 _-]/g, "-")}`.slice(0, 52);
-
-const Free = Schema.fromJsonString(Schema.Struct({ ranOut: Schema.Boolean }));
 
 const Registered = Schema.Struct({ client_id: Schema.String });
 
@@ -192,22 +189,6 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
   return Parallel.of({
     connect: (key) => secrets.set(secretName, key).pipe(Effect.withSpan("parallel.connect")),
     key: secrets.get(secretName),
-    ranOut: secrets.get(freeName).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.succeed(false),
-          onSome: (value) =>
-            Effect.map(Schema.decodeEffect(Free)(Redacted.value(value)), ({ ranOut }) => ranOut),
-        }),
-      ),
-      Effect.catchTag("SchemaError", Effect.die),
-    ),
-    saveRanOut: (ranOut) =>
-      Schema.encodeEffect(Free)({ ranOut }).pipe(
-        Effect.flatMap((value) => secrets.set(freeName, Redacted.make(value))),
-        Effect.catchTag("SchemaError", Effect.die),
-        Effect.withSpan("parallel.saveRanOut"),
-      ),
     signIn,
     forget: FiberHandle.clear(waiting).pipe(
       Effect.andThen(secrets.remove(secretName)),
@@ -221,8 +202,6 @@ export class Parallel extends Context.Service<
   {
     readonly connect: (key: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly key: Effect.Effect<Option.Option<Redacted.Redacted<string>>, SecretError>;
-    readonly ranOut: Effect.Effect<boolean, SecretError>;
-    readonly saveRanOut: (ranOut: boolean) => Effect.Effect<void, SecretError>;
     readonly signIn: (
       origin: string,
       connected: Effect.Effect<void>,
