@@ -11,7 +11,7 @@ import { McpServers } from "#mcp/servers.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
 import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { LocalGoogle, main, NewDatabase, Servers } from "./new-database.ts";
+import { LocalGoogle, main, MainWorkspace, NewDatabase, Servers } from "./new-database.ts";
 
 const context = { threadId: main, callId: "call_0" };
 
@@ -84,7 +84,10 @@ const failure = (code: string) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
-const Connected = Servers.pipe(Layer.provide(LocalGoogle), Layer.provideMerge(NewDatabase));
+const Connected = Layer.merge(Servers, MainWorkspace).pipe(
+  Layer.provide(LocalGoogle),
+  Layer.provideMerge(NewDatabase),
+);
 
 const connected = Effect.gen(function* () {
   const { url } = yield* startMcpServer(tools);

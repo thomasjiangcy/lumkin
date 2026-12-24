@@ -134,6 +134,9 @@ const scriptWords = (code: string): ToolWords => {
   if (/\bemail\.update\s*\(/.test(code)) {
     return { doing: "Updating email", did: "Updated email" };
   }
+  if (/\bemail\.fetch_attachments\s*\(/.test(code)) {
+    return { doing: "Getting attachments", did: "Got attachments" };
+  }
   if (/\bemail\.\w+\s*\(/.test(code)) {
     return { doing: "Checking email", did: "Checked email" };
   }

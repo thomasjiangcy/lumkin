@@ -45,6 +45,7 @@ import { startMcpServer } from "../mcp-server.ts";
 import {
   inNewDataDirectory,
   main,
+  MainWorkspace,
   NewDatabase,
   NewWorkspace,
   ServerDatabase,
@@ -81,7 +82,10 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 
     return yield* test.pipe(
       Effect.provide(
-        Servers.pipe(Layer.provideMerge(googleAt(url, mcp.url)), Layer.provideMerge(NewDatabase)),
+        Layer.merge(Servers, MainWorkspace).pipe(
+          Layer.provideMerge(googleAt(url, mcp.url)),
+          Layer.provideMerge(NewDatabase),
+        ),
       ),
     );
   }).pipe(Effect.scoped);

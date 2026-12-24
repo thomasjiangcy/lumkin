@@ -146,6 +146,9 @@ describe("project", () => {
     expect(toolWords("codemode", { code: "await email.update_draft({ draft })" }).did).toBe(
       "Drafted an email",
     );
+    expect(toolWords("codemode", { code: "email.fetch_attachments({ attachments })" }).did).toBe(
+      "Got attachments",
+    );
     expect(toolWords("codemode", { code: "await email.update({ thread })" }).did).toBe(
       "Updated email",
     );

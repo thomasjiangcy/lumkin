@@ -62,6 +62,7 @@ const calls = [
     "email.search({})",
     "email.list_drafts({})",
     "email.create_draft({})",
+    "email.fetch_attachments({})",
     "email.update ({})",
     "calendar.list ()",
     "email",

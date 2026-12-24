@@ -158,6 +158,8 @@ nonisolated struct ToolWords: Equatable {
       self.init("Drafting an email", "Drafted an email")
     } else if code.contains(/\bemail\.update\s*\(/) {
       self.init("Updating email", "Updated email")
+    } else if code.contains(/\bemail\.fetch_attachments\s*\(/) {
+      self.init("Getting attachments", "Got attachments")
     } else if code.contains(/\bemail\.\w+\s*\(/) {
       self.init("Checking email", "Checked email")
     } else {

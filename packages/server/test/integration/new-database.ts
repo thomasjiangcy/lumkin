@@ -34,7 +34,9 @@ import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
-import { localIn } from "#environment/environments.ts";
+import { Environment } from "#environment/environment.ts";
+import { Environments, localIn } from "#environment/environments.ts";
+import * as LocalFiles from "#files/local.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 
 export const Owner = Effect.map(operatorId, Member.layer).pipe(
@@ -91,6 +93,14 @@ export const NewWorkspace = Effect.gen(function* () {
 
   return localIn(yield* fs.makeTempDirectoryScoped());
 }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+export const MainWorkspace = Layer.mergeAll(
+  LocalFiles.layer,
+  Layer.effect(
+    Environment,
+    Effect.flatMap(Environments, ({ forThread }) => forThread(main)),
+  ).pipe(Layer.provide(NewWorkspace)),
+);
 
 export const NewDatabase = inNewDataDirectory(Database);
 

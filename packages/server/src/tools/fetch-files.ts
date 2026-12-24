@@ -1,14 +1,12 @@
 import { Duration, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Content, type MissingFile, type StoredFile } from "@lumkin/api/content.ts";
+import { Content, type MissingFile } from "@lumkin/api/content.ts";
 import { isOperator } from "#control/members.ts";
-import { Environment } from "#environment/environment.ts";
 import { FileSources, largeFile } from "#files/sources.ts";
-import { FileStore } from "#files/store.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
-import { workspacePath } from "#thread/attachments.ts";
 import { withWords } from "#thread/recordings.ts";
+import { copyToWorkspace, whereItIs } from "./copy-to-workspace.ts";
 import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
 
 const transcribingLasts = Duration.minutes(5);
@@ -28,33 +26,6 @@ const said = (text: string): Part => ({ type: "text", text });
 const failed = (words: string): Fetched => ({ ok: false, parts: [said(words)] });
 
 const megabytes = (bytes: number) => `${Math.floor(bytes / 1024 ** 2)} MB`;
-
-const copyToWorkspace = Effect.fn("files.copyToWorkspace")(function* (
-  file: typeof StoredFile.Type,
-) {
-  const environment = yield* Environment;
-  const store = yield* FileStore;
-  const path = workspacePath(file);
-
-  return yield* environment.writeFile(path, store.get(file.hash)).pipe(
-    Effect.as([said(`It's at ${path}.`)]),
-    Effect.catchTag("FileError", (error) =>
-      Effect.as(
-        Effect.logWarning("Couldn't copy a fetched file to the workspace", {
-          hash: file.hash,
-          error,
-        }),
-        [
-          said(
-            error.reason === "NoRoom"
-              ? "It isn't in the workspace: there isn't enough room for it there."
-              : "It isn't in the workspace: it couldn't be copied there.",
-          ),
-        ],
-      ),
-    ),
-  );
-});
 
 export const fetchFiles = makeTool({
   name: "thread__fetch_files",
@@ -115,7 +86,9 @@ export const fetchFiles = makeTool({
                   orElse: () => Effect.succeed(part),
                 }),
               ),
-              stored.size > largeFile ? copyToWorkspace(part) : Effect.succeed([]),
+              stored.size > largeFile
+                ? Effect.map(copyToWorkspace(part), (copied) => [said(whereItIs(copied))])
+                : Effect.succeed([]),
             ]);
           }),
           Effect.map(([part, where]): Fetched => ({

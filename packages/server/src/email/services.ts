@@ -42,6 +42,12 @@ export interface Attachment {
   readonly type: string;
 }
 
+export interface File {
+  readonly name: string;
+  readonly type: string;
+  readonly contents: Uint8Array;
+}
+
 export interface Message {
   readonly id: string;
   readonly from: string;
@@ -81,6 +87,7 @@ export interface EmailService {
     account: string,
     thread: string,
   ) => Effect.Effect<ReadonlyArray<Message>, EmailFailed>;
+  readonly attachment: (account: string, id: string) => Effect.Effect<File, EmailFailed>;
   readonly drafts: (account: string, page: Page) => Effect.Effect<Paged<Draft>, EmailFailed>;
   readonly createDraft: (
     account: string,

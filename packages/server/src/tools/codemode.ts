@@ -12,6 +12,7 @@ import type { EmailServices } from "#email/services.ts";
 import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import type { Sections } from "#prompt/sections.ts";
+import { ScriptFiles } from "./script-files.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const listingLasts = Duration.seconds(10);
@@ -167,7 +168,7 @@ const caller =
 const toolsHere = Effect.gen(function* () {
   const servers = yield* McpServers;
   const found = yield* services;
-  const context = yield* Effect.context<EmailServices | SqlClient.SqlClient>();
+  const context = yield* Effect.context<EmailServices | ScriptFiles | SqlClient.SqlClient>();
 
   return Object.fromEntries<ScriptTool>([
     ["docs", docs([{ namespace: "email", tools: Result.succeed(emailTools) }, ...found])],
@@ -212,6 +213,7 @@ export const codemode = makeTool({
   replay: "unsafe",
   run: ({ code }) =>
     Effect.gen(function* () {
+      const files = yield* ScriptFiles;
       const ran = yield* runScript(code, yield* toolsHere).pipe(
         Effect.mapError(
           ({ message, output }) =>
@@ -220,6 +222,9 @@ export const codemode = makeTool({
       );
       const result = shown(ran);
 
-      return text(result === "" ? "[The script logged and returned nothing.]" : result);
-    }),
+      return [
+        ...text(result === "" ? "[The script logged and returned nothing.]" : result),
+        ...(yield* files.parts),
+      ];
+    }).pipe(Effect.provideServiceEffect(ScriptFiles, ScriptFiles.make)),
 });

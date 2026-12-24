@@ -68,6 +68,7 @@ export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http:/
     revoke: `${url}/oauth2/revoke`,
     userinfo: `${url}/oauth2/v2/userinfo`,
     gmail: mcpUrl,
+    mail: `${url}/gmail/v1`,
     calendar: calendarUrl,
   });
 
