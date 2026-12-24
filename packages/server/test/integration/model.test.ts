@@ -317,3 +317,49 @@ it.live(
       Effect.provide(Layer.merge(inNewDataDirectory(ServerDatabase), toListeners)),
     ),
 );
+
+it.live("gives Claude a note partway through a thread without changing what came before it", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const recorder = yield* startRecorder(url);
+    const before = [
+      { role: "system", content: "Be brief." },
+      { role: "user", content: "Hello." },
+      { role: "assistant", content: "Hi." },
+      { role: "user", content: "What's on today?" },
+    ] as const;
+    const noted = [...before, { role: "system", content: "Your tools have changed." }] as const;
+    const after = [
+      ...noted,
+      { role: "assistant", content: "Nothing." },
+      { role: "user", content: "And tomorrow?" },
+    ] as const;
+
+    for (const prompt of [before, noted, after]) {
+      yield* LanguageModel.streamText({ prompt }).pipe(
+        Stream.runDrain,
+        Effect.provide(
+          anthropic({
+            model: "claude-sonnet-5-6",
+            apiKey: Redacted.make("test"),
+            apiUrl: recorder.url,
+          }),
+        ),
+      );
+    }
+
+    const Sent = Schema.Struct({
+      system: Schema.Array(Schema.Struct({ text: Schema.String })),
+      messages: Schema.Array(Schema.Struct({ role: Schema.String, content: Schema.Json })),
+    });
+    const [first, second, third] = yield* Effect.forEach(recorder.requests, ({ body }) =>
+      Schema.decodeUnknownEffect(Sent)(body),
+    );
+
+    expect(second?.system).toEqual(first?.system);
+    expect(third?.system).toEqual(first?.system);
+    expect(second?.messages.slice(0, 3)).toEqual(first?.messages);
+    expect(second?.messages[3]?.role).toBe("system");
+    expect(third?.messages.slice(0, 4)).toEqual(second?.messages);
+  }).pipe(Effect.scoped),
+);

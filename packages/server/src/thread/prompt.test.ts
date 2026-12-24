@@ -839,3 +839,35 @@ it("gives the model the words of a recorded message, or why there are none", () 
     "used up. It works again from 2026-12-24T00:00:00.000Z.",
   );
 });
+
+it("puts a note about changed tools after the results of the last call made with the old ones", () => {
+  const events = log([
+    input(1, "Read trip.md."),
+    responded({
+      content: [{ type: "toolCall", id: "read", name: "read_file", arguments: {} }],
+      stopReason: "toolUse",
+    }),
+    { type: "tool-started", data: { toolCallId: "read", name: "read_file", arguments: {} } },
+    {
+      type: "tool-finished",
+      data: { toolCallId: "read", content: [text("Kyoto.")], isError: false },
+    },
+  ]);
+  const toolNotes = { before: new Map<string, string>(), now: "Tools changed." };
+  const roles = (prompt: Prompt.Prompt) => prompt.content.map(({ role }) => role);
+
+  expect(roles(buildPrompt(events, "Be brief.", { toolNotes }))).toEqual([
+    "system",
+    "user",
+    "assistant",
+    "tool",
+    "system",
+  ]);
+  expect(roles(buildPrompt(events, "Be brief.", { toolNotes, ask: "Summarise." }))).toEqual([
+    "system",
+    "user",
+    "assistant",
+    "tool",
+    "user",
+  ]);
+});

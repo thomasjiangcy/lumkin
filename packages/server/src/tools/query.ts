@@ -9,7 +9,7 @@ const description = `Runs one SQLite SELECT over everything you keep: every thre
 Tables:
 - messages (id, thread_id, at, who, text): who is owner, lumkin, or someone else's name.
 - threads (id, kind, title, parent_message_id, started_at): kind is main, off main, private chat, group or automation.
-- tool_calls (id, thread_id, name, input, result, failed, started_at, finished_at): input is JSON.
+- tool_calls (id, thread_id, name, input, result, failed, started_at, finished_at): input is JSON. Tools change over time, so older calls can have names you don't have now: list the names first, and never call one you don't have.
 - calendar (id, on_date, title, starts, ends, all_day, calendar, place, notes, repeats, added_by, busy): a row for each date of a repeating event, from two years ago to two years ahead. All-day events end at midnight after their last day. busy is 0 for what takes up no time, like a birthday.
 
 Times are the owner's local time, like 2026-12-25 15:00:00. now() is the current one: use date(now(), '+7 days'), not date('now'), which is UTC. Match words with like '%word%'. Select only the columns you need, since text and result can be long.`;

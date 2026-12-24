@@ -5,9 +5,10 @@ import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
-import { buildPrompt, type Fork, inPrompt, toToolkit } from "./prompt.ts";
+import { buildPrompt, type Fork, inPrompt, type ToolNotes, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
+import { toolsChanged } from "./tools-changed.ts";
 
 const compactAt = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
@@ -39,7 +40,7 @@ const sections = `Use these sections, leaving out any that would be empty:
 
 Rules:
 - Write short bullets, not paragraphs.
-- Keep only what people said and what was done. When it wasn't the owner, say who it was. Leave out your instructions and tools, which you'll be given again.
+- Keep only what people said and what was done. When it wasn't the owner, say who it was. Leave out your instructions and tools, and any notes about tools changing, since you'll be given today's again.
 - Where two things disagree, keep the newer.
 - Don't mention this summary, or that the thread was shortened.
 - Don't call tools. Reply with the summary only.`;
@@ -139,6 +140,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
   events: ReadonlyArray<Event>,
   upTo: number,
   request: Request,
+  toolNotes: ToolNotes,
 ) {
   const { provider, model } = yield* Model;
   const covered = events.filter((event) => event.seq <= upTo || event.type === "compacted");
@@ -150,6 +152,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
       files: yield* loadFiles(inPrompt(covered).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
+      toolNotes,
     }),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",
@@ -208,7 +211,9 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
   if (upTo !== undefined) {
     const { prepare } = yield* Summaries;
 
-    yield* prepare(threadId, summarise(events, upTo, request));
+    const toolNotes = yield* toolsChanged(events, request.setupId);
+
+    yield* prepare(threadId, summarise(events, upTo, request, toolNotes));
   }
 });
 
@@ -237,7 +242,10 @@ export const compact = Effect.fn("thread.compact")(function* (
   yield* Effect.annotateCurrentSpan({ "compaction.forced": force });
 
   const upTo = cutPoint(events, keepFor(contextWindow));
-  const summary = upTo === undefined ? undefined : yield* summarise(events, upTo, request);
+  const summary =
+    upTo === undefined
+      ? undefined
+      : yield* summarise(events, upTo, request, yield* toolsChanged(events, request.setupId));
 
   if (summary === undefined) {
     yield* Effect.logWarning("The thread couldn't be compacted, so it goes on as it is");
