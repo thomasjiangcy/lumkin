@@ -50,16 +50,40 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
   };
 };
 
+const timeZonesOf = (events: ReadonlyArray<Event>) => {
+  const recorded = events.flatMap((event) =>
+    event.type === "instructions" && event.data.timeZone !== undefined ? [event.data.timeZone] : [],
+  );
+  const timeZones = new Map<string, string>();
+  let current = recorded[0] ?? "";
+  let unanswered: Array<string> = [];
+
+  for (const event of events) {
+    if (event.type === "input") {
+      timeZones.set(event.id, current);
+      unanswered.push(event.id);
+    } else if (event.type === "model-responded") {
+      unanswered = [];
+    } else if (event.type === "instructions") {
+      current = event.data.timeZone ?? current;
+      for (const id of unanswered) {
+        timeZones.set(id, current);
+      }
+    }
+  }
+
+  return timeZones;
+};
+
 interface Options {
   readonly ask?: string;
   readonly workspace?: boolean;
-  readonly timeZone?: string;
   readonly fork?: Fork | undefined;
 }
 
 const requestFrom = (
   events: ReadonlyArray<Event>,
-  { ask, workspace = false, timeZone = "", fork }: Options = {},
+  { ask, workspace = false, fork }: Options = {},
 ): Request => {
   const told = toldSince(events);
   const [first] = told;
@@ -94,6 +118,7 @@ const requestFrom = (
     entries.push(entry);
   };
 
+  const timeZones = timeZonesOf(events);
   const { summary, kept } = inPrompt(events);
   const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
   let noted = fork === undefined;
@@ -128,7 +153,7 @@ const requestFrom = (
             kind: "message",
             id: event.seq,
             at: receivedAt,
-            timeZone,
+            timeZone: timeZones.get(event.id) ?? "",
             ...(authorName === undefined ? {} : { guest: { id: authorId, name: authorName } }),
             automationId,
             forwardedFrom,

@@ -107,7 +107,6 @@ const call = Effect.fnUntraced(function* (
     prompt: buildPrompt(events, {
       files: yield* load(threadId, inPrompt(events).kept),
       workspace: request.workspace,
-      timeZone: request.timeZone,
       fork: request.fork,
     }),
     toolkit: toToolkit(request.tools),
@@ -202,11 +201,10 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const request: Request = {
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
-    timeZone,
     fork: yield* forkOf(claim.threadId),
     setupId,
   };
-  const told = { sections: instructions, tools };
+  const told = { sections: instructions, tools, timeZone };
   let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
 
   for (;;) {

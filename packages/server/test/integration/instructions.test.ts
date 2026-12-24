@@ -293,6 +293,56 @@ it.live("only ever adds to what it sent, until the thread is summarised", () =>
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
+const clocksIn = (url: string) =>
+  calls(url).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Asked)),
+    Effect.map((asked) =>
+      (asked.at(-1)?.messages ?? []).flatMap(({ role, parts }) =>
+        role === "user"
+          ? parts.map(({ text = "" }) => / at="[^"]*:\d\d(Z|[+-][\d:]+)"/.exec(text)?.[1])
+          : [],
+      ),
+    ),
+  );
+
+const moveTo = Effect.fnUntraced(function* (timeZone: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    insert into settings (key, value, changed_at)
+    values ('locale.time_zone', ${JSON.stringify(timeZone)}, 0)
+    on conflict (key) do update set value = excluded.value
+  `;
+});
+
+it.live("leaves the times already sent alone when the time zone changes, without a note", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(hello);
+
+    yield* turnWith(url, [readFile]);
+    yield* moveTo("Asia/Tokyo");
+    yield* turnWith(url, [readFile]);
+    yield* moveTo("Asia/Singapore");
+    yield* turnWith(url, [readFile]);
+
+    expect(yield* turnWith(url, [readFile])).toEqual([
+      brief,
+      ...Array.from({ length: 3 }, () => ["user", "assistant"]).flat(),
+      "user",
+    ]);
+    expect(yield* clocksIn(url)).toEqual(["Z", "+09:00", "+08:00", "+08:00"]);
+    expect(yield* rewrites(url)).toEqual([]);
+
+    yield* summariseUpTo(1);
+    yield* turnWith(url, [readFile]);
+    expect(yield* clocksIn(url)).toEqual([
+      undefined,
+      "+09:00",
+      ...Array.from({ length: 4 }, () => "+08:00"),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
 const withoutInstructions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 

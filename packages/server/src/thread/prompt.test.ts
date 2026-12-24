@@ -17,9 +17,13 @@ const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
     createdAt: 0,
   }));
 
-const told = (sections: Sections, tools: Readonly<Record<string, string>> = {}): NewEvent => ({
+const told = (
+  sections: Sections,
+  tools: Readonly<Record<string, string>> = {},
+  timeZone?: string,
+): NewEvent => ({
   type: "instructions",
-  data: { sections, tools },
+  data: { sections, tools, ...(timeZone === undefined ? {} : { timeZone }) },
 });
 const identity = { name: "Identity", text: "Be brief." };
 const brief = render([identity]);
@@ -94,8 +98,8 @@ it("says when each message was sent, on the clock where the owner is", () => {
           type: "input",
           data: { queueId: "1", authorId: "1", receivedAt: time, content: [text("Hi.")] },
         },
+        told([identity], {}, timeZone),
       ]),
-      { timeZone },
     ).content.slice(1);
 
     return JSON.stringify(message).match(/ at=\\"([^"]*)\\"/)?.[1];
@@ -107,6 +111,34 @@ it("says when each message was sent, on the clock where the owner is", () => {
   expect(sentAt(Date.UTC(2026, 6, 5, 3), "America/New_York")).toBe("Sat 2026-07-04T23:00-04:00");
   expect(sentAt(evening, "")).toBe("Thu 2026-12-31T23:30Z");
   expect(sentAt(evening, "Nowhere")).toBe("Thu 2026-12-31T23:30Z");
+});
+
+it("keeps the clock each message was first answered with", () => {
+  const hi: NewEvent = {
+    type: "input",
+    data: { queueId: "1", authorId: "1", receivedAt: 0, content: [text("Hi.")] },
+  };
+  const hello = responded({ content: [], stopReason: "stop" });
+  const zone = (timeZone?: string) => told([identity], {}, timeZone);
+  const clocks = (events: ReadonlyArray<NewEvent>) =>
+    [...JSON.stringify(buildPrompt(log(events))).matchAll(/ at=\\"[^"]*T([^"]*)\\"/g)].map(
+      ([, at]) => at,
+    );
+  const utc = "00:00Z";
+  const tokyo = "09:00+09:00";
+  const singapore = "07:30+07:30";
+
+  expect(clocks([hi, zone("Asia/Tokyo"), hello, hi, zone("Asia/Singapore"), hello, hi])).toEqual([
+    tokyo,
+    singapore,
+    singapore,
+  ]);
+  expect(clocks([hi, zone(""), hello, zone("Asia/Tokyo"), hello])).toEqual([utc]);
+  expect(clocks([hi, zone(), hello, hi, hello, hi, zone("Asia/Tokyo"), hello])).toEqual([
+    tokyo,
+    tokyo,
+    tokyo,
+  ]);
 });
 
 it("says who a message was forwarded from, whose words can't pass for the owner's", () => {
