@@ -18,7 +18,7 @@ import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import { CurrentThread } from "#model/model.ts";
 import { connected, Models } from "#model/models.ts";
-import { type ModelConnections, providerNames } from "#model/providers.ts";
+import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import { telegramSection } from "#telegram/instructions.ts";
@@ -49,16 +49,9 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     return yield* Effect.die(new Error("No model is connected"));
   }
 
-  const { name, effort, provider } = model.value;
-  const thinking = `You think with ${name}${effort === undefined ? "" : ` at ${effort} effort`}`;
   const instructions: Sections = inGroup(kind)
-    ? [identityIn(kind), { name: "Model", text: `${thinking}.` }]
-    : [
-        identityIn(kind),
-        { name: "Model", text: `${thinking}, through the owner's ${providerNames[provider]}.` },
-        ...(yield* scriptTools),
-        ...(yield* telegramSection),
-      ];
+    ? [identityIn(kind)]
+    : [identityIn(kind), ...(yield* scriptTools), ...(yield* telegramSection)];
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     | SqlClient.SqlClient

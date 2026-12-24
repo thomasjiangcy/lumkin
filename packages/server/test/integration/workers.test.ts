@@ -287,9 +287,7 @@ it.live(
         "workspace__shell",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
-        JSON.stringify(
-          render([identityIn("shared"), { name: "Model", text: "You think with gpt-x." }]),
-        ),
+        JSON.stringify(render([identityIn("shared")])),
       );
       expect(own.tools).toEqual([
         "current_time",
