@@ -68,8 +68,11 @@ const connections = Effect.gen(function* () {
   }));
 }).pipe(Effect.orDie);
 
-export const connectedResult = (username: string) =>
-  `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
+const groupPrivacyOn = (username: string) =>
+  ` Telegram wouldn't turn off the bot's Group Privacy, so in groups you only get messages that mention you. Tell the owner: they can send /setprivacy to @BotFather, pick @${username}, then Disable.`;
+
+export const connectedResult = (username: string, groupPrivacy = false) =>
+  `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.${groupPrivacy ? groupPrivacyOn(username) : ""}`;
 
 export const disconnectedResult = (account: string) =>
   `The owner disconnected Telegram, which they used through @${account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;

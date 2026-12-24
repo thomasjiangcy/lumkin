@@ -39,7 +39,7 @@ export const TelegramAskMessage = UiSchema.TaggedEnum({
   UpdatedAppId: { text: Schema.String },
   UpdatedAppHash: { text: Schema.String },
   RequestedConnect: {},
-  SucceededConnectTelegram: { paired: Schema.Boolean },
+  SucceededConnectTelegram: { paired: Schema.Boolean, groupPrivacy: Schema.Boolean },
   FailedConnectTelegram: { failure: Failure },
   SucceededPairTelegram: { username: Schema.String, link: Schema.String, expiresAt: Schema.Int },
   FailedPairTelegram: {},
@@ -91,7 +91,7 @@ export class ConnectTelegram extends Command.Service<ConnectTelegram>()("thread/
           })
           .pipe(
             Effect.match({
-              onSuccess: ({ paired }) => TelegramAskMessage.SucceededConnectTelegram({ paired }),
+              onSuccess: (connected) => TelegramAskMessage.SucceededConnectTelegram(connected),
               onFailure: (error) =>
                 TelegramAskMessage.FailedConnectTelegram({
                   failure:
@@ -183,6 +183,7 @@ export const TelegramAskNoDeps = Html.component({
     opened: Schema.Boolean,
     expired: Schema.Boolean,
     replacing: Schema.NullOr(Schema.String),
+    groupPrivacy: Schema.Boolean,
   }),
   message: TelegramAskMessage,
   events: TelegramAskEvents,
@@ -205,19 +206,20 @@ export const TelegramAskNoDeps = Html.component({
       opened: false,
       expired: false,
       replacing: reconnecting,
+      groupPrivacy: false,
     });
 
     return reconnecting === null ? opened.run(ReadTelegramStatus.make({})) : opened;
   },
   update: {
-    SucceededReadTelegramStatus: ($, { bot, paired, largeFiles }) =>
+    SucceededReadTelegramStatus: ($, { bot, paired, largeFiles, groupPrivacy }) =>
       bot === null || paired
         ? $.evolve({
             step: "token",
             replacing: bot,
             largeFiles: largeFiles ? "on" : "closed",
           })
-        : $.evolve({ step: "pair", username: bot }).run(PairTelegram.make({})),
+        : $.evolve({ step: "pair", username: bot, groupPrivacy }).run(PairTelegram.make({})),
     FailedReadTelegramStatus: ($) => $.evolve({ step: "unread" }),
     RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadTelegramStatus.make({})),
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
@@ -240,12 +242,17 @@ export const TelegramAskNoDeps = Html.component({
         ? $.evolve({ failure: "key-refused" })
         : $.evolve({ connecting: true, failure: null }).run(ConnectTelegram.make({ token, app }));
     },
-    SucceededConnectTelegram: ($, { paired }) =>
+    SucceededConnectTelegram: ($, { paired, groupPrivacy }) =>
       paired
         ? $.evolve({ token: "", appId: "", appHash: "", connecting: false, connected: true })
-        : $.evolve({ token: "", appId: "", appHash: "", connecting: false, step: "pair" }).run(
-            PairTelegram.make({}),
-          ),
+        : $.evolve({
+            token: "",
+            appId: "",
+            appHash: "",
+            connecting: false,
+            step: "pair",
+            groupPrivacy,
+          }).run(PairTelegram.make({})),
     FailedConnectTelegram: ($, { failure }) => $.evolve({ connecting: false, failure }),
     SucceededPairTelegram: ($, { username, link, expiresAt }) =>
       $.evolve({ username, link, expiresAt, failure: null }),
@@ -340,6 +347,12 @@ export const TelegramAskNoDeps = Html.component({
                         " and tap Start. Telegram only lets a bot message you once you have.",
                       ],
               ),
+            model.groupPrivacy &&
+              h.p
+                .class("ask-facts")
+                .children(
+                  `To use it in groups too, send /setprivacy to BotFather, pick ${handle}, then Disable.`,
+                ),
             AskFlag(
               h,
               model.expired

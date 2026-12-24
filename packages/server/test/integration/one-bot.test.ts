@@ -71,9 +71,10 @@ const withOneBot = <A, E>(
     },
     home: Home,
   ) => Effect.Effect<A, E, Scope.Scope>,
+  refuses?: string,
 ) =>
   Effect.gen(function* () {
-    const bot = yield* startTelegramBot(token, username);
+    const bot = yield* startTelegramBot(token, username, ({ method }) => method === refuses);
     const chat = chatting(bot, username);
     const { layer } = telegramForApps(Redacted.make(token));
 
@@ -129,13 +130,23 @@ it.live("answers two people and two groups at once, each from the right Lumkin",
     Effect.gen(function* () {
       expect((yield* his.ask("/connections/telegram", { token })).status).toBe(403);
       expect((yield* hers.ask("/connections/telegram", { token })).status).toBe(200);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: false });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ben);
       expect(chat.told(accounts.ana)).toEqual([pairedWords]);
       expect(chat.told(accounts.ben)).toEqual([pairedWords]);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: true, largeFiles: false });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: true,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       chat.adds(accounts.ana, herGroup);
       chat.adds(accounts.ben, hisGroup);
@@ -188,7 +199,12 @@ it.live("keeps an account, its buttons and its groups with the person they belon
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ana);
       expect(chat.told(accounts.ana)).toEqual([pairedWords, takenWords]);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: false });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       yield* pair(his, accounts.ben);
       chat.says(accounts.ana, "Disconnect Telegram");
@@ -198,7 +214,12 @@ it.live("keeps an account, its buttons and its groups with the person they belon
       );
       chat.presses(accounts.ben, `disconnect:${String(card?.["id"])}`);
       yield* until(() => chat.did("answerCallbackQuery").length === 1);
-      expect(yield* statusOf(hers)).toEqual({ bot: username, paired: true, largeFiles: false });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: username,
+        paired: true,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       chat.adds(accounts.ana, herGroup);
       chat.says(accounts.ana, `${handle} hello.`, herGroup);
@@ -254,7 +275,12 @@ it.live("lets someone leave Telegram alone, and stops it for everyone when the b
         { from: { kind: "telegram", account: username, ends: "pairing" } },
       ]);
       yield* accept(his);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: false });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       chat.says(accounts.ben, "Are you there?");
       chat.says(accounts.ben, `${handle} are you there?`, hisGroup);
@@ -275,9 +301,32 @@ it.live("lets someone leave Telegram alone, and stops it for everyone when the b
         { from: { kind: "telegram", account: username, ends: "everyone" } },
       ]);
       yield* accept(hers);
-      expect(yield* statusOf(his)).toEqual({ bot: null, paired: false, largeFiles: false });
-      expect(yield* statusOf(hers)).toEqual({ bot: null, paired: false, largeFiles: false });
+      expect(yield* statusOf(his)).toEqual({
+        bot: null,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: null,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
     }),
+  ),
+);
+
+it.live("mentions Group Privacy only to the person who runs Lumkin", () =>
+  withOneBot(
+    (_chat, { hers, his }) =>
+      Effect.gen(function* () {
+        yield* hers.ask("/connections/telegram", { token });
+
+        expect(yield* statusOf(hers)).toMatchObject({ bot: username, groupPrivacy: true });
+        expect(yield* statusOf(his)).toMatchObject({ bot: username, groupPrivacy: false });
+      }),
+    "setMySettings",
   ),
 );
 
@@ -308,14 +357,29 @@ it.live("takes the key for large files from the person who runs Lumkin, for ever
         (yield* hers.ask("/connections/telegram", { token, app: { ...app, hash: "wrong" } }))
           .status,
       ).toBe(422);
-      expect(yield* statusOf(hers)).toEqual({ bot: null, paired: false, largeFiles: false });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: null,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       yield* asking;
       expect((yield* hers.ask("/connections/telegram", { token, app })).status).toBe(200);
       expect(yield* answered).toEqual([{ kind: "large-files" }]);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: true });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: true,
+        groupPrivacy: false,
+      });
       expect((yield* hers.ask("/connections/telegram", { token })).status).toBe(200);
-      expect(yield* statusOf(hers)).toEqual({ bot: username, paired: false, largeFiles: true });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: true,
+        groupPrivacy: false,
+      });
 
       const saved = savedBy(root);
       expect(saved).not.toContain(app.hash);
@@ -324,18 +388,33 @@ it.live("takes the key for large files from the person who runs Lumkin, for ever
       yield* hers.send("Disconnect Telegram");
       yield* hers.settled(2);
       yield* accept(hers);
-      expect(yield* statusOf(hers)).toEqual({ bot: null, paired: false, largeFiles: false });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: null,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       const later = "/connections/telegram/app";
       expect((yield* hers.ask(later, app)).status).toBe(404);
       expect((yield* hers.ask("/connections/telegram", { token })).status).toBe(200);
       expect((yield* his.ask(later, app)).status).toBe(403);
       expect((yield* hers.ask(later, { ...app, hash: "wrong" })).status).toBe(422);
-      expect(yield* statusOf(hers)).toEqual({ bot: username, paired: false, largeFiles: false });
+      expect(yield* statusOf(hers)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
       yield* asking;
       expect((yield* hers.ask(later, app)).status).toBe(204);
       expect((yield* hers.events).asks).toEqual([]);
-      expect(yield* statusOf(his)).toEqual({ bot: username, paired: false, largeFiles: true });
+      expect(yield* statusOf(his)).toEqual({
+        bot: username,
+        paired: false,
+        largeFiles: true,
+        groupPrivacy: false,
+      });
     }),
   ),
 );

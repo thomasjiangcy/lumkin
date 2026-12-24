@@ -16,7 +16,12 @@ export const statuses = (
 ) => {
   const answers: Readonly<Record<string, unknown>> = {
     "/connections/google": shown.google ?? { clientSaved: false, canSetUp: true, accounts: [] },
-    "/connections/telegram": shown.telegram ?? { bot: null, paired: false, largeFiles: false },
+    "/connections/telegram": shown.telegram ?? {
+      bot: null,
+      paired: false,
+      largeFiles: false,
+      groupPrivacy: false,
+    },
     "/connections/files": shown.files ?? { _tag: "Kept", place: { kind: "server" } },
     "/connections/transcription/local": shown.localTranscription ?? { _tag: "Absent" },
   };

@@ -143,6 +143,7 @@ export const startTelegramBot = (
       let waiting: Array<{ readonly update_id: number; readonly raw?: unknown }> = [];
       let polling: (() => void) | null = null;
       let sent = 100;
+      let readsAll = false;
 
       const server = createServer((request, response) => {
         const method = new URL(request.url ?? "/", "http://telegram").pathname.replace(
@@ -213,8 +214,17 @@ export const startTelegramBot = (
           if (method === "deleteWebhook" && body["drop_pending_updates"] === true) {
             waiting = [];
           }
+          if (method === "setMySettings") {
+            readsAll = body["can_read_all_group_messages"] === true;
+            answer(true);
+            return;
+          }
           sent += 1;
-          answer(method === "getMe" ? { username } : { message_id: sent });
+          answer(
+            method === "getMe"
+              ? { username, can_read_all_group_messages: readsAll }
+              : { message_id: sent },
+          );
         });
       });
 

@@ -7,6 +7,7 @@ export const TelegramStatus = Schema.Struct({
   bot: Schema.NullOr(Schema.String),
   paired: Schema.Boolean,
   largeFiles: Schema.Boolean,
+  groupPrivacy: Schema.Boolean,
 });
 
 export const TelegramApp = Schema.Struct({
@@ -24,7 +25,7 @@ export const TelegramGroup = HttpApiGroup.make("telegram")
   .add(
     HttpApiEndpoint.post("connect", "/connections/telegram", {
       payload: TelegramConnection,
-      success: Schema.Struct({ paired: Schema.Boolean }),
+      success: Schema.Struct({ paired: Schema.Boolean, groupPrivacy: Schema.Boolean }),
       error: [
         HttpApiError.BadRequestNoContent,
         HttpApiError.ForbiddenNoContent,
