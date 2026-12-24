@@ -9,7 +9,7 @@ export const invitePerson = makeTool({
   parameters: Schema.Struct({
     name: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(100)).annotate({
       description:
-        "Their own name, like Ana. They're called this from the start, so it's never who they are to the owner, like \"my wife\". If you don't know it, ask the owner before using this.",
+        'What to call them, exactly as the owner gives it: a first name, a full name, a nickname, whatever they choose. If they\'ve only said who it is, like "my wife", ask what name to use first.',
     }),
   }),
   replay: "safe",
