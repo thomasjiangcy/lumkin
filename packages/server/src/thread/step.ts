@@ -1,7 +1,7 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
+import { classifyError, effortFor, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
@@ -195,7 +195,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const instructions = yield* Instructions;
   const settings = yield* readSettings();
   const timeZone = settings["locale.time_zone"];
-  const effort = settings["model.reasoning_effort"];
+  const effort = effortFor(model, settings["model.reasoning_effort"]) ?? "";
   const setupId = yield* setupOf({ instructions, tools, effort, timeZone });
   const request: Request = {
     instructions,

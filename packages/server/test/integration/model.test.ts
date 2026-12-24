@@ -7,6 +7,8 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { anthropic, classifyError, type Failure, Model } from "#model/model.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
+import { updateSetting } from "#settings.ts";
+import { toListeners } from "#updates.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
 import { startRecorder } from "./recorder.ts";
@@ -151,11 +153,11 @@ it.live("asks Anthropic's model with a key, at the address given", () =>
     expect(reply.text).toBe("Hi.");
     expect((yield* calls(url))[0]).toMatchObject({
       path: "/v1/messages",
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-6",
     });
     expect(model).toEqual({
       provider: "anthropic",
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-6",
       contextWindow: 1_000_000,
     });
   }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
@@ -272,4 +274,46 @@ it.live("offers Claude more tools than it takes in strict mode", () =>
 
     expect(asked?.body).toMatchObject({ tools: [{ name: "note", strict: false }] });
   }),
+);
+
+it.live(
+  "starts OpenAI's model at low effort and Anthropic's at medium, unless asked otherwise",
+  () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+      const recorder = yield* startRecorder(url);
+      const openAi = yield* OpenAiApi;
+      const claude = yield* AnthropicApi;
+      const { current } = yield* Models;
+      const ask = Effect.gen(function* () {
+        yield* LanguageModel.streamText({ prompt: "Hello." }).pipe(
+          Stream.runDrain,
+          Effect.provide(Option.getOrThrow(yield* current).layer),
+          Effect.provideService(CurrentThread, "thread"),
+        );
+
+        return recorder.requests.at(-1)?.body;
+      });
+
+      yield* openAi.connect({ url: `${recorder.url}/v1`, key: Redacted.make("sk-test") });
+      yield* claude.connect({ url: recorder.url, key: Redacted.make("sk-ant-test") });
+
+      yield* updateSetting("model.provider", "openai_api");
+      expect(yield* ask).toMatchObject({ model: "gpt-6.2-sol", reasoning: { effort: "low" } });
+      yield* updateSetting("model.reasoning_effort", "high");
+      expect(yield* ask).toMatchObject({ model: "gpt-6.2-sol", reasoning: { effort: "high" } });
+
+      yield* updateSetting("model.provider", "anthropic_api");
+      expect(yield* ask).toMatchObject({
+        model: "claude-sonnet-5-6",
+        output_config: { effort: "medium" },
+      });
+      yield* updateSetting("model.name", "claude-opus-5-6");
+      expect(yield* ask).not.toHaveProperty("output_config");
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(inNewDataDirectory(ServerDatabase), toListeners)),
+    ),
 );

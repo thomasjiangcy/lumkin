@@ -73,7 +73,7 @@ export const settingsAbout: {
     clears: ["model.reasoning_effort"],
   },
   "model.reasoning_effort": {
-    takes: "low, medium, high, xhigh or max, or empty for as the model sees fit",
+    takes: "low, medium, high, xhigh or max, or empty for the usual one for the model",
     description:
       "How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.",
     default: "",

@@ -48,11 +48,12 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     return yield* Effect.die(new Error("No model is connected"));
   }
 
-  const { name, provider } = model.value;
+  const { name, effort, provider } = model.value;
+  const thinking = `You think with ${name}${effort === undefined ? "" : ` at ${effort} effort`}`;
   const about = inGroup(kind)
-    ? [`You think with ${name}.`]
+    ? [`${thinking}.`]
     : [
-        `You think with ${name}, through the owner's ${providerNames[provider]}.`,
+        `${thinking}, through the owner's ${providerNames[provider]}.`,
         yield* servicesIndex,
         yield* telegramInstructions,
       ];

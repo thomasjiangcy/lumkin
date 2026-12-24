@@ -14,6 +14,7 @@ import {
   CurrentThread,
   defaultModel,
   type Effort,
+  effortFor,
   type Model,
   openAi,
 } from "./model.ts";
@@ -31,14 +32,16 @@ const make = (chatGptUrl: string) =>
       ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan | SqlClient.SqlClient
     >();
 
-    const asked = (provider: Provider, name: string, effort: Effort | undefined) =>
+    const asked = (provider: Provider, name: string, chosen: Effort | undefined) =>
       Effect.gen(function* () {
         switch (provider) {
           case "openai_api": {
             const connection = Option.getOrThrow(yield* api.connection);
             const model = name || connection.model;
+            const effort = effortFor(model, chosen);
             return {
               name: model,
+              effort,
               layer: openAi({
                 model,
                 contextWindow: model === connection.model ? connection.contextWindow : undefined,
@@ -51,8 +54,10 @@ const make = (chatGptUrl: string) =>
           case "anthropic_api": {
             const connection = Option.getOrThrow(yield* anthropicApi.connection);
             const model = name || connection.model;
+            const effort = effortFor(model, chosen);
             return {
               name: model,
+              effort,
               layer: anthropic({
                 model,
                 contextWindow: model === connection.model ? connection.contextWindow : undefined,
@@ -65,8 +70,10 @@ const make = (chatGptUrl: string) =>
           case "claude_plan": {
             const connection = Option.getOrThrow(yield* claude.connection);
             const model = name || connection.model;
+            const effort = effortFor(model, chosen);
             return {
               name: model,
+              effort,
               layer: claudePlan({ model, effort }).pipe(
                 Layer.provide(Layer.succeed(ClaudeConversations, conversations)),
               ),
@@ -74,8 +81,10 @@ const make = (chatGptUrl: string) =>
           }
           case "chatgpt_plan": {
             const model = name || defaultModel;
+            const effort = effortFor(model, chosen);
             return {
               name: model,
+              effort,
               layer: chatGpt({ model, apiUrl: chatGptUrl, effort }).pipe(
                 Layer.provide(Layer.succeed(ChatGpt, plan)),
               ),
@@ -141,6 +150,7 @@ export class Models extends Context.Service<
       Option.Option<{
         readonly provider: Provider;
         readonly name: string;
+        readonly effort: Effort | undefined;
         readonly layer: Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
       }>
     >;
