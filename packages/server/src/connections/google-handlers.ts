@@ -78,7 +78,7 @@ const finishSignIn = Effect.gen(function* () {
         const waited = yield* connectedAsks(
           "google",
           { kind: "google", account },
-          connectedResult(account),
+          connectedResult(account, yield* google.scopes(account)),
         );
 
         yield* send({ type: "connections-changed" });

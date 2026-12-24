@@ -13,6 +13,8 @@ import {
   type CalendarService,
   type Changed,
   ChangedMeanwhile,
+  type Permission,
+  ServiceNotAllowed,
   ServiceRefused,
   ServiceSignedOut,
   ServiceUnavailable,
@@ -30,6 +32,7 @@ import {
   idOf,
   videoCall,
 } from "./events.ts";
+import { calendarPermissions } from "./permissions.ts";
 
 export const service = "google";
 export const noticesPath = "/api/webhooks/google/calendar";
@@ -128,6 +131,16 @@ export const googleCalendars = Effect.gen(function* () {
       ),
     );
 
+  const allowed = (account: string, permission: Permission) =>
+    google.scopes(account).pipe(
+      Effect.mapError(() => new ServiceUnavailable()),
+      Effect.flatMap((scopes) =>
+        calendarPermissions(scopes).includes(permission)
+          ? Effect.void
+          : new ServiceNotAllowed({ permission }),
+      ),
+    );
+
   const explain = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
     const { status } = response;
 
@@ -183,6 +196,7 @@ export const googleCalendars = Effect.gen(function* () {
     `${urls.calendar}/calendars/${encodeURIComponent(externalId)}/events${path}`;
 
   const calendars = Effect.fnUntraced(function* (account: string) {
+    yield* allowed(account, "read");
     const all: Array<typeof Listed.Type> = [];
     let page: string | undefined;
 
@@ -212,6 +226,7 @@ export const googleCalendars = Effect.gen(function* () {
   });
 
   const changes = Effect.fnUntraced(function* (calendar: CalendarRef, bookmark: string | null) {
+    yield* allowed(calendar.account, "read");
     const changed: Array<Changed> = [];
     let page: string | undefined;
 
@@ -264,6 +279,7 @@ export const googleCalendars = Effect.gen(function* () {
   });
 
   const write = Effect.fnUntraced(function* (calendar: CalendarRef, given: Write, tell: boolean) {
+    yield* allowed(calendar.account, "edit");
     const params = { sendUpdates: tell ? "all" : "none" };
     const send = (request: HttpClientRequest.HttpClientRequest, body: object) =>
       ask(

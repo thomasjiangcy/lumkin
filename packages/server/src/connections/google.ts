@@ -21,20 +21,9 @@ import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
+import { scopes as wanted } from "#google/permissions.ts";
 import { markedForApp } from "./google-in-app.ts";
 import { GoogleSetup } from "./google-setup.ts";
-
-const scope = [
-  "openid",
-  "email",
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/gmail.compose",
-  "https://www.googleapis.com/auth/gmail.modify",
-  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-  "https://www.googleapis.com/auth/calendar.events.freebusy",
-  "https://www.googleapis.com/auth/calendar.events.readonly",
-  "https://www.googleapis.com/auth/calendar.events",
-].join(" ");
 
 const signInLasts = Duration.minutes(10);
 const revokeLasts = Duration.seconds(10);
@@ -45,7 +34,12 @@ const provider = "google";
 const accountPrefix = "google/account/";
 
 const Tokens = Schema.fromJsonString(
-  Schema.Struct({ access: Schema.String, refresh: Schema.String, expiresAt: Schema.Int }),
+  Schema.Struct({
+    access: Schema.String,
+    refresh: Schema.String,
+    expiresAt: Schema.Int,
+    scopes: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
 );
 type Tokens = typeof Tokens.Type;
 
@@ -53,6 +47,7 @@ const TokenResponse = Schema.Struct({
   access_token: Schema.String,
   refresh_token: Schema.optionalKey(Schema.String),
   expires_in: Schema.Finite,
+  scope: Schema.optionalKey(Schema.String),
 });
 
 const UserInfo = Schema.Struct({ email: Schema.String });
@@ -74,6 +69,9 @@ const turnedDown = (error: { readonly _tag: string }) =>
   error.reason._tag === "StatusCodeError" &&
   error.reason.response.status >= 400 &&
   error.reason.response.status < 500;
+
+const scopesIn = ({ scope }: typeof TokenResponse.Type) =>
+  scope?.split(" ").filter((each) => each !== "");
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 const random = (bytes: number) => base64url(randomBytes(bytes));
@@ -140,7 +138,7 @@ const make = Effect.gen(function* () {
       response_type: "code",
       client_id: clientId,
       redirect_uri: returnAddress,
-      scope,
+      scope: wanted.join(" "),
       state: inApp ? markedForApp(state) : state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
@@ -202,6 +200,7 @@ const make = Effect.gen(function* () {
       access: response.access_token,
       refresh: response.refresh_token,
       expiresAt: now + response.expires_in * 1000,
+      scopes: scopesIn(response) ?? wanted,
     });
 
     return email;
@@ -218,7 +217,10 @@ const make = Effect.gen(function* () {
 
       const now = yield* Clock.currentTimeMillis;
 
-      if (now < kept.value.expiresAt - Duration.toMillis(refreshAhead)) {
+      if (
+        kept.value.scopes !== undefined &&
+        now < kept.value.expiresAt - Duration.toMillis(refreshAhead)
+      ) {
         return Option.some(Redacted.make(kept.value.access));
       }
 
@@ -243,6 +245,7 @@ const make = Effect.gen(function* () {
         access: response.value.access_token,
         refresh: response.value.refresh_token ?? kept.value.refresh,
         expiresAt: now + response.value.expires_in * 1000,
+        scopes: scopesIn(response.value) ?? kept.value.scopes ?? wanted,
       });
 
       return Option.some(Redacted.make(response.value.access_token));
@@ -288,6 +291,11 @@ const make = Effect.gen(function* () {
     signIn,
     finish,
     token,
+    scopes: (account) =>
+      Effect.map(
+        readTokens(account),
+        Option.match({ onNone: () => [], onSome: ({ scopes = wanted }) => scopes }),
+      ),
     usedByOthers,
     disconnect,
   });
@@ -310,6 +318,7 @@ export class Google extends Context.Service<
       Option.Option<Redacted.Redacted<string>>,
       HttpClientError.HttpClientError | SecretError
     >;
+    readonly scopes: (account: string) => Effect.Effect<ReadonlyArray<string>, SecretError>;
     readonly usedByOthers: (account: string) => Effect.Effect<boolean>;
     readonly disconnect: (account: string) => Effect.Effect<void, GoogleUnreachable | SecretError>;
   }

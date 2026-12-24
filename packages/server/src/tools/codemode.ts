@@ -8,7 +8,7 @@ import { Duration, Effect, Result, Schema } from "effect";
 
 import type { SqlClient } from "effect/sql";
 import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
-import type { EmailServices } from "#email/services.ts";
+import { type EmailServices, type Permission, permissionWords } from "#email/services.ts";
 import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import type { Sections } from "#prompt/sections.ts";
@@ -71,11 +71,21 @@ const signature = (
   return [...(description?.trim() ? comment : []), `${namespace}.${rendered}`].join("\n");
 };
 
+const allowed = (permissions: ReadonlyArray<Permission>) =>
+  permissions.length === 0
+    ? "nothing allowed yet"
+    : permissions.map((permission) => permissionWords[permission]).join(", ");
+
 const emailItems = Effect.map(emailAccounts, (accounts): ReadonlyArray<[string, string]> =>
   accounts.length === 0
     ? []
     : [
-        ["email", `email works with these accounts: ${accounts.join(", ")}.`],
+        [
+          "email",
+          `email works with these accounts, for what's in brackets: ${accounts
+            .map(({ account, permissions }) => `${account} (${allowed(permissions)})`)
+            .join("; ")}.`,
+        ],
         ...emailTools.map((tool): [string, string] => [
           `email.${tool.name}`,
           signature("email", tool),

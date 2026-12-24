@@ -288,13 +288,12 @@ const make = Effect.gen(function* () {
     Effect.forEach(
       all,
       ({ service, account }) =>
-        one
-          .withPermit(checkUnlessRecent(service, account))
-          .pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning(`Couldn't check a ${service.name} calendar`, cause),
-            ),
+        one.withPermit(checkUnlessRecent(service, account)).pipe(
+          Effect.catchTag("CalendarServiceNotAllowed", () => Effect.void),
+          Effect.catchCause((cause) =>
+            Effect.logWarning(`Couldn't check a ${service.name} calendar`, cause),
           ),
+        ),
       { discard: true },
     ),
   );

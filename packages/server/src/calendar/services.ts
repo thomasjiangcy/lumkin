@@ -10,11 +10,26 @@ export class ServiceRefused extends Data.TaggedError("CalendarServiceRefused")<{
   readonly why: string;
 }> {}
 
+export type Permission = "read" | "edit";
+
+export const permissionWords: Record<Permission, string> = {
+  read: "read calendars",
+  edit: "change events",
+};
+
+export class ServiceNotAllowed extends Data.TaggedError("CalendarServiceNotAllowed")<{
+  readonly permission: Permission;
+}> {}
+
 export class BookmarkExpired extends Data.TaggedError("CalendarBookmarkExpired") {}
 
 export class ChangedMeanwhile extends Data.TaggedError("CalendarChangedMeanwhile") {}
 
-export type ServiceFailed = ServiceUnavailable | ServiceSignedOut | ServiceRefused;
+export type ServiceFailed =
+  | ServiceUnavailable
+  | ServiceSignedOut
+  | ServiceRefused
+  | ServiceNotAllowed;
 
 export const Response = Schema.Literals(["needsAction", "declined", "tentative", "accepted"]);
 export type Response = typeof Response.Type;

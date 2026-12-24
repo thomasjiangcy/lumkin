@@ -8,6 +8,7 @@ import { TestClock } from "effect/testing";
 import type { Content } from "@lumkin/api/content.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
+import { howToAllow } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { googleCalendars } from "#google/calendars.ts";
@@ -77,11 +78,11 @@ const idOf = (listed: string, title: string) => {
   return /[0-9a-f-]{36}/.exec(line)?.[0] ?? "";
 };
 
-const signInAs = (email: string) =>
+const signInAs = (email: string, refused?: RegExp) =>
   Effect.gen(function* () {
     const { signIn, finish } = yield* Google;
 
-    return yield* finish(yield* consent((yield* signIn(returnAddress)).url, email));
+    return yield* finish(yield* consent((yield* signIn(returnAddress)).url, email, refused));
   });
 
 const at = (time: string) => ({ dateTime: `${time}:00`, timeZone: "Asia/Tokyo" });
@@ -553,6 +554,29 @@ it.live("says how old its copy is when the service can't be reached, or ends the
       expect(out).toContain(
         `The calendars of ${ana} couldn't be checked just now, so this is how it was at 2026-12-22T16:00. Google no longer lets you in, and the owner can sign in again with settings__connect.`,
       );
+    }),
+  ),
+);
+
+it.live("copies no calendars and changes no events unless their owner allowed it", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      yield* signInAs(ana, /calendar/);
+      google.status = 500;
+
+      expect(yield* listed()).toContain(
+        `The calendars of ${ana} aren't here. The owner hasn't let you read calendars there. ${howToAllow}`,
+      );
+
+      google.status = 200;
+      yield* signInAs(ana, /calendar\.events$/);
+      const id = idOf(yield* listed(), "Dr Tan");
+
+      expect(id).not.toBe("");
+      expect(yield* why(change({ id, title: "Dentist" }))).toBe(
+        `The owner hasn't let you change events in ${ana}, so nothing changed. ${howToAllow}`,
+      );
+      expect(yield* listed()).toContain("Dr Tan, cleaning");
     }),
   ),
 );
