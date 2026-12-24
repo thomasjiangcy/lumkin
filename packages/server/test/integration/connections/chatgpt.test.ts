@@ -431,7 +431,7 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
 
       expect(yield* asked).toEqual([1, 2, 1]);
       expect(JSON.stringify((yield* calls(openAi.url))[1])).toContain(
-        "You think with gpt-6.2-sol, through the owner's OpenAI API.",
+        "You think with gpt-6.2-sol at low effort, through the owner's OpenAI API.",
       );
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),

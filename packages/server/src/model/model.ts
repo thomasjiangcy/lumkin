@@ -39,6 +39,8 @@ export class CurrentThread extends Context.Service<CurrentThread, string>()(
 
 const contextWindows: Readonly<Record<string, number>> = {
   "anthropic/claude-opus-5-5": 1_000_000,
+  "anthropic/claude-opus-5-6": 1_000_000,
+  "anthropic/claude-sonnet-5-6": 1_000_000,
   "openai/gpt-5.4-nano": 272_000,
   "openai/gpt-5.4-mini": 272_000,
   "openai/gpt-6.2-sol": 500_000,
@@ -46,7 +48,15 @@ const contextWindows: Readonly<Record<string, number>> = {
 
 export const defaultModel = "gpt-6.2-sol";
 
-export const defaultAnthropicModel = "claude-opus-5-5";
+export const defaultAnthropicModel = "claude-sonnet-5-6";
+
+const defaultEfforts: Readonly<Record<string, Effort>> = {
+  [defaultModel]: "low",
+  [defaultAnthropicModel]: "medium",
+};
+
+export const effortFor = (model: string, chosen: Effort | "" | undefined) =>
+  chosen || defaultEfforts[model];
 
 export const openAi = (options: {
   readonly connection?: typeof ModelProvider.Type;
