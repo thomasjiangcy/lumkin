@@ -222,3 +222,54 @@ it.live("has Anthropic keep the instructions and tools for the next thread", () 
     ]);
   }).pipe(Effect.scoped),
 );
+
+const askedOf = (model: string) =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const recorder = yield* startRecorder(url);
+    const note = Tool.make("note", { parameters: Schema.Struct({ text: Schema.String }) });
+
+    yield* LanguageModel.streamText({
+      prompt: "Hello.",
+      toolkit: Toolkit.make(note),
+      disableToolCallResolution: true,
+    }).pipe(
+      Stream.runDrain,
+      Effect.provide(anthropic({ model, apiKey: Redacted.make("test"), apiUrl: recorder.url })),
+    );
+
+    return recorder.requests[0];
+  }).pipe(Effect.scoped);
+
+it.live("has Claude carry on when what came before its thinking has changed", () =>
+  Effect.gen(function* () {
+    const controlled = "thinking-binding-controls-2026-08-01";
+
+    for (const model of ["claude-opus-5-5", "claude-sonnet-5-6"]) {
+      const asked = yield* askedOf(model);
+
+      expect(asked?.headers["anthropic-beta"]).toContain(controlled);
+      expect(asked?.body).toMatchObject({
+        thinking: {
+          type: "adaptive",
+          block_binding: { prefix_mismatch_behavior: "drop_block" },
+        },
+      });
+    }
+
+    for (const model of ["claude-opus-5", "claude-haiku-4-5-20251001"]) {
+      const asked = yield* askedOf(model);
+
+      expect(asked?.headers["anthropic-beta"] ?? "").not.toContain(controlled);
+      expect(asked?.body).not.toHaveProperty("thinking");
+    }
+  }),
+);
+
+it.live("offers Claude more tools than it takes in strict mode", () =>
+  Effect.gen(function* () {
+    const asked = yield* askedOf("claude-opus-5-5");
+
+    expect(asked?.body).toMatchObject({ tools: [{ name: "note", strict: false }] });
+  }),
+);
