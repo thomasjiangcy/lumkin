@@ -332,6 +332,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
   { name: "create_reminder", arguments: { message: "Mine.", at: later } },
   { name: "create_automation", arguments: { name: "Mine", instructions: "Mine.", at: later } },
+  { name: "fetch_email_files", arguments: { message: "any" } },
   { name: "fetch_files", arguments: { from_messages: [ids.number] } },
   { name: "transcribe", arguments: { from_messages: [ids.number] } },
   { name: "reply_in_thread", arguments: { messageId: ids.number } },

@@ -51,6 +51,7 @@ import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
+import { fetchEmailFiles } from "./fetch-email-files.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
@@ -201,6 +202,7 @@ export const toolsFor = (
           withContext(shareCalendar, services),
           withContext(setMainCalendar, services),
         ]),
+    withContext(withService(fetchEmailFiles, Environment, environment), services),
     fetchAgain,
     listen,
     ...scheduling,

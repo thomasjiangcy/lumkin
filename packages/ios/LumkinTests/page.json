@@ -89,6 +89,27 @@
       "skipped": "Skipped editing"
     },
     {
+      "tool": "fetch_email_files",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Opening an email's files",
+      "did": "Opened an email's files",
+      "done": [
+        "Opened an email's files",
+        "Opened an email's files",
+        "Opened an email's files"
+      ],
+      "waiting": "Asked about opening an email's files",
+      "skipped": "Skipped opening an email's files"
+    },
+    {
       "tool": "fetch_files",
       "arguments": {
         "command": "ls",

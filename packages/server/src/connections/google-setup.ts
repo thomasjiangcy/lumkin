@@ -9,6 +9,7 @@ export type GoogleUrls = {
   readonly revoke: string;
   readonly userinfo: string;
   readonly gmail: string;
+  readonly mail: string;
   readonly calendar: string;
 };
 
@@ -18,6 +19,7 @@ const googleUrls: GoogleUrls = {
   revoke: "https://oauth2.googleapis.com/revoke",
   userinfo: "https://openidconnect.googleapis.com/v1/userinfo",
   gmail: "https://gmailmcp.googleapis.com/mcp/v1self",
+  mail: "https://gmail.googleapis.com/gmail/v1",
   calendar: "https://www.googleapis.com/calendar/v3",
 };
 

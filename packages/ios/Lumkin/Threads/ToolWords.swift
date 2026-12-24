@@ -48,6 +48,7 @@ nonisolated struct ToolWords: Equatable {
         Self(
           "Editing", "Edited", code: arguments["path"],
           tally: Tally("edited a file", "edited % files"))
+      case "fetch_email_files": Self("Opening an email's files", "Opened an email's files")
       case "fetch_files": Self("Getting your files", "Got your files")
       case "transcribe": Self("Transcribing audio", "Transcribed audio")
       case "web_fetch":

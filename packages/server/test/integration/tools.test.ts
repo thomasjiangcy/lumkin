@@ -413,6 +413,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "list_calendars",
       "share_calendar",
       "set_main_calendar",
+      "fetch_email_files",
       "fetch_files",
       "transcribe",
       "send_files",
