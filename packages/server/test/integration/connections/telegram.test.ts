@@ -177,7 +177,7 @@ const connecting = [
   {
     id: "connect",
     match: { hasToolResult: false },
-    reply: [{ type: "tool_call", name: "connect", arguments: { service: "telegram" } }],
+    reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } }],
   },
   { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
 ];
@@ -1189,13 +1189,13 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^<message id="(\d+)" at="Thu 2026-12-17T\d\d:33[+Z][^"]*">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
+                /^<message id="(\d+)" at="Thu 2026-12-17T\d\d:33[+Z][^"]*">\nThe file "old\.zip" \(application\/octet-stream, size unknown\) isn't downloaded yet\. To try again: thread__fetch_files\(\{"from_messages":\[\1\]\}\)\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^A recorded message \(audio\/ogg, 1:12 long, 11 bytes\), at attachments\/[0-9a-f]{8}\/file\. You can't listen to it, because transcribing audio isn't set up\..+Once it's on: transcribe\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
+                /^A recorded message \(audio\/ogg, 1:12 long, 11 bytes\), at attachments\/[0-9a-f]{8}\/file\. You can't listen to it, because transcribing audio isn't set up\..+Once it's on: thread__transcribe\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
               ),
             });
             expect(parts).toContainEqual({
@@ -1207,7 +1207,7 @@ it.live(
             expect(parts).toContainEqual({
               type: "text",
               text: expect.stringMatching(
-                /^The file "trip\.mov" \(video\/quicktime, 26214400 bytes\) isn't downloaded yet\. To try again: fetch_files\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
+                /^The file "trip\.mov" \(video\/quicktime, 26214400 bytes\) isn't downloaded yet\. To try again: thread__fetch_files\(\{"from_messages":\[\d+\]\}\)\n<\/message>$/,
               ),
             });
           }),
@@ -1369,7 +1369,9 @@ it.live(
         {
           id: "connect",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+          reply: [
+            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
+          ],
         },
         { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
       ],
@@ -1504,7 +1506,9 @@ it.live("closes the card of the last model disconnected, though nothing can repl
       {
         id: "disconnect",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "openai_api" } }],
+        reply: [
+          { type: "tool_call", name: "settings__disconnect", arguments: { service: "openai_api" } },
+        ],
       },
     ],
   ),
@@ -1561,13 +1565,13 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
         id: "connect",
         times: 1,
         match: { textContains: "Read my email." },
-        reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
       },
       {
         id: "close",
         times: 1,
         match: { textContains: "Never mind." },
-        reply: [{ type: "tool_call", name: "close_card", arguments: {} }],
+        reply: [{ type: "tool_call", name: "thread__close_card", arguments: {} }],
       },
       { id: "answer", reply: [{ type: "text", text: "Okay." }] },
     ],
@@ -1614,7 +1618,9 @@ it.live("disconnects Parallel when the owner presses its button on Telegram", ()
       {
         id: "disconnect",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "search" } }],
+        reply: [
+          { type: "tool_call", name: "settings__disconnect", arguments: { service: "search" } },
+        ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
     ],
@@ -1669,7 +1675,7 @@ it.live("deletes old copies of files only when the owner presses the button on T
       {
         id: "files",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "connect", arguments: { service: "files" } }],
+        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "files" } }],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Yes." }] },
     ],
@@ -1947,8 +1953,8 @@ it.live("sends every card a turn opens, each once", () =>
           id: "ask",
           match: { hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "connect", arguments: { service: "google" } },
-            { type: "tool_call", name: "connect", arguments: { service: "model" } },
+            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
+            { type: "tool_call", name: "settings__connect", arguments: { service: "model" } },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "I need two things for that." }] },
@@ -2051,7 +2057,9 @@ it.live("disconnects from its own button, then comes back without what it missed
         {
           id: "disconnect",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "telegram" } }],
+          reply: [
+            { type: "tool_call", name: "settings__disconnect", arguments: { service: "telegram" } },
+          ],
         },
         { id: "gone", reply: [{ type: "text", text: "Telegram is off now." }] },
       ],

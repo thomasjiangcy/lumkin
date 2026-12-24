@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { AskOwner, makeTool } from "./tool.ts";
 
 export const invitePerson = makeTool({
-  name: "invite_person",
+  name: "settings__invite_person",
   description:
     "Shows the owner a card with a link that gives someone a Lumkin of their own here, for the owner to send them. Use it when the owner asks to invite someone, or to share you with them. You never see the link. You're told once they join.",
   parameters: Schema.Struct({

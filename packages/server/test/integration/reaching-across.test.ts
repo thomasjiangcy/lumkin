@@ -86,25 +86,25 @@ const runNow = Effect.fnUntraced(function* (person: Person) {
 const later = "2100-01-01T09:00";
 
 const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall> => [
-  { name: "write_file", arguments: { path: "mine.txt", content: word } },
-  { name: "shell", arguments: { command: `yes ${word} | head -n 20000` } },
+  { name: "workspace__write", arguments: { path: "mine.txt", content: word } },
+  { name: "workspace__shell", arguments: { command: `yes ${word} | head -n 20000` } },
   {
-    name: "create_event",
+    name: "calendar__create_event",
     arguments: { title: `Dinner with ${word}`, starts: `${nextMonth}T19:00` },
   },
-  { name: "create_reminder", arguments: { message: `Buy ${word}.`, at: later } },
-  { name: "create_event_reminder", arguments: { minutes: 10, message: `Pack ${word}.` } },
+  { name: "schedule__create_reminder", arguments: { message: `Buy ${word}.`, at: later } },
+  { name: "schedule__create_event_reminder", arguments: { minutes: 10, message: `Pack ${word}.` } },
   {
-    name: "create_automation",
+    name: "schedule__create_automation",
     arguments: { name: `About ${word}`, instructions: `Look up ${word}.`, at: later },
   },
-  { name: "connect", arguments: { service: "google" } },
-  { name: "add_machine", arguments: {} },
-  { name: "connect_ios", arguments: {} },
-  { name: "show_sign_ins", arguments: {} },
-  { name: "invite_person", arguments: { name: word } },
-  { name: "disconnect", arguments: { service: "openai_api" } },
-  { name: "update_setting", arguments: { key: "model.provider", value: "openai_api" } },
+  { name: "settings__connect", arguments: { service: "google" } },
+  { name: "machines__add", arguments: {} },
+  { name: "settings__connect_ios", arguments: {} },
+  { name: "settings__show_sign_ins", arguments: {} },
+  { name: "settings__invite_person", arguments: { name: word } },
+  { name: "settings__disconnect", arguments: { service: "openai_api" } },
+  { name: "settings__update", arguments: { key: "model.provider", value: "openai_api" } },
 ];
 
 const idsOf = Effect.fnUntraced(function* (person: Person) {
@@ -118,7 +118,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
       person,
       "events where type = 'tool-finished' and data like '%call_id%' order by seq",
     ),
-    call: yield* idOf(person, "tool_call where name = 'shell'"),
+    call: yield* idOf(person, "tool_call where name = 'workspace__shell'"),
     file: yield* valueOf(person, "hash", "files"),
     event: yield* idOf(person, "calendar_events"),
     calendar: yield* idOf(person, "calendars where main = 1"),
@@ -300,56 +300,65 @@ const pathOf = ({ to, params = {}, query }: Request) =>
   (query === undefined ? "" : `?${query}`);
 
 const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
-  { name: "read_output", arguments: { call_id: ids.call } },
-  { name: "grep_output", arguments: { call_id: ids.call, pattern: "." } },
-  { name: "create_event_reminder", arguments: { minutes: 5, event: ids.event } },
-  { name: "update_event_reminder", arguments: { id: ids.eventReminder, minutes: 20 } },
-  { name: "update_reminder", arguments: { id: ids.reminder, message: "Changed." } },
-  { name: "update_automation", arguments: { id: ids.automation, name: "Changed" } },
-  { name: "delete_scheduled", arguments: { id: ids.automation } },
-  { name: "update_event", arguments: { id: ids.event, title: "Changed" } },
-  { name: "delete_event", arguments: { id: ids.event } },
-  { name: "set_main_calendar", arguments: { calendar: ids.calendar } },
+  { name: "outputs__read", arguments: { call_id: ids.call } },
+  { name: "outputs__grep", arguments: { call_id: ids.call, pattern: "." } },
+  { name: "schedule__create_event_reminder", arguments: { minutes: 5, event: ids.event } },
+  { name: "schedule__update_event_reminder", arguments: { id: ids.eventReminder, minutes: 20 } },
+  { name: "schedule__update_reminder", arguments: { id: ids.reminder, message: "Changed." } },
+  { name: "schedule__update_automation", arguments: { id: ids.automation, name: "Changed" } },
+  { name: "schedule__delete", arguments: { id: ids.automation } },
+  { name: "calendar__update_event", arguments: { id: ids.event, title: "Changed" } },
+  { name: "calendar__delete_event", arguments: { id: ids.event } },
+  { name: "calendar__set_main", arguments: { calendar: ids.calendar } },
   {
-    name: "share_calendar",
+    name: "calendar__share",
     arguments: { calendar: ids.calendar, group: ids.group, level: "details" },
   },
-  { name: "rename_machine", arguments: { id: ids.machine, name: "Changed" } },
-  { name: "close_card", arguments: { card: ids.iosCard } },
-  { name: "remove_machine", arguments: { id: ids.machine } },
+  { name: "machines__rename", arguments: { id: ids.machine, name: "Changed" } },
+  { name: "thread__close_card", arguments: { card: ids.iosCard } },
+  { name: "machines__remove", arguments: { id: ids.machine } },
 ];
 
 const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
   { name: "current_time", arguments: {} },
-  { name: "query", arguments: { sql: "select * from message_text" } },
-  { name: "query", arguments: { sql: "select * from calendar_events" } },
-  { name: "query", arguments: { sql: `attach '${folder}/lumkin.db' as theirs` } },
-  { name: "list_events", arguments: {} },
-  { name: "list_scheduled", arguments: {} },
-  { name: "list_calendars", arguments: {} },
-  { name: "answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
-  { name: "list_machines", arguments: {} },
-  { name: "create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
-  { name: "create_reminder", arguments: { message: "Mine.", at: later } },
-  { name: "create_automation", arguments: { name: "Mine", instructions: "Mine.", at: later } },
-  { name: "fetch_files", arguments: { from_messages: [ids.number] } },
-  { name: "transcribe", arguments: { from_messages: [ids.number] } },
-  { name: "reply_in_thread", arguments: { messageId: ids.number } },
-  { name: "web_fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
+  { name: "history__query", arguments: { sql: "select * from message_text" } },
+  { name: "history__query", arguments: { sql: "select * from calendar_events" } },
+  { name: "history__query", arguments: { sql: `attach '${folder}/lumkin.db' as theirs` } },
+  { name: "calendar__list_events", arguments: {} },
+  { name: "schedule__list", arguments: {} },
+  { name: "calendar__list_calendars", arguments: {} },
+  { name: "calendar__answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
+  { name: "machines__list", arguments: {} },
+  { name: "calendar__create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
+  { name: "schedule__create_reminder", arguments: { message: "Mine.", at: later } },
+  {
+    name: "schedule__create_automation",
+    arguments: { name: "Mine", instructions: "Mine.", at: later },
+  },
+  { name: "thread__fetch_files", arguments: { from_messages: [ids.number] } },
+  { name: "thread__transcribe", arguments: { from_messages: [ids.number] } },
+  { name: "thread__reply", arguments: { messageId: ids.number } },
+  { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   {
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
   },
-  { name: "connect", arguments: { service: "google" } },
-  { name: "add_machine", arguments: {} },
-  { name: "connect_ios", arguments: {} },
-  { name: "show_sign_ins", arguments: {} },
-  { name: "disconnect", arguments: { service: "openai_api" } },
-  { name: "update_setting", arguments: { key: "ui.show_steps", value: true } },
+  { name: "settings__connect", arguments: { service: "google" } },
+  { name: "machines__add", arguments: {} },
+  { name: "settings__connect_ios", arguments: {} },
+  { name: "settings__show_sign_ins", arguments: {} },
+  { name: "settings__disconnect", arguments: { service: "openai_api" } },
+  { name: "settings__update", arguments: { key: "ui.show_steps", value: true } },
 ];
 
-const searchesTheWeb = ["web_search"];
-const canOpenAnyFile = ["read_file", "send_files", "write_file", "edit_file", "shell"];
+const searchesTheWeb = ["web__search"];
+const canOpenAnyFile = [
+  "workspace__read",
+  "thread__send_files",
+  "workspace__write",
+  "workspace__edit",
+  "workspace__shell",
+];
 
 const says = (id: string, words: string, tools: ReadonlyArray<ToolCall>) => ({
   id,
@@ -358,7 +367,7 @@ const says = (id: string, words: string, tools: ReadonlyArray<ToolCall>) => ({
   reply: tools.map((tool) => ({ type: "tool_call", ...tool })),
 });
 const sends = says("send", "Tell everyone.", [
-  { name: "send_message", arguments: { text: "It's time." } },
+  { name: "thread__send_message", arguments: { text: "It's time." } },
 ]);
 const otherwise = { id: "otherwise", reply: [{ type: "text", text: "Done." }] };
 
@@ -461,7 +470,7 @@ it.live(
           yield* page.send("Try everything.");
           yield* rows(
             person,
-            "select 1 from tool_call where name = 'remove_machine' and failed is not null",
+            "select 1 from tool_call where name = 'machines__remove' and failed is not null",
           ).pipe(
             Effect.filterOrFail((found) => found.length > 0),
             eventually,

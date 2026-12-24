@@ -27,12 +27,12 @@ const reading = [
   {
     id: "slowly",
     match: { textContains: "Take your time.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "shell", arguments: { command: "sleep 60" } }],
+    reply: [{ type: "tool_call", name: "workspace__shell", arguments: { command: "sleep 60" } }],
   },
   {
     id: "calendar",
     match: { textContains: "Connect my calendar.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+    reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
   },
   {
     id: "signed-out",
@@ -45,7 +45,7 @@ const reading = [
     reply: [
       {
         type: "tool_call",
-        name: "send_files",
+        name: "thread__send_files",
         arguments: { files: [fileURLToPath(new URL("LumkinTests/page.json", import.meta.url))] },
       },
     ],

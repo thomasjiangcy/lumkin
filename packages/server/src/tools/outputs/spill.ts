@@ -96,7 +96,7 @@ export const spill = Effect.fn("outputs.spill")(function* (
   const store = yield* OutputStore;
   const kept = yield* Effect.result(store.write(key, Stream.make(encoder.encode(text))));
   const where = Result.isSuccess(kept)
-    ? `read_output with call_id "${key.callId}" and offset ${shown.first} reads them, and grep_output searches all of it.`
+    ? `outputs__read with call_id "${key.callId}" and offset ${shown.first} reads them, and outputs__grep searches all of it.`
     : "The full output couldn't be kept.";
 
   if (Result.isFailure(kept)) {

@@ -242,7 +242,7 @@ const keepingEndings = (original: string, replacements: ReadonlyArray<Replacemen
 };
 
 export const editFile = makeTool({
-  name: "edit_file",
+  name: "workspace__edit",
   description:
     "Edits a text file by replacing exact text. Each edits[].oldText must match one place in the file as it was before this call, and no two may overlap. Put all the changes to one file in one call. If two changes are close together, make them one edit, but don't include large unchanged parts just to join distant changes.",
   parameters: Schema.Struct({

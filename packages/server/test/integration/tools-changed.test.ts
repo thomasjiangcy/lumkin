@@ -42,7 +42,7 @@ const path = { path: Schema.String };
 const readFile = tool("read_file", path);
 const search = tool("search", { for: Schema.String });
 const today = [
-  tool("workspace_read", path),
+  tool("workspace__read", path),
   tool("search", { for: Schema.String, limit: Schema.Int }),
 ];
 
@@ -56,7 +56,7 @@ const note = (...lines: ReadonlyArray<string>) =>
 
 const allChanged = note(
   "No longer available: read_file",
-  "New: workspace_read",
+  "New: workspace__read",
   "Inputs changed: search",
 );
 

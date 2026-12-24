@@ -5,7 +5,7 @@ type Part = Extract<ThreadEvent, { type: "model-responded" }>["data"]["content"]
 
 export const isStepPart = (part: Part) =>
   part.type === "toolCall"
-    ? part.name !== "reply_in_thread"
+    ? part.name !== "thread__reply"
     : part.type === "thinking" && part.thinking.trim() !== "";
 
 export const withoutFinishedSteps = (

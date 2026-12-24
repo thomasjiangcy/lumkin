@@ -192,7 +192,7 @@ it.live("keeps the account out of what it records about Gmail", () =>
           const signedOut = { name: "gmail", url: gmail?.url ?? "", account: "cy@example.com" };
 
           expect((yield* Effect.flip(tools(signedOut))).message).toBe(
-            "Google no longer lets Lumkin into that account. The owner can sign in again with connect.",
+            "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",
           );
         }),
       ).pipe(Effect.provide(AsJson.pipe(Layer.provide(sendingTo(endpoint))))),
@@ -335,7 +335,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       {
         id: "connect",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ],
@@ -402,7 +402,9 @@ it.live("disconnects one Google account once the owner says so", () =>
       {
         id: "unsure",
         match: { textContains: "Disconnect Google", hasToolResult: false },
-        reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "google" } }],
+        reply: [
+          { type: "tool_call", name: "settings__disconnect", arguments: { service: "google" } },
+        ],
       },
       {
         id: "disconnect",
@@ -410,7 +412,7 @@ it.live("disconnects one Google account once the owner says so", () =>
         reply: [
           {
             type: "tool_call",
-            name: "disconnect",
+            name: "settings__disconnect",
             arguments: { service: "google", account: "ana@example.com" },
           },
         ],

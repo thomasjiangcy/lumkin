@@ -35,11 +35,11 @@ const responded = (
   },
 });
 
-const call = { type: "toolCall", id: "ls", name: "shell", arguments: {} } as const;
+const call = { type: "toolCall", id: "ls", name: "workspace__shell", arguments: {} } as const;
 
 const ran: ReadonlyArray<NewEvent> = [
   responded([call]),
-  { type: "tool-started", data: { toolCallId: "ls", name: "shell", arguments: {} } },
+  { type: "tool-started", data: { toolCallId: "ls", name: "workspace__shell", arguments: {} } },
   { type: "tool-finished", data: { toolCallId: "ls", content: [text(long)], isError: false } },
 ];
 

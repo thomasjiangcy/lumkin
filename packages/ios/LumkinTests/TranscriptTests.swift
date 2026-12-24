@@ -110,9 +110,9 @@ struct TranscriptTests {
     input("Where should I stay?"),
     responded(
       #"{"type": "thinking", "thinking": "**Searching**\nNear the station."}"#,
-      call("c1", "web_search"), stop: "toolUse"),
+      call("c1", "web__search"), stop: "toolUse"),
     finished("c1"),
-    responded(text("Two look good."), call("c2", "web_fetch"), stop: "toolUse"),
+    responded(text("Two look good."), call("c2", "web__fetch"), stop: "toolUse"),
     finished("c2", isError: true),
     responded(text("Stay at Tombo-no-yu.")),
     ended(),
@@ -146,7 +146,7 @@ struct TranscriptTests {
   @Test func showsWhatItSentBeforeTheWordsThatFollow() throws {
     let sending = [
       input("Make me a packing list"),
-      responded(text("One moment."), call("c1", "send_files"), stop: "toolUse"),
+      responded(text("One moment."), call("c1", "thread__send_files"), stop: "toolUse"),
       """
       "type": "tool-finished", "data": {"toolCallId": "c1", "isError": false, "sent": [
       {"type": "file", "hash": "a1", "mediaType": "application/pdf", "size": 84000,
@@ -178,7 +178,8 @@ struct TranscriptTests {
       """
     }
     let calls = responded(
-      call("c1", "send_files"), call("c2", "shell"), call("c3", "send_files"), stop: "toolUse")
+      call("c1", "thread__send_files"), call("c2", "workspace__shell"),
+      call("c3", "thread__send_files"), stop: "toolUse")
     let shown = try Told().items(
       input("Send both"), calls, sent("c1", "one.pdf"), finished("c2", isError: true),
       sent("c3", "two.pdf"))
@@ -271,7 +272,8 @@ struct TranscriptTests {
 
   @Test func startsAThreadWithTheMessageItIsOn() throws {
     let items = try Told(
-      parent: responded(call("c1", "read_file"), text("It's ready.")), threads: [thread(on: "e0")],
+      parent: responded(call("c1", "workspace__read"), text("It's ready.")),
+      threads: [thread(on: "e0")],
       newAfter: 1
     ).items(input("Which one?"), responded(text("The first.")), ended())
 
@@ -317,7 +319,7 @@ struct TranscriptTests {
   @Test func saysHowACardWasAnswered() throws {
     let asked = [
       input("Connect my calendar"),
-      responded(call("c1", "connect", #"{"service": "google"}"#), stop: "toolUse"),
+      responded(call("c1", "settings__connect", #"{"service": "google"}"#), stop: "toolUse"),
       #""type": "tool-finished", "data": {"toolCallId": "c1", "isError": false, "asked": true}"#,
       responded(text("Go ahead.")), ended(),
     ]

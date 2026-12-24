@@ -316,9 +316,9 @@ const failing = (name: string, account: string, error: ServiceFailed, part: bool
 
   switch (error._tag) {
     case "CalendarServiceUnavailable":
-      return `${name} didn't answer, so ${part ? changed : "it may not have changed"}. Check with list_events before trying again.`;
+      return `${name} didn't answer, so ${part ? changed : "it may not have changed"}. Check with calendar__list_events before trying again.`;
     case "CalendarServiceSignedOut":
-      return `${name} no longer lets you into ${account}, so ${changed}. The owner can sign in again with connect.`;
+      return `${name} no longer lets you into ${account}, so ${changed}. The owner can sign in again with settings__connect.`;
     case "CalendarServiceRefused":
       return `${name} didn't allow that, so ${changed}: ${error.why}`;
   }
@@ -401,7 +401,7 @@ const planning = <A extends Where, E, R>(
   });
 
 const elsewhere = new CantSchedule({
-  why: "That event was changed somewhere else a moment ago, so nothing was changed here. Look at it again with list_events, and check with the owner if it matters.",
+  why: "That event was changed somewhere else a moment ago, so nothing was changed here. Look at it again with calendar__list_events, and check with the owner if it matters.",
 });
 
 export const editing = <A extends Where, E, R>(

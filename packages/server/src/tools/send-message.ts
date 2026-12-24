@@ -4,7 +4,7 @@ import { sendFromRun } from "#automations/messages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 export const sendMessage = makeTool({
-  name: "send_message",
+  name: "thread__send_message",
   description:
     "Sends a message to the thread this automation was set up in, as you. It's the only thing you write here that anyone sees.",
   parameters: Schema.Struct({ text: Schema.String }),

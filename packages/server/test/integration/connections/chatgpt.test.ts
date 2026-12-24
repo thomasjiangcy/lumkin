@@ -484,7 +484,9 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
         {
           id: "connect",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "connect", arguments: { service: "model" } }],
+          reply: [
+            { type: "tool_call", name: "settings__connect", arguments: { service: "model" } },
+          ],
         },
       ]);
       const asks = HttpClient.get("/threads/main/events").pipe(
@@ -532,7 +534,7 @@ it.live("switches to another connected model once the owner says so, and not bef
           reply: [
             {
               type: "tool_call",
-              name: "update_setting",
+              name: "settings__update",
               arguments: { key: "model.provider", value: "chatgpt_plan" },
             },
           ],
@@ -630,7 +632,7 @@ it.live(
             reply: [
               {
                 type: "tool_call",
-                name: "update_setting",
+                name: "settings__update",
                 arguments: { key: "model.name", value: "gpt-5.4-mini" },
               },
             ],
@@ -704,7 +706,7 @@ it.live("tells a call that asked to switch models when the owner connects anothe
           reply: [
             {
               type: "tool_call",
-              name: "update_setting",
+              name: "settings__update",
               arguments: { key: "model.name", value: "gpt-5.4-mini" },
             },
           ],
@@ -753,7 +755,13 @@ it.live("thinks with the next model once one is disconnected, and waits when non
         {
           id: "leave",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "openai_api" } }],
+          reply: [
+            {
+              type: "tool_call",
+              name: "settings__disconnect",
+              arguments: { service: "openai_api" },
+            },
+          ],
         },
         { id: "asked", reply: [{ type: "text", text: "Ok." }] },
       ]);
@@ -762,7 +770,11 @@ it.live("thinks with the next model once one is disconnected, and waits when non
           id: "leave",
           match: { textContains: "And the plan", hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "disconnect", arguments: { service: "chatgpt_plan" } },
+            {
+              type: "tool_call",
+              name: "settings__disconnect",
+              arguments: { service: "chatgpt_plan" },
+            },
           ],
         },
         { id: "done", reply: [{ type: "text", text: "Done." }] },

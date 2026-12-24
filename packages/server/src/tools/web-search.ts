@@ -18,13 +18,13 @@ const ranOut =
 export const ranOutMessage = (inGroup: boolean) =>
   inGroup
     ? ranOut
-    : `${ranOut} After that, offer once, in one short line, to set up more searches. Only if they say yes, use connect with "search".`;
+    : `${ranOut} After that, offer once, in one short line, to set up more searches. Only if they say yes, use settings__connect with "search".`;
 
 export const webSearch = (inGroup: boolean) =>
   makeTool({
-    name: "web_search",
+    name: "web__search",
     description:
-      "Searches the web and returns the pages found, each with its title, URL and the parts that bear on the search. Read a whole page with web_fetch. What you search for goes to an outside search service: say so when the owner asks what you can do, or where what they tell you goes.",
+      "Searches the web and returns the pages found, each with its title, URL and the parts that bear on the search. Read a whole page with web__fetch. What you search for goes to an outside search service: say so when the owner asks what you can do, or where what they tell you goes.",
     parameters: Schema.Struct({
       objective: Schema.String.annotate({
         description:

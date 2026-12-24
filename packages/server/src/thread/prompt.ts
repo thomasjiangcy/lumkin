@@ -22,9 +22,11 @@ type ToolResult = { readonly content: typeof Content.Type; readonly isError: boo
 const nameOf = ({ name, mediaType, size, seconds, recorded }: typeof File.Type) =>
   `${recorded === true ? "A recorded message" : name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
 
-export const fetchCall = (messageId: number) => `fetch_files({"from_messages":[${messageId}]})`;
+export const fetchCall = (messageId: number) =>
+  `thread__fetch_files({"from_messages":[${messageId}]})`;
 
-const transcribeCall = (messageId: number) => `transcribe({"from_messages":[${messageId}]})`;
+const transcribeCall = (messageId: number) =>
+  `thread__transcribe({"from_messages":[${messageId}]})`;
 
 const notDownloaded = (messageId?: number) =>
   `isn't downloaded yet.${messageId === undefined ? "" : ` To try again: ${fetchCall(messageId)}`}`;
@@ -251,7 +253,7 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
         ? `what you sent from ${parent.data.name === undefined ? "reminder" : "automation"} ${parent.data.automationId}`
         : `your reply to message ${asked?.seq}`;
 
-  return `You're in a thread forked from ${from}. reply_in_thread doesn't work here.`;
+  return `You're in a thread forked from ${from}. thread__reply doesn't work here.`;
 };
 
 export type ToolNotes = {

@@ -20,7 +20,7 @@ it.live(
         {
           id: "ask",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "add_machine", arguments: {} }],
+          reply: [{ type: "tool_call", name: "machines__add", arguments: {} }],
         },
         { id: "wait", match: {}, reply: [{ type: "text", text: "Go ahead." }] },
       ]);
@@ -84,7 +84,7 @@ it.live(
           id: "remove",
           match: {},
           times: 1,
-          reply: [{ type: "tool_call", name: "remove_machine", arguments: machine[0] ?? {} }],
+          reply: [{ type: "tool_call", name: "machines__remove", arguments: machine[0] ?? {} }],
         },
         { id: "check", match: {}, reply: [{ type: "text", text: "Are you sure?" }] },
       ]);

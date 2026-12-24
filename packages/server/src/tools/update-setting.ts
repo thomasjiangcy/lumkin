@@ -24,7 +24,7 @@ const listed = Object.entries(namespaces)
   .join("\n\n");
 
 export const updateSetting = makeTool({
-  name: "update_setting",
+  name: "settings__update",
   description: `Changes one of the owner's settings, when they ask. The settings:\n${listed}`,
   parameters: Schema.Struct({
     key: Schema.Literals(keys),

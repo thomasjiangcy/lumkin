@@ -260,7 +260,7 @@ it.live("turns down what can't be reminded of, and says which tool to use", () =
           { threadId: main, callId: "call" },
         ),
       ),
-    ).toContain("so use update_event_reminder");
+    ).toContain("so use schedule__update_event_reminder");
 
     yield* says(family, yield* personFor("telegram", "9", "Ana"));
     expect(yield* why(remind(family, { minutes: 5 }))).toContain("Only the owner can do that");

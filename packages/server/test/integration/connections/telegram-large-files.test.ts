@@ -83,7 +83,14 @@ const fetched = Effect.fnUntraced(function* (
 
   yield* runCalls(
     claim,
-    [{ type: "toolCall", id: callId, name: "fetch_files", arguments: { from_messages: [seq] } }],
+    [
+      {
+        type: "toolCall",
+        id: callId,
+        name: "thread__fetch_files",
+        arguments: { from_messages: [seq] },
+      },
+    ],
     [tool],
   );
   yield* releaseClaim(claim);

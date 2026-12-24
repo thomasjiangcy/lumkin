@@ -4,7 +4,7 @@ import { writeAll } from "#environment/environment.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 export const writeFile = makeTool({
-  name: "write_file",
+  name: "workspace__write",
   description:
     "Writes a text file, replacing it if it exists. Creates missing folders. The file changes only once all of it is written.",
   parameters: Schema.Struct({

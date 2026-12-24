@@ -17,7 +17,7 @@ export const namespaces = {
 export const unknownZone = (inGroup: boolean) =>
   inGroup
     ? "The owner's time zone isn't known. Ask them to tell you where they're based in their own chat with you, then to ask again."
-    : "The owner's time zone isn't known. Ask them where they're based, save it with update_setting, then try again.";
+    : "The owner's time zone isn't known. Ask them where they're based, save it with settings__update, then try again.";
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
@@ -59,7 +59,7 @@ export const settingsAbout: {
 
         if (Schema.is(ModelProvider)(provider) && !connected.includes(provider)) {
           return yield* new CantChange({
-            why: `The owner hasn't connected their ${providerNames[provider]}, so ask them to with the connect tool. Connected: ${connected.join(", ") || "none"}.`,
+            why: `The owner hasn't connected their ${providerNames[provider]}, so ask them to with settings__connect. Connected: ${connected.join(", ") || "none"}.`,
           });
         }
       }),

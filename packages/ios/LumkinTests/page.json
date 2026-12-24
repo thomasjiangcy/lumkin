@@ -1,7 +1,7 @@
 {
   "tools": [
     {
-      "tool": "shell",
+      "tool": "workspace__shell",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -23,7 +23,7 @@
       "skipped": "Skipped running"
     },
     {
-      "tool": "read_file",
+      "tool": "workspace__read",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -45,7 +45,7 @@
       "skipped": "Skipped reading"
     },
     {
-      "tool": "write_file",
+      "tool": "workspace__write",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -67,7 +67,7 @@
       "skipped": "Skipped writing"
     },
     {
-      "tool": "edit_file",
+      "tool": "workspace__edit",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -89,7 +89,7 @@
       "skipped": "Skipped editing"
     },
     {
-      "tool": "fetch_files",
+      "tool": "thread__fetch_files",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -110,7 +110,7 @@
       "skipped": "Skipped getting your files"
     },
     {
-      "tool": "transcribe",
+      "tool": "thread__transcribe",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -131,7 +131,7 @@
       "skipped": "Skipped transcribing audio"
     },
     {
-      "tool": "web_fetch",
+      "tool": "web__fetch",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -153,7 +153,7 @@
       "skipped": "Skipped fetching"
     },
     {
-      "tool": "web_search",
+      "tool": "web__search",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -175,7 +175,7 @@
       "skipped": "Skipped searching the web"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -196,7 +196,7 @@
       "skipped": "Skipped connecting Google"
     },
     {
-      "tool": "add_machine",
+      "tool": "machines__add",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -217,7 +217,7 @@
       "skipped": "Skipped adding a machine"
     },
     {
-      "tool": "connect_ios",
+      "tool": "settings__connect_ios",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -238,7 +238,7 @@
       "skipped": "Skipped connecting the Lumkin app"
     },
     {
-      "tool": "show_sign_ins",
+      "tool": "settings__show_sign_ins",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -259,7 +259,7 @@
       "skipped": "Skipped finding where you're signed in"
     },
     {
-      "tool": "invite_person",
+      "tool": "settings__invite_person",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -280,7 +280,7 @@
       "skipped": "Skipped inviting Morning summary"
     },
     {
-      "tool": "list_machines",
+      "tool": "machines__list",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -301,7 +301,7 @@
       "skipped": "Skipped checking your machines"
     },
     {
-      "tool": "rename_machine",
+      "tool": "machines__rename",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -322,7 +322,7 @@
       "skipped": "Skipped renaming a machine"
     },
     {
-      "tool": "remove_machine",
+      "tool": "machines__remove",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -343,7 +343,7 @@
       "skipped": "Skipped removing a machine"
     },
     {
-      "tool": "close_card",
+      "tool": "thread__close_card",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -364,7 +364,7 @@
       "skipped": "Skipped closing a card"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -448,7 +448,7 @@
       "skipped": "Skipped changing a setting"
     },
     {
-      "tool": "update_setting",
+      "tool": "settings__update",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -469,7 +469,7 @@
       "skipped": "Skipped changing a setting"
     },
     {
-      "tool": "reply_in_thread",
+      "tool": "thread__reply",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -490,7 +490,7 @@
       "skipped": "Skipped answering in a thread"
     },
     {
-      "tool": "create_event_reminder",
+      "tool": "schedule__create_event_reminder",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -511,7 +511,7 @@
       "skipped": "Skipped setting a reminder"
     },
     {
-      "tool": "create_reminder",
+      "tool": "schedule__create_reminder",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -532,7 +532,7 @@
       "skipped": "Skipped setting a reminder"
     },
     {
-      "tool": "update_event_reminder",
+      "tool": "schedule__update_event_reminder",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -553,7 +553,7 @@
       "skipped": "Skipped changing a reminder"
     },
     {
-      "tool": "update_reminder",
+      "tool": "schedule__update_reminder",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -574,7 +574,7 @@
       "skipped": "Skipped changing a reminder"
     },
     {
-      "tool": "create_automation",
+      "tool": "schedule__create_automation",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -595,7 +595,7 @@
       "skipped": "Skipped setting up Morning summary"
     },
     {
-      "tool": "list_scheduled",
+      "tool": "schedule__list",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -616,7 +616,7 @@
       "skipped": "Skipped checking what's set up"
     },
     {
-      "tool": "update_automation",
+      "tool": "schedule__update_automation",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -637,7 +637,7 @@
       "skipped": "Skipped changing what's set up"
     },
     {
-      "tool": "delete_scheduled",
+      "tool": "schedule__delete",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -658,7 +658,7 @@
       "skipped": "Skipped deleting what was set up"
     },
     {
-      "tool": "create_event",
+      "tool": "calendar__create_event",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -679,7 +679,7 @@
       "skipped": "Skipped adding Dentist to your calendar"
     },
     {
-      "tool": "list_events",
+      "tool": "calendar__list_events",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -700,7 +700,7 @@
       "skipped": "Skipped checking your calendar"
     },
     {
-      "tool": "update_event",
+      "tool": "calendar__update_event",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -721,7 +721,7 @@
       "skipped": "Skipped changing an event"
     },
     {
-      "tool": "delete_event",
+      "tool": "calendar__delete_event",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -742,7 +742,7 @@
       "skipped": "Skipped deleting an event"
     },
     {
-      "tool": "list_calendars",
+      "tool": "calendar__list_calendars",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -763,7 +763,7 @@
       "skipped": "Skipped checking your calendars"
     },
     {
-      "tool": "answer_invitation",
+      "tool": "calendar__answer_invitation",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -784,7 +784,7 @@
       "skipped": "Skipped answering an invitation"
     },
     {
-      "tool": "set_main_calendar",
+      "tool": "calendar__set_main",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -805,7 +805,7 @@
       "skipped": "Skipped changing where new events go"
     },
     {
-      "tool": "share_calendar",
+      "tool": "calendar__share",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -826,7 +826,7 @@
       "skipped": "Skipped changing who sees a calendar"
     },
     {
-      "tool": "query",
+      "tool": "history__query",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -847,7 +847,7 @@
       "skipped": "Skipped looking through your history"
     },
     {
-      "tool": "send_message",
+      "tool": "thread__send_message",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -868,7 +868,7 @@
       "skipped": "Skipped sending a message"
     },
     {
-      "tool": "send_files",
+      "tool": "thread__send_files",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -889,7 +889,7 @@
       "skipped": "Skipped sending files"
     },
     {
-      "tool": "read_output",
+      "tool": "outputs__read",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -910,7 +910,7 @@
       "skipped": "Skipped reading the output"
     },
     {
-      "tool": "grep_output",
+      "tool": "outputs__grep",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -954,7 +954,7 @@
       "skipped": "Skipped using"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "model"
       },
@@ -969,7 +969,7 @@
       "skipped": "Skipped connecting a model"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "search"
       },
@@ -984,7 +984,7 @@
       "skipped": "Skipped getting more web searches"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "telegram"
       },
@@ -999,7 +999,7 @@
       "skipped": "Skipped connecting Telegram"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "transcription"
       },
@@ -1014,7 +1014,7 @@
       "skipped": "Skipped turning on transcription"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "files"
       },
@@ -1029,7 +1029,7 @@
       "skipped": "Skipped choosing where files are kept"
     },
     {
-      "tool": "connect",
+      "tool": "settings__connect",
       "arguments": {
         "service": "google"
       },
@@ -1044,7 +1044,7 @@
       "skipped": "Skipped connecting Google"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "search"
       },
@@ -1059,7 +1059,7 @@
       "skipped": "Skipped disconnecting Parallel"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "telegram"
       },
@@ -1074,7 +1074,7 @@
       "skipped": "Skipped disconnecting Telegram"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "transcription"
       },
@@ -1089,7 +1089,7 @@
       "skipped": "Skipped turning off transcription"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "google"
       },
@@ -1104,7 +1104,7 @@
       "skipped": "Skipped disconnecting Google"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "claude_plan"
       },
@@ -1119,7 +1119,7 @@
       "skipped": "Skipped disconnecting your Claude plan"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "chatgpt_plan"
       },
@@ -1134,7 +1134,7 @@
       "skipped": "Skipped disconnecting your ChatGPT plan"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "anthropic_api"
       },
@@ -1149,7 +1149,7 @@
       "skipped": "Skipped disconnecting your Anthropic API key"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "openai_api"
       },
@@ -1164,7 +1164,7 @@
       "skipped": "Skipped disconnecting your OpenAI API key"
     },
     {
-      "tool": "disconnect",
+      "tool": "settings__disconnect",
       "arguments": {
         "service": "google",
         "account": "ana@example.com"

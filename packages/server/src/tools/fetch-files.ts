@@ -57,7 +57,7 @@ const copyToWorkspace = Effect.fn("files.copyToWorkspace")(function* (
 });
 
 export const fetchFiles = makeTool({
-  name: "fetch_files",
+  name: "thread__fetch_files",
   description:
     "Downloads the files that aren't downloaded yet in these messages from the owner, and gives them to you.",
   parameters: Schema.Struct({

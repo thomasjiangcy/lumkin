@@ -253,7 +253,9 @@ it.live("sends nothing that's empty, from a deleted automation, or to a chat it 
       );
 
     expect(yield* why(run, " \n")).toBe("There's no text to send.");
-    expect(yield* why(yield* mainThread())).toBe("send_message works only in an automation's run.");
+    expect(yield* why(yield* mainThread())).toBe(
+      "thread__send_message works only in an automation's run.",
+    );
     expect(yield* why(deleted)).toBe("This automation was deleted, so nothing was sent.");
     expect(yield* why(blocked)).toMatch(/^You can't message that chat anymore/);
     expect(yield* claimThread()).toMatchObject({ _tag: "None" });

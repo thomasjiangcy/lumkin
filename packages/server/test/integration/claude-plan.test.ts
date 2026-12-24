@@ -88,7 +88,7 @@ const ClaudeCodeAt = (
     Layer.provide(NodeServices.layer),
   );
 
-const note = Tool.make("note", {
+const note = Tool.make("notes__add_one", {
   description: "Keeps a note.",
   parameters: Schema.Struct({ text: Schema.String }),
 });
@@ -486,7 +486,7 @@ const noteThenDone = [
     id: "call",
     reply: [
       { type: "text", text: "Noting." },
-      { type: "tool_call", name: "mcp__lumkin__note", arguments: { text: "milk" } },
+      { type: "tool_call", name: "mcp__lumkin__notes__add_one", arguments: { text: "milk" } },
     ],
   },
 ];
@@ -564,7 +564,7 @@ it.live("stops at Claude's call to a Lumkin tool, and carries the turn on with i
 
     expect(called.finishReason).toBe("tool-calls");
     expect(called.toolCalls.map(({ name, params }) => ({ name, params }))).toEqual([
-      { name: "note", params: { text: "milk" } },
+      { name: "notes__add_one", params: { text: "milk" } },
     ]);
     expect(done.text).toBe("Done.");
     expect(sessionOf(done)).toBe(sessionOf(called));
@@ -610,7 +610,11 @@ it.live("gives a declined call's result to the conversation after it was idle an
         times: 1,
         reply: [
           { type: "reasoning", text: "Looking it up." },
-          { type: "tool_call", name: "mcp__lumkin__note", arguments: { text: "weather" } },
+          {
+            type: "tool_call",
+            name: "mcp__lumkin__notes__add_one",
+            arguments: { text: "weather" },
+          },
         ],
       },
       ...noteThenDone,

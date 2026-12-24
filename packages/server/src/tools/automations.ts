@@ -40,7 +40,7 @@ const at = Schema.String.annotate({
 });
 const repeats =
   "How it repeats, as an iCalendar RRULE in capitals, like FREQ=WEEKLY;BYDAY=MO,TH, or FREQ=MONTHLY;BYMONTHDAY=-1 for the last day of each month. It counts from at.";
-const id = Schema.String.annotate({ description: "Its id, from list_scheduled." });
+const id = Schema.String.annotate({ description: "Its id, from schedule__list." });
 
 const wording =
   "Tell the owner what you'll do and when, in plain words. Never call it an automation to them.";
@@ -109,9 +109,9 @@ const placeOf = ({ main, audience, provider, chat }: Automation) =>
         : `in the group ${chat ?? "on " + provider}`;
 
 export const createReminder = makeTool({
-  name: "create_reminder",
+  name: "schedule__create_reminder",
   description:
-    "Sends a message in this thread at a time, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use create_automation, and for before something on the calendar, create_event_reminder. Tell the owner when it'll come.",
+    "Sends a message in this thread at a time, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use schedule__create_automation, and for before something on the calendar, schedule__create_event_reminder. Tell the owner when it'll come.",
   parameters: Schema.Struct({ message, at, repeats: repeating }),
   replay: "unsafe",
   run: (given, { threadId }) =>
@@ -144,15 +144,15 @@ const besides = Schema.Trim.check(Schema.isMaxLength(2000)).annotate({
 });
 
 export const createEventReminder = makeTool({
-  name: "create_event_reminder",
+  name: "schedule__create_event_reminder",
   description:
-    "Sends a message in this thread before an event on the calendar starts, or before every event. It follows the event if that moves, and covers each date of a repeating one. For only one date of a repeating event, use create_reminder. Tell the owner when it'll come.",
+    "Sends a message in this thread before an event on the calendar starts, or before every event. It follows the event if that moves, and covers each date of a repeating one. For only one date of a repeating event, use schedule__create_reminder. Tell the owner when it'll come.",
   parameters: Schema.Struct({
     minutes,
     event: Schema.optionalKey(
       Schema.String.annotate({
         description:
-          "The event's id, from list_events. Leave it out for every event that takes up time.",
+          "The event's id, from calendar__list_events. Leave it out for every event that takes up time.",
       }),
     ),
     message: Schema.optionalKey(besides),
@@ -169,9 +169,9 @@ export const createEventReminder = makeTool({
 });
 
 export const updateEventReminder = makeTool({
-  name: "update_event_reminder",
+  name: "schedule__update_event_reminder",
   description:
-    "Changes a reminder made with create_event_reminder: how long before, its message, or whether it's paused. Give only what changes. To move the event itself, use update_event.",
+    "Changes a reminder made with schedule__create_event_reminder: how long before, its message, or whether it's paused. Give only what changes. To move the event itself, use calendar__update_event.",
   parameters: Schema.Struct({
     id,
     minutes: Schema.optionalKey(minutes),
@@ -184,8 +184,8 @@ export const updateEventReminder = makeTool({
 });
 
 export const createAutomation = makeTool({
-  name: "create_automation",
-  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say is sent in this thread, and nowhere else. For words you can write now, use create_reminder. ${wording}`,
+  name: "schedule__create_automation",
+  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say is sent in this thread, and nowhere else. For words you can write now, use schedule__create_reminder. ${wording}`,
   parameters: Schema.Struct({
     name,
     instructions,
@@ -204,7 +204,7 @@ export const createAutomation = makeTool({
 });
 
 export const listScheduled = makeTool({
-  name: "list_scheduled",
+  name: "schedule__list",
   description:
     "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Leaves out what's already happened.",
   parameters: noArguments,
@@ -248,7 +248,7 @@ export const listScheduled = makeTool({
 });
 
 export const updateReminder = makeTool({
-  name: "update_reminder",
+  name: "schedule__update_reminder",
   description:
     "Changes a reminder: its message, time or how it repeats, or whether it's paused. Give only what changes.",
   parameters: Schema.Struct({
@@ -264,8 +264,8 @@ export const updateReminder = makeTool({
 });
 
 export const updateAutomation = makeTool({
-  name: "update_automation",
-  description: `Changes work set up with create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
+  name: "schedule__update_automation",
+  description: `Changes work set up with schedule__create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
   parameters: Schema.Struct({
     id,
     name: Schema.optionalKey(name),
@@ -280,7 +280,7 @@ export const updateAutomation = makeTool({
 });
 
 export const deleteScheduled = makeTool({
-  name: "delete_scheduled",
+  name: "schedule__delete",
   description:
     "Deletes a reminder or anything else that's set up, when the owner asks. It can't be brought back, only set up again.",
   parameters: Schema.Struct({ id }),

@@ -14,7 +14,7 @@ const sends = (when: string, files: ReadonlyArray<string>) => ({
   id: when,
   times: 1,
   match: { textContains: when },
-  reply: [{ type: "tool_call", name: "send_files", arguments: { files } }],
+  reply: [{ type: "tool_call", name: "thread__send_files", arguments: { files } }],
 });
 
 for (const place of ["server", "bucket"]) {

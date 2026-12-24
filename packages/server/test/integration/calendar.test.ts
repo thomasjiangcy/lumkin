@@ -121,7 +121,7 @@ it.live("adds an event, then lists, changes and deletes it", () =>
     expect(yield* remove(1)).toBe("Deleted Dentist.");
     expect(yield* list()).toBe("Nothing found.");
     expect(yield* why(remove(1))).toBe(
-      "There's no event 1 here that you can change. Check with list_events.",
+      "There's no event 1 here that you can change. Check with calendar__list_events.",
     );
     expect(yield* why(change({ id: 1, title: "Back" }))).toContain("There's no event 1 here");
   }).pipe(Effect.provide(Services)),
@@ -398,7 +398,7 @@ it.live("changes or skips only the date it's told to, and can bring it back", ()
       "Piano repeats, so say which",
     );
     expect(yield* why(change({ id: 1, on: "2026-12-30", which: "this", title: "x" }))).toBe(
-      "Piano isn't on 2026-12-30. Give the date list_events gives after on.",
+      "Piano isn't on 2026-12-30. Give the date calendar__list_events gives after on.",
     );
     expect(
       yield* change({

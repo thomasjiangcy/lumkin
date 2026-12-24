@@ -85,7 +85,7 @@ let trip = [
   day("Yesterday"),
   you("2", "Can you start a notes file for the Karuizawa trip?"),
   lumkin(
-    "3", started, steps: [did("write_file", notes)],
+    "3", started, steps: [did("workspace__write", notes)],
     thread: thread(4, "The Prince has a family room", unread: true)),
   day("Today"),
   lumkin(
@@ -106,7 +106,7 @@ let trip = [
 
     The other two headings are still empty.
     """,
-    steps: [did("read_file", notes), did("write_file", notes)]),
+    steps: [did("workspace__read", notes), did("workspace__write", notes)]),
 ]
 
 let family = [
@@ -121,7 +121,7 @@ let family = [
     - **The Prince**, a five-minute walk, ¥48,000 a night
     - **Hotel Cypress**, ten minutes by bus, ¥39,000 a night
     """,
-    steps: [did("web_search", #"{"objective": "family rooms near Karuizawa station"}"#)]),
+    steps: [did("web__search", #"{"objective": "family rooms near Karuizawa station"}"#)]),
   you("24", "Does the first one have a family room free on the 12th?"),
   lumkin("25", "Yes. The Prince has a family room left for the 12th."),
 ]
@@ -135,14 +135,14 @@ private let kinds = [
   lumkin(
     "3", "Nearly. The total is ¥1,200 higher because of the new delivery fee.",
     steps: [
-      did("read_file", #"{"path": "Invoice 0412.pdf"}"#),
-      did("read_file", #"{"path": "Invoice 0388.pdf"}"#),
+      did("workspace__read", #"{"path": "Invoice 0412.pdf"}"#),
+      did("workspace__read", #"{"path": "Invoice 0388.pdf"}"#),
     ]),
   you("4", "How do I run the backup by hand?", thread: thread(1, "It took 40 s")),
   lumkin("5", "From the folder it's in:\n\n```sh\n./backup.sh --to /Volumes/Archive --verify\n```"),
   lumkin("6", "It takes about a minute."),
   you("7", "Read me the trip notes"),
-  ThreadItem(id: "8", kind: .working(words("read_file", notes))),
+  ThreadItem(id: "8", kind: .working(words("workspace__read", notes))),
 ]
 
 private let markdown = [
@@ -180,12 +180,13 @@ private let lines = [
   you("1", "Connect my calendar, then find a table for four."),
   lumkin(
     "2", "Go ahead.",
-    steps: [did("connect", #"{"service": "google"}"#, .waiting)]),
+    steps: [did("settings__connect", #"{"service": "google"}"#, .waiting)]),
   ThreadItem(id: "3", kind: .connected("Connected ana@example.com")),
   lumkin(
     "4", "No tables at seven. Eight is free.",
     steps: [
-      did("list_events"), did("web_fetch", #"{"url": "https://example.com/tables"}"#, .failed),
+      did("calendar__list_events"),
+      did("web__fetch", #"{"url": "https://example.com/tables"}"#, .failed),
       Step(id: "thought", kind: .thought(heading: "Trying later", text: "Seven is full.")),
     ], thread: thread(2, nil, asking: true)),
   lumkin(
@@ -222,7 +223,7 @@ private struct Arriving: View {
   var body: some View {
     Reading(main: items).task {
       try? await Task.sleep(for: .seconds(3))
-      items = kinds.dropLast() + [lumkin("8", reply, steps: [did("read_file", notes)])]
+      items = kinds.dropLast() + [lumkin("8", reply, steps: [did("workspace__read", notes)])]
     }
   }
 }

@@ -16,7 +16,7 @@ const says = (id: string, words: string, name: string, args: Record<string, unkn
 });
 
 const inviting = (name: string) => [
-  says("invite", `Invite ${name}.`, "invite_person", { name }),
+  says("invite", `Invite ${name}.`, "settings__invite_person", { name }),
   otherwise,
 ];
 
@@ -158,7 +158,10 @@ it.live("stops an invite when the owner tells Lumkin to cancel it", () =>
       const { model, page } = yield* connected(home, ana, inviting("Cleo"), "Invite Cleo.");
       const { token } = yield* linkOn(page);
 
-      yield* setRules(model.url, [says("cancel", "Cancel it.", "close_card", {}), otherwise]);
+      yield* setRules(model.url, [
+        says("cancel", "Cancel it.", "thread__close_card", {}),
+        otherwise,
+      ]);
       yield* page.send("Cancel it.");
 
       expect((yield* page.settled(2)).asks).toEqual([]);
@@ -174,14 +177,14 @@ it.live("lets only whoever runs Lumkin invite", () =>
       const his = yield* connected(
         home,
         ben,
-        [says("model", "Connect a model.", "connect", { service: "model" }), otherwise],
+        [says("model", "Connect a model.", "settings__connect", { service: "model" }), otherwise],
         "Connect a model.",
       );
       const [toHer] = yield* calls(hers.model.url);
       const [toHim] = yield* calls(his.model.url);
 
-      expect(toHer.tools).toContain("invite_person");
-      expect(toHim.tools).not.toContain("invite_person");
+      expect(toHer.tools).toContain("settings__invite_person");
+      expect(toHim.tools).not.toContain("settings__invite_person");
 
       yield* inDatabase(ben, (database) =>
         database.exec(`update asks set kind = 'invite', detail = '{"name":"Cleo"}'`),

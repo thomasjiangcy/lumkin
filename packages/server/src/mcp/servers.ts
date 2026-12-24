@@ -61,7 +61,7 @@ export const make = Effect.gen(function* () {
           onNone: () =>
             new McpFailed({
               message:
-                "Google no longer lets Lumkin into that account. The owner can sign in again with connect.",
+                "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",
             }),
           onSome: (token) => Effect.sync(() => tokens.set(account, Redacted.value(token))),
         }),

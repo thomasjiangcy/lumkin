@@ -274,7 +274,7 @@ it.live("goes back to a recorded message once the operator connects Cloudflare",
           });
 
           yield* setRules(hers.model, [
-            calls("connect", "isn't set up", "connect", { service: "transcription" }),
+            calls("connect", "isn't set up", "settings__connect", { service: "transcription" }),
             { id: "waiting", reply: [{ type: "text", text: "I can't listen yet." }] },
           ]);
           const stored = yield* upload(home, hers.cookie, "Move dinner to seven");
@@ -285,7 +285,7 @@ it.live("goes back to a recorded message once the operator connects Cloudflare",
           const { events } = yield* hers.events;
           const { seq } = events.find(({ type }: { type: string }) => type === "input");
           yield* setRules(hers.model, [
-            calls("again", "<answer", "transcribe", { from_messages: [seq] }),
+            calls("again", "<answer", "thread__transcribe", { from_messages: [seq] }),
             { id: "done", reply: [{ type: "text", text: "Dinner is at seven." }] },
           ]);
           expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
@@ -356,7 +356,11 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
                 id: "transcribe",
                 match: { textContains: "Go on", hasToolResult: false },
                 reply: [
-                  { type: "tool_call", name: "transcribe", arguments: { from_messages: ids } },
+                  {
+                    type: "tool_call",
+                    name: "thread__transcribe",
+                    arguments: { from_messages: ids },
+                  },
                 ],
               },
               { id: "done", reply: [{ type: "text", text: "Done." }] },
@@ -426,7 +430,7 @@ it.live("transcribes long recordings and videos in parts, without losing or repe
               reply: [
                 {
                   type: "tool_call",
-                  name: "transcribe",
+                  name: "thread__transcribe",
                   arguments: { from_messages: [videos[0].seq, videos[1].seq] },
                 },
               ],

@@ -36,7 +36,7 @@ const sends = (when: string, files: ReadonlyArray<string>, more: object = {}) =>
   id: when,
   times: 1,
   match: { textContains: when },
-  reply: [{ type: "tool_call", name: "send_files", arguments: { files, ...more } }],
+  reply: [{ type: "tool_call", name: "thread__send_files", arguments: { files, ...more } }],
 });
 
 type Bot = Effect.Success<ReturnType<typeof startTelegramBot>>;

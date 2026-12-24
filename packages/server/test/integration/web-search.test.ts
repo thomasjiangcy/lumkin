@@ -183,9 +183,9 @@ it.live("searches from the start, and says when to ask again once the free searc
       const { message: toTheGroup } = yield* Effect.flip(inGroup);
 
       expect(message).toContain("They can ask again in an hour.");
-      expect(message).toContain('use connect with "search"');
+      expect(message).toContain('use settings__connect with "search"');
       expect(toTheGroup).toContain("They can ask again in an hour.");
-      expect(toTheGroup).not.toContain("connect");
+      expect(toTheGroup).not.toContain("settings__connect");
 
       yield* free.limit(200);
 
@@ -296,15 +296,15 @@ const serving = <A, E, R>(
         id: "search-again",
         match: { textContains: searchConnectedResult },
         times: 1,
-        reply: [{ type: "tool_call", name: "web_search", arguments: request }],
+        reply: [{ type: "tool_call", name: "web__search", arguments: request }],
       },
       {
         id: "search",
         match: { hasToolResult: false },
         reply: [
           freeSearches === "left"
-            ? { type: "tool_call", name: "web_search", arguments: request }
-            : { type: "tool_call", name: "connect", arguments: { service: "search" } },
+            ? { type: "tool_call", name: "web__search", arguments: request }
+            : { type: "tool_call", name: "settings__connect", arguments: { service: "search" } },
         ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },

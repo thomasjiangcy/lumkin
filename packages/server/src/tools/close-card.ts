@@ -9,7 +9,7 @@ const listed = (ask: typeof Ask.Type) =>
   JSON.stringify(ask, (key, value) => (key === "toolCallId" ? undefined : value));
 
 export const closeCard = makeTool({
-  name: "close_card",
+  name: "thread__close_card",
   description:
     "Closes a card you showed the owner that they haven't answered. Use it when they ask, or whenever you judge a card isn't needed anymore, without asking first: they changed their mind, it was wrong, or things moved on. Leave a card open if they may still want it. Closing an invite stops its link from working. It doesn't undo anything a card already did.",
   parameters: Schema.Struct({

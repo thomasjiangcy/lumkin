@@ -4,7 +4,7 @@ import { handOff } from "#thread/threads.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 export const replyInThread = makeTool({
-  name: "reply_in_thread",
+  name: "thread__reply",
   description:
     "Answers the owner's message with this id in a thread forked from it, instead of in main. The thread answers it at once, and your turn in main ends once this reply's calls are done. Works only in main.",
   parameters: Schema.Struct({

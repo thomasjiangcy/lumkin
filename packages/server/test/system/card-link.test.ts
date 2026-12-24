@@ -19,7 +19,11 @@ it.live(
               id: "ask",
               match: { textContains: "Listen to audio.", hasToolResult: false },
               reply: [
-                { type: "tool_call", name: "connect", arguments: { service: "transcription" } },
+                {
+                  type: "tool_call",
+                  name: "settings__connect",
+                  arguments: { service: "transcription" },
+                },
               ],
             },
             { id: "wait", match: {}, reply: [{ type: "text", text: "Ready when you are." }] },

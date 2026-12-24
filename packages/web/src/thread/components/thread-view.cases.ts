@@ -138,7 +138,7 @@ const history = [
   ...exchange(
     today - (4 * 60 + 18) * minute,
     "Can you start a notes file for the Karuizawa trip?",
-    [["write_file", { path: "notes/karuizawa.md", content: note }, "Wrote 64 bytes."]],
+    [["workspace__write", { path: "notes/karuizawa.md", content: note }, "Wrote 64 bytes."]],
     "Started `notes/karuizawa.md` with three headings: **Getting there**, **Where to stay** and **Things to do**. Tell me what to add whenever it comes up.",
   ),
   ...exchange(
@@ -151,8 +151,8 @@ const history = [
     today + (8 * 60 + 4) * minute,
     "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead.",
     [
-      ["read_file", { path: "notes/karuizawa.md" }, note],
-      ["write_file", { path: "notes/karuizawa.md", content: "…" }, "Wrote 151 bytes."],
+      ["workspace__read", { path: "notes/karuizawa.md" }, note],
+      ["workspace__write", { path: "notes/karuizawa.md", content: "…" }, "Wrote 151 bytes."],
     ],
     "Added under **Getting there**:\n\n- Hakutaka 555, Tokyo 9:04, arriving Karuizawa 10:06\n- Book seats a week ahead, by 5 December\n\nThe other two headings are still empty.",
   ),
@@ -161,7 +161,7 @@ const history = [
 const lastSaid =
   "Add to the notes: Hakutaka 555 leaves Tokyo at 9:04 and gets in at 10:06. Book seats a week ahead.";
 const asked = today + (8 * 60 + 14) * minute;
-const reading: Tool = ["read_file", { path: "notes/karuizawa.md" }, ""];
+const reading: Tool = ["workspace__read", { path: "notes/karuizawa.md" }, ""];
 
 const toPack = [
   "Coats",
@@ -232,7 +232,7 @@ const working = [
 ];
 
 const searchingLong: Tool = [
-  "web_search",
+  "web__search",
   {
     objective:
       "Find today's current weather and forecast for San Francisco, California, including rain timing",
@@ -241,7 +241,7 @@ const searchingLong: Tool = [
   "[1] San Francisco, CA 7-Day Forecast\nhttps://forecast.weather.gov/MapClick.php?lat=37.7749&lon=-122.4194\nRain likely before 11am, then a chance of showers. High near 59.",
 ];
 const sizing: Tool = [
-  "shell",
+  "workspace__shell",
   {
     command:
       "du -sh ~/Pictures/2026 ~/Pictures/Lightroom ~/Downloads/*.zip ~/Movies/Exports | sort -rh | head -5",
@@ -297,7 +297,7 @@ const limit = (resetAt: number): Error => ({
   resetAt,
 });
 
-const running: Tool = ["shell", { command: "du -sh ~/Pictures" }, ""];
+const running: Tool = ["workspace__shell", { command: "du -sh ~/Pictures" }, ""];
 
 const stopped = [
   ...history,
@@ -313,7 +313,7 @@ const stopped = [
 ] satisfies Array<Unnumbered>;
 
 const searching: Tool = [
-  "web_search",
+  "web__search",
   {
     objective: "Find what's on at Kyoto Concert Hall this weekend",
     queries: ["Kyoto Concert Hall this weekend"],
@@ -439,7 +439,11 @@ const connectedTo = (id: string, connected: typeof Connected.Type, at: number): 
   createdAt: at,
 });
 
-const connectGoogle = (output: string): Tool => ["connect", { service: "google" }, output];
+const connectGoogle = (output: string): Tool => [
+  "settings__connect",
+  { service: "google" },
+  output,
+];
 
 const accountant: Tool = [
   "codemode",
@@ -461,7 +465,7 @@ const askingForGmail = [
 const gmailAsks = [{ id: uuid(7), toolCallId: "call-connect", kind: "google" as const }];
 
 const newsAndMail: Tool = [
-  "web_search",
+  "web__search",
   { objective: "Find today's top news", queries: ["top news today"] },
   "",
 ];
@@ -528,7 +532,11 @@ const addedAccount = [
   finished("done", asked + 152_100),
 ];
 
-const connectTelegram = (output: string): Tool => ["connect", { service: "telegram" }, output];
+const connectTelegram = (output: string): Tool => [
+  "settings__connect",
+  { service: "telegram" },
+  output,
+];
 
 const askingForTelegram = [
   ...history,
@@ -554,21 +562,21 @@ const connectedTelegram = [
 ];
 
 const inns: Tool = [
-  "web_search",
+  "web__search",
   {
     objective: "Find quiet ryokan in Karuizawa with rooms free 12 to 14 December",
     queries: ["Karuizawa ryokan December"],
   },
   "[1] Hoshino Onsen Tombo-no-yu\nhttps://www.hoshino-area.jp/\n[2] Shiotsubo Onsen Hotel\nhttps://www.shiotsubo.com/\n[3] Karuizawa Prince\nhttps://www.princehotels.com/karuizawa/",
 ];
-const page = (url: string, output: string): Tool => ["web_fetch", { url }, output];
+const page = (url: string, output: string): Tool => ["web__fetch", { url }, output];
 const pages = [
   page("https://www.hoshino-area.jp/", "Rooms free 12–14 Dec. ¥48,000 a night, with breakfast."),
   page("https://www.shiotsubo.com/", "Rooms free 12–13 Dec only."),
   page("https://www.princehotels.com/karuizawa/", "Fetch failed: 503 Service Unavailable"),
 ];
 const week: Tool = [
-  "list_events",
+  "calendar__list_events",
   { from: "2026-12-12", to: "2026-12-14" },
   "Times are in Asia/Tokyo.\nDinner with Ken, Sat 2026-12-12T19:00 to 21:00",
 ];
@@ -652,9 +660,9 @@ const busy: Array<Unnumbered> = [
   input(99, "Tidy up the trip notes and save the train times as a file.", asked),
   responded(
     [
-      call("call-busy-0", ["read_file", { path: "notes/karuizawa.md" }, note]),
-      call("call-busy-1", ["web_search", { objective: "Hakutaka 555 timetable" }, "…"]),
-      call("call-busy-2", ["shell", { command: "mkdir -p notes/trains" }, ""]),
+      call("call-busy-0", ["workspace__read", { path: "notes/karuizawa.md" }, note]),
+      call("call-busy-1", ["web__search", { objective: "Hakutaka 555 timetable" }, "…"]),
+      call("call-busy-2", ["workspace__shell", { command: "mkdir -p notes/trains" }, ""]),
     ],
     asked + 1500,
   ),
@@ -663,9 +671,13 @@ const busy: Array<Unnumbered> = [
   toolDone("call-busy-2", "", asked + 3500),
   responded(
     [
-      call("call-busy-3", ["edit_file", { path: "notes/karuizawa.md" }, "Edited."]),
-      call("call-busy-4", ["write_file", { path: "notes/trains/hakutaka.md" }, "Wrote 88 bytes."]),
-      call("call-busy-5", ["read_file", { path: "notes/trains/hakutaka.md" }, "…"]),
+      call("call-busy-3", ["workspace__edit", { path: "notes/karuizawa.md" }, "Edited."]),
+      call("call-busy-4", [
+        "workspace__write",
+        { path: "notes/trains/hakutaka.md" },
+        "Wrote 88 bytes.",
+      ]),
+      call("call-busy-5", ["workspace__read", { path: "notes/trains/hakutaka.md" }, "…"]),
     ],
     asked + 5000,
   ),
@@ -762,7 +774,7 @@ const sending = (
   return [
     input(queueId, said, at),
     responded(
-      [call(id, ["send_files", { files: sent.map(({ name }) => name) }, "Sent."])],
+      [call(id, ["thread__send_files", { files: sent.map(({ name }) => name) }, "Sent."])],
       at + 2000,
     ),
     started(id, at + 2100),
