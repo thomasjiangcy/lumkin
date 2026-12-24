@@ -11,21 +11,23 @@ const listed = (ask: typeof Ask.Type) =>
 export const closeCard = makeTool({
   name: "close_card",
   description:
-    "Closes a card you showed the owner that isn't needed anymore: they changed their mind, or it was wrong and you'll show a new one. Closing an invite stops its link from working. It doesn't undo anything a card already did.",
+    "Closes a card you showed the owner that they haven't answered. Use it when they ask, or whenever you judge a card isn't needed anymore, without asking first: they changed their mind, it was wrong, or things moved on. Leave a card open if they may still want it. Closing an invite stops its link from working. It doesn't undo anything a card already did.",
   parameters: Schema.Struct({
     card: Schema.optionalKey(
       Schema.String.annotate({
         description:
-          "Which card, by its id. Leave it out to close the only one open. When there are more, you're told their ids.",
+          "Which card, by its id. Leave it out when the only one open is in this thread. Otherwise you're told which are open, with their ids.",
       }),
     ),
   }),
   replay: "safe",
-  run: ({ card }) =>
+  run: ({ card }, { threadId }) =>
     Effect.gen(function* () {
       const open = yield* Effect.orDie(allOpenAsks());
       const found =
-        card === undefined && open.length === 1 ? open[0] : open.find(({ ask }) => ask.id === card);
+        card === undefined && open.length === 1 && open[0]?.thread === threadId
+          ? open[0]
+          : open.find(({ ask }) => ask.id === card);
 
       if (found === undefined) {
         const cards = open.map(({ ask }) => listed(ask)).join("\n");

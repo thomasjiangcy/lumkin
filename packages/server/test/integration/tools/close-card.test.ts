@@ -36,5 +36,9 @@ it.live("asks which card to close when more than one is open, in any thread", ()
 
     yield* closing();
     expect(yield* allOpenAsks()).toEqual([]);
+
+    yield* openAsk(side, "call_3", { kind: "google" });
+    expect(yield* closing()).toMatch(/^Say which card\./);
+    expect(yield* allOpenAsks()).toHaveLength(1);
   }).pipe(Effect.provide(Layer.mergeAll(NewDatabase, inProcess, toListeners))),
 );
