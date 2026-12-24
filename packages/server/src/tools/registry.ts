@@ -177,7 +177,10 @@ export const toolsFor = (
   return [
     ...inEveryThread,
     searchWeb,
-    withContext(withService(codemode, McpServers, mcp), services),
+    withContext(
+      withService(withService(codemode, McpServers, mcp), Environment, environment),
+      services,
+    ),
     withContext(connect, services),
     addMachine,
     connectIOS,

@@ -1227,6 +1227,21 @@
     {
       "tool": "codemode",
       "arguments": {
+        "code": "email.fetch_attachments({})"
+      },
+      "doing": "Getting attachments",
+      "did": "Got attachments",
+      "done": [
+        "Got attachments",
+        "Got attachments",
+        "Got attachments"
+      ],
+      "waiting": "Asked about getting attachments",
+      "skipped": "Skipped getting attachments"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
         "code": "email.update ({})"
       },
       "doing": "Updating email",

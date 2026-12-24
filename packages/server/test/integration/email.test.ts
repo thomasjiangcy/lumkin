@@ -1,11 +1,14 @@
+import { randomBytes } from "node:crypto";
+
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { render } from "#prompt/sections.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
+import { Environment } from "#environment/environment.ts";
 import { gmailServer } from "./connections/gmail-server.ts";
 import {
   client,
@@ -15,7 +18,7 @@ import {
   startGoogleApi,
 } from "./connections/google-api.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { main, NewDatabase, Servers } from "./new-database.ts";
+import { main, MainWorkspace, NewDatabase, Servers } from "./new-database.ts";
 
 const returnAddress = "http://localhost/connections/google/finish";
 const ana = "ana@example.com";
@@ -34,25 +37,35 @@ const received = (account: string, id: string, date: string, more: Partial<Seede
   ...more,
 });
 
-const lease = [
-  "From: Cy Tan <cy@example.com>",
-  "To: ana@example.com",
-  "Subject: Lease",
-  "Date: Thu, 10 Dec 2026 09:00:00 +0000",
-  'Content-Type: multipart/mixed; boundary="edge"',
-  "",
-  "--edge",
-  "Content-Type: text/plain",
-  "",
-  "Please sign.",
-  "--edge",
-  'Content-Type: application/pdf; name="lease.pdf"',
-  'Content-Disposition: attachment; filename="lease.pdf"',
-  "Content-Transfer-Encoding: base64",
-  "",
-  Buffer.from("%PDF-1.7").toString("base64"),
-  "--edge--",
-].join("\r\n");
+type File = readonly [name: string, type: string, contents: Uint8Array | string];
+
+const emailWith = (files: ReadonlyArray<File>) =>
+  Buffer.from(
+    [
+      "From: Cy Tan <cy@example.com>",
+      "To: ana@example.com",
+      "Subject: Lease",
+      "Date: Thu, 10 Dec 2026 09:00:00 +0000",
+      'Content-Type: multipart/mixed; boundary="edge"',
+      "",
+      "--edge",
+      "Content-Type: text/plain",
+      "",
+      "Please sign.",
+      ...files.flatMap(([name, type, contents]) => [
+        "--edge",
+        `Content-Type: ${type}; name="${name}"`,
+        `Content-Disposition: attachment; filename="${name}"`,
+        "Content-Transfer-Encoding: base64",
+        "",
+        Buffer.from(contents).toString("base64"),
+      ]),
+      "--edge--",
+    ].join("\r\n"),
+  ).toString("base64url");
+
+const pdf = Buffer.concat([Buffer.from("%PDF-1.7\n"), randomBytes(200_000)]);
+const lease = emailWith([["lease.pdf", "application/octet-stream", pdf]]);
 
 const mail: ReadonlyArray<Seeded> = [
   received(ana, "dinner", "2026-12-20T10:00:00Z", { label_ids: ["INBOX", "UNREAD"] }),
@@ -66,7 +79,7 @@ const mail: ReadonlyArray<Seeded> = [
     user_email: ana,
     id: "lease",
     thread_id: "thread-lease",
-    raw: Buffer.from(lease).toString("base64url"),
+    raw: lease,
     label_ids: ["INBOX"],
   },
 ];
@@ -87,7 +100,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
     ).pipe(
       Effect.andThen(test),
       Effect.provide(
-        Servers.pipe(
+        Layer.merge(Servers, MainWorkspace).pipe(
           Layer.provideMerge(
             Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcp.url))),
           ),
@@ -177,7 +190,7 @@ it.live("searches every account at once, newest first, and reads a thread by its
               {
                 id: expect.stringMatching(/^ana@example\.com\/lease\/\d+$/),
                 name: "lease.pdf",
-                type: "application/pdf",
+                type: "application/octet-stream",
               },
             ],
           },
@@ -200,6 +213,7 @@ it.live("lists its tools with the connected accounts, once there is one", () =>
       expect(listed.match(/^email\.\w+(?=\(args)/gm)).toEqual([
         "email.search",
         "email.read",
+        "email.fetch_attachments",
         "email.list_drafts",
         "email.create_draft",
         "email.update_draft",
@@ -321,6 +335,85 @@ it.live(
     ),
 );
 
+const attachmentsOf = (thread: string) =>
+  `(await email.read({ thread: "${thread}" })).messages.flatMap(({ attachments }) => attachments.map(({ id }) => id))`;
+
+const withFiles = (files: ReadonlyArray<File>): ReadonlyArray<Seeded> => [
+  {
+    user_email: ana,
+    id: "papers",
+    thread_id: "thread-papers",
+    raw: emailWith(files),
+    label_ids: ["INBOX"],
+  },
+];
+
+it.live("puts attachments in the workspace, and gives them to the model with the result", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const environment = yield* Environment;
+      const inWorkspace = (path: string) =>
+        environment.readFile(path).pipe(
+          Stream.runCollect,
+          Effect.map((chunks) => Buffer.concat(chunks)),
+        );
+      const [said, aboutLease, leaseFile, aboutCosts, costsFile, ...rest] = yield* codemode.run(
+        {
+          code: `const attachments = ${attachmentsOf("ana@example.com/thread-papers")};
+            return JSON.stringify(await email.fetch_attachments({ attachments }));`,
+        },
+        { threadId: main, callId: "call_0" },
+      );
+      const [first, second] = Schema.decodeUnknownSync(
+        Schema.fromJsonString(Schema.Array(Schema.Struct({ path: Schema.String }))),
+      )(said?.type === "text" ? said.text.replace("[Returned]\n", "") : "");
+
+      expect(rest).toEqual([]);
+      expect(leaseFile).toMatchObject({
+        type: "file",
+        name: "lease.pdf",
+        mediaType: "application/pdf",
+        size: pdf.length,
+      });
+      expect(costsFile).toMatchObject({ name: "costs.csv", mediaType: "text/csv", size: 10 });
+      expect(aboutLease).toEqual({ type: "text", text: `"lease.pdf": It's at ${first?.path}.` });
+      expect(aboutCosts).toEqual({ type: "text", text: `"costs.csv": It's at ${second?.path}.` });
+      expect((yield* inWorkspace(first?.path ?? "")).equals(pdf)).toBe(true);
+      expect((yield* inWorkspace(second?.path ?? "")).toString()).toBe("rent,1200\n");
+    }),
+    withFiles([
+      ["lease.pdf", "application/octet-stream", pdf],
+      ["costs.csv", "text/csv", "rent,1200\n"],
+    ]),
+  ),
+);
+
+it.live("gets no more files in one script than a message can hold", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const all = attachmentsOf("ana@example.com/thread-papers");
+
+      expect(yield* refusal(`email.fetch_attachments({ attachments: ${all} })`)).toContain("10");
+      expect(
+        yield* refusal(
+          `(async () => { for (const id of ${all}) await email.fetch_attachments({ attachments: [id] }) })()`,
+        ),
+      ).toBe("One script can get at most 10 files. Get the rest in another.");
+      expect(
+        yield* refusal('email.fetch_attachments({ attachments: ["ana@example.com/papers/99"] })'),
+      ).toBe("That attachment isn't there any more.");
+      expect(
+        yield* refusal('email.fetch_attachments({ attachments: ["bo@example.com/papers/1"] })'),
+      ).toMatch(/isn't an id from a connected account/);
+    }),
+    withFiles(
+      Array.from({ length: 11 }, (_, index): File => [`${index}.txt`, "text/plain", `${index}`]),
+    ),
+  ),
+);
+
 it.live("won't change a draft that has files attached, because they'd be lost", () =>
   withMail(
     Effect.gen(function* () {
@@ -339,7 +432,7 @@ it.live("won't change a draft that has files attached, because they'd be lost", 
         user_email: ana,
         id: "unsent",
         thread_id: "thread-unsent",
-        raw: Buffer.from(lease).toString("base64url"),
+        raw: lease,
         label_ids: ["DRAFT"],
       },
     ],

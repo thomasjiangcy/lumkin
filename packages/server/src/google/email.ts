@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { EmailFailed, type EmailService, type Query, type Written } from "#email/services.ts";
+import { attachmentIn } from "./attachments.ts";
 import { McpServers } from "#mcp/servers.ts";
 
 const Strings = Schema.optionalKey(Schema.Array(Schema.String));
@@ -151,6 +152,7 @@ export const gmail = Effect.gen(function* () {
   const mcp = yield* McpServers;
   const google = yield* Google;
   const { urls } = yield* GoogleSetup;
+  const context = yield* Effect.context<Google | GoogleSetup>();
 
   const ask = Effect.fnUntraced(function* <A, I>(
     account: string,
@@ -241,6 +243,11 @@ export const gmail = Effect.gen(function* () {
         ),
       }));
     }),
+    attachment: (account, id) => {
+      const [message = "", part = ""] = id.split("/");
+
+      return Effect.provideContext(attachmentIn(account, message, part), context);
+    },
     drafts: Effect.fn("gmail.drafts")(function* (account, { query, limit, after }) {
       const {
         drafts = [],

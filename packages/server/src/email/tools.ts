@@ -1,8 +1,12 @@
+import type { CodemodeJsonSchema } from "@earendil-works/pi-codemode";
 import { DateTime, Effect, Option, Result, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
 
+import { filesPerMessage } from "@lumkin/api";
 import { isDay, startOfDay } from "#calendar/times.ts";
 import { CallFailed } from "#codemode/run.ts";
 import { readSettings } from "#settings.ts";
+import { ScriptFiles } from "#tools/script-files.ts";
 import type { Arguments } from "#tools/tool.ts";
 import { EmailFailed, type EmailService, EmailServices, type Paged } from "./services.ts";
 
@@ -174,7 +178,7 @@ const define = <Input extends Arguments, Output extends Schema.Top, R>(made: {
   readonly description: string;
   readonly input: Input;
   readonly output: Output;
-  readonly run: (args: Input["Type"]) => Effect.Effect<Output["Type"], EmailFailed, R>;
+  readonly run: (args: Input["Type"]) => Effect.Effect<Output["Type"], EmailFailed | CallFailed, R>;
 }) => ({
   name: made.name,
   description: made.description,
@@ -201,7 +205,17 @@ const saved = (account: string, { id, link }: { id: string; link: string | undef
   ...(link === undefined ? {} : { link }),
 });
 
-export const emailTools = [
+export type EmailTool = {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: CodemodeJsonSchema;
+  readonly outputSchema: CodemodeJsonSchema;
+  readonly run: (
+    args: unknown,
+  ) => Effect.Effect<unknown, CallFailed, EmailServices | ScriptFiles | SqlClient.SqlClient>;
+};
+
+export const emailTools: ReadonlyArray<EmailTool> = [
   define({
     name: "search",
     description:
@@ -303,6 +317,32 @@ export const emailTools = [
           })),
         })),
       };
+    }),
+  }),
+  define({
+    name: "fetch_attachments",
+    description:
+      "Gets attachments: saves them in the workspace, and shows them to you with the script's result.",
+    input: Schema.Struct({
+      attachments: Schema.NonEmptyArray(Schema.String)
+        .check(Schema.isMaxLength(filesPerMessage))
+        .annotate({ description: "Their ids, from read" }),
+    }),
+    output: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        type: Schema.String,
+        path: optional(Schema.String),
+        problem: optional(describe("Why it isn't in the workspace")),
+      }),
+    ),
+    run: Effect.fn("email.fetchAttachments")(function* ({ attachments }) {
+      const files = yield* ScriptFiles;
+      const found = yield* Effect.forEach(attachments, locate);
+
+      return yield* Effect.forEach(found, ({ account, service, id }) =>
+        files.add(service.attachment(account, id)),
+      );
     }),
   }),
   define({
