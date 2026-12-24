@@ -14,12 +14,12 @@ export const connect = (connectors: ReadonlyArray<Connector>) =>
     replay: "safe",
     run: ({ service }) =>
       Effect.gen(function* () {
-        const whyBlocked = yield* (
-          connectors.find(({ name }) => name === service)?.whyBlocked ?? Effect.succeedNone
+        const blockedReason = yield* (
+          connectors.find(({ name }) => name === service)?.blockedReason ?? Effect.succeedNone
         );
 
-        return yield* Option.isSome(whyBlocked)
-          ? new ToolFailed({ message: whyBlocked.value })
+        return yield* Option.isSome(blockedReason)
+          ? new ToolFailed({ message: blockedReason.value })
           : new AskOwner({ asking: { kind: service } });
       }),
   });

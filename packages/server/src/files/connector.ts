@@ -10,7 +10,7 @@ export const filesConnector = Effect.map(
     name: "files",
     about:
       '"files" is where the files people send are kept: on this server, or in the owner\'s own S3-compatible bucket. The card is also how they see a move under way, move files back, or delete old copies.',
-    whyBlocked: Effect.provide(
+    blockedReason: Effect.provide(
       unlessOperator(
         "Only the person who runs this Lumkin can choose where files are kept, for everyone.",
       ),

@@ -28,7 +28,7 @@ const instructions = Effect.gen(function* () {
   });
 }).pipe(Effect.orDie);
 
-const whyBlocked = Effect.gen(function* () {
+const blockedReason = Effect.gen(function* () {
   if (yield* isOperator) {
     return Option.none();
   }
@@ -53,7 +53,7 @@ export const telegramConnector = Effect.map(
   (context): Connector => ({
     name: "telegram",
     about: '"telegram" is for talking to you on Telegram.',
-    whyBlocked: Effect.provide(whyBlocked, context),
+    blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
   }),
 );

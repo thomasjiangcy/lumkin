@@ -7,7 +7,7 @@ import type { Sections } from "#prompt/sections.ts";
 export interface Connector {
   readonly name: typeof ConnectionKind.Type;
   readonly about: string;
-  readonly whyBlocked?: Effect.Effect<Option.Option<string>>;
+  readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
 }
 

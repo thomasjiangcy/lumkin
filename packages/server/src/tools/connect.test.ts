@@ -9,7 +9,7 @@ const ready: Connector = { name: "search", about: '"search" finds more.' };
 const notHere: Connector = {
   name: "google",
   about: '"google" is email.',
-  whyBlocked: Effect.succeed(Option.some("Google isn't set up here yet.")),
+  blockedReason: Effect.succeed(Option.some("Google isn't set up here yet.")),
 };
 const context = { threadId: "thread", callId: "call" };
 

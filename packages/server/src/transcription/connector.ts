@@ -10,7 +10,7 @@ export const transcriptionConnector = Effect.map(
     name: "transcription",
     about:
       '"transcription" turns audio into text for the owner and anyone they invited, on this server or through Cloudflare: they choose on the card.',
-    whyBlocked: Effect.provide(
+    blockedReason: Effect.provide(
       unlessOperator(
         "Only the person who runs this Lumkin can set up turning audio into text, once for everyone.",
       ),

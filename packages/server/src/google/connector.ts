@@ -6,7 +6,7 @@ import { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 
-const whyBlocked = Effect.gen(function* () {
+const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
 
   return Option.isSome(yield* client) || (yield* isOperator)
@@ -22,6 +22,6 @@ export const googleConnector = Effect.map(
     name: "google",
     about:
       '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
-    whyBlocked: Effect.provide(whyBlocked, context),
+    blockedReason: Effect.provide(blockedReason, context),
   }),
 );
