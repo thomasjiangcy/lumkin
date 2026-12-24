@@ -4,7 +4,7 @@ import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-tra
 import { setShared } from "#control/settings.ts";
 import type { Download } from "#downloads.ts";
 import { Member } from "#member/member.ts";
-import { transcribingLocally } from "#thread/answers.ts";
+import { nowConnected } from "#thread/answers.ts";
 import { threadsAsking } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { TranscriptionProblem } from "../problem.ts";
@@ -36,7 +36,10 @@ const cardsChanged = Effect.gen(function* () {
 const use = Effect.gen(function* () {
   yield* setShared("transcription.provider", "local");
   yield* Effect.flatMap(TranscriptionProblem, ({ became }) => became(null));
-  yield* transcribingLocally();
+  yield* nowConnected(
+    { kind: "transcription" },
+    "The owner chose to transcribe audio on this server, for them and anyone they've invited.",
+  );
 }).pipe(Effect.orDie);
 
 export const chooseLocal = Effect.fn("transcription.chooseLocal")(function* (scope: Scope.Scope) {

@@ -9,18 +9,20 @@ import { Member } from "#member/member.ts";
 import { TranscriptionModels } from "./local/models.ts";
 import { TranscriptionProblem } from "./problem.ts";
 
-const connected = Effect.gen(function* () {
-  if (!(yield* isOperator) || Option.isNone(yield* sharedSetting("transcription.provider"))) {
+const connections = Effect.gen(function* () {
+  if (!(yield* isOperator)) {
     return [];
   }
+  const provider = yield* sharedSetting("transcription.provider");
+  const problem = yield* Effect.flatMap(TranscriptionProblem, ({ current }) => current);
   const account = yield* Effect.flatMap(Cloudflare, ({ account }) => account);
 
-  return [
-    {
-      kind: "transcription" as const,
-      keyFor: Option.isSome(account) ? ("cloudflare_workers_ai" as const) : null,
-    },
-  ];
+  return Option.toArray(provider).map((provider) => ({
+    kind: "transcription" as const,
+    provider,
+    problem: Option.getOrNull(problem),
+    keyFor: Option.isSome(account) ? ("cloudflare_workers_ai" as const) : null,
+  }));
 }).pipe(Effect.orDie);
 
 const disconnect = Effect.gen(function* () {
@@ -49,7 +51,7 @@ export const transcriptionConnector = Effect.map(
       ),
       context,
     ),
-    connected: Effect.provide(connected, context),
+    connections: Effect.provide(connections, context),
     disconnect: () => Effect.provide(disconnect, context),
   }),
 );

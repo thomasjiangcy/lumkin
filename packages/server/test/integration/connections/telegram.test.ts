@@ -24,7 +24,7 @@ import { mainThread, startThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { connectedResult, stoppedWords } from "#telegram/inbox.ts";
+import { stoppedWords } from "#telegram/inbox.ts";
 import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
 import {
@@ -36,7 +36,7 @@ import {
   threadFor,
 } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
-import { disconnectedResult } from "#telegram/connector.ts";
+import { connectedResult, disconnectedResult } from "#telegram/connector.ts";
 import { closedResult } from "#thread/answers.ts";
 import { openCards } from "#thread/asks.ts";
 import { Environment } from "#environment/environment.ts";

@@ -17,9 +17,8 @@ import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { turnedOffMessage } from "#search/connected.ts";
-import { Search } from "#search/search.ts";
 import { askedResult } from "#thread/calls.ts";
-import { searchConnectedResult } from "#thread/answers.ts";
+import { connectedResult } from "#search/connector.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -124,13 +123,8 @@ it.live("searches with the owner's Parallel account once it's connected", () =>
 
     yield* free.limit(500);
     yield* Effect.gen(function* () {
-      const { connected } = yield* Search;
-
-      expect(yield* connected).toBe(false);
-
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
-      expect(yield* connected).toBe(true);
       expect(yield* webSearch(false).run(request, context)).toEqual([
         { type: "text", text: found },
       ]);
@@ -294,7 +288,7 @@ const serving = <A, E, R>(
     const { url } = yield* startEmulator([
       {
         id: "search-again",
-        match: { textContains: searchConnectedResult },
+        match: { textContains: connectedResult },
         times: 1,
         reply: [{ type: "tool_call", name: "web__search", arguments: request }],
       },
@@ -357,7 +351,7 @@ it.live("searches with the owner's Parallel account once they connect it", () =>
         toolCallId,
         answer: "connected",
         connected: { kind: "search" },
-        result: searchConnectedResult,
+        result: connectedResult,
       });
       expect(finished(events)).toEqual(searchedFor(toolCallId));
       expect(events.at(-1)?.data).toEqual({ reason: "done" });

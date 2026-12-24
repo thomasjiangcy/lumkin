@@ -7,7 +7,7 @@ import { MemberApi } from "@lumkin/api";
 import { ClaudeCode } from "#claude-code/program.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
-import { modelConnected } from "#thread/answers.ts";
+import { modelConnected } from "#model/connector.ts";
 import { ClaudePlan } from "./claude-plan.ts";
 
 const signInLasts = Duration.minutes(10);

@@ -15,9 +15,6 @@ export const providerNames: Readonly<Record<Provider, string>> = {
   openai_api: openAiApiName,
 };
 
-export const connectedResult = (provider: Provider) =>
-  `The owner connected their ${providerNames[provider]}, which you think with from now on.`;
-
 export type ModelConnections = ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan;
 
 export const forgetProvider = Effect.fn("providers.forget")(function* (provider: Provider) {

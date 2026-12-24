@@ -25,7 +25,6 @@ export const layerAt = (
       const free = yield* freeSearch(freeUrl);
 
       return Search.of({
-        connected: Effect.map(Effect.orDie(connection.key), Option.isSome),
         search: (request) =>
           Effect.gen(function* () {
             const { "search.enabled": enabled } = yield* Effect.orDie(readSettings());

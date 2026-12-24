@@ -1,6 +1,6 @@
 import { Context, Data, Effect, Layer, Option } from "effect";
 
-import type { ConnectionKind, Disconnecting } from "@lumkin/api";
+import type { Connection as Shown, ConnectionKind, Disconnecting } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
 import type { Sections } from "#prompt/sections.ts";
 
@@ -11,12 +11,18 @@ export interface Disconnected {
   readonly afterwards?: Effect.Effect<void>;
 }
 
+type WithFacts<Known> = Known extends { readonly kind: infer Kind }
+  ? Known & Extract<typeof Disconnecting.Type, { readonly kind: Kind }>
+  : never;
+
+export type Connection = WithFacts<typeof Shown.Type> & { readonly paired?: boolean };
+
 export interface Connector {
   readonly name: typeof ConnectionKind.Type;
   readonly about: string;
   readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
-  readonly connected?: Effect.Effect<ReadonlyArray<typeof Disconnecting.Type>>;
+  readonly connections?: Effect.Effect<ReadonlyArray<Connection>>;
   readonly disconnect?: (account: string) => Effect.Effect<Disconnected, Unreachable>;
 }
 
@@ -41,4 +47,13 @@ export const connectorInstructions = Effect.gen(function* () {
   );
 
   return found.flat();
+});
+
+export const pairedConnections = Effect.gen(function* () {
+  const found = yield* Effect.forEach(
+    yield* Connectors,
+    ({ connections }) => connections ?? Effect.succeed([]),
+  );
+
+  return found.flat().filter(({ paired }) => paired !== false);
 });

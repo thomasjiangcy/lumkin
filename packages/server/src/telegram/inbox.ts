@@ -17,6 +17,7 @@ import { isOperator } from "#control/members.ts";
 import { deleteOldFiles } from "#files/status.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
+import { connectedResult } from "./connector.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
 
@@ -24,9 +25,6 @@ export type Action =
   | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
   | { readonly kind: "leave"; readonly chatId: number }
   | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
-
-export const connectedResult = (username: string) =>
-  `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.`;
 
 export const telegramConnected = Effect.fn("telegram.connected")((username: string) =>
   nowConnected({ kind: "telegram", account: username }, connectedResult(username)),

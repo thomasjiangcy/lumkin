@@ -15,13 +15,8 @@ import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
-import { disconnectedResult } from "#google/connector.ts";
-import {
-  connectedResult,
-  Google,
-  GoogleSignInFailed,
-  GoogleUnreachable,
-} from "#connections/google.ts";
+import { connectedResult, disconnectedResult } from "#google/connector.ts";
+import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { forgetConnected, recordConnected } from "#control/connected.ts";
 import { Control } from "#control/control.ts";

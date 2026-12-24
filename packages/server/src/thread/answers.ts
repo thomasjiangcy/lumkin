@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { Connected } from "@lumkin/api/providers.ts";
-import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
+import { type Provider, providerNames } from "#model/providers.ts";
 import { updateSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
@@ -56,20 +56,6 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   return true;
 });
 
-export const modelConnected = Effect.fn("answers.modelConnected")(function* (provider: Provider) {
-  yield* updateSetting("model.provider", provider);
-  const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
-    connectedAsks(kind, { kind: "model", provider }, connectedResult(provider)),
-  );
-
-  yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
-  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
-  yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
-});
-
-export const searchConnectedResult =
-  "The owner connected their Parallel account, so you can search the web more.";
-
 export const nowConnected = Effect.fnUntraced(function* (
   connected: typeof Connected.Type,
   result: string,
@@ -82,21 +68,3 @@ export const nowConnected = Effect.fnUntraced(function* (
     yield* Effect.forEach(waited, threadChanged, { discard: true });
   }
 });
-
-export const searchConnected = Effect.fn("answers.searchConnected")(() =>
-  nowConnected({ kind: "search" }, searchConnectedResult),
-);
-
-export const transcriptionConnected = Effect.fn("answers.transcriptionConnected")(() =>
-  nowConnected(
-    { kind: "transcription" },
-    "The owner connected Cloudflare, which turns audio into text for them and anyone they've invited.",
-  ),
-);
-
-export const transcribingLocally = Effect.fn("answers.transcribingLocally")(() =>
-  nowConnected(
-    { kind: "transcription" },
-    "The owner chose to transcribe audio on this server, for them and anyone they've invited.",
-  ),
-);

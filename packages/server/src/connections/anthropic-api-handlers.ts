@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
-import { modelConnected } from "#thread/answers.ts";
+import { modelConnected } from "#model/connector.ts";
 import { AnthropicApi } from "./anthropic-api.ts";
 
 export const AnthropicApiHandlers = HttpApiBuilder.group(
