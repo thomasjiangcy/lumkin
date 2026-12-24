@@ -11,10 +11,7 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
-import { Cloudflare } from "#connections/cloudflare.ts";
 import { Places } from "#files/places.ts";
-import { TranscriptionProblem } from "#transcription/problem.ts";
-import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { Models } from "#model/models.ts";
@@ -28,6 +25,7 @@ import {
   ServerConnectors,
   ServerDatabase,
   ServerSearch,
+  ServerTranscription,
   withTelegramFiles,
   Servers,
 } from "./new-database.ts";
@@ -64,10 +62,8 @@ const DefaultModel = ServerConnectors.pipe(
       ClaudePlan.layer,
       ServerSearch,
       Online.layerMemory,
-      Cloudflare.layer,
-      TranscriptionProblem.layer,
+      ServerTranscription,
       Places.layer,
-      TranscriptionModels.layer,
       withTelegramFiles(Telegram.layer),
       ServerCalendars,
       Servers.pipe(Layer.provideMerge(LocalGoogle)),

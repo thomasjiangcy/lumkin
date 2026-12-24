@@ -5,7 +5,6 @@ import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
@@ -16,6 +15,8 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
+import { LocalTranscription } from "#transcription/local/transcription.ts";
+import { MemberTranscribers } from "#member/transcribers.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
@@ -29,7 +30,8 @@ import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
-import * as ConnectedSearch from "#search/connected.ts";
+import { ParallelSearch } from "#parallel/search.ts";
+import { Search } from "#search/search.ts";
 import { toListeners } from "#updates.ts";
 import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
@@ -38,7 +40,6 @@ import { Database } from "#database/database.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments, localIn } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
-import * as LocalSecrets from "#secrets/local.ts";
 
 export const Owner = Effect.map(operatorId, Member.layer).pipe(
   Layer.unwrap,
@@ -111,19 +112,12 @@ export const OnlyOwnCalendars = CalendarSync.layer.pipe(
 
 export const Servers = EmailServices.layerFrom(gmail).pipe(Layer.provideMerge(McpServers.layer));
 
-export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: string) =>
-  ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(
-    Layer.provideMerge(
-      platformUrl === undefined
-        ? Parallel.layer
-        : Parallel.layerAt({ platform: platformUrl, account: platformUrl }).pipe(
-            Layer.provide(FetchHttpClient.layer),
-            Layer.provide(LocalSecrets.layer),
-          ),
-    ),
+export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
+  Layer.fresh(Search.layer.pipe(Layer.provideMerge(ParallelSearch))).pipe(
+    Layer.provideMerge(Parallel.layerAt(at)),
   );
 
-export const ServerSearch = searchAt(undefined, "http://127.0.0.1:9/mcp");
+export const ServerSearch = searchAt({ freeSearch: "http://127.0.0.1:9/mcp" });
 
 export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
   FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
@@ -134,7 +128,15 @@ export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecu
 
 export const ServerCalendars = OnlyOwnCalendars.pipe(Layer.provide(toListeners));
 
-export const ServerConnectors = MemberConnectors.pipe(Layer.provide(toListeners));
+export const ServerTranscription = Layer.mergeAll(
+  Cloudflare.layer,
+  TranscriptionProblem.layer,
+  LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
+);
+
+export const ServerConnectors = MemberConnectors.pipe(
+  Layer.provide([toListeners, MemberTranscribers]),
+);
 
 export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
   ServerConnectors.pipe(
@@ -146,10 +148,8 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         OpenAiApi.layer,
         AnthropicApi.layer,
         ClaudePlan.layer,
-        Cloudflare.layer,
-        TranscriptionProblem.layer,
+        ServerTranscription,
         Places.layer,
-        TranscriptionModels.layer,
         ServerSearch,
         Servers.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,

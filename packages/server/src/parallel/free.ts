@@ -7,8 +7,8 @@ import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Effect, Schema } from "effect";
 
 import { version } from "#version.ts";
-import { foundFrom, Results } from "./parallel.ts";
-import { RanOut, type Request, SearchFailed } from "./search.ts";
+import { RanOut, type Request, SearchFailed } from "#search/search.ts";
+import { foundFrom, Results } from "./keyed.ts";
 
 const Answer = Schema.fromJsonString(Results);
 

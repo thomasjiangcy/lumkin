@@ -24,7 +24,8 @@ import { Parallel } from "#connections/parallel.ts";
 import { Delivery } from "#telegram/delivery.ts";
 import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
-import * as ConnectedSearch from "#search/connected.ts";
+import { ParallelSearch } from "#parallel/search.ts";
+import { Search } from "#search/search.ts";
 import { MachineSessions } from "#machines/sessions.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -32,11 +33,12 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import { toListeners } from "#updates.ts";
-import * as ConnectedTranscription from "#transcription/connected.ts";
+import { ChosenTranscriber } from "#transcription/transcribers.ts";
 import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
 import { MemberConnectors } from "./connectors.ts";
+import { MemberTranscribers } from "./transcribers.ts";
 
 const Calendars = CalendarServices.layerFrom(googleCalendars).pipe(
   Layer.provide(FetchHttpClient.layer),
@@ -59,8 +61,8 @@ export const MemberLumkin = Layer.mergeAll(
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,
-    ConnectedSearch.layer,
-    ConnectedTranscription.layer,
+    Search.layer,
+    ChosenTranscriber,
     McpServers.layer,
     LocalOutputs.layer,
     FileSources.layerFrom(telegramFiles),
@@ -68,6 +70,7 @@ export const MemberLumkin = Layer.mergeAll(
     toWorkers,
     Online.layerMemory,
   ]),
+  Layer.provide([ParallelSearch, MemberTranscribers]),
   Layer.provide(ClaudeConversations.layer()),
   Layer.provide([
     ChatGpt.layer,

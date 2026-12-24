@@ -1,7 +1,9 @@
-import { Effect, Redacted, Schema } from "effect";
+import { Data, Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 
-import { type Found, KeyRefused, type Request, SearchFailed } from "./search.ts";
+import { type Found, type Request, SearchFailed } from "#search/search.ts";
+
+export class KeyRefused extends Data.TaggedError("KeyRefused") {}
 
 export const Results = Schema.Struct({
   results: Schema.Array(
@@ -21,7 +23,7 @@ export const foundFrom = (result: (typeof Results.Type)["results"][number]): Fou
   excerpts: result.excerpts,
 });
 
-export const parallel =
+export const keyedSearch =
   (url: string, key: Redacted.Redacted<string>) =>
   ({ objective, queries }: Request) =>
     Effect.gen(function* () {

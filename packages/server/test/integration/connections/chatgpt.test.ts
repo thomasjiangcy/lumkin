@@ -10,10 +10,7 @@ import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
-import { Cloudflare } from "#connections/cloudflare.ts";
 import { Places } from "#files/places.ts";
-import { TranscriptionProblem } from "#transcription/problem.ts";
-import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -37,6 +34,7 @@ import {
   inNewDataDirectory,
   ServerConnectors,
   ServerSearch,
+  ServerTranscription,
   withTelegramFiles,
   NewWorkspace,
   Servers,
@@ -71,10 +69,8 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
-                    Cloudflare.layer,
-                    TranscriptionProblem.layer,
+                    ServerTranscription,
                     Places.layer,
-                    TranscriptionModels.layer,
                     withTelegramFiles(Telegram.layer),
                     ServerCalendars,
                     Servers.pipe(Layer.provideMerge(LocalGoogle)),
