@@ -114,7 +114,6 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
 export interface Request {
   readonly tools: ReadonlyArray<RegisteredTool>;
   readonly workspace: boolean;
-  readonly timeZone: string;
   readonly fork: Fork | undefined;
   readonly setupId: string;
 }
@@ -145,7 +144,6 @@ const summarise = Effect.fn("thread.summarise")(function* (
       fork: request.fork,
       files: yield* loadFiles(inPrompt(covered).kept),
       workspace: request.workspace,
-      timeZone: request.timeZone,
     }),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",

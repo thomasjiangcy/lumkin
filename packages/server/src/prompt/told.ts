@@ -5,6 +5,7 @@ import { changes, Section } from "./sections.ts";
 export const Told = Schema.Struct({
   sections: Schema.Array(Section),
   tools: Schema.Record(Schema.String, Schema.String),
+  timeZone: Schema.optionalKey(Schema.String),
 });
 export type Told = typeof Told.Type;
 

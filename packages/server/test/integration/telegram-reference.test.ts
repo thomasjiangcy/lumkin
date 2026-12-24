@@ -386,7 +386,7 @@ it.live(
               seq: 0,
               threadId: side,
               type: "instructions",
-              data: { sections: [], tools: {} },
+              data: { sections: [], tools: {}, timeZone: "Asia/Singapore" },
               createdAt: 0,
             };
             const files = yield* loadFiles(events);
@@ -394,7 +394,6 @@ it.live(
               buildPrompt([start, ...events], {
                 files,
                 workspace,
-                timeZone: "Asia/Singapore",
               }).content.flatMap((message) =>
                 message.role === "user" ? message.content.map(shown) : [],
               );

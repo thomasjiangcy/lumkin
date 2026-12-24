@@ -58,18 +58,23 @@ export const tell = Effect.fn("thread.tell")(function* (
   {
     sections,
     tools,
-  }: { readonly sections: Sections; readonly tools: ReadonlyArray<RegisteredTool> },
+    timeZone,
+  }: {
+    readonly sections: Sections;
+    readonly tools: ReadonlyArray<RegisteredTool>;
+    readonly timeZone: string;
+  },
 ) {
-  const now: Told = { sections, tools: inputsOf(describeTools(tools)) };
+  const now: Told = { sections, tools: inputsOf(describeTools(tools)), timeZone };
   const add = (data: Told) => appendInTransaction(claim, { type: "instructions", data });
   const told = [...events];
   let before = toldSince(events).at(-1)?.data;
 
   if (before === undefined) {
-    before = { sections, tools: (yield* toolsBeforeEvents(events)) ?? now.tools };
+    before = { ...now, tools: (yield* toolsBeforeEvents(events)) ?? now.tools };
     told.push(yield* add(before));
   }
-  if (noteFrom(before, now) !== "") {
+  if (noteFrom(before, now) !== "" || before.timeZone !== timeZone) {
     told.push(yield* add(now));
   }
 
