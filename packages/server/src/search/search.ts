@@ -14,7 +14,9 @@ export interface Found {
 
 export class SearchFailed extends Data.TaggedError("SearchFailed")<{ readonly message: string }> {}
 
-export class NoKey extends Data.TaggedError("NoKey") {}
+export class RanOut extends Data.TaggedError("RanOut") {}
+
+export class KeyRefused extends Data.TaggedError("KeyRefused") {}
 
 export class Search extends Context.Service<
   Search,
@@ -22,11 +24,9 @@ export class Search extends Context.Service<
     readonly connected: Effect.Effect<boolean>;
     readonly search: (
       request: Request,
-    ) => Effect.Effect<ReadonlyArray<Found>, SearchFailed | NoKey>;
-    readonly ranOut: Effect.Effect<boolean>;
-    readonly allowFree: Effect.Effect<void>;
+    ) => Effect.Effect<ReadonlyArray<Found>, SearchFailed | RanOut>;
     readonly checkParallel: (
       key: Redacted.Redacted<string>,
-    ) => Effect.Effect<void, SearchFailed | NoKey>;
+    ) => Effect.Effect<void, SearchFailed | KeyRefused>;
   }
 >()("lumkin/Search") {}

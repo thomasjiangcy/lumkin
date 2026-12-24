@@ -1012,15 +1012,15 @@
       "arguments": {
         "service": "search"
       },
-      "doing": "Disconnecting web search",
-      "did": "Disconnected web search",
+      "doing": "Disconnecting Parallel",
+      "did": "Disconnected Parallel",
       "done": [
-        "Disconnected web search",
-        "Disconnected web search",
-        "Disconnected web search"
+        "Disconnected Parallel",
+        "Disconnected Parallel",
+        "Disconnected Parallel"
       ],
-      "waiting": "Asked about disconnecting web search",
-      "skipped": "Skipped disconnecting web search"
+      "waiting": "Asked about disconnecting Parallel",
+      "skipped": "Skipped disconnecting Parallel"
     },
     {
       "tool": "disconnect",
@@ -1220,7 +1220,7 @@
         "toolCallId": "call",
         "kind": "search"
       },
-      "title": "Turn on web search"
+      "title": "Get more web searches"
     },
     {
       "ask": {
@@ -1502,7 +1502,7 @@
           "withKey": true
         }
       },
-      "title": "Disconnect web search?"
+      "title": "Disconnect Parallel?"
     },
     {
       "ask": {
@@ -2158,7 +2158,7 @@
       "connected": {
         "kind": "search"
       },
-      "words": "Connected web search"
+      "words": "Connected Parallel"
     },
     {
       "connected": {

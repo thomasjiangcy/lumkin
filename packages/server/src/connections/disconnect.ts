@@ -83,7 +83,7 @@ export const disconnectedResult = (from: typeof Disconnecting.Type) => {
     case "model":
       return `The owner disconnected their ${providerNames[from.provider]}.`;
     case "search":
-      return "The owner disconnected web search. Searching asks them to connect it again.";
+      return "The owner disconnected their Parallel account. You can still search the web, up to a lower limit.";
     case "transcription":
       return "The owner turned off transcription, so audio isn't turned into text anymore, for them or anyone they've invited.";
     case "telegram":

@@ -89,5 +89,4 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
     props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "pairing" }),
     model,
   },
-  "disconnect-free-search": { props: from({ kind: "search", withKey: false }), model },
 });

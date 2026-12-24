@@ -30,8 +30,6 @@ const nameFor = (origin: string) =>
 
 const Free = Schema.fromJsonString(Schema.Struct({ ranOut: Schema.Boolean }));
 
-export type Free = typeof Free.Type;
-
 const Registered = Schema.Struct({ client_id: Schema.String });
 
 const DeviceCode = Schema.Struct({
@@ -68,12 +66,6 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
   const client = yield* HttpClient.HttpClient;
   const ok = HttpClient.filterStatusOk(client);
   const waiting = yield* FiberHandle.make();
-
-  const saveFree = (free: Free) =>
-    Schema.encodeEffect(Free)(free).pipe(
-      Effect.flatMap((value) => secrets.set(freeName, Redacted.make(value))),
-      Effect.catchTag("SchemaError", Effect.die),
-    );
 
   const clientId = Effect.gen(function* () {
     const saved = yield* secrets.get(clientName);
@@ -200,20 +192,25 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
   return Parallel.of({
     connect: (key) => secrets.set(secretName, key).pipe(Effect.withSpan("parallel.connect")),
     key: secrets.get(secretName),
-    free: secrets.get(freeName).pipe(
+    ranOut: secrets.get(freeName).pipe(
       Effect.flatMap(
         Option.match({
-          onNone: () => Effect.succeedNone,
-          onSome: (value) => Effect.asSome(Schema.decodeEffect(Free)(Redacted.value(value))),
+          onNone: () => Effect.succeed(false),
+          onSome: (value) =>
+            Effect.map(Schema.decodeEffect(Free)(Redacted.value(value)), ({ ranOut }) => ranOut),
         }),
       ),
       Effect.catchTag("SchemaError", Effect.die),
     ),
-    saveFree: (free) => saveFree(free).pipe(Effect.withSpan("parallel.saveFree")),
+    saveRanOut: (ranOut) =>
+      Schema.encodeEffect(Free)({ ranOut }).pipe(
+        Effect.flatMap((value) => secrets.set(freeName, Redacted.make(value))),
+        Effect.catchTag("SchemaError", Effect.die),
+        Effect.withSpan("parallel.saveRanOut"),
+      ),
     signIn,
     forget: FiberHandle.clear(waiting).pipe(
       Effect.andThen(secrets.remove(secretName)),
-      Effect.andThen(secrets.remove(freeName)),
       Effect.withSpan("parallel.forget"),
     ),
   });
@@ -224,8 +221,8 @@ export class Parallel extends Context.Service<
   {
     readonly connect: (key: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly key: Effect.Effect<Option.Option<Redacted.Redacted<string>>, SecretError>;
-    readonly free: Effect.Effect<Option.Option<Free>, SecretError>;
-    readonly saveFree: (free: Free) => Effect.Effect<void, SecretError>;
+    readonly ranOut: Effect.Effect<boolean, SecretError>;
+    readonly saveRanOut: (ranOut: boolean) => Effect.Effect<void, SecretError>;
     readonly signIn: (
       origin: string,
       connected: Effect.Effect<void>,

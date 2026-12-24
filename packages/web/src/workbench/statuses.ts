@@ -4,14 +4,12 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import type { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import type { FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
-import type { ParallelStatus } from "@lumkin/api/connections/parallel.ts";
 import type { TelegramStatus } from "@lumkin/api/connections/telegram.ts";
 
 export const statuses = (
   shown: {
     readonly google?: typeof GoogleStatus.Type;
     readonly telegram?: typeof TelegramStatus.Type;
-    readonly parallel?: typeof ParallelStatus.Type;
     readonly files?: typeof FileStoreStatus.Type;
     readonly localTranscription?: typeof LocalTranscriptionStatus.Type;
   } = {},
@@ -19,7 +17,6 @@ export const statuses = (
   const answers: Readonly<Record<string, unknown>> = {
     "/connections/google": shown.google ?? { clientSaved: false, canSetUp: true, accounts: [] },
     "/connections/telegram": shown.telegram ?? { bot: null, paired: false, largeFiles: false },
-    "/connections/parallel": shown.parallel ?? { ranOut: false },
     "/connections/files": shown.files ?? { _tag: "Kept", place: { kind: "server" } },
     "/connections/transcription/local": shown.localTranscription ?? { _tag: "Absent" },
   };

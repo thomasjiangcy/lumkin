@@ -2,7 +2,6 @@ import { Effect, Option } from "effect";
 
 import type { Connected } from "@lumkin/api/providers.ts";
 import { connectedResult, type Provider, providerNames } from "#model/providers.ts";
-import { Search } from "#search/search.ts";
 import { updateSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
@@ -62,7 +61,8 @@ export const modelConnected = Effect.fn("answers.modelConnected")(function* (pro
   yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
 });
 
-export const searchConnectedResult = "The owner turned on web search.";
+export const searchConnectedResult =
+  "The owner connected their Parallel account, so you can search the web more.";
 
 export const nowConnected = Effect.fnUntraced(function* (
   connected: typeof Connected.Type,
@@ -94,8 +94,3 @@ export const transcribingLocally = Effect.fn("answers.transcribingLocally")(() =
     "The owner chose to transcribe audio on this server, for them and anyone they've invited.",
   ),
 );
-
-export const useFreeSearch = Effect.fn("answers.useFreeSearch")(function* () {
-  yield* Effect.flatMap(Search, ({ allowFree }) => allowFree);
-  yield* searchConnected();
-});

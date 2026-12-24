@@ -80,7 +80,7 @@ const texts = [
   ["title-2", "lumkin"],
   ["lead", "What can I help with?"],
   ["body", "Added under Getting there. The other two headings are still empty."],
-  ["label", "Turn on web search"],
+  ["label", "Get more web searches"],
   ["small", "Searched the web for ryokans near Gion"],
   ["note", "Today, 8:10"],
 ] as const;

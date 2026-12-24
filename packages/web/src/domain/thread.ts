@@ -105,7 +105,7 @@ export const connectedWords = (connected: typeof Connected.Type) => {
     case "telegram":
       return `Connected @${connected.account}`;
     case "search":
-      return "Connected web search";
+      return "Connected Parallel";
     case "transcription":
       return "Turned on transcription";
     case "machine":
@@ -143,7 +143,7 @@ const disconnectWords = (service: string, account: string): ToolWords => {
   const what = Schema.is(ModelProvider)(service)
     ? `your ${credentialNames[service]}`
     : service === "search"
-      ? "web search"
+      ? "Parallel"
       : service === "telegram"
         ? "Telegram"
         : account || "Google";

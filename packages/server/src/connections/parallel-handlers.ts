@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { MemberApi } from "@lumkin/api";
 import { publicUrl } from "#login/public-url.ts";
 import { Search } from "#search/search.ts";
-import { searchConnected, useFreeSearch } from "#thread/answers.ts";
+import { searchConnected } from "#thread/answers.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { Parallel } from "./parallel.ts";
@@ -18,26 +18,23 @@ export const ParallelHandlers = HttpApiBuilder.group(
     const parallel = yield* Parallel;
     const search = yield* Search;
 
-    return handlers
-      .handle("status", () => Effect.map(search.ranOut, (ranOut) => ({ ranOut })))
-      .handle("connect", ({ payload }) =>
-        Effect.gen(function* () {
-          yield* search.checkParallel(payload.key).pipe(
-            Effect.catchTags({
-              NoKey: () => Effect.fail(new HttpApiError.BadRequest()),
-              SearchFailed: ({ message }) =>
-                Effect.andThen(
-                  Effect.logWarning(`Couldn't check the Parallel key: ${message}`),
-                  Effect.fail(new HttpApiError.ServiceUnavailable()),
-                ),
-            }),
-          );
-          yield* Effect.orDie(parallel.connect(payload.key));
+    return handlers.handle("connect", ({ payload }) =>
+      Effect.gen(function* () {
+        yield* search.checkParallel(payload.key).pipe(
+          Effect.catchTags({
+            KeyRefused: () => Effect.fail(new HttpApiError.BadRequest()),
+            SearchFailed: ({ message }) =>
+              Effect.andThen(
+                Effect.logWarning(`Couldn't check the Parallel key: ${message}`),
+                Effect.fail(new HttpApiError.ServiceUnavailable()),
+              ),
+          }),
+        );
+        yield* Effect.orDie(parallel.connect(payload.key));
 
-          yield* Effect.orDie(searchConnected());
-        }),
-      )
-      .handle("useFree", () => Effect.orDie(useFreeSearch()));
+        yield* Effect.orDie(searchConnected());
+      }),
+    );
   }),
 );
 

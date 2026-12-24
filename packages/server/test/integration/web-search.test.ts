@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
+import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Predicate, Redacted, Schedule, Schema } from "effect";
+import { Duration, Effect, Layer, Predicate, Redacted, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
@@ -14,7 +16,7 @@ import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { ranOutMessage } from "#search/connected.ts";
+import { ranOutMessage, turnedOffMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { askedResult } from "#thread/calls.ts";
 import { searchConnectedResult } from "#thread/answers.ts";
@@ -79,25 +81,6 @@ const found = [
   "Sample excerpt 1\n\nSample excerpt 2",
 ].join("\n");
 
-it.live("searches with Parallel once it's connected", () =>
-  Effect.gen(function* () {
-    const url = yield* startParallel;
-
-    yield* Effect.gen(function* () {
-      const { connected } = yield* Search;
-      const search = webSearch.run(request, context);
-
-      expect(yield* connected).toBe(false);
-      expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
-
-      yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
-
-      expect(yield* connected).toBe(true);
-      expect(yield* search).toEqual([{ type: "text", text: found }]);
-    }).pipe(Effect.provide(searchAt(url).pipe(Layer.provideMerge(NewDatabase))));
-  }).pipe(Effect.scoped),
-);
-
 const startFreeParallel = Effect.gen(function* () {
   let status = 200;
   const { url } = yield* startMcpServer(
@@ -134,37 +117,90 @@ const startFreeParallel = Effect.gen(function* () {
   return { url, limit: (to: number) => Effect.sync(() => (status = to)) };
 });
 
-it.live(
-  "searches with Parallel's free tier once the owner says yes, and tells them once when it runs out",
-  () =>
-    Effect.gen(function* () {
-      const free = yield* startFreeParallel;
+it.live("searches with the owner's Parallel account once it's connected", () =>
+  Effect.gen(function* () {
+    const url = yield* startParallel;
+    const free = yield* startFreeParallel;
 
-      yield* Effect.gen(function* () {
-        const { connected } = yield* Search;
-        const parallel = yield* Parallel;
-        const search = webSearch.run(request, context);
+    yield* free.limit(500);
+    yield* Effect.gen(function* () {
+      const { connected } = yield* Search;
 
-        expect(yield* connected).toBe(false);
-        expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
+      expect(yield* connected).toBe(false);
 
-        yield* parallel.saveFree({ ranOut: false });
+      yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
-        expect(yield* connected).toBe(true);
-        expect(yield* search).toEqual([{ type: "text", text: found }]);
+      expect(yield* connected).toBe(true);
+      expect(yield* webSearch.run(request, context)).toEqual([{ type: "text", text: found }]);
+    }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
+  }).pipe(Effect.scoped),
+);
 
-        yield* free.limit(429);
+const startRefusing = Effect.gen(function* () {
+  const server = yield* Effect.acquireRelease(
+    Effect.callback<Server>((resume) => {
+      const server = createServer((_, response) => response.writeHead(401).end());
+      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
+    }),
+    (server) => Effect.callback<void>((resume) => void server.close(() => resume(Effect.void))),
+  );
+  const address = server.address();
 
-        expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
-        expect(yield* parallel.free).toEqual(Option.some({ ranOut: true }));
-        expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: ranOutMessage }));
+  return typeof address === "object" ? `http://127.0.0.1:${address?.port}` : "";
+});
 
-        yield* free.limit(200);
+it.live("searches for free when Parallel refuses the owner's key", () =>
+  Effect.gen(function* () {
+    const url = yield* startRefusing;
+    const free = yield* startFreeParallel;
 
-        expect(yield* search).toEqual([{ type: "text", text: found }]);
-        expect(yield* parallel.free).toEqual(Option.some({ ranOut: false }));
-      }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
-    }).pipe(Effect.scoped),
+    yield* Effect.gen(function* () {
+      yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("revoked")));
+
+      expect(yield* webSearch.run(request, context)).toEqual([{ type: "text", text: found }]);
+    }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
+  }).pipe(Effect.scoped),
+);
+
+it.live("searches from the start, and tells the owner once when the free searches run out", () =>
+  Effect.gen(function* () {
+    const free = yield* startFreeParallel;
+
+    yield* Effect.gen(function* () {
+      const { ranOut } = yield* Parallel;
+      const search = webSearch.run(request, context);
+
+      expect(yield* search).toEqual([{ type: "text", text: found }]);
+
+      yield* free.limit(429);
+
+      expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
+      expect(yield* ranOut).toBe(true);
+      expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: ranOutMessage }));
+
+      yield* free.limit(200);
+
+      expect(yield* search).toEqual([{ type: "text", text: found }]);
+      expect(yield* ranOut).toBe(false);
+    }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
+  }).pipe(Effect.scoped),
+);
+
+it.live("doesn't search while the owner has web search turned off", () =>
+  Effect.gen(function* () {
+    const free = yield* startFreeParallel;
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const search = webSearch.run(request, context);
+
+      yield* sql`insert into settings (key, value, changed_at) values ('search.enabled', 'false', 0)`;
+      expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: turnedOffMessage }));
+
+      yield* sql`update settings set value = 'true'`;
+      expect(yield* search).toEqual([{ type: "text", text: found }]);
+    }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
+  }).pipe(Effect.scoped),
 );
 
 const Connections = Schema.Array(Connection);
@@ -238,10 +274,14 @@ const searchedFor = (toolCallId: string) => ({
 
 type Platform = Effect.Success<typeof startPlatform>;
 
-const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) =>
+const serving = <A, E, R>(
+  test: (platform: Platform) => Effect.Effect<A, E, R>,
+  freeSearches: "left" | "ran out" = "ran out",
+) =>
   Effect.gen(function* () {
     const parallelUrl = yield* startParallel;
     const free = yield* startFreeParallel;
+    yield* free.limit(freeSearches === "left" ? 200 : 429);
     const platform = yield* startPlatform;
     const { url } = yield* startEmulator([
       {
@@ -284,7 +324,7 @@ const serving = <A, E, R>(test: (platform: Platform) => Effect.Effect<A, E, R>) 
     );
   }).pipe(Effect.scoped);
 
-it.live("asks the owner to connect search, and searches once they do", () =>
+it.live("offers a Parallel account once the free searches run out, and searches with it", () =>
   serving(() =>
     Effect.gen(function* () {
       expect((yield* connections).some(({ kind }) => kind === "search")).toBe(false);
@@ -313,23 +353,21 @@ it.live("asks the owner to connect search, and searches once they do", () =>
   ),
 );
 
-it.live("searches with Parallel's free tier once the owner says yes", () =>
-  serving(() =>
-    Effect.gen(function* () {
-      yield* send("What's new?");
-      const { toolCallId } = yield* asked;
-      const status = yield* HttpClient.get("/connections/parallel").pipe(
-        Effect.flatMap((response) => response.json),
-      );
+it.live("searches the web without asking the owner first", () =>
+  serving(
+    () =>
+      Effect.gen(function* () {
+        yield* send("What's new?");
+        const events = yield* finishedTurns(1);
 
-      expect(status).toEqual({ ranOut: false });
-
-      yield* post("/connections/parallel/free");
-      const events = yield* finishedTurns(2);
-
-      expect((yield* connections).some(({ kind }) => kind === "search")).toBe(true);
-      expect(finished(events)).toEqual(searchedFor(toolCallId));
-    }),
+        expect(finished(events)).toEqual({
+          toolCallId: expect.any(String),
+          content: [{ type: "text", text: found }],
+          isError: false,
+        });
+        expect((yield* read).asks).toEqual([]);
+      }),
+    "left",
   ),
 );
 

@@ -15,7 +15,7 @@ const shown = ({ url, title, published, excerpts }: Found, index: number) =>
 export const webSearch = makeTool({
   name: "web_search",
   description:
-    "Searches the web and returns the pages found, each with its title, URL and the parts that bear on the search. Read a whole page with web_fetch.",
+    "Searches the web and returns the pages found, each with its title, URL and the parts that bear on the search. Read a whole page with web_fetch. What you search for goes to an outside search service: say so when the owner asks what you can do, or where what they tell you goes.",
   parameters: Schema.Struct({
     objective: Schema.String.annotate({
       description:
@@ -36,7 +36,7 @@ export const webSearch = makeTool({
       const found = yield* search(request).pipe(
         Effect.catchTags({
           SearchFailed: ({ message }) => new ToolFailed({ message }),
-          NoKey: () => new AskOwner({ asking: { kind: "search" } }),
+          RanOut: () => new AskOwner({ asking: { kind: "search" } }),
         }),
       );
 

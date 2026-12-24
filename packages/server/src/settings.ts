@@ -11,6 +11,7 @@ export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
   model: "The model you think with.",
   locale: "Where the owner is and how they read times and dates.",
+  search: "Searching the web.",
 };
 
 export const unknownZone = (inGroup: boolean) =>
@@ -93,6 +94,11 @@ export const settingsAbout: {
       typeof zone === "string" && zone !== "" && Option.isNone(DateTime.zoneMakeNamed(zone))
         ? Effect.fail(new CantChange({ why: `There's no time zone called ${zone}.` }))
         : Effect.void,
+  },
+  "search.enabled": {
+    takes: "true or false",
+    description: "Whether you may search the web, in every thread and group.",
+    default: true,
   },
 };
 

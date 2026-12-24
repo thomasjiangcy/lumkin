@@ -142,7 +142,7 @@ nonisolated struct ToolWords: Equatable {
     }
     let what =
       switch service {
-      case "search": "web search"
+      case "search": "Parallel"
       case "telegram": "Telegram"
       default:
         connectionNames[service].map { "your \($0)\(service.hasSuffix("_api") ? " key" : "")" }
@@ -174,7 +174,7 @@ nonisolated extension Connected {
     case "model": provider.map { "Connected \(connectionNames[$0] ?? "a model")" }
     case "google": account.map { "Connected \($0)" }
     case "telegram": account.map { "Connected @\($0)" }
-    case "search": "Connected web search"
+    case "search": "Connected Parallel"
     case "transcription": "Turned on transcription"
     case "machine": name.map { "Added \($0)" }
     case "ios": "Connected the Lumkin app"

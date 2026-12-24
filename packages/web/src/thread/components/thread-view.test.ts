@@ -1684,11 +1684,8 @@ const searchDeclined = {
   ],
 };
 
-const pinnedSearch = HtmlLocator.role("button", { name: "Turn on web search" });
-const connectedWords = Locator.inside(
-  HtmlLocator.role("main"),
-  Locator.text("Connected web search"),
-);
+const pinnedSearch = HtmlLocator.role("button", { name: "Get more web searches" });
+const connectedWords = Locator.inside(HtmlLocator.role("main"), Locator.text("Connected Parallel"));
 
 const arrived = {
   id: uuid(70),
@@ -1742,8 +1739,8 @@ it.live("pins a card above the message box, and puts a line in the thread once i
       .toBeAbsent()
       .expect(connectedWords)
       .toHaveCount(2)
-      .click(HtmlLocator.role("button", { name: "Connected web search" }))
-      .expect(step("Connected web search"))
+      .click(HtmlLocator.role("button", { name: "Connected Parallel" }))
+      .expect(step("Connected Parallel"))
       .toHaveCount(1)
       .expect(send)
       .toBeDisabled();

@@ -249,7 +249,6 @@ const requestsFor = (
     { to: "GET /settings" },
     { to: "GET /connections" },
     { to: "GET /connections/claude" },
-    { to: "GET /connections/parallel" },
     { to: "GET /connections/telegram" },
     { to: "GET /connections/google" },
     { to: "POST /files", body: "Someone else's file." },
@@ -258,7 +257,6 @@ const requestsFor = (
     { to: "POST /connections/claude", body: {} },
     { to: "POST /connections/chatgpt/sign-in", body: {} },
     { to: "POST /connections/anthropic", body: { url: modelUrl, key: "mine" } },
-    { to: "POST /connections/parallel/free", body: {} },
     {
       to: "POST /connections/google/client",
       body: { clientId: "1-mine.apps.googleusercontent.com", secret: "GOCSPX-mine" },
