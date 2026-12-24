@@ -21,16 +21,17 @@ import { connected, Models } from "#model/models.ts";
 import { type ModelConnections, providerNames } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
-import { telegramInstructions } from "#telegram/instructions.ts";
+import { telegramSection } from "#telegram/instructions.ts";
 import type { Claim } from "#thread/claims.ts";
-import { instructionsFor } from "#thread/instructions.ts";
+import { roleIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
+import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
-import { servicesIndex } from "#tools/codemode.ts";
+import { scriptTools } from "#tools/codemode.ts";
 import { ToolRegistry, toolsFor } from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
 
@@ -50,12 +51,13 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
 
   const { name, effort, provider } = model.value;
   const thinking = `You think with ${name}${effort === undefined ? "" : ` at ${effort} effort`}`;
-  const about = inGroup(kind)
-    ? [`${thinking}.`]
+  const instructions: Sections = inGroup(kind)
+    ? [roleIn(kind), { name: "Model", text: `${thinking}.` }]
     : [
-        `${thinking}, through the owner's ${providerNames[provider]}.`,
-        yield* servicesIndex,
-        yield* telegramInstructions,
+        roleIn(kind),
+        { name: "Model", text: `${thinking}, through the owner's ${providerNames[provider]}.` },
+        ...(yield* scriptTools),
+        ...(yield* telegramSection),
       ];
   const sources = yield* FileSources;
   const services = yield* Effect.context<
@@ -87,10 +89,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
       ToolRegistry,
       toolsFor(kind, yield* isOperator, search, mcp, environment, sources, services),
     ),
-    Effect.provideService(
-      Instructions,
-      [instructionsFor[kind], ...about].filter((part) => part !== "").join("\n\n"),
-    ),
+    Effect.provideService(Instructions, instructions),
     Effect.provide(model.value.layer),
     Effect.provideService(CurrentThread, claim.threadId),
     labelSpansWith(claim.threadId),

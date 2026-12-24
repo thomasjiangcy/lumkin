@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { createEmulator } from "emulate";
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Redacted, Schema } from "effect";
 
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { CurrentThread, openAi } from "#model/model.ts";
@@ -54,3 +56,26 @@ export const ConnectedToEmulator = (url: string, contextWindow?: number) =>
 
 export const EmulatedModel = (rules: ReadonlyArray<unknown>) =>
   Effect.map(startEmulator(rules), ({ url }) => emulatedModel(url)).pipe(Layer.unwrap);
+
+const Request = Schema.Struct({
+  tools: Schema.Array(Schema.Json),
+  messages: Schema.Array(Schema.Json),
+});
+
+export const rewrites = (url: string) =>
+  calls(url).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Request))),
+    Effect.map((requests) =>
+      requests.flatMap(({ tools, messages }, index) => {
+        const next = requests[index + 1];
+
+        return next === undefined ||
+          isDeepStrictEqual(
+            { tools, messages },
+            { tools: next.tools, messages: next.messages.slice(0, messages.length) },
+          )
+          ? []
+          : [index + 1];
+      }),
+    ),
+  );

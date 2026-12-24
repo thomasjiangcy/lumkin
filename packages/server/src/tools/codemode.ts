@@ -7,6 +7,7 @@ import { Array as Arr, Duration, Effect, Result, Schema } from "effect";
 
 import { CallFailed, runScript, type ScriptFunction } from "#codemode/run.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
+import type { Sections } from "#prompt/sections.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const listingLasts = Duration.seconds(10);
@@ -47,29 +48,36 @@ const firstLine = (description: string | undefined) => {
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
-export const servicesIndex = Effect.map(services, (found) =>
+const itemsOf = ({ namespace, accounts, tools }: Service): ReadonlyArray<[string, string]> =>
+  Result.match(tools, {
+    onFailure: (message) => [[namespace, `- ${namespace}: couldn't list its tools: ${message}`]],
+    onSuccess: (tools) => [
+      ...(accounts.length === 0
+        ? []
+        : [
+            [
+              namespace,
+              `- ${namespace} works as ${accounts.join(" or ")}. Each tool takes the account.`,
+            ] satisfies [string, string],
+          ]),
+      ...tools.map(({ name, description }): [string, string] => {
+        const called = `${namespace}.${toCodemodeIdentifier(name)}`;
+
+        return [called, `- ${called}: ${firstLine(description)}`];
+      }),
+    ],
+  });
+
+export const scriptTools = Effect.map(services, (found): Sections =>
   found.length === 0
-    ? ""
+    ? []
     : [
-        "# Connected services",
-        'Use them in a script with the codemode tool. docs("<service>") returns a service\'s full signatures.',
-        ...found.map(({ namespace, accounts, tools }) =>
-          Result.match(tools, {
-            onFailure: (message) => `## ${namespace}\n[Couldn't list what it does: ${message}]`,
-            onSuccess: (tools) =>
-              [
-                `## ${namespace}`,
-                ...(accounts.length === 0
-                  ? []
-                  : [`As ${accounts.join(" or ")}. Each function takes the account.`]),
-                ...tools.map(
-                  ({ name, description }) =>
-                    `- ${toCodemodeIdentifier(name)}: ${firstLine(description)}`,
-                ),
-              ].join("\n"),
-          }),
-        ),
-      ].join("\n\n"),
+        {
+          name: "Tools for scripts",
+          text: 'Call these in a script with the codemode tool. In it, docs("<service>") returns a service\'s full signatures.',
+          items: Object.fromEntries(found.flatMap(itemsOf)),
+        },
+      ],
 );
 
 const withAccount = (
@@ -214,7 +222,7 @@ const shown = ({
 export const codemode = makeTool({
   name: "codemode",
   description:
-    'Runs a TypeScript script that uses the connected services listed in your instructions. Each service is an object whose functions take one object of arguments and return a promise, such as `await gmail.search_threads({ query: "from:ana" })`; use Promise.all to run several at once. `await docs("gmail")` or `await docs("gmail.search_threads")` returns full signatures: read them before using a function. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these services.',
+    'Runs a TypeScript script that calls the tools for scripts listed in your instructions. Each takes one object of arguments and returns a promise, such as `await gmail.search_threads({ query: "from:ana" })`; use Promise.all to run several at once. `await docs("gmail")` or `await docs("gmail.search_threads")` returns full signatures: read them before calling a tool. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
   parameters: Schema.Struct({
     code: Schema.String.annotate({
       description: "The body of an async function, so await and return work at the top level.",

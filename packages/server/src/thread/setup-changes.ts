@@ -6,11 +6,16 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import type { Event } from "./events.ts";
 import { inPrompt, type SetupNotes } from "./prompt.ts";
+import { changes, Section, type Sections } from "#prompt/sections.ts";
 
 const Tools = Schema.Array(Schema.Struct({ name: Schema.String, inputSchema: Schema.Json }));
 
 type Inputs = ReadonlyMap<string, unknown>;
-type Setup = { readonly instructions: string; readonly inputs: Inputs };
+type Setup = {
+  readonly instructions: string;
+  readonly sections: Sections | null;
+  readonly inputs: Inputs;
+};
 
 export type Told = { readonly instructions: string; readonly notes: SetupNotes };
 
@@ -47,22 +52,18 @@ const toolsNote = (before: Inputs, after: Inputs) => {
     : `Your tools have changed since your last reply.\n<tools-changed>\n${lines.join("\n")}\n</tools-changed>`;
 };
 
-const firstLine = (part: string) => part.split("\n", 1).join("");
+const instructionsNote = (before: Setup, after: Setup) => {
+  if (before.instructions === after.instructions) {
+    return undefined;
+  }
+  const said =
+    before.sections === null || after.sections === null
+      ? `Everything in them now:\n\n${after.instructions}`
+      : changes(before.sections, after.sections);
 
-const instructionsNote = (before: string, after: string) => {
-  const then = before.split("\n\n");
-  const now = after.split("\n\n");
-  const gone = then.filter((part) => !now.includes(part));
-  const added = now.filter((part) => !then.includes(part));
-
-  return gone.length === 0 && added.length === 0
+  return said === ""
     ? undefined
-    : [
-        "Your instructions have changed since your last reply.\n<instructions-changed>",
-        ...(gone.length === 0 ? [] : [`No longer true:\n${gone.map(firstLine).join("\n")}`]),
-        ...(added.length === 0 ? [] : [`True now:\n${added.join("\n\n")}`]),
-        "</instructions-changed>",
-      ].join("\n");
+    : `Your instructions have changed since your last reply.\n<instructions-changed>\n${said}\n</instructions-changed>`;
 };
 
 const readSetups = Effect.fnUntraced(function* (setupIds: ReadonlyArray<string>) {
@@ -72,16 +73,20 @@ const readSetups = Effect.fnUntraced(function* (setupIds: ReadonlyArray<string>)
     Result: Schema.Struct({
       id: Id,
       instructions: Schema.String,
+      sections: Schema.NullOr(Schema.fromJsonString(Schema.Array(Section))),
       tools: Schema.fromJsonString(Tools),
     }),
-    execute: (ids) => sql`select id, instructions, tools from setups where ${sql.in("id", ids)}`,
+    execute: (ids) => sql`
+      select id, instructions, sections, tools from setups where ${sql.in("id", ids)}
+    `,
   })(setupIds);
 
   return new Map<string, Setup>(
-    rows.map(({ id, instructions, tools }) => [
+    rows.map(({ id, instructions, sections, tools }) => [
       id,
       {
         instructions,
+        sections,
         inputs: new Map(tools.map(({ name, inputSchema }) => [name, withoutWording(inputSchema)])),
       },
     ]),
@@ -90,7 +95,7 @@ const readSetups = Effect.fnUntraced(function* (setupIds: ReadonlyArray<string>)
 
 export const setupChanges = Effect.fn("thread.setupChanges")(function* (
   events: ReadonlyArray<Event>,
-  { instructions, setupId }: { readonly instructions: string; readonly setupId: string },
+  setupId: string,
 ) {
   const made = inPrompt(events).kept.flatMap((event) =>
     event.type === "model-responded" &&
@@ -122,9 +127,7 @@ export const setupChanges = Effect.fn("thread.setupChanges")(function* (
     }
     const notes = [
       toolsBefore === undefined ? undefined : toolsNote(toolsBefore.inputs, after.inputs),
-      instructionsBefore === undefined
-        ? undefined
-        : instructionsNote(instructionsBefore.instructions, after.instructions),
+      instructionsBefore === undefined ? undefined : instructionsNote(instructionsBefore, after),
     ].filter((note) => note !== undefined);
 
     return notes.length === 0 ? undefined : notes.join("\n\n");
@@ -145,8 +148,10 @@ export const setupChanges = Effect.fn("thread.setupChanges")(function* (
     told = isLater ? setupId : told;
   }
 
+  const { instructions } = yield* Effect.fromNullishOr(setups.get(startsWith));
+
   return {
-    instructions: setups.get(startsWith)?.instructions ?? instructions,
+    instructions,
     notes: { before, now: noteFrom(last, told, setupId) },
   } satisfies Told;
 });

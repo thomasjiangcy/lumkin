@@ -11,15 +11,16 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
-import { instructionsFor } from "./instructions.ts";
+import { roleIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
+import type { Sections } from "#prompt/sections.ts";
 import { setupChanges, type Told } from "./setup-changes.ts";
 import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
-export const Instructions = Context.Reference<string>("lumkin/Instructions", {
-  defaultValue: () => instructionsFor.main,
+export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
+  defaultValue: () => [roleIn("main")],
 });
 
 const callsInARow = 3;
@@ -201,7 +202,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const effort = effortFor(model, settings["model.reasoning_effort"]) ?? "";
   const setupId = yield* setupOf({ instructions, tools, effort, timeZone });
   const request: Request = {
-    instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
     timeZone,
@@ -216,7 +216,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       claim.threadId,
       events,
       request,
-      yield* setupChanges(events, request),
+      yield* setupChanges(events, setupId),
     );
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);

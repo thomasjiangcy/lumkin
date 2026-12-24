@@ -379,7 +379,7 @@ CREATE TABLE setups (
       effort text not null,
       time_zone text not null,
       created_at integer not null
-    ) strict;
+    , sections text) strict;
 
 CREATE TRIGGER setups_never_change before update on setups begin
       select raise(abort, 'setups never change');

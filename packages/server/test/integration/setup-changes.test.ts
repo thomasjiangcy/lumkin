@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -7,6 +8,7 @@ import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { addInput } from "#thread/queue.ts";
+import { render, type Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { runIteration } from "#thread/worker.ts";
@@ -14,7 +16,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
 import { makeTool } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
-import { calls, emulatedModel, startEmulator } from "./emulator.ts";
+import { calls, emulatedModel, rewrites, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts";
 
 const NewData = Layer.mergeAll(
@@ -83,9 +85,14 @@ const sentTo = (url: string) =>
 
 const hello = [{ id: "reply", reply: [{ type: "text", text: "Hello." }] }];
 
-const brief = "Be brief.";
+const role = { name: "Role", text: "Be brief." };
+const brief = render([role]);
 
-const turnWith = (url: string, tools: ReadonlyArray<RegisteredTool>, instructions = brief) =>
+const turnWith = (
+  url: string,
+  tools: ReadonlyArray<RegisteredTool>,
+  instructions: Sections = [role],
+) =>
   Effect.gen(function* () {
     yield* addInput({
       threadId: main,
@@ -178,8 +185,19 @@ it.live("drops the note once every reply made with the old tools is summarised",
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
-const withGmail = `${brief}\n\n## gmail\nAs ana.\n- search`;
-const withBoth = `${brief}\n\n## gmail\nAs ana or bo.\n- search`;
+const scripts = (items: Readonly<Record<string, string>>) => ({
+  name: "Tools for scripts",
+  text: "Call these in a script.",
+  items,
+});
+const withGmail = [
+  role,
+  scripts({ gmail: "- gmail works as ana.", "gmail.search": "- gmail.search" }),
+];
+const withBoth = [
+  role,
+  scripts({ gmail: "- gmail works as ana or bo.", "gmail.search": "- gmail.search" }),
+];
 
 const instructionsNote = (...lines: ReadonlyArray<string>) =>
   [
@@ -189,14 +207,16 @@ const instructionsNote = (...lines: ReadonlyArray<string>) =>
     "</instructions-changed>",
   ].join("\n");
 
-const gmailAdded = instructionsNote("True now:", "## gmail", "As ana.", "- search");
+const gmailAdded = instructionsNote(
+  "# Tools for scripts",
+  "Call these in a script.",
+  "- gmail works as ana.",
+  "- gmail.search",
+);
 const accountAdded = instructionsNote(
-  "No longer true:",
-  "## gmail",
-  "True now:",
-  "## gmail",
-  "As ana or bo.",
-  "- search",
+  "# Tools for scripts",
+  "Changed:",
+  "- gmail works as ana or bo.",
 );
 
 it.live("keeps the instructions a thread started with, and notes what changed since", () =>
@@ -221,8 +241,8 @@ it.live("keeps the instructions a thread started with, and notes what changed si
       "user",
       accountAdded,
     ]);
-    expect((yield* turnWith(url, [readFile], brief)).at(-1)).toBe(
-      instructionsNote("No longer true:", "## gmail"),
+    expect((yield* turnWith(url, [readFile], [role])).at(-1)).toBe(
+      instructionsNote("No longer applies: Tools for scripts"),
     );
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
@@ -246,11 +266,58 @@ it.live("starts again from the latest instructions once the thread is summarised
     yield* summariseUpTo(upTo, yield* lastSetup);
 
     expect(yield* turnWith(url, [readFile], withGmail)).toEqual([
-      withGmail,
+      render(withGmail),
       "user",
       "assistant",
       "user",
     ]);
     expect((yield* turnWith(url, [readFile], withBoth)).slice(-2)).toEqual(["user", accountAdded]);
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("only ever adds to what it sent, until the thread is summarised", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(hello);
+    const everyKindOfChange = [
+      [role],
+      withGmail,
+      withBoth,
+      withBoth.toReversed(),
+      [{ ...role, text: "Be kind." }],
+      withGmail,
+    ];
+
+    yield* Effect.forEach(everyKindOfChange, (sections) => turnWith(url, [readFile], sections));
+    expect(yield* rewrites(url)).toEqual([]);
+
+    const upTo = yield* lastSeq;
+    yield* turnWith(url, [readFile], withGmail);
+    yield* summariseUpTo(upTo, yield* lastSetup);
+    yield* turnWith(url, [readFile], withGmail);
+    yield* turnWith(url, [readFile], withBoth);
+    expect(yield* rewrites(url)).toEqual([everyKindOfChange.length + 1]);
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+const forgetSections = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`drop trigger setups_never_change`;
+  yield* sql`update setups set sections = null`;
+});
+
+it.live("gives the instructions in full when the earlier ones were saved without sections", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(hello);
+
+    yield* turnWith(url, [readFile]);
+    yield* forgetSections;
+
+    const sent = yield* turnWith(url, [readFile], withGmail);
+
+    expect(sent[0]).toBe(brief);
+    expect(sent.at(-1)).toBe(
+      instructionsNote("Everything in them now:", "", ...render(withGmail).split("\n")),
+    );
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );

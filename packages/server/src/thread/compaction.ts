@@ -119,7 +119,6 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
 };
 
 export interface Request {
-  readonly instructions: string;
   readonly tools: ReadonlyArray<RegisteredTool>;
   readonly workspace: boolean;
   readonly timeZone: string;
@@ -211,7 +210,7 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
   if (upTo !== undefined) {
     const { prepare } = yield* Summaries;
 
-    const told = yield* setupChanges(events, request);
+    const told = yield* setupChanges(events, request.setupId);
 
     yield* prepare(threadId, summarise(events, upTo, request, told));
   }
@@ -245,7 +244,7 @@ export const compact = Effect.fn("thread.compact")(function* (
   const summary =
     upTo === undefined
       ? undefined
-      : yield* summarise(events, upTo, request, yield* setupChanges(events, request));
+      : yield* summarise(events, upTo, request, yield* setupChanges(events, request.setupId));
 
   if (summary === undefined) {
     yield* Effect.logWarning("The thread couldn't be compacted, so it goes on as it is");

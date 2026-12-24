@@ -8,7 +8,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
 import { McpServers } from "#mcp/servers.ts";
-import { codemode, servicesIndex } from "#tools/codemode.ts";
+import { codemode, scriptTools } from "#tools/codemode.ts";
+import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
 import { LocalGoogle, main, NewDatabase } from "./new-database.ts";
 
@@ -94,7 +95,7 @@ const connected = Effect.gen(function* () {
 
 it.live("runs a TypeScript script and gives back what it logged and returned", () =>
   Effect.gen(function* () {
-    expect(yield* servicesIndex).toBe("");
+    expect(yield* scriptTools).toEqual([]);
     expect(
       yield* run('const n: number = 2;\nconsole.log("adding", n);\nreturn { sum: n + n };'),
     ).toBe('adding 2\n[Returned]\n{\n  "sum": 4\n}');
@@ -106,12 +107,15 @@ it.live("names each connected service and what its functions do", () =>
   Effect.gen(function* () {
     yield* connected;
 
-    expect(yield* servicesIndex).toBe(
+    expect(render(yield* scriptTools)).toBe(
       [
-        "# Connected services",
-        'Use them in a script with the codemode tool. docs("<service>") returns a service\'s full signatures.',
-        "## test\n- add: Adds two numbers.\n- refuse: Always fails.\n- picture: Returns a picture.\n- weather_now: Says the weather.",
-      ].join("\n\n"),
+        "# Tools for scripts",
+        'Call these in a script with the codemode tool. In it, docs("<service>") returns a service\'s full signatures.',
+        "- test.add: Adds two numbers.",
+        "- test.refuse: Always fails.",
+        "- test.picture: Returns a picture.",
+        "- test.weather_now: Says the weather.",
+      ].join("\n"),
     );
   }).pipe(Effect.scoped, Effect.provide(Servers)),
 );
@@ -190,6 +194,6 @@ it.live("says when a service can't be reached", () =>
   Effect.gen(function* () {
     yield* Effect.scoped(connected);
 
-    expect(yield* servicesIndex).toContain("## test\n[Couldn't list what it does: test: ");
+    expect(render(yield* scriptTools)).toContain("- test: couldn't list its tools: test: ");
   }).pipe(Effect.provide(Servers)),
 );

@@ -8,6 +8,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { version } from "#version.ts";
 import { toToolkit } from "./prompt.ts";
+import { render, type Sections } from "#prompt/sections.ts";
 
 const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
   JSON.stringify(
@@ -19,7 +20,7 @@ const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
   );
 
 export const setupOf = Effect.fn("setups.of")(function* (made: {
-  readonly instructions: string;
+  readonly instructions: Sections;
   readonly tools: ReadonlyArray<RegisteredTool>;
   readonly effort: string;
   readonly timeZone: string;
@@ -27,7 +28,8 @@ export const setupOf = Effect.fn("setups.of")(function* (made: {
   const sql = yield* SqlClient.SqlClient;
   const setup = {
     version,
-    instructions: made.instructions,
+    instructions: render(made.instructions),
+    sections: JSON.stringify(made.instructions),
     tools: describeTools(made.tools),
     effort: made.effort,
     time_zone: made.timeZone,
