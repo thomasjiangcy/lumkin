@@ -127,6 +127,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     eventReminder: yield* idOf(person, "automations where message like 'Pack%'"),
     automation: yield* idOf(person, "automations where name like 'About%'"),
     machine: yield* idOf(person, "machines"),
+    iosCard: yield* idOf(person, "asks where kind = 'ios'"),
     openAsk: yield* idOf(person, "asks where kind = 'google'"),
     asksFor: {
       google: yield* ask("google"),
@@ -314,6 +315,7 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
     arguments: { calendar: ids.calendar, group: ids.group, level: "details" },
   },
   { name: "rename_machine", arguments: { id: ids.machine, name: "Changed" } },
+  { name: "close_card", arguments: { card: ids.iosCard } },
   { name: "remove_machine", arguments: { id: ids.machine } },
 ];
 

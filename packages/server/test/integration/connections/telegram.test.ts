@@ -37,6 +37,7 @@ import {
 } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
 import { disconnectedResult } from "#connections/disconnect.ts";
+import { closedResult } from "#thread/answers.ts";
 import { openCards } from "#thread/asks.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments } from "#environment/environments.ts";
@@ -1352,6 +1353,7 @@ it.live(
         expect(answered).toMatchObject({
           externalId: "30",
           accepted: false,
+          closed: false,
         });
         expect(answered === undefined ? null : closedText(answered)).toBe(
           `${card.text}\n\nNot now.`,
@@ -1504,6 +1506,70 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         match: { hasToolResult: false },
         reply: [{ type: "tool_call", name: "disconnect", arguments: { service: "openai_api" } }],
       },
+    ],
+  ),
+);
+
+it.live("closes a card on Telegram when the owner tells Lumkin they don't need it", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, message(10, { text: "Read my email." }));
+
+      const [linked] = yield* sql<{ readonly id: string; readonly threadId: string }>`
+        select id, thread_id as threadId from external_threads where external_id = '7'
+      `;
+      const { id: externalThreadId, threadId } = linked ?? { id: "", threadId: "" };
+      const ask = yield* soon(
+        firstOpenAsk(threadId).pipe(
+          Effect.filterOrFail(Option.isSome),
+          Effect.map(({ value }) => value),
+        ),
+      );
+      yield* recordSent({
+        externalThreadId,
+        externalId: "30",
+        eventId: ask.eventId,
+        part: 0,
+        payload: JSON.stringify(cardFor(ask, 7, "https://lumkin.example")),
+      });
+
+      const finishedTurns = (count: number) =>
+        soon(
+          readEvents(threadId).pipe(
+            Effect.filterOrFail(
+              (events) => events.filter(({ type }) => type === "turn-finished").length === count,
+            ),
+          ),
+        );
+
+      yield* finishedTurns(1);
+      yield* answer(bot.username, message(11, { text: "Never mind." }));
+      const events = yield* finishedTurns(2);
+
+      expect(events.filter(({ type }) => type === "answered").map(({ data }) => data)).toEqual([
+        { toolCallId: ask.ask.toolCallId, answer: "declined", result: closedResult },
+      ]);
+      expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
+      const [closed] = yield* answeredCards(externalThreadId);
+      expect(closed === undefined ? null : closedText(closed)).toMatch(/\n\nClosed\.$/);
+    }),
+    [
+      {
+        id: "connect",
+        times: 1,
+        match: { textContains: "Read my email." },
+        reply: [{ type: "tool_call", name: "connect", arguments: { service: "google" } }],
+      },
+      {
+        id: "close",
+        times: 1,
+        match: { textContains: "Never mind." },
+        reply: [{ type: "tool_call", name: "close_card", arguments: {} }],
+      },
+      { id: "answer", reply: [{ type: "text", text: "Okay." }] },
     ],
   ),
 );

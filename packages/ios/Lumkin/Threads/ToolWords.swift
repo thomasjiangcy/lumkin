@@ -68,6 +68,7 @@ nonisolated struct ToolWords: Equatable {
       case "list_machines": Self("Checking your machines", "Checked your machines")
       case "rename_machine": Self("Renaming a machine", "Renamed a machine")
       case "remove_machine": Self("Removing a machine", "Removed a machine")
+      case "close_card": Self("Closing a card", "Closed a card")
       case "disconnect":
         Self(disconnecting: arguments["service"], account: arguments["account"])
       case "codemode": Self(running: arguments["code"])

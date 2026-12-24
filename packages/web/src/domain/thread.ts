@@ -242,6 +242,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Renaming a machine", did: "Renamed a machine" };
     case "remove_machine":
       return { doing: "Removing a machine", did: "Removed a machine" };
+    case "close_card":
+      return { doing: "Closing a card", did: "Closed a card" };
     case "disconnect":
       return disconnectWords(arg("service"), arg("account"));
     case "codemode":

@@ -19,6 +19,7 @@ const Answered = Schema.Union([
   Schema.Struct({
     toolCallId: Schema.String,
     answer: Schema.Literal("declined"),
+    result: Schema.NullOr(Schema.String),
   }),
   Schema.Struct({
     toolCallId: Schema.String,
@@ -67,6 +68,22 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
   });
 
   return (yield* find(threadId)).map(({ ask }) => ask);
+});
+
+export const allOpenAsks = Effect.fn("asks.allOpen")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ thread: Id, ask: Schema.fromJsonString(Ask) }),
+    execute: () => sql`
+      select thread_id as thread, json_patch(coalesce(detail, '{}'),
+        json_object('id', id, 'toolCallId', tool_call_id, 'kind', kind)) as ask
+      from asks where answer is null
+      order by created_at, rowid
+    `,
+  });
+
+  return yield* find();
 });
 
 export const openCards = Effect.fn("asks.openCards")(function* (threadId: string) {
@@ -185,10 +202,11 @@ export const acceptAsk = Effect.fn("asks.accept")(function* (
 export const declineAsk = Effect.fn("asks.decline")(function* (
   threadId: string,
   toolCallId: string,
+  result: string | null = null,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const answered = yield* sql`
-    update asks set answer = 'declined'
+    update asks set answer = 'declined', result = ${result}
     where thread_id = ${threadId} and answer is null and tool_call_id = ${toolCallId}
     returning id
   `;

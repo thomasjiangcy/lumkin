@@ -62,7 +62,11 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
           type: "answered",
           data:
             ask.answer === "declined"
-              ? { toolCallId: ask.toolCallId, answer: ask.answer }
+              ? {
+                  toolCallId: ask.toolCallId,
+                  answer: ask.answer,
+                  ...(ask.result === null ? {} : { result: ask.result }),
+                }
               : {
                   toolCallId: ask.toolCallId,
                   answer: ask.answer,

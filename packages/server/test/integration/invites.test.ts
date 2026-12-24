@@ -152,6 +152,21 @@ it.live("stops an invite that's cancelled or a week old, and makes a new link fo
   ),
 );
 
+it.live("stops an invite when the owner tells Lumkin to cancel it", () =>
+  twoPeople(([ana], home) =>
+    Effect.gen(function* () {
+      const { model, page } = yield* connected(home, ana, inviting("Cleo"), "Invite Cleo.");
+      const { token } = yield* linkOn(page);
+
+      yield* setRules(model.url, [says("cancel", "Cancel it.", "close_card", {}), otherwise]);
+      yield* page.send("Cancel it.");
+
+      expect((yield* page.settled(2)).asks).toEqual([]);
+      expect((yield* join(page, home, token)).status).toBe(403);
+    }),
+  ),
+);
+
 it.live("lets only whoever runs Lumkin invite", () =>
   twoPeople(([ana, ben], home) =>
     Effect.gen(function* () {
