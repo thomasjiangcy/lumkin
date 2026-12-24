@@ -19,7 +19,7 @@ import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
 import { FileStoreHandlers } from "#connections/file-store-handlers.ts";
 import { LocalTranscriptionHandlers } from "#connections/local-transcription-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
-import { connections } from "#connections/connectors.ts";
+import { pairedConnections } from "#connections/connectors.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
@@ -189,7 +189,7 @@ const SettingsHandlers = HttpApiBuilder.group(MemberApi, "settings", (handlers) 
 
 const ConnectionHandlers = HttpApiBuilder.group(MemberApi, "connections", (handlers) =>
   handlers
-    .handle("list", () => connections)
+    .handle("list", () => pairedConnections)
     .handle("acceptDisconnect", ({ params }) =>
       Effect.flatMap(threadIn(params.id), (id) => disconnect(id, params.toolCallId)).pipe(
         Effect.catchTag("Unreachable", () => Effect.fail(new HttpApiError.ServiceUnavailable())),

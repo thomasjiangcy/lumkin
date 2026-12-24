@@ -1,21 +1,22 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 
-import type { Connector } from "#connections/connectors.ts";
+import type { Connection, Connector } from "#connections/connectors.ts";
 import { disconnect } from "./disconnect.ts";
 import { AskOwner, ToolFailed } from "./tool.ts";
 
 const context = { threadId: "thread", callId: "call" };
-const google = (account: string) => ({ kind: "google", account, usedByOthers: false }) as const;
+const card = (account: string) => ({ kind: "google", account, usedByOthers: false }) as const;
+const google = (account: string) => ({ ...card(account), refused: true });
 const connector = (
   name: Connector["name"],
-  connected: Effect.Success<NonNullable<Connector["connected"]>>,
+  connections: ReadonlyArray<Connection>,
   blocked?: string,
 ): Connector => ({
   name,
   about: name,
   blockedReason: Effect.succeed(Option.fromUndefinedOr(blocked)),
-  connected: Effect.succeed(connected),
+  connections: Effect.succeed(connections),
   disconnect: () => Effect.succeed({ result: "Gone." }),
 });
 const tool = (...connectors: ReadonlyArray<Connector>) => {
@@ -33,8 +34,8 @@ it.live("asks about the one that's connected, and which when there are several",
     const one = tool(connector("google", [google("ana@example.com")]));
     const two = tool(connector("google", [google("ana@example.com"), google("bo@example.com")]));
 
-    expect(yield* one("google")).toEqual(asks(google("ana@example.com")));
-    expect(yield* two("google", "bo@example.com")).toEqual(asks(google("bo@example.com")));
+    expect(yield* one("google")).toEqual(asks(card("ana@example.com")));
+    expect(yield* two("google", "bo@example.com")).toEqual(asks(card("bo@example.com")));
     expect(yield* two("google")).toEqual(
       fails("Say which account: ana@example.com or bo@example.com."),
     );
@@ -47,7 +48,7 @@ it.live("asks about the one that's connected, and which when there are several",
 it.live("needs no account for a service that has none", () =>
   Effect.gen(function* () {
     const search = { kind: "search", withKey: true } as const;
-    const run = tool(connector("search", [search]));
+    const run = tool(connector("search", [{ ...search, refused: false }]));
 
     expect(yield* run("search")).toEqual(asks(search));
     expect(yield* run("search", "mine")).toEqual(asks(search));

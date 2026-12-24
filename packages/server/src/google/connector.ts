@@ -20,27 +20,18 @@ const blockedReason = Effect.gen(function* () {
       );
 }).pipe(Effect.orDie);
 
-const status = Effect.gen(function* () {
-  const { accounts } = yield* Google;
-
-  return (yield* accounts).map((account) => ({
-    kind: "google" as const,
-    account,
-    refused: false,
-  }));
-}).pipe(Effect.orDie);
-
-const connected = Effect.gen(function* () {
+const connections = Effect.gen(function* () {
   const { accounts, usedByOthers } = yield* Google;
 
-  return yield* Effect.forEach(yield* Effect.orDie(accounts), (account) =>
+  return yield* Effect.forEach(yield* accounts, (account) =>
     Effect.map(usedByOthers(account), (usedByOthers) => ({
       kind: "google" as const,
       account,
+      refused: false,
       usedByOthers,
     })),
   );
-});
+}).pipe(Effect.orDie);
 
 export const connectedResult = (account: string) =>
   `The owner connected ${account}. From now on its calendars are with the calendar tools, and its email is with the email tools for scripts.`;
@@ -73,8 +64,7 @@ export const googleConnector = Effect.map(
     about:
       '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
     blockedReason: Effect.provide(blockedReason, context),
-    status: Effect.provide(status, context),
-    connected: Effect.provide(connected, context),
+    connections: Effect.provide(connections, context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );

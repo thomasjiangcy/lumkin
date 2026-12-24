@@ -1,7 +1,10 @@
 import { Effect, Option, Schema } from "effect";
 
+import { Disconnecting } from "@lumkin/api";
 import { accountOf, type Connector } from "#connections/connectors.ts";
 import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
+
+const encodeDisconnecting = Schema.encodeEffect(Disconnecting);
 
 const failed = (message: string) => new ToolFailed({ message });
 
@@ -25,26 +28,28 @@ export const disconnect = (connectors: ReadonlyArray<Connector>) => {
     run: ({ service, account }) =>
       Effect.gen(function* () {
         const connector = offered.find(({ name }) => name === service);
-        const connected = yield* connector?.connected ?? Effect.succeed([]);
-        const accounts = connected.map(accountOf);
-        const [first] = connected;
+        const connections = yield* connector?.connections ?? Effect.succeed([]);
+        const accounts = connections.map(accountOf);
+        const [first] = connections;
 
         if (first === undefined) {
           const reason = yield* connector?.blockedReason ?? Effect.succeedNone;
 
           return yield* failed(Option.getOrElse(reason, () => `${service} isn't connected.`));
         }
-        if (account === undefined && connected.length > 1) {
+        if (account === undefined && connections.length > 1) {
           return yield* failed(`Say which account: ${accounts.join(" or ")}.`);
         }
-        const from =
+        const found =
           account === undefined || accountOf(first) === ""
             ? first
-            : connected.find((each) => accountOf(each) === account);
+            : connections.find((each) => accountOf(each) === account);
 
-        return yield* from === undefined
+        return yield* found === undefined
           ? failed(`${account} isn't connected. Connected: ${accounts.join(", ")}.`)
-          : new AskOwner({ asking: { kind: "disconnect", from } });
+          : new AskOwner({
+              asking: { kind: "disconnect", from: yield* Effect.orDie(encodeDisconnecting(found)) },
+            });
       }),
   });
 };

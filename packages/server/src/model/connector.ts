@@ -24,20 +24,17 @@ const nextWithout = Effect.fnUntraced(function* (provider: Provider) {
   return { inUse, next: (inUse ? others[0] : current) ?? null };
 });
 
-const status = Effect.gen(function* () {
+const connections = Effect.gen(function* () {
   const current = yield* currentProvider;
   const refused = yield* refusedProvider();
 
-  return (yield* connectedProviders).map((provider) => ({
-    kind: "model" as const,
-    provider,
-    refused: provider === refused && provider === current,
-  }));
-}).pipe(Effect.orDie);
-
-const connected = Effect.gen(function* () {
   return yield* Effect.forEach(yield* connectedProviders, (provider) =>
-    Effect.map(nextWithout(provider), (next) => ({ kind: "model" as const, provider, ...next })),
+    Effect.map(nextWithout(provider), (next) => ({
+      kind: "model" as const,
+      provider,
+      refused: provider === refused && provider === current,
+      ...next,
+    })),
   );
 }).pipe(Effect.orDie);
 
@@ -82,8 +79,7 @@ export const modelConnector = Effect.map(
     name: "model",
     about:
       '"model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead.',
-    status: Effect.provide(status, context),
-    connected: Effect.provide(connected, context),
+    connections: Effect.provide(connections, context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );
