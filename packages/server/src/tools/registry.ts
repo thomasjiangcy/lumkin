@@ -4,9 +4,9 @@ import type { SqlClient } from "effect/sql";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
+import type { Connector } from "#connections/connectors.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
-import type { GoogleSetup } from "#connections/google-setup.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
@@ -106,6 +106,7 @@ export const toolsFor = (
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Context.Service.Shape<typeof Environment>,
   sources: Context.Service.Shape<typeof FileSources>,
+  connectors: ReadonlyArray<Connector>,
   services: Context.Context<
     | SqlClient.SqlClient
     | Wakeup
@@ -118,7 +119,6 @@ export const toolsFor = (
     | Models
     | Cloudflare
     | Google
-    | GoogleSetup
     | Online
     | Parallel
     | Telegram
@@ -181,7 +181,7 @@ export const toolsFor = (
       withService(withService(codemode, McpServers, mcp), Environment, environment),
       services,
     ),
-    withContext(connect, services),
+    connect(connectors),
     addMachine,
     connectIOS,
     showSignIns,

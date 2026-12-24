@@ -18,6 +18,7 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { CurrentThread } from "#model/model.ts";
+import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -59,7 +60,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
         Layer.provideMerge(
           Layer.mergeAll(
             inNewDataDirectory(
-              Models.layerAt(`${modelUrl}/v1`).pipe(
+              Layer.merge(Models.layerAt(`${modelUrl}/v1`), MemberConnectors).pipe(
                 Layer.provide(ClaudeConversations.layer()),
                 Layer.provideMerge(
                   Layer.mergeAll(
