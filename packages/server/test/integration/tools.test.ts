@@ -1,3 +1,4 @@
+import type { EmailServices } from "#email/services.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -362,6 +363,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | Updates
       | CalendarServices
       | CalendarSync
+      | EmailServices
       | FileStore
       | ModelConnections
       | Models

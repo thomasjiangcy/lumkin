@@ -17,7 +17,6 @@ import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
-import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
@@ -29,6 +28,7 @@ import {
   ServerDatabase,
   ServerSearch,
   withTelegramFiles,
+  Servers,
 } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -68,7 +68,7 @@ const DefaultModel = Models.layer.pipe(
       TranscriptionModels.layer,
       withTelegramFiles(Telegram.layer),
       ServerCalendars,
-      McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
+      Servers.pipe(Layer.provideMerge(LocalGoogle)),
       BundledClaudeCode,
     ),
   ),

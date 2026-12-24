@@ -448,7 +448,7 @@ const connectGoogle = (output: string): Tool => [
 const accountant: Tool = [
   "codemode",
   {
-    code: 'const { threads } = await gmail.search_threads({ query: "from:accountant newer_than:7d" });\nreturn threads.map(({ subject, date }) => `${subject} (${date})`);',
+    code: 'const { threads } = await email.search({ from: "accountant", after: "2026-12-14" });\nreturn threads.map(({ subject, date }) => `${subject} (${date})`);',
   },
   '[Returned]\n[\n  "Year-end paperwork (Mon)",\n  "Invoice 2026-118 (Wed)"\n]',
 ];

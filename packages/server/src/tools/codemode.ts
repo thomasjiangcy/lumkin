@@ -2,10 +2,14 @@ import {
   renderToolSignature,
   toCodemodeIdentifier,
 } from "@earendil-works/pi-codemode/declarations";
+import type { CodemodeJsonSchema } from "@earendil-works/pi-codemode";
 import type { CallToolResult, Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
-import { Array as Arr, Duration, Effect, Result, Schema } from "effect";
+import { Duration, Effect, Result, Schema } from "effect";
 
-import { CallFailed, runScript, type ScriptFunction } from "#codemode/run.ts";
+import type { SqlClient } from "effect/sql";
+import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
+import type { EmailServices } from "#email/services.ts";
+import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
@@ -14,28 +18,25 @@ const listingLasts = Duration.seconds(10);
 
 type Service = {
   readonly namespace: string;
-  readonly servers: ReadonlyArray<Server>;
-  readonly accounts: ReadonlyArray<string>;
+  readonly server: Server;
   readonly tools: Result.Result<ReadonlyArray<McpTool>, string>;
 };
 
 const services = Effect.gen(function* () {
   const servers = yield* McpServers;
-  const byName = Arr.groupBy(yield* servers.list, ({ name }) => name);
 
   return yield* Effect.forEach(
-    Object.values(byName),
-    (same) =>
-      servers.tools(same[0]).pipe(
+    yield* servers.list,
+    (server) =>
+      servers.tools(server).pipe(
         Effect.timeout(listingLasts),
         Effect.mapError((error) =>
           error._tag === "TimeoutError" ? "It didn't answer in time." : error.message,
         ),
         Effect.result,
         Effect.map((tools): Service => ({
-          namespace: toCodemodeIdentifier(same[0].name),
-          servers: same,
-          accounts: same.flatMap(({ account }) => (account === null ? [] : [account])),
+          namespace: toCodemodeIdentifier(server.name),
+          server,
           tools,
         })),
       ),
@@ -48,98 +49,95 @@ const firstLine = (description: string | undefined) => {
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
-const itemsOf = ({ namespace, accounts, tools }: Service): ReadonlyArray<[string, string]> =>
-  Result.match(tools, {
-    onFailure: (message) => [[namespace, `- ${namespace}: couldn't list its tools: ${message}`]],
-    onSuccess: (tools) => [
-      ...(accounts.length === 0
-        ? []
-        : [
-            [
-              namespace,
-              `- ${namespace} works as ${accounts.join(" or ")}. Each tool takes the account.`,
-            ] satisfies [string, string],
-          ]),
-      ...tools.map(({ name, description }): [string, string] => {
-        const called = `${namespace}.${toCodemodeIdentifier(name)}`;
+type Described = {
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly inputSchema: CodemodeJsonSchema;
+  readonly outputSchema?: CodemodeJsonSchema | undefined;
+};
 
-        return [called, `- ${called}: ${firstLine(description)}`];
-      }),
-    ],
+const signature = (
+  namespace: string,
+  { name, description, inputSchema, outputSchema }: Described,
+) => {
+  const comment = (description?.trim() ?? "").split("\n").map((line) => `// ${line}`.trimEnd());
+  const rendered = renderToolSignature({
+    name,
+    inputSchema,
+    outputSchema: outputSchema ?? { type: "string" },
   });
 
-export const scriptTools = Effect.map(services, (found): Sections =>
-  found.length === 0
+  return [...(description?.trim() ? comment : []), `${namespace}.${rendered}`].join("\n");
+};
+
+const emailItems = Effect.map(emailAccounts, (accounts): ReadonlyArray<[string, string]> =>
+  accounts.length === 0
     ? []
     : [
-        {
-          name: "Tools for scripts",
-          text: 'Call these in a script with the codemode tool. In it, docs("<service>") returns a service\'s full signatures.',
-          items: Object.fromEntries(found.flatMap(itemsOf)),
-        },
+        ["email", `email works with these accounts: ${accounts.join(", ")}.`],
+        ...emailTools.map((tool): [string, string] => [
+          `email.${tool.name}`,
+          signature("email", tool),
+        ]),
       ],
 );
 
-const withAccount = (
-  { properties, required, ...schema }: McpTool["inputSchema"],
-  accounts: ReadonlyArray<string>,
-) =>
-  accounts.length === 0
-    ? { properties, required, ...schema }
-    : {
-        ...schema,
-        properties: {
-          account: { type: "string", enum: accounts, description: "Which account to use." },
-          ...properties,
-        },
-        required: accounts.length === 1 ? required : ["account", ...(required ?? [])],
-      };
+const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, string]> =>
+  Result.match(tools, {
+    onFailure: (message) => [[namespace, `${namespace}: couldn't list its tools: ${message}`]],
+    onSuccess: (tools) =>
+      tools.map(({ name, description }) => {
+        const called = `${namespace}.${toCodemodeIdentifier(name)}`;
 
-const signature = (
-  { name, description, inputSchema, outputSchema }: McpTool,
-  accounts: ReadonlyArray<string>,
-) => {
-  const comment = description?.trim()
-    ? `  /**\n${description
-        .trim()
-        .replaceAll("*/", "*\\/")
-        .split("\n")
-        .map((line) => `   * ${line}`.trimEnd())
-        .join("\n")}\n   */\n`
-    : "";
+        return [called, `${called}: ${firstLine(description)}`];
+      }),
+  });
 
-  return `${comment}  ${renderToolSignature({
-    name,
-    inputSchema: withAccount(inputSchema, accounts),
-    outputSchema: outputSchema ?? { type: "string" },
-  })}`;
+export const scriptTools = Effect.map(
+  Effect.all([emailItems, services]),
+  ([email, found]): Sections => {
+    const items = [...email, ...found.flatMap(serviceItems)];
+
+    return items.length === 0
+      ? []
+      : [
+          {
+            name: "Tools for scripts",
+            text: 'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
+            items: Object.fromEntries(items),
+          },
+        ];
+  },
+);
+
+type Documented = {
+  readonly namespace: string;
+  readonly tools: Result.Result<ReadonlyArray<Described>, string>;
 };
 
 const docs =
-  (found: ReadonlyArray<Service>): ScriptFunction =>
+  (documented: ReadonlyArray<Documented>): ScriptTool =>
   (args) => {
     const [namespace, member] = typeof args === "string" ? args.split(".") : [];
-    const service = found.find((service) => service.namespace === namespace);
-    const connected = found.map(({ namespace }) => namespace).join(", ") || "nothing";
+    const found = documented.find((each) => each.namespace === namespace);
+    const all = documented.map(({ namespace }) => namespace).join(", ");
 
-    if (service === undefined) {
+    if (found === undefined) {
       return Effect.fail(
-        new CallFailed({ message: `No service named ${String(args)}. Connected: ${connected}.` }),
+        new CallFailed({ message: `Nothing is named ${String(args)}. You have: ${all}.` }),
       );
     }
-    if (Result.isFailure(service.tools)) {
-      return Effect.fail(new CallFailed({ message: service.tools.failure }));
+    if (Result.isFailure(found.tools)) {
+      return Effect.fail(new CallFailed({ message: found.tools.failure }));
     }
 
-    const tools = service.tools.success.filter(
+    const tools = found.tools.success.filter(
       ({ name }) => member === undefined || toCodemodeIdentifier(name) === member,
     );
 
     return tools.length === 0
-      ? Effect.fail(new CallFailed({ message: `${namespace} has no ${member}.` }))
-      : Effect.succeed(
-          `declare const ${namespace}: {\n${tools.map((tool) => signature(tool, service.accounts)).join("\n")}\n};`,
-        );
+      ? Effect.fail(new CallFailed({ message: `${found.namespace} has no ${member}.` }))
+      : Effect.succeed(tools.map((tool) => signature(found.namespace, tool)).join("\n"));
   };
 
 const isArguments = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
@@ -156,54 +154,37 @@ const returned = (result: CallToolResult) => {
   return Effect.succeed(result.structuredContent ?? said);
 };
 
-const serverFor = ({ servers, accounts }: Service, account: unknown): Server | string => {
-  const found =
-    accounts.length === 0 || (account === undefined && servers.length === 1)
-      ? servers[0]
-      : servers.find((server) => server.account === account);
-
-  if (found !== undefined) {
-    return found;
-  }
-
-  return account === undefined
-    ? `Say which account: ${accounts.join(" or ")}.`
-    : `${typeof account === "string" ? account : JSON.stringify(account)} isn't connected. Connected: ${accounts.join(", ")}.`;
-};
-
 const caller =
-  (servers: McpServers["Service"], service: Service, tool: string): ScriptFunction =>
-  (args) => {
-    if (!isArguments(args)) {
-      return Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
-    }
-
-    const { account, ...rest } = args;
-    const server = serverFor(service, account);
-
-    return typeof server === "string"
-      ? Effect.fail(new CallFailed({ message: server }))
-      : servers.call(server, tool, service.accounts.length === 0 ? args : rest).pipe(
+  (servers: McpServers["Service"], server: Server, tool: string): ScriptTool =>
+  (args) =>
+    isArguments(args)
+      ? servers.call(server, tool, args).pipe(
           Effect.mapError(({ message }) => new CallFailed({ message })),
           Effect.flatMap(returned),
-        );
-  };
+        )
+      : Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
 
-const functionsFor = (
-  servers: McpServers["Service"],
-  found: ReadonlyArray<Service>,
-): Record<string, ScriptFunction> =>
-  Object.fromEntries([
-    ["docs", docs(found)],
-    ...found.flatMap((service) =>
-      Result.isSuccess(service.tools)
-        ? service.tools.success.map(({ name }) => [
-            `${service.namespace}.${toCodemodeIdentifier(name)}`,
-            caller(servers, service, name),
+const toolsHere = Effect.gen(function* () {
+  const servers = yield* McpServers;
+  const found = yield* services;
+  const context = yield* Effect.context<EmailServices | SqlClient.SqlClient>();
+
+  return Object.fromEntries<ScriptTool>([
+    ["docs", docs([{ namespace: "email", tools: Result.succeed(emailTools) }, ...found])],
+    ...emailTools.map(({ name, run }): [string, ScriptTool] => [
+      `email.${name}`,
+      (args) => Effect.provideContext(run(args), context),
+    ]),
+    ...found.flatMap(({ namespace, server, tools }) =>
+      Result.isSuccess(tools)
+        ? tools.success.map(({ name }): [string, ScriptTool] => [
+            `${namespace}.${toCodemodeIdentifier(name)}`,
+            caller(servers, server, name),
           ])
         : [],
     ),
   ]);
+});
 
 const shown = ({
   output,
@@ -222,7 +203,7 @@ const shown = ({
 export const codemode = makeTool({
   name: "codemode",
   description:
-    'Runs a TypeScript script that calls the tools for scripts listed in your instructions. Each takes one object of arguments and returns a promise, such as `await gmail.search_threads({ query: "from:ana" })`; use Promise.all to run several at once. `await docs("gmail")` or `await docs("gmail.search_threads")` returns full signatures: read them before calling a tool. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
+    'Runs a TypeScript script that calls the tools for scripts listed in your instructions, such as those for email. Each takes one object of arguments and returns a promise, such as `await email.search({ from: "ana" })`. Do what you can in one script: use one result in the next call, and Promise.all to run several at once. Where only a summary of a tool is listed, `await docs("group.tool")` returns its full signature: read it first. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
   parameters: Schema.Struct({
     code: Schema.String.annotate({
       description: "The body of an async function, so await and return work at the top level.",
@@ -231,8 +212,7 @@ export const codemode = makeTool({
   replay: "unsafe",
   run: ({ code }) =>
     Effect.gen(function* () {
-      const servers = yield* McpServers;
-      const ran = yield* runScript(code, functionsFor(servers, yield* services)).pipe(
+      const ran = yield* runScript(code, yield* toolsHere).pipe(
         Effect.mapError(
           ({ message, output }) =>
             new ToolFailed({ message: [...output, `[The script failed: ${message}]`].join("\n") }),

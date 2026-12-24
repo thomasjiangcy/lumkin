@@ -39,7 +39,6 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { Online } from "#machines/online.ts";
-import { McpServers } from "#mcp/servers.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
 import { CurrentThread } from "#model/model.ts";
@@ -64,6 +63,7 @@ import {
   NewWorkspace,
   ServerSearch,
   withTelegramFiles,
+  Servers,
 } from "./new-database.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { ServerForOne } from "./one-person.ts";
@@ -416,7 +416,7 @@ const LumkinOnClaude = (
                     TranscriptionModels.layer,
                     withTelegramFiles(Telegram.layer),
                     ServerCalendars,
-                    McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
+                    Servers.pipe(Layer.provideMerge(LocalGoogle)),
                     Layer.fresh(BundledClaudeCode),
                   ),
                 ),

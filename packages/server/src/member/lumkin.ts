@@ -4,7 +4,9 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { RunAutomations } from "#automations/runs.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
+import { EmailServices } from "#email/services.ts";
 import { googleCalendars } from "#google/calendars.ts";
+import { gmail } from "#google/email.ts";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -51,7 +53,7 @@ export const MemberLumkin = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(CalendarSync.layer),
   Layer.provideMerge(PlacedFiles.layer),
-  Layer.provide(Calendars),
+  Layer.provide([Calendars, EmailServices.layerFrom(gmail)]),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,

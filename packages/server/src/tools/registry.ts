@@ -2,6 +2,7 @@ import { Context, Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
+import type { EmailServices } from "#email/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
@@ -111,6 +112,7 @@ export const toolsFor = (
     | Updates
     | CalendarServices
     | CalendarSync
+    | EmailServices
     | FileStore
     | ModelConnections
     | Models
@@ -175,7 +177,7 @@ export const toolsFor = (
   return [
     ...inEveryThread,
     searchWeb,
-    withService(codemode, McpServers, mcp),
+    withContext(withService(codemode, McpServers, mcp), services),
     withContext(connect, services),
     addMachine,
     connectIOS,

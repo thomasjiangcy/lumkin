@@ -1182,17 +1182,62 @@
     {
       "tool": "codemode",
       "arguments": {
-        "code": "gmail.search({})"
+        "code": "email.search({})"
       },
-      "doing": "Using Gmail",
-      "did": "Used Gmail",
+      "doing": "Checking email",
+      "did": "Checked email",
       "done": [
-        "Used Gmail",
-        "Used Gmail",
-        "Used Gmail"
+        "Checked email",
+        "Checked email",
+        "Checked email"
       ],
-      "waiting": "Asked about using Gmail",
-      "skipped": "Skipped using Gmail"
+      "waiting": "Asked about checking email",
+      "skipped": "Skipped checking email"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "email.list_drafts({})"
+      },
+      "doing": "Checking email",
+      "did": "Checked email",
+      "done": [
+        "Checked email",
+        "Checked email",
+        "Checked email"
+      ],
+      "waiting": "Asked about checking email",
+      "skipped": "Skipped checking email"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "email.create_draft({})"
+      },
+      "doing": "Drafting an email",
+      "did": "Drafted an email",
+      "done": [
+        "Drafted an email",
+        "Drafted an email",
+        "Drafted an email"
+      ],
+      "waiting": "Asked about drafting an email",
+      "skipped": "Skipped drafting an email"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "email.update ({})"
+      },
+      "doing": "Updating email",
+      "did": "Updated email",
+      "done": [
+        "Updated email",
+        "Updated email",
+        "Updated email"
+      ],
+      "waiting": "Asked about updating email",
+      "skipped": "Skipped updating email"
     },
     {
       "tool": "codemode",
@@ -1212,7 +1257,7 @@
     {
       "tool": "codemode",
       "arguments": {
-        "code": "gmail"
+        "code": "email"
       },
       "doing": "Running a script",
       "did": "Ran a script",

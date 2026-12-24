@@ -154,8 +154,12 @@ nonisolated struct ToolWords: Equatable {
   }
 
   private init(running code: String) {
-    if code.contains(/\bgmail\.\w+\s*\(/) {
-      self.init("Using Gmail", "Used Gmail")
+    if code.contains(/\bemail\.\w+_draft\s*\(/) {
+      self.init("Drafting an email", "Drafted an email")
+    } else if code.contains(/\bemail\.update\s*\(/) {
+      self.init("Updating email", "Updated email")
+    } else if code.contains(/\bemail\.\w+\s*\(/) {
+      self.init("Checking email", "Checked email")
     } else {
       self.init(
         "Running a script", "Ran a script", tally: Tally("ran a script", "ran % scripts"))

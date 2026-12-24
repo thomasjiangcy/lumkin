@@ -2,13 +2,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
-import {
-  client,
-  consent,
-  googleSetupAt,
-  startGoogleApi,
-  whoami,
-} from "./connections/google-api.ts";
+import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
+import { gmailServer } from "./connections/gmail-server.ts";
 import { startEmulator } from "./emulator.ts";
 import { type Home, inDatabase, type Person, savedBy, twoPeople, using } from "./home.ts";
 import { startMcpServer } from "./mcp-server.ts";
@@ -22,7 +17,7 @@ const calling = (id: string, words: string, name: string, input: Record<string, 
 const rules = [
   { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
   calling("connect", "Connect Google", "settings__connect", { service: "google" }),
-  calling("mine", "Whose email", "codemode", { code: "return await gmail.whoami({})" }),
+  calling("mine", "Whose email", "codemode", { code: "return await email.search({})" }),
   calling("hers", "Disconnect Ana", "settings__disconnect", {
     service: "google",
     account: "ana@example.com",
@@ -37,7 +32,7 @@ const rules = [
 const google = ({ url }: Home) =>
   Effect.gen(function* () {
     const api = yield* startGoogleApi(`${url}/connections/google/finish`);
-    const mcp = yield* startMcpServer(whoami(api.url));
+    const mcp = yield* startMcpServer(gmailServer(api.url));
 
     return googleSetupAt(api.url, mcp.url);
   }).pipe(Layer.unwrap);
@@ -101,8 +96,8 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
         expect(yield* hers.status).toEqual({ clientSaved: true, canSetUp: true, accounts: [] });
 
         expect((yield* hers.signIn("ana@example.com")).status).toBe(200);
-        expect((yield* hers.says("Whose email?")).said).toContain("ana@example.com");
-        expect((yield* his.says("Whose email?")).said).toContain("bo@example.com");
+        expect((yield* hers.says("Whose email?")).said).toContain("Welcome Ana");
+        expect((yield* his.says("Whose email?")).said).toContain("Welcome Bo");
 
         const refused = yield* his.says("Disconnect Ana's.");
         expect(refused.asks).toEqual([]);
