@@ -41,7 +41,7 @@ import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
 import { CurrentThread } from "#model/model.ts";
 import { classifyError, Model, whole } from "#model/model.ts";
 import { firstAsk } from "#thread/compaction.ts";
-import { stoppedNote } from "#thread/prompt.ts";
+import { stoppedNote } from "#prompt/texts.ts";
 import {
   AsJson,
   collect,

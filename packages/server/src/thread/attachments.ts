@@ -4,6 +4,7 @@ import type { StoredFile } from "@lumkin/api/content.ts";
 import { Environments } from "#environment/environments.ts";
 import { largeFile } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
+import { workspacePath } from "#files/workspace-path.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
 
@@ -36,20 +37,6 @@ export const shownAs = ({ mediaType, size, origin }: Attached) => {
     : text.test(mediaType)
       ? "page"
       : "named";
-};
-
-export const workspacePath = ({
-  hash,
-  name,
-}: {
-  readonly hash: string;
-  readonly name?: string;
-}) => {
-  const safe = Array.from(name ?? "", (character) =>
-    character < " " || character === "/" || character === "\\" ? "_" : character,
-  ).join("");
-
-  return `attachments/${hash.slice(0, 8)}/${safe === "" || safe === "." || safe === ".." ? "file" : safe}`;
 };
 
 const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"]>) =>

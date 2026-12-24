@@ -7,7 +7,7 @@ import { Environment } from "#environment/environment.ts";
 import { mediaTypeNamed, mediaTypeOf } from "#files/media-type.ts";
 import { FileStore } from "#files/store.ts";
 import { upload } from "#files/uploads.ts";
-import { workspacePath } from "#thread/attachments.ts";
+import { workspacePath } from "#files/workspace-path.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const Sent = Schema.Struct({ file: Schema.fromJsonString(StoredFile) });

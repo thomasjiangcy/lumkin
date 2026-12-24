@@ -1,0 +1,34 @@
+import type { NoTranscript } from "@lumkin/api/content.ts";
+
+export const stoppedNote =
+  "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
+
+export const declinedNote = "The owner said not now.";
+
+export const failedNote = "This run didn't finish. The owner has been told why.";
+
+export const summaryNote =
+  "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
+  "happened before, not as new requests.";
+
+export const notRun = {
+  wroteAgain: "Not run, because a new message came first. Call it again if it still fits.",
+  stopped: "Not run, because you were stopped.",
+  failed: "Not run, because the turn failed.",
+  unknown: "This tool was not run.",
+  started: "This tool was started, but its outcome is unknown.",
+};
+
+export const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
+  "not-connected":
+    "You can't listen to it, because transcribing audio isn't set up. The person who runs this Lumkin can turn it on for everyone, if they ask you in their own thread.",
+  refused:
+    "You can't listen to it, because the transcription service refused Lumkin's sign-in. The person who runs this Lumkin has to connect it again.",
+  account:
+    "You can't listen to it, because the transcription service won't serve the account Lumkin uses there. The person who runs this Lumkin has to sort that out with the service.",
+  outdated:
+    "You can't listen to it, because the transcription service no longer has the model Lumkin uses. The person who runs this Lumkin has to update it.",
+  "used-up": "You can't listen to it, because today's allowance for transcribing is used up.",
+  unavailable: "You can't listen to it, because the transcription service didn't answer.",
+  unusable: "You can't listen to it, because the recording couldn't be transcribed.",
+};

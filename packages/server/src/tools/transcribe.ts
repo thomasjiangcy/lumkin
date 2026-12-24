@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { canTranscribe, Content } from "@lumkin/api/content.ts";
-import { transcribed } from "#thread/prompt.ts";
+import { transcribed } from "#prompt/files.ts";
 import { transcriptOf } from "#thread/recordings.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 

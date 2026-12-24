@@ -1,0 +1,218 @@
+import { DateTime, Option } from "effect";
+import type { Prompt } from "effect/ai";
+
+import { fileParts, partsOf, textOf } from "./files.ts";
+import type {
+  Answer,
+  Changes,
+  Entry,
+  FailedRun,
+  Message,
+  Reply,
+  Request,
+  SentByLumkin,
+  SideThread,
+  Summary,
+  ToolResult,
+  ToolResults,
+} from "./request.ts";
+import type { Loaded } from "#thread/attachments.ts";
+import { closeTag, openTag, tag, untagged } from "./tag.ts";
+import { declinedNote, failedNote, notRun, stoppedNote, summaryNote } from "./texts.ts";
+import { noteFrom } from "./told.ts";
+
+type UserPart = Prompt.UserMessagePartEncoded;
+
+type UserMessage = { readonly role: "user"; readonly content: ReadonlyArray<UserPart> };
+
+type InWords = UserMessage | Exclude<Prompt.MessageEncoded, { readonly role: "user" }>;
+
+const user = (...content: ReadonlyArray<UserPart>): UserMessage => ({ role: "user", content });
+
+const said = (text: string) => user({ type: "text", text });
+
+const system = (content: string) => ({ role: "system", content }) as const;
+
+const summary = ({ text }: Summary) => said(`${summaryNote}\n\n${tag("summary", {}, text)}`);
+
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const timeIn = (zone: string, time: number) => {
+  const utc = DateTime.makeUnsafe(time);
+  const at = Option.getOrElse(DateTime.setZoneNamed(utc, zone), () => utc);
+  const iso = DateTime.formatIsoOffset(at);
+
+  return `${weekdays[DateTime.toParts(at).weekDay]} ${iso.slice(0, 16)}${iso.slice(23)}`;
+};
+
+const enclosed = (
+  open: string,
+  parts: ReadonlyArray<UserPart>,
+  close: string,
+): ReadonlyArray<UserPart> => {
+  const [first, ...rest] = parts;
+  const opened: ReadonlyArray<UserPart> =
+    first?.type === "text"
+      ? [{ ...first, text: `${open}\n${first.text}` }, ...rest]
+      : [{ type: "text", text: open }, ...parts];
+  const last = opened.at(-1);
+
+  return last?.type === "text"
+    ? [...opened.slice(0, -1), { ...last, text: `${last.text}\n${close}` }]
+    : [...opened, { type: "text", text: close }];
+};
+
+const message = (
+  { id, at, timeZone, guest, automationId, forwardedFrom, content }: Message,
+  files: Loaded,
+  hasWorkspace: boolean,
+) => {
+  const parts = content.flatMap((part): ReadonlyArray<UserPart> =>
+    part.type === "text" ? [part] : fileParts(part, files, hasWorkspace, id),
+  );
+  const fromOutside = guest !== undefined || forwardedFrom !== undefined;
+
+  return user(
+    ...enclosed(
+      openTag("message", {
+        id,
+        at: timeIn(timeZone, at),
+        from: guest?.name,
+        person: guest?.id,
+        automation: guest === undefined ? automationId : undefined,
+        forwarded_from: forwardedFrom,
+      }),
+      fromOutside
+        ? parts.map((part) =>
+            part.type === "text" ? { ...part, text: untagged(part.text) } : part,
+          )
+        : parts,
+      closeTag("message"),
+    ),
+  );
+};
+
+const reply = ({ content }: Reply): InWords => ({
+  role: "assistant",
+  content: content.map((part): Prompt.AssistantMessagePartEncoded => {
+    const options = part.providerData === undefined ? {} : { options: part.providerData };
+
+    switch (part.type) {
+      case "text":
+        return { type: "text", text: part.text, ...options };
+      case "thinking":
+        return { type: "reasoning", text: part.thinking, ...options };
+      case "toolCall":
+        return {
+          type: "tool-call",
+          id: part.id,
+          name: part.name,
+          params: part.arguments,
+          ...options,
+        };
+    }
+  }),
+});
+
+const toolResult = ({ id, name, outcome }: ToolResult, files: Loaded) => {
+  if (typeof outcome === "string") {
+    return { type: "tool-result", id, name, isFailure: true, result: notRun[outcome] } as const;
+  }
+  const parts = partsOf(outcome.content, files);
+
+  return {
+    type: "tool-result",
+    id,
+    name,
+    isFailure: outcome.isError,
+    result: textOf(outcome.content).join("\n"),
+    ...(parts === undefined ? {} : { modelOutput: parts }),
+  } as const;
+};
+
+const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
+  role: "tool",
+  content: results.map((result) => toolResult(result, files)),
+});
+
+const answer = ({ card, result = declinedNote }: Answer) => said(tag("answer", { card }, result));
+
+const sent = ({ sent: { automationId, name, content, event } }: SentByLumkin) => {
+  const upcoming =
+    event === undefined
+      ? []
+      : [
+          `Before ${event.title}, which starts at ${DateTime.formatIso(DateTime.makeUnsafe(event.from))}${event.place === "" ? "" : `, at ${event.place}`}.`,
+        ];
+
+  return said(
+    tag(
+      "sent",
+      name === undefined ? { reminder: automationId } : { automation: automationId, name },
+      untagged([...content.map(({ text }) => text), ...upcoming].join("\n")),
+    ),
+  );
+};
+
+const failedRun = ({ automationId, name }: FailedRun) =>
+  said(tag("failed", { automation: automationId, name }, failedNote));
+
+const changes = ({ before, now }: Changes) => system(noteFrom(before, now));
+
+const forkedFrom = ({ from }: SideThread) => {
+  switch (from.kind) {
+    case "message":
+      return `message ${from.id}`;
+    case "sent":
+      return `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
+    case "reply":
+      return `your reply to message ${from.to}`;
+  }
+};
+
+const sideThread = (entry: SideThread) =>
+  system(`You're in a thread forked from ${forkedFrom(entry)}. thread__reply doesn't work here.`);
+
+const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords => {
+  switch (entry.kind) {
+    case "summary":
+      return summary(entry);
+    case "message":
+      return message(entry, files, hasWorkspace);
+    case "reply":
+      return reply(entry);
+    case "tool-results":
+      return toolResults(entry, files);
+    case "answer":
+      return answer(entry);
+    case "sent":
+      return sent(entry);
+    case "failed-run":
+      return failedRun(entry);
+    case "stopped":
+      return said(stoppedNote);
+    case "changes":
+      return changes(entry);
+    case "side-thread":
+      return sideThread(entry);
+    case "ask":
+      return said(entry.text);
+  }
+};
+
+export const messagesFrom = ({ entries, hasWorkspace }: Request, files: Loaded) => {
+  const messages: Array<InWords> = [];
+
+  for (const entry of entries) {
+    const next = inWords(entry, files, hasWorkspace);
+    const last = messages.at(-1);
+
+    if (last?.role === "user" && next.role === "user") {
+      messages[messages.length - 1] = { ...last, content: [...last.content, ...next.content] };
+    } else {
+      messages.push(next);
+    }
+  }
+
+  return messages;
+};

@@ -3,7 +3,8 @@ import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
 import { render, type Sections } from "#prompt/sections.ts";
-import { buildPrompt as build, declinedNote, notRun, stoppedNote, summarised } from "./prompt.ts";
+import { declinedNote, notRun, stoppedNote, summaryNote } from "#prompt/texts.ts";
+import { buildPrompt as build } from "./prompt.ts";
 import type { Loaded } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
@@ -49,6 +50,8 @@ const responded = (
 });
 
 const text = (text: string) => ({ type: "text", text }) as const;
+
+const summarised = (summary: string) => `${summaryNote}\n\n<summary>\n${summary}\n</summary>`;
 
 const said = (id: number, words: string) =>
   text(`<message id="${id}" at="Thu 1970-01-01T00:00Z">\n${words}\n</message>`);
