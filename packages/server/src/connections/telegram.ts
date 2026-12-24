@@ -95,6 +95,7 @@ export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
   readonly refused: boolean;
+  readonly groupPrivacy?: boolean;
 }
 
 const Saved = Schema.fromJsonString(
@@ -102,6 +103,7 @@ const Saved = Schema.fromJsonString(
     token: Schema.String,
     username: Schema.String,
     refused: Schema.Boolean,
+    groupPrivacy: Schema.optionalKey(Schema.Boolean),
   }),
 );
 
@@ -113,7 +115,10 @@ const Reply = Schema.Struct({
   parameters: Schema.optionalKey(Schema.Struct({ retry_after: Schema.optionalKey(Schema.Int) })),
 });
 
-const Me = Schema.Struct({ username: Schema.String });
+const Me = Schema.Struct({
+  username: Schema.String,
+  can_read_all_group_messages: Schema.optionalKey(Schema.Boolean),
+});
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
 
@@ -247,23 +252,29 @@ export const make = Effect.fn(function* (url: string) {
   );
 
   return Telegram.of({
-    botUsername: Effect.fn("telegram.getMe")(function* (token) {
+    aboutBot: Effect.fn("telegram.getMe")(function* (token) {
       const me = yield* call(token, "getMe", {}).pipe(
         Effect.catchTag("MessageRefused", unavailable),
       );
 
       return yield* Schema.decodeUnknownEffect(Me)(me).pipe(
         Effect.mapError(() => new TelegramUnavailable({})),
-        Effect.map(({ username }) => username),
+        Effect.map(({ username, can_read_all_group_messages: readsAll = false }) => ({
+          username,
+          groupPrivacy: !readsAll,
+        })),
       );
     }),
-    connect: Effect.fn("telegram.connect")(function* ({ token, username }) {
+    turnOffGroupPrivacy: Effect.fn("telegram.setMySettings")(function* (token) {
+      yield* call(token, "setMySettings", { can_read_all_group_messages: true });
+    }),
+    connect: Effect.fn("telegram.connect")(function* ({ token, username, groupPrivacy = false }) {
       const current = yield* bot;
 
       if (!Option.exists(current, (current) => current.username === username)) {
         yield* unpairEveryone;
       }
-      yield* save({ token, username, refused: false });
+      yield* save({ token, username, refused: false, groupPrivacy });
       yield* SubscriptionRef.update(version, (n) => n + 1);
     }),
     refused: Effect.fn("telegram.refused")(function* (token) {
@@ -402,9 +413,15 @@ export const make = Effect.fn(function* (url: string) {
 export class Telegram extends Context.Service<
   Telegram,
   {
-    readonly botUsername: (
+    readonly aboutBot: (
       token: Redacted.Redacted<string>,
-    ) => Effect.Effect<string, TokenRefused | TelegramUnavailable>;
+    ) => Effect.Effect<
+      { readonly username: string; readonly groupPrivacy: boolean },
+      TokenRefused | TelegramUnavailable
+    >;
+    readonly turnOffGroupPrivacy: (
+      token: Redacted.Redacted<string>,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly connect: (bot: Omit<Bot, "refused">) => Effect.Effect<void, SecretError>;
     readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly forget: Effect.Effect<void, SecretError>;

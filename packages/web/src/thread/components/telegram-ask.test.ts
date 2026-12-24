@@ -24,12 +24,15 @@ const props = {
 
 const opened = (bot: string | null = null, paired = false, largeFiles = false) =>
   Effect.map(HtmlScene.make(TelegramAskNoDeps, props), (scene) =>
-    scene
-      .expectExact(ReadTelegramStatus.make({}))
-      .resolve(
-        ReadTelegramStatus,
-        TelegramAskMessage.SucceededReadTelegramStatus({ bot, paired, largeFiles }),
-      ),
+    scene.expectExact(ReadTelegramStatus.make({})).resolve(
+      ReadTelegramStatus,
+      TelegramAskMessage.SucceededReadTelegramStatus({
+        bot,
+        paired,
+        largeFiles,
+        groupPrivacy: false,
+      }),
+    ),
   );
 const link = "https://t.me/lumkin_home_bot?start=Zx8mQ2";
 const expiresAt = 1_800_000_000_000;
@@ -68,7 +71,10 @@ it.live(
         .toBeAbsent()
         .click(connect)
         .expectExact(ConnectTelegram.make({ token: "123:right" }))
-        .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: true }))
+        .resolve(
+          ConnectTelegram,
+          TelegramAskMessage.SucceededConnectTelegram({ paired: true, groupPrivacy: false }),
+        )
         .expect(HtmlLocator.role("status"))
         .toHaveText("Connected")
         .expect(tokenBox)
@@ -137,7 +143,10 @@ it.live("takes the key for large files along with the bot's token, when the owne
       .click(largeFiles)
       .click(connect)
       .expectExact(ConnectTelegram.make({ token: "123:right" }))
-      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: true }));
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.SucceededConnectTelegram({ paired: true, groupPrivacy: false }),
+      );
   }),
 );
 
@@ -172,7 +181,10 @@ it.live("goes on to pairing once the bot is connected", () =>
       .type(tokenBox, "123:right")
       .click(connect)
       .expectExact(ConnectTelegram.make({ token: "123:right" }))
-      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: false }))
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.SucceededConnectTelegram({ paired: false, groupPrivacy: false }),
+      )
       .expectExact(PairTelegram.make({}))
       .expect(Locator.text("Pair your Telegram account"))
       .toHaveCount(1)
@@ -191,6 +203,31 @@ it.live("goes on to pairing once the bot is connected", () =>
       .toHaveAttribute("href", link)
       .click(openTelegram)
       .expect(Locator.text("This card closes once Lumkin hears from you."))
+      .toHaveCount(1);
+  }),
+);
+
+it.live("says how to use it in groups when Telegram wouldn't change that itself", () =>
+  Effect.gen(function* () {
+    const scene = yield* opened();
+
+    scene
+      .type(tokenBox, "123:right")
+      .click(connect)
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.SucceededConnectTelegram({ paired: false, groupPrivacy: true }),
+      )
+      .resolve(
+        PairTelegram,
+        TelegramAskMessage.SucceededPairTelegram({ username: "lumkin_home_bot", link, expiresAt }),
+      )
+      .expectMount(Lapses({ expiresAt }))
+      .expect(
+        Locator.text(
+          "To use it in groups too, send /setprivacy to BotFather, pick @lumkin_home_bot, then Disable.",
+        ),
+      )
       .toHaveCount(1);
   }),
 );
@@ -288,7 +325,10 @@ it.live("replaces a paired bot, and asks the owner to start the new one", () =>
       .expectExact(ConnectTelegram.make({ token: "456:new" }))
       .expect(HtmlLocator.role("button", { name: "Replacing…" }))
       .toBeDisabled()
-      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: false }))
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.SucceededConnectTelegram({ paired: false, groupPrivacy: false }),
+      )
       .expectExact(PairTelegram.make({}))
       .resolve(
         PairTelegram,
@@ -323,7 +363,10 @@ it.live("connects a refused bot again, and cancels without declining anything", 
       .type(tokenBox, "123:revoked")
       .click(HtmlLocator.role("button", { name: "Connect" }))
       .expectExact(ConnectTelegram.make({ token: "123:revoked" }))
-      .resolve(ConnectTelegram, TelegramAskMessage.SucceededConnectTelegram({ paired: true }))
+      .resolve(
+        ConnectTelegram,
+        TelegramAskMessage.SucceededConnectTelegram({ paired: true, groupPrivacy: false }),
+      )
       .expect(HtmlLocator.role("status"))
       .toHaveText("Connected");
   }),

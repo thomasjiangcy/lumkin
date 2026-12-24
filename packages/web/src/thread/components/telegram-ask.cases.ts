@@ -25,6 +25,7 @@ const typed = {
   opened: false,
   expired: false,
   replacing: null,
+  groupPrivacy: false,
 };
 const replacing = { ...typed, token: "", replacing: "lumkin_home_bot" };
 const pairing = {
@@ -56,6 +57,7 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
   connected: { props, model: { ...typed, token: "", connected: true } },
   declining: { props, model: { ...typed, token: "", declining: true } },
   pair: { props, model: pairing },
+  "pair-group-privacy": { props, model: { ...pairing, groupPrivacy: true } },
   "pair-opened": { props, model: { ...pairing, opened: true } },
   "pair-expired": { props, model: { ...pairing, expired: true } },
   "pair-failed": { props, model: { ...pairing, link: null, failure: "failed" } },

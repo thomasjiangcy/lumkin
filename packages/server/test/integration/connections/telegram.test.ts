@@ -252,6 +252,9 @@ it("tells the model the bot's address", () => {
   expect(connectedResult("lumkin_home_bot")).toBe(
     "The owner paired their Telegram account with the bot @lumkin_home_bot, at https://t.me/lumkin_home_bot. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.",
   );
+  expect(connectedResult("lumkin_home_bot", true)).toContain(
+    "they can send /setprivacy to @BotFather, pick @lumkin_home_bot, then Disable.",
+  );
 });
 
 it.live("pairs the owner once they tap Start with the link, and answers the ask", () =>
@@ -265,9 +268,19 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       const { toolCallId } = yield* asked;
 
       expect((yield* post("/connections/telegram/pairing")).status).toBe(404);
-      expect(yield* status).toEqual({ bot: null, paired: false, largeFiles: false });
+      expect(yield* status).toEqual({
+        bot: null,
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
       yield* telegram.connect(bot);
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: false, largeFiles: false });
+      expect(yield* status).toEqual({
+        bot: "lumkin_home_bot",
+        paired: false,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       const { username, link } = yield* pairing;
       expect(username).toBe("lumkin_home_bot");
@@ -281,7 +294,12 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
         Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
-      expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
+      expect(yield* status).toEqual({
+        bot: "lumkin_home_bot",
+        paired: true,
+        largeFiles: false,
+        groupPrivacy: false,
+      });
 
       const events = yield* finishedTurns(2);
       expect(events.find(({ type }) => type === "answered")?.data).toEqual({
@@ -360,13 +378,19 @@ it.live(
           content: [{ type: "text", text: "Use my family bot instead" }],
         });
         yield* asked;
-        expect(yield* status).toEqual({ bot: "lumkin_home_bot", paired: true, largeFiles: false });
+        expect(yield* status).toEqual({
+          bot: "lumkin_home_bot",
+          paired: true,
+          largeFiles: false,
+          groupPrivacy: false,
+        });
 
         yield* telegram.connect(family);
         expect(yield* status).toEqual({
           bot: "lumkin_family_bot",
           paired: false,
           largeFiles: false,
+          groupPrivacy: false,
         });
         expect(yield* answer(family.username, added(7))).toEqual(
           Option.some({ kind: "leave", chatId: -100 }),
@@ -381,6 +405,7 @@ it.live(
           bot: "lumkin_family_bot",
           paired: true,
           largeFiles: false,
+          groupPrivacy: false,
         });
         yield* finishedTurn;
       }),
@@ -1965,6 +1990,61 @@ it.live("sends every card a turn opens, each once", () =>
   }).pipe(Effect.scoped),
 );
 
+it.live("says how to turn off Group Privacy when Telegram won't let Lumkin", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(
+      Redacted.value(bot.token),
+      bot.username,
+      ({ method }) => method === "setMySettings",
+    );
+    const connect = Effect.flatMap(
+      post("/connections/telegram", { token: "123:fake" }),
+      (response) => response.json,
+    );
+
+    yield* serving(
+      Effect.gen(function* () {
+        expect(yield* connect).toEqual({ paired: false, groupPrivacy: true });
+        expect(yield* status).toEqual({
+          bot: "lumkin_home_bot",
+          paired: false,
+          largeFiles: false,
+          groupPrivacy: true,
+        });
+
+        api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }));
+        yield* soon(
+          status.pipe(Effect.filterOrFail((now) => Predicate.isObject(now) && now.paired === true)),
+        );
+        yield* post("/threads/main/messages", {
+          content: [{ type: "text", text: "Replace my bot" }],
+        });
+        yield* soon(
+          Effect.filterOrFail(read, ({ asks }) => asks.some(({ kind }) => kind === "telegram")),
+        );
+        expect(yield* connect).toEqual({ paired: true, groupPrivacy: true });
+
+        const events = yield* Effect.flatMap(mainThread(), readEvents);
+        expect(events.find(({ type }) => type === "answered")?.data).toMatchObject({
+          result: connectedResult("lumkin_home_bot", true),
+        });
+      }),
+      [
+        {
+          id: "replace",
+          match: { textContains: "Replace my bot", hasToolResult: false },
+          reply: [
+            { type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } },
+          ],
+        },
+        { id: "reply", reply: [{ type: "text", text: "Ok." }] },
+      ],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("disconnects from its own button, then comes back without what it missed", () =>
   Effect.gen(function* () {
     const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
@@ -1975,7 +2055,7 @@ it.live("disconnects from its own button, then comes back without what it missed
     const pairUp = (id: number) =>
       Effect.gen(function* () {
         const paired = yield* post("/connections/telegram", { token: "123:fake" });
-        expect(yield* paired.json).toEqual({ paired: false });
+        expect(yield* paired.json).toEqual({ paired: false, groupPrivacy: false });
 
         const before = texts().filter((text) => text === pairedWords).length;
         api.receive(message(id, { text: `/start ${codeOf((yield* pairing).link)}` }));
@@ -1996,6 +2076,10 @@ it.live("disconnects from its own button, then comes back without what it missed
         yield* pairUp(1);
         expect(told("deleteWebhook")).toEqual([
           { method: "deleteWebhook", body: { drop_pending_updates: true } },
+        ]);
+
+        expect(told("setMySettings")).toEqual([
+          { method: "setMySettings", body: { can_read_all_group_messages: true } },
         ]);
 
         api.receive(message(2, { text: "Disconnect Telegram" }));
@@ -2038,6 +2122,7 @@ it.live("disconnects from its own button, then comes back without what it missed
         expect(texts()).toHaveLength(3);
 
         yield* pairUp(5);
+        expect(told("setMySettings")).toHaveLength(1);
         api.receive(message(6, { text: "Hello again" }));
         yield* until(() => texts().length === 5);
 

@@ -25,6 +25,17 @@ const checkedApp = (
     }),
   );
 
+const turnedOffGroupPrivacy = (
+  telegram: typeof Telegram.Service,
+  token: Redacted.Redacted<string>,
+) =>
+  telegram.turnOffGroupPrivacy(token).pipe(
+    Effect.as(true),
+    Effect.catch(({ _tag }) =>
+      Effect.as(Effect.logWarning(`Couldn't turn off the bot's Group Privacy: ${_tag}`), false),
+    ),
+  );
+
 export const TelegramHandlers = HttpApiBuilder.group(
   MemberApi,
   "telegram",
@@ -40,6 +51,9 @@ export const TelegramHandlers = HttpApiBuilder.group(
             bot: Option.match(bot, { onNone: () => null, onSome: ({ username }) => username }),
             paired: Option.isSome(yield* pairedBot),
             largeFiles: Option.isSome(yield* Effect.orDie(telegram.app)),
+            groupPrivacy:
+              Option.exists(bot, ({ groupPrivacy = false }) => groupPrivacy) &&
+              (yield* Effect.orDie(isOperator)),
           };
         }),
       )
@@ -48,7 +62,7 @@ export const TelegramHandlers = HttpApiBuilder.group(
           if (!(yield* Effect.orDie(isOperator))) {
             return yield* new HttpApiError.Forbidden();
           }
-          const username = yield* telegram.botUsername(payload.token).pipe(
+          const { username, ...before } = yield* telegram.aboutBot(payload.token).pipe(
             Effect.catchTags({
               TokenRefused: () => Effect.fail(new HttpApiError.BadRequest()),
               TelegramUnavailable: () =>
@@ -73,7 +87,10 @@ export const TelegramHandlers = HttpApiBuilder.group(
                 ),
               );
           }
-          yield* Effect.orDie(telegram.connect({ token: payload.token, username }));
+          const groupPrivacy =
+            before.groupPrivacy && !(yield* turnedOffGroupPrivacy(telegram, payload.token));
+
+          yield* Effect.orDie(telegram.connect({ token: payload.token, username, groupPrivacy }));
           if (app !== undefined) {
             yield* Effect.orDie(telegram.saveApp(app));
             yield* Effect.orDie(largeFilesAllowed());
@@ -81,10 +98,10 @@ export const TelegramHandlers = HttpApiBuilder.group(
           const paired = Option.isSome(yield* pairedBot);
 
           if (paired) {
-            yield* Effect.orDie(telegramConnected(username));
+            yield* Effect.orDie(telegramConnected(username, groupPrivacy));
           }
 
-          return { paired };
+          return { paired, groupPrivacy };
         }),
       )
       .handle("allowLargeFiles", ({ payload }) =>

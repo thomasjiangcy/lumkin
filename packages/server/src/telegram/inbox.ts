@@ -26,8 +26,9 @@ export type Action =
   | { readonly kind: "leave"; readonly chatId: number }
   | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
 
-export const telegramConnected = Effect.fn("telegram.connected")((username: string) =>
-  nowConnected({ kind: "telegram", account: username }, connectedResult(username)),
+export const telegramConnected = Effect.fn("telegram.connected")(
+  (username: string, groupPrivacy = false) =>
+    nowConnected({ kind: "telegram", account: username }, connectedResult(username, groupPrivacy)),
 );
 
 export const largeFilesResult =
