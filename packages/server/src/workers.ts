@@ -3,9 +3,9 @@ import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
+import { connectorInstructions, Connectors } from "#connections/connectors.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
 import type { Google } from "#connections/google.ts";
-import type { GoogleSetup } from "#connections/google-setup.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
@@ -22,7 +22,6 @@ import { connected, Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
-import { telegramSection } from "#telegram/instructions.ts";
 import type { Claim } from "#thread/claims.ts";
 import { identityIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
@@ -52,7 +51,8 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
 
   const instructions: Sections = inGroup(kind)
     ? [identityIn(kind)]
-    : [identityIn(kind), ...(yield* scriptTools), ...(yield* telegramSection)];
+    : [identityIn(kind), ...(yield* scriptTools), ...(yield* connectorInstructions)];
+  const connectors = yield* Connectors;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     | SqlClient.SqlClient
@@ -66,7 +66,6 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Models
     | Cloudflare
     | Google
-    | GoogleSetup
     | Online
     | Parallel
     | Telegram
@@ -82,7 +81,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     ),
     Effect.provideService(
       ToolRegistry,
-      toolsFor(kind, yield* isOperator, search, mcp, environment, sources, services),
+      toolsFor(kind, yield* isOperator, search, mcp, environment, sources, connectors, services),
     ),
     Effect.provideService(Instructions, instructions),
     Effect.provide(model.value.layer),

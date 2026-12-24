@@ -36,6 +36,7 @@ import * as ConnectedTranscription from "#transcription/connected.ts";
 import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
+import { MemberConnectors } from "./connectors.ts";
 
 const Calendars = CalendarServices.layerFrom(googleCalendars).pipe(
   Layer.provide(FetchHttpClient.layer),
@@ -53,7 +54,7 @@ export const MemberLumkin = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(CalendarSync.layer),
   Layer.provideMerge(PlacedFiles.layer),
-  Layer.provide([Calendars, EmailServices.layerFrom(gmail)]),
+  Layer.provide([Calendars, EmailServices.layerFrom(gmail), MemberConnectors]),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,

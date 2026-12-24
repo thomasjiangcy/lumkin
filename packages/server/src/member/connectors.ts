@@ -1,0 +1,20 @@
+import type { Effect } from "effect";
+
+import { Connectors } from "#connections/connectors.ts";
+import { filesConnector } from "#files/connector.ts";
+import { googleConnector } from "#google/connector.ts";
+import { modelConnector } from "#model/connector.ts";
+import { searchConnector } from "#search/connector.ts";
+import { telegramConnector } from "#telegram/connector.ts";
+import { transcriptionConnector } from "#transcription/connector.ts";
+
+export const MemberConnectors = Connectors.layerFrom<
+  Effect.Services<typeof googleConnector | typeof telegramConnector>
+>(
+  googleConnector,
+  modelConnector,
+  searchConnector,
+  telegramConnector,
+  transcriptionConnector,
+  filesConnector,
+);

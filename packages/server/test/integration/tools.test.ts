@@ -9,7 +9,7 @@ import { TestClock } from "effect/testing";
 
 import type { Google } from "#connections/google.ts";
 import type { Cloudflare } from "#connections/cloudflare.ts";
-import type { GoogleSetup } from "#connections/google-setup.ts";
+import { Connectors } from "#connections/connectors.ts";
 import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
@@ -369,23 +369,32 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | Models
       | Google
       | Cloudflare
-      | GoogleSetup
       | Online
       | Parallel
       | Telegram
       | Control
       | Member
     >();
+    const connectors = yield* Connectors;
     const sources = FileSources.of(new Map());
     const environment = yield* Environment;
-    const inGroups = toolsFor("shared", true, search, mcp, environment, sources, services);
+    const inGroups = toolsFor(
+      "shared",
+      true,
+      search,
+      mcp,
+      environment,
+      sources,
+      connectors,
+      services,
+    );
     const acting = ["workspace__read", "workspace__write", "workspace__edit", "workspace__shell"];
 
     expect(inGroups.map(({ name }) => name).filter((name) => acting.includes(name))).toEqual(
       acting,
     );
 
-    const tools = toolsFor("main", false, search, mcp, environment, sources, services);
+    const tools = toolsFor("main", false, search, mcp, environment, sources, connectors, services);
     const run = tools.find(({ name }) => name === "workspace__shell");
 
     expect(tools.map(({ name }) => name)).toEqual([

@@ -27,6 +27,7 @@ import { Online } from "#machines/online.ts";
 import { EmailServices } from "#email/services.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
+import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
 import { toListeners } from "#updates.ts";
@@ -134,7 +135,7 @@ export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecu
 export const ServerCalendars = OnlyOwnCalendars.pipe(Layer.provide(toListeners));
 
 export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
-  Models.layer.pipe(
+  Layer.merge(Models.layer, MemberConnectors).pipe(
     Layer.provide(ClaudeConversations.layer()),
     Layer.provideMerge(
       Layer.mergeAll(

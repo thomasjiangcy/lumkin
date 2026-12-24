@@ -32,6 +32,7 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
+import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -400,7 +401,7 @@ const LumkinOnClaude = (
         Layer.provideMerge(
           inNewDataDirectory(
             Layer.mergeAll(
-              Models.layer.pipe(
+              Layer.merge(Models.layer, MemberConnectors).pipe(
                 Layer.provide(ClaudeConversations.layer({ ...auth, ANTHROPIC_BASE_URL: url })),
                 Layer.provideMerge(
                   Layer.mergeAll(
