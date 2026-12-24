@@ -11,15 +11,16 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
-import { instructionsFor } from "./instructions.ts";
-import { buildPrompt, inPrompt, type ToolNotes, toToolkit } from "./prompt.ts";
+import { identityIn } from "./instructions.ts";
+import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
+import type { Sections } from "#prompt/sections.ts";
+import { tell } from "./tell.ts";
 import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
-import { toolsChanged } from "./tools-changed.ts";
 
-export const Instructions = Context.Reference<string>("lumkin/Instructions", {
-  defaultValue: () => instructionsFor.main,
+export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
+  defaultValue: () => [identityIn("main")],
 });
 
 const callsInARow = 3;
@@ -100,16 +101,14 @@ const call = Effect.fnUntraced(function* (
   threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
-  toolNotes: ToolNotes,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
   const { load } = yield* LoadedFiles;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(events, request.instructions, {
+    prompt: buildPrompt(events, {
       files: yield* load(threadId, inPrompt(events).kept),
       workspace: request.workspace,
       timeZone: request.timeZone,
       fork: request.fork,
-      toolNotes,
     }),
     toolkit: toToolkit(request.tools),
     disableToolCallResolution: true,
@@ -201,23 +200,18 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const effort = effortFor(model, settings["model.reasoning_effort"]) ?? "";
   const setupId = yield* setupOf({ instructions, tools, effort, timeZone });
   const request: Request = {
-    instructions,
     tools,
     workspace: tools.some(({ name }) => name === readFile.name),
     timeZone,
     fork: yield* forkOf(claim.threadId),
     setupId,
   };
-  let compacted = yield* compact(claim, yield* history(claim), request);
+  const told = { sections: instructions, tools };
+  let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
 
   for (;;) {
-    const events = yield* history(claim);
-    const { responded, failure } = yield* call(
-      claim.threadId,
-      events,
-      request,
-      yield* toolsChanged(events, setupId),
-    );
+    const events = yield* tell(claim, yield* history(claim), told);
+    const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const now = yield* Clock.currentTimeMillis;

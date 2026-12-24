@@ -14,6 +14,8 @@ import {
 import type { RegisteredTool } from "#tools/registry.ts";
 import { formatPage } from "#tools/pages.ts";
 import { type Loaded, workspacePath } from "./attachments.ts";
+import { render } from "#prompt/sections.ts";
+import { noteFrom } from "#prompt/told.ts";
 import type { Event } from "./events.ts";
 
 type ToolCall = { readonly id: string; readonly name: string };
@@ -256,10 +258,12 @@ const forkNote = (events: ReadonlyArray<Event>, { parentEventId }: Fork) => {
   return `You're in a thread forked from ${from}. thread__reply doesn't work here.`;
 };
 
-export type ToolNotes = {
-  readonly before: ReadonlyMap<string, string>;
-  readonly now: string | undefined;
-};
+type Instructions = Extract<Event, { type: "instructions" }>;
+
+export const toldSince = (events: ReadonlyArray<Event>): ReadonlyArray<Instructions> =>
+  events
+    .slice(events.findLastIndex(({ type }) => type === "compacted") + 1)
+    .filter((event) => event.type === "instructions");
 
 export const summarised = (summary: string) =>
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
@@ -305,24 +309,31 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
 
 export const buildPrompt = (
   events: ReadonlyArray<Event>,
-  instructions: string,
   {
     ask,
     files = new Map(),
     workspace = false,
     timeZone = "",
     fork,
-    toolNotes,
   }: {
     readonly ask?: string;
     readonly files?: Loaded;
     readonly workspace?: boolean;
     readonly timeZone?: string;
     readonly fork?: Fork | undefined;
-    readonly toolNotes?: ToolNotes;
   } = {},
 ): Prompt.Prompt => {
-  const messages: Array<Prompt.MessageEncoded> = [{ role: "system", content: instructions }];
+  const [first, ...later] = toldSince(events);
+
+  if (first === undefined) {
+    throw new Error("The thread has no instructions");
+  }
+  const messages: Array<Prompt.MessageEncoded> = [
+    { role: "system", content: render(first.data.sections) },
+  ];
+  const notes = new Map(
+    later.map((event, index) => [event.id, noteFrom((later[index - 1] ?? first).data, event.data)]),
+  );
   let calls: ReadonlyArray<ToolCall> = [];
   const started = new Set<string>();
   const results = new Map<string, ToolResult>();
@@ -373,13 +384,6 @@ export const buildPrompt = (
   const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
   let noted = fork === undefined;
 
-  const addToolNote = (note: string | undefined) => {
-    if (note !== undefined) {
-      answerCalls();
-      messages.push({ role: "system", content: note });
-    }
-  };
-
   const addNote = () => {
     if (!noted && fork !== undefined) {
       answerCalls();
@@ -428,7 +432,6 @@ export const buildPrompt = (
         }
 
         answerCalls();
-        addToolNote(toolNotes?.before.get(event.id));
         messages.push({
           role: "assistant",
           content: content.map((part): Prompt.AssistantMessagePartEncoded => {
@@ -502,6 +505,15 @@ export const buildPrompt = (
         }
         break;
       }
+      case "instructions": {
+        const note = notes.get(event.id);
+
+        if (note !== undefined) {
+          answerCalls();
+          messages.push({ role: "system", content: note });
+        }
+        break;
+      }
       case "compacted": {
         break;
       }
@@ -511,9 +523,7 @@ export const buildPrompt = (
   answerCalls();
   addNote();
 
-  if (ask === undefined) {
-    addToolNote(toolNotes?.now);
-  } else {
+  if (ask !== undefined) {
     addUser([{ type: "text", text: ask }]);
   }
 

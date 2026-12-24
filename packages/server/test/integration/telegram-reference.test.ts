@@ -381,9 +381,17 @@ it.live(
               data: { queueId: String(event), authorId: owner, ...data },
               createdAt: 0,
             }));
+            const start: Event = {
+              id: "start",
+              seq: 0,
+              threadId: side,
+              type: "instructions",
+              data: { sections: [], tools: {} },
+              createdAt: 0,
+            };
             const files = yield* loadFiles(events);
             const promptFor = (workspace: boolean) =>
-              buildPrompt(events, "", {
+              buildPrompt([start, ...events], {
                 files,
                 workspace,
                 timeZone: "Asia/Singapore",

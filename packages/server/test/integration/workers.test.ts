@@ -10,7 +10,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { updateSetting } from "#settings.ts";
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
-import { instructionsFor } from "#thread/instructions.ts";
+import { identityIn } from "#thread/instructions.ts";
+import { render } from "#prompt/sections.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread as startAlone } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -56,7 +57,12 @@ const Lumkin = (
     ),
   );
 
-const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
+const eventsIn = (threadId: string) =>
+  Effect.map(readEvents(threadId), (events) =>
+    events.filter(({ type }) => type !== "instructions"),
+  );
+
+const log = Effect.flatMap(mainThread(), eventsIn);
 
 const send = (text: string) =>
   HttpClientRequest.post("/threads/main/messages").pipe(
@@ -246,7 +252,7 @@ it.live(
           HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Hi." }] }),
           HttpClient.execute,
         );
-        yield* readEvents(threadId).pipe(
+        yield* eventsIn(threadId).pipe(
           Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
           eventually,
         );
@@ -286,7 +292,7 @@ it.live(
         "workspace__shell",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
-        JSON.stringify(`${instructionsFor.shared}\n\nYou think with gpt-x.`),
+        JSON.stringify(render([identityIn("shared")])),
       );
       expect(own.tools).toEqual([
         "current_time",
@@ -381,7 +387,7 @@ it.live("gives each group its own folder, which what's scheduled there shares", 
         HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "Go on." }] }),
         HttpClient.execute,
       );
-      const events = yield* readEvents(threadId).pipe(
+      const events = yield* eventsIn(threadId).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
         eventually,
       );
@@ -438,11 +444,11 @@ it.live("sends an automation's message where it was set up, with only what that 
         HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "It's time." }] }),
         HttpClient.execute,
       );
-      const sent = yield* readEvents(home).pipe(
+      const sent = yield* eventsIn(home).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
         eventually,
       );
-      yield* readEvents(run).pipe(
+      yield* eventsIn(run).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
         eventually,
       );
@@ -809,7 +815,7 @@ it.live("keeps what each reply was made with, once for as long as it stays the s
       expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id, second?.id]);
       expect(second).toEqual({ ...first, id: second?.id, time_zone: "Asia/Singapore" });
       expect(first?.version).toBe("dev");
-      expect(first?.instructions).toContain(instructionsFor.main);
+      expect(first?.instructions).toContain(render([identityIn("main")]));
 
       const [asked] = yield* calls(url);
 
@@ -873,7 +879,7 @@ it.live(
           "turn-finished",
         ]);
         expect(events[4]?.data).toMatchObject({
-          upTo: 3,
+          upTo: 4,
           summary: "The owner is planning Kyoto in spring.",
           setupId: (yield* setups)[0]?.id,
         });
@@ -928,7 +934,7 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
         "turn-finished",
       ]);
       expect(events[4]?.data).toMatchObject({ stopReason: "error" });
-      expect(events[5]?.data).toMatchObject({ upTo: 3 });
+      expect(events[5]?.data).toMatchObject({ upTo: 4 });
       expect(events[6]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
     }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
@@ -965,7 +971,7 @@ it.live(
           "turn-finished",
         ]);
         expect(events[4]?.data).toMatchObject({
-          upTo: 1,
+          upTo: 2,
           summary: "The owner is planning Kyoto in spring.",
         });
       }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
@@ -994,7 +1000,7 @@ const sendTo = (threadId: string, text: string) =>
   );
 
 const finishedIn = (threadId: string) =>
-  readEvents(threadId).pipe(
+  eventsIn(threadId).pipe(
     Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
     eventually,
   );
@@ -1021,7 +1027,7 @@ it.live("answers in a thread with main up to the end of its message's turn", () 
       yield* send("What's the weather like?");
       yield* eventsOnce((events) => events.length === 6);
 
-      const thread = yield* startThread(yield* eventAt(2));
+      const thread = yield* startThread(yield* eventAt(3));
       yield* sendTo(thread, "Book the 9:00.");
       const events = yield* finishedIn(thread);
 
@@ -1143,7 +1149,7 @@ it.live("answers a message sent after the stop, with main's reply before the sto
       yield* stopIn(thread);
       yield* sendTo(thread, "Book the 10:00.");
 
-      const events = yield* readEvents(thread).pipe(
+      const events = yield* eventsIn(thread).pipe(
         Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
         eventually,
         Effect.andThen(finishedIn(thread)),
@@ -1208,7 +1214,7 @@ it.live("keeps a stopped message's file, which is in the workspace for the next 
       );
       yield* stopIn(thread);
       yield* sendTo(thread, "What did I send?");
-      yield* readEvents(thread).pipe(
+      yield* eventsIn(thread).pipe(
         Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
         eventually,
       );
@@ -1349,7 +1355,7 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       const events = yield* finishedIn(thread);
 
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
-      expect(events[1]?.data).toMatchObject({ upTo: 3 });
+      expect(events[1]?.data).toMatchObject({ upTo: 4 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
     }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
   }).pipe(Effect.scoped),

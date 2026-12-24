@@ -36,6 +36,10 @@ export class NotAMessage extends Data.TaggedError("NotAMessage")<{
   readonly eventId: string;
 }> {}
 
+type Shown = Exclude<Event, { type: "instructions" }>;
+
+const isShown = (event: Event): event is Shown => event.type !== "instructions";
+
 const isMessage = (event: Event) =>
   event.type === "input" ||
   event.type === "sent" ||
@@ -47,7 +51,10 @@ export const readMessage = Effect.fn("threads.readMessage")(function* (
 ) {
   const event = yield* readEvent(eventId);
 
-  return Option.filter(event, (found) => found.threadId === threadId && isMessage(found));
+  return Option.filter(
+    Option.filter(event, isShown),
+    (found) => found.threadId === threadId && isMessage(found),
+  );
 });
 
 export const readOutput = Effect.fn("threads.readOutput")(function* (
@@ -399,10 +406,13 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: string,
           : yield* readEvents(threadId, after);
 
       return {
-        parent: parentEventId === null ? null : Option.getOrNull(yield* readEvent(parentEventId)),
+        parent:
+          parentEventId === null
+            ? null
+            : Option.getOrNull(Option.filter(yield* readEvent(parentEventId), isShown)),
         earlier: yield* earlierThan(threadId, events),
         readUpTo,
-        events,
+        events: events.filter(isShown),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
         threads: yield* threadsOn(threadId),
@@ -418,5 +428,5 @@ export const readEarlier = Effect.fn("threads.readEarlier")(function* (
   yield* ensureExists(threadId);
   const events = yield* readTurns(threadId, { turns: turnsPerPage, before });
 
-  return { events, earlier: yield* earlierThan(threadId, events) };
+  return { events: events.filter(isShown), earlier: yield* earlierThan(threadId, events) };
 });

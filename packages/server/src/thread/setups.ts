@@ -8,18 +8,29 @@ import { Id } from "@lumkin/api/ids.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { version } from "#version.ts";
 import { toToolkit } from "./prompt.ts";
+import { render, type Sections } from "#prompt/sections.ts";
 
-const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
-  JSON.stringify(
-    Object.values(toToolkit(tools).tools).map((tool) => ({
-      name: tool.name,
-      description: AiTool.getDescription(tool),
-      inputSchema: AiTool.getJsonSchema(tool),
-    })),
+export const ToolDescriptions = Schema.Array(
+  Schema.Struct({
+    name: Schema.String,
+    description: Schema.optionalKey(Schema.String),
+    inputSchema: Schema.Json,
+  }),
+);
+
+export const describeTools = (tools: ReadonlyArray<RegisteredTool>) =>
+  Schema.decodeUnknownSync(Schema.fromJsonString(ToolDescriptions))(
+    JSON.stringify(
+      Object.values(toToolkit(tools).tools).map((tool) => ({
+        name: tool.name,
+        description: AiTool.getDescription(tool),
+        inputSchema: AiTool.getJsonSchema(tool),
+      })),
+    ),
   );
 
 export const setupOf = Effect.fn("setups.of")(function* (made: {
-  readonly instructions: string;
+  readonly instructions: Sections;
   readonly tools: ReadonlyArray<RegisteredTool>;
   readonly effort: string;
   readonly timeZone: string;
@@ -27,8 +38,8 @@ export const setupOf = Effect.fn("setups.of")(function* (made: {
   const sql = yield* SqlClient.SqlClient;
   const setup = {
     version,
-    instructions: made.instructions,
-    tools: describeTools(made.tools),
+    instructions: render(made.instructions),
+    tools: JSON.stringify(describeTools(made.tools)),
     effort: made.effort,
     time_zone: made.timeZone,
   };

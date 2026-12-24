@@ -18,6 +18,7 @@ import {
   turnFinished,
 } from "@lumkin/api/events.ts";
 import type { StoredFile } from "@lumkin/api/content.ts";
+import { Told } from "#prompt/told.ts";
 import type { Claim } from "./claims.ts";
 import { Updates } from "#updates.ts";
 
@@ -34,6 +35,7 @@ const NewEvent = Schema.Union([
   kind("run-failed", RunFailed),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
+  kind("instructions", Told),
 ]);
 
 export const Event = NewEvent.mapMembers(logged);

@@ -31,9 +31,10 @@ import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
+import { render } from "#prompt/sections.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
-import { codemode, servicesIndex } from "#tools/codemode.ts";
+import { codemode, scriptTools } from "#tools/codemode.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
@@ -115,8 +116,8 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
 
       expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
-      expect(yield* servicesIndex).toContain(
-        "## gmail\nAs ana@example.com. Each function takes the account.\n- whoami: Says whose account this is.",
+      expect(render(yield* scriptTools)).toContain(
+        "- gmail works as ana@example.com. Each tool takes the account.\n- gmail.whoami: Says whose account this is.",
       );
       expect(yield* run("return await gmail.whoami({})")).toBe("[Returned]\nana@example.com");
       expect(yield* run('return await docs("gmail.whoami")')).toContain(
@@ -133,8 +134,8 @@ it.live("takes the account to use once there are several", () =>
       yield* signInAs("ana@example.com");
       yield* signInAs("bo@example.com");
 
-      expect(yield* servicesIndex).toContain(
-        "## gmail\nAs ana@example.com or bo@example.com. Each function takes the account.",
+      expect(render(yield* scriptTools)).toContain(
+        "- gmail works as ana@example.com or bo@example.com. Each tool takes the account.",
       );
       expect(
         yield* run(
@@ -385,7 +386,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         });
         expect((yield* read).asks).toEqual([]);
         expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
-          "As ana@example.com. Each function takes the account.",
+          "gmail works as ana@example.com. Each tool takes the account.",
         );
       }),
   ),

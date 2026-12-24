@@ -69,6 +69,8 @@ const replies = Effect.map(readEvents(main), (events) =>
       }
       case "turn-finished":
         return [event.data.reason];
+      case "instructions":
+        return [];
       default:
         return [event.type];
     }

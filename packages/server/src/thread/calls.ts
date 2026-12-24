@@ -97,6 +97,8 @@ export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<str
           unfinished.unshift(event.data.toolCallId);
         }
         break;
+      case "instructions":
+        break;
       default:
         return unfinished;
     }
