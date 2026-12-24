@@ -15,7 +15,7 @@ import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
-import { disconnectedResult } from "#connections/disconnect.ts";
+import { disconnectedResult } from "#google/connector.ts";
 import {
   connectedResult,
   Google,
@@ -423,11 +423,7 @@ it.live("disconnects one Google account once the owner says so", () =>
         expect(answerOf(yield* answeredTurn)).toEqual({
           toolCallId: ask.toolCallId,
           answer: "connected",
-          result: disconnectedResult({
-            kind: "google",
-            account: "ana@example.com",
-            usedByOthers: false,
-          }),
+          result: disconnectedResult("ana@example.com"),
         });
         expect(yield* status).toEqual({
           clientSaved: true,

@@ -52,9 +52,10 @@ export const MemberLumkin = Layer.mergeAll(
   RunAutomations,
   WatchProblem,
 ).pipe(
+  Layer.provide(MemberConnectors),
   Layer.provideMerge(CalendarSync.layer),
   Layer.provideMerge(PlacedFiles.layer),
-  Layer.provide([Calendars, EmailServices.layerFrom(gmail), MemberConnectors]),
+  Layer.provide([Calendars, EmailServices.layerFrom(gmail)]),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,

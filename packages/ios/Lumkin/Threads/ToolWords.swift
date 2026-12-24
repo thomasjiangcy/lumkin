@@ -142,13 +142,14 @@ nonisolated struct ToolWords: Equatable {
       self.init("Turning off transcription", "Turned off transcription")
       return
     }
+    let provider = service == "model" ? account : service
     let what =
       switch service {
       case "search": "Parallel"
       case "telegram": "Telegram"
       default:
-        connectionNames[service].map { "your \($0)\(service.hasSuffix("_api") ? " key" : "")" }
-          ?? (account.isEmpty ? "Google" : account)
+        connectionNames[provider].map { "your \($0)\(provider.hasSuffix("_api") ? " key" : "")" }
+          ?? (service == "model" ? "a model" : account.isEmpty ? "Google" : account)
       }
     self.init("Disconnecting \(what)", "Disconnected \(what)")
   }

@@ -5,10 +5,6 @@ import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
-import type { Cloudflare } from "#connections/cloudflare.ts";
-import type { Google } from "#connections/google.ts";
-import type { Parallel } from "#connections/parallel.ts";
-import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import { FileSources } from "#files/sources.ts";
@@ -117,11 +113,7 @@ export const toolsFor = (
     | FileStore
     | ModelConnections
     | Models
-    | Cloudflare
-    | Google
     | Online
-    | Parallel
-    | Telegram
     | Control
     | Member
   >,
@@ -189,7 +181,7 @@ export const toolsFor = (
     withContext(listMachines, services),
     withContext(renameMachine, services),
     withContext(removeMachine, services),
-    withContext(disconnect, services),
+    disconnect(connectors),
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(updateSetting, services),

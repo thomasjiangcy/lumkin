@@ -25,6 +25,7 @@ import {
   BundledClaudeCode,
   Owner,
   ServerCalendars,
+  ServerConnectors,
   ServerDatabase,
   ServerSearch,
   withTelegramFiles,
@@ -52,7 +53,8 @@ const TemporaryMember = Layer.effect(
   }),
 ).pipe(Layer.provide(NodeFileSystem.layer));
 
-const DefaultModel = Models.layer.pipe(
+const DefaultModel = ServerConnectors.pipe(
+  Layer.provideMerge(Models.layer),
   Layer.provide(ClaudeConversations.layer()),
   Layer.provideMerge(
     Layer.mergeAll(

@@ -175,7 +175,9 @@ it.live("turns off by asking, and is ready to turn on again without another down
           const local = "/connections/transcription/local";
           const provider = inControl(home, sharedSetting("transcription.provider"));
 
-          expect((yield* hers.says("Stop listening")).said).toContain("Transcription isn't on.");
+          expect((yield* hers.says("Stop listening")).said).toContain(
+            "transcription isn't connected.",
+          );
           yield* hers.ask(local, {});
           yield* eventually(
             Effect.suspend(() => {

@@ -133,6 +133,15 @@ describe("project", () => {
     expect(toolWords("settings__disconnect", { service: "transcription" }).did).toBe(
       "Turned off transcription",
     );
+    for (const input of [
+      { service: "model", account: "chatgpt_plan" },
+      { service: "chatgpt_plan" },
+    ]) {
+      expect(toolWords("settings__disconnect", input).did).toBe("Disconnected your ChatGPT plan");
+    }
+    expect(toolWords("settings__disconnect", { service: "model" }).did).toBe(
+      "Disconnected a model",
+    );
   });
 
   it("says which services a script used, and which account was connected", () => {

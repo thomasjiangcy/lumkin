@@ -192,9 +192,7 @@ const ConnectionHandlers = HttpApiBuilder.group(MemberApi, "connections", (handl
     .handle("list", () => Effect.orDie(connections()))
     .handle("acceptDisconnect", ({ params }) =>
       Effect.flatMap(threadIn(params.id), (id) => disconnect(id, params.toolCallId)).pipe(
-        Effect.catchTag("GoogleUnreachable", () =>
-          Effect.fail(new HttpApiError.ServiceUnavailable()),
-        ),
+        Effect.catchTag("Unreachable", () => Effect.fail(new HttpApiError.ServiceUnavailable())),
         Effect.catchIf(
           (error) => error._tag !== "ServiceUnavailable",
           (error) => Effect.die(error),

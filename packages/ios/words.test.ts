@@ -58,6 +58,10 @@ const calls = [
     (service) => ({ tool: "settings__disconnect", arguments: { service } }),
   ),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
+  ...["", ...ModelProvider.literals].map((account) => ({
+    tool: "settings__disconnect",
+    arguments: { service: "model", account },
+  })),
   ...[
     "email.search({})",
     "email.list_drafts({})",
