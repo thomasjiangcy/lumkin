@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { changes, render } from "./sections.ts";
 
-const role = { name: "Role", text: "Be brief." };
+const identity = { name: "Identity", text: "Be brief." };
 const telegram = { name: "Telegram", text: "Through @lumkin_bot." };
 const tools = {
   name: "Tools for scripts",
@@ -11,9 +11,9 @@ const tools = {
 };
 
 it("writes the sections in order, each under its name", () => {
-  expect(render([role, tools, telegram])).toBe(
+  expect(render([identity, tools, telegram])).toBe(
     [
-      "# Role\nBe brief.",
+      "# Identity\nBe brief.",
       "# Tools for scripts\nCall these in a script.\nemail.search(from)\nemail.read(thread)",
       "# Telegram\nThrough @lumkin_bot.",
     ].join("\n\n"),
@@ -21,12 +21,12 @@ it("writes the sections in order, each under its name", () => {
 });
 
 it("says only what changed, down to one item", () => {
-  expect(changes([role, tools], [role, tools])).toBe("");
+  expect(changes([identity, tools], [identity, tools])).toBe("");
   expect(
     changes(
-      [role, tools, telegram],
+      [identity, tools, telegram],
       [
-        role,
+        identity,
         {
           ...tools,
           items: {
@@ -52,10 +52,12 @@ it("says only what changed, down to one item", () => {
 });
 
 it("gives a new section, or new text, in full", () => {
-  expect(changes([role], [role, tools])).toBe(render([tools]));
-  expect(changes([role, tools], [{ ...role, text: "Be kind." }, tools])).toBe("# Role\nBe kind.");
+  expect(changes([identity], [identity, tools])).toBe(render([tools]));
+  expect(changes([identity, tools], [{ ...identity, text: "Be kind." }, tools])).toBe(
+    "# Identity\nBe kind.",
+  );
 });
 
 it("doesn't call a new order a change", () => {
-  expect(changes([role, telegram], [telegram, role])).toBe("");
+  expect(changes([identity, telegram], [telegram, identity])).toBe("");
 });

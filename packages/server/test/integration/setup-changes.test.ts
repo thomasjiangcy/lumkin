@@ -85,13 +85,13 @@ const sentTo = (url: string) =>
 
 const hello = [{ id: "reply", reply: [{ type: "text", text: "Hello." }] }];
 
-const role = { name: "Role", text: "Be brief." };
-const brief = render([role]);
+const identity = { name: "Identity", text: "Be brief." };
+const brief = render([identity]);
 
 const turnWith = (
   url: string,
   tools: ReadonlyArray<RegisteredTool>,
-  instructions: Sections = [role],
+  instructions: Sections = [identity],
 ) =>
   Effect.gen(function* () {
     yield* addInput({
@@ -191,11 +191,11 @@ const scripts = (items: Readonly<Record<string, string>>) => ({
   items,
 });
 const withGmail = [
-  role,
+  identity,
   scripts({ gmail: "- gmail works as ana.", "gmail.search": "- gmail.search" }),
 ];
 const withBoth = [
-  role,
+  identity,
   scripts({ gmail: "- gmail works as ana or bo.", "gmail.search": "- gmail.search" }),
 ];
 
@@ -241,7 +241,7 @@ it.live("keeps the instructions a thread started with, and notes what changed si
       "user",
       accountAdded,
     ]);
-    expect((yield* turnWith(url, [readFile], [role])).at(-1)).toBe(
+    expect((yield* turnWith(url, [readFile], [identity])).at(-1)).toBe(
       instructionsNote("No longer applies: Tools for scripts"),
     );
   }).pipe(Effect.scoped, Effect.provide(NewData)),
@@ -279,11 +279,11 @@ it.live("only ever adds to what it sent, until the thread is summarised", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(hello);
     const everyKindOfChange = [
-      [role],
+      [identity],
       withGmail,
       withBoth,
       withBoth.toReversed(),
-      [{ ...role, text: "Be kind." }],
+      [{ ...identity, text: "Be kind." }],
       withGmail,
     ];
 

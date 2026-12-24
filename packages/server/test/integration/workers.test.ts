@@ -10,7 +10,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { updateSetting } from "#settings.ts";
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
-import { roleIn } from "#thread/instructions.ts";
+import { identityIn } from "#thread/instructions.ts";
 import { render, Section } from "#prompt/sections.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread as startAlone } from "#thread/threads.ts";
@@ -288,7 +288,7 @@ it.live(
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
         JSON.stringify(
-          render([roleIn("shared"), { name: "Model", text: "You think with gpt-x." }]),
+          render([identityIn("shared"), { name: "Model", text: "You think with gpt-x." }]),
         ),
       );
       expect(own.tools).toEqual([
@@ -813,7 +813,7 @@ it.live("keeps what each reply was made with, once for as long as it stays the s
       expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id, second?.id]);
       expect(second).toEqual({ ...first, id: second?.id, time_zone: "Asia/Singapore" });
       expect(first?.version).toBe("dev");
-      expect(first?.sections[0]).toEqual(roleIn("main"));
+      expect(first?.sections[0]).toEqual(identityIn("main"));
       expect(first?.instructions).toBe(render(first?.sections ?? []));
 
       const [asked] = yield* calls(url);

@@ -6,7 +6,7 @@ const reaches =
 
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 
-const roles: Record<Kind, string> = {
+const identities: Record<Kind, string> = {
   main: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   private: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   shared: `You are Lumkin, an assistant in a group chat. Keep replies short and plain. ${sharedFolder}`,
@@ -14,4 +14,4 @@ const roles: Record<Kind, string> = {
   "shared-automation": `You are Lumkin, an assistant in a group chat, carrying out an automation the owner set up there. ${sharedFolder} ${reaches}`,
 };
 
-export const roleIn = (kind: Kind): Section => ({ name: "Role", text: roles[kind] });
+export const identityIn = (kind: Kind): Section => ({ name: "Identity", text: identities[kind] });

@@ -11,7 +11,7 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
-import { roleIn } from "./instructions.ts";
+import { identityIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
 import type { Sections } from "#prompt/sections.ts";
@@ -20,7 +20,7 @@ import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
 export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
-  defaultValue: () => [roleIn("main")],
+  defaultValue: () => [identityIn("main")],
 });
 
 const callsInARow = 3;

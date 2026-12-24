@@ -23,7 +23,7 @@ import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import { telegramSection } from "#telegram/instructions.ts";
 import type { Claim } from "#thread/claims.ts";
-import { roleIn } from "#thread/instructions.ts";
+import { identityIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
@@ -52,9 +52,9 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const { name, effort, provider } = model.value;
   const thinking = `You think with ${name}${effort === undefined ? "" : ` at ${effort} effort`}`;
   const instructions: Sections = inGroup(kind)
-    ? [roleIn(kind), { name: "Model", text: `${thinking}.` }]
+    ? [identityIn(kind), { name: "Model", text: `${thinking}.` }]
     : [
-        roleIn(kind),
+        identityIn(kind),
         { name: "Model", text: `${thinking}, through the owner's ${providerNames[provider]}.` },
         ...(yield* scriptTools),
         ...(yield* telegramSection),
