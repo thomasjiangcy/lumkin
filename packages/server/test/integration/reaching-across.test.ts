@@ -348,6 +348,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "settings__connect_ios", arguments: {} },
   { name: "settings__show_sign_ins", arguments: {} },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
+  { name: "settings__read", arguments: {} },
   { name: "settings__update", arguments: { key: "ui.show_steps", value: true } },
 ];
 

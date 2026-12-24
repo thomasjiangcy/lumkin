@@ -406,6 +406,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "settings__disconnect",
       "thread__close_card",
       "thread__reply",
+      "settings__read",
       "settings__update",
       "history__query",
       "calendar__create_event",

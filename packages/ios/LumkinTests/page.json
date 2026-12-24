@@ -427,6 +427,27 @@
       "skipped": "Skipped checking the time"
     },
     {
+      "tool": "settings__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Checking your settings",
+      "did": "Checked your settings",
+      "done": [
+        "Checked your settings",
+        "Checked your settings",
+        "Checked your settings"
+      ],
+      "waiting": "Asked about checking your settings",
+      "skipped": "Skipped checking your settings"
+    },
+    {
       "tool": "change_setting",
       "arguments": {
         "command": "ls",

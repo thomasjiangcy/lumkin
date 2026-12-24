@@ -73,6 +73,10 @@ nonisolated struct ToolWords: Equatable {
         Self(disconnecting: arguments["service"], account: arguments["account"])
       case "codemode": Self(running: arguments["code"])
       case "current_time": Self("Checking the time", "Checked the time")
+      case "settings__read":
+        Self(
+          "Checking your settings", "Checked your settings",
+          tally: Tally("checked your settings", "checked your settings"))
       case "change_setting", "settings__update":
         Self(
           "Changing a setting", "Changed a setting",

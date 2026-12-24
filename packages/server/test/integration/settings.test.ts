@@ -7,6 +7,8 @@ import * as LocalFiles from "#files/local.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { updateSetting as setting } from "#settings.ts";
+import { OpenAiApi } from "#connections/openai-api.ts";
+import { readSettings } from "#tools/read-settings.ts";
 import { updateSetting } from "#tools/update-setting.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { toListeners, Updates } from "#updates.ts";
@@ -108,6 +110,36 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "locale.time_zone": "",
       "search.enabled": true,
     });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("reads every setting to the model, with the values really in use", () =>
+  Effect.gen(function* () {
+    const read = Effect.map(readSettings.run({}, { threadId: main, callId: "call" }), ([part]) =>
+      part?.type === "text" ? part.text.split("\n") : [],
+    );
+
+    expect(yield* read).toEqual([
+      "ui.show_steps: false (default)",
+      "model.provider: not set",
+      "model.name: not set",
+      "model.reasoning_effort: not set",
+      "locale.time_zone: not set",
+      "search.enabled: true (default)",
+    ]);
+
+    yield* Effect.flatMap(OpenAiApi, ({ connect }) => connect({}));
+    yield* setting("search.enabled", false);
+    yield* setting("locale.time_zone", "Asia/Tokyo");
+
+    expect(yield* read).toEqual([
+      "ui.show_steps: false (default)",
+      "model.provider: openai_api (default)",
+      "model.name: gpt-6.2-sol (default)",
+      "model.reasoning_effort: low (default)",
+      "locale.time_zone: Asia/Tokyo",
+      "search.enabled: false",
+    ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

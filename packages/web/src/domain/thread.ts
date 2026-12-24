@@ -264,6 +264,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return scriptWords(arg("code"));
     case "current_time":
       return { doing: "Checking the time", did: "Checked the time" };
+    case "settings__read":
+      return {
+        doing: "Checking your settings",
+        did: "Checked your settings",
+        tally: counted("checked your settings", () => "checked your settings"),
+      };
     case "change_setting":
     case "settings__update":
       return {
