@@ -12,6 +12,7 @@ const CalendarRow = Schema.Struct({
   ends: Schema.String,
   all_day: Schema.Int,
   calendar: Schema.String,
+  service: Schema.NullOr(Schema.String),
   place: Schema.String,
   notes: Schema.String,
   repeats: Schema.NullOr(Schema.String),

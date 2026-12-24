@@ -251,7 +251,7 @@ it.live("keeps a group to its own calendar, and shows the owner every one", () =
     expect(titles(yield* ownIn(main).list())).toEqual(all);
     expect(titles(yield* ownIn(own.threadId).list())).toEqual(all);
     expect(yield* ownIn(main).list()).toContain(
-      "2: Dinner, Sat 2026-12-26T19:00 to 20:00, on the Family calendar, added by Ana",
+      "2: Dinner, Sat 2026-12-26T19:00 to 20:00, on Lumkin's own Family calendar, added by Ana",
     );
     expect(titles(yield* groupIn(family).list())).toEqual(["Dinner", "Lunch"]);
     expect(titles(yield* groupIn(club).list())).toEqual(["Chapter 3"]);
@@ -702,7 +702,7 @@ it.live("lists who sees what, and starts a group's calendar when the owner names
 
     expect(yield* calendars).toBe(
       [
-        "1: Personal, where the owner's new events go, no group sees it",
+        "1: Personal, Lumkin's own, where the owner's new events go, no group sees it",
         "The group Family has no calendar yet. Naming it starts one.",
         "The group Book club has no calendar yet. Naming it starts one.",
       ].join("\n"),
@@ -712,8 +712,8 @@ it.live("lists who sees what, and starts a group's calendar when the owner names
     yield* share({ calendar: "Family", group: "Book club", level: "busy" });
     expect(yield* calendars).toBe(
       [
-        "1: Personal, where the owner's new events go, no group sees it",
-        "2: Family, the group Family can add and change events, and its new events go here, the group Book club sees only when the owner is busy",
+        "1: Personal, Lumkin's own, where the owner's new events go, no group sees it",
+        "2: Family, Lumkin's own, the group Family can add and change events, and its new events go here, the group Book club sees only when the owner is busy",
         "The group Book club has no calendar yet. Naming it starts one.",
       ].join("\n"),
     );

@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
+import { everyDate } from "#calendar/events.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
@@ -159,8 +160,8 @@ it.live("copies a person's calendars in, but not hidden ones, and keeps them cur
       yield* signInAs(ana);
 
       expect(events(yield* listed())).toEqual([
-        `Dr Tan, cleaning, Fri 2026-12-25T15:00 to 16:00, at Ebisu, on the ${ana} calendar`,
-        "New Year's Day, all day Fri 2027-01-01, on the Holidays calendar, takes up no time",
+        `Dr Tan, cleaning, Fri 2026-12-25T15:00 to 16:00, at Ebisu, on the ${ana} calendar from Google`,
+        "New Year's Day, all day Fri 2027-01-01, on the Holidays calendar from Google, takes up no time",
       ]);
       const id = idOf(yield* listed(), "Dr Tan");
 
@@ -176,8 +177,8 @@ it.live("copies a person's calendars in, but not hidden ones, and keeps them cur
 
       const after = yield* listed();
       expect(events(after)).toEqual([
-        `Lunch, Thu 2026-12-24T12:00 to 13:00, on the ${ana} calendar`,
-        `Dr Tan, cleaning, Mon 2026-12-28T10:00 to 11:00, at Ebisu, on the ${ana} calendar`,
+        `Lunch, Thu 2026-12-24T12:00 to 13:00, on the ${ana} calendar from Google`,
+        `Dr Tan, cleaning, Mon 2026-12-28T10:00 to 11:00, at Ebisu, on the ${ana} calendar from Google`,
       ]);
       expect(idOf(after, "Dr Tan")).toBe(id);
 
@@ -288,14 +289,14 @@ it.live("adds, changes and deletes events at the service, by the same tools", ()
       yield* drop({ id, which: "all" });
       expect(google.live(ana).map(({ summary }) => summary)).toEqual(["Dr Tan, cleaning", "Swim"]);
 
-      expect(yield* listed({ search: ["plants"] })).toContain("on the Personal calendar");
+      expect(yield* listed({ search: ["plants"] })).toContain("on Lumkin's own Personal calendar");
       const plants = idOf(own, "Water");
       yield* change({ id: plants, calendar: ana });
       expect(google.live(ana).map(({ summary }) => summary)).toContain("Water plants");
       expect(idOf(yield* listed({ search: ["plants"] }), "Water")).toBe(plants);
       yield* change({ id: plants, calendar: "Personal" });
       expect(google.live(ana).map(({ summary }) => summary)).not.toContain("Water plants");
-      expect(yield* listed({ search: ["plants"] })).toContain("on the Personal calendar");
+      expect(yield* listed({ search: ["plants"] })).toContain("on Lumkin's own Personal calendar");
     }),
   ),
 );
@@ -646,14 +647,21 @@ it.live("puts new events on the first account's main calendar, or where the owne
       );
 
       yield* signInAs(ana);
-      expect(yield* newOnes).toEqual([expect.stringContaining(`${ana}, from ${ana}`)]);
+      expect(yield* newOnes).toEqual([expect.stringContaining(`${ana}, from Google as ${ana}`)]);
       yield* signInAs(bo);
-      expect(yield* newOnes).toEqual([expect.stringContaining(`${ana}, from ${ana}`)]);
-      expect(yield* calendars).toContain(`Holidays, from ${ana}, only to look at`);
+      expect(yield* newOnes).toEqual([expect.stringContaining(`${ana}, from Google as ${ana}`)]);
+      expect(yield* calendars).toContain(`Holidays, from Google as ${ana}, only to look at`);
       expect(events(yield* listed({ search: ["Tan"] }))).toHaveLength(1);
 
-      yield* setMainCalendar.run({ calendar: "work" }, context);
-      expect(yield* newOnes).toEqual([expect.stringContaining(`Work, from ${bo}`)]);
+      expect(yield* calendars).toMatch(/: Personal, Lumkin's own, no group sees it/);
+      expect(
+        (yield* everyDate(main, "Asia/Tokyo")).find(({ title }) => title.startsWith("Dr Tan")),
+      ).toMatchObject({ calendar: ana, service: "Google" });
+
+      expect(said(yield* setMainCalendar.run({ calendar: "work" }, context))).toBe(
+        "New events go on the Work calendar from Google now.",
+      );
+      expect(yield* newOnes).toEqual([expect.stringContaining(`Work, from Google as ${bo}`)]);
       expect(yield* why(setMainCalendar.run({ calendar: "Holidays" }, context))).toContain(
         "can only look at Holidays",
       );
