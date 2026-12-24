@@ -1,7 +1,7 @@
 import type { NoTranscript } from "@lumkin/api/content.ts";
 
 export const stoppedNote =
-  "[You were stopped here, before you finished. Don't carry on with it unless asked.]";
+  "You were stopped here, before you finished. Don't carry on with it unless asked.";
 
 export const declinedNote = "The owner said not now.";
 

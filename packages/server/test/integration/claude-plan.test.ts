@@ -851,7 +851,7 @@ it.live("stops Claude Code's reply when the turn is stopped, and goes on in the 
 
       const again = yield* ask([
         ...next,
-        { role: "user", content: `${stoppedNote}\n\nOnce more.` },
+        { role: "user", content: `<stopped>\n${stoppedNote}\n</stopped>\n\nOnce more.` },
       ]);
       return [counted, again] as const;
     }).pipe(Effect.provide(ClaudeCodeAt(url, home)));

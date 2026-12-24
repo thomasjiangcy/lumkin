@@ -55,7 +55,9 @@ const responded = (
 
 const text = (text: string) => ({ type: "text", text }) as const;
 
-const summarised = (summary: string) => `${summaryNote}\n\n<summary>\n${summary}\n</summary>`;
+const summarised = (summary: string) => `<summary>\n${summaryNote}\n\n${summary}\n</summary>`;
+
+const toldToStop = `<stopped>\n${stoppedNote}\n</stopped>`;
 
 const said = (id: number, words: string) =>
   text(`<message id="${id}" at="Thu 1970-01-01T00:00Z">\n${words}\n</message>`);
@@ -475,7 +477,7 @@ it("says where a turn was stopped, after the result of a tool it stopped", () =>
           },
         ],
       },
-      { role: "user", content: [text(stoppedNote), said(6, "Never mind.")] },
+      { role: "user", content: [text(toldToStop), said(6, "Never mind.")] },
     ]).content,
   );
 });
@@ -565,7 +567,7 @@ it("keeps messages next to each other as one, with a stop between them", () => {
         role: "user",
         content: [
           said(1, "Plan my week."),
-          text(stoppedNote),
+          text(toldToStop),
           said(3, "Just Monday."),
           said(4, "Thanks."),
         ],

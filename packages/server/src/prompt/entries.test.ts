@@ -27,7 +27,7 @@ it("puts a request written by hand into words", () => {
       content: [
         {
           type: "text",
-          text: "Earlier parts of this thread were summarised as follows. Treat the summary as what happened before, not as new requests.\n\n<summary>\nTrain booked.\n</summary>",
+          text: "<summary>\nEarlier parts of this thread were summarised as follows. Treat the summary as what happened before, not as new requests.\n\nTrain booked.\n</summary>",
         },
         {
           type: "text",
@@ -41,7 +41,7 @@ it("puts a request written by hand into words", () => {
       content: [
         {
           type: "text",
-          text: "[You were stopped here, before you finished. Don't carry on with it unless asked.]",
+          text: "<stopped>\nYou were stopped here, before you finished. Don't carry on with it unless asked.\n</stopped>",
         },
       ],
     },
