@@ -36,7 +36,7 @@ import {
   threadFor,
 } from "#external/threads.ts";
 import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
-import { disconnectedResult } from "#connections/disconnect.ts";
+import { disconnectedResult } from "#telegram/connector.ts";
 import { closedResult } from "#thread/answers.ts";
 import { openCards } from "#thread/asks.ts";
 import { Environment } from "#environment/environment.ts";
@@ -1507,7 +1507,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         id: "disconnect",
         match: { hasToolResult: false },
         reply: [
-          { type: "tool_call", name: "settings__disconnect", arguments: { service: "openai_api" } },
+          { type: "tool_call", name: "settings__disconnect", arguments: { service: "model" } },
         ],
       },
     ],
@@ -2029,11 +2029,7 @@ it.live("disconnects from its own button, then comes back without what it missed
         ]);
         expect(finished.find(({ type }) => type === "answered")?.data).toMatchObject({
           answer: "connected",
-          result: disconnectedResult({
-            kind: "telegram",
-            account: "lumkin_home_bot",
-            ends: "bot",
-          }),
+          result: disconnectedResult("lumkin_home_bot"),
         });
         expect(texts()).toHaveLength(3);
 

@@ -1,11 +1,14 @@
 import { Effect, Option } from "effect";
+import { SqlClient } from "effect/sql";
 
 import type { Connector } from "#connections/connectors.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { othersLinked, unlinkMember } from "#control/linked.ts";
 import { isOperator } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import type { Sections } from "#prompt/sections.ts";
+import { closeAnswered } from "./closing.ts";
 import { pairedBot } from "./pairing.ts";
 
 const section = (text: string): Sections => [{ name: "Telegram", text }];
@@ -48,12 +51,47 @@ const blockedReason = Effect.gen(function* () {
       );
 }).pipe(Effect.orDie);
 
+const connected = Effect.gen(function* () {
+  const operator = yield* isOperator;
+  const bot = operator ? yield* Effect.flatMap(Telegram, ({ bot }) => bot) : yield* pairedBot;
+  const { id } = yield* Member;
+  const others = yield* othersLinked("telegram", id);
+
+  return Option.toArray(bot).map(({ username }) => ({
+    kind: "telegram" as const,
+    account: username,
+    ends: operator ? (others ? ("everyone" as const) : ("bot" as const)) : ("pairing" as const),
+  }));
+}).pipe(Effect.orDie);
+
+export const disconnectedResult = (account: string) =>
+  `The owner disconnected Telegram, which they used through @${account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;
+
+const disconnect = Effect.fn("telegram.connector.disconnect")(function* (account: string) {
+  const telegram = yield* Telegram;
+  const { id } = yield* Member;
+  const bot = yield* telegram.bot;
+
+  yield* (yield* isOperator) ? telegram.forget : unlinkMember("telegram", id);
+
+  return {
+    result: disconnectedResult(account),
+    ...(Option.isSome(bot) ? { afterwards: closeAnswered(bot.value) } : {}),
+  };
+}, Effect.orDie);
+
 export const telegramConnector = Effect.map(
-  Effect.context<Telegram | Control | Member>(),
+  Effect.context<Telegram | SqlClient.SqlClient | Control | Member>(),
   (context): Connector => ({
     name: "telegram",
     about: '"telegram" is for talking to you on Telegram.',
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
+    connected: Effect.provide(connected, context),
+    disconnect: (account) =>
+      Effect.map(Effect.provide(disconnect(account), context), ({ afterwards, ...rest }) => ({
+        ...rest,
+        ...(afterwards === undefined ? {} : { afterwards: Effect.provide(afterwards, context) }),
+      })),
   }),
 );

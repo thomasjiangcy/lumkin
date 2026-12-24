@@ -4,10 +4,6 @@ import type { SqlClient } from "effect/sql";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
-import type { Cloudflare } from "#connections/cloudflare.ts";
-import type { Google } from "#connections/google.ts";
-import type { Parallel } from "#connections/parallel.ts";
-import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import type { EmailServices } from "#email/services.ts";
@@ -64,11 +60,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | FileStore
     | ModelConnections
     | Models
-    | Cloudflare
-    | Google
     | Online
-    | Parallel
-    | Telegram
     | Control
     | Member
   >();

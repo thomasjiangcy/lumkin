@@ -7,11 +7,7 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "ef
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import type { Google } from "#connections/google.ts";
-import type { Cloudflare } from "#connections/cloudflare.ts";
 import { Connectors } from "#connections/connectors.ts";
-import type { Parallel } from "#connections/parallel.ts";
-import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
 import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
@@ -367,11 +363,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | FileStore
       | ModelConnections
       | Models
-      | Google
-      | Cloudflare
       | Online
-      | Parallel
-      | Telegram
       | Control
       | Member
     >();

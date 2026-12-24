@@ -18,7 +18,6 @@ import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { CurrentThread } from "#model/model.ts";
-import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -36,6 +35,7 @@ import {
   BundledClaudeCode,
   ServerCalendars,
   inNewDataDirectory,
+  ServerConnectors,
   ServerSearch,
   withTelegramFiles,
   NewWorkspace,
@@ -43,7 +43,7 @@ import {
 } from "../new-database.ts";
 import { startRecorder } from "../recorder.ts";
 import { startIssuer } from "./issuer.ts";
-import { disconnectedResult } from "#connections/disconnect.ts";
+import { disconnectedResult } from "#model/connector.ts";
 import { connectedProviders, connectedResult } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
 import { updateSetting, readSettings } from "#settings.ts";
@@ -60,7 +60,8 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
         Layer.provideMerge(
           Layer.mergeAll(
             inNewDataDirectory(
-              Layer.merge(Models.layerAt(`${modelUrl}/v1`), MemberConnectors).pipe(
+              ServerConnectors.pipe(
+                Layer.provideMerge(Models.layerAt(`${modelUrl}/v1`)),
                 Layer.provide(ClaudeConversations.layer()),
                 Layer.provideMerge(
                   Layer.mergeAll(
@@ -758,7 +759,7 @@ it.live("thinks with the next model once one is disconnected, and waits when non
             {
               type: "tool_call",
               name: "settings__disconnect",
-              arguments: { service: "openai_api" },
+              arguments: { service: "model", account: "openai_api" },
             },
           ],
         },
@@ -772,7 +773,7 @@ it.live("thinks with the next model once one is disconnected, and waits when non
             {
               type: "tool_call",
               name: "settings__disconnect",
-              arguments: { service: "chatgpt_plan" },
+              arguments: { service: "model", account: "chatgpt_plan" },
             },
           ],
         },
@@ -822,12 +823,7 @@ it.live("thinks with the next model once one is disconnected, and waits when non
       expect((yield* readSettings())["model.provider"]).toBe("chatgpt_plan");
       expect(yield* connectedProviders).toEqual(["chatgpt_plan"]);
       expect(JSON.stringify((yield* calls(planUrl)).at(-1))).toContain(
-        disconnectedResult({
-          kind: "model",
-          provider: "openai_api",
-          inUse: true,
-          next: "chatgpt_plan",
-        }),
+        disconnectedResult("openai_api"),
       );
 
       yield* HttpClientRequest.post("/threads/main/messages").pipe(

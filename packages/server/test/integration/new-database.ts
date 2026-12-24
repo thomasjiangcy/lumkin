@@ -134,8 +134,11 @@ export const BundledClaudeCode = ClaudeCode.layer.pipe(Layer.provide(ClaudeExecu
 
 export const ServerCalendars = OnlyOwnCalendars.pipe(Layer.provide(toListeners));
 
+export const ServerConnectors = MemberConnectors.pipe(Layer.provide(toListeners));
+
 export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
-  Layer.merge(Models.layer, MemberConnectors).pipe(
+  ServerConnectors.pipe(
+    Layer.provideMerge(Models.layer),
     Layer.provide(ClaudeConversations.layer()),
     Layer.provideMerge(
       Layer.mergeAll(

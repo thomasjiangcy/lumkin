@@ -1,10 +1,14 @@
 import { Effect, Option } from "effect";
 
-import type { Connector } from "#connections/connectors.ts";
+import { CalendarSync } from "#calendar/sync.ts";
+import { type Connector, Unreachable } from "#connections/connectors.ts";
+import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
+import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
+import { service } from "./calendars.ts";
 
 const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
@@ -16,12 +20,47 @@ const blockedReason = Effect.gen(function* () {
       );
 }).pipe(Effect.orDie);
 
+const connected = Effect.gen(function* () {
+  const { accounts, usedByOthers } = yield* Google;
+
+  return yield* Effect.forEach(yield* Effect.orDie(accounts), (account) =>
+    Effect.map(usedByOthers(account), (usedByOthers) => ({
+      kind: "google" as const,
+      account,
+      usedByOthers,
+    })),
+  );
+});
+
+export const disconnectedResult = (account: string) =>
+  `The owner disconnected ${account}, so you can't use it anymore. Your copy of its calendars is gone, and so are the reminders about those events.`;
+
+const disconnect = Effect.fn("google.connector.disconnect")(function* (account: string) {
+  const google = yield* Google;
+  const calendars = yield* CalendarSync;
+  const mcp = yield* McpServers;
+
+  yield* calendars.release({ service, account });
+  yield* google.disconnect(account).pipe(
+    Effect.catchTags({
+      GoogleUnreachable: () => Effect.fail(new Unreachable()),
+      SecretError: Effect.die,
+    }),
+  );
+  yield* calendars.forget({ service, account });
+  yield* mcp.signOut(account);
+
+  return { result: disconnectedResult(account) };
+});
+
 export const googleConnector = Effect.map(
-  Effect.context<GoogleSetup | Control | Member>(),
+  Effect.context<Google | GoogleSetup | CalendarSync | McpServers | Control | Member>(),
   (context): Connector => ({
     name: "google",
     about:
       '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
     blockedReason: Effect.provide(blockedReason, context),
+    connected: Effect.provide(connected, context),
+    disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );

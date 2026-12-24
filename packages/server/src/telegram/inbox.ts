@@ -102,7 +102,7 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
     case "disconnect":
       return yield* disconnect(thread, ask.toolCallId).pipe(
         Effect.as({}),
-        Effect.catchTag("GoogleUnreachable", () => Effect.succeed({ text: stillConnectedWords })),
+        Effect.catchTag("Unreachable", () => Effect.succeed({ text: stillConnectedWords })),
       );
   }
 });

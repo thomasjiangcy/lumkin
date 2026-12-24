@@ -151,13 +151,16 @@ const disconnectWords = (service: string, account: string): ToolWords => {
   if (service === "transcription") {
     return { doing: "Turning off transcription", did: "Turned off transcription" };
   }
-  const what = Schema.is(ModelProvider)(service)
-    ? `your ${credentialNames[service]}`
-    : service === "search"
-      ? "Parallel"
-      : service === "telegram"
-        ? "Telegram"
-        : account || "Google";
+  const provider = service === "model" ? account : service;
+  const what = Schema.is(ModelProvider)(provider)
+    ? `your ${credentialNames[provider]}`
+    : service === "model"
+      ? "a model"
+      : service === "search"
+        ? "Parallel"
+        : service === "telegram"
+          ? "Telegram"
+          : account || "Google";
 
   return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
 };

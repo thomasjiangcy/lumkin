@@ -1180,6 +1180,86 @@
       "skipped": "Skipped disconnecting ana@example.com"
     },
     {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": ""
+      },
+      "doing": "Disconnecting a model",
+      "did": "Disconnected a model",
+      "done": [
+        "Disconnected a model",
+        "Disconnected a model",
+        "Disconnected a model"
+      ],
+      "waiting": "Asked about disconnecting a model",
+      "skipped": "Skipped disconnecting a model"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": "claude_plan"
+      },
+      "doing": "Disconnecting your Claude plan",
+      "did": "Disconnected your Claude plan",
+      "done": [
+        "Disconnected your Claude plan",
+        "Disconnected your Claude plan",
+        "Disconnected your Claude plan"
+      ],
+      "waiting": "Asked about disconnecting your Claude plan",
+      "skipped": "Skipped disconnecting your Claude plan"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": "chatgpt_plan"
+      },
+      "doing": "Disconnecting your ChatGPT plan",
+      "did": "Disconnected your ChatGPT plan",
+      "done": [
+        "Disconnected your ChatGPT plan",
+        "Disconnected your ChatGPT plan",
+        "Disconnected your ChatGPT plan"
+      ],
+      "waiting": "Asked about disconnecting your ChatGPT plan",
+      "skipped": "Skipped disconnecting your ChatGPT plan"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": "anthropic_api"
+      },
+      "doing": "Disconnecting your Anthropic API key",
+      "did": "Disconnected your Anthropic API key",
+      "done": [
+        "Disconnected your Anthropic API key",
+        "Disconnected your Anthropic API key",
+        "Disconnected your Anthropic API key"
+      ],
+      "waiting": "Asked about disconnecting your Anthropic API key",
+      "skipped": "Skipped disconnecting your Anthropic API key"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": "openai_api"
+      },
+      "doing": "Disconnecting your OpenAI API key",
+      "did": "Disconnected your OpenAI API key",
+      "done": [
+        "Disconnected your OpenAI API key",
+        "Disconnected your OpenAI API key",
+        "Disconnected your OpenAI API key"
+      ],
+      "waiting": "Asked about disconnecting your OpenAI API key",
+      "skipped": "Skipped disconnecting your OpenAI API key"
+    },
+    {
       "tool": "codemode",
       "arguments": {
         "code": "email.search({})"

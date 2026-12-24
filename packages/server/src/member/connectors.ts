@@ -9,7 +9,13 @@ import { telegramConnector } from "#telegram/connector.ts";
 import { transcriptionConnector } from "#transcription/connector.ts";
 
 export const MemberConnectors = Connectors.layerFrom<
-  Effect.Services<typeof googleConnector | typeof telegramConnector>
+  Effect.Services<
+    | typeof googleConnector
+    | typeof modelConnector
+    | typeof searchConnector
+    | typeof telegramConnector
+    | typeof transcriptionConnector
+  >
 >(
   googleConnector,
   modelConnector,
