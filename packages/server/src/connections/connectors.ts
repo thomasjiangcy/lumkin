@@ -4,6 +4,9 @@ import type { Connection as Shown, ConnectionKind, Disconnecting } from "@lumkin
 import { isOperator } from "#control/members.ts";
 import type { Sections } from "#prompt/sections.ts";
 
+export const howToAllow =
+  "They can allow it by connecting the account again with settings__connect, and ticking it on the page that opens.";
+
 export class Unreachable extends Data.TaggedError("Unreachable") {}
 
 export interface Disconnected {

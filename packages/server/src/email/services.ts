@@ -2,6 +2,19 @@ import { Context, Data, Effect, Layer } from "effect";
 
 export class EmailFailed extends Data.TaggedError("EmailFailed")<{ readonly message: string }> {}
 
+export type Permission = "read" | "draft" | "organize";
+
+export const permissionWords: Record<Permission, string> = {
+  read: "read email",
+  draft: "write drafts",
+  organize: "archive email and mark it as read",
+};
+
+export interface Account {
+  readonly account: string;
+  readonly permissions: ReadonlyArray<Permission>;
+}
+
 export interface Page {
   readonly query: Query;
   readonly limit: number;
@@ -81,7 +94,7 @@ export interface Saved {
 }
 
 export interface EmailService {
-  readonly accounts: Effect.Effect<ReadonlyArray<string>>;
+  readonly accounts: Effect.Effect<ReadonlyArray<Account>>;
   readonly search: (account: string, page: Page) => Effect.Effect<Paged<FoundThread>, EmailFailed>;
   readonly read: (
     account: string,

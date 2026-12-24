@@ -17,6 +17,7 @@ import { TestClock } from "effect/testing";
 
 import { connectedResult, disconnectedResult } from "#google/connector.ts";
 import { mailbox } from "#google/mailbox.ts";
+import { calendarPermissions, emailPermissions, scopes } from "#google/permissions.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { forgetConnected, recordConnected } from "#control/connected.ts";
@@ -54,6 +55,10 @@ import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts"
 const returnAddress = "http://localhost/connections/google/finish";
 
 const Kept = Schema.fromJsonString(Schema.Struct({ refresh: Schema.String }));
+
+const KeptBefore = Schema.fromJsonString(
+  Schema.Struct({ access: Schema.String, refresh: Schema.String, expiresAt: Schema.Int }),
+);
 
 const googleAt = (url: string, mcpUrl: string) =>
   Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcpUrl)));
@@ -115,7 +120,7 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
       expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
       expect(render(yield* scriptTools)).toContain(
-        "email works with these accounts: ana@example.com.\n// Finds email threads",
+        "ana@example.com (read email, write drafts, archive email and mark it as read).\n// Finds email threads",
       );
       expect(yield* subjects).toBe("[Returned]\nWelcome Ana");
     }),
@@ -195,6 +200,33 @@ it.live("refreshes a token about to expire", () =>
       expect(yield* subjects).toBe("[Returned]\nWelcome Ana");
       expect(yield* token("cy@example.com")).toEqual(Option.none());
     }).pipe(Effect.provide(TestClock.layer())),
+  ),
+);
+
+it.live("learns what an account connected before allowed, the first time it's used", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      const google = yield* Google;
+      const secrets = yield* SecretStore;
+      const name = "google/account/ana@example.com";
+      yield* setUp;
+      yield* google.finish(
+        yield* consent((yield* google.signIn(returnAddress)).url, "ana@example.com", /gmail/),
+      );
+      const kept = yield* Schema.decodeEffect(KeptBefore)(
+        Redacted.value(Option.getOrThrow(yield* secrets.get(name))),
+      );
+      yield* secrets.set(name, Redacted.make(yield* Schema.encodeEffect(KeptBefore)(kept)));
+
+      expect(emailPermissions(yield* google.scopes("ana@example.com"))).toHaveLength(3);
+      const learned = Option.map(yield* google.token("ana@example.com"), Redacted.value);
+      expect(emailPermissions(yield* google.scopes("ana@example.com"))).toEqual([]);
+      expect(calendarPermissions(yield* google.scopes("ana@example.com"))).toEqual([
+        "read",
+        "edit",
+      ]);
+      expect(Option.map(yield* google.token("ana@example.com"), Redacted.value)).toEqual(learned);
+    }).pipe(Effect.provide(LocalSecrets.layer)),
   ),
 );
 
@@ -335,7 +367,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
           toolCallId,
           answer: "connected",
           connected: { kind: "google", account: "ana@example.com" },
-          result: connectedResult("ana@example.com"),
+          result: connectedResult("ana@example.com", scopes),
         });
         expect(yield* status).toEqual({
           clientSaved: true,
@@ -353,7 +385,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         });
         expect((yield* read).asks).toEqual([]);
         expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
-          "email works with these accounts: ana@example.com.",
+          "ana@example.com (read email, write drafts, archive email and mark it as read).",
         );
       }),
   ),

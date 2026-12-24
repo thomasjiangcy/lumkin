@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { howToAllow } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { render } from "#prompt/sections.ts";
@@ -205,11 +206,13 @@ it.live("lists its tools with the connected accounts, once there is one", () =>
     Effect.gen(function* () {
       expect(yield* scriptTools).toEqual([]);
       yield* signInAs(ana);
-      yield* signInAs(bo);
+      yield* signInAs(bo, /gmail/);
       const [section] = yield* scriptTools;
       const listed = section === undefined ? "" : render([section]);
 
-      expect(listed).toContain("email works with these accounts: ana@example.com, bo@example.com.");
+      expect(listed).toContain(
+        "email works with these accounts, for what's in brackets: ana@example.com (read email, write drafts, archive email and mark it as read); bo@example.com (nothing allowed yet).",
+      );
       expect(listed.match(/^email\.\w+(?=\(args)/gm)).toEqual([
         "email.search",
         "email.read",
@@ -465,23 +468,29 @@ it.live("marks a thread as read, and moves it in and out of the inbox", () =>
   ),
 );
 
-it.live("says which account it couldn't look in, and what its owner didn't allow", () =>
+it.live("doesn't ask for what an account's owner didn't allow, and says so", () =>
   withMail(
     Effect.gen(function* () {
-      const notAllowed = expect.stringMatching(/^The owner didn't let Lumkin do that/);
+      const notAllowed = (what: string, account: string) =>
+        `The owner hasn't let you ${what} in ${account}. ${howToAllow}`;
       yield* signInAs(ana, /gmail\.(modify|compose)/);
       yield* signInAs(bo, /gmail/);
 
       expect(yield* returned("email.search({})")).toMatchObject({
         threads: [{ account: ana }, { account: ana }],
-        problems: [{ account: bo, message: notAllowed }],
+        problems: [{ account: bo, message: notAllowed("read email", bo) }],
       });
       expect(
         yield* refusal(
           'email.create_draft({ to: [], subject: "x", text: "y", from: "ana@example.com" })',
         ),
-      ).toEqual(notAllowed);
-      expect(yield* refusal('email.search({ accounts: ["bo@example.com"] })')).toEqual(notAllowed);
+      ).toBe(notAllowed("write drafts", ana));
+      expect(
+        yield* refusal('email.update({ thread: "ana@example.com/thread-dinner", unread: false })'),
+      ).toBe(notAllowed("archive email and mark it as read", ana));
+      expect(yield* refusal('email.search({ accounts: ["bo@example.com"] })')).toBe(
+        notAllowed("read email", bo),
+      );
     }),
   ),
 );

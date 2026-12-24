@@ -8,8 +8,11 @@ import { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
+import { permissionWords as calendarWords } from "#calendar/services.ts";
+import { permissionWords as emailWords } from "#email/services.ts";
 import { service } from "./calendars.ts";
 import { mailbox } from "./mailbox.ts";
+import { calendarPermissions, emailPermissions } from "./permissions.ts";
 
 const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
@@ -34,8 +37,24 @@ const connections = Effect.gen(function* () {
   );
 }).pipe(Effect.orDie);
 
-export const connectedResult = (account: string) =>
-  `The owner connected ${account}. From now on its calendars are with the calendar tools, and its email is with the email tools for scripts.`;
+const listed = (words: ReadonlyArray<string>) =>
+  words.length === 0 ? "nothing" : words.join(", ");
+
+export const connectedResult = (account: string, scopes: ReadonlyArray<string>) => {
+  const allowed = [
+    ...emailPermissions(scopes).map((permission) => emailWords[permission]),
+    ...calendarPermissions(scopes).map((permission) => calendarWords[permission]),
+  ];
+  const left = [...Object.values(emailWords), ...Object.values(calendarWords)].filter(
+    (words) => !allowed.includes(words),
+  );
+
+  return [
+    `The owner connected ${account}, and lets you: ${listed(allowed)}.`,
+    ...(left.length === 0 ? [] : [`They haven't let you: ${listed(left)}.`]),
+    "Its calendars are with the calendar tools, and its email is with the email tools for scripts.",
+  ].join(" ");
+};
 
 export const disconnectedResult = (account: string) =>
   `The owner disconnected ${account}, so you can't use it anymore. Your copy of its calendars is gone, and so are the reminders about those events.`;

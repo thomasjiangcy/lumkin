@@ -1,6 +1,7 @@
 import { Data, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { howToAllow } from "#connections/connectors.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { CantSchedule } from "./calendars.ts";
 import { type Copied, copiedCalendars, keepChanges } from "./copies.ts";
@@ -11,6 +12,7 @@ import {
   CalendarServices,
   type ChangedMeanwhile,
   type Fields,
+  permissionWords,
   type ServiceEvent,
   type ServiceFailed,
   type Write,
@@ -319,6 +321,8 @@ const failing = (name: string, account: string, error: ServiceFailed, part: bool
       return `${name} didn't answer, so ${part ? changed : "it may not have changed"}. Check with calendar__list_events before trying again.`;
     case "CalendarServiceSignedOut":
       return `${name} no longer lets you into ${account}, so ${changed}. The owner can sign in again with settings__connect.`;
+    case "CalendarServiceNotAllowed":
+      return `The owner hasn't let you ${permissionWords[error.permission]} in ${account}, so ${changed}. ${howToAllow}`;
     case "CalendarServiceRefused":
       return `${name} didn't allow that, so ${changed}: ${error.why}`;
   }
@@ -343,6 +347,7 @@ const push = Effect.fnUntraced(function* (planned: ReadonlyArray<Planned>, asked
         CalendarServiceUnavailable: (error) => Effect.fail(error),
         CalendarServiceSignedOut: (error) => Effect.fail(error),
         CalendarServiceRefused: (error) => Effect.fail(error),
+        CalendarServiceNotAllowed: (error) => Effect.fail(error),
       }),
       Effect.mapError((error): CantSchedule | ChangedMeanwhile =>
         error._tag === "CalendarChangedMeanwhile"

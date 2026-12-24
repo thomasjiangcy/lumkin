@@ -3,8 +3,10 @@ import { Effect, Schema } from "effect";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { EmailFailed, type EmailService, type Query, type Written } from "#email/services.ts";
+import { howToAllow } from "#connections/connectors.ts";
 import { attachmentIn } from "./attachments.ts";
 import { mailbox } from "./mailbox.ts";
+import { emailPermissions } from "./permissions.ts";
 import { McpServers } from "#mcp/servers.ts";
 
 const Strings = Schema.optionalKey(Schema.Array(Schema.String));
@@ -143,7 +145,7 @@ const notAllowed = /insufficient.{0,40}scope|PERMISSION_DENIED/isu;
 const because = (message: string) =>
   new EmailFailed({
     message: notAllowed.test(message)
-      ? "The owner didn't let Lumkin do that when they connected this account. They can allow it by connecting the account again with settings__connect, and ticking it on Google's page."
+      ? `The owner hasn't let you do that in this account. ${howToAllow}`
       : message,
   });
 
@@ -181,7 +183,15 @@ export const gmail = Effect.gen(function* () {
   const saved = ({ id, viewUrl }: typeof Draft.Type) => ({ id, link: viewUrl });
 
   return {
-    accounts: Effect.orDie(google.accounts),
+    accounts: Effect.flatMap(
+      google.accounts,
+      Effect.forEach((account) =>
+        Effect.map(google.scopes(account), (scopes) => ({
+          account,
+          permissions: emailPermissions(scopes),
+        })),
+      ),
+    ).pipe(Effect.orDie),
     search: Effect.fn("gmail.search")(function* (account, { query, limit, after }) {
       const {
         threads = [],

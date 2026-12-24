@@ -21,8 +21,9 @@ import {
   mostListed,
 } from "#calendar/events.ts";
 import type { Occurrence } from "#calendar/rows.ts";
-import type { Guest, Response } from "#calendar/services.ts";
+import { type Guest, permissionWords, type Response } from "#calendar/services.ts";
 import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
+import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
@@ -169,14 +170,20 @@ const inTimeZone = (timeZone: string | undefined) => (timeZone === undefined ? {
 
 const latest = Effect.flatMap(CalendarSync, ({ latest }) => latest);
 
-const reason = ({ service, because }: OutOfDate) =>
-  because === null
-    ? `${service} is taking a while`
-    : because._tag === "CalendarServiceUnavailable"
-      ? `${service} didn't answer`
-      : because._tag === "CalendarServiceSignedOut"
-        ? `${service} no longer lets you in, and the owner can sign in again with settings__connect`
-        : `${service} didn't allow it: ${because.why}`;
+const reason = ({ service, because }: OutOfDate) => {
+  switch (because?._tag) {
+    case undefined:
+      return `${service} is taking a while.`;
+    case "CalendarServiceUnavailable":
+      return `${service} didn't answer.`;
+    case "CalendarServiceSignedOut":
+      return `${service} no longer lets you in, and the owner can sign in again with settings__connect.`;
+    case "CalendarServiceNotAllowed":
+      return `The owner hasn't let you ${permissionWords[because.permission]} there. ${howToAllow}`;
+    case "CalendarServiceRefused":
+      return `${service} didn't allow it: ${because.why}`;
+  }
+};
 
 const outOfDate = Effect.fnUntraced(function* (
   calendars: ReadonlyArray<Calendar>,
@@ -191,9 +198,11 @@ const outOfDate = Effect.fnUntraced(function* (
     .map((out) => {
       const whose = where === "own" ? `The calendars of ${out.account}` : "The owner's calendar";
 
-      return out.since === null
-        ? `${whose} haven't all been copied in yet, so events may be missing. ${reason(out)}.`
-        : `${whose} couldn't be checked just now, so this is how it was at ${written(localTo(out.since, zone))}. ${reason(out)}.`;
+      return out.since === null && out.because?._tag === "CalendarServiceNotAllowed"
+        ? `${whose} aren't here. ${reason(out)}`
+        : out.since === null
+          ? `${whose} haven't all been copied in yet, so events may be missing. ${reason(out)}`
+          : `${whose} couldn't be checked just now, so this is how it was at ${written(localTo(out.since, zone))}. ${reason(out)}`;
     });
 });
 
