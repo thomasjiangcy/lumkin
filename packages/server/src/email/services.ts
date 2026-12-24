@@ -1,13 +1,15 @@
 import { Context, Data, Effect, Layer } from "effect";
 
+import type { EmailPermission } from "@lumkin/api/providers.ts";
+
 export class EmailFailed extends Data.TaggedError("EmailFailed")<{ readonly message: string }> {}
 
-export type Permission = "read" | "draft" | "organize";
+export type Permission = typeof EmailPermission.Type;
 
 export const permissionWords: Record<Permission, string> = {
-  read: "read email",
-  draft: "write drafts",
-  organize: "archive email and mark it as read",
+  read_email: "read email",
+  write_drafts: "write drafts",
+  organize_email: "archive email and mark it as read",
 };
 
 export interface Account {

@@ -15,6 +15,7 @@ import { Device } from "../api/src/login.ts";
 import { NoTranscript } from "../api/src/content.ts";
 import {
   ModelProvider,
+  Permission,
   TranscriptionProblem,
   TranscriptionProvider,
 } from "../api/src/providers.ts";
@@ -62,6 +63,10 @@ const calls = [
     tool: "settings__disconnect",
     arguments: { service: "model", account },
   })),
+  ...[...Permission.literals, "something_new"].map((permission) => ({
+    tool: "settings__request_permission",
+    arguments: { permission },
+  })),
   ...[
     "email.search({})",
     "email.list_drafts({})",
@@ -79,6 +84,18 @@ const calls = [
 const connected = [
   ...ModelProvider.literals.map((provider) => ({ kind: "model" as const, provider })),
   { kind: "google" as const, account: "ana@example.com" },
+  { kind: "google" as const, account: "ana@example.com", without: ["email" as const] },
+  {
+    kind: "google" as const,
+    account: "ana@example.com",
+    without: ["email" as const, "calendars" as const],
+  },
+  ...Permission.literals.map((permission) => ({
+    kind: "permission" as const,
+    service: "google" as const,
+    account: "ana@example.com",
+    permission,
+  })),
   { kind: "telegram" as const, account: "lumkin_bot" },
   { kind: "search" as const },
   { kind: "transcription" as const },
@@ -150,6 +167,13 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
       { kind: "machine", id: uuid(8), name: "Studio" },
     ] as const
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
+  ...Permission.literals.map((permission) => ({
+    ...asked,
+    kind: "permission" as const,
+    service: "google" as const,
+    account: "ana@example.com",
+    permission,
+  })),
 ];
 
 const services: ReadonlyArray<typeof Connection.Type> = [

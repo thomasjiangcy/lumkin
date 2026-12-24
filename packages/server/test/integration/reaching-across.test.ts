@@ -69,6 +69,26 @@ const addMachineAndGroup = (person: Person) =>
       .run(randomUUID(), group, randomUUID());
   });
 
+const askForPermission = Effect.fnUntraced(function* (person: Person) {
+  const id = randomUUID();
+  const asked = {
+    service: "google",
+    account: `${person.word}@example.com`,
+    permission: "write_drafts",
+  };
+
+  yield* inDatabase(person, (database) =>
+    database
+      .prepare(
+        `insert into asks (id, thread_id, tool_call_id, kind, detail, created_at)
+          select ?, id, ?, 'permission', ?, 0 from threads where main = 1`,
+      )
+      .run(id, randomUUID(), JSON.stringify(asked)),
+  );
+
+  return id;
+});
+
 const runNow = Effect.fnUntraced(function* (person: Person) {
   const now = yield* Clock.currentTimeMillis;
 
@@ -348,6 +368,10 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "settings__connect_ios", arguments: {} },
   { name: "settings__show_sign_ins", arguments: {} },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
+  {
+    name: "settings__request_permission",
+    arguments: { service: "google", permission: "write_drafts" },
+  },
   { name: "settings__read", arguments: {} },
   { name: "settings__update", arguments: { key: "ui.show_steps", value: true } },
 ];
@@ -428,6 +452,7 @@ it.live(
         });
         const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
         const google = yield* hers.page.ask("/connections/google/start");
+        const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
 
         yield* inControl(home, newUnconfirmedSession(ana.id));
         const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
@@ -454,6 +479,8 @@ it.live(
           expect(status < 300 ? undefined : status, request.to).toBe(request.refused);
         }
 
+        expect((yield* his.page.ask(allowing)).status).toBe(404);
+        expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
         expect((yield* his.page.ask(googleSays)).text).toContain(
           "isn't from a sign-in started here",
         );

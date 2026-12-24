@@ -312,6 +312,37 @@ it("says what disconnecting changes, with a Disconnect button", () => {
   );
 });
 
+it("asks for one more permission, with an Allow button that opens Lumkin's page", () => {
+  const ask = {
+    id: "9",
+    toolCallId: "call",
+    kind: "permission",
+    service: "google",
+    account: "ana@example.com",
+    permission: "write_drafts",
+  } as const;
+  const card = cardFor({ ask }, 42, origin);
+  const written = cardFor({ ask }, 42, origin, "text");
+  const question =
+    "Let me write drafts in ana@example.com? Google's page also mentions sending, but I can't send email.";
+
+  expect(card.text).toBe(question);
+  expect(card.reply_markup?.inline_keyboard).toEqual([
+    [
+      { text: "Not now", callback_data: "no:9" },
+      { text: "Allow", url: `${origin}/asks/9` },
+    ],
+  ]);
+  expect(written.text).toBe(
+    `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${origin}/asks/9</code>`,
+  );
+  for (const sent of [card, written]) {
+    expect(closedText({ payload: JSON.stringify(sent), accepted: true, closed: false })).toMatch(
+      /\n\nAllowed\.$/,
+    );
+  }
+});
+
 it("asks before removing a machine, with a Remove button", () => {
   const card = disconnecting({ kind: "machine", id: "3", name: "optiplex" });
 

@@ -1,11 +1,11 @@
 import { Context, Data, Effect, Layer, Option } from "effect";
 
 import type { Connection as Shown, ConnectionKind, Disconnecting } from "@lumkin/api";
+import type { Permission } from "@lumkin/api/providers.ts";
 import { isOperator } from "#control/members.ts";
 import type { Sections } from "#prompt/sections.ts";
 
-export const howToAllow =
-  "They can allow it by connecting the account again with settings__connect, and ticking it on the page that opens.";
+export const howToAllow = "Ask them with settings__request_permission.";
 
 export class Unreachable extends Data.TaggedError("Unreachable") {}
 
@@ -26,6 +26,9 @@ export interface Connector {
   readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
   readonly connections?: Effect.Effect<ReadonlyArray<Connection>>;
+  readonly permissions?: (
+    account: string,
+  ) => Effect.Effect<Option.Option<ReadonlyArray<typeof Permission.Type>>>;
   readonly disconnect?: (account: string) => Effect.Effect<Disconnected, Unreachable>;
 }
 

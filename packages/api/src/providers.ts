@@ -13,9 +13,29 @@ export const TranscriptionProvider = Schema.Literals(["local", ...TranscriptionS
 
 export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
 
+export const EmailPermission = Schema.Literals(["read_email", "write_drafts", "organize_email"]);
+
+export const CalendarPermission = Schema.Literals(["read_calendars", "change_events"]);
+
+export const Permission = Schema.Literals([
+  ...EmailPermission.literals,
+  ...CalendarPermission.literals,
+]);
+
+export const PermissionAsked = Schema.Struct({
+  service: Schema.Literal("google"),
+  account: Schema.String,
+  permission: Permission,
+});
+
 export const Connected = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider }),
-  Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("google"),
+    account: Schema.String,
+    without: Schema.optionalKey(Schema.Array(Schema.Literals(["email", "calendars"]))),
+  }),
+  Schema.Struct({ kind: Schema.Literal("permission"), ...PermissionAsked.fields }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("search") }),
   Schema.Struct({ kind: Schema.Literal("transcription") }),

@@ -82,7 +82,9 @@ const signInAs = (email: string, refused?: RegExp) =>
   Effect.gen(function* () {
     const { signIn, finish } = yield* Google;
 
-    return yield* finish(yield* consent((yield* signIn(returnAddress)).url, email, refused));
+    return yield* finish(
+      yield* consent((yield* signIn(returnAddress)).url, email, refused && { refused }),
+    );
   });
 
 const at = (time: string) => ({ dateTime: `${time}:00`, timeZone: "Asia/Tokyo" });

@@ -164,6 +164,8 @@ nonisolated struct Connected: Decodable, Equatable {
   var account: String?
   var name: String?
   var did: String?
+  var without: [String]?
+  var permission: String?
 }
 
 nonisolated struct UpcomingEvent: Decodable, Equatable {

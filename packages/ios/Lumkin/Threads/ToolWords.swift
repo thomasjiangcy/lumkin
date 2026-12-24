@@ -71,6 +71,7 @@ nonisolated struct ToolWords: Equatable {
       case "thread__close_card": Self("Closing a card", "Closed a card")
       case "settings__disconnect":
         Self(disconnecting: arguments["service"], account: arguments["account"])
+      case "settings__request_permission": Self(permission: arguments["permission"])
       case "codemode": Self(running: arguments["code"])
       case "current_time": Self("Checking the time", "Checked the time")
       case "settings__read":
@@ -158,6 +159,11 @@ nonisolated struct ToolWords: Equatable {
     self.init("Disconnecting \(what)", "Disconnected \(what)")
   }
 
+  private init(permission: String) {
+    let what = permissionNames[permission].map { "permission to \($0)" } ?? "permission"
+    self.init("Getting \(what)", "Got \(what)")
+  }
+
   private init(running code: String) {
     if code.contains(/\bemail\.\w+_draft\s*\(/) {
       self.init("Drafting an email", "Drafted an email")
@@ -181,11 +187,28 @@ nonisolated let connectionNames = [
   "openai_api": "OpenAI API",
 ]
 
+nonisolated private let permissionNames = [
+  "read_email": "read email",
+  "write_drafts": "write drafts",
+  "organize_email": "tidy email",
+  "read_calendars": "see calendars",
+  "change_events": "change events",
+]
+
 nonisolated extension Connected {
   var words: String? {
     switch kind {
     case "model": provider.map { "Connected \(connectionNames[$0] ?? "a model")" }
-    case "google": account.map { "Connected \($0)" }
+    case "google":
+      account.map { name in
+        "Connected \(name)" + (without.map { ", without \($0.joined(separator: " or "))" } ?? "")
+      }
+    case "permission":
+      if let account, let name = permission.flatMap({ permissionNames[$0] }) {
+        "Lumkin can \(name) in \(account)"
+      } else {
+        nil
+      }
     case "telegram": account.map { "Connected @\($0)" }
     case "search": "Connected Parallel"
     case "transcription": "Turned on transcription"

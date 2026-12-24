@@ -3,7 +3,7 @@ import { DateTime, Predicate, Schema } from "effect";
 import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
-import { type Connected, ModelProvider } from "@lumkin/api/providers.ts";
+import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
 import type { Why } from "./failures.ts";
 import { connectionNames, credentialNames } from "./providers.ts";
@@ -96,12 +96,30 @@ export const textOf = (content: Content) =>
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
 
+const permissionNames: Readonly<Record<typeof Permission.Type, string>> = {
+  read_email: "read email",
+  write_drafts: "write drafts",
+  organize_email: "tidy email",
+  read_calendars: "see calendars",
+  change_events: "change events",
+};
+
+const permissionWords = (permission: string): ToolWords => {
+  const what = Schema.is(Permission)(permission)
+    ? `permission to ${permissionNames[permission]}`
+    : "permission";
+
+  return { doing: `Getting ${what}`, did: `Got ${what}` };
+};
+
 export const connectedWords = (connected: typeof Connected.Type) => {
   switch (connected.kind) {
     case "model":
       return `Connected ${connectionNames[connected.provider]}`;
     case "google":
-      return `Connected ${connected.account}`;
+      return `Connected ${connected.account}${connected.without === undefined ? "" : `, without ${connected.without.join(" or ")}`}`;
+    case "permission":
+      return `Lumkin can ${permissionNames[connected.permission]} in ${connected.account}`;
     case "telegram":
       return `Connected @${connected.account}`;
     case "search":
@@ -260,6 +278,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return { doing: "Closing a card", did: "Closed a card" };
     case "settings__disconnect":
       return disconnectWords(arg("service"), arg("account"));
+    case "settings__request_permission":
+      return permissionWords(arg("permission"));
     case "codemode":
       return scriptWords(arg("code"));
     case "current_time":
@@ -510,7 +530,7 @@ export const project = (
                 ...tool,
                 state: "done",
                 words:
-                  connected === undefined || did === null
+                  connected === undefined || connected.kind === "permission" || did === null
                     ? tool.words
                     : { doing: tool.words.doing, did },
               },

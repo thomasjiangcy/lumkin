@@ -4,8 +4,15 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { Ask, AskKind, type ConnectionKind, Disconnecting, ModelSwitch } from "@lumkin/api";
-import { Connected } from "@lumkin/api/providers.ts";
+import {
+  Ask,
+  AskKind,
+  type ConnectionKind,
+  Disconnecting,
+  ModelSwitch,
+  type PermissionProblem,
+} from "@lumkin/api";
+import { Connected, type PermissionAsked } from "@lumkin/api/providers.ts";
 
 export type Kind = typeof AskKind.Type;
 
@@ -13,7 +20,8 @@ export type Asking =
   | { readonly kind: typeof ConnectionKind.Type | "sign-ins" }
   | { readonly kind: "invite"; readonly name: string }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
-  | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type };
+  | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
+  | ({ readonly kind: "permission" } & typeof PermissionAsked.Type);
 
 const Answered = Schema.Union([
   Schema.Struct({
@@ -43,7 +51,8 @@ export const openAsk = Effect.fn("asks.open")(function* (
     select ${randomUUID()}, ${threadId}, ${toolCallId}, ${kind}, ${detail}, ${createdAt}
     where not exists (
       select 1 from asks
-      where thread_id = ${threadId} and kind = ${kind} and detail is ${detail} and answer is null
+      where thread_id = ${threadId} and kind = ${kind} and answer is null
+        and json_remove(detail, '$.problem') is json_remove(${detail}, '$.problem')
     )
     on conflict do nothing
     returning id
@@ -180,6 +189,24 @@ export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
   });
 
   return Option.map(yield* find(toolCallId), ({ detail }) => detail.from);
+});
+
+export const flagPermission = Effect.fn("asks.flagPermission")(function* (
+  id: string,
+  problem: typeof PermissionProblem.Type,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const flag = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ threadId: Id }),
+    execute: (id) => sql`
+      update asks set detail = json_set(detail, '$.problem', json(${JSON.stringify(problem)}))
+      where id = ${id} and kind = 'permission' and answer is null
+      returning thread_id as threadId
+    `,
+  });
+
+  return Option.map(yield* flag(id), ({ threadId }) => threadId);
 });
 
 export const acceptAsk = Effect.fn("asks.accept")(function* (

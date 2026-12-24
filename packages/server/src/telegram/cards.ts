@@ -10,7 +10,11 @@ import {
 import { deviceName } from "@lumkin/api/device-names.ts";
 import type { FilePlace, FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { Device } from "@lumkin/api/login.ts";
-import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
+import type {
+  ModelProvider,
+  PermissionAsked,
+  TranscriptionService,
+} from "@lumkin/api/providers.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
 import { failureWords, type Why } from "./failures.ts";
@@ -21,6 +25,8 @@ export interface Asked {
   readonly local?: typeof LocalTranscriptionStatus.Type | null;
   readonly files?: typeof FileStoreStatus.Type | null;
 }
+
+const mentionsSending = "Google's page also mentions sending, but I can't send email.";
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
 
@@ -58,6 +64,21 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
       return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
     case "machine":
       return `Remove ${from.name}? It disconnects now, and can't connect again unless you add it again.`;
+  }
+};
+
+const permissionQuestion = ({ permission, account }: typeof PermissionAsked.Type) => {
+  switch (permission) {
+    case "read_email":
+      return `Let me read your email in ${account}?`;
+    case "write_drafts":
+      return `Let me write drafts in ${account}? ${mentionsSending}`;
+    case "organize_email":
+      return `Let me archive email and mark it as read in ${account}? ${mentionsSending}`;
+    case "read_calendars":
+      return `Let me see your calendars in ${account}?`;
+    case "change_events":
+      return `Let me change your calendar in ${account}?`;
   }
 };
 
@@ -179,6 +200,23 @@ export const cardFor = (
               callback_data: `disconnect:${id}`,
             },
           ],
+        ],
+      },
+    };
+  }
+  if (ask.kind === "permission") {
+    const question = escape(permissionQuestion(ask));
+
+    return {
+      chat_id: chatId,
+      text:
+        pageLinked === "button"
+          ? question
+          : `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${escape(page)}</code>`,
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          pageLinked === "button" ? [notNow, { text: "Allow", url: page }] : [notNow],
         ],
       },
     };
@@ -317,15 +355,17 @@ export const closedText = (card: Answered) => {
           ? "Switched."
           : offered("Remove")
             ? "Removed."
-            : offered("Turn off")
-              ? "Turned off."
-              : offered("Get the link")
-                ? "Joined."
-                : offered("See it")
-                  ? "Done."
-                  : pressedWith("disconnect")
-                    ? "Disconnected."
-                    : "Connected.";
+            : sent.text.startsWith("Let me ")
+              ? "Allowed."
+              : offered("Turn off")
+                ? "Turned off."
+                : offered("Get the link")
+                  ? "Joined."
+                  : offered("See it")
+                    ? "Done."
+                    : pressedWith("disconnect")
+                      ? "Disconnected."
+                      : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };

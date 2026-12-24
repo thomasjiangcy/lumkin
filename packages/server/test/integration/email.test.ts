@@ -88,7 +88,7 @@ const mail: ReadonlyArray<Seeded> = [
 const signInAs = Effect.fnUntraced(function* (email: string, refused?: RegExp) {
   const { signIn, finish } = yield* Google;
 
-  yield* finish(yield* consent((yield* signIn(returnAddress)).url, email, refused));
+  yield* finish(yield* consent((yield* signIn(returnAddress)).url, email, refused && { refused }));
 });
 
 const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>

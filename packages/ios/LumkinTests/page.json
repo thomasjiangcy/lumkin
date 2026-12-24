@@ -385,6 +385,27 @@
       "skipped": "Skipped disconnecting Google"
     },
     {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "Getting permission",
+      "did": "Got permission",
+      "done": [
+        "Got permission",
+        "Got permission",
+        "Got permission"
+      ],
+      "waiting": "Asked about getting permission",
+      "skipped": "Skipped getting permission"
+    },
+    {
       "tool": "codemode",
       "arguments": {
         "command": "ls",
@@ -1281,6 +1302,96 @@
       "skipped": "Skipped disconnecting your OpenAI API key"
     },
     {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "read_email"
+      },
+      "doing": "Getting permission to read email",
+      "did": "Got permission to read email",
+      "done": [
+        "Got permission to read email",
+        "Got permission to read email",
+        "Got permission to read email"
+      ],
+      "waiting": "Asked about getting permission to read email",
+      "skipped": "Skipped getting permission to read email"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "write_drafts"
+      },
+      "doing": "Getting permission to write drafts",
+      "did": "Got permission to write drafts",
+      "done": [
+        "Got permission to write drafts",
+        "Got permission to write drafts",
+        "Got permission to write drafts"
+      ],
+      "waiting": "Asked about getting permission to write drafts",
+      "skipped": "Skipped getting permission to write drafts"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "organize_email"
+      },
+      "doing": "Getting permission to tidy email",
+      "did": "Got permission to tidy email",
+      "done": [
+        "Got permission to tidy email",
+        "Got permission to tidy email",
+        "Got permission to tidy email"
+      ],
+      "waiting": "Asked about getting permission to tidy email",
+      "skipped": "Skipped getting permission to tidy email"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "read_calendars"
+      },
+      "doing": "Getting permission to see calendars",
+      "did": "Got permission to see calendars",
+      "done": [
+        "Got permission to see calendars",
+        "Got permission to see calendars",
+        "Got permission to see calendars"
+      ],
+      "waiting": "Asked about getting permission to see calendars",
+      "skipped": "Skipped getting permission to see calendars"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "change_events"
+      },
+      "doing": "Getting permission to change events",
+      "did": "Got permission to change events",
+      "done": [
+        "Got permission to change events",
+        "Got permission to change events",
+        "Got permission to change events"
+      ],
+      "waiting": "Asked about getting permission to change events",
+      "skipped": "Skipped getting permission to change events"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
+        "permission": "something_new"
+      },
+      "doing": "Getting permission",
+      "did": "Got permission",
+      "done": [
+        "Got permission",
+        "Got permission",
+        "Got permission"
+      ],
+      "waiting": "Asked about getting permission",
+      "skipped": "Skipped getting permission"
+    },
+    {
       "tool": "codemode",
       "arguments": {
         "code": "email.search({})"
@@ -1738,6 +1849,61 @@
         }
       },
       "title": "Remove Studio?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_email"
+      },
+      "title": "Let Lumkin read your email?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "write_drafts"
+      },
+      "title": "Let Lumkin write drafts?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "organize_email"
+      },
+      "title": "Let Lumkin tidy your email?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_calendars"
+      },
+      "title": "Let Lumkin see your calendars?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "change_events"
+      },
+      "title": "Let Lumkin change your calendar?"
     }
   ],
   "services": [
@@ -2343,6 +2509,72 @@
         "account": "ana@example.com"
       },
       "words": "Connected ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "google",
+        "account": "ana@example.com",
+        "without": [
+          "email"
+        ]
+      },
+      "words": "Connected ana@example.com, without email"
+    },
+    {
+      "connected": {
+        "kind": "google",
+        "account": "ana@example.com",
+        "without": [
+          "email",
+          "calendars"
+        ]
+      },
+      "words": "Connected ana@example.com, without email or calendars"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_email"
+      },
+      "words": "Lumkin can read email in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "write_drafts"
+      },
+      "words": "Lumkin can write drafts in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "organize_email"
+      },
+      "words": "Lumkin can tidy email in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_calendars"
+      },
+      "words": "Lumkin can see calendars in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "change_events"
+      },
+      "words": "Lumkin can change events in ana@example.com"
     },
     {
       "connected": {

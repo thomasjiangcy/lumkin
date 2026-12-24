@@ -3,14 +3,14 @@ import SwiftUI
 import WebKit
 
 nonisolated enum CardLink: Equatable {
-  case google
+  case google(ask: String?)
   case parallel
   case elsewhere(URL)
 
   init?(_ link: URL, on lumkin: ServerAddress?) {
     if ServerAddress(link.absoluteString) == lumkin {
       switch link.path() {
-      case "/connections/google/start": self = .google
+      case "/connections/google/start": self = .google(ask: link.ask)
       case "/connections/parallel/start": self = .parallel
       default: return nil
       }
@@ -19,6 +19,13 @@ nonisolated enum CardLink: Equatable {
     } else {
       return nil
     }
+  }
+}
+
+nonisolated extension URL {
+  fileprivate var ask: String? {
+    URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems?
+      .first { $0.name == "ask" }?.value
   }
 }
 
@@ -77,8 +84,9 @@ struct FollowsLinks: ViewModifier {
 
     switch link {
     case .elsewhere: break
-    case .google:
-      let start = try await lumkin.startSignIn(at: "connections/google/start", as: session)
+    case .google(let ask):
+      let start = try await lumkin.startSignIn(
+        at: "connections/google/start", for: ask, as: session)
       try await lumkin.finishGoogleSignIn(with: show(start), as: session)
     case .parallel:
       _ = try await show(

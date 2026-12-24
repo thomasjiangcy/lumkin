@@ -204,7 +204,7 @@ nonisolated private struct Telling {
 
   private mutating func tell(_ answered: ThreadEvent.Answered, in event: ThreadEvent) {
     var did = answered.connected?.words
-    let hasWords = did != nil
+    let hasWords = did != nil && answered.connected?.kind != "permission"
 
     change(answered.toolCallId) { words, state in
       did = did ?? words.did

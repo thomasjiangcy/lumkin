@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
-import { type Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
-import type { ModelProvider } from "@lumkin/api/providers.ts";
+import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem } from "@lumkin/api";
+import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
 import {
   connectionNames,
   credentialNames,
@@ -112,6 +112,37 @@ export const wordsFor = (asked: typeof Asked.Type) =>
         ...buttonWords(asked.from),
       };
 
+const cannotSend = "Google's page also mentions sending, but Lumkin can't send email.";
+
+export const permissionCard = ({ permission, account }: typeof PermissionAsked.Type) => {
+  switch (permission) {
+    case "read_email":
+      return { title: "Let Lumkin read your email?", facts: `In ${account}.` };
+    case "write_drafts":
+      return { title: "Let Lumkin write drafts?", facts: `In ${account}. ${cannotSend}` };
+    case "organize_email":
+      return {
+        title: "Let Lumkin tidy your email?",
+        facts: `Archive it and mark it as read, in ${account}. ${cannotSend}`,
+      };
+    case "read_calendars":
+      return { title: "Let Lumkin see your calendars?", facts: `In ${account}.` };
+    case "change_events":
+      return { title: "Let Lumkin change your calendar?", facts: `In ${account}.` };
+  }
+};
+
+export const problemWords = (problem: typeof PermissionProblem.Type, account: string) => {
+  switch (problem.why) {
+    case "not-allowed":
+      return "Google says you didn't allow it.";
+    case "other-account":
+      return `You picked ${problem.account}. Pick ${account} instead.`;
+    case "left-out":
+      return "Google left out something Lumkin could already do. Try again, and leave everything ticked.";
+  }
+};
+
 export const titleFor = (ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
@@ -139,5 +170,7 @@ export const titleFor = (ask: typeof Ask.Type) => {
     case "switch-model":
     case "disconnect":
       return wordsFor(ask).title;
+    case "permission":
+      return permissionCard(ask).title;
   }
 };
