@@ -123,7 +123,7 @@ export const toolsFor = (
     | Member
   >,
 ): ReadonlyArray<RegisteredTool> => {
-  const searchWeb = withService(webSearch, Search, search);
+  const searchWeb = withService(webSearch(inGroup(kind)), Search, search);
   const fetchAgain = withContext(
     withService(withService(fetchFiles, FileSources, sources), Environment, environment),
     services,

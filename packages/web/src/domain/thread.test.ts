@@ -126,6 +126,7 @@ describe("project", () => {
     });
     expect(toolWords("connect", { service: "model" }).did).toBe("Connected a model");
     expect(toolWords("connect", { service: "google" }).did).toBe("Connected Google");
+    expect(toolWords("connect", { service: "search" }).did).toBe("Got more web searches");
     expect(toolWords("connect", { service: "transcription" }).did).toBe("Turned on transcription");
     expect(toolWords("disconnect", { service: "transcription" }).did).toBe(
       "Turned off transcription",

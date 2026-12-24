@@ -335,7 +335,9 @@ const askingToSearch = [
   started("call-search", asked + 1600),
   askedWith("call-search", asked + 1700),
   responded(
-    text("I need web search to look that up. Once it's on, I'll find the weekend's concerts."),
+    text(
+      "I've used up the free web searches for now, so I couldn't check this weekend's concerts. Ask me again in about an hour, or set up more searches.",
+    ),
     asked + 3000,
   ),
   finished("done", asked + 3100),
@@ -476,7 +478,7 @@ const askingForTwo = [
   askedWith("call-connect", asked + 1700),
   responded(
     text(
-      "I need two things for that: web search for the news, and your Google account for your email. I'll answer as soon as either is set up.",
+      "I need two things for that: more web searches for the news, and your Google account for your email. I'll answer as soon as either is set up.",
     ),
     asked + 3000,
   ),

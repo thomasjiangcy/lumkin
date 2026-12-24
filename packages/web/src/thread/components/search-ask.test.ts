@@ -17,32 +17,43 @@ const opened = HtmlScene.make(SearchAskNoDeps, props);
 const keyBox = HtmlLocator.placeholder("Paste your Parallel API key");
 const connect = HtmlLocator.role("button", { name: "Connect" });
 const notNow = HtmlLocator.role("button", { name: "Not now" });
+const setUp = HtmlLocator.role("button", { name: "Set it up" });
+const back = HtmlLocator.role("button", { name: "Back" });
 const useKey = HtmlLocator.role("button", { name: "use an API key" });
-const signIn = HtmlLocator.role("link", { name: "Sign in to Parallel" });
+const signIn = HtmlLocator.role("link", { name: "Sign in" });
 const openAgain = HtmlLocator.role("link", { name: "Open Parallel again" });
 const finish = Locator.text("Finish signing in on Parallel's page.");
 
-it.live("offers a key when the free searches ran out, and goes back from it", () =>
+it.live("offers more searches without naming the service until the owner sets it up", () =>
   Effect.gen(function* () {
     const scene = yield* opened;
 
     scene
-      .expect(Locator.text("Parallel's free searches ran out for now"))
+      .expect(Locator.text("Get more web searches"))
+      .toHaveCount(1)
+      .expect(useKey)
+      .toBeAbsent()
+      .click(setUp)
+      .expect(Locator.text("Sign in to Parallel"))
       .toHaveCount(1)
       .click(useKey)
       .expect(Locator.text("Use a Parallel API key"))
       .toHaveCount(1)
-      .click(HtmlLocator.role("button", { name: "Back" }))
-      .expect(Locator.text("Parallel's free searches ran out for now"))
+      .click(back)
+      .expect(Locator.text("Sign in to Parallel"))
+      .toHaveCount(1)
+      .click(back)
+      .expect(Locator.text("Get more web searches"))
       .toHaveCount(1);
   }),
 );
 
-it.live("signs in to Parallel in another tab when the free searches ran out", () =>
+it.live("signs in to Parallel in another tab", () =>
   Effect.gen(function* () {
     const scene = yield* opened;
 
     scene
+      .click(setUp)
       .expect(signIn)
       .toHaveAttribute("href", "/connections/parallel/start")
       .expect(signIn)
@@ -66,6 +77,7 @@ it.live("asks for a Parallel key, and says it's connected once Parallel takes it
     const scene = yield* opened;
 
     scene
+      .click(setUp)
       .click(useKey)
       .expect(Locator.text("Use a Parallel API key"))
       .toHaveCount(1)
@@ -103,6 +115,7 @@ it.live("says when Parallel didn't answer, or the key didn't reach Lumkin", () =
     const scene = yield* opened;
 
     scene
+      .click(setUp)
       .click(useKey)
       .type(keyBox, "pk-right")
       .click(connect)

@@ -1,6 +1,7 @@
 import {
   AudioLines,
   ChevronRight,
+  Globe,
   HardDrive,
   MonitorSmartphone,
   PcCase,
@@ -16,7 +17,7 @@ import { titleFor } from "#domain/asks.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
-import { GoogleMark, ParallelMark, TelegramMark } from "#components/logos.ts";
+import { GoogleMark, TelegramMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import type { Clock } from "./clock.ts";
 import { markFor } from "./confirm-ask.ts";
@@ -28,7 +29,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "model":
       return Flame(h);
     case "search":
-      return ParallelMark(h);
+      return Icon(h, Globe);
     case "google":
       return GoogleMark(h);
     case "telegram":

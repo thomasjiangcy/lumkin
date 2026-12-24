@@ -50,7 +50,7 @@ const values = {
 
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
-  ...["model", "telegram", "transcription", "files", "google"].map((service) => ({
+  ...["model", "search", "telegram", "transcription", "files", "google"].map((service) => ({
     tool: "connect",
     arguments: { service },
   })),

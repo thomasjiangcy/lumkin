@@ -116,7 +116,7 @@ final class Sheet {
 
   @Test func closesACardThatWasAnswered() async throws {
     let google = OpenCard(id: "google", mark: .google, title: title)
-    let search = OpenCard(id: "search", mark: .parallel, title: "Get more web searches")
+    let search = OpenCard(id: "search", mark: .globe, title: "Get more web searches")
     let waiting = Waiting([google, search])
     let window = try shown(Pinned(waiting: waiting))
 

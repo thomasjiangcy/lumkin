@@ -16,14 +16,14 @@ import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { ranOutMessage, turnedOffMessage } from "#search/connected.ts";
+import { turnedOffMessage } from "#search/connected.ts";
 import { Search } from "#search/search.ts";
 import { askedResult } from "#thread/calls.ts";
 import { searchConnectedResult } from "#thread/answers.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
-import { AskOwner, ToolFailed } from "#tools/tool.ts";
+import { ToolFailed } from "#tools/tool.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
@@ -131,7 +131,9 @@ it.live("searches with the owner's Parallel account once it's connected", () =>
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
       expect(yield* connected).toBe(true);
-      expect(yield* webSearch.run(request, context)).toEqual([{ type: "text", text: found }]);
+      expect(yield* webSearch(false).run(request, context)).toEqual([
+        { type: "text", text: found },
+      ]);
     }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
   }).pipe(Effect.scoped),
 );
@@ -157,31 +159,37 @@ it.live("searches for free when Parallel refuses the owner's key", () =>
     yield* Effect.gen(function* () {
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("revoked")));
 
-      expect(yield* webSearch.run(request, context)).toEqual([{ type: "text", text: found }]);
+      expect(yield* webSearch(false).run(request, context)).toEqual([
+        { type: "text", text: found },
+      ]);
     }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
   }).pipe(Effect.scoped),
 );
 
-it.live("searches from the start, and tells the owner once when the free searches run out", () =>
+it.live("searches from the start, and says when to ask again once the free searches run out", () =>
   Effect.gen(function* () {
     const free = yield* startFreeParallel;
 
     yield* Effect.gen(function* () {
-      const { ranOut } = yield* Parallel;
-      const search = webSearch.run(request, context);
+      const search = webSearch(false).run(request, context);
+      const inGroup = webSearch(true).run(request, context);
 
       expect(yield* search).toEqual([{ type: "text", text: found }]);
+      expect(yield* inGroup).toEqual([{ type: "text", text: found }]);
 
       yield* free.limit(429);
 
-      expect(yield* Effect.flip(search)).toEqual(new AskOwner({ asking: { kind: "search" } }));
-      expect(yield* ranOut).toBe(true);
-      expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: ranOutMessage }));
+      const { message } = yield* Effect.flip(search);
+      const { message: toTheGroup } = yield* Effect.flip(inGroup);
+
+      expect(message).toContain("They can ask again in an hour.");
+      expect(message).toContain('use connect with "search"');
+      expect(toTheGroup).toContain("They can ask again in an hour.");
+      expect(toTheGroup).not.toContain("connect");
 
       yield* free.limit(200);
 
       expect(yield* search).toEqual([{ type: "text", text: found }]);
-      expect(yield* ranOut).toBe(false);
     }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
   }).pipe(Effect.scoped),
 );
@@ -192,7 +200,7 @@ it.live("doesn't search while the owner has web search turned off", () =>
 
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const search = webSearch.run(request, context);
+      const search = webSearch(false).run(request, context);
 
       yield* sql`insert into settings (key, value, changed_at) values ('search.enabled', 'false', 0)`;
       expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: turnedOffMessage }));
@@ -293,7 +301,11 @@ const serving = <A, E, R>(
       {
         id: "search",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "web_search", arguments: request }],
+        reply: [
+          freeSearches === "left"
+            ? { type: "tool_call", name: "web_search", arguments: request }
+            : { type: "tool_call", name: "connect", arguments: { service: "search" } },
+        ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ]);
@@ -324,7 +336,7 @@ const serving = <A, E, R>(
     );
   }).pipe(Effect.scoped);
 
-it.live("offers a Parallel account once the free searches run out, and searches with it", () =>
+it.live("searches with the owner's Parallel account once they connect it", () =>
   serving(() =>
     Effect.gen(function* () {
       expect((yield* connections).some(({ kind }) => kind === "search")).toBe(false);

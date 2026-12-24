@@ -950,6 +950,21 @@
     {
       "tool": "connect",
       "arguments": {
+        "service": "search"
+      },
+      "doing": "Getting more web searches",
+      "did": "Got more web searches",
+      "done": [
+        "Got more web searches",
+        "Got more web searches",
+        "Got more web searches"
+      ],
+      "waiting": "Asked about getting more web searches",
+      "skipped": "Skipped getting more web searches"
+    },
+    {
+      "tool": "connect",
+      "arguments": {
         "service": "telegram"
       },
       "doing": "Connecting Telegram",

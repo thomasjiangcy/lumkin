@@ -214,16 +214,16 @@ it("shows the page's address when Telegram won't take it as a button", () => {
   });
 });
 
-it("offers a Parallel account once the free searches run out", () => {
+it("doesn't name the search service on the card for more searches", () => {
   expect(search).toEqual({
     chat_id: 42,
-    text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
+    text: "I can search the web more with an account of your own. You set it up on Lumkin's page.",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
         [
           { text: "Not now", callback_data: "no:7" },
-          { text: "Sign in to Parallel", url: "https://lumkin.example/asks/7" },
+          { text: "Set it up", url: "https://lumkin.example/asks/7" },
         ],
       ],
     },

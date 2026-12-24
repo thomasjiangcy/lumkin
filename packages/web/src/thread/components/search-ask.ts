@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide";
+import { ArrowUpRight, Globe } from "lucide";
 import { Command, Component, UiSchema, type View } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema } from "effect";
@@ -13,6 +13,8 @@ import { ThreadId } from "#queries/read-thread.ts";
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
 export const SearchAskMessage = UiSchema.TaggedEnum({
+  RequestedSetUp: {},
+  RequestedOffer: {},
   RequestedSignIn: {},
   RequestedKey: {},
   RequestedBack: {},
@@ -77,6 +79,8 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   failed: "That didn't go through. Check your connection, and try again.",
 };
 
+const accountWords = "About 5,000 searches a month are free, with a payment card on your account.";
+
 const signInAddress = "/connections/parallel/start";
 
 const notNow = (h: Html.H<typeof SearchAskMessage.Type>, busy: boolean, declining: boolean) =>
@@ -95,7 +99,7 @@ export const SearchAskNoDeps = Html.component({
     toolCallId: Schema.String,
   }),
   model: Schema.Struct({
-    step: Schema.Literals(["offer", "key"]),
+    step: Schema.Literals(["offer", "sign-in", "key"]),
     signingIn: Schema.Boolean,
     key: Schema.String,
     connecting: Schema.Boolean,
@@ -114,9 +118,11 @@ export const SearchAskNoDeps = Html.component({
       failure: null,
     }),
   update: {
+    RequestedSetUp: ($) => $.evolve({ step: "sign-in", failure: null }),
+    RequestedOffer: ($) => $.evolve({ step: "offer", signingIn: false, failure: null }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, failure: null }),
     RequestedKey: ($) => $.evolve({ step: "key", failure: null }),
-    RequestedBack: ($) => $.evolve({ step: "offer", failure: null }),
+    RequestedBack: ($) => $.evolve({ step: "sign-in", failure: null }),
     UpdatedKey: ($, { text }) => $.evolve({ key: text, failure: null }),
     RequestedConnect: ($) =>
       $.model.connecting || $.model.key.trim() === ""
@@ -139,13 +145,6 @@ export const SearchAskNoDeps = Html.component({
     const title = `${h.props.id}-title`;
     const busy = connecting || declining;
     const flag = failure === null ? null : failureWords[failure];
-    const toKey = (words: string) =>
-      h.button
-        .class("inline")
-        .attr("type", "button")
-        .disabled(busy)
-        .on("click", SearchAskMessage.RequestedKey())
-        .children(words);
     const signIn = (
       classes: ReadonlyArray<string>,
       ...words: View.Children<typeof SearchAskMessage.Type, never>
@@ -163,16 +162,38 @@ export const SearchAskNoDeps = Html.component({
         .children(
           AskHead(
             h,
+            { id: title, mark: Icon(h, Globe), title: "Get more web searches" },
+            h.p.class("ask-facts").children("Lumkin can search more with an account of your own."),
+            AskFlag(h, flag),
+          ),
+          h.div
+            .class("ask-actions")
+            .children(
+              notNow(h, busy, declining),
+              h.button
+                .class("button", "primary")
+                .attr("type", "button")
+                .disabled(busy)
+                .on("click", SearchAskMessage.RequestedSetUp())
+                .children("Set it up"),
+            ),
+        );
+    }
+    if (step === "sign-in") {
+      return h.div
+        .class("ask", "paper", "search-ask")
+        .attrs({ "aria-labelledby": title })
+        .children(
+          AskHead(
+            h,
             {
               id: title,
               mark: ParallelMark(h),
-              title: "Parallel's free searches ran out for now",
+              title: "Sign in to Parallel",
+              back: SearchAskMessage.RequestedOffer(),
+              disabled: busy,
             },
-            h.p
-              .class("ask-facts")
-              .children(
-                "Lumkin can search again later, or now if you sign in to Parallel. Searches then go on your Parallel account.",
-              ),
+            h.p.class("ask-facts").children(accountWords),
             signingIn && h.p.class("ask-note").children("Finish signing in on Parallel's page."),
             AskFlag(h, flag),
           ),
@@ -186,12 +207,21 @@ export const SearchAskNoDeps = Html.component({
                     "Open Parallel again",
                     Icon(h, ArrowUpRight).class("external"),
                   )
-                : signIn(["button", "primary"], "Sign in to Parallel"),
+                : signIn(["button", "primary"], "Sign in"),
             ),
           !signingIn &&
             h.p
               .class("ask-note", "search-more")
-              .children("Or ", toKey("use an API key"), " instead."),
+              .children(
+                "Or ",
+                h.button
+                  .class("inline")
+                  .attr("type", "button")
+                  .disabled(busy)
+                  .on("click", SearchAskMessage.RequestedKey())
+                  .children("use an API key"),
+                " instead.",
+              ),
         );
     }
 
@@ -211,11 +241,7 @@ export const SearchAskNoDeps = Html.component({
             back: SearchAskMessage.RequestedBack(),
             disabled: busy,
           },
-          h.p
-            .class("ask-facts")
-            .children(
-              "Searches with a key go on your Parallel account. Adding a card there keeps about 5,000 searches a month free, then it's about $1 per 1,000.",
-            ),
+          h.p.class("ask-facts").children(accountWords),
         ),
         h.a
           .class("button", "ask-open")

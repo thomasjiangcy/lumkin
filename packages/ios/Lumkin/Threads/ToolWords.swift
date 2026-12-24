@@ -131,6 +131,7 @@ nonisolated struct ToolWords: Equatable {
       case "telegram": Self("Connecting Telegram", "Connected Telegram")
       case "transcription": Self("Turning on transcription", "Turned on transcription")
       case "files": Self("Choosing where files are kept", "Chose where files are kept")
+      case "search": Self("Getting more web searches", "Got more web searches")
       default: Self("Connecting Google", "Connected Google")
       }
   }

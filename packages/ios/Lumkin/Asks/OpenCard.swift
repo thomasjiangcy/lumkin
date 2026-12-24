@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
   enum Mark {
-    case flame, openai, anthropic, google, telegram, parallel, audioLines, hardDrive
+    case flame, openai, anthropic, google, telegram, parallel, audioLines, globe, hardDrive
     case laptop, monitorSmartphone, pcCase, smartphone, tablet, tabletSmartphone, userPlus
   }
 
@@ -44,7 +44,7 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
     let (mark, title): (Mark, String) =
       switch kind {
       case "model": (.flame, "Connect a model to think with")
-      case "search": (.parallel, "Get more web searches")
+      case "search": (.globe, "Get more web searches")
       case "google": (.google, "Connect Google")
       case "telegram": (.telegram, "Connect Telegram")
       case "large-files": (.telegram, "Download big files from Telegram")
