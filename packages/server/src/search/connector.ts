@@ -1,21 +1,20 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import type { Connector } from "#connections/connectors.ts";
-import { Parallel } from "#connections/parallel.ts";
+import { SearchProvider } from "./search.ts";
 
-export const connectedResult =
-  "The owner connected their Parallel account, so you can search the web more.";
-
-export const searchConnector = Effect.map(Parallel, ({ key, forget }): Connector => ({
-  name: "search",
-  about:
-    '"search" gives you more web searches than the free ones, through an account of their own: only when they want more. To stop searching the web, change the search.enabled setting instead.',
-  connections: Effect.map(Effect.orDie(key), (found) =>
-    Option.isSome(found) ? [{ kind: "search", refused: false, withKey: true }] : [],
-  ),
-  disconnect: () =>
-    Effect.as(Effect.orDie(forget), {
-      result:
-        "The owner disconnected their Parallel account. You can still search the web, up to a lower limit.",
-    }),
-}));
+export const searchConnector = Effect.map(
+  SearchProvider,
+  ({ name, hasKey, forget }): Connector => ({
+    name: "search",
+    about:
+      '"search" gives you more web searches than the free ones, through an account of their own: only when they want more. To stop searching the web, change the search.enabled setting instead.',
+    connections: Effect.map(hasKey, (yes) =>
+      yes ? [{ kind: "search", refused: false, withKey: true }] : [],
+    ),
+    disconnect: () =>
+      Effect.as(forget, {
+        result: `The owner disconnected their ${name} account. You can still search the web, up to a lower limit.`,
+      }),
+  }),
+);

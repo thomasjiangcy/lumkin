@@ -16,9 +16,9 @@ import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { turnedOffMessage } from "#search/connected.ts";
+import { turnedOffMessage } from "#search/search.ts";
 import { askedResult } from "#thread/calls.ts";
-import { connectedResult } from "#search/connector.ts";
+import { connectedResult } from "#parallel/search.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
@@ -128,7 +128,11 @@ it.live("searches with the owner's Parallel account once it's connected", () =>
       expect(yield* webSearch(false).run(request, context)).toEqual([
         { type: "text", text: found },
       ]);
-    }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
+    }).pipe(
+      Effect.provide(
+        searchAt({ search: url, freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase)),
+      ),
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -156,7 +160,11 @@ it.live("searches for free when Parallel refuses the owner's key", () =>
       expect(yield* webSearch(false).run(request, context)).toEqual([
         { type: "text", text: found },
       ]);
-    }).pipe(Effect.provide(searchAt(url, free.url).pipe(Layer.provideMerge(NewDatabase))));
+    }).pipe(
+      Effect.provide(
+        searchAt({ search: url, freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase)),
+      ),
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -184,7 +192,9 @@ it.live("searches from the start, and says when to ask again once the free searc
       yield* free.limit(200);
 
       expect(yield* search).toEqual([{ type: "text", text: found }]);
-    }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
+    }).pipe(
+      Effect.provide(searchAt({ freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase))),
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -201,7 +211,9 @@ it.live("doesn't search while the owner has web search turned off", () =>
 
       yield* sql`update settings set value = 'true'`;
       expect(yield* search).toEqual([{ type: "text", text: found }]);
-    }).pipe(Effect.provide(searchAt(undefined, free.url).pipe(Layer.provideMerge(NewDatabase))));
+    }).pipe(
+      Effect.provide(searchAt({ freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase))),
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -312,7 +324,12 @@ const serving = <A, E, R>(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([
                 ConnectedToEmulator(url),
-                searchAt(parallelUrl, free.url, platform.url),
+                searchAt({
+                  platform: platform.url,
+                  account: platform.url,
+                  search: parallelUrl,
+                  freeSearch: free.url,
+                }),
                 NewWorkspace,
                 inProcess,
                 toListeners,

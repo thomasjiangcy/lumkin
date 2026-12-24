@@ -15,6 +15,9 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
+import { freeSearch } from "#parallel/free.ts";
+import { keyedSearch, type KeyRefused } from "#parallel/keyed.ts";
+import type { Found, RanOut, Request, SearchFailed } from "#search/search.ts";
 
 const secretName = "parallel";
 const clientName = "parallel.client";
@@ -55,14 +58,27 @@ export class ParallelSignInFailed extends Data.TaggedError("ParallelSignInFailed
 
 const failed = (reason: string) => Effect.fail(new ParallelSignInFailed({ reason }));
 
-export const make = Effect.fn("parallel.make")(function* (urls: {
-  readonly platform: string;
-  readonly account: string;
-}) {
+const realUrls = {
+  platform: "https://platform.parallel.ai",
+  account: "https://api.parallel.ai",
+  search: "https://api.parallel.ai",
+  freeSearch: "https://mcp.parallel.ai/mcp",
+};
+
+type Urls = typeof realUrls;
+
+const make = Effect.fn("parallel.make")(function* (urls: Urls) {
   const secrets = yield* SecretStore;
   const client = yield* HttpClient.HttpClient;
   const ok = HttpClient.filterStatusOk(client);
   const waiting = yield* FiberHandle.make();
+  const free = yield* freeSearch(urls.freeSearch);
+  const key = secrets.get(secretName);
+  const searchWith = (key: Redacted.Redacted<string>, request: Request) =>
+    keyedSearch(
+      urls.search,
+      key,
+    )(request).pipe(Effect.provideService(HttpClient.HttpClient, client));
 
   const clientId = Effect.gen(function* () {
     const saved = yield* secrets.get(clientName);
@@ -188,7 +204,25 @@ export const make = Effect.fn("parallel.make")(function* (urls: {
 
   return Parallel.of({
     connect: (key) => secrets.set(secretName, key).pipe(Effect.withSpan("parallel.connect")),
-    key: secrets.get(secretName),
+    key,
+    check: (key) =>
+      Effect.asVoid(
+        searchWith(key, { objective: "Check that the key works.", queries: ["Lumkin"] }),
+      ),
+    search: Effect.fnUntraced(function* (request) {
+      const saved = yield* Effect.orDie(key);
+
+      return yield* Option.isNone(saved)
+        ? free(request)
+        : searchWith(saved.value, request).pipe(
+            Effect.catchTag("KeyRefused", () =>
+              Effect.andThen(
+                Effect.logWarning("Parallel refused the key, so this search was a free one."),
+                free(request),
+              ),
+            ),
+          );
+    }),
     signIn,
     forget: FiberHandle.clear(waiting).pipe(
       Effect.andThen(secrets.remove(secretName)),
@@ -202,6 +236,12 @@ export class Parallel extends Context.Service<
   {
     readonly connect: (key: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly key: Effect.Effect<Option.Option<Redacted.Redacted<string>>, SecretError>;
+    readonly check: (
+      key: Redacted.Redacted<string>,
+    ) => Effect.Effect<void, SearchFailed | KeyRefused>;
+    readonly search: (
+      request: Request,
+    ) => Effect.Effect<ReadonlyArray<Found>, SearchFailed | RanOut>;
     readonly signIn: (
       origin: string,
       connected: Effect.Effect<void>,
@@ -209,11 +249,10 @@ export class Parallel extends Context.Service<
     readonly forget: Effect.Effect<void, SecretError>;
   }
 >()("lumkin/connections/Parallel") {
-  static readonly layerAt = (urls: { readonly platform: string; readonly account: string }) =>
-    Layer.effect(Parallel, make(urls));
+  static readonly layerAt = (at: Partial<Urls>) =>
+    Layer.effect(Parallel, make({ ...realUrls, ...at })).pipe(
+      Layer.provide([FetchHttpClient.layer, LocalSecrets.layer]),
+    );
 
-  static readonly layer = Parallel.layerAt({
-    platform: "https://platform.parallel.ai",
-    account: "https://api.parallel.ai",
-  }).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(LocalSecrets.layer));
+  static readonly layer = Parallel.layerAt({});
 }
