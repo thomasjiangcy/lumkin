@@ -47,11 +47,7 @@ const sectionsNote = (before: Told["sections"], now: Told["sections"]) => {
       ];
 };
 
-export const noteFrom = (before: Told, now: Told) => {
-  const notes = [
-    ...toolsNote(before.tools, now.tools),
-    ...sectionsNote(before.sections, now.sections),
-  ];
-
-  return notes.length === 0 ? undefined : notes.join("\n\n");
-};
+export const noteFrom = (before: Told, now: Told) =>
+  [...toolsNote(before.tools, now.tools), ...sectionsNote(before.sections, now.sections)].join(
+    "\n\n",
+  );

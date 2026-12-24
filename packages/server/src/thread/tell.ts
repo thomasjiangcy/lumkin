@@ -69,7 +69,7 @@ export const tell = Effect.fn("thread.tell")(function* (
     before = { sections, tools: (yield* toolsBeforeEvents(events)) ?? now.tools };
     told.push(yield* add(before));
   }
-  if (noteFrom(before, now) !== undefined) {
+  if (noteFrom(before, now) !== "") {
     told.push(yield* add(now));
   }
 

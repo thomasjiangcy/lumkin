@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { StoredFile } from "@lumkin/api/content.ts";
 import { Environment } from "#environment/environment.ts";
 import { FileStore } from "#files/store.ts";
-import { workspacePath } from "#thread/attachments.ts";
+import { workspacePath } from "#files/workspace-path.ts";
 
 export type Copied = { readonly path: string } | { readonly problem: string };
 

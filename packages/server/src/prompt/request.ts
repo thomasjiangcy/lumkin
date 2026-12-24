@@ -1,0 +1,98 @@
+import type { Content } from "@lumkin/api/content.ts";
+import type { ModelResponded, Sent } from "@lumkin/api/events.ts";
+import type { Sections } from "./sections.ts";
+import type { notRun } from "./texts.ts";
+import type { Told } from "./told.ts";
+
+export interface Request {
+  readonly system: Sections;
+  readonly hasWorkspace: boolean;
+  readonly entries: ReadonlyArray<Entry>;
+}
+
+export type Entry =
+  | Summary
+  | Message
+  | Reply
+  | ToolResults
+  | Answer
+  | SentByLumkin
+  | FailedRun
+  | Stopped
+  | Changes
+  | SideThread
+  | Ask;
+
+export interface Summary {
+  readonly kind: "summary";
+  readonly text: string;
+}
+
+export interface Message {
+  readonly kind: "message";
+  readonly id: number;
+  readonly at: number;
+  readonly timeZone: string;
+  readonly guest?: { readonly id: string; readonly name: string };
+  readonly automationId?: string | undefined;
+  readonly forwardedFrom?: string | undefined;
+  readonly content: typeof Content.Type;
+}
+
+export interface Reply {
+  readonly kind: "reply";
+  readonly content: (typeof ModelResponded.Type)["content"];
+}
+
+export interface ToolResult {
+  readonly id: string;
+  readonly name: string;
+  readonly outcome:
+    | { readonly content: typeof Content.Type; readonly isError: boolean }
+    | keyof typeof notRun;
+}
+
+export interface ToolResults {
+  readonly kind: "tool-results";
+  readonly results: ReadonlyArray<ToolResult>;
+}
+
+export interface Answer {
+  readonly kind: "answer";
+  readonly card: string;
+  readonly result?: string | undefined;
+}
+
+export interface SentByLumkin {
+  readonly kind: "sent";
+  readonly sent: typeof Sent.Type;
+}
+
+export interface FailedRun {
+  readonly kind: "failed-run";
+  readonly automationId: string;
+  readonly name: string;
+}
+
+export interface Stopped {
+  readonly kind: "stopped";
+}
+
+export interface Changes {
+  readonly kind: "changes";
+  readonly before: Told;
+  readonly now: Told;
+}
+
+export interface SideThread {
+  readonly kind: "side-thread";
+  readonly from:
+    | { readonly kind: "message"; readonly id: number }
+    | { readonly kind: "reply"; readonly to: number | undefined }
+    | { readonly kind: "sent"; readonly sent: typeof Sent.Type };
+}
+
+export interface Ask {
+  readonly kind: "ask";
+  readonly text: string;
+}
