@@ -33,7 +33,7 @@ const said = (text: string) => user({ type: "text", text });
 
 const system = (content: string) => ({ role: "system", content }) as const;
 
-const summary = ({ text }: Summary) => said(`${summaryNote}\n\n${tag("summary", {}, text)}`);
+const summary = ({ text }: Summary) => said(tag("summary", {}, `${summaryNote}\n\n${text}`));
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -190,7 +190,7 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
     case "failed-run":
       return failedRun(entry);
     case "stopped":
-      return said(stoppedNote);
+      return said(tag("stopped", {}, stoppedNote));
     case "changes":
       return changes(entry);
     case "side-thread":
