@@ -174,14 +174,13 @@ it.live("says what Lumkin thinks with once a model is disconnected", () =>
   }),
 );
 
-it.live("mentions the Parallel key only when there is one", () =>
+it.live("says whose key it forgets when the owner disconnects Parallel", () =>
   Effect.gen(function* () {
     const note = Locator.text(
       "Lumkin forgets your Parallel key. The key itself still works until you delete it at Parallel.",
     );
 
     (yield* disconnecting({ kind: "search", withKey: true })).expect(note).toHaveCount(1);
-    (yield* disconnecting({ kind: "search", withKey: false })).expect(note).toHaveCount(0);
   }),
 );
 

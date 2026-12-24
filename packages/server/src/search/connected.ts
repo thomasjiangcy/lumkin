@@ -1,14 +1,19 @@
 import { Effect, Layer, Option } from "effect";
 import { HttpClient } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { SqlClient } from "effect/sql";
 
 import { Parallel } from "#connections/parallel.ts";
+import { readSettings } from "#settings.ts";
 import { freeSearch } from "./free.ts";
 import { parallel } from "./parallel.ts";
-import { NoKey, type Request, Search, SearchFailed } from "./search.ts";
+import { RanOut, type Request, Search, SearchFailed } from "./search.ts";
 
 export const ranOutMessage =
-  "Parallel's free searches have run out for now, and the owner has been told. Answer without searching.";
+  "The free web searches have run out for now, and the owner has been told. Answer without searching.";
+
+export const turnedOffMessage =
+  "The owner turned web search off. Answer without it. They can turn it back on by asking you to.";
 
 export const layerAt = (
   parallelUrl = "https://api.parallel.ai",
@@ -19,50 +24,57 @@ export const layerAt = (
     Effect.gen(function* () {
       const connection = yield* Parallel;
       const client = yield* HttpClient.HttpClient;
+      const sql = yield* SqlClient.SqlClient;
       const free = yield* freeSearch(freeUrl);
 
       const searchFree = (request: Request) =>
         Effect.gen(function* () {
-          const saved = yield* Effect.orDie(connection.free);
-
-          if (Option.isNone(saved)) {
-            return yield* new NoKey();
-          }
+          const ranOutBefore = yield* Effect.orDie(connection.ranOut);
           const found = yield* free(request).pipe(
             Effect.catchTag("RanOut", () =>
-              saved.value.ranOut
-                ? Effect.fail<SearchFailed | NoKey>(new SearchFailed({ message: ranOutMessage }))
+              ranOutBefore
+                ? Effect.fail<SearchFailed | RanOut>(new SearchFailed({ message: ranOutMessage }))
                 : Effect.andThen(
-                    Effect.orDie(connection.saveFree({ ranOut: true })),
-                    Effect.fail(new NoKey()),
+                    Effect.orDie(connection.saveRanOut(true)),
+                    Effect.fail(new RanOut()),
                   ),
             ),
           );
 
-          if (saved.value.ranOut) {
-            yield* Effect.orDie(connection.saveFree({ ranOut: false }));
+          if (ranOutBefore) {
+            yield* Effect.orDie(connection.saveRanOut(false));
           }
           return found;
         });
 
       return Search.of({
-        connected: Effect.map(
-          Effect.orDie(Effect.all([connection.key, connection.free])),
-          ([key, free]) => Option.isSome(key) || Option.isSome(free),
-        ),
+        connected: Effect.map(Effect.orDie(connection.key), Option.isSome),
         search: (request) =>
-          Effect.flatMap(
-            Effect.orDie(connection.key),
-            Option.match({
-              onNone: () => searchFree(request),
-              onSome: (key) => parallel(parallelUrl, key)(request),
-            }),
-          ).pipe(Effect.provideService(HttpClient.HttpClient, client)),
-        ranOut: Effect.map(
-          Effect.orDie(connection.free),
-          Option.exists(({ ranOut }) => ranOut),
-        ),
-        allowFree: Effect.orDie(connection.saveFree({ ranOut: false })),
+          Effect.gen(function* () {
+            const { "search.enabled": enabled } = yield* Effect.orDie(readSettings());
+
+            if (!enabled) {
+              return yield* new SearchFailed({ message: turnedOffMessage });
+            }
+            const key = yield* Effect.orDie(connection.key);
+
+            return yield* Option.isNone(key)
+              ? searchFree(request)
+              : parallel(
+                  parallelUrl,
+                  key.value,
+                )(request).pipe(
+                  Effect.catchTag("KeyRefused", () =>
+                    Effect.andThen(
+                      Effect.logWarning("Parallel refused the key, so this search was a free one."),
+                      searchFree(request),
+                    ),
+                  ),
+                );
+          }).pipe(
+            Effect.provideService(HttpClient.HttpClient, client),
+            Effect.provideService(SqlClient.SqlClient, sql),
+          ),
         checkParallel: (key) =>
           parallel(
             parallelUrl,

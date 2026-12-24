@@ -18,15 +18,11 @@ import { escape } from "./format.ts";
 
 export interface Asked {
   readonly ask: typeof Ask.Type;
-  readonly ranOut: boolean;
   readonly local?: typeof LocalTranscriptionStatus.Type | null;
   readonly files?: typeof FileStoreStatus.Type | null;
 }
 
 const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
-
-export const freeSearchWords =
-  "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.";
 
 export const ranOutWords =
   "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page";
@@ -55,7 +51,7 @@ const disconnectQuestion = (from: typeof Disconnecting.Type) => {
           : `${asked} I'm not using it now, so my replies don't change.`;
     }
     case "search":
-      return "Disconnect web search? I'll ask to connect it again the next time I need to search.";
+      return "Disconnect Parallel? I can still search the web, just not as much.";
     case "transcription":
       return "Turn off transcription? I won't be able to transcribe audio from you, or anyone you've invited.";
     case "telegram":
@@ -150,7 +146,7 @@ const filesWords = (status: typeof FileStoreStatus.Type) => {
 };
 
 export const cardFor = (
-  { ask, ranOut, local = null, files = null }: Asked,
+  { ask, local = null, files = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
@@ -243,18 +239,6 @@ export const cardFor = (
                     ? escape(filesWords(files ?? { _tag: "Kept", place: { kind: "server" } }))
                     : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
 
-  if (ask.kind === "search" && !ranOut) {
-    return {
-      chat_id: chatId,
-      text: escape(freeSearchWords),
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          [notNow, { text: "Search with Parallel", callback_data: `search:${id}` }],
-        ],
-      },
-    };
-  }
   return pageLinked === "button"
     ? {
         chat_id: chatId,
@@ -325,19 +309,17 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
       ? "Done."
       : pressedWith("switch")
         ? "Switched."
-        : pressedWith("search")
-          ? "Searching with Parallel."
-          : offered("Remove")
-            ? "Removed."
-            : offered("Turn off")
-              ? "Turned off."
-              : offered("Get the link")
-                ? "Joined."
-                : offered("See it")
-                  ? "Done."
-                  : pressedWith("disconnect")
-                    ? "Disconnected."
-                    : "Connected.";
+        : offered("Remove")
+          ? "Removed."
+          : offered("Turn off")
+            ? "Turned off."
+            : offered("Get the link")
+              ? "Joined."
+              : offered("See it")
+                ? "Done."
+                : pressedWith("disconnect")
+                  ? "Disconnected."
+                  : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
@@ -388,7 +370,6 @@ export const pressedOnSignIn = (data: string | undefined) => {
 const answers = {
   no: "decline",
   switch: "switch",
-  search: "search",
   disconnect: "disconnect",
   download: "download",
   stop: "stop",

@@ -35,7 +35,6 @@ import {
 } from "#external/threads.ts";
 import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "./failures.ts";
-import { Search } from "#search/search.ts";
 import {
   answeredQuestions,
   recordClosed,
@@ -382,11 +381,9 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   chatId: number,
 ) {
   for (const card of yield* openCards(threadId)) {
-    const ranOut =
-      card.ask.kind === "search" && (yield* Effect.flatMap(Search, ({ ranOut }) => ranOut));
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
     const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
-    const asked = { ...card, ranOut, local, files };
+    const asked = { ...card, local, files };
     const linked = cardFor(asked, chatId, origin);
     const written = cardFor(asked, chatId, origin, "text");
     const before = yield* sentFor(card.eventId);

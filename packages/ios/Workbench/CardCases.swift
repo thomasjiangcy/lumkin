@@ -5,7 +5,7 @@ private let google = OpenCard(id: "google", mark: .google, title: "Connect Googl
 private let telegram = OpenCard(id: "telegram", mark: .telegram, title: "Connect Telegram")
 private let transcription = OpenCard(
   id: "transcription", mark: .audioLines, title: "Let Lumkin transcribe audio")
-private let search = OpenCard(id: "search", mark: .parallel, title: "Turn on web search")
+private let search = OpenCard(id: "search", mark: .parallel, title: "Get more web searches")
 private let change = OpenCard(
   id: "switch", mark: .anthropic, title: "Switch to your Claude plan?")
 private let lost = OpenCard(id: "lost", mark: .google, title: "Connect Google")

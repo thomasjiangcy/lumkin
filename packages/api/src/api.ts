@@ -452,6 +452,7 @@ export const Settings = Schema.Struct({
   "model.name": Schema.String,
   "model.reasoning_effort": Schema.Union([Schema.Literal(""), ReasoningEffort]),
   "locale.time_zone": Schema.String,
+  "search.enabled": Schema.Boolean,
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

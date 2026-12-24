@@ -246,7 +246,7 @@ describe("project", () => {
     expect(toolOf(connected)).toMatchObject({ state: "done" });
     expect(project(connected, [], zone).items.at(-1)).toMatchObject({
       kind: "connected",
-      words: "Connected web search",
+      words: "Connected Parallel",
     });
 
     const declined = [

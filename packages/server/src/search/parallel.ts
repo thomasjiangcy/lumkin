@@ -1,7 +1,7 @@
 import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 
-import { type Found, NoKey, type Request, SearchFailed } from "./search.ts";
+import { type Found, KeyRefused, type Request, SearchFailed } from "./search.ts";
 
 export const Results = Schema.Struct({
   results: Schema.Array(
@@ -34,7 +34,7 @@ export const parallel =
       );
 
       if (response.status === 401 || response.status === 403) {
-        return yield* new NoKey();
+        return yield* new KeyRefused();
       }
       if (response.status < 200 || response.status >= 300) {
         const body = yield* Effect.orElseSucceed(response.text, () => "");

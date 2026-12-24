@@ -1322,7 +1322,7 @@ it.live(
         expect(ask.ask).toMatchObject({ kind: "google" });
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
-        const card = cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example");
+        const card = cardFor(ask, 7, "https://lumkin.example");
         expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.ask.id}`,
@@ -1488,7 +1488,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: JSON.stringify(cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example")),
+        payload: JSON.stringify(cardFor(ask, 7, "https://lumkin.example")),
       });
       expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
@@ -1508,16 +1508,15 @@ it.live("closes the card of the last model disconnected, though nothing can repl
   ),
 );
 
-it.live("disconnects web search when the owner presses its button on Telegram", () =>
+it.live("disconnects Parallel when the owner presses its button on Telegram", () =>
   serving(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const parallel = yield* Parallel;
-      yield* parallel.saveFree({ ranOut: false });
       yield* parallel.connect(Redacted.make("pk-test"));
       yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
       yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
-      yield* answer(bot.username, message(10, { text: "Disconnect web search." }));
+      yield* answer(bot.username, message(10, { text: "Disconnect Parallel." }));
 
       const [linked] = yield* sql<{ readonly threadId: string }>`
         select thread_id as threadId from external_threads where external_id = '7'
@@ -1543,7 +1542,6 @@ it.live("disconnects web search when the owner presses its button on Telegram", 
         Option.some({ kind: "acknowledge", id: "press-31" }),
       );
       expect(yield* parallel.key).toEqual(Option.none());
-      expect(yield* parallel.free).toEqual(Option.none());
       expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
     }),
     [
@@ -1608,56 +1606,6 @@ it.live("deletes old copies of files only when the owner presses the button on T
         reply: [{ type: "tool_call", name: "connect", arguments: { service: "files" } }],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Yes." }] },
-    ],
-  ),
-);
-
-it.live("searches with Parallel's free tier when the owner presses its button on Telegram", () =>
-  serving(
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
-      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
-      yield* answer(bot.username, message(10, { text: "What's new in Lisbon?" }));
-
-      const [linked] = yield* sql<{ readonly threadId: string }>`
-        select thread_id as threadId from external_threads where external_id = '7'
-      `;
-      const threadId = linked?.threadId ?? "";
-      const ask = yield* soon(
-        firstOpenAsk(threadId).pipe(
-          Effect.filterOrFail(Option.isSome),
-          Effect.map(({ value }) => value),
-        ),
-      );
-      expect(ask.ask.kind).toBe("search");
-      expect(
-        cardFor({ ...ask, ranOut: false }, 7, "https://lumkin.example").reply_markup
-          ?.inline_keyboard[0]?.[1],
-      ).toEqual({ text: "Search with Parallel", callback_data: `search:${ask.ask.id}` });
-
-      yield* answer(bot.username, pressing(30, 8, `search:${ask.ask.id}`));
-      expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(Option.none());
-
-      yield* answer(bot.username, pressing(31, 7, `search:${ask.ask.id}`));
-      expect(yield* Effect.flatMap(Parallel, ({ free }) => free)).toEqual(
-        Option.some({ ranOut: false }),
-      );
-      expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
-    }),
-    [
-      {
-        id: "search",
-        match: { hasToolResult: false },
-        reply: [
-          {
-            type: "tool_call",
-            name: "web_search",
-            arguments: { objective: "Find what's new in Lisbon.", queries: ["Lisbon news"] },
-          },
-        ],
-      },
-      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
     ],
   ),
 );
@@ -1923,7 +1871,7 @@ it.live("sends every card a turn opens, each once", () =>
         expect(sent().map(({ body }) => body["text"])).toEqual([
           pairedWords,
           expect.stringMatching(/^I need Google/),
-          expect.stringMatching(/^I.d like to search the web/),
+          expect.stringMatching(/^I need a model/),
           "I need two things for that.",
         ]);
         expect(cards()).toHaveLength(2);
@@ -1934,11 +1882,7 @@ it.live("sends every card a turn opens, each once", () =>
           match: { hasToolResult: false },
           reply: [
             { type: "tool_call", name: "connect", arguments: { service: "google" } },
-            {
-              type: "tool_call",
-              name: "web_search",
-              arguments: { objective: "news", queries: ["news"] },
-            },
+            { type: "tool_call", name: "connect", arguments: { service: "model" } },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "I need two things for that." }] },

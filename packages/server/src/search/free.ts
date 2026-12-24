@@ -4,13 +4,11 @@ import {
   StreamableHTTPError,
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import { Data, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { version } from "#version.ts";
 import { foundFrom, Results } from "./parallel.ts";
-import { type Request, SearchFailed } from "./search.ts";
-
-export class RanOut extends Data.TaggedError("RanOut") {}
+import { RanOut, type Request, SearchFailed } from "./search.ts";
 
 const Answer = Schema.fromJsonString(Results);
 
@@ -67,20 +65,24 @@ export const freeSearch = (url: string) =>
         catch: (error) =>
           error instanceof StreamableHTTPError && error.code === 429
             ? new RanOut()
-            : new SearchFailed({ message: `Couldn't reach Parallel: ${messageOf(error)}` }),
+            : new SearchFailed({
+                message: `Couldn't reach the search service: ${messageOf(error)}`,
+              }),
       }).pipe(
         Effect.flatMap((result) => {
           const [first] = result.content;
           const text = first?.type === "text" ? first.text : "";
 
           return result.isError === true
-            ? Effect.fail(new SearchFailed({ message: `Parallel couldn't search: ${text}` }))
+            ? Effect.fail(
+                new SearchFailed({ message: `The search service couldn't search: ${text}` }),
+              )
             : Schema.decodeEffect(Answer)(text).pipe(
                 Effect.map(({ results }) => results.map(foundFrom)),
                 Effect.mapError(
                   (error) =>
                     new SearchFailed({
-                      message: `Parallel answered in a way Lumkin can't read: ${error.message}`,
+                      message: `The search service answered in a way Lumkin can't read: ${error.message}`,
                     }),
                 ),
               );

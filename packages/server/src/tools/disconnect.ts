@@ -50,11 +50,13 @@ const model = Effect.fnUntraced(function* (provider: Provider) {
 const search = Effect.gen(function* () {
   const parallel = yield* Parallel;
   const key = yield* Effect.orDie(parallel.key);
-  const free = yield* Effect.orDie(parallel.free);
 
-  return yield* Option.isSome(key) || Option.isSome(free)
-    ? ask({ kind: "search", withKey: Option.isSome(key) })
-    : new ToolFailed({ message: "Web search isn't connected." });
+  return yield* Option.isSome(key)
+    ? ask({ kind: "search", withKey: true })
+    : new ToolFailed({
+        message:
+          "The owner has no search account connected. To stop searching the web, set search.enabled to false.",
+      });
 });
 
 const telegram = Effect.gen(function* () {
@@ -95,7 +97,7 @@ const transcription = Effect.gen(function* () {
 export const disconnect = makeTool({
   name: "disconnect",
   description:
-    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is web search. "telegram" is talking to you on Telegram. "transcription" is turning audio into text, for the owner and anyone they invited, whether Cloudflare or their own server does it. The others are what you think with.',
+    'Disconnects a service the owner connected, when they ask. It shows them a card in the thread to confirm, which says what changes, and waits for their answer. "google" is one Google account, with its Gmail and Calendar. "search" is their own Parallel account, which gives you more web searches: to stop searching the web, change the search.enabled setting instead. "telegram" is talking to you on Telegram. "transcription" is turning audio into text, for the owner and anyone they invited, whether Cloudflare or their own server does it. The others are what you think with.',
   parameters: Schema.Struct({
     service: Schema.Literals([
       "google",

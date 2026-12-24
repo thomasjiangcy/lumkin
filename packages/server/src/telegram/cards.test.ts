@@ -15,16 +15,8 @@ import {
 } from "./cards.ts";
 
 const origin = "https://lumkin.example";
-const google = cardFor(
-  { ask: { id: "4", toolCallId: "call", kind: "google" }, ranOut: false },
-  42,
-  origin,
-);
-const search = cardFor(
-  { ask: { id: "7", toolCallId: "call", kind: "search" }, ranOut: false },
-  42,
-  origin,
-);
+const google = cardFor({ ask: { id: "4", toolCallId: "call", kind: "google" } }, 42, origin);
+const search = cardFor({ ask: { id: "7", toolCallId: "call", kind: "search" } }, 42, origin);
 const switching = cardFor(
   {
     ask: {
@@ -33,7 +25,6 @@ const switching = cardFor(
       kind: "switch-model",
       to: { provider: "claude_plan", name: null },
     },
-    ranOut: false,
   },
   42,
   origin,
@@ -69,9 +60,7 @@ it("asks with Not now, and a link to the ask's page or a Switch button", () => {
 });
 
 it("sends the owner to Lumkin's page to add a machine, with no code in the chat", () => {
-  expect(
-    cardFor({ ask: { id: "8", toolCallId: "call", kind: "machine" }, ranOut: false }, 42, origin),
-  ).toEqual({
+  expect(cardFor({ ask: { id: "8", toolCallId: "call", kind: "machine" } }, 42, origin)).toEqual({
     chat_id: 42,
     text: "You can add the machine from Lumkin's page.",
     parse_mode: "HTML",
@@ -87,9 +76,7 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
 });
 
 it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
-  expect(
-    cardFor({ ask: { id: "8", toolCallId: "call", kind: "ios" }, ranOut: false }, 42, origin),
-  ).toMatchObject({
+  expect(cardFor({ ask: { id: "8", toolCallId: "call", kind: "ios" } }, 42, origin)).toMatchObject({
     text: "You can connect the Lumkin app from Lumkin's page.",
     reply_markup: {
       inline_keyboard: [
@@ -101,11 +88,7 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
 
 it("sends the owner to Lumkin's page for the key that large files need", () => {
   expect(
-    cardFor(
-      { ask: { id: "8", toolCallId: "call", kind: "large-files" }, ranOut: false },
-      42,
-      origin,
-    ),
+    cardFor({ ask: { id: "8", toolCallId: "call", kind: "large-files" } }, 42, origin),
   ).toMatchObject({
     text: "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page.",
     reply_markup: {
@@ -123,7 +106,7 @@ it.each(["button", "text"] as const)(
   "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
   (pageLinked) => {
     const card = cardFor(
-      { ask: { id: "7", toolCallId: "call", kind: "sign-ins" }, ranOut: false },
+      { ask: { id: "7", toolCallId: "call", kind: "sign-ins" } },
       42,
       origin,
       pageLinked,
@@ -138,7 +121,7 @@ it.each(["button", "text"] as const)(
 
 it("sends the owner to Lumkin's page for an invite's link, and says when they joined", () => {
   const card = cardFor(
-    { ask: { id: "9", toolCallId: "call", kind: "invite", name: "Ana & Co" }, ranOut: false },
+    { ask: { id: "9", toolCallId: "call", kind: "invite", name: "Ana & Co" } },
     42,
     origin,
   );
@@ -159,7 +142,7 @@ const transcribing = (
   pageLinked: "button" | "text" = "button",
 ) =>
   cardFor(
-    { ask: { id: "4", toolCallId: "call", kind: "transcription" }, ranOut: false, local },
+    { ask: { id: "4", toolCallId: "call", kind: "transcription" }, local },
     42,
     origin,
     pageLinked,
@@ -222,12 +205,7 @@ it("writes out Cloudflare's address when Telegram won't take it as a button", ()
 
 it("shows the page's address when Telegram won't take it as a button", () => {
   expect(
-    cardFor(
-      { ask: { id: "4", toolCallId: "call", kind: "google" }, ranOut: false },
-      42,
-      origin,
-      "text",
-    ),
+    cardFor({ ask: { id: "4", toolCallId: "call", kind: "google" } }, 42, origin, "text"),
   ).toEqual({
     chat_id: 42,
     text: "I need Google for this. You set it up on Lumkin's page:\n\n<code>https://lumkin.example/asks/4</code>",
@@ -236,23 +214,8 @@ it("shows the page's address when Telegram won't take it as a button", () => {
   });
 });
 
-it("asks before searching with Parallel's free tier, and offers a key once it runs out", () => {
+it("offers a Parallel account once the free searches run out", () => {
   expect(search).toEqual({
-    chat_id: 42,
-    text: "I'd like to search the web with Parallel for this. It's free up to a limit, and what I search for goes to Parallel.",
-    parse_mode: "HTML",
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "Not now", callback_data: "no:7" },
-          { text: "Search with Parallel", callback_data: "search:7" },
-        ],
-      ],
-    },
-  });
-  expect(
-    cardFor({ ask: { id: "7", toolCallId: "call", kind: "search" }, ranOut: true }, 42, origin),
-  ).toEqual({
     chat_id: 42,
     text: "Parallel's free searches have run out for now. I can search again later, or now if you sign in to Parallel on Lumkin's page.",
     parse_mode: "HTML",
@@ -277,7 +240,6 @@ it("escapes what the card says", () => {
           kind: "switch-model",
           to: { provider: "openai_api", name: "a<b>&c" },
         },
-        ranOut: false,
       },
       42,
       origin,
@@ -292,7 +254,7 @@ it("says how a card was answered, from the recorded answer", () => {
   expect(closedText({ payload: sent, accepted: false })).toBe(`${asked}\n\nNot now.`);
   expect(closedText({ payload: sent, accepted: true })).toBe(`${asked}\n\nConnected.`);
   expect(closedText({ payload: JSON.stringify(search), accepted: true })).toMatch(
-    /\n\nSearching with Parallel\.$/,
+    /\n\nConnected\.$/,
   );
   expect(closedText({ payload: JSON.stringify(switching), accepted: false })).toMatch(
     /\n\nNot now\.$/,
@@ -303,11 +265,7 @@ it("says how a card was answered, from the recorded answer", () => {
 });
 
 const disconnecting = (from: typeof Disconnecting.Type) =>
-  cardFor(
-    { ask: { id: "9", toolCallId: "call", kind: "disconnect", from }, ranOut: false },
-    42,
-    origin,
-  );
+  cardFor({ ask: { id: "9", toolCallId: "call", kind: "disconnect", from } }, 42, origin);
 
 it("says what disconnecting changes, with a Disconnect button", () => {
   const google = disconnecting({
@@ -365,7 +323,7 @@ it("asks before removing a machine, with a Remove button", () => {
 it("reads which button was pressed for which ask", () => {
   expect(pressed("no:4")).toEqual({ answer: "decline", askId: "4" });
   expect(pressed("switch:5")).toEqual({ answer: "switch", askId: "5" });
-  expect(pressed("search:7")).toEqual({ answer: "search", askId: "7" });
+  expect(pressed("search:7")).toBeNull();
   expect(pressed("disconnect:9")).toEqual({ answer: "disconnect", askId: "9" });
   expect(pressed("constructor:9")).toBeNull();
   expect(pressed("switch:")).toBeNull();
@@ -516,7 +474,6 @@ it("says a key it forgets still works until it's deleted where it came from", ()
   for (const from of [
     { ...model, provider: "chatgpt_plan" },
     { ...model, provider: "claude_plan" },
-    { kind: "search", withKey: false },
     { kind: "transcription", keyFor: null },
   ] as const) {
     expect(disconnecting(from).text).not.toContain("forget");
@@ -524,11 +481,7 @@ it("says a key it forgets still works until it's deleted where it came from", ()
 });
 
 const keepingFiles = (files: typeof FileStoreStatus.Type) =>
-  cardFor(
-    { ask: { id: "6", toolCallId: "call", kind: "files" }, ranOut: false, files },
-    42,
-    origin,
-  );
+  cardFor({ ask: { id: "6", toolCallId: "call", kind: "files" }, files }, 42, origin);
 const theServer = { kind: "server" } as const;
 const theBucket = { kind: "bucket", name: "family", host: "s3.example" } as const;
 const moving = {

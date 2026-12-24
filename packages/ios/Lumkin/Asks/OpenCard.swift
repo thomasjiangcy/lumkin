@@ -44,7 +44,7 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
     let (mark, title): (Mark, String) =
       switch kind {
       case "model": (.flame, "Connect a model to think with")
-      case "search": (.parallel, "Turn on web search")
+      case "search": (.parallel, "Get more web searches")
       case "google": (.google, "Connect Google")
       case "telegram": (.telegram, "Connect Telegram")
       case "large-files": (.telegram, "Download big files from Telegram")
@@ -81,7 +81,7 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
     case "google": (.google, "Disconnect \(what.account ?? "Google")?")
     case "model":
       (logo(of: what.provider), "Disconnect your \(named(what.provider, in: credentialNames))?")
-    case "search": (.parallel, "Disconnect web search?")
+    case "search": (.parallel, "Disconnect Parallel?")
     case "transcription": (.audioLines, "Turn off transcription?")
     case "telegram": (.telegram, "Disconnect \(what.account.map { "@\($0)" } ?? "Telegram")?")
     case "machine": (.pcCase, "Remove \(what.name ?? "this machine")?")

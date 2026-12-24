@@ -58,8 +58,8 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "search":
       return {
-        title: "Disconnect web search?",
-        facts: "Lumkin will ask to connect it again the next time it needs to search.",
+        title: "Disconnect Parallel?",
+        facts: "Lumkin can still search the web, just not as much.",
         note: from.withKey ? forgottenKey("Parallel") : null,
       };
     case "transcription":
@@ -117,7 +117,7 @@ export const titleFor = (ask: typeof Ask.Type) => {
     case "model":
       return "Connect a model to think with";
     case "search":
-      return "Turn on web search";
+      return "Get more web searches";
     case "google":
       return "Connect Google";
     case "telegram":

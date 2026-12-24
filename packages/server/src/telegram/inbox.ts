@@ -10,7 +10,7 @@ import { confirmSignIn } from "#login/new-sign-ins.ts";
 import { endSignIn } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
 import { ownerId } from "#people.ts";
-import { decline, nowConnected, switchModel, useFreeSearch } from "#thread/answers.ts";
+import { decline, nowConnected, switchModel } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { isOperator } from "#control/members.ts";
@@ -80,9 +80,6 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
   switch (button.answer) {
     case "decline":
       yield* decline(thread, ask.toolCallId);
-      return {};
-    case "search":
-      yield* useFreeSearch();
       return {};
     case "download":
       if (ask.kind === "transcription") {
