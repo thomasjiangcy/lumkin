@@ -48,9 +48,11 @@ import {
   NewDatabase,
   NewWorkspace,
   ServerDatabase,
+  Servers,
 } from "../new-database.ts";
 import { ServerForOne } from "../one-person.ts";
-import { client, consent, googleSetupAt, startGoogleApi, whoami } from "./google-api.ts";
+import { gmailServer } from "./gmail-server.ts";
+import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
 
 const returnAddress = "http://localhost/connections/google/finish";
 
@@ -75,14 +77,11 @@ const signInAs = (email: string) =>
 const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const { url } = yield* startGoogle;
-    const mcp = yield* startMcpServer(whoami(url));
+    const mcp = yield* startMcpServer(gmailServer(url));
 
     return yield* test.pipe(
       Effect.provide(
-        McpServers.layer.pipe(
-          Layer.provideMerge(googleAt(url, mcp.url)),
-          Layer.provideMerge(NewDatabase),
-        ),
+        Servers.pipe(Layer.provideMerge(googleAt(url, mcp.url)), Layer.provideMerge(NewDatabase)),
       ),
     );
   }).pipe(Effect.scoped);
@@ -98,10 +97,9 @@ const run = (code: string) =>
       ),
     );
 
-const failure = (code: string) =>
-  Effect.map(Effect.flip(codemode.run({ code }, context)), (error) =>
-    error._tag === "ToolFailed" ? error.message : error._tag,
-  );
+const subjects = run(
+  'return (await email.search({})).threads.map(({ subject }) => subject).join(", ")',
+);
 
 it.live("signs in to a Google account, and calls its servers as it", () =>
   withGoogle(
@@ -117,37 +115,9 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
       expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
       expect(render(yield* scriptTools)).toContain(
-        "- gmail works as ana@example.com. Each tool takes the account.\n- gmail.whoami: Says whose account this is.",
+        "email works with these accounts: ana@example.com.\n// Finds email threads",
       );
-      expect(yield* run("return await gmail.whoami({})")).toBe("[Returned]\nana@example.com");
-      expect(yield* run('return await docs("gmail.whoami")')).toContain(
-        'account?: "ana@example.com";',
-      );
-    }),
-  ),
-);
-
-it.live("takes the account to use once there are several", () =>
-  withGoogle(
-    Effect.gen(function* () {
-      yield* setUp;
-      yield* signInAs("ana@example.com");
-      yield* signInAs("bo@example.com");
-
-      expect(render(yield* scriptTools)).toContain(
-        "- gmail works as ana@example.com or bo@example.com. Each tool takes the account.",
-      );
-      expect(
-        yield* run(
-          'return await Promise.all([gmail.whoami({ account: "bo@example.com" }), gmail.whoami({ account: "ana@example.com" })])',
-        ),
-      ).toBe('[Returned]\n[\n  "bo@example.com",\n  "ana@example.com"\n]');
-      expect(yield* failure("await gmail.whoami({})")).toBe(
-        "[The script failed: Error: Say which account: ana@example.com or bo@example.com.]",
-      );
-      expect(yield* failure('await gmail.whoami({ account: "cy@example.com" })')).toBe(
-        "[The script failed: Error: cy@example.com isn't connected. Connected: ana@example.com, bo@example.com.]",
-      );
+      expect(yield* subjects).toBe("[Returned]\nWelcome Ana");
     }),
   ),
 );
@@ -186,11 +156,11 @@ it.live("keeps the account out of what it records about Gmail", () =>
         Effect.gen(function* () {
           yield* setUp;
           yield* signInAs("ana@example.com");
-          yield* run("return await gmail.whoami({})");
+          yield* subjects;
 
-          const { list, tools } = yield* McpServers;
-          const [gmail] = yield* list;
-          const signedOut = { name: "gmail", url: gmail?.url ?? "", account: "cy@example.com" };
+          const { tools } = yield* McpServers;
+          const { urls } = yield* GoogleSetup;
+          const signedOut = { name: "gmail", url: urls.gmail, account: "cy@example.com" };
 
           expect((yield* Effect.flip(tools(signedOut))).message).toBe(
             "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",
@@ -203,7 +173,7 @@ it.live("keeps the account out of what it records about Gmail", () =>
     const names = (yield* spansIn(all)).map(({ name }) => name);
     const everything = everythingIn(all);
 
-    expect(names).toEqual(expect.arrayContaining(["mcp.call", "mcp.tools"]));
+    expect(names).toEqual(expect.arrayContaining(["email.search", "mcp.call"]));
     expect(everything).toContain("no longer lets Lumkin into that account");
     expect(everything).not.toMatch(/(ana|cy)(@|%40)example/);
   }).pipe(Effect.scoped, Effect.provide(Collector)),
@@ -223,7 +193,7 @@ it.live("refreshes a token about to expire", () =>
       const refreshed = Option.map(yield* token("ana@example.com"), Redacted.value);
 
       expect(Option.isSome(refreshed) && refreshed).not.toEqual(first);
-      expect(yield* run("return await gmail.whoami({})")).toBe("[Returned]\nana@example.com");
+      expect(yield* subjects).toBe("[Returned]\nWelcome Ana");
       expect(yield* token("cy@example.com")).toEqual(Option.none());
     }).pipe(Effect.provide(TestClock.layer())),
   ),
@@ -294,7 +264,7 @@ const serving = <A, E, R>(
 ) =>
   Effect.gen(function* () {
     const googleUrl = (yield* startGoogle).url;
-    const mcp = yield* startMcpServer(whoami(googleUrl));
+    const mcp = yield* startMcpServer(gmailServer(googleUrl));
     const { url } = yield* startEmulator(rules);
 
     return yield* test(url).pipe(
@@ -305,9 +275,7 @@ const serving = <A, E, R>(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge([
                 ConnectedToEmulator(url),
-                Layer.fresh(McpServers.layer).pipe(
-                  Layer.provideMerge(googleAt(googleUrl, mcp.url)),
-                ),
+                Layer.fresh(Servers).pipe(Layer.provideMerge(googleAt(googleUrl, mcp.url))),
                 NewWorkspace,
                 inProcess,
                 toListeners,
@@ -386,7 +354,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         });
         expect((yield* read).asks).toEqual([]);
         expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
-          "gmail works as ana@example.com. Each tool takes the account.",
+          "email works with these accounts: ana@example.com.",
         );
       }),
   ),

@@ -11,7 +11,7 @@ import { McpServers } from "#mcp/servers.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
 import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { LocalGoogle, main, NewDatabase } from "./new-database.ts";
+import { LocalGoogle, main, NewDatabase, Servers } from "./new-database.ts";
 
 const context = { threadId: main, callId: "call_0" };
 
@@ -84,7 +84,7 @@ const failure = (code: string) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
-const Servers = McpServers.layer.pipe(Layer.provide(LocalGoogle), Layer.provideMerge(NewDatabase));
+const Connected = Servers.pipe(Layer.provide(LocalGoogle), Layer.provideMerge(NewDatabase));
 
 const connected = Effect.gen(function* () {
   const { url } = yield* startMcpServer(tools);
@@ -100,7 +100,7 @@ it.live("runs a TypeScript script and gives back what it logged and returned", (
       yield* run('const n: number = 2;\nconsole.log("adding", n);\nreturn { sum: n + n };'),
     ).toBe('adding 2\n[Returned]\n{\n  "sum": 4\n}');
     expect(yield* run("const x = 1;")).toBe("[The script logged and returned nothing.]");
-  }).pipe(Effect.provide(Servers)),
+  }).pipe(Effect.provide(Connected)),
 );
 
 it.live("names each connected service and what its functions do", () =>
@@ -110,14 +110,14 @@ it.live("names each connected service and what its functions do", () =>
     expect(render(yield* scriptTools)).toBe(
       [
         "# Tools for scripts",
-        'Call these in a script with the codemode tool. In it, docs("<service>") returns a service\'s full signatures.',
-        "- test.add: Adds two numbers.",
-        "- test.refuse: Always fails.",
-        "- test.picture: Returns a picture.",
-        "- test.weather_now: Says the weather.",
+        'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
+        "test.add: Adds two numbers.",
+        "test.refuse: Always fails.",
+        "test.picture: Returns a picture.",
+        "test.weather_now: Says the weather.",
       ].join("\n"),
     );
-  }).pipe(Effect.scoped, Effect.provide(Servers)),
+  }).pipe(Effect.scoped, Effect.provide(Connected)),
 );
 
 it.live("calls a service's functions, several at once", () =>
@@ -132,7 +132,7 @@ it.live("calls a service's functions, several at once", () =>
     expect(yield* run("return await test.picture({})")).toBe(
       "[Returned]\nHere it is.\n[image left out]",
     );
-  }).pipe(Effect.scoped, Effect.provide(Servers)),
+  }).pipe(Effect.scoped, Effect.provide(Connected)),
 );
 
 it.live("describes a service's functions in TypeScript", () =>
@@ -142,22 +142,18 @@ it.live("describes a service's functions in TypeScript", () =>
     expect(yield* run('return await docs("test.add")')).toBe(
       [
         "[Returned]",
-        "declare const test: {",
-        "  /**",
-        "   * Adds two numbers.",
-        "   * Both must be integers.",
-        "   */",
-        "  add(args: { a: number; b: number; }): Promise<string>;",
-        "};",
+        "// Adds two numbers.",
+        "// Both must be integers.",
+        "test.add(args: { a: number; b: number; }): Promise<string>;",
       ].join("\n"),
     );
     expect(yield* run('return await docs("test")')).toContain(
       "weather_now(args: { city?: string; }): Promise<{ city: string; degrees: number; }>;",
     );
     expect(yield* failure('await docs("other")')).toBe(
-      "[The script failed: Error: No service named other. Connected: test.]",
+      "[The script failed: Error: Nothing is named other. You have: email, test.]",
     );
-  }).pipe(Effect.scoped, Effect.provide(Servers)),
+  }).pipe(Effect.scoped, Effect.provide(Connected)),
 );
 
 it.live("lets the script hear when a call fails, and fails with what it didn't catch", () =>
@@ -176,7 +172,7 @@ it.live("lets the script hear when a call fails, and fails with what it didn't c
       "[The script failed: TypeError: test has no ad. It has add, refuse, picture, weather_now.]",
     );
     expect(yield* failure("return (")).toContain("[The script failed: SyntaxError:");
-  }).pipe(Effect.scoped, Effect.provide(Servers)),
+  }).pipe(Effect.scoped, Effect.provide(Connected)),
 );
 
 it.live("stops a script that never ends, without holding up the server", () =>
@@ -187,13 +183,13 @@ it.live("stops a script that never ends, without holding up the server", () =>
     );
 
     expect(yield* Effect.raceFirst(run("while (true) {}"), ticking)).toBe("ticked");
-  }).pipe(Effect.provide(Servers)),
+  }).pipe(Effect.provide(Connected)),
 );
 
 it.live("says when a service can't be reached", () =>
   Effect.gen(function* () {
     yield* Effect.scoped(connected);
 
-    expect(render(yield* scriptTools)).toContain("- test: couldn't list its tools: test: ");
-  }).pipe(Effect.provide(Servers)),
+    expect(render(yield* scriptTools)).toContain("test: couldn't list its tools: test: ");
+  }).pipe(Effect.provide(Connected)),
 );

@@ -23,7 +23,6 @@ import * as LocalSecrets from "#secrets/local.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { Workers } from "#workers.ts";
 import { Online } from "#machines/online.ts";
-import { McpServers } from "#mcp/servers.ts";
 import { readEvents } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -39,6 +38,7 @@ import {
   ServerSearch,
   withTelegramFiles,
   NewWorkspace,
+  Servers,
 } from "../new-database.ts";
 import { startRecorder } from "../recorder.ts";
 import { startIssuer } from "./issuer.ts";
@@ -75,7 +75,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     TranscriptionModels.layer,
                     withTelegramFiles(Telegram.layer),
                     ServerCalendars,
-                    McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
+                    Servers.pipe(Layer.provideMerge(LocalGoogle)),
                     BundledClaudeCode,
                   ),
                 ),

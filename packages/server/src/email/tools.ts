@@ -1,0 +1,427 @@
+import { DateTime, Effect, Option, Result, Schema } from "effect";
+
+import { isDay, startOfDay } from "#calendar/times.ts";
+import { CallFailed } from "#codemode/run.ts";
+import { readSettings } from "#settings.ts";
+import type { Arguments } from "#tools/tool.ts";
+import { EmailFailed, type EmailService, EmailServices, type Paged } from "./services.ts";
+
+type Connected = { readonly account: string; readonly service: EmailService };
+
+const describe = (description: string) => Schema.String.annotate({ description });
+const optional = Schema.optionalKey;
+
+const accountsConnected = Effect.gen(function* () {
+  const services = yield* EmailServices;
+  const each = yield* Effect.forEach(services, (service) =>
+    Effect.map(service.accounts, (accounts) =>
+      accounts.map((account): Connected => ({ account, service })),
+    ),
+  );
+
+  return each.flat();
+});
+
+export const emailAccounts = Effect.map(accountsConnected, (connected) =>
+  connected.map(({ account }) => account),
+);
+
+const failed = (message: string) => new EmailFailed({ message });
+
+const names = (connected: ReadonlyArray<Connected>) =>
+  connected.map(({ account }) => account).join(", ") || "none";
+
+const connectedTo = Effect.fnUntraced(function* (account: string) {
+  const connected = yield* accountsConnected;
+  const found = connected.find((each) => each.account === account);
+
+  return found ?? (yield* failed(`${account} isn't connected. Connected: ${names(connected)}.`));
+});
+
+const locate = Effect.fnUntraced(function* (id: string) {
+  const connected = yield* accountsConnected;
+  const found = connected.find(({ account }) => id.startsWith(`${account}/`));
+
+  return found === undefined
+    ? yield* failed(
+        `${id} isn't an id from a connected account. Use one that email.search, email.read or email.list_drafts returned. Connected: ${names(connected)}.`,
+      )
+    : { ...found, id: id.slice(found.account.length + 1) };
+});
+
+const idIn = (account: string, id: string) => `${account}/${id}`;
+
+const Next = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+
+const timeZone = Effect.map(readSettings(), (settings) => settings["locale.time_zone"] || "UTC");
+
+const written = (time: number, zone: string) =>
+  DateTime.formatIsoOffset(
+    Option.getOrElse(DateTime.setZoneNamed(DateTime.makeUnsafe(time), zone), () =>
+      DateTime.makeUnsafe(time),
+    ),
+  );
+
+const inEach = Effect.fnUntraced(function* <A extends { readonly at: number }>(
+  asked: { readonly accounts?: ReadonlyArray<string>; readonly next?: string },
+  look: (connected: Connected, after: string | undefined) => Effect.Effect<Paged<A>, EmailFailed>,
+) {
+  const after =
+    asked.next === undefined
+      ? undefined
+      : yield* Schema.decodeUnknownEffect(Next)(asked.next).pipe(
+          Effect.mapError(() => failed("next has to be what the last page returned as next.")),
+        );
+  const wanted =
+    after !== undefined
+      ? yield* Effect.forEach(Object.keys(after), connectedTo)
+      : asked.accounts !== undefined
+        ? yield* Effect.forEach(asked.accounts, connectedTo)
+        : yield* accountsConnected;
+
+  if (wanted.length === 0) {
+    return yield* failed("No email account is connected.");
+  }
+  const looked = yield* Effect.forEach(
+    wanted,
+    (connected) =>
+      Effect.map(Effect.result(look(connected, after?.[connected.account])), (result) => ({
+        account: connected.account,
+        result,
+      })),
+    { concurrency: "unbounded" },
+  );
+  const pages = looked.flatMap(({ account, result }) =>
+    Result.isSuccess(result) ? [{ account, ...result.success }] : [],
+  );
+  const problems = looked.flatMap(({ account, result }) =>
+    Result.isFailure(result) ? [{ account, message: result.failure.message }] : [],
+  );
+  const next = Object.fromEntries(
+    pages.flatMap((page) => (page.next === undefined ? [] : [[page.account, page.next]])),
+  );
+  const hidden = pages.reduce((total, page) => total + page.hidden, 0);
+
+  if (pages.length === 0) {
+    return yield* failed(problems.map(({ message }) => message).join(" "));
+  }
+
+  return {
+    found: pages
+      .flatMap(({ account, found }) => found.map((each) => ({ account, each })))
+      .toSorted((one, other) => other.each.at - one.each.at),
+    rest: {
+      ...(Object.keys(next).length === 0 ? {} : { next: JSON.stringify(next) }),
+      ...(hidden === 0 ? {} : { hidden }),
+      ...(problems.length === 0 ? {} : { problems }),
+    },
+  };
+});
+
+const Rest = {
+  next: optional(
+    describe("There are more. Pass it back, with the same filters, for the next ones"),
+  ),
+  hidden: optional(
+    Schema.Finite.annotate({
+      description:
+        "How many matches the email service held back as spam, suspicious or confidential",
+    }),
+  ),
+  problems: optional(
+    Schema.Array(Schema.Struct({ account: Schema.String, message: Schema.String })).annotate({
+      description: "Accounts that couldn't be searched. Say so",
+    }),
+  ),
+};
+
+const paging = {
+  accounts: optional(
+    Schema.NonEmptyArray(Schema.String).annotate({
+      description: "Which accounts to look in. Leave it out for all of them",
+    }),
+  ),
+  limit: optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({
+      description: "How many from each account, 20 unless given",
+    }),
+  ),
+  next: optional(describe("From the last page")),
+};
+
+const usualLimit = 20;
+
+const addresses = Schema.Array(Schema.String).annotate({ description: "Plain addresses" });
+const body = describe("Plain text, not Markdown");
+
+const dayIn = Effect.fnUntraced(function* (day: string | undefined, zone: string) {
+  if (day === undefined) {
+    return undefined;
+  }
+  return isDay(day)
+    ? yield* Effect.try({
+        try: () => startOfDay(day, zone),
+        catch: () => failed(`There's no such day as ${day}.`),
+      })
+    : yield* failed(`Write ${day} as a day, like 2026-12-24.`);
+});
+
+const jsonSchema = (schema: Schema.Top) =>
+  Schema.toJsonSchemaDocument(schema, { onExcessProperty: "error" }).schema;
+
+const define = <Input extends Arguments, Output extends Schema.Top, R>(made: {
+  readonly name: string;
+  readonly description: string;
+  readonly input: Input;
+  readonly output: Output;
+  readonly run: (args: Input["Type"]) => Effect.Effect<Output["Type"], EmailFailed, R>;
+}) => ({
+  name: made.name,
+  description: made.description,
+  inputSchema: jsonSchema(made.input),
+  outputSchema: jsonSchema(made.output),
+  run: (args: unknown) =>
+    Schema.decodeUnknownEffect(made.input, { onExcessProperty: "error" })(args).pipe(
+      Effect.mapError(({ message }) => new CallFailed({ message })),
+      Effect.flatMap((args) =>
+        Effect.mapError(made.run(args), ({ message }) => new CallFailed({ message })),
+      ),
+    ),
+});
+
+const Saved = Schema.Struct({
+  id: Schema.String,
+  account: Schema.String,
+  link: optional(describe("Opens it in their email")),
+});
+
+const saved = (account: string, { id, link }: { id: string; link: string | undefined }) => ({
+  id: idIn(account, id),
+  account,
+  ...(link === undefined ? {} : { link }),
+});
+
+export const emailTools = [
+  define({
+    name: "search",
+    description:
+      "Finds email threads that match every filter, newest first, in all accounts at once. Shows each thread's latest message. Drafts, spam and trash are left out.",
+    input: Schema.Struct({
+      from: optional(describe("A name or address")),
+      to: optional(describe("A name or address")),
+      subject: optional(describe("Words in the subject")),
+      text: optional(describe('Words anywhere in it. Put an exact phrase in "quotes"')),
+      after: optional(describe("From this day on, like 2026-12-24")),
+      before: optional(describe("Before this day")),
+      unread: optional(Schema.Boolean),
+      in_inbox: optional(Schema.Boolean),
+      has_attachments: optional(Schema.Boolean),
+      ...paging,
+    }),
+    output: Schema.Struct({
+      threads: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          account: Schema.String,
+          subject: Schema.String,
+          from: Schema.String,
+          date: Schema.String,
+          snippet: Schema.String,
+          messages: Schema.Finite.annotate({ description: "How many are in the thread" }),
+          unread: Schema.Boolean,
+        }),
+      ),
+      ...Rest,
+    }),
+    run: Effect.fn("email.search")(function* (args) {
+      const zone = yield* Effect.orDie(timeZone);
+      const query = {
+        from: args.from,
+        to: args.to,
+        subject: args.subject,
+        text: args.text,
+        since: yield* dayIn(args.after, zone),
+        until: yield* dayIn(args.before, zone),
+        unread: args.unread,
+        inInbox: args.in_inbox,
+        hasAttachments: args.has_attachments,
+      };
+      const { found, rest } = yield* inEach(args, ({ account, service }, after) =>
+        service.search(account, { query, limit: args.limit ?? usualLimit, after }),
+      );
+
+      return {
+        threads: found.map(({ account, each: { at, id, ...thread } }) => ({
+          id: idIn(account, id),
+          account,
+          ...thread,
+          date: written(at, zone),
+        })),
+        ...rest,
+      };
+    }),
+  }),
+  define({
+    name: "read",
+    description: "Reads every message in a thread, oldest first. Drafts are left out.",
+    input: Schema.Struct({ thread: describe("Its id, from search") }),
+    output: Schema.Struct({
+      account: Schema.String,
+      subject: Schema.String,
+      messages: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          from: Schema.String,
+          to: Schema.Array(Schema.String),
+          cc: Schema.Array(Schema.String),
+          date: Schema.String,
+          text: Schema.String,
+          attachments: Schema.Array(
+            Schema.Struct({ id: Schema.String, name: Schema.String, type: Schema.String }),
+          ),
+        }),
+      ),
+    }),
+    run: Effect.fn("email.read")(function* ({ thread }) {
+      const { account, service, id } = yield* locate(thread);
+      const zone = yield* Effect.orDie(timeZone);
+      const messages = yield* service.read(account, id);
+
+      return {
+        account,
+        subject: messages[0]?.subject ?? "",
+        messages: messages.map((message) => ({
+          id: idIn(account, message.id),
+          from: message.from,
+          to: message.to,
+          cc: message.cc,
+          date: written(message.at, zone),
+          text: message.text,
+          attachments: message.attachments.map((attachment) => ({
+            ...attachment,
+            id: idIn(account, attachment.id),
+          })),
+        })),
+      };
+    }),
+  }),
+  define({
+    name: "list_drafts",
+    description: "Finds emails that were written but not sent, newest first, in all accounts.",
+    input: Schema.Struct({
+      text: optional(describe("Words anywhere in it")),
+      ...paging,
+    }),
+    output: Schema.Struct({
+      drafts: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          account: Schema.String,
+          to: Schema.Array(Schema.String),
+          subject: Schema.String,
+          text: Schema.String,
+          date: Schema.String,
+        }),
+      ),
+      ...Rest,
+    }),
+    run: Effect.fn("email.listDrafts")(function* (args) {
+      const zone = yield* Effect.orDie(timeZone);
+      const { found, rest } = yield* inEach(args, ({ account, service }, after) =>
+        service.drafts(account, {
+          query: { text: args.text },
+          limit: args.limit ?? usualLimit,
+          after,
+        }),
+      );
+
+      return {
+        drafts: found.map(({ account, each: { at, id, ...draft } }) => ({
+          id: idIn(account, id),
+          account,
+          ...draft,
+          date: written(at, zone),
+        })),
+        ...rest,
+      };
+    }),
+  }),
+  define({
+    name: "create_draft",
+    description:
+      "Writes a draft for the owner to check and send themselves. You can't send email. For a reply, give reply_to and the same subject.",
+    input: Schema.Struct({
+      to: addresses,
+      cc: optional(addresses),
+      bcc: optional(addresses),
+      subject: Schema.String,
+      text: body,
+      reply_to: optional(describe("The id of the message it answers, from read")),
+      from: optional(
+        describe(
+          "The account to write it in. Needed for a new email when there are several: ask the owner if it isn't clear. A reply is always in the account that got the message",
+        ),
+      ),
+    }),
+    output: Saved,
+    run: Effect.fn("email.createDraft")(function* ({ reply_to, from, ...email }) {
+      if (reply_to !== undefined) {
+        const { account, service, id } = yield* locate(reply_to);
+
+        return from !== undefined && from !== account
+          ? yield* failed(`That message is in ${account}, so the reply has to be too.`)
+          : saved(account, yield* service.createDraft(account, email, id));
+      }
+      const connected = yield* accountsConnected;
+      const [only] = connected;
+
+      if (only === undefined) {
+        return yield* failed("No email account is connected.");
+      }
+      if (from === undefined && connected.length > 1) {
+        return yield* failed(`Say which account it's from: ${names(connected)}.`);
+      }
+      const { account, service } = from === undefined ? only : yield* connectedTo(from);
+
+      return saved(account, yield* service.createDraft(account, email, undefined));
+    }),
+  }),
+  define({
+    name: "update_draft",
+    description: "Changes a draft. What you leave out stays as it was.",
+    input: Schema.Struct({
+      draft: describe("Its id, from create_draft or list_drafts"),
+      to: optional(addresses),
+      cc: optional(addresses),
+      bcc: optional(addresses),
+      subject: optional(Schema.String),
+      text: optional(body),
+    }),
+    output: Saved,
+    run: Effect.fn("email.updateDraft")(function* ({ draft, ...email }) {
+      const { account, service, id } = yield* locate(draft);
+
+      return saved(account, yield* service.updateDraft(account, id, email));
+    }),
+  }),
+  define({
+    name: "update",
+    description: "Marks a thread as read or unread, or moves it in or out of the inbox.",
+    input: Schema.Struct({
+      thread: describe("Its id, from search"),
+      unread: optional(Schema.Boolean),
+      archived: optional(Schema.Boolean),
+    }),
+    output: Schema.Struct({}),
+    run: Effect.fn("email.update")(function* ({ thread, unread, archived }) {
+      if (unread === undefined && archived === undefined) {
+        return yield* failed("Say what to change: unread or archived.");
+      }
+      const { account, service, id } = yield* locate(thread);
+
+      yield* service.update(account, id, { unread, archived });
+
+      return {};
+    }),
+  }),
+];

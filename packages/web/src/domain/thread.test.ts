@@ -136,10 +136,20 @@ describe("project", () => {
   });
 
   it("says which services a script used, and which account was connected", () => {
-    expect(
-      toolWords("codemode", { code: 'return await gmail.search_threads({ query: "x" })' }),
-    ).toEqual({ doing: "Using Gmail", did: "Used Gmail" });
-    expect(toolWords("codemode", { code: 'return await docs("gmail")' }).did).toBe("Ran a script");
+    expect(toolWords("codemode", { code: 'return await email.search({ text: "x" })' })).toEqual({
+      doing: "Checking email",
+      did: "Checked email",
+    });
+    expect(toolWords("codemode", { code: "await email.list_drafts({})" }).did).toBe(
+      "Checked email",
+    );
+    expect(toolWords("codemode", { code: "await email.update_draft({ draft })" }).did).toBe(
+      "Drafted an email",
+    );
+    expect(toolWords("codemode", { code: "await email.update({ thread })" }).did).toBe(
+      "Updated email",
+    );
+    expect(toolWords("codemode", { code: 'return await docs("email")' }).did).toBe("Ran a script");
 
     const connect = {
       type: "toolCall" as const,
@@ -535,9 +545,9 @@ describe("summaryOf", () => {
         tool("web__search"),
         tool("web__fetch"),
         tool("web__fetch", {}, { failed: true }),
-        tool("codemode", { code: "gmail.get_thread({ id })" }),
+        tool("codemode", { code: "email.read({ thread })" }),
       ]),
-    ).toBe("Searched the web twice, fetched 3 pages, used Gmail");
+    ).toBe("Searched the web twice, fetched 3 pages, checked email");
   });
 
   it("names three kinds, then how many more", () => {

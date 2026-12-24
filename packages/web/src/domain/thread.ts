@@ -127,14 +127,22 @@ export const connectedWords = (connected: typeof Connected.Type) => {
 
 const asString = (value: unknown) => (typeof value === "string" ? value : "");
 
-const scriptWords = (code: string): ToolWords =>
-  /\bgmail\.\w+\s*\(/.test(code)
-    ? { doing: "Using Gmail", did: "Used Gmail" }
-    : {
-        doing: "Running a script",
-        did: "Ran a script",
-        tally: counted("ran a script", (n) => `ran ${n} scripts`),
-      };
+const scriptWords = (code: string): ToolWords => {
+  if (/\bemail\.\w+_draft\s*\(/.test(code)) {
+    return { doing: "Drafting an email", did: "Drafted an email" };
+  }
+  if (/\bemail\.update\s*\(/.test(code)) {
+    return { doing: "Updating email", did: "Updated email" };
+  }
+  if (/\bemail\.\w+\s*\(/.test(code)) {
+    return { doing: "Checking email", did: "Checked email" };
+  }
+  return {
+    doing: "Running a script",
+    did: "Ran a script",
+    tally: counted("ran a script", (n) => `ran ${n} scripts`),
+  };
+};
 
 const disconnectWords = (service: string, account: string): ToolWords => {
   if (service === "transcription") {

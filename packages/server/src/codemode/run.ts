@@ -12,7 +12,7 @@ export class ScriptFailed extends Data.TaggedError("ScriptFailed")<{
   readonly output: ReadonlyArray<string>;
 }> {}
 
-export type ScriptFunction = (args: unknown) => Effect.Effect<unknown, CallFailed>;
+export type ScriptTool = (args: unknown) => Effect.Effect<unknown, CallFailed>;
 
 type Message = FromWorker | { readonly type: "crashed"; readonly message: string };
 
@@ -23,12 +23,12 @@ const start = (started: Started) =>
 
 export const runScript = Effect.fn("codemode.run")(function* (
   code: string,
-  functions: Readonly<Record<string, ScriptFunction>>,
+  tools: Readonly<Record<string, ScriptTool>>,
 ) {
   const messages = yield* Queue.unbounded<Message>();
   const worker = yield* Effect.acquireRelease(
     Effect.sync(() => {
-      const worker = start({ code, functions: Object.keys(functions) });
+      const worker = start({ code, tools: Object.keys(tools) });
       worker.on("message", (message: FromWorker) => Queue.offerUnsafe(messages, message));
       worker.on("error", ({ message }) =>
         Queue.offerUnsafe(messages, { type: "crashed", message }),
@@ -45,9 +45,7 @@ export const runScript = Effect.fn("codemode.run")(function* (
   );
 
   const answer = ({ id, name, args }: Extract<FromWorker, { type: "call" }>) =>
-    (
-      functions[name]?.(args) ?? Effect.fail(new CallFailed({ message: `There is no ${name}.` }))
-    ).pipe(
+    (tools[name]?.(args) ?? Effect.fail(new CallFailed({ message: `There is no ${name}.` }))).pipe(
       Effect.match({
         onSuccess: (value): ToWorker => ({ id, ok: true, value }),
         onFailure: ({ message }): ToWorker => ({ id, ok: false, message }),

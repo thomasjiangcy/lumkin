@@ -10,6 +10,7 @@ import type { Parallel } from "#connections/parallel.ts";
 import type { Telegram } from "#connections/telegram.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
+import type { EmailServices } from "#email/services.ts";
 import { Environments } from "#environment/environments.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
@@ -59,6 +60,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Updates
     | CalendarServices
     | CalendarSync
+    | EmailServices
     | FileStore
     | ModelConnections
     | Models

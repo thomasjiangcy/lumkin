@@ -9,7 +9,6 @@ import { Clock, Context, Data, Effect, Layer, Option, Redacted, Schema } from "e
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Google } from "#connections/google.ts";
-import { GoogleSetup } from "#connections/google-setup.ts";
 import { version } from "#version.ts";
 
 const Added = Schema.Struct({ name: Schema.String, url: Schema.String });
@@ -27,21 +26,15 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const google = yield* Google;
-  const { urls } = yield* GoogleSetup;
   const findAll = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Added,
     execute: () => sql`select name, url from mcp_servers order by created_at, name`,
   });
-  const list = Effect.gen(function* () {
-    const added = yield* findAll(undefined);
-    const accounts = yield* google.accounts;
-
-    return [
-      ...added.map((server): Server => ({ ...server, account: null })),
-      ...accounts.map((account): Server => ({ name: "gmail", url: urls.gmail, account })),
-    ];
-  }).pipe(Effect.orDie);
+  const list = findAll(undefined).pipe(
+    Effect.map((added) => added.map((server): Server => ({ ...server, account: null }))),
+    Effect.orDie,
+  );
 
   const tokens = new Map<string, string>();
   const signedIn =

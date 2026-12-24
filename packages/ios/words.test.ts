@@ -58,7 +58,14 @@ const calls = [
     (service) => ({ tool: "settings__disconnect", arguments: { service } }),
   ),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
-  ...["gmail.search({})", "calendar.list ()", "gmail"].map((code) => ({
+  ...[
+    "email.search({})",
+    "email.list_drafts({})",
+    "email.create_draft({})",
+    "email.update ({})",
+    "calendar.list ()",
+    "email",
+  ].map((code) => ({
     tool: "codemode",
     arguments: { code },
   })),

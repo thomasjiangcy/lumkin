@@ -24,6 +24,8 @@ import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
 import type { Mtproto } from "#connections/telegram-mtproto.ts";
 import { Online } from "#machines/online.ts";
+import { EmailServices } from "#email/services.ts";
+import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Models } from "#model/models.ts";
 import * as ConnectedSearch from "#search/connected.ts";
@@ -96,6 +98,8 @@ export const OnlyOwnCalendars = CalendarSync.layer.pipe(
   Layer.provideMerge(CalendarServices.layerFrom<never>()),
 );
 
+export const Servers = EmailServices.layerFrom(gmail).pipe(Layer.provideMerge(McpServers.layer));
+
 export const searchAt = (parallelUrl?: string, freeUrl?: string, platformUrl?: string) =>
   ConnectedSearch.layerAt(parallelUrl, freeUrl).pipe(
     Layer.provideMerge(
@@ -133,7 +137,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         Places.layer,
         TranscriptionModels.layer,
         ServerSearch,
-        McpServers.layer.pipe(Layer.provideMerge(LocalGoogle)),
+        Servers.pipe(Layer.provideMerge(LocalGoogle)),
         BundledClaudeCode,
         Online.layerMemory,
         ServerCalendars,

@@ -2,7 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 
 import { Sandbox, SandboxError } from "@earendil-works/djs";
 
-export type Started = { readonly code: string; readonly functions: ReadonlyArray<string> };
+export type Started = { readonly code: string; readonly tools: ReadonlyArray<string> };
 
 export type FromWorker =
   | { readonly type: "call"; readonly id: number; readonly name: string; readonly args: unknown }
@@ -31,7 +31,7 @@ const problems: Partial<Record<SandboxError["kind"], string>> = {
   memory: "The script used too much memory.",
 };
 
-const run = async ({ code, functions }: Started) => {
+const run = async ({ code, tools }: Started) => {
   const port = parentPort;
 
   if (port === null) {
@@ -64,7 +64,7 @@ const run = async ({ code, functions }: Started) => {
 
   const namespaces = new Map<string, Array<string>>();
 
-  for (const name of functions) {
+  for (const name of tools) {
     const [namespace, member] = name.split(".");
 
     if (namespace !== undefined && member !== undefined) {
@@ -78,7 +78,7 @@ const run = async ({ code, functions }: Started) => {
   };
 
   const sandbox = await Sandbox.create({
-    asyncFunctions: Object.fromEntries(functions.map((name) => [name, caller(name)])),
+    asyncFunctions: Object.fromEntries(tools.map((name) => [name, caller(name)])),
     typescript: true,
     jsonBoundary: true,
     memoryLimit,

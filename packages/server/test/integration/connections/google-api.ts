@@ -1,14 +1,42 @@
-import type { IncomingMessage } from "node:http";
-
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createEmulator } from "emulate";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 
 import { GoogleSetup } from "#connections/google-setup.ts";
 
 export const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "GOCSPX-shared" };
 
-export const startGoogleApi = (returnAddress: string) =>
+export type Seeded = {
+  readonly user_email: string;
+  readonly id: string;
+  readonly thread_id: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly cc?: string;
+  readonly subject?: string;
+  readonly body_text?: string;
+  readonly raw?: string;
+  readonly date?: string;
+  readonly label_ids: ReadonlyArray<string>;
+};
+
+const welcome = (email: string, name: string): Seeded => ({
+  user_email: email,
+  id: `welcome-${name}`,
+  thread_id: `welcome-${name}`,
+  from: "hello@example.com",
+  to: email,
+  subject: `Welcome ${name}`,
+  body_text: `Hello, ${name}.`,
+  label_ids: ["INBOX"],
+});
+
+export const startGoogleApi = (
+  returnAddress: string,
+  messages: ReadonlyArray<Seeded> = [
+    welcome("ana@example.com", "Ana"),
+    welcome("bo@example.com", "Bo"),
+  ],
+) =>
   Effect.acquireRelease(
     Effect.promise(() =>
       createEmulator({
@@ -17,6 +45,8 @@ export const startGoogleApi = (returnAddress: string) =>
         seed: {
           google: {
             users: [{ email: "ana@example.com" }, { email: "bo@example.com" }],
+            messages,
+            strict_scopes: true,
             oauth_clients: [
               {
                 client_id: client.clientId,
@@ -31,27 +61,6 @@ export const startGoogleApi = (returnAddress: string) =>
     (emulator) => Effect.promise(() => emulator.close()),
   );
 
-const UserInfo = Schema.Struct({ email: Schema.String });
-
-export const whoami = (googleUrl: string) => (request: IncomingMessage) => {
-  const server = new McpServer({ name: "gmail", version: "1.0.0" });
-
-  server.registerTool("whoami", { description: "Says whose account this is." }, async () => {
-    const response = await fetch(`${googleUrl}/oauth2/v2/userinfo`, {
-      headers: { authorization: request.headers.authorization ?? "" },
-    });
-
-    if (!response.ok) {
-      return { content: [{ type: "text", text: "Not signed in." }], isError: true };
-    }
-    const { email } = Schema.decodeUnknownSync(UserInfo)(await response.json());
-
-    return { content: [{ type: "text", text: email }] };
-  });
-
-  return server;
-};
-
 export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http://127.0.0.1:9") =>
   GoogleSetup.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
@@ -62,7 +71,7 @@ export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http:/
     calendar: calendarUrl,
   });
 
-export const consent = (address: string, email: string) =>
+export const consent = (address: string, email: string, refused?: RegExp) =>
   Effect.promise(async () => {
     const asked = new URL(address);
     const params = asked.searchParams;
@@ -71,7 +80,10 @@ export const consent = (address: string, email: string) =>
       body: new URLSearchParams({
         email,
         redirect_uri: params.get("redirect_uri") ?? "",
-        scope: params.get("scope") ?? "",
+        scope: (params.get("scope") ?? "")
+          .split(" ")
+          .filter((scope) => refused?.test(scope) !== true)
+          .join(" "),
         state: params.get("state") ?? "",
         nonce: "",
         client_id: params.get("client_id") ?? "",
