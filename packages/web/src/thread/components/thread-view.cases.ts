@@ -525,6 +525,54 @@ const addingAccount = [
 ];
 const addAsks = [{ id: uuid(7), toolCallId: "call-add", kind: "google" as const }];
 
+const askingToDraft = [
+  ...lookedInGmail,
+  input(100, "Tell Mariko the paperwork comes on Friday", asked + 120_000),
+  responded(
+    [
+      call("call-permission", [
+        "settings__request_permission",
+        { service: "google", permission: "write_drafts" },
+        "",
+      ]),
+    ],
+    asked + 121_500,
+  ),
+  started("call-permission", asked + 121_600),
+  askedWith("call-permission", asked + 121_700),
+  responded(
+    text("I can put that in your Gmail as a draft, once you allow it. Then you send it."),
+    asked + 123_000,
+  ),
+  finished("done", asked + 123_100),
+];
+const draftAsks = [
+  {
+    id: uuid(7),
+    toolCallId: "call-permission",
+    kind: "permission" as const,
+    service: "google" as const,
+    account: "you@gmail.com",
+    permission: "write_drafts" as const,
+  },
+];
+
+const drafted = [
+  ...askingToDraft,
+  connectedTo(
+    "call-permission",
+    {
+      kind: "permission",
+      service: "google",
+      account: "you@gmail.com",
+      permission: "write_drafts",
+    },
+    asked + 150_000,
+  ),
+  responded(text("The draft is in your Gmail: “The paperwork comes on Friday.”"), asked + 152_000),
+  finished("done", asked + 152_100),
+];
+
 const addedAccount = [
   ...addingAccount,
   connectedTo("call-add", { kind: "google", account: "you@work.com" }, asked + 150_000),
@@ -1653,6 +1701,13 @@ export const ThreadViewCases = Case.make(ThreadView, {
     model: model({ draft: "Which of these", dropping: true }),
     layer: showing(history),
   },
+  "permission-ask": { props, layer: showing(askingToDraft, true, true, draftAsks) },
+  "permission-ask-open": {
+    props,
+    model: model({ expandedAsk: "ask-call-permission" }),
+    layer: showing(askingToDraft, true, true, draftAsks),
+  },
+  "permission-allowed": { props, layer: showing(drafted) },
   "google-ask": { props, layer: showing(askingForGmail, true, true, gmailAsks) },
   "two-asks": { props, layer: showing(askingForTwo, true, true, twoAsks) },
   "model-drawer": {

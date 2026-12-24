@@ -331,7 +331,7 @@ export const GoogleAskNoDeps = Html.component({
             .children(
               account !== null
                 ? `Google stopped letting Lumkin into ${account}, as happens when access is removed or the password changes.`
-                : "Lumkin can read, search, draft and label your mail, and see and change your calendar. It can't send email yet.",
+                : "Lumkin can read your email and calendars. It asks before it does more.",
             ),
           model.signingIn
             ? h.p

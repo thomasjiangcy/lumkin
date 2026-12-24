@@ -16,12 +16,14 @@ import {
 import { HttpClient, HttpClientError, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
+import type { PermissionProblem } from "@lumkin/api";
+import type { Permission } from "@lumkin/api/providers.ts";
 import { forgetConnected, othersConnected, recordConnected } from "#control/connected.ts";
 import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
-import { scopes as wanted } from "#google/permissions.ts";
+import { everything, permissionsIn, reading, scopesFor } from "#google/permissions.ts";
 import { markedForApp } from "./google-in-app.ts";
 import { GoogleSetup } from "./google-setup.ts";
 
@@ -56,12 +58,24 @@ export class GoogleSignInFailed extends Data.TaggedError("GoogleSignInFailed")<{
   readonly reason: string;
 }> {}
 
+export interface AskedFor {
+  readonly askId: string;
+  readonly account: string;
+  readonly permission: typeof Permission.Type;
+}
+
+export class GoogleNotAllowed extends Data.TaggedError("GoogleNotAllowed")<{
+  readonly asked: AskedFor;
+  readonly problem: Omit<typeof PermissionProblem.Type, "at">;
+}> {}
+
 export class GoogleUnreachable extends Data.TaggedError("GoogleUnreachable") {}
 
 interface Pending {
   readonly verifier: string;
   readonly returnAddress: string;
   readonly expiresAt: number;
+  readonly asked: AskedFor | undefined;
 }
 
 const turnedDown = (error: { readonly _tag: string }) =>
@@ -120,7 +134,11 @@ const make = Effect.gen(function* () {
       .execute(HttpClientRequest.post(urls.token).pipe(HttpClientRequest.bodyUrlParams(form)))
       .pipe(Effect.flatMap(HttpIncomingMessage.schemaBodyJson(TokenResponse)));
 
-  const signIn = Effect.fn("google.signIn")(function* (returnAddress: string, inApp = false) {
+  const signIn = Effect.fn("google.signIn")(function* (
+    returnAddress: string,
+    inApp = false,
+    asked?: AskedFor,
+  ) {
     const { clientId } = yield* neededClient;
     const verifier = random(32);
     const state = random(16);
@@ -130,7 +148,10 @@ const make = Effect.gen(function* () {
       (previous) =>
         new Map([
           ...[...previous].filter(([, { expiresAt }]) => expiresAt > now).slice(1 - mostKept),
-          [state, { verifier, returnAddress, expiresAt: now + Duration.toMillis(signInLasts) }],
+          [
+            state,
+            { verifier, returnAddress, expiresAt: now + Duration.toMillis(signInLasts), asked },
+          ],
         ]),
     );
 
@@ -138,15 +159,43 @@ const make = Effect.gen(function* () {
       response_type: "code",
       client_id: clientId,
       redirect_uri: returnAddress,
-      scope: wanted.join(" "),
+      scope: (asked === undefined ? reading : scopesFor(asked.permission)).join(" "),
       state: inApp ? markedForApp(state) : state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
       access_type: "offline",
       prompt: "consent",
+      include_granted_scopes: "true",
+      ...(asked === undefined ? {} : { login_hint: asked.account }),
     });
 
     return { url: `${urls.authorize}?${params.toString()}` };
+  });
+
+  const checkAllowed = Effect.fnUntraced(function* (
+    asked: AskedFor,
+    account: string,
+    scopes: ReadonlyArray<string>,
+  ) {
+    const kept = yield* readTokens(asked.account);
+    const allowed = permissionsIn(scopes);
+    const before = Option.match(kept, {
+      onNone: () => [],
+      onSome: ({ scopes = [] }) => permissionsIn(scopes),
+    });
+
+    if (Option.isNone(kept)) {
+      return yield* failed(`${asked.account} isn't connected anymore`);
+    }
+    if (account !== asked.account) {
+      return yield* new GoogleNotAllowed({ asked, problem: { why: "other-account", account } });
+    }
+    if (!allowed.includes(asked.permission)) {
+      return yield* new GoogleNotAllowed({ asked, problem: { why: "not-allowed" } });
+    }
+    if (!before.every((permission) => allowed.includes(permission))) {
+      return yield* new GoogleNotAllowed({ asked, problem: { why: "left-out" } });
+    }
   });
 
   const finish = Effect.fn("google.finish")(function* (callback: URLSearchParams) {
@@ -162,7 +211,11 @@ const make = Effect.gen(function* () {
     if (Option.isNone(started) || started.value.expiresAt <= now) {
       return yield* failed("it isn't from a sign-in started here, or it took too long");
     }
+    const { asked } = started.value;
     const error = callback.get("error");
+    if (error === "access_denied" && asked !== undefined) {
+      return yield* new GoogleNotAllowed({ asked, problem: { why: "not-allowed" } });
+    }
     if (error !== null) {
       return yield* failed(`Google said ${error}`);
     }
@@ -192,18 +245,25 @@ const make = Effect.gen(function* () {
         Effect.catch(() => failed("Google didn't say which account it is")),
       );
 
-    yield* recordConnected(provider, email, id).pipe(
-      Effect.orDie,
-      Effect.provideService(Control, control),
-    );
-    yield* keepTokens(email, {
+    const tokens = {
       access: response.access_token,
       refresh: response.refresh_token,
       expiresAt: now + response.expires_in * 1000,
-      scopes: scopesIn(response) ?? wanted,
-    });
+      scopes: scopesIn(response) ?? (asked === undefined ? reading : scopesFor(asked.permission)),
+    };
 
-    return email;
+    yield* Effect.gen(function* () {
+      if (asked !== undefined) {
+        yield* checkAllowed(asked, email, tokens.scopes);
+      }
+      yield* recordConnected(provider, email, id).pipe(
+        Effect.orDie,
+        Effect.provideService(Control, control),
+      );
+      yield* keepTokens(email, tokens);
+    }).pipe((effect) => refreshing.withPermit(effect));
+
+    return { account: email, asked };
   });
 
   const token = Effect.fn("google.token")(
@@ -245,7 +305,7 @@ const make = Effect.gen(function* () {
         access: response.value.access_token,
         refresh: response.value.refresh_token ?? kept.value.refresh,
         expiresAt: now + response.value.expires_in * 1000,
-        scopes: scopesIn(response.value) ?? kept.value.scopes ?? wanted,
+        scopes: scopesIn(response.value) ?? kept.value.scopes ?? everything,
       });
 
       return Option.some(Redacted.make(response.value.access_token));
@@ -294,7 +354,7 @@ const make = Effect.gen(function* () {
     scopes: (account) =>
       Effect.map(
         readTokens(account),
-        Option.match({ onNone: () => [], onSome: ({ scopes = wanted }) => scopes }),
+        Option.match({ onNone: () => [], onSome: ({ scopes = everything }) => scopes }),
       ),
     usedByOthers,
     disconnect,
@@ -308,10 +368,14 @@ export class Google extends Context.Service<
     readonly signIn: (
       returnAddress: string,
       inApp?: boolean,
+      asked?: AskedFor,
     ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
     readonly finish: (
       callback: URLSearchParams,
-    ) => Effect.Effect<string, GoogleSignInFailed | SecretError>;
+    ) => Effect.Effect<
+      { readonly account: string; readonly asked: AskedFor | undefined },
+      GoogleSignInFailed | GoogleNotAllowed | SecretError
+    >;
     readonly token: (
       account: string,
     ) => Effect.Effect<

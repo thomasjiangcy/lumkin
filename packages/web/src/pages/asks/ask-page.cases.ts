@@ -63,6 +63,17 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
       [
         ["model", { id: uuid(7), toolCallId: "call_1", kind: "model" }],
         ["google", { id: uuid(7), toolCallId: "call_1", kind: "google" }],
+        [
+          "permission",
+          {
+            id: uuid(7),
+            toolCallId: "call_1",
+            kind: "permission",
+            service: "google",
+            account: "ana@example.com",
+            permission: "write_drafts",
+          },
+        ],
         ["telegram", { id: uuid(7), toolCallId: "call_1", kind: "telegram" }],
         ["transcription", { id: uuid(7), toolCallId: "call_1", kind: "transcription" }],
         ["search", { id: uuid(7), toolCallId: "call_1", kind: "search" }],

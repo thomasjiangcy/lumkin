@@ -214,6 +214,37 @@ describe("project", () => {
       project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
     ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
 
+    const permission = {
+      ...connect,
+      name: "settings__request_permission",
+      arguments: { permission: "write_drafts" },
+    };
+    const allowed = project(
+      [
+        input(1, "Reply to the dentist."),
+        responded([permission], "toolUse"),
+        asked,
+        answered({
+          kind: "permission",
+          service: "google",
+          account: "you@gmail.com",
+          permission: "write_drafts",
+        }),
+      ],
+      [],
+      zone,
+    ).items;
+
+    expect(allowed).toContainEqual(
+      expect.objectContaining({
+        kind: "connected",
+        words: "Lumkin can write drafts in you@gmail.com",
+      }),
+    );
+    expect(summaryOf(allowed.filter((item) => item.kind === "tool"))).toBe(
+      "Got permission to write drafts",
+    );
+
     const machine = { ...connect, name: "machines__add" };
     const added = [
       input(1, "Add my server."),

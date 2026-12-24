@@ -78,7 +78,7 @@ const whyNot = (reason: string, message: string) => {
     case "accessNotConfigured":
       return "the Google Calendar API is off for the app Lumkin signs in with. Whoever set it up can turn it on at Google.";
     case "insufficientPermissions":
-      return "it wasn't given access to the calendar. The owner can sign in again with settings__connect, and tick Calendar.";
+      return "it wasn't given access to the calendar. Ask them with settings__request_permission.";
     case "forbiddenForNonOrganizer":
       return "only whoever organises the event can change that.";
     default:
@@ -196,7 +196,7 @@ export const googleCalendars = Effect.gen(function* () {
     `${urls.calendar}/calendars/${encodeURIComponent(externalId)}/events${path}`;
 
   const calendars = Effect.fnUntraced(function* (account: string) {
-    yield* allowed(account, "read");
+    yield* allowed(account, "read_calendars");
     const all: Array<typeof Listed.Type> = [];
     let page: string | undefined;
 
@@ -226,7 +226,7 @@ export const googleCalendars = Effect.gen(function* () {
   });
 
   const changes = Effect.fnUntraced(function* (calendar: CalendarRef, bookmark: string | null) {
-    yield* allowed(calendar.account, "read");
+    yield* allowed(calendar.account, "read_calendars");
     const changed: Array<Changed> = [];
     let page: string | undefined;
 
@@ -279,7 +279,7 @@ export const googleCalendars = Effect.gen(function* () {
   });
 
   const write = Effect.fnUntraced(function* (calendar: CalendarRef, given: Write, tell: boolean) {
-    yield* allowed(calendar.account, "edit");
+    yield* allowed(calendar.account, "change_events");
     const params = { sendUpdates: tell ? "all" : "none" };
     const send = (request: HttpClientRequest.HttpClientRequest, body: object) =>
       ask(

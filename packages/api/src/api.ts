@@ -30,6 +30,7 @@ import {
 } from "./login.ts";
 import {
   ModelProvider,
+  PermissionAsked,
   TranscriptionProblem,
   TranscriptionProvider,
   TranscriptionService,
@@ -116,7 +117,14 @@ export const AskKind = Schema.Literals([
   "invite",
   "switch-model",
   "disconnect",
+  "permission",
 ]);
+
+export const PermissionProblem = Schema.Struct({
+  at: Schema.Int,
+  why: Schema.Literals(["not-allowed", "other-account", "left-out"]),
+  account: Schema.optionalKey(Schema.String),
+});
 
 export const ModelSwitch = Schema.Struct({
   provider: ModelProvider,
@@ -167,6 +175,12 @@ export const Ask = Schema.Union([
     ...OpenAsk,
     kind: Schema.Literal("disconnect"),
     from: Disconnecting,
+  }),
+  Schema.Struct({
+    ...OpenAsk,
+    kind: Schema.Literal("permission"),
+    ...PermissionAsked.fields,
+    problem: Schema.optionalKey(PermissionProblem),
   }),
 ]);
 

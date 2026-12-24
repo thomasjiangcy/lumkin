@@ -1,5 +1,6 @@
 import { Context, Data, Effect, Layer, type Option, Schema } from "effect";
 
+import type { CalendarPermission } from "@lumkin/api/providers.ts";
 import type { Times } from "./times.ts";
 
 export class ServiceUnavailable extends Data.TaggedError("CalendarServiceUnavailable") {}
@@ -10,11 +11,11 @@ export class ServiceRefused extends Data.TaggedError("CalendarServiceRefused")<{
   readonly why: string;
 }> {}
 
-export type Permission = "read" | "edit";
+export type Permission = typeof CalendarPermission.Type;
 
 export const permissionWords: Record<Permission, string> = {
-  read: "read calendars",
-  edit: "change events",
+  read_calendars: "read calendars",
+  change_events: "change events",
 };
 
 export class ServiceNotAllowed extends Data.TaggedError("CalendarServiceNotAllowed")<{

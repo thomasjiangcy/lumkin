@@ -8,6 +8,8 @@ private let transcription = OpenCard(
 private let search = OpenCard(id: "search", mark: .globe, title: "Get more web searches")
 private let change = OpenCard(
   id: "switch", mark: .anthropic, title: "Switch to your Claude plan?")
+private let permission = OpenCard(
+  id: "permission", mark: .google, title: "Let Lumkin write drafts?")
 private let lost = OpenCard(id: "lost", mark: .google, title: "Connect Google")
 
 private func page(of card: OpenCard) -> CardPage {
@@ -126,6 +128,7 @@ let cards = [
   Case("Cards/open-transcription", Opened(card: transcription)),
   Case("Cards/open-search", Opened(card: search)),
   Case("Cards/open-switch", Opened(card: change)),
+  Case("Cards/open-permission", Opened(card: permission)),
   Case("Cards/new-sign-in", Asking()),
   Case("Cards/new-sign-in-fails", Asking(fails: true)),
   Case("Cards/did-not-open", Opened(card: lost)),

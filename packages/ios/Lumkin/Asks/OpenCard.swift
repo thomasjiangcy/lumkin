@@ -23,7 +23,7 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
   var closesItself: Bool { path.hasPrefix("reconnect/") }
 
   private enum Key: CodingKey {
-    case id, kind, name, to, from
+    case id, kind, name, to, from, permission
   }
 
   init(
@@ -56,6 +56,8 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
       case "invite": (.userPlus, "Invite \(try ask.decode(String.self, forKey: .name))")
       case "switch-model": Self.switching(to: try ask.decode(Subject.self, forKey: .to))
       case "disconnect": Self.disconnecting(try ask.decode(Subject.self, forKey: .from))
+      case "permission":
+        (.google, Self.permission(try ask.decode(String.self, forKey: .permission)))
       default: (.flame, "Lumkin needs something from you")
       }
 
@@ -74,6 +76,17 @@ nonisolated struct OpenCard: Decodable, Identifiable, Equatable {
       }
 
     return (logo(of: model.provider), question)
+  }
+
+  private static func permission(_ asked: String) -> String {
+    switch asked {
+    case "read_email": "Let Lumkin read your email?"
+    case "write_drafts": "Let Lumkin write drafts?"
+    case "organize_email": "Let Lumkin tidy your email?"
+    case "read_calendars": "Let Lumkin see your calendars?"
+    case "change_events": "Let Lumkin change your calendar?"
+    default: "Let Lumkin do one more thing?"
+    }
   }
 
   private static func disconnecting(_ what: Subject) -> (Mark, String) {

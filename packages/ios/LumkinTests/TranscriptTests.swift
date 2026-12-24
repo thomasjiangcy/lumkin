@@ -342,6 +342,26 @@ struct TranscriptTests {
     #expect(declined.last?.words == "lumkin [Skipped connecting Google] Go ahead.")
   }
 
+  @Test func saysWhatLumkinWasAllowed() throws {
+    let allowed = try Told().items(
+      input("Reply to the dentist"),
+      responded(
+        call("c1", "settings__request_permission", #"{"permission": "write_drafts"}"#),
+        stop: "toolUse"),
+      #""type": "tool-finished", "data": {"toolCallId": "c1", "isError": false, "asked": true}"#,
+      responded(text("Once you allow it.")), ended(),
+      #"""
+      "type": "answered", "data": {"toolCallId": "c1", "answer": "connected", "connected":
+        {"kind": "permission", "account": "ana@example.com", "permission": "write_drafts"}}
+      """#)
+
+    #expect(
+      allowed.suffix(2).map(\.words) == [
+        "lumkin [Got permission to write drafts] Once you allow it.",
+        "Lumkin can write drafts in ana@example.com",
+      ])
+  }
+
   @Test func namesEachDayOnce() throws {
     let day = 86_400_000
     let items = try Told().items(

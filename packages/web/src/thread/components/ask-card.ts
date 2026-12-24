@@ -9,6 +9,7 @@ import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
+import { PermissionAsk } from "./permission-ask.ts";
 import { SearchAsk } from "./search-ask.ts";
 import { SignInsAsk } from "./sign-ins-ask.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
@@ -46,6 +47,18 @@ export const AskCard = <M>(
           toolCallId,
           account: null,
           returnAddress: `${origin}/connections/google/finish`,
+        },
+      });
+    case "permission":
+      return PermissionAsk(h, {
+        key,
+        props: {
+          id: key,
+          thread,
+          toolCallId,
+          askId: ask.id,
+          asked: { service: ask.service, account: ask.account, permission: ask.permission },
+          problem: ask.problem ?? null,
         },
       });
     case "telegram":

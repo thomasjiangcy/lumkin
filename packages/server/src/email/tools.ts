@@ -283,7 +283,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       };
       const { found, rest } = yield* inEach(args, (connected, after) =>
         Effect.andThen(
-          allowed(connected, "read"),
+          allowed(connected, "read_email"),
           connected.service.search(connected.account, {
             query,
             limit: args.limit ?? usualLimit,
@@ -325,7 +325,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       ),
     }),
     run: Effect.fn("email.read")(function* ({ thread }) {
-      const { account, service, id } = yield* locate(thread, "read");
+      const { account, service, id } = yield* locate(thread, "read_email");
       const zone = yield* Effect.orDie(timeZone);
       const messages = yield* service.read(account, id);
 
@@ -366,7 +366,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
     ),
     run: Effect.fn("email.fetchAttachments")(function* ({ attachments }) {
       const files = yield* ScriptFiles;
-      const found = yield* Effect.forEach(attachments, (id) => locate(id, "read"));
+      const found = yield* Effect.forEach(attachments, (id) => locate(id, "read_email"));
 
       return yield* Effect.forEach(found, ({ account, service, id }) =>
         files.add(service.attachment(account, id)),
@@ -397,7 +397,10 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       const zone = yield* Effect.orDie(timeZone);
       const { found, rest } = yield* inEach(args, (connected, after) =>
         Effect.andThen(
-          allowed(connected, connected.permissions.includes("draft") ? "draft" : "read"),
+          allowed(
+            connected,
+            connected.permissions.includes("write_drafts") ? "write_drafts" : "read_email",
+          ),
           connected.service.drafts(connected.account, {
             query: { text: args.text },
             limit: args.limit ?? usualLimit,
@@ -437,7 +440,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
     output: Saved,
     run: Effect.fn("email.createDraft")(function* ({ reply_to, from, ...email }) {
       if (reply_to !== undefined) {
-        const { account, service, id } = yield* locate(reply_to, "draft");
+        const { account, service, id } = yield* locate(reply_to, "write_drafts");
 
         return from !== undefined && from !== account
           ? yield* failed(`That message is in ${account}, so the reply has to be too.`)
@@ -455,7 +458,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       const writing = from === undefined ? only : yield* connectedTo(from);
       const { account, service } = writing;
 
-      yield* allowed(writing, "draft");
+      yield* allowed(writing, "write_drafts");
 
       return saved(account, yield* service.createDraft(account, email, undefined));
     }),
@@ -473,7 +476,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
     }),
     output: Saved,
     run: Effect.fn("email.updateDraft")(function* ({ draft, ...email }) {
-      const { account, service, id } = yield* locate(draft, "draft");
+      const { account, service, id } = yield* locate(draft, "write_drafts");
 
       return saved(account, yield* service.updateDraft(account, id, email));
     }),
@@ -491,7 +494,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       if (unread === undefined && archived === undefined) {
         return yield* failed("Say what to change: unread or archived.");
       }
-      const { account, service, id } = yield* locate(thread, "organize");
+      const { account, service, id } = yield* locate(thread, "organize_email");
 
       yield* service.update(account, id, { unread, archived });
 

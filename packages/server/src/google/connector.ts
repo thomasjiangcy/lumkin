@@ -8,11 +8,10 @@ import { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
-import { permissionWords as calendarWords } from "#calendar/services.ts";
-import { permissionWords as emailWords } from "#email/services.ts";
+import { permissionWords } from "#connections/permissions.ts";
 import { service } from "./calendars.ts";
 import { mailbox } from "./mailbox.ts";
-import { calendarPermissions, emailPermissions } from "./permissions.ts";
+import { permissionsIn } from "./permissions.ts";
 
 const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
@@ -41,20 +40,38 @@ const listed = (words: ReadonlyArray<string>) =>
   words.length === 0 ? "nothing" : words.join(", ");
 
 export const connectedResult = (account: string, scopes: ReadonlyArray<string>) => {
-  const allowed = [
-    ...emailPermissions(scopes).map((permission) => emailWords[permission]),
-    ...calendarPermissions(scopes).map((permission) => calendarWords[permission]),
-  ];
-  const left = [...Object.values(emailWords), ...Object.values(calendarWords)].filter(
-    (words) => !allowed.includes(words),
-  );
+  const allowed = permissionsIn(scopes).map((permission) => permissionWords[permission]);
+  const left = Object.values(permissionWords).filter((words) => !allowed.includes(words));
 
   return [
     `The owner connected ${account}, and lets you: ${listed(allowed)}.`,
-    ...(left.length === 0 ? [] : [`They haven't let you: ${listed(left)}.`]),
+    ...(left.length === 0
+      ? []
+      : [
+          `They haven't let you: ${listed(left)}. Ask with settings__request_permission once a task needs one of these.`,
+        ]),
     "Its calendars are with the calendar tools, and its email is with the email tools for scripts.",
   ].join(" ");
 };
+
+export const leftOut = (scopes: ReadonlyArray<string>) => {
+  const allowed = permissionsIn(scopes);
+
+  return [
+    ...(allowed.includes("read_email") ? [] : ["email" as const]),
+    ...(allowed.includes("read_calendars") ? [] : ["calendars" as const]),
+  ];
+};
+
+const permissions = Effect.fn("google.connector.permissions")(function* (account: string) {
+  const google = yield* Google;
+  const signedOut = yield* google.token(account).pipe(
+    Effect.map(Option.isNone),
+    Effect.catchTag("HttpClientError", () => Effect.succeed(false)),
+  );
+
+  return signedOut ? Option.none() : Option.some(permissionsIn(yield* google.scopes(account)));
+}, Effect.orDie);
 
 export const disconnectedResult = (account: string) =>
   `The owner disconnected ${account}, so you can't use it anymore. Your copy of its calendars is gone, and so are the reminders about those events.`;
@@ -85,6 +102,7 @@ export const googleConnector = Effect.map(
       '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
     blockedReason: Effect.provide(blockedReason, context),
     connections: Effect.provide(connections, context),
+    permissions: (account) => Effect.provide(permissions(account), context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );

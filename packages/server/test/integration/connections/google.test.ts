@@ -17,7 +17,7 @@ import { TestClock } from "effect/testing";
 
 import { connectedResult, disconnectedResult } from "#google/connector.ts";
 import { mailbox } from "#google/mailbox.ts";
-import { calendarPermissions, emailPermissions, scopes } from "#google/permissions.ts";
+import { calendarPermissions, emailPermissions, everything, reading } from "#google/permissions.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { forgetConnected, recordConnected } from "#control/connected.ts";
@@ -117,7 +117,7 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
 
       yield* setUp;
 
-      expect(yield* signInAs("ana@example.com")).toBe("ana@example.com");
+      expect((yield* signInAs("ana@example.com")).account).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
       expect(render(yield* scriptTools)).toContain(
         "ana@example.com (read email, write drafts, archive email and mark it as read).\n// Finds email threads",
@@ -142,7 +142,7 @@ it.live("turns down what didn't come from a sign-in started here, or came twice"
           reason: "it isn't from a sign-in started here, or it took too long",
         }),
       );
-      expect(yield* finish(sentBack)).toBe("ana@example.com");
+      expect((yield* finish(sentBack)).account).toBe("ana@example.com");
       expect(yield* Effect.flip(finish(sentBack))).toEqual(
         new GoogleSignInFailed({
           reason: "it isn't from a sign-in started here, or it took too long",
@@ -211,7 +211,9 @@ it.live("learns what an account connected before allowed, the first time it's us
       const name = "google/account/ana@example.com";
       yield* setUp;
       yield* google.finish(
-        yield* consent((yield* google.signIn(returnAddress)).url, "ana@example.com", /gmail/),
+        yield* consent((yield* google.signIn(returnAddress)).url, "ana@example.com", {
+          refused: /gmail/,
+        }),
       );
       const kept = yield* Schema.decodeEffect(KeptBefore)(
         Redacted.value(Option.getOrThrow(yield* secrets.get(name))),
@@ -222,8 +224,8 @@ it.live("learns what an account connected before allowed, the first time it's us
       const learned = Option.map(yield* google.token("ana@example.com"), Redacted.value);
       expect(emailPermissions(yield* google.scopes("ana@example.com"))).toEqual([]);
       expect(calendarPermissions(yield* google.scopes("ana@example.com"))).toEqual([
-        "read",
-        "edit",
+        "read_calendars",
+        "change_events",
       ]);
       expect(Option.map(yield* google.token("ana@example.com"), Redacted.value)).toEqual(learned);
     }).pipe(Effect.provide(LocalSecrets.layer)),
@@ -236,6 +238,10 @@ const Read = Schema.Struct({
       toolCallId: Schema.String,
       kind: Schema.String,
       from: Schema.optionalKey(Schema.Unknown),
+      id: Schema.String,
+      account: Schema.optionalKey(Schema.String),
+      permission: Schema.optionalKey(Schema.String),
+      problem: Schema.optionalKey(Schema.Unknown),
     }),
   ),
 });
@@ -349,7 +355,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         yield* post("/threads/main/messages", { content: [{ type: "text", text: "My mail?" }] });
         const ask = yield* asked;
         const { toolCallId } = ask;
-        expect(ask).toEqual({ toolCallId, kind: "google" });
+        expect(ask).toEqual({ id: ask.id, toolCallId, kind: "google" });
         expect(yield* status).toEqual({ clientSaved: true, canSetUp: true, accounts: [] });
 
         const started = yield* redirected("/connections/google/start");
@@ -367,7 +373,7 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
           toolCallId,
           answer: "connected",
           connected: { kind: "google", account: "ana@example.com" },
-          result: connectedResult("ana@example.com", scopes),
+          result: connectedResult("ana@example.com", everything),
         });
         expect(yield* status).toEqual({
           clientSaved: true,
@@ -386,6 +392,159 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         expect((yield* read).asks).toEqual([]);
         expect(JSON.stringify((yield* calls(url)).at(-1))).toContain(
           "ana@example.com (read email, write drafts, archive email and mark it as read).",
+        );
+      }),
+  ),
+);
+
+const askedOfGoogle = (location: string | undefined) => {
+  const params = new URL(location ?? "").searchParams;
+
+  return {
+    scope: params.get("scope")?.split(" "),
+    hint: params.get("login_hint"),
+    keeping: params.get("include_granted_scopes"),
+  };
+};
+
+it.live("asks for reading first, then for one more thing once a task needs it", () =>
+  serving(
+    [
+      {
+        id: "answered",
+        match: { textContains: "<answer" },
+        reply: [{ type: "text", text: "Ok." }],
+      },
+      {
+        id: "disconnect",
+        match: { textContains: "Disconnect Google", hasToolResult: false },
+        reply: [
+          { type: "tool_call", name: "settings__disconnect", arguments: { service: "google" } },
+        ],
+      },
+      {
+        id: "request",
+        match: { hasToolResult: false },
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__request_permission",
+            arguments: { service: "google", permission: "write_drafts" },
+          },
+        ],
+      },
+      { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+    ],
+    () =>
+      Effect.gen(function* () {
+        const say = (text: string) =>
+          post("/threads/main/messages", { content: [{ type: "text", text }] });
+        const permissions = Effect.gen(function* () {
+          const google = yield* Google;
+          const scopes = yield* google.scopes("ana@example.com");
+
+          return [...emailPermissions(scopes), ...calendarPermissions(scopes)];
+        });
+        yield* post("/connections/google/client", client);
+
+        const first = yield* redirected("/connections/google/start");
+        expect(askedOfGoogle(first.location)).toEqual({
+          scope: reading,
+          hint: null,
+          keeping: "true",
+        });
+        const connected = yield* consent(first.location ?? "", "ana@example.com", { already: [] });
+        yield* HttpClient.get(`/connections/google/finish?${connected.toString()}`);
+        expect(yield* permissions).toEqual(["read_email", "read_calendars"]);
+
+        yield* say("Tell the dentist Tuesday works");
+        const ask = yield* asked;
+        expect(ask).toMatchObject({
+          kind: "permission",
+          account: "ana@example.com",
+          permission: "write_drafts",
+        });
+        expect(ask.problem).toBeUndefined();
+
+        const start = `/connections/google/start?ask=${ask.id}`;
+        const finish = (sentBack: URLSearchParams) =>
+          Effect.flatMap(
+            HttpClient.get(`/connections/google/finish?${sentBack.toString()}`),
+            (response) => response.text,
+          );
+        const answering = (
+          email: string,
+          options: { already?: ReadonlyArray<string>; refused?: RegExp },
+        ) =>
+          Effect.gen(function* () {
+            const { location } = yield* redirected(start);
+            return yield* finish(yield* consent(location ?? "", email, options));
+          });
+        const problem = Effect.map(asked, ({ problem }) => problem);
+        const { location } = yield* redirected(start);
+        expect(askedOfGoogle(location)).toEqual({
+          scope: ["openid", "email", "https://www.googleapis.com/auth/gmail.compose"],
+          hint: "ana@example.com",
+          keeping: "true",
+        });
+
+        const state = new URL(location ?? "").searchParams.get("state") ?? "";
+        expect(yield* finish(new URLSearchParams({ state, error: "access_denied" }))).toContain(
+          "Google says you didn't allow it.",
+        );
+        expect(yield* problem).toMatchObject({ why: "not-allowed" });
+
+        yield* answering("bo@example.com", { already: reading });
+        expect(yield* problem).toMatchObject({ why: "other-account", account: "bo@example.com" });
+        expect(yield* status).toMatchObject({ accounts: ["ana@example.com"] });
+
+        yield* answering("ana@example.com", { already: reading, refused: /compose/ });
+        expect(yield* problem).toMatchObject({ why: "not-allowed" });
+
+        yield* answering("ana@example.com", { already: [] });
+        expect(yield* problem).toMatchObject({ why: "left-out" });
+        expect(yield* permissions).toEqual(["read_email", "read_calendars"]);
+
+        yield* finishedTurn;
+        yield* say("Try again");
+        yield* soon(
+          log.pipe(
+            Effect.filterOrFail(
+              (events) => events.filter(({ type }) => type === "tool-finished").length === 2,
+            ),
+          ),
+        );
+        yield* finishedTurn;
+        expect((yield* read).asks).toHaveLength(1);
+
+        expect(yield* answering("ana@example.com", { already: reading })).toBe(
+          "Allowed. You can close this tab and go back to Lumkin.",
+        );
+        expect(answerOf(yield* answeredTurn)).toEqual({
+          toolCallId: ask.toolCallId,
+          answer: "connected",
+          connected: {
+            kind: "permission",
+            service: "google",
+            account: "ana@example.com",
+            permission: "write_drafts",
+          },
+          result: "The owner lets you write drafts in ana@example.com now.",
+        });
+        expect(yield* permissions).toEqual(["read_email", "write_drafts", "read_calendars"]);
+        expect((yield* read).asks).toEqual([]);
+        expect((yield* redirected(start)).status).toBe(404);
+        expect((yield* redirected("/connections/google/start?ask=none")).status).toBe(404);
+
+        yield* say("And another");
+        yield* soon(
+          log.pipe(
+            Effect.filterOrFail((events) =>
+              JSON.stringify(events).includes(
+                "The owner already lets you write drafts in ana@example.com.",
+              ),
+            ),
+          ),
         );
       }),
   ),
@@ -440,6 +599,7 @@ it.live("disconnects one Google account once the owner says so", () =>
         yield* say("Ana's.");
         const ask = yield* asked;
         expect(ask).toEqual({
+          id: ask.id,
           toolCallId: ask.toolCallId,
           kind: "disconnect",
           from: { kind: "google", account: "ana@example.com", usedByOthers: false },

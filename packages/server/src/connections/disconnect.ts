@@ -6,6 +6,7 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
 import { Updates } from "#updates.ts";
 import { accountOf, Connectors, type Disconnected } from "./connectors.ts";
+import { accountGone } from "./permissions.ts";
 
 const letGo = Effect.fn("disconnect.letGo")(function* (from: typeof Disconnecting.Type) {
   if (from.kind === "machine") {
@@ -35,6 +36,9 @@ export const disconnect = Effect.fn("disconnect.accept")(function* (
   const { result, afterwards }: Disconnected = yield* letGo(from.value);
 
   yield* acceptAsk(threadId, toolCallId, result);
+  if (from.value.kind === "google") {
+    yield* accountGone(from.value.kind, from.value.account);
+  }
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   yield* carryOn(threadId);
   yield* afterwards ?? Effect.void;

@@ -2,6 +2,7 @@ import { createEmulator } from "emulate";
 import { Effect } from "effect";
 
 import { GoogleSetup } from "#connections/google-setup.ts";
+import { everything } from "#google/permissions.ts";
 
 export const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "GOCSPX-shared" };
 
@@ -72,7 +73,14 @@ export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http:/
     calendar: calendarUrl,
   });
 
-export const consent = (address: string, email: string, refused?: RegExp) =>
+export const consent = (
+  address: string,
+  email: string,
+  {
+    already = everything,
+    refused,
+  }: { readonly already?: ReadonlyArray<string>; readonly refused?: RegExp } = {},
+) =>
   Effect.promise(async () => {
     const asked = new URL(address);
     const params = asked.searchParams;
@@ -81,8 +89,7 @@ export const consent = (address: string, email: string, refused?: RegExp) =>
       body: new URLSearchParams({
         email,
         redirect_uri: params.get("redirect_uri") ?? "",
-        scope: (params.get("scope") ?? "")
-          .split(" ")
+        scope: [...new Set([...(params.get("scope") ?? "").split(" "), ...already])]
           .filter((scope) => refused?.test(scope) !== true)
           .join(" "),
         state: params.get("state") ?? "",
