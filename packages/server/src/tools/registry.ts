@@ -45,6 +45,7 @@ import {
 } from "./calendar.ts";
 import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
+import { closeCard } from "./close-card.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
@@ -184,6 +185,7 @@ export const toolsFor = (
     withContext(renameMachine, services),
     withContext(removeMachine, services),
     withContext(disconnect, services),
+    withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     withContext(updateSetting, services),
     withContext(query, services),

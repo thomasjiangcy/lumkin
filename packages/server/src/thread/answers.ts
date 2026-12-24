@@ -16,13 +16,19 @@ export const carryOn = Effect.fn("answers.carryOn")(function* (threadId: string)
 export const decline = Effect.fn("answers.decline")(function* (
   threadId: string,
   toolCallId: string,
+  result?: string,
 ) {
-  if (!(yield* declineAsk(threadId, toolCallId))) {
+  if (!(yield* declineAsk(threadId, toolCallId, result))) {
     return false;
   }
   yield* carryOn(threadId);
   return true;
 });
+
+export const closedResult = "You closed this card.";
+
+export const closeAsk = (threadId: string, toolCallId: string) =>
+  decline(threadId, toolCallId, closedResult);
 
 export const switchedResult = (provider: Provider, name: string | null) =>
   name === null

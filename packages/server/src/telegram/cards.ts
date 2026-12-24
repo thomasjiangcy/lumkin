@@ -286,7 +286,13 @@ const Sent = Schema.fromJsonString(
   }),
 );
 
-export const closedText = (card: { readonly payload: string; readonly accepted: boolean }) => {
+interface Answered {
+  readonly payload: string;
+  readonly accepted: boolean;
+  readonly closed: boolean;
+}
+
+export const closedText = (card: Answered) => {
   const sent = Schema.decodeUnknownSync(Sent)(card.payload);
   const pressedWith = (answer: string) =>
     sent.reply_markup.inline_keyboard
@@ -301,31 +307,30 @@ export const closedText = (card: { readonly payload: string; readonly accepted: 
   if (card.accepted && (pressedWith("clear") || sent.text.startsWith(deletingWords))) {
     return "The old copies of your files are deleted.";
   }
-  const said = !card.accepted
-    ? "Not now."
-    : sent.text.startsWith(signInsWords)
-      ? "Done."
-      : pressedWith("switch")
-        ? "Switched."
-        : offered("Remove")
-          ? "Removed."
-          : offered("Turn off")
-            ? "Turned off."
-            : offered("Get the link")
-              ? "Joined."
-              : offered("See it")
-                ? "Done."
-                : pressedWith("disconnect")
-                  ? "Disconnected."
-                  : "Connected.";
+  const said = card.closed
+    ? "Closed."
+    : !card.accepted
+      ? "Not now."
+      : sent.text.startsWith(signInsWords)
+        ? "Done."
+        : pressedWith("switch")
+          ? "Switched."
+          : offered("Remove")
+            ? "Removed."
+            : offered("Turn off")
+              ? "Turned off."
+              : offered("Get the link")
+                ? "Joined."
+                : offered("See it")
+                  ? "Done."
+                  : pressedWith("disconnect")
+                    ? "Disconnected."
+                    : "Connected.";
 
   return `${sent.text}\n\n${said}`;
 };
 
-export const closedCard = (
-  card: { readonly payload: string; readonly accepted: boolean },
-  chatId: number,
-): Card => ({
+export const closedCard = (card: Answered, chatId: number): Card => ({
   chat_id: chatId,
   text: closedText(card),
   parse_mode: "HTML",

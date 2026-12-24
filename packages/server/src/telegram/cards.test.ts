@@ -113,7 +113,7 @@ it.each(["button", "text"] as const)(
     );
 
     expect(JSON.stringify(card)).toContain("https://lumkin.example/asks/7");
-    expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(
+    expect(closedText({ payload: JSON.stringify(card), accepted: true, closed: false })).toMatch(
       /^You can see where you're signed in on Lumkin's page[^]*\n\nDone\.$/,
     );
   },
@@ -134,7 +134,9 @@ it("sends the owner to Lumkin's page for an invite's link, and says when they jo
       ],
     },
   });
-  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/Joined\.$/);
+  expect(closedText({ payload: JSON.stringify(card), accepted: true, closed: false })).toMatch(
+    /Joined\.$/,
+  );
 });
 
 const transcribing = (
@@ -186,7 +188,7 @@ it("shows a download that's running or stopped, the same however far it is", () 
       inline_keyboard: [[{ text: "Try again", callback_data: "download:4" }, cloudflare], [notNow]],
     },
   });
-  expect(closedText({ payload: JSON.stringify(running), accepted: true })).toBe(
+  expect(closedText({ payload: JSON.stringify(running), accepted: true, closed: false })).toBe(
     "I can transcribe audio now.",
   );
 });
@@ -251,15 +253,20 @@ it("says how a card was answered, from the recorded answer", () => {
   const sent = JSON.stringify(google);
   const asked = "I need Google for this. You set it up on Lumkin's page.";
 
-  expect(closedText({ payload: sent, accepted: false })).toBe(`${asked}\n\nNot now.`);
-  expect(closedText({ payload: sent, accepted: true })).toBe(`${asked}\n\nConnected.`);
-  expect(closedText({ payload: JSON.stringify(search), accepted: true })).toMatch(
+  expect(closedText({ payload: sent, accepted: false, closed: false })).toBe(
+    `${asked}\n\nNot now.`,
+  );
+  expect(closedText({ payload: sent, accepted: false, closed: true })).toBe(`${asked}\n\nClosed.`);
+  expect(closedText({ payload: sent, accepted: true, closed: false })).toBe(
+    `${asked}\n\nConnected.`,
+  );
+  expect(closedText({ payload: JSON.stringify(search), accepted: true, closed: false })).toMatch(
     /\n\nConnected\.$/,
   );
-  expect(closedText({ payload: JSON.stringify(switching), accepted: false })).toMatch(
-    /\n\nNot now\.$/,
-  );
-  expect(closedText({ payload: JSON.stringify(switching), accepted: true })).toMatch(
+  expect(
+    closedText({ payload: JSON.stringify(switching), accepted: false, closed: false }),
+  ).toMatch(/\n\nNot now\.$/);
+  expect(closedText({ payload: JSON.stringify(switching), accepted: true, closed: false })).toMatch(
     /\n\nSwitched\.$/,
   );
 });
@@ -282,7 +289,7 @@ it("says what disconnecting changes, with a Disconnect button", () => {
       { text: "Disconnect", callback_data: "disconnect:9" },
     ],
   ]);
-  expect(closedText({ payload: JSON.stringify(google), accepted: true })).toMatch(
+  expect(closedText({ payload: JSON.stringify(google), accepted: true, closed: false })).toMatch(
     /\n\nDisconnected\.$/,
   );
   const quiet =
@@ -317,7 +324,9 @@ it("asks before removing a machine, with a Remove button", () => {
       { text: "Remove", callback_data: "disconnect:9" },
     ],
   ]);
-  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(/\n\nRemoved\.$/);
+  expect(closedText({ payload: JSON.stringify(card), accepted: true, closed: false })).toMatch(
+    /\n\nRemoved\.$/,
+  );
 });
 
 it("reads which button was pressed for which ask", () => {
@@ -453,7 +462,7 @@ it("asks before turning off transcription, with a Turn off button", () => {
       { text: "Turn off", callback_data: "disconnect:9" },
     ],
   ]);
-  expect(closedText({ payload: JSON.stringify(card), accepted: true })).toMatch(
+  expect(closedText({ payload: JSON.stringify(card), accepted: true, closed: false })).toMatch(
     /\n\nTurned off\.$/,
   );
 });
@@ -539,9 +548,11 @@ it("asks before deleting old copies, and says when they're gone", () => {
     asking,
     keepingFiles({ _tag: "Deleting", place: theBucket, old: theServer }),
   ]) {
-    expect(closedText({ payload: JSON.stringify(card), accepted: true })).toBe(
+    expect(closedText({ payload: JSON.stringify(card), accepted: true, closed: false })).toBe(
       "The old copies of your files are deleted.",
     );
   }
-  expect(closedText({ payload: JSON.stringify(asking), accepted: false })).toMatch(/Not now\.$/);
+  expect(closedText({ payload: JSON.stringify(asking), accepted: false, closed: false })).toMatch(
+    /Not now\.$/,
+  );
 });

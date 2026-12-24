@@ -195,10 +195,13 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
       externalId: Schema.String,
       payload: Schema.String,
       accepted: Schema.BooleanFromBit,
+      closed: Schema.BooleanFromBit,
     }),
     execute: (id) => sql`
       select sent.external_id as externalId, sent.payload,
-        coalesce(json_extract(answered.data, '$.answer'), asks.answer) = 'connected' as accepted
+        coalesce(json_extract(answered.data, '$.answer'), asks.answer) = 'connected' as accepted,
+        coalesce(json_extract(answered.data, '$.answer'), asks.answer) = 'declined'
+          and coalesce(json_extract(answered.data, '$.result'), asks.result) is not null as closed
       from external_messages sent
       join events started on started.id = sent.event_id and started.type = 'tool-started'
       left join asks on asks.thread_id = started.thread_id

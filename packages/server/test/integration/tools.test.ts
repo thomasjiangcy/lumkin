@@ -401,6 +401,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "rename_machine",
       "remove_machine",
       "disconnect",
+      "close_card",
       "reply_in_thread",
       "update_setting",
       "query",
