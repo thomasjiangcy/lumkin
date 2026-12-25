@@ -20,6 +20,7 @@
     "@effect/sql-sqlite-node": "4.1.7",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
     "@fuman/node": "0.0.24",
+    "@huggingface/tokenizers": "0.3.0",
     "@lumkin/api": "workspace:*",
     "@lumkin/words": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -38,6 +39,7 @@
     "mediabunny": "1.66.8",
     "mpg123-decoder": "1.0.3",
     "node-pty": "1.2.0-beta.18",
+    "onnxruntime-node": "1.31.1",
     "request-filtering-agent": "3.3.1",
     "rrule-temporal": "2.3.2",
     "transcribe-cpp": "0.6.0"

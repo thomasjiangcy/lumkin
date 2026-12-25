@@ -11,6 +11,8 @@ allowBuilds:
   lefthook: true
   # Its install script only checks for its prebuilt binary, which it ships for each platform Lumkin runs on.
   node-pty: false
+  # Its install script only fetches files for Nvidia graphics cards, which Lumkin doesn't use.
+  onnxruntime-node: false
 
 # Only the Redis module needs this peer, and Lumkin does not use it.
 packageExtensions:
