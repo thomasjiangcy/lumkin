@@ -4,6 +4,7 @@ import { Effect, Schema } from "effect";
 
 import { Logo } from "#components/logos.ts";
 import { AskFlag, AskHead, Connected, Download, DownloadBar, downloadWords } from "./ask.ts";
+import { words } from "#words.ts";
 
 export const ClaudeState = Schema.Struct({
   state: Schema.Literals([
@@ -84,16 +85,16 @@ export const ClaudeSignIn = Mount.make("ClaudeSignIn", {}, (element: HTMLElement
 );
 
 const claudeStatus: Readonly<Record<Claude["state"], string>> = {
-  checking: "Checking…",
-  absent: "Needs a 150 MB download",
-  downloading: "Downloading…",
-  "download-failed": "Couldn't download",
-  "signed-out": "Not signed in",
-  "signing-in": "Signing in…",
-  "signed-in": "Signed in",
-  connecting: "Signed in",
-  unavailable: "Couldn't check your sign-in",
-  "no-sign-in": "Couldn't open the sign-in",
+  checking: words.buttonsChecking,
+  absent: words.claudeCardNeedsDownload,
+  downloading: words.buttonsDownloading,
+  "download-failed": words.claudeCardCouldNotDownload,
+  "signed-out": words.claudeCardSignedOut,
+  "signing-in": words.buttonsSigningIn,
+  "signed-in": words.claudeCardSignedIn,
+  connecting: words.claudeCardSignedIn,
+  unavailable: words.claudeCardCouldNotCheck,
+  "no-sign-in": words.claudeCardCouldNotOpen,
 };
 
 export const ClaudeAsk = <M>(
@@ -112,7 +113,7 @@ export const ClaudeAsk = <M>(
   const download = claude.state === "downloading" ? claude.download : undefined;
   const plan = h.div.class("plan").children(
     h.span.class("plan-text").children(
-      h.span.class("plan-name").children(claude.plan ?? "Claude"),
+      h.span.class("plan-name").children(claude.plan ?? words.servicesClaudePlan),
       h.span
         .class("plan-status", flagged && "flagged")
         .attr("role", "status")
@@ -127,25 +128,25 @@ export const ClaudeAsk = <M>(
             .class("button")
             .attr("type", "button")
             .on("click", claude.state === "unavailable" ? on.checkAgain : on.download)
-            .children("Try again")
+            .children(words.buttonsTryAgain)
         : claude.state === "absent"
           ? h.button
               .class("button", "primary")
               .attr("type", "button")
               .on("click", on.download)
-              .children("Continue")
+              .children(words.buttonsContinue)
           : claude.state === "no-sign-in"
             ? h.button
                 .class("button")
                 .attr("type", "button")
                 .on("click", on.signIn)
-                .children("Try again")
+                .children(words.buttonsTryAgain)
             : claude.state === "signed-out"
               ? h.button
                   .class("button", "primary")
                   .attr("type", "button")
                   .on("click", on.signIn)
-                  .children("Sign in")
+                  .children(words.buttonsSignIn)
               : (claude.state === "signed-in" || claude.state === "connecting") &&
                 !done &&
                 h.button
@@ -153,7 +154,9 @@ export const ClaudeAsk = <M>(
                   .attr("type", "button")
                   .disabled(claude.state === "connecting")
                   .on("click", on.use)
-                  .children(claude.state === "connecting" ? "Connecting…" : "Use it");
+                  .children(
+                    claude.state === "connecting" ? words.buttonsConnecting : words.buttonsUseIt,
+                  );
 
   return h.form
     .key("model-ask")
@@ -169,7 +172,7 @@ export const ClaudeAsk = <M>(
             {
               id: title,
               mark: Logo(h, "anthropic"),
-              title: "Sign in with a plan you already have",
+              title: words.cardsSignInWithPlan,
               back: !signingIn && !done && on.back,
               disabled: claude.state === "connecting",
             },
@@ -177,13 +180,13 @@ export const ClaudeAsk = <M>(
           ),
           h.div.class("ask-row").children(plan, action),
           claude.state === "download-failed" &&
-            h.p.class("ask-note").children("Check that your server can reach downloads.claude.ai."),
+            h.p.class("ask-note").children(words.claudeCardCheckServer),
           done && Connected(h),
           signingIn && [
             h.div
               .key("claude-sign-in")
               .class("terminal")
-              .attr("aria-label", "Claude's sign-in")
+              .attr("aria-label", words.claudeCardSignIn)
               .onMount(ClaudeSignIn().pipe(Mount.map(on.closedSignIn))),
             h.div
               .class("ask-actions")
@@ -192,7 +195,7 @@ export const ClaudeAsk = <M>(
                   .class("button", "quiet")
                   .attr("type", "button")
                   .on("click", on.cancelSignIn)
-                  .children("Cancel"),
+                  .children(words.buttonsCancel),
               ),
           ],
           !signingIn &&
@@ -202,7 +205,7 @@ export const ClaudeAsk = <M>(
               .attr("type", "button")
               .disabled(claude.state === "connecting")
               .on("click", on.useKey)
-              .children("Or use an Anthropic API key"),
+              .children(words.modelCardOrUseKey({ service: words.servicesAnthropicApi })),
         ),
     );
 };

@@ -9,6 +9,7 @@ import { Icon } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -75,12 +76,10 @@ export class DeclineAsk extends Command.Service<DeclineAsk>()("thread/DeclineAsk
 }
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  refused: "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
-  unavailable: "Parallel didn't answer. Try again in a moment.",
+  refused: words.searchCardKeyRefused,
+  unavailable: words.cardsDidNotAnswer({ service: words.servicesSearch }),
   failed: words.cardsFailed,
 };
-
-const accountWords = "About 5,000 searches a month are free, with a payment card on your account.";
 
 const signInAddress = "/connections/parallel/start";
 
@@ -148,13 +147,13 @@ export const SearchAskNoDeps = Html.component({
     const flag = failure === null ? null : failureWords[failure];
     const signIn = (
       classes: ReadonlyArray<string>,
-      ...words: View.Children<typeof SearchAskMessage.Type, never>
+      ...said: View.Children<typeof SearchAskMessage.Type, never>
     ) =>
       h.a
         .class(...classes)
         .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
         .on("click", SearchAskMessage.RequestedSignIn())
-        .children(...words);
+        .children(...said);
 
     if (step === "offer") {
       return h.div
@@ -163,8 +162,8 @@ export const SearchAskNoDeps = Html.component({
         .children(
           AskHead(
             h,
-            { id: title, mark: Icon(h, Globe), title: "Get more web searches" },
-            h.p.class("ask-facts").children("Lumkin can search more with an account of your own."),
+            { id: title, mark: Icon(h, Globe), title: words.cardsSearch },
+            h.p.class("ask-facts").children(words.searchCardFacts),
             AskFlag(h, flag),
           ),
           h.div
@@ -176,7 +175,7 @@ export const SearchAskNoDeps = Html.component({
                 .attr("type", "button")
                 .disabled(busy)
                 .on("click", SearchAskMessage.RequestedSetUp())
-                .children("Set it up"),
+                .children(words.buttonsSetUp),
             ),
         );
     }
@@ -190,12 +189,15 @@ export const SearchAskNoDeps = Html.component({
             {
               id: title,
               mark: ParallelMark(h),
-              title: "Sign in to Parallel",
+              title: words.buttonsSignInTo({ name: words.servicesSearch }),
               back: SearchAskMessage.RequestedOffer(),
               disabled: busy,
             },
-            h.p.class("ask-facts").children(accountWords),
-            signingIn && h.p.class("ask-note").children("Finish signing in on Parallel's page."),
+            h.p.class("ask-facts").children(words.searchCardFree),
+            signingIn &&
+              h.p
+                .class("ask-note")
+                .children(words.cardsFinishSigningIn({ service: words.servicesSearch })),
             AskFlag(h, flag),
           ),
           h.div
@@ -205,28 +207,29 @@ export const SearchAskNoDeps = Html.component({
               signingIn
                 ? signIn(
                     ["button", "ask-open"],
-                    "Open Parallel again",
+                    words.buttonsOpenAgain({ name: words.servicesSearch }),
                     Icon(h, ArrowUpRight).class("external"),
                   )
-                : signIn(["button", "primary"], "Sign in"),
+                : signIn(["button", "primary"], words.buttonsSignIn),
             ),
           !signingIn &&
             h.p
               .class("ask-note", "search-more")
               .children(
-                "Or ",
-                h.button
-                  .class("inline")
-                  .attr("type", "button")
-                  .disabled(busy)
-                  .on("click", SearchAskMessage.RequestedKey())
-                  .children("use an API key"),
-                " instead.",
+                ...around(
+                  words.searchCardOrKey({ useKey: gap }),
+                  h.button
+                    .class("inline")
+                    .attr("type", "button")
+                    .disabled(busy)
+                    .on("click", SearchAskMessage.RequestedKey())
+                    .children(words.searchCardUseKey),
+                ),
               ),
         );
     }
 
-    const placeholder = "Paste your Parallel API key";
+    const placeholder = words.cardsPasteKey({ service: words.servicesSearch });
 
     return h.form
       .class("ask", "paper", "search-ask", failure === "refused" && "rejected")
@@ -238,16 +241,16 @@ export const SearchAskNoDeps = Html.component({
           {
             id: title,
             mark: ParallelMark(h),
-            title: "Use a Parallel API key",
+            title: words.searchCardKeyTitle,
             back: SearchAskMessage.RequestedBack(),
             disabled: busy,
           },
-          h.p.class("ask-facts").children(accountWords),
+          h.p.class("ask-facts").children(words.searchCardFree),
         ),
         h.a
           .class("button", "ask-open")
           .attrs({ href: "https://platform.parallel.ai", target: "_blank", rel: "noreferrer" })
-          .children("Get a key from Parallel", Icon(h, ArrowUpRight).class("external")),
+          .children(words.searchCardGetKey, Icon(h, ArrowUpRight).class("external")),
         KeyFields(h, {
           fields: [
             {
@@ -265,7 +268,7 @@ export const SearchAskNoDeps = Html.component({
             .class("button", "primary")
             .attr("type", "submit")
             .disabled(busy || key.trim() === "")
-            .children(connecting ? "Connecting…" : "Connect"),
+            .children(connecting ? words.buttonsConnecting : words.buttonsConnect),
         ),
       );
   },

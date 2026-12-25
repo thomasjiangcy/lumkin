@@ -113,7 +113,7 @@ export class DeclineGoogleAsk extends Command.Service<DeclineGoogleAsk>()(
 }
 
 const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
-  notClientId: "That isn't a client ID from Google. It ends in .apps.googleusercontent.com.",
+  notClientId: words.googleCardNotClientId,
   failed: words.cardsFailed,
 };
 
@@ -122,11 +122,11 @@ const signInAddress = "/connections/google/start";
 const enableApis =
   "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com";
 
-const Open = <M>(h: Html.H<M>, href: string, words: string) =>
+const Open = <M>(h: Html.H<M>, href: string, label: string) =>
   h.a
     .class("button", "ask-open")
     .attrs({ href, target: "_blank", rel: "noreferrer" })
-    .children(words, Icon(h, ArrowUpRight).class("external"));
+    .children(label, Icon(h, ArrowUpRight).class("external"));
 
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
@@ -206,7 +206,9 @@ export const GoogleAskNoDeps = Html.component({
     const { account, returnAddress } = h.props;
     const { adding, clientSaved } = model;
     const title = `${h.props.id}-title`;
-    const named = adding ? "Add another Google account" : "Connect Google";
+    const named = adding
+      ? words.googleCardAnother
+      : words.cardsConnect({ name: words.servicesGoogle });
     const busy = model.saving || model.declining;
 
     const notNow = h.button
@@ -238,58 +240,52 @@ export const GoogleAskNoDeps = Html.component({
           AskHead(
             h,
             { id: title, mark: GoogleMark(h), title: named },
-            h.p
-              .class("ask-facts")
-              .children(
-                "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then you, and anyone you invite, can sign in.",
-              ),
+            h.p.class("ask-facts").children(words.googleCardNeedsClient),
           ),
           h.ol.class("steps").children(
             h.li.children(
-              Open(h, enableApis, "Turn on Gmail and Calendar"),
-              h.p
-                .class("ask-note")
-                .children("Google asks you to make a project first. Any name will do."),
+              Open(h, enableApis, words.googleCardEnable),
+              h.p.class("ask-note").children(words.googleCardEnableNote),
             ),
             h.li.children(
-              Open(h, "https://console.cloud.google.com/auth/overview", "Set up sign-in"),
-              h.p
-                .class("ask-note")
-                .children(
-                  "Name the app Lumkin. Under Audience, pick External, then Publish app, so sign-ins don't lapse after a week.",
-                ),
+              Open(
+                h,
+                "https://console.cloud.google.com/auth/overview",
+                words.googleCardSetUpSignIn,
+              ),
+              h.p.class("ask-note").children(words.googleCardSetUpSignInNote),
             ),
             h.li.children(
-              Open(h, "https://console.cloud.google.com/auth/clients/create", "Make a client"),
-              h.p
-                .class("ask-note")
-                .children(
-                  "Pick Web application, tick Use this client for an AI-powered agent, and add this return address:",
-                ),
+              Open(
+                h,
+                "https://console.cloud.google.com/auth/clients/create",
+                words.googleCardMakeClient,
+              ),
+              h.p.class("ask-note").children(words.googleCardMakeClientNote),
               h.div.class("address").children(
                 h.code.children(returnAddress),
                 h.button
                   .class("button", "quiet", "copy")
                   .attrs({
                     type: "button",
-                    "aria-label": model.copied ? "Copied" : "Copy the return address",
+                    "aria-label": model.copied ? words.buttonsCopied : words.googleCardCopyAddress,
                   })
                   .on("click", GoogleAskMessage.RequestedCopy())
                   .children(Icon(h, model.copied ? Check : Copy)),
               ),
             ),
             h.li.children(
-              h.p.class("ask-note").children("Paste the client's ID and secret."),
+              h.p.class("ask-note").children(words.googleCardPasteClient),
               KeyFields(h, {
                 fields: [
                   {
-                    name: "Client ID",
+                    name: words.googleCardClientId,
                     shown: true,
                     value: model.clientId,
                     update: (text) => GoogleAskMessage.UpdatedClientId({ text }),
                   },
                   {
-                    name: "Client secret",
+                    name: words.googleCardClientSecret,
                     value: model.secret,
                     update: (text) => GoogleAskMessage.UpdatedSecret({ text }),
                   },
@@ -306,13 +302,17 @@ export const GoogleAskNoDeps = Html.component({
               .class("button", "primary")
               .attr("type", "submit")
               .disabled(busy || model.clientId.trim() === "" || model.secret.trim() === "")
-              .children(model.saving ? "Saving…" : "Continue"),
+              .children(model.saving ? words.buttonsSaving : words.buttonsContinue),
           ),
         );
     }
 
     const heading =
-      account !== null ? `Sign in to ${account} again` : clientSaved ? named : "Sign in to Google";
+      account !== null
+        ? words.buttonsSignInAgain({ name: account })
+        : clientSaved
+          ? named
+          : words.buttonsSignInTo({ name: words.servicesGoogle });
 
     return h.div
       .class("ask", "google-ask", "paper")
@@ -330,35 +330,27 @@ export const GoogleAskNoDeps = Html.component({
           h.p
             .class("ask-facts")
             .children(
-              account !== null
-                ? `Google stopped letting Lumkin into ${account}, as happens when access is removed or the password changes.`
-                : "Lumkin can read your email and calendars. It asks before it does more.",
+              account !== null ? words.googleCardAccessEnded({ account }) : words.googleCardReads,
             ),
           model.signingIn
             ? h.p
                 .class("ask-note")
                 .children(
-                  `Finish signing in on Google's page. If Google shows an error there, ${model.canSetUp ? "check the return address on your client" : "tell whoever runs this Lumkin"}.`,
+                  model.canSetUp ? words.googleCardFinishOwner : words.googleCardFinishGuest,
                 )
-            : h.p
-                .class("ask-note")
-                .children(
-                  "Google will say it hasn't verified the app. It was made just for this Lumkin, so choose Advanced, then go on to Lumkin.",
-                ),
+            : h.p.class("ask-note").children(words.googleCardUnverified),
           AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
         ),
-        h.div
-          .class("ask-actions")
-          .children(
-            notNow,
-            model.signingIn
-              ? Open(h, signInAddress, words.permissionCardOpenGoogleAgain)
-              : h.a
-                  .class("button", "google-sign-in")
-                  .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
-                  .on("click", GoogleAskMessage.RequestedSignIn())
-                  .children(GoogleMark(h), "Sign in with Google"),
-          ),
+        h.div.class("ask-actions").children(
+          notNow,
+          model.signingIn
+            ? Open(h, signInAddress, words.buttonsOpenAgain({ name: words.servicesGoogle }))
+            : h.a
+                .class("button", "google-sign-in")
+                .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
+                .on("click", GoogleAskMessage.RequestedSignIn())
+                .children(GoogleMark(h), words.buttonsSignInWith({ name: words.servicesGoogle })),
+        ),
       );
   },
 });

@@ -91,11 +91,11 @@ export class DeclineIOSAsk extends Command.Service<DeclineIOSAsk>()("thread/Decl
 }
 
 const said: Record<typeof Problem.Type, string> = {
-  "no-passkey": "No passkey was used. Try again.",
-  refused: "That passkey wasn't accepted. Try again.",
-  "ran-out": "The code ran out. Use your passkey for a new one.",
-  gone: "This was already answered. Ask Lumkin for a new one.",
-  failed: "Lumkin didn't answer. Check your connection, and try again.",
+  "no-passkey": words.appCardNoPasskey,
+  refused: words.appCardPasskeyRefused,
+  "ran-out": words.appCardRanOut,
+  gone: words.appCardAnswered,
+  failed: words.cardsUnanswered,
 };
 
 export const IOSAskNoDeps = Html.component({
@@ -143,7 +143,7 @@ export const IOSAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: Icon(h, TabletSmartphone), title: "Connect the Lumkin app" },
+          { id: title, mark: Icon(h, TabletSmartphone), title: words.cardsApp },
           problem !== null
             ? AskFlag(h, said[problem])
             : h.p
@@ -151,10 +151,10 @@ export const IOSAskNoDeps = Html.component({
                 .attr("role", "status")
                 .children(
                   link !== null
-                    ? "Scan this with the Lumkin app."
+                    ? words.appCardScan
                     : getting
-                      ? "Follow your browser's steps."
-                      : "Use your passkey to see the code.",
+                      ? words.appCardFollowBrowser
+                      : words.appCardUsePasskeyFirst,
                 ),
         ),
         link !== null &&
@@ -166,7 +166,7 @@ export const IOSAskNoDeps = Html.component({
                 Mount.map(() => IOSAskMessage.LinkLapsed()),
               ),
             )
-            .children(QrCode(h, link.url, "The code for the Lumkin app")),
+            .children(QrCode(h, link.url, words.appCardCode)),
         h.div.class("ask-actions").children(
           h.button
             .class("button", "quiet")
@@ -182,7 +182,13 @@ export const IOSAskNoDeps = Html.component({
               "click",
               link === null ? IOSAskMessage.RequestedLink() : IOSAskMessage.RequestedCopy(),
             )
-            .children(link === null ? "Use passkey" : copied ? "Copied" : "Copy code"),
+            .children(
+              link === null
+                ? words.appCardUsePasskey
+                : copied
+                  ? words.buttonsCopied
+                  : words.appCardCopy,
+            ),
         ),
       );
   },

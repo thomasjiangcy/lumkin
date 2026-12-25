@@ -108,7 +108,7 @@ export const PermissionAskNoDeps = Html.component({
             })
             .on("click", PermissionAskMessage.RequestedAllow())
             .children(
-              waiting ? words.permissionCardOpenGoogleAgain : words.buttonsAllow,
+              waiting ? words.buttonsOpenAgain({ name: words.servicesGoogle }) : words.buttonsAllow,
               Icon(h, ArrowUpRight).class("external"),
             ),
         ),

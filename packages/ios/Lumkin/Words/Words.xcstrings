@@ -3175,17 +3175,6 @@
         }
       }
     },
-    "permissionCard.openGoogleAgain": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Google again"
-          }
-        }
-      }
-    },
     "permissionCard.notAllowed": {
       "extractionState": "manual",
       "localizations": {
@@ -3732,6 +3721,1856 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turned off"
+          }
+        }
+      }
+    },
+    "buttons.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "buttons.cancelling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling…"
+          }
+        }
+      }
+    },
+    "buttons.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
+    "buttons.connecting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting…"
+          }
+        }
+      }
+    },
+    "buttons.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "buttons.saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        }
+      }
+    },
+    "buttons.finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        }
+      }
+    },
+    "buttons.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "buttons.setUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set it up"
+          }
+        }
+      }
+    },
+    "buttons.starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting…"
+          }
+        }
+      }
+    },
+    "buttons.useIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use it"
+          }
+        }
+      }
+    },
+    "buttons.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        }
+      }
+    },
+    "buttons.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        }
+      }
+    },
+    "buttons.replacing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replacing…"
+          }
+        }
+      }
+    },
+    "buttons.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
+    "buttons.openAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$(name)@ again"
+          }
+        }
+      }
+    },
+    "buttons.signIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
+          }
+        }
+      }
+    },
+    "buttons.signInTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to %1$(name)@"
+          }
+        }
+      }
+    },
+    "buttons.signInAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to %1$(name)@ again"
+          }
+        }
+      }
+    },
+    "buttons.signInWith": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with %1$(name)@"
+          }
+        }
+      }
+    },
+    "buttons.signingIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in…"
+          }
+        }
+      }
+    },
+    "buttons.signOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
+          }
+        }
+      }
+    },
+    "cards.signInWithPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with a plan you already have"
+          }
+        }
+      }
+    },
+    "cards.finishSigningIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish signing in on %1$(service)@'s page."
+          }
+        }
+      }
+    },
+    "cards.didNotAnswer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ didn't answer. Try again in a moment."
+          }
+        }
+      }
+    },
+    "cards.pasteKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste your %1$(service)@ API key"
+          }
+        }
+      }
+    },
+    "cards.codeRanOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code ran out. Copy the new one."
+          }
+        }
+      }
+    },
+    "googleCard.another": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another Google account"
+          }
+        }
+      }
+    },
+    "googleCard.notClientId": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't a client ID from Google. It ends in .apps.googleusercontent.com."
+          }
+        }
+      }
+    },
+    "googleCard.needsClient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google doesn't let apps sign up by themselves, so Lumkin needs a client in your own Google Cloud. It's free, and you set it up once. Then you, and anyone you invite, can sign in."
+          }
+        }
+      }
+    },
+    "googleCard.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Gmail and Calendar"
+          }
+        }
+      }
+    },
+    "googleCard.enableNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google asks you to make a project first. Any name will do."
+          }
+        }
+      }
+    },
+    "googleCard.setUpSignIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up sign-in"
+          }
+        }
+      }
+    },
+    "googleCard.setUpSignInNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name the app Lumkin. Under Audience, pick External, then Publish app, so sign-ins don't lapse after a week."
+          }
+        }
+      }
+    },
+    "googleCard.makeClient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a client"
+          }
+        }
+      }
+    },
+    "googleCard.makeClientNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick Web application, tick Use this client for an AI-powered agent, and add this return address:"
+          }
+        }
+      }
+    },
+    "googleCard.copyAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the return address"
+          }
+        }
+      }
+    },
+    "googleCard.pasteClient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the client's ID and secret."
+          }
+        }
+      }
+    },
+    "googleCard.clientId": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client ID"
+          }
+        }
+      }
+    },
+    "googleCard.clientSecret": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client secret"
+          }
+        }
+      }
+    },
+    "googleCard.accessEnded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google stopped letting Lumkin into %1$(account)@, as happens when access is removed or the password changes."
+          }
+        }
+      }
+    },
+    "googleCard.reads": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can read your email and calendars. It asks before it does more."
+          }
+        }
+      }
+    },
+    "googleCard.finishOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish signing in on Google's page. If Google shows an error there, check the return address on your client."
+          }
+        }
+      }
+    },
+    "googleCard.finishGuest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish signing in on Google's page. If Google shows an error there, tell whoever runs this Lumkin."
+          }
+        }
+      }
+    },
+    "googleCard.unverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google will say it hasn't verified the app. It was made just for this Lumkin, so choose Advanced, then go on to Lumkin."
+          }
+        }
+      }
+    },
+    "modelCard.which": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which provider should Lumkin use?"
+          }
+        }
+      }
+    },
+    "modelCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it's connected, Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan or costs more."
+          }
+        }
+      }
+    },
+    "modelCard.planOrKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ plan or API key"
+          }
+        }
+      }
+    },
+    "modelCard.orUseKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or use an %1$(service)@ API key"
+          }
+        }
+      }
+    },
+    "modelCard.giveKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give Lumkin an %1$(service)@ API key"
+          }
+        }
+      }
+    },
+    "modelCard.copyAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You'll end up on a page that won't load. Copy its address, and paste it here."
+          }
+        }
+      }
+    },
+    "modelCard.didNotWork": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn't work. Sign in to %1$(service)@ again, and paste what it ends on."
+          }
+        }
+      }
+    },
+    "modelCard.gettingLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting a link…"
+          }
+        }
+      }
+    },
+    "modelCard.didNotStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn't start signing in. Check your connection, and try again."
+          }
+        }
+      }
+    },
+    "modelCard.didNotConnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn't connect. Check your connection, and try again."
+          }
+        }
+      }
+    },
+    "claudeCard.needsDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs a 150 MB download"
+          }
+        }
+      }
+    },
+    "buttons.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading…"
+          }
+        }
+      }
+    },
+    "claudeCard.couldNotDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download"
+          }
+        }
+      }
+    },
+    "claudeCard.signedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in"
+          }
+        }
+      }
+    },
+    "claudeCard.signedIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in"
+          }
+        }
+      }
+    },
+    "claudeCard.couldNotCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't check your sign-in"
+          }
+        }
+      }
+    },
+    "claudeCard.couldNotOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open the sign-in"
+          }
+        }
+      }
+    },
+    "claudeCard.checkServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that your server can reach downloads.claude.ai."
+          }
+        }
+      }
+    },
+    "claudeCard.signIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's sign-in"
+          }
+        }
+      }
+    },
+    "telegramCard.tokenRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram didn't accept that token. Copy it again from BotFather."
+          }
+        }
+      }
+    },
+    "telegramCard.linkExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That link expired before Telegram heard from you. Open the new one."
+          }
+        }
+      }
+    },
+    "telegramCard.pair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair your Telegram account"
+          }
+        }
+      }
+    },
+    "telegramCard.startNew": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start your new bot"
+          }
+        }
+      }
+    },
+    "telegramCard.tapStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Start in %1$(bot)@. This card closes once Lumkin hears from you."
+          }
+        }
+      }
+    },
+    "telegramCard.openToPair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$(bot)@ and tap Start, so Lumkin knows which Telegram account is yours."
+          }
+        }
+      }
+    },
+    "telegramCard.openToStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$(bot)@ and tap Start. Telegram only lets a bot message you once you have."
+          }
+        }
+      }
+    },
+    "telegramCard.groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use it in groups too, send /setprivacy to BotFather, pick %1$(bot)@, then Disable."
+          }
+        }
+      }
+    },
+    "telegramCard.connectAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect %1$(bot)@ again"
+          }
+        }
+      }
+    },
+    "telegramCard.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace your Telegram bot"
+          }
+        }
+      }
+    },
+    "telegramCard.tokenStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram stopped accepting its token. BotFather gives you a new one, or you can make a new bot."
+          }
+        }
+      }
+    },
+    "telegramCard.ownBot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free."
+          }
+        }
+      }
+    },
+    "telegramCard.current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You talk to Lumkin through %1$(bot)@ now. A new bot takes its place, and the old one goes quiet."
+          }
+        }
+      }
+    },
+    "telegramCard.newToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send /mybots, pick %1$(bot)@, then API Token and Revoke current token. Or send /newbot for a new bot."
+          }
+        }
+      }
+    },
+    "telegramCard.newBot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send /newbot. Call it anything you like. Its username has to end in bot."
+          }
+        }
+      }
+    },
+    "telegramCard.pasteToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the token BotFather sends back."
+          }
+        }
+      }
+    },
+    "telegramCard.token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot token"
+          }
+        }
+      }
+    },
+    "telegramCard.largeFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download files over 20 MB"
+          }
+        }
+      }
+    },
+    "telegramCard.optional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional"
+          }
+        }
+      }
+    },
+    "telegramCard.largeFilesOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram lets bots download files up to 20 MB. With your Telegram API key, Lumkin can download files up to 1 GB, like long videos and recordings."
+          }
+        }
+      }
+    },
+    "telegramCard.largeFilesClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs your Telegram API key. You can also add it later, when a big file comes in."
+          }
+        }
+      }
+    },
+    "telegramCard.largeFilesOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram lets bots download files up to 20 MB. With your Telegram API key, Lumkin can download files up to 1 GB as your bot. You set this up once."
+          }
+        }
+      }
+    },
+    "telegramCard.botRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram stopped accepting your bot's token. Connect the bot again first."
+          }
+        }
+      }
+    },
+    "telegramCard.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram didn't accept that key. Copy both again from my.telegram.org."
+          }
+        }
+      }
+    },
+    "telegramCard.getKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log in with your phone number and the code Telegram sends you. Under API development tools, make an app if you haven't. Any name works."
+          }
+        }
+      }
+    },
+    "telegramCard.pasteKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste its App api_id and App api_hash."
+          }
+        }
+      }
+    },
+    "searchCard.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel didn't accept that key. Copy it again from Parallel, and paste it here."
+          }
+        }
+      }
+    },
+    "searchCard.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About 5,000 searches a month are free, with a payment card on your account."
+          }
+        }
+      }
+    },
+    "searchCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can search more with an account of your own."
+          }
+        }
+      }
+    },
+    "searchCard.orKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or %1$(useKey)@ instead."
+          }
+        }
+      }
+    },
+    "searchCard.useKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "use an API key"
+          }
+        }
+      }
+    },
+    "searchCard.keyTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a Parallel API key"
+          }
+        }
+      }
+    },
+    "searchCard.getKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a key from Parallel"
+          }
+        }
+      }
+    },
+    "transcriptionCard.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare didn't accept those. Check the account ID and token, then try again."
+          }
+        }
+      }
+    },
+    "transcriptionCard.useCloudflare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Cloudflare for audio"
+          }
+        }
+      }
+    },
+    "transcriptionCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio is transcribed through Cloudflare Workers AI."
+          }
+        }
+      }
+    },
+    "transcriptionCard.makeToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click %1$(first)@, then %2$(second)@."
+          }
+        }
+      }
+    },
+    "transcriptionCard.paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste your account ID and the new token."
+          }
+        }
+      }
+    },
+    "transcriptionCard.accountId": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account ID"
+          }
+        }
+      }
+    },
+    "transcriptionCard.token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API token"
+          }
+        }
+      }
+    },
+    "transcriptionCard.runsFree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs free on your server, in %1$(languages)@."
+          }
+        }
+      }
+    },
+    "transcriptionCard.languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 languages"
+          }
+        }
+      }
+    },
+    "transcriptionCard.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download stopped"
+          }
+        }
+      }
+    },
+    "transcriptionCard.onServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your server"
+          }
+        }
+      }
+    },
+    "transcriptionCard.recommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        }
+      }
+    },
+    "transcriptionCard.orCloudflare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or use Cloudflare for more languages"
+          }
+        }
+      }
+    },
+    "filesCard.wrongAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing answered at that address. Check it, then try again."
+          }
+        }
+      }
+    },
+    "filesCard.noBucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no bucket with that name there."
+          }
+        }
+      }
+    },
+    "filesCard.wrongRegion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in the bucket's own region."
+          }
+        }
+      }
+    },
+    "filesCard.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket didn't accept that key. It has to be able to read, write and delete."
+          }
+        }
+      }
+    },
+    "filesCard.wrongAnswer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket answered, but a test file didn't come back right."
+          }
+        }
+      }
+    },
+    "filesCard.address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address"
+          }
+        }
+      }
+    },
+    "filesCard.bucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bucket"
+          }
+        }
+      }
+    },
+    "filesCard.region": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Region, if it has one"
+          }
+        }
+      }
+    },
+    "filesCard.keyId": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access key ID"
+          }
+        }
+      }
+    },
+    "filesCard.key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secret access key"
+          }
+        }
+      }
+    },
+    "filesCard.server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the server"
+          }
+        }
+      }
+    },
+    "filesCard.ownBucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep files in your own bucket"
+          }
+        }
+      }
+    },
+    "filesCard.ownBucketFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any S3-compatible storage works. The files you have now move there too."
+          }
+        }
+      }
+    },
+    "filesCard.keptIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files are kept in %1$(place)@"
+          }
+        }
+      }
+    },
+    "filesCard.change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the bucket or key"
+          }
+        }
+      }
+    },
+    "filesCard.moveToServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to the server"
+          }
+        }
+      }
+    },
+    "filesCard.moving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving…"
+          }
+        }
+      }
+    },
+    "filesCard.movingTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving your files to %1$(place)@"
+          }
+        }
+      }
+    },
+    "filesCard.movingFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every file still opens, and new ones already go there."
+          }
+        }
+      }
+    },
+    "filesCard.waitingForRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for room on the server"
+          }
+        }
+      }
+    },
+    "filesCard.notAnswering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't answering. Trying again…"
+          }
+        }
+      }
+    },
+    "filesCard.movedSoFar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(moved)@ of %2$(total)@"
+          }
+        }
+      }
+    },
+    "filesCard.filesMoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files moved"
+          }
+        }
+      }
+    },
+    "filesCard.otherKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a different key"
+          }
+        }
+      }
+    },
+    "filesCard.moveBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move them back"
+          }
+        }
+      }
+    },
+    "filesCard.movingBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving back…"
+          }
+        }
+      }
+    },
+    "filesCard.deleteOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the old copies from %1$(place)@?"
+          }
+        }
+      }
+    },
+    "filesCard.moved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld file, %2$(size)@, moved to %3$(place)@. Deleting the old copies can't be undone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld files, %2$(size)@, moved to %3$(place)@. Deleting the old copies can't be undone."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "filesCard.lost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld file couldn't be moved: the old copy was already damaged or missing."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld files couldn't be moved: the old copy was already damaged or missing."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "filesCard.keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep them"
+          }
+        }
+      }
+    },
+    "filesCard.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete them"
+          }
+        }
+      }
+    },
+    "filesCard.deleting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting…"
+          }
+        }
+      }
+    },
+    "filesCard.deletingOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting the old copies from %1$(place)@…"
+          }
+        }
+      }
+    },
+    "filesCard.deletingFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each one is checked in its new place first."
+          }
+        }
+      }
+    },
+    "machineCard.run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run this on the computer you want to add."
+          }
+        }
+      }
+    },
+    "machineCard.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the command"
+          }
+        }
+      }
+    },
+    "appCard.noPasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No passkey was used. Try again."
+          }
+        }
+      }
+    },
+    "appCard.passkeyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That passkey wasn't accepted. Try again."
+          }
+        }
+      }
+    },
+    "appCard.ranOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code ran out. Use your passkey for a new one."
+          }
+        }
+      }
+    },
+    "appCard.answered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This was already answered. Ask Lumkin for a new one."
+          }
+        }
+      }
+    },
+    "appCard.scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan this with the Lumkin app."
+          }
+        }
+      }
+    },
+    "appCard.followBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow your browser's steps."
+          }
+        }
+      }
+    },
+    "appCard.usePasskeyFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use your passkey to see the code."
+          }
+        }
+      }
+    },
+    "appCard.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code for the Lumkin app"
+          }
+        }
+      }
+    },
+    "appCard.usePasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use passkey"
+          }
+        }
+      }
+    },
+    "appCard.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy code"
+          }
+        }
+      }
+    },
+    "inviteCard.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send them this link. It works once, until %1$(day)@."
+          }
+        }
+      }
+    },
+    "inviteCard.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the link"
+          }
+        }
+      }
+    },
+    "inviteCard.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel invite"
+          }
+        }
+      }
+    },
+    "signIns.here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're here now"
+          }
+        }
+      }
+    },
+    "signIns.lastUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last used %1$(day)@"
+          }
+        }
+      }
+    },
+    "signIns.usedToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last used today"
+          }
+        }
+      }
+    },
+    "signIns.usedYesterday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last used yesterday"
+          }
+        }
+      }
+    },
+    "signIns.signedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out"
+          }
+        }
+      }
+    },
+    "signIns.signOutOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out %1$(device)@"
+          }
+        }
+      }
+    },
+    "signIns.signOutOthers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out all others"
           }
         }
       }

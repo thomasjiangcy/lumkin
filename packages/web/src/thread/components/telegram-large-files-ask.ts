@@ -7,7 +7,7 @@ import { LumkinApi } from "@lumkin/api";
 import { TelegramMark } from "#components/logos.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskHead, Connected, declineAsk } from "./ask.ts";
-import { AppKey, appKeyFrom, AppKeySteps, keyRefusedWords } from "./telegram-app-key.ts";
+import { AppKey, appKeyFrom, AppKeySteps } from "./telegram-app-key.ts";
 import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["key-refused", "bot-refused", "unavailable", "failed"]);
@@ -70,9 +70,9 @@ export class DeclineLargeFiles extends Command.Service<DeclineLargeFiles>()(
 }
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  "key-refused": keyRefusedWords,
-  "bot-refused": "Telegram stopped accepting your bot's token. Connect the bot again first.",
-  unavailable: "Telegram didn't answer. Try again in a moment.",
+  "key-refused": words.telegramCardKeyRefused,
+  "bot-refused": words.telegramCardBotRefused,
+  unavailable: words.cardsDidNotAnswer({ service: words.servicesTelegram }),
   failed: words.cardsFailed,
 };
 
@@ -136,12 +136,8 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: TelegramMark(h), title: "Download big files from Telegram" },
-          h.p
-            .class("ask-facts")
-            .children(
-              "Telegram lets bots download files up to 20 MB. With your Telegram API key, Lumkin can download files up to 1 GB as your bot. You set this up once.",
-            ),
+          { id: title, mark: TelegramMark(h), title: words.cardsLargeFiles },
+          h.p.class("ask-facts").children(words.telegramCardLargeFilesOnly),
         ),
         AppKeySteps(h, {
           appId: model.appId,
@@ -164,7 +160,7 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
                 .class("button", "primary")
                 .attr("type", "submit")
                 .disabled(busy || model.appId.trim() === "" || model.appHash.trim() === "")
-                .children(model.connecting ? "Connecting…" : "Connect"),
+                .children(model.connecting ? words.buttonsConnecting : words.buttonsConnect),
             ),
       );
   },

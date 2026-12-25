@@ -11,7 +11,7 @@ import { Icon } from "#components/icons.ts";
 import { dayOf } from "#domain/thread.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, Loading, Unread } from "./ask.ts";
-import { type Clock, dayLabel } from "./clock.ts";
+import type { Clock } from "./clock.ts";
 import { deviceIcon } from "./devices.ts";
 import { words } from "#words.ts";
 
@@ -142,12 +142,16 @@ const lastUsed = (time: number, clock: Clock) => {
   const day = dayOf(time, clock.timeZone);
   const days = Math.round((dayOf(clock.now, clock.timeZone) - day) / 86_400_000);
 
-  return days <= 1
-    ? `Last used ${dayLabel(day, clock).toLowerCase()}`
-    : `Last used ${DateTime.format(
-        DateTime.makeZonedUnsafe(time, { timeZone: clock.timeZone }),
-        days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" },
-      )}`;
+  return days <= 0
+    ? words.signInsUsedToday
+    : days === 1
+      ? words.signInsUsedYesterday
+      : words.signInsLastUsed({
+          day: DateTime.format(
+            DateTime.makeZonedUnsafe(time, { timeZone: clock.timeZone }),
+            days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" },
+          ),
+        });
 };
 
 export const SignInsAskNoDeps = Html.component({
@@ -220,14 +224,14 @@ export const SignInsAskNoDeps = Html.component({
     const head = {
       id: title,
       mark: Icon(h, MonitorSmartphone),
-      title: "Where you're signed in",
+      title: words.cardsSignIns,
     };
     const done = h.button
       .class("button", read === null ? "quiet" : "primary")
       .attr("type", "button")
       .disabled(finishing || signingOut.length > 0)
       .on("click", SignInsAskMessage.RequestedFinish())
-      .children("Done");
+      .children(words.buttonsDone);
 
     if (read === null) {
       return failed
@@ -260,24 +264,24 @@ export const SignInsAskNoDeps = Html.component({
                     h.span.class("sign-in-name").children(deviceName(words, device)),
                     h.span
                       .class("plan-status")
-                      .children(here ? "You're here now" : lastUsed(lastUsedAt, clock)),
+                      .children(here ? words.signInsHere : lastUsed(lastUsedAt, clock)),
                   ),
                 signedOut.includes(id)
                   ? h.span
                       .class("connected")
                       .attr("role", "status")
-                      .children(Icon(h, Check), "Signed out")
+                      .children(Icon(h, Check), words.signInsSignedOut)
                   : h.button
                       .class("button")
                       .attrs({
                         type: "button",
-                        "aria-label": `Sign out ${deviceName(words, device)}`,
+                        "aria-label": words.signInsSignOutOf({ device: deviceName(words, device) }),
                       })
                       .disabled(
                         finishing || signingOut.includes(id) || (here && signingOut.length > 0),
                       )
                       .on("click", SignInsAskMessage.RequestedSignOut({ id }))
-                      .children("Sign out"),
+                      .children(words.buttonsSignOut),
               ),
           ),
         ),
@@ -288,7 +292,7 @@ export const SignInsAskNoDeps = Html.component({
               .attr("type", "button")
               .disabled(finishing || signingOut.length > 0)
               .on("click", SignInsAskMessage.RequestedSignOutOthers())
-              .children("Sign out all others"),
+              .children(words.signInsSignOutOthers),
           done,
         ),
       );

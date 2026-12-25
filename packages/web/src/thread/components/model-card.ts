@@ -320,11 +320,7 @@ export const CardLeaves = Mount.make(
     }),
 );
 
-const signInWords = {
-  open: "Sign in to ChatGPT",
-  answer: "You'll end up on a page that won't load. Copy its address, and paste it here.",
-  placeholder: "http://127.0.0.1:1455/auth/callback?…",
-};
+const addressLooksLike = "http://127.0.0.1:1455/auth/callback?…";
 
 const onClaude: ClaudeAskMessages<typeof ModelCardMessage.Type> = {
   checkAgain: ModelCardMessage.RequestedCheckClaude(),
@@ -359,18 +355,21 @@ const ModelAsk = (
           .key("providers")
           .class("step")
           .children(
-            h.p.class("ask-title").attr("id", title).children("Which provider should Lumkin use?"),
-            declining !== null &&
-              h.p
-                .class("ask-facts")
-                .children(
-                  "Once it's connected, Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan or costs more.",
-                ),
+            h.p.class("ask-title").attr("id", title).children(words.modelCardWhich),
+            declining !== null && h.p.class("ask-facts").children(words.modelCardFacts),
             h.div
               .class("providers")
               .children(
-                ProviderChoice(h, "openai", "ChatGPT plan or API key"),
-                ProviderChoice(h, "anthropic", "Claude plan or API key"),
+                ProviderChoice(
+                  h,
+                  "openai",
+                  words.modelCardPlanOrKey({ service: words.servicesChatgptPlan }),
+                ),
+                ProviderChoice(
+                  h,
+                  "anthropic",
+                  words.modelCardPlanOrKey({ service: words.servicesClaudePlan }),
+                ),
               ),
             AskFlag(h, flag),
             declining !== null &&
@@ -414,7 +413,7 @@ const ModelAsk = (
             {
               id: title,
               mark: Logo(h, "openai"),
-              title: "Sign in with a plan you already have",
+              title: words.cardsSignInWithPlan,
               back: steps === null && ModelCardMessage.RequestedProviders(),
             },
             AskFlag(h, flag),
@@ -423,8 +422,13 @@ const ModelAsk = (
             ? h.div
                 .class("ask-row")
                 .children(
-                  h.div.class("plan").children(h.span.class("plan-name").children("ChatGPT")),
-                  h.button.class("button", "primary").attr("type", "submit").children("Sign in"),
+                  h.div
+                    .class("plan")
+                    .children(h.span.class("plan-name").children(words.servicesChatgptPlan)),
+                  h.button
+                    .class("button", "primary")
+                    .attr("type", "submit")
+                    .children(words.buttonsSignIn),
                 )
             : SignInSteps(h, steps, done),
           steps === null &&
@@ -432,7 +436,7 @@ const ModelAsk = (
               .class("ask-other", "reach")
               .attr("type", "button")
               .on("click", ModelCardMessage.RequestedKey())
-              .children("Or use an OpenAI API key"),
+              .children(words.modelCardOrUseKey({ service: words.servicesOpenaiApi })),
         ),
     );
 };
@@ -456,7 +460,7 @@ const ProviderChoice = (h: H, provider: Provider, ways: string) =>
 
 const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
   const name = providerNames[provider];
-  const placeholder = `Paste your ${name} API key`;
+  const placeholder = words.cardsPasteKey({ service: name });
 
   return h.form
     .key("model-ask")
@@ -471,7 +475,7 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
           AskHead(h, {
             id: title,
             mark: Logo(h, provider),
-            title: `Give Lumkin an ${name} API key`,
+            title: words.modelCardGiveKey({ service: name }),
             back: !done && ModelCardMessage.RequestedCancelKey(),
             disabled: keying.connecting,
           }),
@@ -493,14 +497,13 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
                   .class("button", "primary")
                   .attr("type", "submit")
                   .disabled(keying.connecting || keying.key.trim() === "")
-                  .children(keying.connecting ? "Connecting…" : "Connect"),
+                  .children(keying.connecting ? words.buttonsConnecting : words.buttonsConnect),
               ),
         ),
     );
 };
 
 const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
-  const words = signInWords;
   const ready = signingIn.url !== null && !signingIn.finishing;
 
   return [
@@ -508,24 +511,27 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
       h.p
         .class("ask-flag")
         .attr("role", "alert")
-        .children(`That didn't work. ${words.open} again, and paste what it ends on.`),
+        .children(words.modelCardDidNotWork({ service: words.servicesChatgptPlan })),
     h.ol.class("steps").children(
       h.li.children(
         signingIn.url === null
-          ? h.span.class("button", "ask-open", "waiting").children("Getting a link…")
+          ? h.span.class("button", "ask-open", "waiting").children(words.modelCardGettingLink)
           : h.a
               .class("button", "ask-open")
               .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
-              .children(words.open, Icon(h, ArrowUpRight).class("external")),
+              .children(
+                words.buttonsSignInTo({ name: words.servicesChatgptPlan }),
+                Icon(h, ArrowUpRight).class("external"),
+              ),
       ),
       h.li.children(
-        h.p.class("ask-note").children(words.answer),
+        h.p.class("ask-note").children(words.modelCardCopyAddress),
         h.input
           .class("ask-key")
           .attrs({
             type: "text",
-            placeholder: words.placeholder,
-            "aria-label": words.placeholder,
+            placeholder: addressLooksLike,
+            "aria-label": addressLooksLike,
             autocomplete: "off",
             autocapitalize: "off",
             spellcheck: "false",
@@ -543,12 +549,12 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
             .attr("type", "button")
             .disabled(signingIn.finishing)
             .on("click", ModelCardMessage.RequestedCancelSignIn())
-            .children("Back"),
+            .children(words.buttonsBack),
           h.button
             .class("button", "primary")
             .attr("type", "submit")
             .disabled(!ready || signingIn.answer.trim() === "")
-            .children(signingIn.finishing ? "Signing in…" : "Finish"),
+            .children(signingIn.finishing ? words.buttonsSigningIn : words.buttonsFinish),
         ),
   ];
 };
@@ -624,7 +630,7 @@ export const ModelCardNoDeps = Html.component({
     FailedSignInLink: ($) =>
       $.evolve({
         signingIn: null,
-        flag: "That didn't start signing in. Check your connection, and try again.",
+        flag: words.modelCardDidNotStart,
       }),
     UpdatedSignInAnswer: ($, { text }) =>
       $.evolve({
@@ -712,7 +718,7 @@ export const ModelCardNoDeps = Html.component({
     FailedUseClaude: ($) =>
       $.evolve({
         claude: (claude) => claude && { ...claude, state: "signed-in" },
-        flag: "That didn't connect. Check your connection, and try again.",
+        flag: words.modelCardDidNotConnect,
       }),
     RequestedDecline: ($) => {
       const asking = $.props.asking;

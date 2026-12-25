@@ -18,15 +18,9 @@ import {
   Loading,
   Unread,
 } from "./ask.ts";
-import {
-  AppKey,
-  appKeyFrom,
-  AppKeySteps,
-  halfTyped,
-  keyRefusedWords,
-  notTyped,
-} from "./telegram-app-key.ts";
+import { AppKey, appKeyFrom, AppKeySteps, halfTyped, notTyped } from "./telegram-app-key.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "key-refused", "unavailable", "failed"]);
@@ -152,13 +146,11 @@ export class DeclineTelegramAsk extends Command.Service<DeclineTelegramAsk>()(
 }
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  refused: "Telegram didn't accept that token. Copy it again from BotFather.",
-  "key-refused": keyRefusedWords,
-  unavailable: "Telegram didn't answer. Try again in a moment.",
+  refused: words.telegramCardTokenRefused,
+  "key-refused": words.telegramCardKeyRefused,
+  unavailable: words.cardsDidNotAnswer({ service: words.servicesTelegram }),
   failed: words.cardsFailed,
 };
-
-const expiredWords = "That link expired before Telegram heard from you. Open the new one.";
 
 export const TelegramAskNoDeps = Html.component({
   name: "TelegramAsk",
@@ -288,7 +280,7 @@ export const TelegramAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(busy)
             .on("click", TelegramAskMessage.RequestedCancel())
-            .children("Cancel")
+            .children(words.buttonsCancel)
         : h.button
             .class("button", "quiet")
             .attr("type", "button")
@@ -303,7 +295,7 @@ export const TelegramAskNoDeps = Html.component({
       return Unread(h, {
         id: title,
         mark: TelegramMark(h),
-        title: "Connect Telegram",
+        title: words.cardsConnect({ name: words.servicesTelegram }),
         retrying: model.step === "retrying",
         retry: TelegramAskMessage.RequestedRead(),
         notNow,
@@ -329,35 +321,23 @@ export const TelegramAskNoDeps = Html.component({
             {
               id: title,
               mark: TelegramMark(h),
-              title: model.replacing === null ? "Pair your Telegram account" : "Start your new bot",
+              title: model.replacing === null ? words.telegramCardPair : words.telegramCardStartNew,
             },
             h.p
               .class("ask-facts")
               .children(
                 model.opened
-                  ? ["Tap Start in ", Handle, ". This card closes once Lumkin hears from you."]
+                  ? around(words.telegramCardTapStart({ bot: gap }), Handle)
                   : model.replacing === null
-                    ? [
-                        "Open ",
-                        Handle,
-                        " and tap Start, so Lumkin knows which Telegram account is yours.",
-                      ]
-                    : [
-                        "Open ",
-                        Handle,
-                        " and tap Start. Telegram only lets a bot message you once you have.",
-                      ],
+                    ? around(words.telegramCardOpenToPair({ bot: gap }), Handle)
+                    : around(words.telegramCardOpenToStart({ bot: gap }), Handle),
               ),
             model.groupPrivacy &&
-              h.p
-                .class("ask-facts")
-                .children(
-                  `To use it in groups too, send /setprivacy to BotFather, pick ${handle}, then Disable.`,
-                ),
+              h.p.class("ask-facts").children(words.telegramCardGroups({ bot: handle })),
             AskFlag(
               h,
               model.expired
-                ? expiredWords
+                ? words.telegramCardLinkExpired
                 : model.failure === null
                   ? null
                   : failureWords[model.failure],
@@ -381,12 +361,20 @@ export const TelegramAskNoDeps = Html.component({
                   .attr("type", "button")
                   .disabled(model.failure === null)
                   .on("click", TelegramAskMessage.RequestedLink())
-                  .children(model.failure === null ? "Open Telegram" : "Try again")
+                  .children(
+                    model.failure === null
+                      ? words.buttonsOpen({ name: words.servicesTelegram })
+                      : words.buttonsTryAgain,
+                  )
               : h.a
                   .class("button", "primary")
                   .attrs({ href: model.link, target: "_blank", rel: "noreferrer" })
                   .on("click", TelegramAskMessage.OpenedTelegram())
-                  .children(model.opened ? "Open Telegram again" : "Open Telegram"),
+                  .children(
+                    model.opened
+                      ? words.buttonsOpenAgain({ name: words.servicesTelegram })
+                      : words.buttonsOpen({ name: words.servicesTelegram }),
+                  ),
           ),
         );
     }
@@ -407,26 +395,26 @@ export const TelegramAskNoDeps = Html.component({
             title:
               again !== null
                 ? h.span.children(
-                    "Connect ",
-                    h.span.class("handle").children(`@${again}`),
-                    " again",
+                    ...around(
+                      words.telegramCardConnectAgain({ bot: gap }),
+                      h.span.class("handle").children(`@${again}`),
+                    ),
                   )
                 : model.replacing === null
-                  ? "Connect Telegram"
-                  : "Replace your Telegram bot",
+                  ? words.cardsConnect({ name: words.servicesTelegram })
+                  : words.telegramCardReplace,
           },
           h.p
             .class("ask-facts")
             .children(
               again !== null
-                ? "Telegram stopped accepting its token. BotFather gives you a new one, or you can make a new bot."
+                ? words.telegramCardTokenStopped
                 : model.replacing === null
-                  ? "You'll message Lumkin through a Telegram bot of your own. Telegram's BotFather makes one in a minute, for free."
-                  : [
-                      "You talk to Lumkin through ",
+                  ? words.telegramCardOwnBot
+                  : around(
+                      words.telegramCardCurrent({ bot: gap }),
                       h.span.class("handle").children(`@${model.replacing}`),
-                      " now. A new bot takes its place, and the old one goes quiet.",
-                    ],
+                    ),
             ),
         ),
         h.ol.class("steps").children(
@@ -434,21 +422,24 @@ export const TelegramAskNoDeps = Html.component({
             h.a
               .class("button", "ask-open")
               .attrs({ href: "https://t.me/BotFather", target: "_blank", rel: "noreferrer" })
-              .children("Open BotFather", Icon(h, ArrowUpRight).class("external")),
+              .children(
+                words.buttonsOpen({ name: "BotFather" }),
+                Icon(h, ArrowUpRight).class("external"),
+              ),
             h.p
               .class("ask-note")
               .children(
                 again !== null
-                  ? `Send /mybots, pick @${again}, then API Token and Revoke current token. Or send /newbot for a new bot.`
-                  : "Send /newbot. Call it anything you like. Its username has to end in bot.",
+                  ? words.telegramCardNewToken({ bot: `@${again}` })
+                  : words.telegramCardNewBot,
               ),
           ),
           h.li.class(model.failure === "refused" && "rejected").children(
-            h.p.class("ask-note").children("Paste the token BotFather sends back."),
+            h.p.class("ask-note").children(words.telegramCardPasteToken),
             KeyFields(h, {
               fields: [
                 {
-                  name: "Bot token",
+                  name: words.telegramCardToken,
                   value: model.token,
                   update: (text) => TelegramAskMessage.UpdatedToken({ text }),
                 },
@@ -469,16 +460,16 @@ export const TelegramAskNoDeps = Html.component({
                 .on("click", TelegramAskMessage.ToggledLargeFiles())
                 .children(
                   Icon(h, ChevronRight),
-                  h.span.children("Download files over 20 MB"),
+                  h.span.children(words.telegramCardLargeFiles),
                   " ",
-                  h.span.class("optional-tag").children("Optional"),
+                  h.span.class("optional-tag").children(words.telegramCardOptional),
                 ),
               h.p
                 .class("ask-note")
                 .children(
                   largeFiles
-                    ? "Telegram lets bots download files up to 20 MB. With your Telegram API key, Lumkin can download files up to 1 GB, like long videos and recordings."
-                    : "Needs your Telegram API key. You can also add it later, when a big file comes in.",
+                    ? words.telegramCardLargeFilesOpen
+                    : words.telegramCardLargeFilesClosed,
                 ),
               largeFiles &&
                 AppKeySteps(h, {
@@ -501,11 +492,11 @@ export const TelegramAskNoDeps = Html.component({
                 .children(
                   model.replacing === null || again !== null
                     ? model.connecting
-                      ? "Connecting…"
-                      : "Connect"
+                      ? words.buttonsConnecting
+                      : words.buttonsConnect
                     : model.connecting
-                      ? "Replacing…"
-                      : "Replace",
+                      ? words.buttonsReplacing
+                      : words.buttonsReplace,
                 ),
             ),
       );
