@@ -4,8 +4,8 @@ import UIKit
 @Observable final class Attachments {
   static let most = 10
   static let largest = 1024 * 1024 * 1024
-  static let tooMany = String(localized: .Words.filesTooMany(most: "\(most)"))
-  static let tooLarge = String(localized: .Words.filesTooLarge(size: "1 GB"))
+  static var tooMany: String { String(words: .Words.filesTooMany(most: "\(most)")) }
+  static var tooLarge: String { String(words: .Words.filesTooLarge(size: "1 GB")) }
 
   private(set) var shown: [Attached] = []
   private(set) var problem: String?
@@ -126,9 +126,9 @@ import UIKit
     } catch LumkinServer.Failure.tooLarge {
       fail(id, Self.tooLarge, canRetry: false)
     } catch is PickedFile.Lost {
-      fail(id, String(localized: .Words.filesNotAdded), canRetry: false)
+      fail(id, String(words: .Words.filesNotAdded), canRetry: false)
     } catch {
-      if !Task.isCancelled { fail(id, String(localized: .Words.filesUploadAgain), canRetry: true) }
+      if !Task.isCancelled { fail(id, String(words: .Words.filesUploadAgain), canRetry: true) }
     }
   }
 

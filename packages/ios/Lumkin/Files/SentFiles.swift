@@ -102,13 +102,13 @@ private struct Picture: View {
     }
     .buttonStyle(.quietPress)
     .accessibilityLabel(
-      more > 0 ? String(localized: .Words.filesMore(number: "\(more)")) : file.name ?? kind
+      more > 0 ? String(words: .Words.filesMore(number: "\(more)")) : file.name ?? kind
     )
     .accessibilityHint(file.isVideo ? .Words.filesPlaysVideo : .Words.filesOpensPhoto)
   }
 
   private var kind: String {
-    String(localized: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+    String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
   }
 }
 
@@ -207,7 +207,7 @@ struct SpokenWords: View {
   @Environment(FileShelf.self) private var shelf
 
   var body: some View {
-    if shelf.audio.couldNotPlay(file) { note(String(localized: .Words.filesCouldNotPlay)) }
+    if shelf.audio.couldNotPlay(file) { note(String(words: .Words.filesCouldNotPlay)) }
     if let words = file.words {
       LongWords(text: words, folds: (over: 5, to: 4), toggle: toggle)
     } else if let words = file.note(isWaiting: isWaiting) {
@@ -242,7 +242,7 @@ struct FileRow: View {
           Text(file.shownName)
             .font(.lumkinSmall)
             .truncationMode(.middle)
-          Text(hasFailed ? String(localized: .Words.filesOpenAgain) : file.about).font(.lumkinNote)
+          Text(hasFailed ? String(words: .Words.filesOpenAgain) : file.about).font(.lumkinNote)
             .opacity(0.72)
         }
         .lineLimit(textSize.isAccessibilitySize ? 2 : 1)

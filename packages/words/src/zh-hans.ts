@@ -722,4 +722,7 @@ export const zhHans: Words = {
   googlePageNotKept: "Google 没有让 Lumkin 保持登录。",
   googlePageNoAccount: "Google 没有说明这是哪个账户。",
   searchPageNotStarted: ({ service }: { readonly service: string }) => `${service} 没能开始登录。请回到 Lumkin，稍后重试。`,
+  permissionsCamera: "用于扫描将此应用连接到 Lumkin 的二维码，以及拍摄你要发送的照片和视频。",
+  permissionsMicrophone: "用于为你要发送的视频录制声音。",
+  permissionsSavePhotos: "用于保存 Lumkin 中的照片和视频。",
 };

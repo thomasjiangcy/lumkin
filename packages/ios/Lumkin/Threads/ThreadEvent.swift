@@ -90,7 +90,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
 nonisolated enum ModelPart: Decodable, Equatable {
   case text(String)
   case thinking(String)
-  case toolCall(id: String, name: String, words: ToolWords)
+  case toolCall(id: String, name: String, arguments: Arguments)
   case other
 
   private enum Key: CodingKey {
@@ -115,7 +115,7 @@ nonisolated enum ModelPart: Decodable, Equatable {
 
     return .toolCall(
       id: try part.decode(String.self, forKey: .id), name: name,
-      words: ToolWords(for: name, arguments))
+      arguments: arguments)
   }
 
   var isStep: Bool {
@@ -231,9 +231,11 @@ nonisolated struct ThreadOn: Decodable, Equatable {
 
 nonisolated struct ThreadRead: Decodable {
   struct Asked: Decodable {
-    let card: OpenCard?
+    private let ask: Ask?
 
-    init(from decoder: any Decoder) throws { card = try? OpenCard(from: decoder) }
+    init(from decoder: any Decoder) throws { ask = try? Ask(from: decoder) }
+
+    var card: OpenCard? { ask?.card }
   }
 
   struct Waiting: Decodable {
@@ -244,6 +246,7 @@ nonisolated struct ThreadRead: Decodable {
 
   let parent: ThreadEvent?
   let showSteps: Bool
+  let language: String?
   let earlier: Int?
   let readUpTo: Int?
   let events: [ThreadEvent]

@@ -22,6 +22,7 @@ struct LumkinApp: App {
           ConnectView(account: account)
         }
       }
+      .followsLanguage()
       .onChange(of: scenePhase) {
         if scenePhase == .active { account.reopen() }
       }

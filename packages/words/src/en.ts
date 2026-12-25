@@ -721,6 +721,9 @@ export const en = {
   googlePageNotKept: "Google didn't let Lumkin stay signed in.",
   googlePageNoAccount: "Google didn't say which account it is.",
   searchPageNotStarted: ({ service }: { readonly service: string }) => `${service} didn't start signing in. Go back to Lumkin and try again in a moment.`,
+  permissionsCamera: "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
+  permissionsMicrophone: "To record sound in videos you send.",
+  permissionsSavePhotos: "To save photos and videos from Lumkin.",
 };
 
 export type Words = typeof en;

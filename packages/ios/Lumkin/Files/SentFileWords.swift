@@ -19,29 +19,29 @@ nonisolated extension SentFile {
   func note(isWaiting: Bool, clock: Clock = Clock()) -> String? {
     guard isAudio || isVideo else { return nil }
     guard let transcript else {
-      return isWaiting && recorded == true ? String(localized: Words.filesListening) : nil
+      return isWaiting && recorded == true ? String(words: Words.filesListening) : nil
     }
-    if transcript.text != nil { return words == nil ? String(localized: Words.filesNoWords) : nil }
-    if transcript.missing == "not-connected" { return String(localized: Words.filesNotListened) }
+    if transcript.text != nil { return words == nil ? String(words: Words.filesNoWords) : nil }
+    if transcript.missing == "not-connected" { return String(words: Words.filesNotListened) }
     if let until = transcript.until, until > clock.now {
-      return String(localized: Words.filesCannotListenUntil(time: clock.time(until)))
+      return String(words: Words.filesCannotListenUntil(time: clock.time(until)))
     }
     return String(
-      localized: transcript.missing == "used-up" && transcript.until == nil
+      words: transcript.missing == "used-up" && transcript.until == nil
         ? Words.filesLimitReached : Words.filesCouldNotListen)
   }
 
   var shownName: String {
     name
       ?? String(
-        localized: isAudio
+        words: isAudio
           ? Words.filesAudio : isVideo ? Words.filesVideo : Words.filesUntitled)
   }
 
   var about: String {
     let size =
       hash == nil
-      ? String(localized: Words.filesNotDownloaded) : size.map(Self.words(forBytes:))
+      ? String(words: Words.filesNotDownloaded) : size.map(Self.words(forBytes:))
     return [kind, size].compactMap(\.self).joined(separator: " · ")
   }
 
@@ -52,7 +52,7 @@ nonisolated extension SentFile {
       return name[name.index(after: dot)...].uppercased()
     }
     return String(
-      localized: mediaType.hasPrefix("text/") ? Words.filesText : Words.filesFile)
+      words: mediaType.hasPrefix("text/") ? Words.filesText : Words.filesFile)
   }
 
   static func length(_ seconds: Int) -> String {

@@ -19,7 +19,7 @@ struct Camera: UIViewControllerRepresentable {
         if let filmed = try? PickedFile(filmed: video) { took(filmed) }
       } else if let photo = info[.originalImage] as? UIImage {
         took(
-          PickedFile(name: String(localized: .Words.filesPhoto), type: .jpeg, isPhoto: true) {
+          PickedFile(name: String(words: .Words.filesPhoto), type: .jpeg, isPhoto: true) {
             try await Self.write(photo)
           })
       }

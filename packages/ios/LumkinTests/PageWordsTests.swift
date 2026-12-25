@@ -44,7 +44,7 @@ private struct Page: Decodable {
   }
 
   struct Asked: Decodable {
-    let ask: OpenCard
+    let ask: Ask
     let title: String
   }
 
@@ -132,7 +132,7 @@ struct PageWordsTests {
 
   @Test func titlesEachCardAsThePageDoes() throws {
     for asked in try Page.saved().asks {
-      #expect(asked.ask.title == asked.title)
+      #expect(asked.ask.card.title == asked.title)
     }
   }
 

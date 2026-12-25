@@ -11,7 +11,7 @@ struct WorkbenchApp: App {
       if UserDefaults.standard.bool(forKey: "pictures") {
         Color.clear.task { await takePictures() }
       } else {
-        Workbench()
+        Workbench().followsLanguage()
       }
     }
   }

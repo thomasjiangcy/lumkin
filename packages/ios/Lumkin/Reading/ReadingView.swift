@@ -35,8 +35,8 @@ struct ReadingView: View {
       now.filter { !before.contains($0) }.map(\.title).forEach(announce)
     }
     .onChange(of: threads.connection) { before, now in
-      if now == .lost { announce(String(localized: .Words.threadUnreachable)) }
-      if before == .lost { announce(String(localized: .Words.buttonsConnected)) }
+      if now == .lost { announce(String(words: .Words.threadUnreachable)) }
+      if before == .lost { announce(String(words: .Words.buttonsConnected)) }
     }
   }
 

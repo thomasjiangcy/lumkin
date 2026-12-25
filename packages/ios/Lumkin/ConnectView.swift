@@ -30,7 +30,7 @@ struct ConnectView: View {
 
   private func say(_ problem: ConnectScreen.Problem) {
     self.problem = problem
-    announce(String(localized: problem.words))
+    announce(String(words: problem.words))
   }
 
   private func scan() {

@@ -52,7 +52,7 @@ struct AddButton: View {
       if await AVCaptureDevice.requestAccess(for: .video) {
         takesPhoto = true
       } else {
-        attaching.say(String(localized: .Words.accountAllowCamera))
+        attaching.say(String(words: .Words.accountAllowCamera))
       }
     }
   }

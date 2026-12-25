@@ -82,7 +82,7 @@ nonisolated private struct Telling {
       endTurn(running: false)
       onDay(event.createdAt, above: event.id)
       let message = Message(
-        from: sent.event?.title ?? sent.name ?? String(localized: .Words.threadReminder),
+        from: sent.event?.title ?? sent.name ?? String(words: .Words.threadReminder),
         files: sent.content.files,
         text: sent.content.text,
         about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },
@@ -166,7 +166,8 @@ nonisolated private struct Telling {
       case .thinking(let words) where part.isStep:
         let (heading, text) = Self.thought(words)
         step("thought-\(event.id)-\(index)", .thought(heading: heading, text: text), event.seq)
-      case .toolCall(let id, _, let words) where part.isStep:
+      case .toolCall(let id, let name, let arguments) where part.isStep:
+        let words = ToolWords(for: name, arguments)
         calls[id] = .current(
           step("tool-\(id)", .tool(words, .asked), event.seq))
       case .text(let text) where !text.isBlank:

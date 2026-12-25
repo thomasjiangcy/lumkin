@@ -85,7 +85,7 @@ struct PictureViewer: View {
   private var file: SentFile { files[shown] }
 
   private var name: String {
-    file.name ?? String(localized: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+    file.name ?? String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
   }
 }
 
@@ -126,7 +126,7 @@ private struct PicturePage: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement()
     .accessibilityAddTraits(.isImage)
-    .accessibilityLabel(file.name ?? String(localized: .Words.filesPhoto))
+    .accessibilityLabel(file.name ?? String(words: .Words.filesPhoto))
     .task(id: isNear) {
       guard isNear else { return whole = nil }
 

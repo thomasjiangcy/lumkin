@@ -204,11 +204,11 @@ final class Sheet {
     (#""kind": "disconnect", "from": {"kind": "something-new"}"#, "Disconnect this?"),
     (#""kind": "permission", "permission": "something_new""#, "Let Lumkin do one more thing?"),
   ])
-  func titlesCardsNewerThanTheApp(asked: String, title: String) throws {
-    let card = try JSONDecoder().decode(
-      OpenCard.self, from: Data(#"{"id": "1", \#(asked)}"#.utf8))
+  func titlesCardsNewerThanTheApp(json: String, title: String) throws {
+    let asked = try JSONDecoder().decode(
+      Ask.self, from: Data(#"{"id": "1", \#(json)}"#.utf8))
 
-    #expect(card.title == title)
+    #expect(asked.card.title == title)
   }
 
   @Test(arguments: [

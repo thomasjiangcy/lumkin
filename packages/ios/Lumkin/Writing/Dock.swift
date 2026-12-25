@@ -66,7 +66,7 @@ struct Dock: View {
       }
       MessageBox(
         writing: writing,
-        label: writing.isClosed ? String(localized: .Words.threadConnectToStart) : label,
+        label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
         isTyping: $isTyping)
     }
     .animation(.change, value: isOffline)

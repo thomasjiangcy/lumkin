@@ -5,5 +5,5 @@ const at = (language: string) => readFileSync(new URL(`${language}.json`, import
 export const sources = {
   en: at("en"),
   translations: { "zh-Hans": at("zh-Hans") },
-  inTheApp: [],
+  inTheApp: ["zh-Hans"],
 };

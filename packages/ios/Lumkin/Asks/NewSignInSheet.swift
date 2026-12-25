@@ -58,7 +58,7 @@ struct NewSignInSheet: View {
     .tint(.ink)
   }
 
-  private let failure = String(localized: .Words.cardsFailed)
+  private var failure: String { String(words: .Words.cardsFailed) }
 
   private var no: some View {
     Button(answering == .notMine ? .Words.newSignInSigningOut : .Words.newSignInNo) {
