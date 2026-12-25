@@ -10,7 +10,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { updateSetting } from "#settings.ts";
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
-import { identityIn } from "#thread/instructions.ts";
+import { instructionsIn } from "#thread/instructions.ts";
 import { render } from "#prompt/sections.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread as startAlone } from "#thread/threads.ts";
@@ -294,7 +294,7 @@ it.live(
         "workspace__shell",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
-        JSON.stringify(render([identityIn("shared")])),
+        JSON.stringify(render(instructionsIn("shared"))),
       );
       expect(own.tools).toEqual([
         "current_time",
@@ -821,7 +821,7 @@ it.live("keeps what each reply was made with, once for as long as it stays the s
       expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id, second?.id]);
       expect(second).toEqual({ ...first, id: second?.id, time_zone: "Asia/Singapore" });
       expect(first?.version).toBe("dev");
-      expect(first?.instructions).toContain(render([identityIn("main")]));
+      expect(first?.instructions).toContain(render(instructionsIn("main")));
 
       const [asked] = yield* calls(url);
 
