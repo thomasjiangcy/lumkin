@@ -5,7 +5,6 @@ import { Option } from "effect";
 
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
-import * as words from "@lumkin/words";
 import { around, gap } from "@lumkin/words/around.ts";
 import { failureWords, type Why } from "@lumkin/words/failures.ts";
 import {
@@ -17,6 +16,7 @@ import {
 } from "#domain/thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { words } from "#words.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { SentFile } from "./attachments.ts";
 import { type Clock, dayLabel, eventTime, resetsAt, timeOf } from "./clock.ts";
@@ -398,7 +398,7 @@ export const isBubble = (item: Item | undefined) =>
   item?.kind === "steps";
 
 const wordsOf = (why: Why | null, clock: Clock) =>
-  failureWords(why, {
+  failureWords(words, why, {
     resets: (time) => words.failuresResets({ when: resetsAt(time, clock) }),
     waits: (time) => words.failuresWaitUntil({ time: timeOf(time, clock) }),
   });
@@ -422,7 +422,15 @@ const RunFailure = (
     why !== null &&
       h.span.children(
         [failure.said, failure.wait].filter((part) => part !== null).join(" "),
-        ...(failure.reconnect === null ? [] : [" ", Reconnect(h, failure.reconnect), "."]),
+        ...(failure.reconnect === null
+          ? []
+          : [
+              " ",
+              ...around(
+                words.failuresReconnectNow({ reconnect: gap }),
+                Reconnect(h, failure.reconnect),
+              ),
+            ]),
       ),
     failure.detail !== null && h.span.class("said-why").children(failure.detail),
   ];

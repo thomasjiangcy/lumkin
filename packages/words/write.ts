@@ -1,9 +1,14 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
-import { filesFor } from "./files.ts";
+import { filesFor, untranslated } from "./files.ts";
+import { sources } from "./sources.ts";
 
-const words = readFileSync(new URL("en.json", import.meta.url), "utf8");
-
-for (const [path, text] of Object.entries(filesFor(words))) {
+for (const [path, text] of Object.entries(filesFor(sources))) {
   writeFileSync(new URL(`../${path}`, import.meta.url), text);
+}
+
+const left = untranslated(sources);
+
+if (left.length > 0) {
+  console.log(["Not translated yet:", ...left].join("\n  "));
 }

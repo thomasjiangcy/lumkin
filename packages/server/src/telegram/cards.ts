@@ -15,7 +15,7 @@ import type {
   PermissionAsked,
   TranscriptionService,
 } from "@lumkin/api/providers.ts";
-import * as words from "@lumkin/words";
+import type { Words } from "@lumkin/words/en.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
@@ -432,13 +432,14 @@ export const pressed = (data: string | undefined) => {
 };
 
 export const failureNotice = (
+  words: Words,
   why: Why | null,
   chatId: number,
   origin: string,
   now: number,
   pageLinked: "button" | "text" = "button",
 ): Card => {
-  const failure = failureWordsAt(why, now);
+  const failure = failureWordsAt(words, why, now);
 
   if (failure.reconnect !== null) {
     const said = `⚠️ ${escape(failure.said)}`;
@@ -474,12 +475,13 @@ export const failureNotice = (
   };
 };
 
-export const groupFailedText = (run: string | null) =>
+export const groupFailedText = (words: Words, run: string | null) =>
   run === null
     ? `⚠️ ${escape(words.failuresTryLater)}`
     : `⚠️ ${escape(words.failuresRun({ name: run }))}`;
 
 const report = (
+  words: Words,
   what: string,
   why: Why | null,
   chatId: number,
@@ -487,7 +489,7 @@ const report = (
   now: number,
   pageLinked: "button" | "text",
 ): Card => {
-  const failure = failureWordsAt(why, now);
+  const failure = failureWordsAt(words, why, now);
   const said = [
     what,
     why === null ? null : failure.said,
@@ -517,15 +519,17 @@ const report = (
 };
 
 export const runFailureNotice = (
+  words: Words,
   run: string,
   why: Why | null,
   chatId: number,
   origin: string,
   now: number,
   pageLinked: "button" | "text" = "button",
-) => report(words.failuresRun({ name: run }), why, chatId, origin, now, pageLinked);
+) => report(words, words.failuresRun({ name: run }), why, chatId, origin, now, pageLinked);
 
 export const groupFailureNotice = (
+  words: Words,
   why: Why | null,
   chatId: number,
   origin: string,
@@ -543,5 +547,5 @@ export const groupFailureNotice = (
         ? words.failuresRunInAGroup({ name: run })
         : words.failuresRunInGroup({ name: run, group });
 
-  return report(said, why, chatId, origin, now, pageLinked);
+  return report(words, said, why, chatId, origin, now, pageLinked);
 };

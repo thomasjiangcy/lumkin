@@ -54,6 +54,7 @@
   "failures.putAnotherWay": "Try putting it another way.",
 
   "failures.reconnect": "Reconnect",
+  "failures.reconnectNow": "{reconnect}.",
   "failures.reconnectThen": "{reconnect}, then send a message to carry on.",
   "failures.reconnectIt": "Reconnect it, then send a message to carry on.",
   "failures.reconnectOnPage": "Reconnect on Lumkin's page.",

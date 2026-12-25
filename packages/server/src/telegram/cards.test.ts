@@ -3,6 +3,8 @@ import { expect, it } from "@effect/vitest";
 import type { Disconnecting } from "@lumkin/api";
 import type { FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
+import { en } from "@lumkin/words/en.ts";
+import { zhHans } from "@lumkin/words/zh-hans.ts";
 import type { Provider } from "#model/providers.ts";
 import {
   cardFor,
@@ -384,30 +386,30 @@ const failed = (
 const now = 1_800_000_000_000;
 
 it("tells the owner on Telegram why Lumkin couldn't reply", () => {
-  expect(failureNotice(failed("InternalProviderError"), 42, origin, now)).toEqual({
+  expect(failureNotice(en, failed("InternalProviderError"), 42, origin, now)).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin couldn't reply. OpenAI had a problem on its side. Send a message to try again.",
     parse_mode: "HTML",
   });
-  expect(failureNotice(failed("RateLimitError", now + 5 * 60_000), 42, origin, now).text).toBe(
+  expect(failureNotice(en, failed("RateLimitError", now + 5 * 60_000), 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't reply. OpenAI has had too many requests. It asked to wait about 5 minutes. Send a message then to try again.",
   );
-  expect(failureNotice(null, 42, origin, now).text).toBe(
+  expect(failureNotice(en, null, 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't finish this. Send a message to try again.",
   );
-  expect(failureNotice(failed("SomethingNew"), 42, origin, now).text).toBe(
+  expect(failureNotice(en, failed("SomethingNew"), 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't reply. OpenAI couldn't answer this. Send a message to try again.\n\nIncorrect API key provided.",
   );
 });
 
 it("links Lumkin's page when the model needs connecting again", () => {
-  expect(failureNotice(failed("AuthenticationError"), 42, origin, now)).toEqual({
+  expect(failureNotice(en, failed("AuthenticationError"), 42, origin, now)).toEqual({
     chat_id: 42,
     text: "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
-  expect(failureNotice(failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
+  expect(failureNotice(en, failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
     "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
   );
 });
@@ -415,10 +417,10 @@ it("links Lumkin's page when the model needs connecting again", () => {
 it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
   const chatGpt = (reason: string) => failed(reason, null, "chatgpt_plan");
 
-  expect(failureNotice(chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
+  expect(failureNotice(en, chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
     "⚠️ Lumkin couldn't reply. You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",
   );
-  expect(failureNotice(chatGpt("AuthenticationError"), 42, origin, now)).toEqual({
+  expect(failureNotice(en, chatGpt("AuthenticationError"), 42, origin, now)).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin isn't signed in to your ChatGPT plan any more. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
@@ -428,28 +430,29 @@ it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
 
 it("tells the owner what went wrong in a group, without what to send next", () => {
   expect(
-    groupFailureNotice(failed("InternalProviderError"), 42, origin, now, "Dinner club"),
+    groupFailureNotice(en, failed("InternalProviderError"), 42, origin, now, "Dinner club"),
   ).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI had a problem on its side.",
     parse_mode: "HTML",
   });
-  expect(groupFailureNotice(null, 42, origin, now, null).text).toBe(
+  expect(groupFailureNotice(en, null, 42, origin, now, null).text).toBe(
     "⚠️ Lumkin couldn't reply in a group.",
   );
-  expect(groupFailureNotice(failed("SomethingNew"), 42, origin, now, "<b>Us</b>").text).toBe(
+  expect(groupFailureNotice(en, failed("SomethingNew"), 42, origin, now, "<b>Us</b>").text).toBe(
     "⚠️ Lumkin couldn't reply in “&lt;b&gt;Us&lt;/b&gt;”. OpenAI couldn't answer this.\n\nIncorrect API key provided.",
   );
-  expect(groupFailureNotice(failed("AuthenticationError"), 42, origin, now, "Dinner club")).toEqual(
-    {
-      chat_id: 42,
-      text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
-    },
-  );
   expect(
-    groupFailureNotice(failed("AuthenticationError"), 42, origin, now, "Dinner club", "text").text,
+    groupFailureNotice(en, failed("AuthenticationError"), 42, origin, now, "Dinner club"),
+  ).toEqual({
+    chat_id: 42,
+    text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+  });
+  expect(
+    groupFailureNotice(en, failed("AuthenticationError"), 42, origin, now, "Dinner club", "text")
+      .text,
   ).toBe(
     "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.\n\n<code>https://lumkin.example</code>",
   );
@@ -457,8 +460,8 @@ it("tells the owner what went wrong in a group, without what to send next", () =
 
 it("says which reminder didn't finish and why, without asking for a message", () => {
   const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
-  const notice = (why: Parameters<typeof runFailureNotice>[1]) =>
-    runFailureNotice("Bins <1>", why, 42, origin, now);
+  const notice = (why: Parameters<typeof runFailureNotice>[2]) =>
+    runFailureNotice(en, "Bins <1>", why, 42, origin, now);
 
   expect(notice(limit).text).toBe(
     "⚠️ Bins &lt;1&gt; didn't finish. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
@@ -473,9 +476,9 @@ it("says which reminder didn't finish and why, without asking for a message", ()
 it("keeps the reason a group's reminder failed out of the group", () => {
   const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
 
-  expect(groupFailedText("Bins <1>")).toBe("⚠️ Bins &lt;1&gt; didn't finish.");
+  expect(groupFailedText(en, "Bins <1>")).toBe("⚠️ Bins &lt;1&gt; didn't finish.");
   expect(
-    groupFailureNotice(limit, 42, origin, now, "Dinner club", "button", "Bins reminder").text,
+    groupFailureNotice(en, limit, 42, origin, now, "Dinner club", "button", "Bins reminder").text,
   ).toBe(
     "⚠️ Bins reminder didn't finish in “Dinner club”. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
   );
@@ -586,4 +589,12 @@ it("asks before deleting old copies, and says when they're gone", () => {
   expect(closedText({ payload: JSON.stringify(asking), accepted: false, closed: false })).toMatch(
     /Not now\.$/,
   );
+});
+
+it("tells the owner what went wrong in their language", () => {
+  const card = failureNotice(zhHans, failed("AuthenticationError"), 42, origin, now);
+
+  expect(card.text).toContain("OpenAI 拒绝了 Lumkin 的连接。");
+  expect(card.reply_markup).toEqual({ inline_keyboard: [[{ text: "重新连接", url: origin }]] });
+  expect(groupFailedText(zhHans, "早间摘要")).toBe("⚠️ “早间摘要”没有完成。");
 });

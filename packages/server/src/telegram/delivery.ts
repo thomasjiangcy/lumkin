@@ -42,6 +42,7 @@ import {
   unsentQuestions,
 } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { ownersWords } from "#words.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
@@ -339,8 +340,9 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   const asked = yield* askedBefore(group.externalThreadId, failed.eventId);
   const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
   const now = yield* Clock.currentTimeMillis;
+  const words = yield* ownersWords;
   const notice = (pageLinked: "button" | "text") =>
-    groupFailureNotice(failed.why, chatId, origin, now, title, pageLinked, failed.name);
+    groupFailureNotice(words, failed.why, chatId, origin, now, title, pageLinked, failed.name);
   const question = failed.name === null ? asked : Option.none();
   const replying = Option.map(question, ({ externalId }) => ({
     ...notice("button"),
@@ -447,7 +449,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       const { eventId, name, why } = next.value;
       const sent = yield* sendLinked(telegram, bot, chatId, {
         chat_id: chatId,
-        text: groupFailedText(name),
+        text: groupFailedText(yield* ownersWords, name),
         parse_mode: "HTML",
       });
 
@@ -466,10 +468,11 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     if (next.value.kind === "failed") {
       const { eventId, name, why } = next.value;
       const now = yield* Clock.currentTimeMillis;
+      const words = yield* ownersWords;
       const notice = (pageLinked: "button" | "text") =>
         name === null
-          ? failureNotice(why, chatId, origin, now, pageLinked)
-          : runFailureNotice(name, why, chatId, origin, now, pageLinked);
+          ? failureNotice(words, why, chatId, origin, now, pageLinked)
+          : runFailureNotice(words, name, why, chatId, origin, now, pageLinked);
       const sent = yield* sendLinked(telegram, bot, chatId, notice("button"), notice("text"));
 
       if (Option.isNone(sent)) {

@@ -18,6 +18,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { Connection } from "@lumkin/api";
+import { en } from "@lumkin/words/en.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
@@ -1919,7 +1920,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       expect(yield* failInGroup(false)).toEqual([
-        { chat_id: -100, text: groupFailedText(null), parse_mode: "HTML" },
+        { chat_id: -100, text: groupFailedText(en, null), parse_mode: "HTML" },
         { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
       ]);
     }),
