@@ -4,14 +4,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
-import type { FromProgram, ToProgram } from "#transcription/local/program.ts";
+import type { FromProgram } from "#programs.ts";
+import type { Answer, Start } from "#transcription/local/program.ts";
 import { command } from "./lumkin.ts";
 
 it.live("brings the engine it transcribes with", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
-    const said = yield* Effect.callback<FromProgram>((resume) => {
+    const said = yield* Effect.callback<FromProgram<Answer>>((resume) => {
       const [file, ...args] = command(["transcribe"]);
       const child = spawn(file, args, {
         env: {},
@@ -19,13 +20,12 @@ it.live("brings the engine it transcribes with", () =>
         stdio: ["ignore", "ignore", "inherit", "ipc"],
       });
 
-      child.on("message", (message: FromProgram) => resume(Effect.succeed(message)));
+      child.on("message", (message: FromProgram<Answer>) => resume(Effect.succeed(message)));
       child.send({
-        type: "start",
         directory,
         detector: `${directory}/missing.gguf`,
         transcriber: `${directory}/missing.gguf`,
-      } satisfies ToProgram);
+      } satisfies Start);
 
       return Effect.sync(() => child.kill("SIGKILL"));
     });

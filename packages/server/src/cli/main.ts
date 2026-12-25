@@ -81,16 +81,23 @@ const query = Command.make("query", {}, () =>
 const transcribe = Command.make("transcribe", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("#transcription/local/program.ts")),
-    ({ answerParent }) => answerParent,
+    ({ answer }) => answer,
   ),
 ).pipe(Command.withDescription("Transcribes for the server. Not for running yourself."));
+
+const embed = Command.make("embed", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#embedding/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(Command.withDescription("Embeds text for the server. Not for running yourself."));
 
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
 const cli = Command.make("lumkin").pipe(
-  Command.withSubcommands([serve, init, update, node, query, transcribe, printVersion]),
+  Command.withSubcommands([serve, init, update, node, query, transcribe, embed, printVersion]),
 );
 
 const teardown: Runtime.Teardown = (exit, onExit) =>
