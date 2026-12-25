@@ -35,6 +35,8 @@ export const published: Published = {
   },
 };
 
+export const modelName = `bekko-a25m-${published.weights.checksum.slice(0, 12)}`;
+
 const leastMemory = 1.8 * 1000 ** 3;
 
 export class NoModel extends Data.TaggedError("NoModel")<{ readonly message: string }> {}

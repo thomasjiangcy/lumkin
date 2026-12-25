@@ -9,3 +9,6 @@ export const meanOf = (rows: Float32Array, count: number) => {
 
   return sum.map((value) => value / length);
 };
+
+export const similarity = (one: Float32Array, other: Float32Array) =>
+  one.reduce((sum, value, index) => sum + value * (other[index] ?? 0), 0);

@@ -7,6 +7,7 @@ import { connectorInstructions, Connectors } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import type { EmailServices } from "#email/services.ts";
+import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
@@ -57,6 +58,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | Embedding
     | FileStore
     | ModelConnections
     | Models

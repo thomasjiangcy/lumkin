@@ -25,6 +25,8 @@ import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#connections/telegram.ts";
 import type { Mtproto } from "#connections/telegram-mtproto.ts";
 import { Online } from "#machines/online.ts";
+import { Embedding } from "#embedding/embedding.ts";
+import { EmbeddingModel } from "#embedding/model.ts";
 import { EmailServices } from "#email/services.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -134,6 +136,8 @@ export const ServerTranscription = Layer.mergeAll(
   LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
 );
 
+export const ServerEmbedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer));
+
 export const ServerConnectors = MemberConnectors.pipe(
   Layer.provide([toListeners, MemberTranscribers]),
 );
@@ -149,6 +153,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         AnthropicApi.layer,
         ClaudePlan.layer,
         ServerTranscription,
+        ServerEmbedding,
         Places.layer,
         ServerSearch,
         Servers.pipe(Layer.provideMerge(LocalGoogle)),

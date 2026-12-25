@@ -7,6 +7,8 @@ import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
 import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
+import { lumkinWith } from "#cli/serve.ts";
+import { WithoutModel } from "../embedding-model.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   eventually,
@@ -67,6 +69,15 @@ const addMachineAndGroup = (person: Person) =>
         "insert into external_threads values (?, 'telegram', '-100', 'shared', ?, ?, null, 0)",
       )
       .run(randomUUID(), group, randomUUID());
+  });
+
+const addNote = (person: Person) =>
+  inDatabase(person, (database) => {
+    const id = randomUUID();
+    const text = `Ana likes ${person.word} jam.`;
+
+    database.prepare("insert into notes values (?, ?, null, null, 0)").run(id, text);
+    database.prepare("insert into note_words values (?, ?)").run(id, text);
   });
 
 const askForPermission = Effect.fnUntraced(function* (person: Person) {
@@ -148,6 +159,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     eventReminder: yield* idOf(person, "automations where message like 'Pack%'"),
     automation: yield* idOf(person, "automations where name like 'About%'"),
     machine: yield* idOf(person, "machines"),
+    note: yield* idOf(person, "notes"),
     iosCard: yield* idOf(person, "asks where kind = 'ios'"),
     openAsk: yield* idOf(person, "asks where kind = 'google'"),
     asksFor: {
@@ -340,6 +352,16 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
     name: "calendar__share",
     arguments: { calendar: ids.calendar, group: ids.group, level: "details" },
   },
+  {
+    name: "notes__save",
+    arguments: {
+      text: "Changed.",
+      matters_when: "it's changed",
+      examples: ["one", "two", "three"],
+      messages: [ids.number],
+      replaces: { notes: [ids.note], why: "changed" },
+    },
+  },
   { name: "machines__rename", arguments: { id: ids.machine, name: "Changed" } },
   { name: "thread__close_card", arguments: { card: ids.iosCard } },
   { name: "machines__remove", arguments: { id: ids.machine } },
@@ -369,6 +391,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
   },
+  { name: "notes__search", arguments: { query: "What jam do they like?" } },
   { name: "settings__connect", arguments: { service: "google" } },
   { name: "machines__add", arguments: {} },
   { name: "settings__connect_ios", arguments: {} },
@@ -416,149 +439,163 @@ const outcomes = (person: Person, message: string) =>
 it.live(
   "finds and changes nothing of another person's, except with the tools that can open any file",
   () =>
-    twoPeople(([ana, ben], home) =>
-      Effect.gen(function* () {
-        const start = Effect.fnUntraced(function* (person: Person, rules: ReadonlyArray<unknown>) {
-          const model = yield* startEmulator([...rules, otherwise]);
-          const page = yield* using(home, person);
+    twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const start = Effect.fnUntraced(function* (
+            person: Person,
+            rules: ReadonlyArray<unknown>,
+          ) {
+            const model = yield* startEmulator([...rules, otherwise]);
+            const page = yield* using(home, person);
 
-          yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: person.word });
-          yield* page.ask("/connections/anthropic", { url: model.url, key: person.word });
-          yield* inDatabase(person, (database) =>
-            database.exec("insert into settings values ('locale.time_zone', '\"Asia/Tokyo\"', 0)"),
-          );
-          yield* page.send(`I'm ${person.word}.`);
-          yield* page.settled(1);
-          yield* page.send("Settle in.");
-          yield* page.settled(2);
+            yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: person.word });
+            yield* page.ask("/connections/anthropic", { url: model.url, key: person.word });
+            yield* inDatabase(person, (database) =>
+              database.exec(
+                "insert into settings values ('locale.time_zone', '\"Asia/Tokyo\"', 0)",
+              ),
+            );
+            yield* page.send(`I'm ${person.word}.`);
+            yield* page.settled(1);
+            yield* page.send("Settle in.");
+            yield* page.settled(2);
 
-          return { model, page };
-        });
-        const nextMonth = DateTime.formatIsoDateUtc(
-          DateTime.add(yield* DateTime.now, { days: 30 }),
-        );
-        const hers = yield* start(ana, [says("settle", "Settle in.", settlesIn(ana, nextMonth))]);
-        const his = yield* start(ben, []);
-
-        yield* addMachineAndGroup(ana);
-        const [first] = (yield* hers.page.events).events;
-        yield* hers.page.ask("/threads", { parentEventId: first.id });
-        const { hash } = yield* hers.page.upload(`A file about ${ana.word}.`);
-        yield* hers.page.ask("/threads/main/messages", {
-          content: [
-            { type: "text", text: "Keep this." },
-            { type: "file", hash },
-          ],
-        });
-        yield* hers.page.settled(3);
-
-        yield* hers.page.ask("/connections/google/client", {
-          clientId: `1-${ana.word}.apps.googleusercontent.com`,
-          secret: "GOCSPX-hers",
-        });
-        const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
-        const google = yield* hers.page.ask("/connections/google/start");
-        const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
-
-        yield* inControl(home, newUnconfirmedSession(ana.id));
-        const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
-        const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
-        const ids = yield* idsOf(ana);
-        const heard = yield* his.page.listen;
-        const before = yield* everythingOf(ana);
-        const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
-        const requests = requestsFor(
-          ids,
-          elsewhere,
-          stateIn(JSON.parse(chatGpt.text).url),
-          his.model.url,
-        );
-        const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
-
-        const send = ({ page }: typeof his, request: Request) =>
-          page.ask(pathOf(request), request.body, undefined, request.to.split(" ")[0]);
-
-        for (const request of requests) {
-          const { status, text } = yield* send(his, request);
-
-          expect(text, request.to).not.toContain(ana.word);
-          expect(status < 300 ? undefined : status, request.to).toBe(request.refused);
-        }
-
-        expect((yield* his.page.ask(allowing)).status).toBe(404);
-        expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
-        expect((yield* his.page.ask(googleSays)).text).toContain(
-          "isn't from a sign-in started here",
-        );
-        expect((yield* hers.page.ask(googleSays)).text).toContain("Google said no");
-
-        const triesEverything = (model: { readonly url: string }) =>
-          setRules(model.url, [
-            says("try", "Try everything.", [...needsNothing(home, ids, ana), ...needsTheirs(ids)]),
-            sends,
-            otherwise,
-          ]);
-        const tries = Effect.fnUntraced(function* (person: Person, { model, page }: typeof his) {
-          yield* triesEverything(model);
-          yield* runNow(person);
-          yield* page.send("Try everything.");
-          yield* rows(
-            person,
-            "select 1 from tool_call where name = 'machines__remove' and failed is not null",
-          ).pipe(
-            Effect.filterOrFail((found) => found.length > 0),
-            eventually,
-          );
-          yield* rows(person, "select 1 from automation_messages where event_id is not null").pipe(
-            Effect.filterOrFail((found) => found.length > 0),
-            eventually,
-          );
-
-          return yield* outcomes(person, "Try everything.");
-        });
-        const refused = yield* tries(ben, his);
-        const names = needsTheirs(ids).map(({ name }) => name);
-        const lastOf = (all: typeof refused) =>
-          names.map((name) => {
-            const last = all.findLast((one) => one.name === name);
-
-            return [name, last?.failed === 0 ? "worked" : `failed: ${String(last?.result)}`];
+            return { model, page };
           });
+          const nextMonth = DateTime.formatIsoDateUtc(
+            DateTime.add(yield* DateTime.now, { days: 30 }),
+          );
+          const hers = yield* start(ana, [says("settle", "Settle in.", settlesIn(ana, nextMonth))]);
+          const his = yield* start(ben, []);
 
-        expect(lastOf(refused)).toEqual(
-          names.map((name) => [name, expect.stringMatching(/^failed: /)]),
-        );
-        expect(JSON.stringify(yield* calls(his.model.url))).not.toContain(ana.word);
-        expect(savedBy(ben.folder)).not.toContain(ana.word);
-        expect(yield* everythingOf(ana)).toEqual(before);
+          yield* addMachineAndGroup(ana);
+          yield* addNote(ana);
+          const [first] = (yield* hers.page.events).events;
+          yield* hers.page.ask("/threads", { parentEventId: first.id });
+          const { hash } = yield* hers.page.upload(`A file about ${ana.word}.`);
+          yield* hers.page.ask("/threads/main/messages", {
+            content: [
+              { type: "text", text: "Keep this." },
+              { type: "file", hash },
+            ],
+          });
+          yield* hers.page.settled(3);
 
-        const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
-        const used = new Set([
-          ...refused.map(({ name }) => name),
-          ...searchesTheWeb,
-          ...canOpenAnyFile,
-        ]);
-        expect(used).toEqual(offered);
-        expect(
-          [
-            ...new Set([
-              ...requests.map(({ to }) => to),
-              listens,
-              opensATerminal,
-              ...asksSomeoneOutside,
-            ]),
-          ].toSorted(),
-        ).toEqual(everyRequest.toSorted());
+          yield* hers.page.ask("/connections/google/client", {
+            clientId: `1-${ana.word}.apps.googleusercontent.com`,
+            secret: "GOCSPX-hers",
+          });
+          const chatGpt = yield* hers.page.ask("/connections/chatgpt/sign-in", {});
+          const google = yield* hers.page.ask("/connections/google/start");
+          const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
 
-        expect(lastOf(yield* tries(ana, hers))).toEqual(names.map((name) => [name, "worked"]));
-        for (const request of requests.filter(({ params }) => params !== undefined)) {
-          expect((yield* send(hers, request)).status, request.to).toBeLessThan(300);
-        }
+          yield* inControl(home, newUnconfirmedSession(ana.id));
+          const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
+          const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
+          const ids = yield* idsOf(ana);
+          const heard = yield* his.page.listen;
+          const before = yield* everythingOf(ana);
+          const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
+          const requests = requestsFor(
+            ids,
+            elsewhere,
+            stateIn(JSON.parse(chatGpt.text).url),
+            his.model.url,
+          );
+          const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 
-        const mains = yield* Effect.forEach([ana, ben], (person) =>
-          idOf(person, "threads where main = 1"),
-        );
-        expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
-      }),
+          const send = ({ page }: typeof his, request: Request) =>
+            page.ask(pathOf(request), request.body, undefined, request.to.split(" ")[0]);
+
+          for (const request of requests) {
+            const { status, text } = yield* send(his, request);
+
+            expect(text, request.to).not.toContain(ana.word);
+            expect(status < 300 ? undefined : status, request.to).toBe(request.refused);
+          }
+
+          expect((yield* his.page.ask(allowing)).status).toBe(404);
+          expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
+          expect((yield* his.page.ask(googleSays)).text).toContain(
+            "isn't from a sign-in started here",
+          );
+          expect((yield* hers.page.ask(googleSays)).text).toContain("Google said no");
+
+          const triesEverything = (model: { readonly url: string }) =>
+            setRules(model.url, [
+              says("try", "Try everything.", [
+                ...needsNothing(home, ids, ana),
+                ...needsTheirs(ids),
+              ]),
+              sends,
+              otherwise,
+            ]);
+          const tries = Effect.fnUntraced(function* (person: Person, { model, page }: typeof his) {
+            yield* triesEverything(model);
+            yield* runNow(person);
+            yield* page.send("Try everything.");
+            yield* rows(
+              person,
+              "select 1 from tool_call where name = 'machines__remove' and failed is not null",
+            ).pipe(
+              Effect.filterOrFail((found) => found.length > 0),
+              eventually,
+            );
+            yield* rows(
+              person,
+              "select 1 from automation_messages where event_id is not null",
+            ).pipe(
+              Effect.filterOrFail((found) => found.length > 0),
+              eventually,
+            );
+
+            return yield* outcomes(person, "Try everything.");
+          });
+          const refused = yield* tries(ben, his);
+          const names = needsTheirs(ids).map(({ name }) => name);
+          const lastOf = (all: typeof refused) =>
+            names.map((name) => {
+              const last = all.findLast((one) => one.name === name);
+
+              return [name, last?.failed === 0 ? "worked" : `failed: ${String(last?.result)}`];
+            });
+
+          expect(lastOf(refused)).toEqual(
+            names.map((name) => [name, expect.stringMatching(/^failed: /)]),
+          );
+          expect(JSON.stringify(yield* calls(his.model.url))).not.toContain(ana.word);
+          expect(savedBy(ben.folder)).not.toContain(ana.word);
+          expect(yield* everythingOf(ana)).toEqual(before);
+
+          const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
+          const used = new Set([
+            ...refused.map(({ name }) => name),
+            ...searchesTheWeb,
+            ...canOpenAnyFile,
+          ]);
+          expect(used).toEqual(offered);
+          expect(
+            [
+              ...new Set([
+                ...requests.map(({ to }) => to),
+                listens,
+                opensATerminal,
+                ...asksSomeoneOutside,
+              ]),
+            ].toSorted(),
+          ).toEqual(everyRequest.toSorted());
+
+          expect(lastOf(yield* tries(ana, hers))).toEqual(names.map((name) => [name, "worked"]));
+          for (const request of requests.filter(({ params }) => params !== undefined)) {
+            expect((yield* send(hers, request)).status, request.to).toBeLessThan(300);
+          }
+
+          const mains = yield* Effect.forEach([ana, ben], (person) =>
+            idOf(person, "threads where main = 1"),
+          );
+          expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
+        }),
+      () => lumkinWith({ embedding: WithoutModel }),
     ),
 );

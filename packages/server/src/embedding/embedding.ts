@@ -5,6 +5,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  Latch,
   Layer,
   Schedule,
   Semaphore,
@@ -30,7 +31,8 @@ export class Embedding extends Context.Service<Embedding, { readonly embed: Embe
       Effect.gen(function* () {
         const directory = yield* runtime;
         const { files } = yield* EmbeddingModel;
-        const notReady: Embed = () => Effect.fail(new NotEmbedded());
+        const wanted = yield* Latch.make();
+        const notReady: Embed = () => Effect.andThen(wanted.open, Effect.fail(new NotEmbedded()));
         let embed = notReady;
 
         const run = Effect.gen(function* () {
@@ -69,6 +71,7 @@ export class Embedding extends Context.Service<Embedding, { readonly embed: Embe
             Effect.logWarning(`The embedding model isn't running: ${message}`),
           ),
           Effect.retry(Schedule.spaced(wait)),
+          (running) => wanted.whenOpen(running),
           Effect.forkScoped,
         );
 

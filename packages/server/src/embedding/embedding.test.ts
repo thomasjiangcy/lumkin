@@ -1,25 +1,19 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { describe, expect, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer, Schedule } from "effect";
 
 import { startProgram } from "#programs.ts";
+import { cached, here, linkedIn, NotDownloaded } from "../../test/embedding-model.ts";
 import { Embedding } from "./embedding.ts";
 import { EmbeddingModel, published } from "./model.ts";
 import type { Answer, Start } from "./program.ts";
-
-const cached = (name: string) =>
-  fileURLToPath(
-    new URL(`../../../../node_modules/.cache/lumkin/embedding/${name}`, import.meta.url),
-  );
-const here = Object.values(published).every(({ name }) => existsSync(cached(name)));
+import { similarity } from "./vectors.ts";
 
 const newFolder = Effect.acquireRelease(
   Effect.promise(() => mkdtemp(join(tmpdir(), "lumkin-embed-"))),
@@ -41,36 +35,12 @@ const NotModel = EmbeddingModel.layerFrom({
   tokenizerConfig: { ...wrongFile, name: "tokenizer-config" },
 });
 
-const nowhere = "data:,";
-const PublishedModel = EmbeddingModel.layerFrom({
-  weights: { ...published.weights, url: nowhere },
-  tokenizer: { ...published.tokenizer, url: nowhere },
-  tokenizerConfig: { ...published.tokenizerConfig, url: nowhere },
-});
-
-const linkedIn = (folder: string) =>
-  Effect.promise(async () => {
-    const models = join(
-      folder,
-      "runtime/embedding-models",
-      published.weights.checksum.slice(0, 12),
-    );
-
-    await mkdir(models, { recursive: true });
-    for (const { name } of Object.values(published)) {
-      await symlink(cached(name), join(models, name));
-    }
-  });
-
 const running = Effect.promise(() =>
   promisify(execFile)("pgrep", ["-P", String(process.pid), "-f", "main.ts embed"]).then(
     ({ stdout }) => stdout.trim().split("\n").map(Number),
     () => [],
   ),
 );
-
-const similarity = (one: Float32Array, other: Float32Array) =>
-  one.reduce((sum, value, index) => sum + value * (other[index] ?? 0), 0);
 
 describe("embedding text", { concurrent: false }, () => {
   it.live("says it can't when the model doesn't work, without making anyone wait", () =>
@@ -127,7 +97,7 @@ describe("embedding text", { concurrent: false }, () => {
             yield* linkedIn(folder);
 
             return Embedding.layerRetrying("200 millis").pipe(
-              Layer.provide(PublishedModel),
+              Layer.provide(NotDownloaded),
               Layer.provide(inFolder(folder)),
             );
           }),

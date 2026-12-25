@@ -154,7 +154,7 @@ esac
 
   for (const database of databases) {
     const open = new DatabaseSync(database, { timeout: 5000 });
-    open.exec("create table notes (words text) strict; insert into notes values ('kept')");
+    open.exec("create table scribbles (words text) strict; insert into scribbles values ('kept')");
     open.close();
   }
   expect(databases).toHaveLength(3);
@@ -168,10 +168,10 @@ esac
       databases.map((database) =>
         query(
           database,
-          "select name from sqlite_schema where name in ('notes', 'later') order by name",
+          "select name from sqlite_schema where name in ('scribbles', 'later') order by name",
         ),
       ),
-    notes: () => databases.map((database) => query(database, "select words from notes")),
+    notes: () => databases.map((database) => query(database, "select words from scribbles")),
     leftovers: () => [
       ...readdirSync(folder).filter((file) => file.startsWith("lumkin.")),
       ...databases
@@ -222,7 +222,7 @@ it.live("puts the old program and everyone's data back when the new one never an
     expect(said).toContain("didn't answer within 8s");
     expect(yield* lumkin.answer).toBe(old);
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
-    expect(lumkin.tables()).toEqual(each(["notes"]));
+    expect(lumkin.tables()).toEqual(each(["scribbles"]));
     expect(lumkin.notes()).toEqual(each(["kept"]));
     expect(lumkin.leftovers()).toEqual([]);
   }).pipe(checked),
