@@ -8,6 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
 
@@ -130,19 +131,20 @@ export const InviteAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: Icon(h, UserPlus), title: `Invite ${h.props.name}` },
+          { id: title, mark: Icon(h, UserPlus), title: words.cardsInvite({ name: h.props.name }) },
           model.failed
-            ? AskFlag(h, "Lumkin didn't answer. Check your connection, and try again.")
+            ? AskFlag(h, words.cardsUnanswered)
             : link !== null &&
-                h.p
-                  .class("ask-facts")
-                  .children(`Send them this link. It works once, until ${day(link.expiresAt)}.`),
+                h.p.class("ask-facts").children(words.inviteCardSend({ day: day(link.expiresAt) })),
         ),
         link !== null &&
           h.button
             .key(link.url)
             .class("command")
-            .attrs({ type: "button", "aria-label": model.copied ? "Copied" : "Copy the link" })
+            .attrs({
+              type: "button",
+              "aria-label": model.copied ? words.buttonsCopied : words.inviteCardCopy,
+            })
             .on("click", InviteAskMessage.RequestedCopy())
             .onMount(
               Lapses({ expiresAt: link.expiresAt }).pipe(
@@ -161,7 +163,7 @@ export const InviteAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(model.cancelling)
             .on("click", InviteAskMessage.RequestedCancel())
-            .children(model.cancelling ? "Cancelling…" : "Cancel invite"),
+            .children(model.cancelling ? words.buttonsCancelling : words.inviteCardCancel),
           model.failed &&
             link === null &&
             h.button
@@ -169,7 +171,7 @@ export const InviteAskNoDeps = Html.component({
               .attr("type", "button")
               .disabled(model.getting)
               .on("click", InviteAskMessage.RequestedLink())
-              .children(model.getting ? "Trying…" : "Try again"),
+              .children(model.getting ? words.buttonsTrying : words.buttonsTryAgain),
         ),
       );
   },

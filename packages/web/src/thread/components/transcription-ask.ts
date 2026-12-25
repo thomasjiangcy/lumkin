@@ -10,6 +10,7 @@ import { Icon } from "#components/icons.ts";
 import { AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
 import { LocalTranscription, LocalTranscriptionAsk } from "./local-transcription.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
@@ -155,8 +156,8 @@ export class DeclineTranscription extends Command.Service<DeclineTranscription>(
 }
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  refused: "Cloudflare didn't accept those. Check the account ID and token, then try again.",
-  unavailable: "Cloudflare didn't answer. Try again in a moment.",
+  refused: words.transcriptionCardRefused,
+  unavailable: words.cardsDidNotAnswer({ service: words.servicesCloudflare }),
   failed: words.cardsFailed,
 };
 
@@ -318,7 +319,7 @@ export const TranscriptionAskNoDeps = Html.component({
       )
       .children(
         h.props.toolCallId === null
-          ? "Cancel"
+          ? words.buttonsCancel
           : declining
             ? words.buttonsSkipping
             : words.buttonsNotNow,
@@ -331,7 +332,7 @@ export const TranscriptionAskNoDeps = Html.component({
       return Unread(h, {
         id: title,
         mark: Icon(h, AudioLines),
-        title: "Let Lumkin transcribe audio",
+        title: words.cardsTranscription,
         retrying: step === "retrying",
         retry: TranscriptionAskMessage.RequestedRead(),
         notNow,
@@ -359,11 +360,11 @@ export const TranscriptionAskNoDeps = Html.component({
           {
             id: title,
             mark: Icon(h, AudioLines),
-            title: local === null ? "Let Lumkin transcribe audio" : "Use Cloudflare for audio",
+            title: local === null ? words.cardsTranscription : words.transcriptionCardUseCloudflare,
             back: local !== null && TranscriptionAskMessage.RequestedBack(),
             disabled: busy,
           },
-          h.p.class("ask-facts").children("Audio is transcribed through Cloudflare Workers AI."),
+          h.p.class("ask-facts").children(words.transcriptionCardFacts),
         ),
         h.ol.class("steps").children(
           h.li.children(
@@ -374,29 +375,32 @@ export const TranscriptionAskNoDeps = Html.component({
                 target: "_blank",
                 rel: "noreferrer",
               })
-              .children("Open Workers AI", Icon(h, ArrowUpRight).class("external")),
+              .children(
+                words.buttonsOpen({ name: "Workers AI" }),
+                Icon(h, ArrowUpRight).class("external"),
+              ),
             h.p
               .class("ask-note")
               .children(
-                "Click ",
-                h.strong("Use REST API"),
-                ", then ",
-                h.strong("Create a Workers AI API Token"),
-                ".",
+                ...around(
+                  words.transcriptionCardMakeToken({ first: gap, second: gap }),
+                  h.strong("Use REST API"),
+                  h.strong("Create a Workers AI API Token"),
+                ),
               ),
           ),
           h.li.children(
-            h.p.class("ask-note").children("Paste your account ID and the new token."),
+            h.p.class("ask-note").children(words.transcriptionCardPaste),
             KeyFields(h, {
               fields: [
                 {
-                  name: "Account ID",
+                  name: words.transcriptionCardAccountId,
                   shown: true,
                   value: accountId,
                   update: (text) => TranscriptionAskMessage.UpdatedAccountId({ text }),
                 },
                 {
-                  name: "API token",
+                  name: words.transcriptionCardToken,
                   value: token,
                   update: (text) => TranscriptionAskMessage.UpdatedToken({ text }),
                 },
@@ -413,7 +417,7 @@ export const TranscriptionAskNoDeps = Html.component({
             .class("button", "primary")
             .attr("type", "submit")
             .disabled(busy || accountId.trim() === "" || token.trim() === "")
-            .children(connecting ? "Checking…" : "Connect"),
+            .children(connecting ? words.buttonsChecking : words.buttonsConnect),
         ),
       );
   },
