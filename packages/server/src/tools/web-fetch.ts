@@ -3,6 +3,7 @@ import { Effect, Layer, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { globalHttpAgent, globalHttpsAgent } from "request-filtering-agent";
 
+import { pageAt } from "./page.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const largest = 10_000_000;
@@ -30,9 +31,12 @@ const read = (html: string, url: string) =>
     Effect.map(({ title, site, author, published, content }) => {
       const from = [...new Set([site, author, published])].filter((part) => part !== "");
 
-      return [title === "" ? "" : `# ${title}`, from.join(" · "), content.trim()]
-        .filter((part) => part !== "")
-        .join("\n\n");
+      return {
+        title,
+        page: [title === "" ? "" : `# ${title}`, from.join(" · "), content.trim()]
+          .filter((part) => part !== "")
+          .join("\n\n"),
+      };
     }),
   );
 
@@ -118,9 +122,14 @@ export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
 
         const charset = parameters.find((part) => part.startsWith("charset="))?.slice(8);
         const body = decode(Buffer.concat(chunks), charset);
-        const page = html ? yield* read(body, response.request.url) : body;
+        const { title, page } = html
+          ? yield* read(body, response.request.url)
+          : { title: "", page: body };
 
-        return text(page.trim() === "" ? "[The page has no text.]" : page);
+        return {
+          content: text(page.trim() === "" ? "[The page has no text.]" : page),
+          pages: [pageAt(response.request.url, title)],
+        };
       }).pipe(Effect.provide(web)),
   });
 

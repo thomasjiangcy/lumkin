@@ -64,6 +64,17 @@ export const ToolStarted = Schema.Struct({
   arguments: Schema.Json,
 });
 
+export const Page = Schema.Struct({
+  url: Schema.String,
+  title: Schema.optionalKey(Schema.String),
+});
+
+export const TouchedFile = Schema.Struct({
+  path: Schema.String,
+  added: Schema.optionalKey(Schema.Int),
+  removed: Schema.optionalKey(Schema.Int),
+});
+
 export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
@@ -72,6 +83,8 @@ export const ToolFinished = Schema.Struct({
   stopped: Schema.optionalKey(Schema.Boolean),
   sent: Schema.optionalKey(Schema.Array(StoredFile)),
   originals: Schema.optionalKey(Schema.Boolean),
+  pages: Schema.optionalKey(Schema.Array(Page)),
+  file: Schema.optionalKey(TouchedFile),
 });
 
 export const Answered = Schema.Struct({

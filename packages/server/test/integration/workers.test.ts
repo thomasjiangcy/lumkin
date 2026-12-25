@@ -587,6 +587,7 @@ it.live("shows the model a picture it reads, keeping only a reference to it in t
           },
         ],
         isError: false,
+        file: { path: "photo.txt" },
       });
       expect((yield* calls(url))[1].messages.at(-1).parts).toEqual([
         expect.objectContaining({ type: "file", mediaType: "image/png" }),

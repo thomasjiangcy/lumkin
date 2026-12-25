@@ -32,6 +32,7 @@ import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { toolsFor } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
+import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { toListeners, type Updates } from "#updates.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
@@ -51,10 +52,10 @@ const Local = Layer.merge(Workspace, inNewDataDirectory(Layer.merge(Database, Lo
 
 const context = { threadId: main, callId: "call_0" };
 
-const shown = <E, R>(result: Effect.Effect<ReadonlyArray<{ readonly type: string }>, E, R>) =>
-  Effect.map(result, (content) =>
-    content
-      .map((part) => ("text" in part && typeof part.text === "string" ? part.text : ""))
+const shown = <E, R>(result: Effect.Effect<ToolResult, E, R>) =>
+  Effect.map(result, (given) =>
+    ("content" in given ? given.content : given)
+      .map((part) => ("text" in part ? part.text : ""))
       .join(""),
   );
 
@@ -130,7 +131,7 @@ it.live(
       yield* writeAll("report", pdf);
       yield* writeAll("huge.png", png(5 * 1024 ** 2 + 1));
 
-      const shownPicture = yield* readFile.run({ path: "photos/photo.txt" }, context);
+      const { content: shownPicture } = yield* readFile.run({ path: "photos/photo.txt" }, context);
 
       expect(shownPicture).toEqual([
         { type: "text", text: "photos/photo.txt is a picture:" },
@@ -148,7 +149,7 @@ it.live(
           ? yield* Stream.runCollect(store.get(kept.hash))
           : [];
       expect(chunks.flatMap((chunk) => [...chunk])).toEqual([...picture]);
-      expect(yield* readFile.run({ path: "report" }, context)).toEqual([
+      expect((yield* readFile.run({ path: "report" }, context)).content).toEqual([
         { type: "text", text: "report is a PDF:" },
         {
           type: "file",
@@ -264,6 +265,39 @@ it.live("replaces exact text, several places at once, each found in the file as 
     expect((yield* edited("one.txt", "one\ntwo\n", [{ oldText: "two", newText: "2" }])).said).toBe(
       "Replaced 1 block in one.txt.",
     );
+  }).pipe(Effect.provide(Local)),
+);
+
+it.live("tells which file it touched, and how many lines an edit added and removed", () =>
+  Effect.gen(function* () {
+    const touched = <E, R>(result: Effect.Effect<ToolResult, E, R>) =>
+      Effect.map(result, (given) => ("content" in given ? given.file : undefined));
+    const path = "trip.md";
+    const edit = (...edits: ReadonlyArray<readonly [string, string]>) =>
+      touched(
+        editFile.run(
+          { path, edits: edits.map(([oldText, newText]) => ({ oldText, newText })) },
+          context,
+        ),
+      );
+
+    expect(yield* touched(writeFile.run({ path, content: "one\ntwo\nthree\n" }, context))).toEqual({
+      path,
+    });
+    expect(yield* touched(readFile.run({ path }, context))).toEqual({ path });
+    expect(yield* edit(["two\n", "two\n2.1\n2.2\n"])).toEqual({ path, added: 2, removed: 0 });
+    expect(yield* edit(["2.1\n2.2\n", ""])).toEqual({ path, added: 0, removed: 2 });
+    expect(yield* edit(["one", "1"], ["three\n", "3\r\n4\r\n"])).toEqual({
+      path,
+      added: 3,
+      removed: 2,
+    });
+
+    yield* writeAll(path, encode("a very long day\nb\nc\nd\ne\n"));
+    expect(yield* edit([" very", ""], [" day", " night"])).toEqual({ path, added: 1, removed: 1 });
+    expect(yield* edit(["b\nc\nd\ne", "B\nc\nd\nE"])).toEqual({ path, added: 2, removed: 2 });
+    expect(yield* edit(["c\n", "c"])).toEqual({ path, added: 1, removed: 2 });
+    expect(yield* contentsOf(path)).toBe("a long night\nB\ncd\nE\n");
   }).pipe(Effect.provide(Local)),
 );
 

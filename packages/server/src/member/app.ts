@@ -24,6 +24,7 @@ import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
+import { downloadStepFile } from "#thread/step-file.ts";
 import { stopThread } from "#thread/stops.ts";
 import { decline } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
@@ -121,6 +122,12 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
     )
     .handle("output", ({ params }) =>
       Effect.flatMap(threadIn(params.id), (id) => readOutput(id, params.eventId)).pipe(
+        Effect.orDie,
+        orNotFound,
+      ),
+    )
+    .handleRaw("stepFile", ({ params }) =>
+      Effect.flatMap(threadIn(params.id), (id) => downloadStepFile(id, params.eventId)).pipe(
         Effect.orDie,
         orNotFound,
       ),

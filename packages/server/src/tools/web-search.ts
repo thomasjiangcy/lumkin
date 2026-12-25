@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { type Found, Search } from "#search/search.ts";
+import { pageAt } from "./page.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const shown = ({ url, title, published, excerpts }: Found, index: number) =>
@@ -49,6 +50,11 @@ export const webSearch = (inGroup: boolean) =>
           }),
         );
 
-        return text(found.length === 0 ? "[Nothing was found.]" : found.map(shown).join("\n\n"));
+        return {
+          content: text(
+            found.length === 0 ? "[Nothing was found.]" : found.map(shown).join("\n\n"),
+          ),
+          pages: found.map(({ url, title }) => pageAt(url, title)),
+        };
       }),
   });

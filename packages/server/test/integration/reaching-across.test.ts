@@ -138,6 +138,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
       person,
       "events where type = 'tool-finished' and data like '%call_id%' order by seq",
     ),
+    fileStep: yield* idOf(person, "events where type = 'tool-finished' and data like '%mine.txt%'"),
     call: yield* idOf(person, "tool_call where name = 'workspace__shell'"),
     file: yield* valueOf(person, "hash", "files"),
     event: yield* idOf(person, "calendar_events"),
@@ -196,6 +197,11 @@ const requestsFor = (
     {
       to: "GET /threads/:id/outputs/:eventId",
       params: { id: "main", eventId: ids.output },
+      refused: 404,
+    },
+    {
+      to: "GET /threads/:id/step-files/:eventId",
+      params: { id: "main", eventId: ids.fileStep },
       refused: 404,
     },
     { to: "GET /open-asks/:id", params: { id: ids.openAsk }, refused: 404 },
