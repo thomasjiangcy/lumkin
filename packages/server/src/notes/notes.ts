@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, type Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -104,7 +104,11 @@ type Closest = {
 
 const found = (by: Closest["by"], closest: Closest["closest"]): Closest => ({ by, closest });
 
-export const closestNotes = Effect.fn("notes.closest")(function* (threadId: string, query: string) {
+export const closestNotes = Effect.fn("notes.closest")(function* (
+  threadId: string,
+  query: string,
+  wait: Duration.Input,
+) {
   const visible = yield* visibleIn(threadId);
 
   if (visible.length === 0 || query.trim() === "") {
@@ -112,7 +116,7 @@ export const closestNotes = Effect.fn("notes.closest")(function* (threadId: stri
   }
   const { embed } = yield* Embedding;
   const [asked] = yield* embed([query]).pipe(
-    Effect.timeout("5 seconds"),
+    Effect.timeout(wait),
     Effect.orElseSucceed(() => []),
   );
 
@@ -144,7 +148,7 @@ export const searchNotes = Effect.fn("notes.search")(function* (
   most: number,
 ) {
   yield* embedNotes().pipe(Effect.timeout("5 seconds"), Effect.ignore);
-  const { closest } = yield* closestNotes(threadId, query);
+  const { closest } = yield* closestNotes(threadId, query, "5 seconds");
 
   return closest.slice(0, most).map(({ note }) => note);
 });

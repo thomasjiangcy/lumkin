@@ -10,6 +10,7 @@ import { inPrompt } from "./prompt.ts";
 const most = 5;
 const recorded = 50;
 const closeEnough = 0.3;
+const wait = "500 millis";
 
 const unsearched = (events: ReadonlyArray<Event>) => {
   const latest = events.slice(events.findLastIndex(({ type }) => type === "model-responded") + 1);
@@ -42,7 +43,7 @@ const findFor = Effect.fn("thread.findNotes")(function* (
   events: ReadonlyArray<Event>,
 ) {
   const started = yield* Clock.currentTimeMillis;
-  const { by, closest } = yield* closestNotes(threadId, wordsIn(data.content));
+  const { by, closest } = yield* closestNotes(threadId, wordsIn(data.content), wait);
   const here = yield* alreadyHere(inPrompt(events).kept);
   const newest = yield* newestOf(threadId, here.added);
   const updates = newest.filter(({ id }) => !here.has(id));
