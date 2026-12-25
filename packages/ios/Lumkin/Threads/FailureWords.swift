@@ -1,4 +1,8 @@
+import Foundation
+
 nonisolated struct FailureWords: Equatable {
+  typealias Words = LocalizedStringResource.Words
+
   let said: String
   var wait: String?
   var next: String?
@@ -6,76 +10,82 @@ nonisolated struct FailureWords: Equatable {
 
   init(_ why: ModelFailure?, _ clock: Clock) {
     guard let why else {
-      self.init(said: "Lumkin couldn't finish this.")
+      self.init(said: Words.failuresUnknown)
       return
     }
     guard let provider = why.provider else {
-      self.init(said: "The model couldn't answer this.", detail: why.message)
+      self.init(said: Words.failuresModel, detail: why.message)
       return
     }
     let isPlan = provider.hasSuffix("_plan")
-    let name = Self.services[provider] ?? "The model"
+    let service = String(localized: Self.service(of: provider))
 
-    func waits(_ said: String, _ next: String = Self.tryAgain) -> Self {
+    func waits(
+      _ said: LocalizedStringResource, _ next: LocalizedStringResource = Words.failuresTryAgain
+    ) -> Self {
       guard let resetAt = why.resetAt else { return Self(said: said, next: next) }
       return Self(
-        said: said, wait: "It asked to wait until \(clock.time(resetAt)).",
-        next: "Send a message then to try again.")
+        said: said, wait: Words.failuresWaitUntil(time: clock.time(resetAt)),
+        next: Words.failuresTryAgainThen)
     }
 
     switch why.reason {
     case "QuotaExhaustedError":
       self.init(
         said: isPlan
-          ? "You've reached your \(name) plan's usage limit."
-          : "Your \(name) account is out of credit or over its limit.",
-        wait: why.resetAt.map { "It resets \(clock.resets(at: $0))." },
+          ? Words.failuresPlanUsedUp(service: service)
+          : Words.failuresAccountUsedUp(service: service),
+        wait: why.resetAt.map { Words.failuresResets(when: clock.resets(at: $0)) },
         next: why.resetAt != nil
-          ? "Send a message then to carry on."
+          ? Words.failuresCarryOnThen
           : isPlan
-            ? "Send a message once it resets to carry on."
-            : "Check your plan or billing with \(name), then send a message to try again.")
+            ? Words.failuresCarryOnOnceReset : Words.failuresCheckBilling(service: service))
     case "AuthenticationError":
       self.init(
         said: isPlan
-          ? "Lumkin isn't signed in to your \(name) plan any more."
-          : "\(name) didn't accept Lumkin's connection.",
-        next: "Reconnect it, then send a message to carry on.")
+          ? Words.failuresPlanSignedOut(service: service)
+          : Words.failuresKeyRefused(service: service),
+        next: Words.failuresReconnectIt)
     case "RateLimitError":
-      self = waits(
-        "\(name) has had too many requests.", "Wait a minute, then send a message to try again.")
-    case "InternalProviderError": self = waits("\(name) had a problem on its side.")
-    case "NetworkError": self = waits("Lumkin couldn't reach \(name).")
-    case "TimeoutError": self = waits("\(name) took too long to reply.")
+      self = waits(Words.failuresTooManyRequests(service: service), Words.failuresWaitAMinute)
+    case "InternalProviderError": self = waits(Words.failuresServiceProblem(service: service))
+    case "NetworkError": self = waits(Words.failuresUnreachable(service: service))
+    case "TimeoutError": self = waits(Words.failuresTookTooLong(service: service))
     case "ContentPolicyError":
       self.init(
-        said: "\(name)'s content filter stopped the reply.", next: "Try putting it another way.")
+        said: Words.failuresContentFilter(service: service), next: Words.failuresPutAnotherWay)
     default:
-      self = waits("\(name) couldn't answer this.")
+      self = waits(Words.failuresNoAnswer(service: service))
       detail = why.message
     }
   }
 
   init(run name: String, _ why: ModelFailure?, _ clock: Clock) {
-    let words = why.map { Self($0, clock) }
+    let failure = why.map { Self($0, clock) }
 
-    self.init(
-      said: "\(name) didn't finish.", wait: words?.said, next: words?.wait, detail: words?.detail)
+    said = String(localized: Words.failuresRun(name: name))
+    wait = failure?.said
+    next = failure?.wait
+    detail = failure?.detail
   }
 
-  init(said: String, wait: String? = nil, next: String? = tryAgain, detail: String? = nil) {
-    self.said = said
-    self.wait = wait
-    self.next = next
+  private init(
+    said: LocalizedStringResource, wait: LocalizedStringResource? = nil,
+    next: LocalizedStringResource = Words.failuresTryAgain, detail: String? = nil
+  ) {
+    self.said = String(localized: said)
+    self.wait = wait.map { String(localized: $0) }
+    self.next = String(localized: next)
     self.detail = detail
   }
 
-  private static let tryAgain = "Send a message to try again."
-
-  private static let services = [
-    "claude_plan": "Claude",
-    "chatgpt_plan": "ChatGPT",
-    "anthropic_api": "Anthropic",
-    "openai_api": "OpenAI",
-  ]
+  private static func service(of provider: String) -> LocalizedStringResource {
+    switch provider {
+    case "claude_plan": Words.servicesClaudePlan
+    case "chatgpt_plan": Words.servicesChatgptPlan
+    case "anthropic_api": Words.servicesAnthropicApi
+    case "openai_api": Words.servicesOpenaiApi
+    default: Words.servicesOther
+    }
+  }
 }

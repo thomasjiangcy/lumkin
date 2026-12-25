@@ -1,0 +1,573 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "services.claudePlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude"
+          }
+        }
+      }
+    },
+    "services.chatgptPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT"
+          }
+        }
+      }
+    },
+    "services.anthropicApi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic"
+          }
+        }
+      }
+    },
+    "services.openaiApi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI"
+          }
+        }
+      }
+    },
+    "services.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model"
+          }
+        }
+      }
+    },
+    "failures.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't finish this."
+          }
+        }
+      }
+    },
+    "failures.model": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model couldn't answer this."
+          }
+        }
+      }
+    },
+    "failures.planUsedUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've reached your %1$(service)@ plan's usage limit."
+          }
+        }
+      }
+    },
+    "failures.accountUsedUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(service)@ account is out of credit or over its limit."
+          }
+        }
+      }
+    },
+    "failures.planSignedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin isn't signed in to your %1$(service)@ plan any more."
+          }
+        }
+      }
+    },
+    "failures.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ didn't accept Lumkin's connection."
+          }
+        }
+      }
+    },
+    "failures.tooManyRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ has had too many requests."
+          }
+        }
+      }
+    },
+    "failures.serviceProblem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ had a problem on its side."
+          }
+        }
+      }
+    },
+    "failures.unreachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't reach %1$(service)@."
+          }
+        }
+      }
+    },
+    "failures.tookTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ took too long to reply."
+          }
+        }
+      }
+    },
+    "failures.contentFilter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@'s content filter stopped the reply."
+          }
+        }
+      }
+    },
+    "failures.noAnswer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ couldn't answer this."
+          }
+        }
+      }
+    },
+    "failures.resets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It resets %1$(when)@."
+          }
+        }
+      }
+    },
+    "failures.resetsInMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld minute."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld minutes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.resetsInHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld hour."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld hours."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.resetsInDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld day."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It resets in about %1$(count)lld days."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.waitUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It asked to wait until %1$(time)@."
+          }
+        }
+      }
+    },
+    "failures.waitMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld minute."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld minutes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.waitHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld hour."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld hours."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.waitDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld day."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It asked to wait about %1$(count)lld days."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "failures.tryAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message to try again."
+          }
+        }
+      }
+    },
+    "failures.tryAgainThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message then to try again."
+          }
+        }
+      }
+    },
+    "failures.waitAMinute": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait a minute, then send a message to try again."
+          }
+        }
+      }
+    },
+    "failures.carryOnThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message then to carry on."
+          }
+        }
+      }
+    },
+    "failures.carryOnOnceReset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message once it resets to carry on."
+          }
+        }
+      }
+    },
+    "failures.checkBilling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your plan or billing with %1$(service)@, then send a message to try again."
+          }
+        }
+      }
+    },
+    "failures.putAnotherWay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try putting it another way."
+          }
+        }
+      }
+    },
+    "failures.reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect"
+          }
+        }
+      }
+    },
+    "failures.reconnectThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(reconnect)@, then send a message to carry on."
+          }
+        }
+      }
+    },
+    "failures.reconnectIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect it, then send a message to carry on."
+          }
+        }
+      }
+    },
+    "failures.reconnectOnPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect on Lumkin's page."
+          }
+        }
+      }
+    },
+    "failures.reconnectOnPageThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect on Lumkin's page, then send a message to carry on."
+          }
+        }
+      }
+    },
+    "failures.reconnectAtThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect on Lumkin's page, then send a message to carry on:"
+          }
+        }
+      }
+    },
+    "failures.run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ didn't finish."
+          }
+        }
+      }
+    },
+    "failures.runInGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ didn't finish in “%2$(group)@”."
+          }
+        }
+      }
+    },
+    "failures.runInAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ didn't finish in a group."
+          }
+        }
+      }
+    },
+    "failures.noReply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't reply."
+          }
+        }
+      }
+    },
+    "failures.noReplyInGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't reply in “%1$(group)@”."
+          }
+        }
+      }
+    },
+    "failures.noReplyInAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't reply in a group."
+          }
+        }
+      }
+    },
+    "failures.tryLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't answer that. Try again later."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.1"
+}

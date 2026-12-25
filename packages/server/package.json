@@ -21,6 +21,7 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",
     "@fuman/node": "0.0.24",
     "@lumkin/api": "workspace:*",
+    "@lumkin/words": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@moq/libav": "0.22.0",
     "@mtcute/core": "0.32.9",

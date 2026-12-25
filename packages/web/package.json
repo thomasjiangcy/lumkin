@@ -17,6 +17,7 @@
     "@fontsource-variable/instrument-sans": "5.3.0",
     "@fontsource/instrument-serif": "5.3.0",
     "@lumkin/api": "workspace:*",
+    "@lumkin/words": "workspace:*",
     "@wterm/dom": "0.6.1",
     "@wterm/ghostty": "0.6.1",
     "effect": "4.1.7",

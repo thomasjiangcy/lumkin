@@ -19,7 +19,8 @@ import {
   TranscriptionProblem,
   TranscriptionProvider,
 } from "../api/src/providers.ts";
-import { failureWords } from "../web/src/domain/failures.ts";
+import * as words from "../words/src/en.ts";
+import { failureWords } from "../words/src/failures.ts";
 import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
@@ -238,7 +239,7 @@ const summary = (words: ToolWords, count: number, state: "done" | "waiting" | "s
   );
 
 it("gives the app's tests what the page says, for the app to say the same", async () => {
-  const words = {
+  const page = {
     tools: calls.map((call) => {
       const said = toolWords(call.tool, call.arguments);
       const { doing, did, code } = said;
@@ -286,9 +287,12 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
     limits: { filesPerMessage, maxUploadBytes, tooLarge },
     failures: failures.map((why) => ({
       why,
-      ...failureWords(why, { resets: () => "RESETS", until: () => "UNTIL" }),
+      ...failureWords(why, {
+        resets: () => words.failuresResets({ when: "RESETS" }),
+        waits: () => words.failuresWaitUntil({ time: "UNTIL" }),
+      }),
     })),
   };
 
-  await expect(`${JSON.stringify(words, null, 2)}\n`).toMatchFileSnapshot("LumkinTests/page.json");
+  await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot("LumkinTests/page.json");
 });
