@@ -49,7 +49,6 @@ const notes = Effect.fnUntraced(function* (threadId: string) {
       saveNote(threadId, {
         text,
         mattersWhen: "planning.",
-        examples: ["one", "two", "three"],
         messages: [byOwner],
         ...more,
       }),
@@ -59,7 +58,6 @@ const notes = Effect.fnUntraced(function* (threadId: string) {
           saveNote(threadId, {
             text: "Something else.",
             mattersWhen: "planning.",
-            examples: [],
             messages: [byOwner],
             ...more,
           }),
@@ -238,7 +236,6 @@ it.live("saves and finds through the tools, and says why it can't", () =>
     const note = {
       text: "Mei is in Osaka.",
       matters_when: "planning.",
-      examples: ["one", "two", "three"],
       messages: [byOwner],
     };
     const [saved] = yield* saveNoteTool.run({ ...note, true_until: "2020-01-05" }, context);

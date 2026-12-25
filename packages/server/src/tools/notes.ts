@@ -31,12 +31,6 @@ export const saveNoteTool = makeTool({
       description:
         "The situations where this should change what you say or do, finishing the sentence Matters when …, like choosing food or a restaurant for Mei.",
     }),
-    examples: Schema.Array(Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)))
-      .check(Schema.isMinLength(3), Schema.isMaxLength(5))
-      .annotate({
-        description:
-          "Five different messages they might really send later that this should change the answer to. At least three shouldn't mention it at all.",
-      }),
     messages: Schema.Array(Schema.Int)
       .check(Schema.isMinLength(1), Schema.isMaxLength(20))
       .annotate({ description: "The ids of the messages here that say it." }),

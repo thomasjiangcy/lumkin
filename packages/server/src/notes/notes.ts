@@ -17,7 +17,6 @@ export class NotNoted extends Data.TaggedError("NotNoted")<{ readonly why: strin
 export type NewNote = {
   readonly text: string;
   readonly mattersWhen: string;
-  readonly examples: ReadonlyArray<string>;
   readonly messages: ReadonlyArray<number>;
   readonly from?: string | undefined;
   readonly until?: string | undefined;
@@ -240,7 +239,7 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
       })}`;
       yield* sql`insert into note_words ${sql.insert({
         note_id: id,
-        text: [note.text, `Matters when ${note.mattersWhen}`, ...note.examples].join("\n"),
+        text: `${note.text}\nMatters when ${note.mattersWhen}`,
       })}`;
       yield* Effect.forEach(
         sources,

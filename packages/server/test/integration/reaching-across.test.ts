@@ -357,7 +357,6 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
     arguments: {
       text: "Changed.",
       matters_when: "it's changed",
-      examples: ["one", "two", "three"],
       messages: [ids.number],
       replaces: { notes: [ids.note], why: "changed" },
     },
