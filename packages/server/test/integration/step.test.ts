@@ -30,6 +30,7 @@ import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
+import { WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts";
 
@@ -38,6 +39,7 @@ const NewData = Layer.mergeAll(
   toListeners,
   Summaries.layerMemory,
   LoadedFiles.layerMemory,
+  WithoutModel,
   NewWorkspace,
 );
 

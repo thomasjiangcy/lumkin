@@ -54,7 +54,16 @@ ${sections}`;
 
 const estimate = (value: unknown) => Math.ceil(JSON.stringify(value).length / 4);
 
-const sizeOf = (event: Event) => (event.type === "instructions" ? 0 : estimate(event.data));
+const sizeOf = (event: Event) => {
+  switch (event.type) {
+    case "instructions":
+      return 0;
+    case "notes-found":
+      return estimate(event.data.added);
+    default:
+      return estimate(event.data);
+  }
+};
 
 const sum = (sizes: ReadonlyArray<number>) => sizes.reduce((total, size) => total + size, 0);
 

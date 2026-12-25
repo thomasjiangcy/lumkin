@@ -1,5 +1,6 @@
 import type { Content } from "@lumkin/api/content.ts";
 import type { ModelResponded, Sent } from "@lumkin/api/events.ts";
+import type { NotesFound } from "#notes/found.ts";
 import type { Sections } from "./sections.ts";
 import type { notRun } from "./texts.ts";
 import type { Told } from "./told.ts";
@@ -13,6 +14,7 @@ export interface Request {
 export type Entry =
   | Summary
   | Message
+  | Notes
   | Reply
   | ToolResults
   | Answer
@@ -37,6 +39,11 @@ export interface Message {
   readonly automationId?: string | undefined;
   readonly forwardedFrom?: string | undefined;
   readonly content: typeof Content.Type;
+}
+
+export interface Notes {
+  readonly kind: "notes";
+  readonly notes: NotesFound["added"];
 }
 
 export interface Reply {

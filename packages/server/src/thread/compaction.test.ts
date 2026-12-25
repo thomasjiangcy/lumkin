@@ -85,3 +85,21 @@ it("summarises only what the latest summary didn't cover", () => {
 
   expect(cutPoint(events, 1)).toBe(2);
 });
+
+it("counts the notes added beside a message, but not the search that found them", () => {
+  const found = (texts: ReadonlyArray<string>, closest: number): NewEvent => ({
+    type: "notes-found",
+    data: {
+      messageId: "1",
+      added: texts.map((text) => ({ id: "n", text, from: null, until: null, ended: false })),
+      search: {
+        by: "meaning",
+        milliseconds: 1,
+        closest: Array.from({ length: closest }, () => ({ id: "n", score: 0.5 })),
+      },
+    },
+  });
+
+  expect(promptSize(log([found([], 50)]))).toBeLessThan(5);
+  expect(promptSize(log([found([long], 0)]))).toBeGreaterThan(250);
+});

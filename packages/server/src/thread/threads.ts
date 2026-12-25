@@ -36,9 +36,10 @@ export class NotAMessage extends Data.TaggedError("NotAMessage")<{
   readonly eventId: string;
 }> {}
 
-type Shown = Exclude<Event, { type: "instructions" }>;
+type Shown = Exclude<Event, { type: "instructions" | "notes-found" }>;
 
-const isShown = (event: Event): event is Shown => event.type !== "instructions";
+const isShown = (event: Event): event is Shown =>
+  event.type !== "instructions" && event.type !== "notes-found";
 
 const isMessage = (event: Event) =>
   event.type === "input" ||

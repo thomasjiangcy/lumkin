@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
-import { type Found, NotNoted, saveNote, searchNotes } from "#notes/notes.ts";
+import { shown } from "#notes/found.ts";
+import { NotNoted, saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -71,12 +72,6 @@ export const saveNoteTool = makeTool({
       ),
     ),
 });
-
-const shown = ({ id, text, from, until, ended }: Found) => {
-  const when = ended ? `until ${until}` : from === null ? "" : `from ${from}`;
-
-  return `- ${when === "" ? "" : `(${when}) `}${text} [${shortId(id)}]`;
-};
 
 export const searchNotesTool = makeTool({
   name: "notes__search",
