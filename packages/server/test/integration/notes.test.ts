@@ -140,6 +140,20 @@ it.live("keeps an old note for the past when something changed, and drops one th
   }).pipe(Effect.provide(WithoutTheModel)),
 );
 
+it.live("lets only one of several at once replace a note, and saves nothing for the others", () =>
+  Effect.gen(function* () {
+    const { save } = yield* notes(main);
+    const old = yield* save("Mei lives in Bedok.");
+    const tries = ["Bishan", "Yishun", "Tampines", "Punggol"].map((place) =>
+      Effect.exit(save(`Mei lives in ${place}.`, { replaces: { notes: [old], why: "changed" } })),
+    );
+    const ended = yield* Effect.all(tries, { concurrency: "unbounded" });
+
+    expect(ended.filter(({ _tag }) => _tag === "Success")).toHaveLength(1);
+    expect(yield* found(main, "Mei lives")).toHaveLength(2);
+  }).pipe(Effect.provide(WithoutTheModel)),
+);
+
 it.live("says when a note with a last day is over", () =>
   Effect.gen(function* () {
     const { save } = yield* notes(main);
