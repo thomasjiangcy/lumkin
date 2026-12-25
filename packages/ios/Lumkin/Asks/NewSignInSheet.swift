@@ -52,6 +52,7 @@ struct NewSignInSheet: View {
       CloseButton { dismiss() }.disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
+    .modifier(FillsWidth())
     .modifier(Fitted(height: height))
     .presentationDragIndicator(.visible)
     .presentationBackground(.surface)
