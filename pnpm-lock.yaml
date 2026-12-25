@@ -312,6 +312,9 @@ importers:
       '@lumkin/api':
         specifier: workspace:*
         version: link:../api
+      '@lumkin/words':
+        specifier: workspace:*
+        version: link:../words
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -403,6 +406,9 @@ importers:
       '@lumkin/api':
         specifier: workspace:*
         version: link:../api
+      '@lumkin/words':
+        specifier: workspace:*
+        version: link:../words
       '@wterm/dom':
         specifier: 0.6.1
         version: 0.6.1
@@ -434,6 +440,15 @@ importers:
       vitest:
         specifier: 5.1.1
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.7)(vite@8.4.0(@types/node@26.6.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/words:
+    dependencies:
+      '@lumkin/api':
+        specifier: workspace:*
+        version: link:../api
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
 
 packages:
 

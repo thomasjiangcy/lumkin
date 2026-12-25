@@ -1,0 +1,70 @@
+{
+  "services.claudePlan": "Claude",
+  "services.chatgptPlan": "ChatGPT",
+  "services.anthropicApi": "Anthropic",
+  "services.openaiApi": "OpenAI",
+  "services.other": "The model",
+
+  "failures.unknown": "Lumkin couldn't finish this.",
+  "failures.model": "The model couldn't answer this.",
+  "failures.planUsedUp": "You've reached your {service} plan's usage limit.",
+  "failures.accountUsedUp": "Your {service} account is out of credit or over its limit.",
+  "failures.planSignedOut": "Lumkin isn't signed in to your {service} plan any more.",
+  "failures.keyRefused": "{service} didn't accept Lumkin's connection.",
+  "failures.tooManyRequests": "{service} has had too many requests.",
+  "failures.serviceProblem": "{service} had a problem on its side.",
+  "failures.unreachable": "Lumkin couldn't reach {service}.",
+  "failures.tookTooLong": "{service} took too long to reply.",
+  "failures.contentFilter": "{service}'s content filter stopped the reply.",
+  "failures.noAnswer": "{service} couldn't answer this.",
+
+  "failures.resets": "It resets {when}.",
+  "failures.resetsInMinutes": {
+    "one": "It resets in about {count} minute.",
+    "other": "It resets in about {count} minutes."
+  },
+  "failures.resetsInHours": {
+    "one": "It resets in about {count} hour.",
+    "other": "It resets in about {count} hours."
+  },
+  "failures.resetsInDays": {
+    "one": "It resets in about {count} day.",
+    "other": "It resets in about {count} days."
+  },
+  "failures.waitUntil": "It asked to wait until {time}.",
+  "failures.waitMinutes": {
+    "one": "It asked to wait about {count} minute.",
+    "other": "It asked to wait about {count} minutes."
+  },
+  "failures.waitHours": {
+    "one": "It asked to wait about {count} hour.",
+    "other": "It asked to wait about {count} hours."
+  },
+  "failures.waitDays": {
+    "one": "It asked to wait about {count} day.",
+    "other": "It asked to wait about {count} days."
+  },
+
+  "failures.tryAgain": "Send a message to try again.",
+  "failures.tryAgainThen": "Send a message then to try again.",
+  "failures.waitAMinute": "Wait a minute, then send a message to try again.",
+  "failures.carryOnThen": "Send a message then to carry on.",
+  "failures.carryOnOnceReset": "Send a message once it resets to carry on.",
+  "failures.checkBilling": "Check your plan or billing with {service}, then send a message to try again.",
+  "failures.putAnotherWay": "Try putting it another way.",
+
+  "failures.reconnect": "Reconnect",
+  "failures.reconnectThen": "{reconnect}, then send a message to carry on.",
+  "failures.reconnectIt": "Reconnect it, then send a message to carry on.",
+  "failures.reconnectOnPage": "Reconnect on Lumkin's page.",
+  "failures.reconnectOnPageThen": "Reconnect on Lumkin's page, then send a message to carry on.",
+  "failures.reconnectAtThen": "Reconnect on Lumkin's page, then send a message to carry on:",
+
+  "failures.run": "{name} didn't finish.",
+  "failures.runInGroup": "{name} didn't finish in “{group}”.",
+  "failures.runInAGroup": "{name} didn't finish in a group.",
+  "failures.noReply": "Lumkin couldn't reply.",
+  "failures.noReplyInGroup": "Lumkin couldn't reply in “{group}”.",
+  "failures.noReplyInAGroup": "Lumkin couldn't reply in a group.",
+  "failures.tryLater": "Lumkin couldn't answer that. Try again later."
+}

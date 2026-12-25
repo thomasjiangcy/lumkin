@@ -1,0 +1,14 @@
+{
+  "name": "@lumkin/words",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/en.ts",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@lumkin/api": "workspace:*",
+    "effect": "4.1.7"
+  }
+}

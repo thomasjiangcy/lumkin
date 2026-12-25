@@ -34,7 +34,7 @@ import {
   unsentReplies,
 } from "#external/threads.ts";
 import { ownersZone } from "#automations/automations.ts";
-import type { Why } from "./failures.ts";
+import type { Why } from "@lumkin/words/failures.ts";
 import {
   answeredQuestions,
   recordClosed,

@@ -172,7 +172,7 @@ struct PageWordsTests {
       if failure.reconnect == nil {
         #expect(words.next == failure.next)
       } else {
-        #expect(words.next == "Reconnect it, then send a message to carry on.")
+        #expect(words.next == String(localized: .Words.failuresReconnectIt))
       }
     }
   }

@@ -5,7 +5,7 @@ import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
 import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
-import type { Why } from "./failures.ts";
+import type { Why } from "@lumkin/words/failures.ts";
 import { connectionNames, credentialNames } from "./providers.ts";
 
 type Waiting = typeof WaitingMessage.Type;

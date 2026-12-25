@@ -2,6 +2,7 @@
   "ignorePatterns": [
     ".claude/**",
     "packages/web/src/tokens.css",
-    "packages/ios/LumkinTests/page.json"
+    "packages/ios/LumkinTests/page.json",
+    "packages/words/src/en.ts"
   ]
 }

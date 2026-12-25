@@ -15,9 +15,11 @@ import type {
   PermissionAsked,
   TranscriptionService,
 } from "@lumkin/api/providers.ts";
+import * as words from "@lumkin/words";
+import type { Why } from "@lumkin/words/failures.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { providerNames } from "#model/providers.ts";
-import { failureWords, type Why } from "./failures.ts";
+import { failureWordsAt } from "./failures.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
@@ -436,31 +438,36 @@ export const failureNotice = (
   now: number,
   pageLinked: "button" | "text" = "button",
 ): Card => {
-  const words = failureWords(why, now);
+  const failure = failureWordsAt(why, now);
 
-  if (words.reconnect !== null) {
-    const asked = `⚠️ ${escape(words.said)} Reconnect on Lumkin's page, then send a message to carry on`;
+  if (failure.reconnect !== null) {
+    const said = `⚠️ ${escape(failure.said)}`;
 
     return pageLinked === "button"
       ? {
           chat_id: chatId,
-          text: `${asked}.`,
+          text: `${said} ${escape(words.failuresReconnectOnPageThen)}`,
           parse_mode: "HTML",
-          reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+          reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
         }
       : {
           chat_id: chatId,
-          text: `${asked}:\n\n<code>${escape(origin)}</code>`,
+          text: `${said} ${escape(words.failuresReconnectAtThen)}\n\n<code>${escape(origin)}</code>`,
           parse_mode: "HTML",
         };
   }
-  const said = [why === null ? null : "Lumkin couldn't reply.", words.said, words.wait, words.next]
+  const said = [
+    why === null ? null : words.failuresNoReply,
+    failure.said,
+    failure.wait,
+    failure.next,
+  ]
     .filter((part) => part !== null)
     .join(" ");
 
   return {
     chat_id: chatId,
-    text: [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])].join(
+    text: [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])].join(
       "\n\n",
     ),
     parse_mode: "HTML",
@@ -469,8 +476,8 @@ export const failureNotice = (
 
 export const groupFailedText = (run: string | null) =>
   run === null
-    ? "⚠️ Lumkin couldn't answer that. Try again later."
-    : `⚠️ ${escape(run)} didn't finish.`;
+    ? `⚠️ ${escape(words.failuresTryLater)}`
+    : `⚠️ ${escape(words.failuresRun({ name: run }))}`;
 
 const report = (
   what: string,
@@ -480,29 +487,29 @@ const report = (
   now: number,
   pageLinked: "button" | "text",
 ): Card => {
-  const words = failureWords(why, now);
+  const failure = failureWordsAt(why, now);
   const said = [
     what,
-    why === null ? null : words.said,
-    words.wait,
-    words.reconnect === null ? null : "Reconnect on Lumkin's page.",
+    why === null ? null : failure.said,
+    failure.wait,
+    failure.reconnect === null ? null : words.failuresReconnectOnPage,
   ]
     .filter((part) => part !== null)
     .join(" ");
-  const text = [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])];
+  const text = [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])];
 
-  if (words.reconnect !== null && pageLinked === "button") {
+  if (failure.reconnect !== null && pageLinked === "button") {
     return {
       chat_id: chatId,
       text: text.join("\n\n"),
       parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+      reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
     };
   }
 
   return {
     chat_id: chatId,
-    text: [...text, ...(words.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
+    text: [...text, ...(failure.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
       "\n\n",
     ),
     parse_mode: "HTML",
@@ -516,7 +523,7 @@ export const runFailureNotice = (
   origin: string,
   now: number,
   pageLinked: "button" | "text" = "button",
-) => report(`${run} didn't finish.`, why, chatId, origin, now, pageLinked);
+) => report(words.failuresRun({ name: run }), why, chatId, origin, now, pageLinked);
 
 export const groupFailureNotice = (
   why: Why | null,
@@ -527,14 +534,14 @@ export const groupFailureNotice = (
   pageLinked: "button" | "text" = "button",
   run: string | null = null,
 ) => {
-  const place = group === null ? "a group" : `“${group}”`;
+  const said =
+    run === null
+      ? group === null
+        ? words.failuresNoReplyInAGroup
+        : words.failuresNoReplyInGroup({ group })
+      : group === null
+        ? words.failuresRunInAGroup({ name: run })
+        : words.failuresRunInGroup({ name: run, group });
 
-  return report(
-    run === null ? `Lumkin couldn't reply in ${place}.` : `${run} didn't finish in ${place}.`,
-    why,
-    chatId,
-    origin,
-    now,
-    pageLinked,
-  );
+  return report(said, why, chatId, origin, now, pageLinked);
 };

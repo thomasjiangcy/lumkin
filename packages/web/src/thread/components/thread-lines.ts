@@ -5,7 +5,9 @@ import { Option } from "effect";
 
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
-import { failureWords, type Why } from "#domain/failures.ts";
+import * as words from "@lumkin/words";
+import { around, gap } from "@lumkin/words/around.ts";
+import { failureWords, type Why } from "@lumkin/words/failures.ts";
 import {
   runningStep,
   summaryOf,
@@ -397,8 +399,8 @@ export const isBubble = (item: Item | undefined) =>
 
 const wordsOf = (why: Why | null, clock: Clock) =>
   failureWords(why, {
-    resets: (time) => resetsAt(time, clock),
-    until: (time) => timeOf(time, clock),
+    resets: (time) => words.failuresResets({ when: resetsAt(time, clock) }),
+    waits: (time) => words.failuresWaitUntil({ time: timeOf(time, clock) }),
   });
 
 const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
@@ -406,38 +408,41 @@ const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
     .class("inline")
     .attr("type", "button")
     .on("click", ThreadViewMessage.RequestedReconnect({ connection }))
-    .children("Reconnect");
+    .children(words.failuresReconnect);
 
 const RunFailure = (
   h: H,
   { name, why }: Extract<Item, { kind: "run-failed" }>,
   clock: Clock,
 ): View.Children<typeof ThreadViewMessage.Type, never> => {
-  const words = wordsOf(why, clock);
+  const failure = wordsOf(why, clock);
 
   return [
-    `${name} didn't finish. `,
+    `${words.failuresRun({ name })} `,
     why !== null &&
       h.span.children(
-        [words.said, words.wait].filter((part) => part !== null).join(" "),
-        ...(words.reconnect === null ? [] : [" ", Reconnect(h, words.reconnect), "."]),
+        [failure.said, failure.wait].filter((part) => part !== null).join(" "),
+        ...(failure.reconnect === null ? [] : [" ", Reconnect(h, failure.reconnect), "."]),
       ),
-    words.detail !== null && h.span.class("said-why").children(words.detail),
+    failure.detail !== null && h.span.class("said-why").children(failure.detail),
   ];
 };
 
 const Failure = (h: H, why: Why | null, clock: Clock) => {
-  const words = wordsOf(why, clock);
+  const failure = wordsOf(why, clock);
   const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
     `${first} `,
     h.span.children(...then),
   ];
 
-  if (words.reconnect !== null) {
-    return said(words.said, Reconnect(h, words.reconnect), ", then send a message to carry on.");
+  if (failure.reconnect !== null) {
+    return said(
+      failure.said,
+      ...around(words.failuresReconnectThen({ reconnect: gap }), Reconnect(h, failure.reconnect)),
+    );
   }
   return [
-    ...said(words.said, [words.wait, words.next].filter((part) => part !== null).join(" ")),
-    words.detail !== null && h.span.class("said-why").children(words.detail),
+    ...said(failure.said, [failure.wait, failure.next].filter((part) => part !== null).join(" ")),
+    failure.detail !== null && h.span.class("said-why").children(failure.detail),
   ];
 };
