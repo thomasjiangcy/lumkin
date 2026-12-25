@@ -2,6 +2,7 @@ import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
 import type { Content, StoredFile } from "@lumkin/api/content.ts";
+import type { Page, TouchedFile } from "@lumkin/api/events.ts";
 import type { Asking } from "#thread/asks.ts";
 
 export type ToolContext = {
@@ -18,13 +19,15 @@ export type Arguments = Schema.Top & {
   readonly EncodingServices: never;
 };
 
-export type Sending = {
+export type ContentWithFacts = {
   readonly content: typeof Content.Type;
-  readonly sent: ReadonlyArray<typeof StoredFile.Type>;
+  readonly sent?: ReadonlyArray<typeof StoredFile.Type>;
   readonly originals?: boolean;
+  readonly pages?: ReadonlyArray<typeof Page.Type>;
+  readonly file?: typeof TouchedFile.Type;
 };
 
-export type ToolResult = typeof Content.Type | Sending;
+export type ToolResult = typeof Content.Type | ContentWithFacts;
 
 export type Tool<
   Parameters extends Arguments = Arguments,

@@ -251,6 +251,12 @@ const ThreadsGroup = HttpApiGroup.make("threads")
     }),
   )
   .add(
+    HttpApiEndpoint.get("stepFile", "/threads/:id/step-files/:eventId", {
+      params: { ...thread, eventId: Id },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("markRead", "/threads/:id/read", {
       params: thread,
       payload: Schema.Struct({ upTo: Schema.Int }),

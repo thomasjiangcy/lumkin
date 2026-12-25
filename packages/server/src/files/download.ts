@@ -4,6 +4,14 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { FileStore } from "./store.ts";
 import { findFile } from "./uploads.ts";
 
+export const unableToRun = {
+  "content-security-policy": "sandbox; default-src 'none'",
+  "x-content-type-options": "nosniff",
+};
+
+export const dispositionOf = (shown: "inline" | "attachment", name: string | undefined) =>
+  name === undefined ? shown : `${shown}; filename*=UTF-8''${encodeURIComponent(name)}`;
+
 const shownInPlace = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 const partOf = (range: string | undefined, size: number) => {
@@ -36,12 +44,8 @@ export const download = Effect.fn("files.download")(function* (
       headers: {
         "accept-ranges": "bytes",
         ...(part && { "content-range": `bytes ${part.start}-${part.end}/${size}` }),
-        "content-disposition":
-          name === undefined
-            ? disposition
-            : `${disposition}; filename*=UTF-8''${encodeURIComponent(name)}`,
-        "content-security-policy": "sandbox; default-src 'none'",
-        "x-content-type-options": "nosniff",
+        "content-disposition": dispositionOf(disposition, name),
+        ...unableToRun,
         "cache-control": cacheControl,
       },
     });

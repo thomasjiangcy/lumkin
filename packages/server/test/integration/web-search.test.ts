@@ -80,6 +80,11 @@ const found = [
   "Sample excerpt 1\n\nSample excerpt 2",
 ].join("\n");
 
+const givesBack = {
+  content: [{ type: "text", text: found }],
+  pages: [{ url: "https://www.example.com", title: "Sample webpage title" }],
+};
+
 const startFreeParallel = Effect.gen(function* () {
   let status = 200;
   const { url } = yield* startMcpServer(
@@ -125,9 +130,7 @@ it.live("searches with the owner's Parallel account once it's connected", () =>
     yield* Effect.gen(function* () {
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("test")));
 
-      expect(yield* webSearch(false).run(request, context)).toEqual([
-        { type: "text", text: found },
-      ]);
+      expect(yield* webSearch(false).run(request, context)).toEqual(givesBack);
     }).pipe(
       Effect.provide(
         searchAt({ search: url, freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase)),
@@ -157,9 +160,7 @@ it.live("searches for free when Parallel refuses the owner's key", () =>
     yield* Effect.gen(function* () {
       yield* Effect.flatMap(Parallel, ({ connect }) => connect(Redacted.make("revoked")));
 
-      expect(yield* webSearch(false).run(request, context)).toEqual([
-        { type: "text", text: found },
-      ]);
+      expect(yield* webSearch(false).run(request, context)).toEqual(givesBack);
     }).pipe(
       Effect.provide(
         searchAt({ search: url, freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase)),
@@ -176,8 +177,8 @@ it.live("searches from the start, and says when to ask again once the free searc
       const search = webSearch(false).run(request, context);
       const inGroup = webSearch(true).run(request, context);
 
-      expect(yield* search).toEqual([{ type: "text", text: found }]);
-      expect(yield* inGroup).toEqual([{ type: "text", text: found }]);
+      expect(yield* search).toEqual(givesBack);
+      expect(yield* inGroup).toEqual(givesBack);
 
       yield* free.limit(429);
 
@@ -191,7 +192,7 @@ it.live("searches from the start, and says when to ask again once the free searc
 
       yield* free.limit(200);
 
-      expect(yield* search).toEqual([{ type: "text", text: found }]);
+      expect(yield* search).toEqual(givesBack);
     }).pipe(
       Effect.provide(searchAt({ freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase))),
     );
@@ -210,7 +211,7 @@ it.live("doesn't search while the owner has web search turned off", () =>
       expect(yield* Effect.flip(search)).toEqual(new ToolFailed({ message: turnedOffMessage }));
 
       yield* sql`update settings set value = 'true'`;
-      expect(yield* search).toEqual([{ type: "text", text: found }]);
+      expect(yield* search).toEqual(givesBack);
     }).pipe(
       Effect.provide(searchAt({ freeSearch: free.url }).pipe(Layer.provideMerge(NewDatabase))),
     );
@@ -282,7 +283,7 @@ const askedFor = (toolCallId: string) => ({
 
 const searchedFor = (toolCallId: string) => ({
   toolCallId: expect.not.stringMatching(`^${toolCallId}$`),
-  content: [{ type: "text", text: found }],
+  ...givesBack,
   isError: false,
 });
 
@@ -385,7 +386,7 @@ it.live("searches the web without asking the owner first", () =>
 
         expect(finished(events)).toEqual({
           toolCallId: expect.any(String),
-          content: [{ type: "text", text: found }],
+          ...givesBack,
           isError: false,
         });
         expect((yield* read).asks).toEqual([]);
