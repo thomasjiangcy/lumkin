@@ -617,6 +617,8 @@
   "files.notUploaded": "Couldn't upload. Remove it, and try again.",
   "files.notUploadedOffline": "Couldn't upload. Check your connection, remove it, and try again.",
   "files.uploadAgain": "Didn't upload. Try again",
+  "files.cannotSaveAgain": "Can't be saved now. Try again",
+  "files.offlineAgain": "No connection. Try again",
   "files.openAgain": "Didn't open. Try again",
   "files.notAdded": "Couldn't add this",
   "files.uploading": "Uploading",
@@ -690,6 +692,7 @@
   "buttons.send": "Send",
   "buttons.stop": "Stop",
   "buttons.copy": "Copy",
+  "buttons.selectText": "Select text",
   "buttons.showAll": "Show all",
   "buttons.showLess": "Show less",
 

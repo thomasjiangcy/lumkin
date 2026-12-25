@@ -31,6 +31,7 @@ nonisolated struct Message: Equatable {
   var about: String?
   var thread: ThreadOn?
   var event: String?
+  var at: Date?
 }
 
 nonisolated struct Step: Identifiable, Equatable {
