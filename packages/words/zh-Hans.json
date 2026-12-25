@@ -765,5 +765,8 @@
   "googlePage.codeRefused": "Google 没有接受授权码。",
   "googlePage.notKept": "Google 没有让 Lumkin 保持登录。",
   "googlePage.noAccount": "Google 没有说明这是哪个账户。",
-  "searchPage.notStarted": "{service} 没能开始登录。请回到 Lumkin，稍后重试。"
+  "searchPage.notStarted": "{service} 没能开始登录。请回到 Lumkin，稍后重试。",
+  "permissions.camera": "用于扫描将此应用连接到 Lumkin 的二维码，以及拍摄你要发送的照片和视频。",
+  "permissions.microphone": "用于为你要发送的视频录制声音。",
+  "permissions.savePhotos": "用于保存 Lumkin 中的照片和视频。"
 }

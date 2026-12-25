@@ -18,7 +18,7 @@ nonisolated struct FailureWords: Equatable {
       return
     }
     let isPlan = provider.hasSuffix("_plan")
-    let service = String(localized: Self.service(of: provider))
+    let service = String(words: Self.service(of: provider))
 
     func waits(
       _ said: LocalizedStringResource, _ next: LocalizedStringResource = Words.failuresTryAgain
@@ -63,7 +63,7 @@ nonisolated struct FailureWords: Equatable {
   init(run name: String, _ why: ModelFailure?, _ clock: Clock) {
     let failure = why.map { Self($0, clock) }
 
-    said = String(localized: Words.failuresRun(name: name))
+    said = String(words: Words.failuresRun(name: name))
     wait = failure?.said
     next = failure?.wait
     detail = failure?.detail
@@ -73,9 +73,9 @@ nonisolated struct FailureWords: Equatable {
     said: LocalizedStringResource, wait: LocalizedStringResource? = nil,
     next: LocalizedStringResource = Words.failuresTryAgain, detail: String? = nil
   ) {
-    self.said = String(localized: said)
-    self.wait = wait.map { String(localized: $0) }
-    self.next = String(localized: next)
+    self.said = String(words: said)
+    self.wait = wait.map { String(words: $0) }
+    self.next = String(words: next)
     self.detail = detail
   }
 

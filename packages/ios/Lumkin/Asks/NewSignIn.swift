@@ -10,10 +10,10 @@ nonisolated struct NewSignIn: Decodable, Identifiable, Equatable {
     var name: String {
       let app =
         app == "lumkin"
-        ? String(localized: Words.devicesApp)
-        : browsers[app] ?? String(localized: Words.devicesBrowser)
+        ? String(words: Words.devicesApp)
+        : browsers[app] ?? String(words: Words.devicesBrowser)
 
-      return systems[system].map { String(localized: Words.devicesOn(app: app, system: $0)) } ?? app
+      return systems[system].map { String(words: Words.devicesOn(app: app, system: $0)) } ?? app
     }
 
     var mark: OpenCard.Mark {
@@ -36,13 +36,13 @@ nonisolated struct NewSignIn: Decodable, Identifiable, Equatable {
 
   var card: OpenCard {
     OpenCard(
-      id: id, mark: device.mark, title: String(localized: Words.newSignInTitle(device: device.name))
+      id: id, mark: device.mark, title: String(words: Words.newSignInTitle(device: device.name))
     )
   }
 
   func question(on clock: Clock = Clock()) -> String {
     String(
-      localized: Words.newSignInWhen(
+      words: Words.newSignInWhen(
         day: clock.label(for: signedInAt), time: clock.time(signedInAt)))
   }
 }

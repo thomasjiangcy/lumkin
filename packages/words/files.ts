@@ -143,18 +143,32 @@ const localized = (message: Message, names: ReadonlyArray<string>) => {
       };
 };
 
+const permissions: Readonly<Record<string, string>> = {
+  "permissions.camera": "NSCameraUsageDescription",
+  "permissions.microphone": "NSMicrophoneUsageDescription",
+  "permissions.savePhotos": "NSPhotoLibraryAddUsageDescription",
+};
+
 const catalog = (
   en: Words,
   others: ReadonlyArray<{ readonly language: string; readonly words: Words }>,
+  names: Readonly<Record<string, string>>,
 ) => {
   const strings = Object.fromEntries(
-    Object.entries(en).map(([key, english]) => {
-      const names = gapsOf(english);
+    Object.entries(names).flatMap(([key, name]) => {
+      const english = en[key];
+
+      if (english === undefined) {
+        return [];
+      }
+      const gaps = gapsOf(english);
       const localizations = [{ language: "en", words: en }, ...others].map(
-        ({ language, words }) => [language, localized(words[key] ?? english, names)],
+        ({ language, words }) => [language, localized(words[key] ?? english, gaps)],
       );
 
-      return [key, { extractionState: "manual", localizations: Object.fromEntries(localizations) }];
+      return [
+        [name, { extractionState: "manual", localizations: Object.fromEntries(localizations) }],
+      ];
     }),
   );
 
@@ -165,12 +179,15 @@ export const filesFor = (sources: Sources): Readonly<Record<string, string>> => 
   const { en, others } = read(sources);
   const inTheApp = others.filter(({ language }) => sources.inTheApp.includes(language));
 
+  const sameNames = Object.fromEntries(Object.keys(en).map((key) => [key, key]));
+
   return Object.fromEntries([
     ...[{ language: "en", words: en }, ...others].map(({ language, words }) => [
       `words/src/${language.toLowerCase()}.ts`,
       typescript(language, words, en),
     ]),
-    ["ios/Lumkin/Words/Words.xcstrings", catalog(en, inTheApp)],
+    ["ios/Lumkin/Words/Words.xcstrings", catalog(en, inTheApp, sameNames)],
+    ["ios/Lumkin/Words/InfoPlist.xcstrings", catalog(en, inTheApp, permissions)],
   ]);
 };
 

@@ -787,5 +787,8 @@
   "googlePage.codeRefused": "Google didn't take the code.",
   "googlePage.notKept": "Google didn't let Lumkin stay signed in.",
   "googlePage.noAccount": "Google didn't say which account it is.",
-  "searchPage.notStarted": "{service} didn't start signing in. Go back to Lumkin and try again in a moment."
+  "searchPage.notStarted": "{service} didn't start signing in. Go back to Lumkin and try again in a moment.",
+  "permissions.camera": "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
+  "permissions.microphone": "To record sound in videos you send.",
+  "permissions.savePhotos": "To save photos and videos from Lumkin."
 }

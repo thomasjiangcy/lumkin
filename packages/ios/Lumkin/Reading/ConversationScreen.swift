@@ -337,13 +337,8 @@ private struct FailedLine: View {
   let words: FailureWords
 
   var body: some View {
-    let then =
-      if let wait = words.wait, let next = words.next {
-        String(localized: .Words.sentences(first: wait, second: next))
-      } else { words.wait ?? words.next ?? "" }
-
     VStack(alignment: .leading, spacing: .space4) {
-      Text("\(Text(words.said).foregroundStyle(.danger)) \(then)")
+      Text(line)
         .font(.lumkinLabel)
         .lineHeight(.multiple(factor: .leadingText))
       if let detail = words.detail, !detail.isEmpty {
@@ -351,6 +346,16 @@ private struct FailedLine: View {
       }
     }
     .foregroundStyle(.ink2)
+  }
+
+  private var line: AttributedString {
+    let all = [words.wait, words.next].compactMap(\.self).reduce(words.said) {
+      String(words: .Words.sentences(first: $0, second: $1))
+    }
+    var line = AttributedString(all)
+
+    if let said = line.range(of: words.said) { line[said].foregroundColor = .danger }
+    return line
   }
 }
 

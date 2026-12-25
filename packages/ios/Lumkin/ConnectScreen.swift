@@ -24,10 +24,10 @@ struct ConnectScreen: View {
 
   var body: some View {
     TitledPage(
-      title: String(localized: .Words.appConnectTitle),
+      title: String(words: .Words.appConnectTitle),
       words: String(
-        localized: canScan ? .Words.appConnectThenScan : .Words.appConnectThenPaste),
-      problem: problem.map { String(localized: $0.words) }
+        words: canScan ? .Words.appConnectThenScan : .Words.appConnectThenPaste),
+      problem: problem.map { String(words: $0.words) }
     ) {
       if canScan {
         Button(connecting ? .Words.buttonsConnecting : .Words.appConnectScan, action: scan)

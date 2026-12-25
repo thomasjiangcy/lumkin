@@ -17,8 +17,8 @@ nonisolated struct ToolWords: Equatable {
     several: (@Sendable (Int) -> LocalizedStringResource)? = nil
   ) {
     self.init(
-      String(localized: doing), String(localized: done), code: code,
-      once: once.map { String(localized: $0) }, several: several)
+      String(words: doing), String(words: done), code: code,
+      once: once.map { String(words: $0) }, several: several)
   }
 
   init(
@@ -42,8 +42,8 @@ nonisolated struct ToolWords: Equatable {
     let step = Self.plain(doing, code)
 
     return switch state {
-    case .skipped: String(localized: Words.summarySkipped(step: step))
-    case .waiting: String(localized: Words.summaryAsked(step: step))
+    case .skipped: String(words: Words.summarySkipped(step: step))
+    case .waiting: String(words: Words.summaryAsked(step: step))
     default: once
     }
   }
@@ -52,7 +52,7 @@ nonisolated struct ToolWords: Equatable {
     guard count > 1, let several, state != .skipped, state != .waiting else {
       return inSummary(state)
     }
-    return String(localized: several(count))
+    return String(words: several(count))
   }
 
   private static func plain(_ text: String, _ code: String?) -> String {
@@ -207,7 +207,7 @@ nonisolated extension ToolWords {
   }
 
   private init(connecting service: LocalizedStringResource) {
-    let name = String(localized: service)
+    let name = String(words: service)
 
     self.init(Words.stepsConnectDoing(name: name), Words.stepsConnectDone(name: name))
   }
@@ -216,7 +216,7 @@ nonisolated extension ToolWords {
     let provider = service == "model" ? account : service
 
     if FailureWords.providers.contains(provider) {
-      let service = String(localized: FailureWords.service(of: provider))
+      let service = String(words: FailureWords.service(of: provider))
 
       self =
         provider.hasSuffix("_plan")
@@ -233,10 +233,10 @@ nonisolated extension ToolWords {
       case "model": Self(Words.stepsDisconnectModelDoing, Words.stepsDisconnectModelDone)
       case "transcription":
         Self(Words.stepsTurnOffTranscriptionDoing, Words.stepsTurnOffTranscriptionDone)
-      case "search": Self(disconnecting: String(localized: Words.servicesSearch))
-      case "telegram": Self(disconnecting: String(localized: Words.servicesTelegram))
+      case "search": Self(disconnecting: String(words: Words.servicesSearch))
+      case "telegram": Self(disconnecting: String(words: Words.servicesTelegram))
       default:
-        Self(disconnecting: account.isEmpty ? String(localized: Words.servicesGoogle) : account)
+        Self(disconnecting: account.isEmpty ? String(words: Words.servicesGoogle) : account)
       }
   }
 
@@ -281,13 +281,13 @@ nonisolated private func permissionWords(_ permission: String) -> String? {
     case "change_events": Words.permissionsChangeEvents
     default: nil
     }
-  return what.map { String(localized: $0) }
+  return what.map { String(words: $0) }
 }
 
 nonisolated extension Connected {
   private typealias Words = LocalizedStringResource.Words
 
-  var words: String? { said.map { String(localized: $0) } }
+  var words: String? { said.map { String(words: $0) } }
 
   private var said: LocalizedStringResource? {
     switch kind {
@@ -300,7 +300,7 @@ nonisolated extension Connected {
         nil
       }
     case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
-    case "search": Words.stepsConnectDone(name: String(localized: Words.servicesSearch))
+    case "search": Words.stepsConnectDone(name: String(words: Words.servicesSearch))
     case "transcription": Words.stepsTurnOnTranscriptionDone
     case "machine": name.map { Words.connectedMachine(name: $0) }
     case "ios": Words.stepsConnectAppDone
@@ -318,7 +318,7 @@ nonisolated extension Connected {
 
   private func connectedModel(_ provider: String) -> LocalizedStringResource {
     guard FailureWords.providers.contains(provider) else { return Words.stepsConnectModelDone }
-    let service = String(localized: FailureWords.service(of: provider))
+    let service = String(words: FailureWords.service(of: provider))
 
     return provider.hasSuffix("_plan")
       ? Words.connectedPlan(service: service) : Words.connectedApi(service: service)

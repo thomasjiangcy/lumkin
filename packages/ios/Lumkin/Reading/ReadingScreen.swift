@@ -29,7 +29,7 @@ struct ReadingScreen: View {
           .safeAreaBar(edge: .bottom, spacing: 0) {
             if let writing = main?.writing {
               Dock(
-                writing: writing, label: String(localized: .Words.threadWrite),
+                writing: writing, label: String(words: .Words.threadWrite),
                 isOffline: connection == .lost,
                 ground: .bg)
             }
@@ -68,7 +68,7 @@ struct ReadingScreen: View {
   }
 
   private var unreachable: some View {
-    TitledPage(title: String(localized: .Words.threadUnreachable), words: lumkin, problem: nil) {}
+    TitledPage(title: String(words: .Words.threadUnreachable), words: lumkin, problem: nil) {}
   }
 
   private var isWide: Bool { room.width >= 760 && !textSize.isAccessibilitySize }
@@ -88,9 +88,9 @@ struct ReadingScreen: View {
       if main.items.isEmpty {
         TitledPage(
           title: main.writing?.isClosed == true
-            ? String(localized: .Words.helloTitle) : Clock().greeting,
+            ? String(words: .Words.helloTitle) : Clock().greeting,
           words: String(
-            localized: main.writing?.isClosed == true
+            words: main.writing?.isClosed == true
               ? .Words.helloConnect : .Words.helloAsk), problem: nil
         ) {}
       } else {
@@ -121,7 +121,7 @@ struct ReadingScreen: View {
         if let writing = side?.writing {
           Dock(
             writing: isBeside ? writing.withoutBroken : writing,
-            label: String(localized: .Words.threadReply),
+            label: String(words: .Words.threadReply),
             isOffline: connection == .lost,
             ground: .recessed
           )

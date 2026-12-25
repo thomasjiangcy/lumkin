@@ -56,6 +56,7 @@ final class Account {
   }
 
   private func startOver() {
+    Language.follow(nil)
     drafts = drafts.startOver()
     files = files.startOver()
   }

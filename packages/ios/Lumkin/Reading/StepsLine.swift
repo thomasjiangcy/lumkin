@@ -120,6 +120,6 @@ struct WorkingLine: View {
       seconds < 60
       ? .Words.timesSeconds(seconds: "\(seconds)")
       : .Words.timesMinutes(minutes: "\(seconds / 60)", seconds: "\(seconds % 60)")
-    return " · \(String(localized: lasted))"
+    return " · \(String(words: lasted))"
   }
 }

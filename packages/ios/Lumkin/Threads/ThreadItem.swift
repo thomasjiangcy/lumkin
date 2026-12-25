@@ -73,14 +73,14 @@ nonisolated extension [Step] {
 
     let said = kinds.map { $0.words.inSummary($0.state, times: $0.count) }
     guard let first = said.first else {
-      return String(localized: Words.summaryThoughtItOver).uppercasedFirst
+      return String(words: Words.summaryThoughtItOver).uppercasedFirst
     }
     let listed = said.prefix(3).dropFirst().reduce(first) { steps, step in
-      String(localized: Words.summaryList(steps: steps, step: step))
+      String(words: Words.summaryList(steps: steps, step: step))
     }
     let words =
       said.count > 3
-      ? String(localized: Words.summaryMore(steps: listed, count: said.count - 3)) : listed
+      ? String(words: Words.summaryMore(steps: listed, count: said.count - 3)) : listed
     return words.uppercasedFirst
   }
 }

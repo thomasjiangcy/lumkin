@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 
+import { en } from "../words/src/en.ts";
 import { filesFor } from "./design.ts";
 
 const at = (path: string) => readFileSync(join(import.meta.dirname, path), "utf8");
@@ -10,6 +11,24 @@ const at = (path: string) => readFileSync(join(import.meta.dirname, path), "utf8
 it("has the values and flame that DESIGN.md and the page have; run pnpm tokens after changing them", () => {
   for (const [name, text] of Object.entries(filesFor(at("../../DESIGN.md")))) {
     expect(at(`Lumkin/Design/${name}`), name).toBe(text);
+  }
+});
+
+it("says everything on a screen in the language Lumkin is set to", () => {
+  const phones = /String\(\s*localized:|Calendar\.current|Locale\.current/g;
+  const found = globSync("Lumkin/**/*.swift", {
+    cwd: import.meta.dirname,
+    exclude: ["Lumkin/Words/**"],
+  }).flatMap((path) => [...at(path).matchAll(phones)].map(([value]) => `${path}: ${value}`));
+
+  expect(found).toEqual([]);
+});
+
+it("asks for a permission in the words the page and Telegram share", () => {
+  const project = at("Lumkin.xcodeproj/project.pbxproj");
+
+  for (const asked of [en.permissionsCamera, en.permissionsMicrophone, en.permissionsSavePhotos]) {
+    expect(project).toContain(`= "${asked}";`);
   }
 });
 

@@ -22,7 +22,7 @@ nonisolated struct Service: Decodable, Equatable {
       card(
         .telegram,
         Words.reconnectDisconnected(
-          name: account.map { "@\($0)" } ?? String(localized: Words.servicesTelegram)))
+          name: account.map { "@\($0)" } ?? String(words: Words.servicesTelegram)))
     case "transcription" where problem != nil && provider != "local":
       card(
         .audioLines,
@@ -35,13 +35,13 @@ nonisolated struct Service: Decodable, Equatable {
 
   private var transcriber: String {
     String(
-      localized: provider == "cloudflare_workers_ai"
+      words: provider == "cloudflare_workers_ai"
         ? Words.servicesCloudflare : Words.servicesTranscription)
   }
 
   private func card(_ mark: OpenCard.Mark, _ title: LocalizedStringResource) -> OpenCard {
     OpenCard(
-      id: "reconnect-\(kind)", mark: mark, title: String(localized: title),
+      id: "reconnect-\(kind)", mark: mark, title: String(words: title),
       path: "reconnect/\(kind)", isProblem: true)
   }
 }
@@ -49,7 +49,7 @@ nonisolated struct Service: Decodable, Equatable {
 nonisolated extension [Service] {
   func broken(inMain: Bool) -> [OpenCard] {
     let first = OpenCard(
-      id: "first-model", mark: .flame, title: String(localized: .Words.cardsFirstModel),
+      id: "first-model", mark: .flame, title: String(words: .Words.cardsFirstModel),
       path: "reconnect/model")
     let shown = filter { inMain || $0.isModel }
 
