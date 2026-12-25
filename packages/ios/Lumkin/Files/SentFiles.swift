@@ -101,11 +101,15 @@ private struct Picture: View {
       if isVisible { loaded = await shelf.loadSmallPicture(of: file) }
     }
     .buttonStyle(.quietPress)
-    .accessibilityLabel(more > 0 ? "\(more) more" : file.name ?? kind)
-    .accessibilityHint(file.isVideo ? "Plays the video" : "Opens the photo")
+    .accessibilityLabel(
+      more > 0 ? String(localized: .Words.filesMore(number: "\(more)")) : file.name ?? kind
+    )
+    .accessibilityHint(file.isVideo ? .Words.filesPlaysVideo : .Words.filesOpensPhoto)
   }
 
-  private var kind: String { file.isVideo ? "Video" : "Photo" }
+  private var kind: String {
+    String(localized: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+  }
 }
 
 struct PlayMark: View {
@@ -151,7 +155,7 @@ struct AudioRow: View {
         .animation(.change, value: isPlaying)
       }
       .buttonStyle(.quietPress)
-      .accessibilityLabel(isPlaying ? "Pause" : "Play")
+      .accessibilityLabel(isPlaying ? .Words.filesPause : .Words.filesPlay)
       track
       Text(SentFile.length(Int(at > 0 ? at : length)))
         .font(.lumkinNote)
@@ -203,7 +207,7 @@ struct SpokenWords: View {
   @Environment(FileShelf.self) private var shelf
 
   var body: some View {
-    if shelf.audio.couldNotPlay(file) { note("Couldn't play this.") }
+    if shelf.audio.couldNotPlay(file) { note(String(localized: .Words.filesCouldNotPlay)) }
     if let words = file.words {
       LongWords(text: words, folds: (over: 5, to: 4), toggle: toggle)
     } else if let words = file.note(isWaiting: isWaiting) {
@@ -238,7 +242,8 @@ struct FileRow: View {
           Text(file.shownName)
             .font(.lumkinSmall)
             .truncationMode(.middle)
-          Text(hasFailed ? "Didn't open. Try again" : file.about).font(.lumkinNote).opacity(0.72)
+          Text(hasFailed ? String(localized: .Words.filesOpenAgain) : file.about).font(.lumkinNote)
+            .opacity(0.72)
         }
         .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
       }
@@ -248,7 +253,7 @@ struct FileRow: View {
     .buttonStyle(.quietPress)
     .disabled(file.hash == nil)
     .accessibilityElement(children: .combine)
-    .accessibilityHint(file.hash == nil ? "" : "Opens the file")
+    .accessibilityHint(Text(.Words.filesOpensFile), isEnabled: file.hash != nil)
   }
 
   private var isOpening: Bool { file.hash != nil && opener.opening == file.hash }

@@ -15,9 +15,9 @@ struct AddButton: View {
 
   var body: some View {
     Menu {
-      Button("Photos", image: .image) { picksPhotos = true }
-      if Camera.isThere { Button("Camera", image: .camera, action: openCamera) }
-      Button("Files", image: .folder) { picksFiles = true }
+      Button(.Words.filesPhotos, image: .image) { picksPhotos = true }
+      if Camera.isThere { Button(.Words.filesCamera, image: .camera, action: openCamera) }
+      Button(.Words.filesFiles, image: .folder) { picksFiles = true }
     } label: {
       Icon(image: .plus, size: 20)
         .foregroundStyle(.ink2)
@@ -25,7 +25,7 @@ struct AddButton: View {
         .contentShape(.rect.inset(by: -.space6))
     }
     .menuOrder(.fixed)
-    .accessibilityLabel("Add photos or files")
+    .accessibilityLabel(.Words.filesAdd)
     .photosPicker(
       isPresented: $picksPhotos, selection: $photos, maxSelectionCount: room,
       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]),
@@ -52,7 +52,7 @@ struct AddButton: View {
       if await AVCaptureDevice.requestAccess(for: .video) {
         takesPhoto = true
       } else {
-        attaching.say("Allow the camera in Settings.")
+        attaching.say(String(localized: .Words.accountAllowCamera))
       }
     }
   }

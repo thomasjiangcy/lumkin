@@ -9,7 +9,7 @@ struct JumpButton: View {
   var body: some View {
     Button(action: jump) { Icon(image: .arrowDown, size: 18) }
       .buttonStyle(RoundButton())
-      .accessibilityLabel("Jump to latest")
+      .accessibilityLabel(.Words.threadJump)
       .opacity(isShown ? 1 : 0)
       .scaleEffect(isShown || still ? 1 : 0.9)
       .offset(y: isShown || still ? 0 : 8)

@@ -230,7 +230,7 @@ struct ConversationScreen: View {
     case .working(let words): WorkingLine(words: words)
     case .connected(let words): ConnectedLine(words: words)
     case .failed(let words): FailedLine(words: words)
-    case .stopped: Text("Stopped.").font(.lumkinLabel).foregroundStyle(.ink2)
+    case .stopped: Text(.Words.threadStopped).font(.lumkinLabel).foregroundStyle(.ink2)
     case .day, .new, .you: EmptyView()
     }
   }
@@ -337,7 +337,10 @@ private struct FailedLine: View {
   let words: FailureWords
 
   var body: some View {
-    let then = [words.wait, words.next].compactMap(\.self).joined(separator: " ")
+    let then =
+      if let wait = words.wait, let next = words.next {
+        String(localized: .Words.sentences(first: wait, second: next))
+      } else { words.wait ?? words.next ?? "" }
 
     VStack(alignment: .leading, spacing: .space4) {
       Text("\(Text(words.said).foregroundStyle(.danger)) \(then)")
@@ -354,7 +357,7 @@ private struct FailedLine: View {
 private struct NewRule: View {
   var body: some View {
     HStack(spacing: .space12) {
-      Text("New").font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
+      Text(.Words.threadNew).font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
       Rectangle().fill(.warm).frame(height: 1)
     }
     .accessibilityElement(children: .combine)
@@ -367,9 +370,9 @@ private struct EarlierFailed: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text("Earlier messages didn't load.").foregroundStyle(.ink2)
+      Text(.Words.threadEarlierFailed).foregroundStyle(.ink2)
       Button(action: tryAgain) {
-        Text("Try again").underline().frame(minHeight: 44).contentShape(.rect)
+        Text(.Words.buttonsTryAgain).underline().frame(minHeight: 44).contentShape(.rect)
       }
       .buttonStyle(.quietPress)
       .foregroundStyle(.ink)

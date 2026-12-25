@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem } from "@lumkin/api";
 import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
+import { disconnectQuestion, switchQuestion } from "@lumkin/words/questions.ts";
 import { words } from "#words.ts";
 import { connectionNames, onPlan, services, transcriptionServices } from "./providers.ts";
 
@@ -9,13 +10,6 @@ export const Asked = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("switch-model"), to: ModelSwitch }),
   Schema.Struct({ kind: Schema.Literal("disconnect"), from: Disconnecting }),
 ]);
-
-const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
-  name === null
-    ? words.switchModelToYours({ name: connectionNames[provider] })
-    : name === ""
-      ? words.switchModelToOwnModel({ name: connectionNames[provider] })
-      : words.switchModelTo({ name });
 
 const uncached = (first: string, provider: typeof ModelProvider.Type) =>
   words.sentences({
@@ -34,7 +28,6 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
       return {
-        title: words.disconnectTitle({ name: from.account }),
         facts: from.usedByOthers ? words.disconnectGoogleSharedFacts : words.disconnectGoogleFacts,
         note: from.usedByOthers
           ? words.disconnectGoogleNote
@@ -45,9 +38,6 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "model":
       return {
-        title: onPlan.has(from.provider)
-          ? words.disconnectPlan({ service: services[from.provider] })
-          : words.disconnectKey({ service: services[from.provider] }),
         facts:
           from.next === null
             ? words.disconnectOnlyModel
@@ -61,13 +51,11 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "search":
       return {
-        title: words.disconnectTitle({ name: words.servicesSearch }),
         facts: words.disconnectSearchFacts,
         note: from.withKey ? words.disconnectKeyNote({ service: words.servicesSearch }) : null,
       };
     case "transcription":
       return {
-        title: words.disconnectTranscription,
         facts: words.disconnectTranscriptionFacts,
         note:
           from.keyFor === null
@@ -76,7 +64,6 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "telegram":
       return {
-        title: words.disconnectTitle({ name: `@${from.account}` }),
         facts:
           from.ends === "everyone"
             ? words.sentences({
@@ -88,7 +75,6 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "machine":
       return {
-        title: words.disconnectMachine({ name: from.name }),
         facts: words.disconnectMachineFacts,
         note: null,
       };
@@ -121,7 +107,7 @@ const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
 export const wordsFor = (asked: typeof Asked.Type) =>
   asked.kind === "switch-model"
     ? {
-        title: switchQuestion(asked.to),
+        title: switchQuestion(words, asked.to),
         facts: uncached(words.switchModelFacts, asked.to.provider),
         note: null,
         accept: words.buttonsSwitch,
@@ -129,6 +115,7 @@ export const wordsFor = (asked: typeof Asked.Type) =>
         accepted: words.buttonsSwitched,
       }
     : {
+        title: disconnectQuestion(words, asked.from),
         ...disconnectWords(asked.from),
         ...buttonWords(asked.from),
       };

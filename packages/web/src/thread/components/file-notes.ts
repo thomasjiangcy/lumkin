@@ -2,12 +2,13 @@ import { maxUploadBytes } from "@lumkin/api";
 import { awaitsWords } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { type Clock, timeOf } from "./clock.ts";
+import { words } from "#words.ts";
 
-export const tooLarge = `Too large: at most ${maxUploadBytes / 1024 ** 3} GB`;
+export const tooLarge = words.filesTooLarge({ size: `${maxUploadBytes / 1024 ** 3} GB` });
 
 export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => {
   if (awaitsWords(file)) {
-    return waiting ? "Listening…" : null;
+    return waiting ? words.filesListening : null;
   }
   const transcript = "hash" in file ? file.transcript : undefined;
 
@@ -15,17 +16,17 @@ export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => 
     return null;
   }
   if ("text" in transcript) {
-    return transcript.text === "" ? "No words in this" : null;
+    return transcript.text === "" ? words.filesNoWords : null;
   }
   const { missing, until } = transcript;
 
   if (missing === "not-connected") {
-    return "Not listened to yet";
+    return words.filesNotListened;
   }
   if (missing === "used-up" && until === undefined) {
-    return "Limit reached";
+    return words.filesLimitReached;
   }
   return until !== undefined && until > clock.now
-    ? `Can't listen until ${timeOf(until, clock)}`
-    : "Couldn't be listened to";
+    ? words.filesCannotListenUntil({ time: timeOf(until, clock) })
+    : words.filesCouldNotListen;
 };

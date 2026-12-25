@@ -22,7 +22,7 @@ struct ConnectView: View {
         CodeScanner(read: scanned, failed: scannerFailed)
           .ignoresSafeArea()
           .toolbar {
-            Button("Cancel", role: .cancel) { scanning = false }
+            Button(.Words.buttonsCancel, role: .cancel) { scanning = false }
           }
       }
     }
@@ -30,7 +30,7 @@ struct ConnectView: View {
 
   private func say(_ problem: ConnectScreen.Problem) {
     self.problem = problem
-    announce(problem.words)
+    announce(String(localized: problem.words))
   }
 
   private func scan() {

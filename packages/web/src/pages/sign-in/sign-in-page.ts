@@ -8,6 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 
 import { OpenThread } from "#pages/open-thread.ts";
 import { usePasskey } from "#queries/use-passkey.ts";
+import { words } from "#words.ts";
 
 const Outcome = Schema.Literals(["done", "refused", "cancelled"]);
 
@@ -39,11 +40,11 @@ export class UsePasskey extends Command.Service<UsePasskey>()("sign-in/UsePasske
 const Stage = Schema.Literals(["ready", "signing-in", "done", "refused", "cancelled"]);
 
 const said: Record<typeof Stage.Type, string> = {
-  ready: "Sign in with your passkey.",
-  "signing-in": "Follow your browser's steps to sign in.",
-  done: "Signed in.",
-  refused: "That passkey wasn't accepted. Try again.",
-  cancelled: "No passkey was used. Try again.",
+  ready: words.signInPageReady,
+  "signing-in": words.signInPageSigningIn,
+  done: words.signInPageDone,
+  refused: words.passkeyRefused,
+  cancelled: words.passkeyNotUsed,
 };
 
 export const SignInPage = Html.component({
@@ -64,7 +65,7 @@ export const SignInPage = Html.component({
   },
   view: (h, { stage }) =>
     h.main.class("passkey-page").children(
-      h.h1.children("Sign in to Lumkin"),
+      h.h1.children(words.buttonsSignInTo({ name: "Lumkin" })),
       h.p.attr("role", "status").children(said[stage]),
       stage !== "done" &&
         Button(h, {
@@ -72,6 +73,6 @@ export const SignInPage = Html.component({
           onPress: SignInPageMessage.ClickedSignIn(),
         })
           .class("button", "primary")
-          .children("Sign in"),
+          .children(words.buttonsSignIn),
     ),
 });

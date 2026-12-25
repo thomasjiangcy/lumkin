@@ -91,8 +91,8 @@ export class DeclineIOSAsk extends Command.Service<DeclineIOSAsk>()("thread/Decl
 }
 
 const said: Record<typeof Problem.Type, string> = {
-  "no-passkey": words.appCardNoPasskey,
-  refused: words.appCardPasskeyRefused,
+  "no-passkey": words.passkeyNotUsed,
+  refused: words.passkeyRefused,
   "ran-out": words.appCardRanOut,
   gone: words.appCardAnswered,
   failed: words.cardsUnanswered,

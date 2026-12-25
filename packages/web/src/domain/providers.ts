@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import type { ModelProvider, TranscriptionService } from "@lumkin/api/providers.ts";
-import { servicesIn } from "@lumkin/words/failures.ts";
+import { connectionName, servicesIn } from "@lumkin/words/services.ts";
 import { words } from "#words.ts";
 
 export const Provider = Schema.Literals(["openai", "anthropic"]);
@@ -17,10 +17,10 @@ type Connection = typeof ModelProvider.Type;
 export const services = servicesIn(words);
 
 export const connectionNames: Readonly<Record<Connection, string>> = {
-  claude_plan: words.namesPlan({ service: services.claude_plan }),
-  chatgpt_plan: words.namesPlan({ service: services.chatgpt_plan }),
-  anthropic_api: words.namesApi({ service: services.anthropic_api }),
-  openai_api: words.namesApi({ service: services.openai_api }),
+  claude_plan: connectionName(words, "claude_plan"),
+  chatgpt_plan: connectionName(words, "chatgpt_plan"),
+  anthropic_api: connectionName(words, "anthropic_api"),
+  openai_api: connectionName(words, "openai_api"),
 };
 
 export const providerOf: Readonly<Record<Connection, Provider>> = {
@@ -30,7 +30,7 @@ export const providerOf: Readonly<Record<Connection, Provider>> = {
   openai_api: "openai",
 };
 
-export const onPlan: ReadonlySet<Connection> = new Set(["claude_plan", "chatgpt_plan"]);
+export { onPlan } from "@lumkin/words/services.ts";
 
 export const transcriptionServices: Readonly<
   Record<typeof TranscriptionService.Type, { readonly name: string; readonly site: string }>

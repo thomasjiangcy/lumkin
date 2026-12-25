@@ -8,6 +8,7 @@ import { Icon } from "#components/icons.ts";
 import { downloading } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
 import { SpokenWords } from "./spoken-words.ts";
+import { words } from "#words.ts";
 
 export const AudioMessage = UiSchema.TaggedEnum({
   Measured: { seconds: Schema.Finite },
@@ -91,14 +92,14 @@ export const AudioPlayer = Html.component({
     Failed: ($) => $.evolve({ playing: false, at: 0, failed: true }),
   },
   view: (h, { playing, at, measured, failed }) => {
-    const { hash, name, seconds, words, note } = h.props;
+    const { hash, name, seconds, words: spoken, note } = h.props;
     const src = `/files/${hash}`;
     const total = seconds ?? measured;
     const length = total === null ? "" : lengthOf(Math.floor(total));
 
     return h.div
-      .class("bubble", "filled", "audio-player", words !== null && "worded")
-      .attrs({ role: "group", "aria-label": name ?? "Audio" })
+      .class("bubble", "filled", "audio-player", spoken !== null && "worded")
+      .attrs({ role: "group", "aria-label": name ?? words.filesAudio })
       .children(
         h.audio
           .attrs({ src, preload: seconds === null ? "metadata" : "none" })
@@ -106,7 +107,7 @@ export const AudioPlayer = Html.component({
         h.div.class("player").children(
           h.button
             .class("play", "reach")
-            .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
+            .attrs({ type: "button", "aria-label": playing ? words.filesPause : words.filesPlay })
             .on("click", AudioMessage.Toggled())
             .children(Icon(h, playing ? Pause : Play)),
           h.div.class("sound").children(
@@ -119,9 +120,9 @@ export const AudioPlayer = Html.component({
             ),
           ),
         ),
-        (words !== null || note !== null) &&
-          SpokenWords(h, { key: "spoken", props: { words, note } }),
-        failed && h.p.attr("role", "status").children("Couldn't play this."),
+        (spoken !== null || note !== null) &&
+          SpokenWords(h, { key: "spoken", props: { words: spoken, note } }),
+        failed && h.p.attr("role", "status").children(words.filesCouldNotPlay),
       );
   },
 });

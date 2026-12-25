@@ -18,7 +18,7 @@ struct StepsLine: View {
         .contentShape(.rect.inset(by: -.space12))
       }
       .buttonStyle(.quietPress)
-      .accessibilityValue(open ? "Open" : "Closed")
+      .accessibilityValue(open ? .Words.threadStepsOpen : .Words.threadStepsClosed)
       VStack(alignment: .leading, spacing: .space8) {
         ForEach(steps, content: StepLine.init)
       }
@@ -116,6 +116,10 @@ struct WorkingLine: View {
     let seconds = Int(now.timeIntervalSince(since))
 
     if seconds < 5 { return "" }
-    return seconds < 60 ? " · \(seconds)s" : " · \(seconds / 60)m \(seconds % 60)s"
+    let lasted: LocalizedStringResource =
+      seconds < 60
+      ? .Words.timesSeconds(seconds: "\(seconds)")
+      : .Words.timesMinutes(minutes: "\(seconds / 60)", seconds: "\(seconds % 60)")
+    return " · \(String(localized: lasted))"
   }
 }

@@ -31,16 +31,16 @@ struct Bubble: View {
     .contentShape(.contextMenuPreview, shape)
     .contextMenu {
       if let open {
-        Button("Reply in thread", image: .reply, action: open)
+        Button(.Words.threadReply, image: .reply, action: open)
       }
       if !message.text.isEmpty {
-        Button("Copy", systemImage: "document.on.document") {
+        Button(.Words.buttonsCopy, systemImage: "document.on.document") {
           UIPasteboard.general.string = message.text
         }
       }
     }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(mine ? "You" : "Lumkin")
+    .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
   }
 
   private var words: some View {
@@ -148,7 +148,7 @@ private struct ThreadLine: View {
           Icon(image: .reply, size: 14)
         }
         if thread.replies > 0 {
-          Text("^[\(thread.replies) reply](inflect: true)")
+          Text(.Words.threadReplies(count: thread.replies))
             .fontWeight(isUnread ? .semibold : .regular)
             .layoutPriority(1)
         }
@@ -166,15 +166,15 @@ private struct ThreadLine: View {
       .contentShape(.rect)
     }
     .buttonStyle(ThreadLinePress(mine: mine))
-    .accessibilityValue(isUnread && !thread.asking ? "New" : "")
-    .accessibilityHint("Opens the thread")
+    .accessibilityValue(Text(.Words.threadNew), isEnabled: isUnread && !thread.asking)
+    .accessibilityHint(.Words.threadOpens)
   }
 
   private var isUnread: Bool { (thread.unread || thread.asking) && !selected }
 
   private var latest: String? {
     if thread.asking { return String(localized: .Words.cardsWaiting) }
-    if thread.working { return "Replying…" }
+    if thread.working { return String(localized: .Words.threadReplying) }
     return thread.latest.map(MarkdownBlock.plain)
   }
 

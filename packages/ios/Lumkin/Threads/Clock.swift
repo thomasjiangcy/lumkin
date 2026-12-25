@@ -1,14 +1,16 @@
 import Foundation
 
+private typealias Words = LocalizedStringResource.Words
+
 nonisolated struct Clock {
   var now = Date.now
   var calendar = Calendar.current
 
   var greeting: String {
     switch calendar.component(.hour, from: now) {
-    case 5..<12: "Good morning."
-    case 12..<18: "Good afternoon."
-    default: "Good evening."
+    case 5..<12: String(localized: Words.helloMorning)
+    case 12..<18: String(localized: Words.helloAfternoon)
+    default: String(localized: Words.helloEvening)
     }
   }
 
@@ -16,9 +18,9 @@ nonisolated struct Clock {
 
   func label(for time: Date) -> String {
     switch days(until: time) {
-    case 0: "Today"
-    case 1: "Tomorrow"
-    case -1: "Yesterday"
+    case 0: String(localized: Words.timesToday)
+    case 1: String(localized: Words.timesTomorrow)
+    case -1: String(localized: Words.timesYesterday)
     default: format(time, .dateTime.weekday(.wide).day().month(.wide))
     }
   }
@@ -28,24 +30,35 @@ nonisolated struct Clock {
   }
 
   func resets(at time: Date) -> String {
-    let at = "at \(self.time(time))"
     let days = days(until: time)
 
-    if days <= 0 { return at }
+    if days <= 0 { return String(localized: Words.timesAt(time: self.time(time))) }
     let on = days < 7 ? Date.FormatStyle.dateTime.weekday(.wide) : .dateTime.day().month(.wide)
-    return "on \(format(time, on)) \(at)"
+    return String(localized: Words.timesOnAt(day: format(time, on), time: self.time(time)))
   }
 
   func words(for event: UpcomingEvent, sentAt sent: Date) -> String {
     let (first, last) = (day(of: event.from), day(of: event.to.addingTimeInterval(-0.001)))
     let from = label(for: event.from)
+    let words =
+      if event.allDay {
+        first == last
+          ? Words.timesAllDay(day: from) : Words.timesRange(from: from, to: label(for: last))
+      } else {
+        Words.timesRange(
+          from: at(event.from, dated: first != day(of: sent)),
+          to: at(event.to, dated: first != last))
+      }
+    let when = String(localized: words)
 
-    if event.allDay {
-      return first == last ? "\(from), all day" : "\(from) to \(label(for: last))"
-    }
-    let starts = first == day(of: sent) ? "" : "\(from), "
-    let ends = first == last ? "" : "\(label(for: event.to)), "
-    return "\(starts)\(time(event.from)) to \(ends)\(time(event.to))"
+    return event.place.isEmpty
+      ? when : String(localized: Words.timesAtPlace(when: when, place: event.place))
+  }
+
+  private func at(_ time: Date, dated: Bool) -> String {
+    dated
+      ? String(localized: Words.timesDayTime(day: label(for: time), time: self.time(time)))
+      : self.time(time)
   }
 
   private func days(until time: Date) -> Int {

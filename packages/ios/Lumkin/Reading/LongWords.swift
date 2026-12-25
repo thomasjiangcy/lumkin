@@ -45,7 +45,7 @@ struct LongWords: View {
       toggle(unfolded) { unfolded.toggle() }
     } label: {
       HStack(spacing: .space4) {
-        Text(unfolded ? "Show less" : "Show all")
+        Text(unfolded ? .Words.buttonsShowLess : .Words.buttonsShowAll)
         Icon(image: .chevronRight, size: 14).rotationEffect(.degrees(unfolded ? -90 : 90))
       }
       .font(.lumkinSmall)

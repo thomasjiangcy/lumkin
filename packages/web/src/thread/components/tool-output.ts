@@ -5,9 +5,11 @@ import { AsyncResult } from "effect/reactivity";
 
 import { Id } from "@lumkin/api/ids.ts";
 
+import { around, gap } from "@lumkin/words/around.ts";
 import { textOf } from "#domain/thread.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const output = { thread: ThreadId, eventId: Id };
 
@@ -35,19 +37,21 @@ export const ToolOutput = Html.component({
   },
   view: (h) =>
     AsyncResult.match(h.queries.output, {
-      onInitial: () => h.p.class("tool-waits").children("Loading"),
+      onInitial: () => h.p.class("tool-waits").children(words.threadLoading),
       onSuccess: ({ value }) => h.pre.class("tool-output").children(textOf(value.content)),
       onFailure: () =>
         h.p
           .class("failed")
           .attr("role", "status")
           .children(
-            "The output didn't load. ",
-            h.button
-              .class("inline")
-              .attr("type", "button")
-              .on("click", ToolOutputMessage.RequestedAgain())
-              .children("Try again"),
+            ...around(
+              words.sentences({ first: words.threadOutputFailed, second: gap }),
+              h.button
+                .class("inline")
+                .attr("type", "button")
+                .on("click", ToolOutputMessage.RequestedAgain())
+                .children(words.buttonsTryAgain),
+            ),
           ),
     }),
 });
