@@ -7060,6 +7060,964 @@
           }
         }
       }
+    },
+    "telegramChat.needs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I need %1$(name)@ for this. You set it up on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.needsModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I need a model for this. You set it up on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.moreSearches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can search the web more with an account of your own. You set it up on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.addMachine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can add the machine from Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.connectApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can connect the Lumkin app from Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.signIns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can see where you're signed in on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.invite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link to send %1$(name)@ is on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.transcription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can't transcribe audio yet. You can turn that on from Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.largeFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.switchFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It applies from your next message, in every thread."
+          }
+        }
+      }
+    },
+    "telegramChat.readEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me read your email in %1$(account)@?"
+          }
+        }
+      }
+    },
+    "telegramChat.writeDrafts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me write drafts in %1$(account)@?"
+          }
+        }
+      }
+    },
+    "telegramChat.organizeEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me archive email and mark it as read in %1$(account)@?"
+          }
+        }
+      }
+    },
+    "telegramChat.readCalendars": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me see your calendars in %1$(account)@?"
+          }
+        }
+      }
+    },
+    "telegramChat.changeEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me change your calendar in %1$(account)@?"
+          }
+        }
+      }
+    },
+    "telegramChat.cannotSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google's page also mentions sending, but I can't send email."
+          }
+        }
+      }
+    },
+    "telegramChat.canAllow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can allow it on Lumkin's page:"
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectGoogle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I won't be able to use its Gmail or Calendar, and my access ends at Google too. I'll forget its events, and your reminders about them. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectGoogleShared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. I'll forget its events, and your reminders about them. What I already read stays in your threads."
+          }
+        }
+      }
+    },
+    "telegramChat.onlyModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's the only one connected, so I can't reply anywhere until you connect another on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.modelInUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'll think with your %1$(name)@ instead."
+          }
+        }
+      }
+    },
+    "telegramChat.modelNotInUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm not using it now, so my replies don't change."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can still search the web, just not as much."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectTranscription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I won't be able to transcribe audio from you, or anyone you've invited."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectTelegram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnectEveryone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It goes quiet for everyone else here too."
+          }
+        }
+      }
+    },
+    "telegramChat.forgetKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'll forget your %1$(service)@ key. The key itself still works until you delete it at %1$(service)@."
+          }
+        }
+      }
+    },
+    "telegramChat.forgetToken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'll forget your %1$(service)@ token. The token itself still works until you delete it at %1$(service)@."
+          }
+        }
+      }
+    },
+    "telegramChat.recommendModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I need a model to transcribe audio. I recommend %1$(model)@, which runs free on your server, in %2$(languages)@."
+          }
+        }
+      }
+    },
+    "telegramChat.modelReady": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I need a model to transcribe audio. %1$(model)@ is already on your server."
+          }
+        }
+      }
+    },
+    "telegramChat.modelStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download of %1$(model)@ stopped."
+          }
+        }
+      }
+    },
+    "telegramChat.modelDownloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %1$(model)@ to your server. I'll tell you when it's ready."
+          }
+        }
+      }
+    },
+    "telegramChat.orCloudflare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or use Cloudflare on Lumkin's page:"
+          }
+        }
+      }
+    },
+    "telegramChat.thisServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this server"
+          }
+        }
+      }
+    },
+    "telegramChat.bucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the bucket %1$(name)@"
+          }
+        }
+      }
+    },
+    "telegramChat.ownBucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.filesKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files people send are kept in %1$(place)@. You can change that on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.filesWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm waiting for room on %1$(place)@ to move your files. You can see how far it is on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.filesNotAnswering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't answering, so I'll keep trying to move your files. You can see how far it is on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.filesMoving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving your files to %1$(place)@. I'll tell you when it's done. You can see how far it is on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.filesMoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your files are in %1$(place)@ now."
+          }
+        }
+      }
+    },
+    "telegramChat.filesLost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld couldn't be moved, because the old copy was damaged or missing."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$(count)lld couldn't be moved, because the old copy was damaged or missing."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "telegramChat.deleteOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the old copies from %1$(place)@? This can't be undone."
+          }
+        }
+      }
+    },
+    "telegramChat.deletingOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting the old copies of your files."
+          }
+        }
+      }
+    },
+    "telegramChat.addIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add it"
+          }
+        }
+      }
+    },
+    "telegramChat.getLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the link"
+          }
+        }
+      }
+    },
+    "telegramChat.seeThem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See them"
+          }
+        }
+      }
+    },
+    "telegramChat.seeIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See it"
+          }
+        }
+      }
+    },
+    "telegramChat.useCloudflare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Cloudflare"
+          }
+        }
+      }
+    },
+    "telegramChat.notNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now."
+          }
+        }
+      }
+    },
+    "telegramChat.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed."
+          }
+        }
+      }
+    },
+    "telegramChat.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected."
+          }
+        }
+      }
+    },
+    "telegramChat.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done."
+          }
+        }
+      }
+    },
+    "telegramChat.switched": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched."
+          }
+        }
+      }
+    },
+    "telegramChat.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed."
+          }
+        }
+      }
+    },
+    "telegramChat.allowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed."
+          }
+        }
+      }
+    },
+    "telegramChat.turnedOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turned off."
+          }
+        }
+      }
+    },
+    "telegramChat.joined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joined."
+          }
+        }
+      }
+    },
+    "telegramChat.disconnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnected."
+          }
+        }
+      }
+    },
+    "telegramChat.canTranscribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can transcribe audio now."
+          }
+        }
+      }
+    },
+    "telegramChat.oldDeleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The old copies of your files are deleted."
+          }
+        }
+      }
+    },
+    "telegramChat.paired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi, it's Lumkin. You're paired, so I'll know it's you here. Message me here as you would on Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.linkExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That link has expired. Open the new one from Lumkin's page."
+          }
+        }
+      }
+    },
+    "telegramChat.taken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone else here already uses this Telegram account with Lumkin. Open the link from another one."
+          }
+        }
+      }
+    },
+    "telegramChat.stillConnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google didn't answer, so it's still connected. Try again."
+          }
+        }
+      }
+    },
+    "telegramChat.aFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A file"
+          }
+        }
+      }
+    },
+    "telegramChat.fileNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ couldn't be sent. Ask for it again."
+          }
+        }
+      }
+    },
+    "telegramChat.openInLumkin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Lumkin"
+          }
+        }
+      }
+    },
+    "telegramChat.linkLasts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with this link can open it for 24 hours."
+          }
+        }
+      }
+    },
+    "googlePage.answered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This was already answered. You can close this tab and go back to Lumkin."
+          }
+        }
+      }
+    },
+    "googlePage.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(connected)@. You can close this tab and go back to Lumkin."
+          }
+        }
+      }
+    },
+    "googlePage.allowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed. You can close this tab and go back to Lumkin."
+          }
+        }
+      }
+    },
+    "googlePage.otherAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You picked %1$(picked)@, and Lumkin asked about %2$(account)@."
+          }
+        }
+      }
+    },
+    "googlePage.leftOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google left out something Lumkin could already do, so nothing changed."
+          }
+        }
+      }
+    },
+    "googlePage.goBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to Lumkin to try again."
+          }
+        }
+      }
+    },
+    "googlePage.notStarted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't sign in to Google yet."
+          }
+        }
+      }
+    },
+    "googlePage.notFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google didn't finish signing in."
+          }
+        }
+      }
+    },
+    "googlePage.signInAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to Lumkin and sign in again."
+          }
+        }
+      }
+    },
+    "googlePage.noClient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Google client is saved."
+          }
+        }
+      }
+    },
+    "googlePage.accountGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(account)@ isn't connected anymore."
+          }
+        }
+      }
+    },
+    "googlePage.tookTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It isn't from a sign-in started here, or it took too long."
+          }
+        }
+      }
+    },
+    "googlePage.googleSaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google said %1$(error)@."
+          }
+        }
+      }
+    },
+    "googlePage.codeRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google didn't take the code."
+          }
+        }
+      }
+    },
+    "googlePage.notKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google didn't let Lumkin stay signed in."
+          }
+        }
+      }
+    },
+    "googlePage.noAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google didn't say which account it is."
+          }
+        }
+      }
+    },
+    "searchPage.notStarted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ didn't start signing in. Go back to Lumkin and try again in a moment."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

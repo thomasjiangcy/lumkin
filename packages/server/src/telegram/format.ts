@@ -3,6 +3,7 @@ import * as MarkdownParser from "@effect/ui/html/MarkdownParser";
 import { Option } from "effect";
 
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
+import type { Words } from "@lumkin/words/en.ts";
 
 export interface Part {
   readonly html: string;
@@ -164,6 +165,7 @@ export const headed = (name: string, text: string) =>
   name === "" ? `⏰ ${text}` : `⏰ **${escaped(name)}**${text === "" ? "" : `\n\n${text}`}`;
 
 export const eventWords = (
+  words: Words,
   { from, to, allDay, place }: typeof UpcomingEvent.Type,
   zone: string,
   now: number,
@@ -174,12 +176,15 @@ export const eventWords = (
   const day = (time: number) =>
     at(time).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   const [first, last] = [day(from), day(to - 1)];
-  const on = first === day(now) ? "" : `${first}, `;
+  const starts = clock(from);
   const when = allDay
     ? first === last
-      ? `${first}, all day`
-      : `${first} to ${last}`
-    : `${on}${clock(from)} to ${first === last ? "" : `${day(to)}, `}${clock(to)}`;
+      ? words.timesAllDay({ day: first })
+      : words.timesRange({ from: first, to: last })
+    : words.timesRange({
+        from: first === day(now) ? starts : words.timesDayTime({ day: first, time: starts }),
+        to: first === last ? clock(to) : words.timesDayTime({ day: day(to), time: clock(to) }),
+      });
 
-  return escaped(place === "" ? when : `${when}, at ${place}`);
+  return escaped(place === "" ? when : words.timesAtPlace({ when, place }));
 };
