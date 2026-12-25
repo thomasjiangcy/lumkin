@@ -19,7 +19,7 @@ import {
   TranscriptionProblem,
   TranscriptionProvider,
 } from "../api/src/providers.ts";
-import * as words from "../words/src/en.ts";
+import { en } from "../words/src/en.ts";
 import { failureWords } from "../words/src/failures.ts";
 import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
@@ -287,9 +287,9 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
     limits: { filesPerMessage, maxUploadBytes, tooLarge },
     failures: failures.map((why) => ({
       why,
-      ...failureWords(why, {
-        resets: () => words.failuresResets({ when: "RESETS" }),
-        waits: () => words.failuresWaitUntil({ time: "UNTIL" }),
+      ...failureWords(en, why, {
+        resets: () => en.failuresResets({ when: "RESETS" }),
+        waits: () => en.failuresWaitUntil({ time: "UNTIL" }),
       }),
     })),
   };

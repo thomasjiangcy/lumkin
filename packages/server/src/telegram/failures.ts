@@ -1,4 +1,4 @@
-import * as words from "@lumkin/words";
+import type { Words } from "@lumkin/words/en.ts";
 import { failureWords, type Why } from "@lumkin/words/failures.ts";
 
 const about = (
@@ -17,8 +17,8 @@ const about = (
       : daysIn({ count: Math.round(hours / 24) });
 };
 
-export const failureWordsAt = (why: Why | null, now: number) =>
-  failureWords(why, {
+export const failureWordsAt = (words: Words, why: Why | null, now: number) =>
+  failureWords(words, why, {
     resets: (time) =>
       about(
         time - now,

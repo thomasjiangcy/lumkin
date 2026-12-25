@@ -1,47 +1,54 @@
-const plural = new Intl.PluralRules("en");
+import { pluralIn } from "./plural.ts";
 
-export const servicesClaudePlan = "Claude";
-export const servicesChatgptPlan = "ChatGPT";
-export const servicesAnthropicApi = "Anthropic";
-export const servicesOpenaiApi = "OpenAI";
-export const servicesOther = "The model";
-export const failuresUnknown = "Lumkin couldn't finish this.";
-export const failuresModel = "The model couldn't answer this.";
-export const failuresPlanUsedUp = ({ service }: { readonly service: string }) => `You've reached your ${service} plan's usage limit.`;
-export const failuresAccountUsedUp = ({ service }: { readonly service: string }) => `Your ${service} account is out of credit or over its limit.`;
-export const failuresPlanSignedOut = ({ service }: { readonly service: string }) => `Lumkin isn't signed in to your ${service} plan any more.`;
-export const failuresKeyRefused = ({ service }: { readonly service: string }) => `${service} didn't accept Lumkin's connection.`;
-export const failuresTooManyRequests = ({ service }: { readonly service: string }) => `${service} has had too many requests.`;
-export const failuresServiceProblem = ({ service }: { readonly service: string }) => `${service} had a problem on its side.`;
-export const failuresUnreachable = ({ service }: { readonly service: string }) => `Lumkin couldn't reach ${service}.`;
-export const failuresTookTooLong = ({ service }: { readonly service: string }) => `${service} took too long to reply.`;
-export const failuresContentFilter = ({ service }: { readonly service: string }) => `${service}'s content filter stopped the reply.`;
-export const failuresNoAnswer = ({ service }: { readonly service: string }) => `${service} couldn't answer this.`;
-export const failuresResets = ({ when }: { readonly when: string }) => `It resets ${when}.`;
-export const failuresResetsInMinutes = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It resets in about ${count} minute.` : `It resets in about ${count} minutes.`;
-export const failuresResetsInHours = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It resets in about ${count} hour.` : `It resets in about ${count} hours.`;
-export const failuresResetsInDays = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It resets in about ${count} day.` : `It resets in about ${count} days.`;
-export const failuresWaitUntil = ({ time }: { readonly time: string }) => `It asked to wait until ${time}.`;
-export const failuresWaitMinutes = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It asked to wait about ${count} minute.` : `It asked to wait about ${count} minutes.`;
-export const failuresWaitHours = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It asked to wait about ${count} hour.` : `It asked to wait about ${count} hours.`;
-export const failuresWaitDays = ({ count }: { readonly count: number }) => plural.select(count) === "one" ? `It asked to wait about ${count} day.` : `It asked to wait about ${count} days.`;
-export const failuresTryAgain = "Send a message to try again.";
-export const failuresTryAgainThen = "Send a message then to try again.";
-export const failuresWaitAMinute = "Wait a minute, then send a message to try again.";
-export const failuresCarryOnThen = "Send a message then to carry on.";
-export const failuresCarryOnOnceReset = "Send a message once it resets to carry on.";
-export const failuresCheckBilling = ({ service }: { readonly service: string }) => `Check your plan or billing with ${service}, then send a message to try again.`;
-export const failuresPutAnotherWay = "Try putting it another way.";
-export const failuresReconnect = "Reconnect";
-export const failuresReconnectThen = ({ reconnect }: { readonly reconnect: string }) => `${reconnect}, then send a message to carry on.`;
-export const failuresReconnectIt = "Reconnect it, then send a message to carry on.";
-export const failuresReconnectOnPage = "Reconnect on Lumkin's page.";
-export const failuresReconnectOnPageThen = "Reconnect on Lumkin's page, then send a message to carry on.";
-export const failuresReconnectAtThen = "Reconnect on Lumkin's page, then send a message to carry on:";
-export const failuresRun = ({ name }: { readonly name: string }) => `${name} didn't finish.`;
-export const failuresRunInGroup = ({ name, group }: { readonly name: string; readonly group: string }) => `${name} didn't finish in “${group}”.`;
-export const failuresRunInAGroup = ({ name }: { readonly name: string }) => `${name} didn't finish in a group.`;
-export const failuresNoReply = "Lumkin couldn't reply.";
-export const failuresNoReplyInGroup = ({ group }: { readonly group: string }) => `Lumkin couldn't reply in “${group}”.`;
-export const failuresNoReplyInAGroup = "Lumkin couldn't reply in a group.";
-export const failuresTryLater = "Lumkin couldn't answer that. Try again later.";
+const plural = pluralIn("en");
+
+export const en = {
+  servicesClaudePlan: "Claude",
+  servicesChatgptPlan: "ChatGPT",
+  servicesAnthropicApi: "Anthropic",
+  servicesOpenaiApi: "OpenAI",
+  servicesOther: "The model",
+  failuresUnknown: "Lumkin couldn't finish this.",
+  failuresModel: "The model couldn't answer this.",
+  failuresPlanUsedUp: ({ service }: { readonly service: string }) => `You've reached your ${service} plan's usage limit.`,
+  failuresAccountUsedUp: ({ service }: { readonly service: string }) => `Your ${service} account is out of credit or over its limit.`,
+  failuresPlanSignedOut: ({ service }: { readonly service: string }) => `Lumkin isn't signed in to your ${service} plan any more.`,
+  failuresKeyRefused: ({ service }: { readonly service: string }) => `${service} didn't accept Lumkin's connection.`,
+  failuresTooManyRequests: ({ service }: { readonly service: string }) => `${service} has had too many requests.`,
+  failuresServiceProblem: ({ service }: { readonly service: string }) => `${service} had a problem on its side.`,
+  failuresUnreachable: ({ service }: { readonly service: string }) => `Lumkin couldn't reach ${service}.`,
+  failuresTookTooLong: ({ service }: { readonly service: string }) => `${service} took too long to reply.`,
+  failuresContentFilter: ({ service }: { readonly service: string }) => `${service}'s content filter stopped the reply.`,
+  failuresNoAnswer: ({ service }: { readonly service: string }) => `${service} couldn't answer this.`,
+  failuresResets: ({ when }: { readonly when: string }) => `It resets ${when}.`,
+  failuresResetsInMinutes: ({ count }: { readonly count: number }) => plural(count, { one: `It resets in about ${count} minute.`, other: `It resets in about ${count} minutes.` }),
+  failuresResetsInHours: ({ count }: { readonly count: number }) => plural(count, { one: `It resets in about ${count} hour.`, other: `It resets in about ${count} hours.` }),
+  failuresResetsInDays: ({ count }: { readonly count: number }) => plural(count, { one: `It resets in about ${count} day.`, other: `It resets in about ${count} days.` }),
+  failuresWaitUntil: ({ time }: { readonly time: string }) => `It asked to wait until ${time}.`,
+  failuresWaitMinutes: ({ count }: { readonly count: number }) => plural(count, { one: `It asked to wait about ${count} minute.`, other: `It asked to wait about ${count} minutes.` }),
+  failuresWaitHours: ({ count }: { readonly count: number }) => plural(count, { one: `It asked to wait about ${count} hour.`, other: `It asked to wait about ${count} hours.` }),
+  failuresWaitDays: ({ count }: { readonly count: number }) => plural(count, { one: `It asked to wait about ${count} day.`, other: `It asked to wait about ${count} days.` }),
+  failuresTryAgain: "Send a message to try again.",
+  failuresTryAgainThen: "Send a message then to try again.",
+  failuresWaitAMinute: "Wait a minute, then send a message to try again.",
+  failuresCarryOnThen: "Send a message then to carry on.",
+  failuresCarryOnOnceReset: "Send a message once it resets to carry on.",
+  failuresCheckBilling: ({ service }: { readonly service: string }) => `Check your plan or billing with ${service}, then send a message to try again.`,
+  failuresPutAnotherWay: "Try putting it another way.",
+  failuresReconnect: "Reconnect",
+  failuresReconnectNow: ({ reconnect }: { readonly reconnect: string }) => `${reconnect}.`,
+  failuresReconnectThen: ({ reconnect }: { readonly reconnect: string }) => `${reconnect}, then send a message to carry on.`,
+  failuresReconnectIt: "Reconnect it, then send a message to carry on.",
+  failuresReconnectOnPage: "Reconnect on Lumkin's page.",
+  failuresReconnectOnPageThen: "Reconnect on Lumkin's page, then send a message to carry on.",
+  failuresReconnectAtThen: "Reconnect on Lumkin's page, then send a message to carry on:",
+  failuresRun: ({ name }: { readonly name: string }) => `${name} didn't finish.`,
+  failuresRunInGroup: ({ name, group }: { readonly name: string; readonly group: string }) => `${name} didn't finish in “${group}”.`,
+  failuresRunInAGroup: ({ name }: { readonly name: string }) => `${name} didn't finish in a group.`,
+  failuresNoReply: "Lumkin couldn't reply.",
+  failuresNoReplyInGroup: ({ group }: { readonly group: string }) => `Lumkin couldn't reply in “${group}”.`,
+  failuresNoReplyInAGroup: "Lumkin couldn't reply in a group.",
+  failuresTryLater: "Lumkin couldn't answer that. Try again later.",
+};
+
+export type Words = typeof en;

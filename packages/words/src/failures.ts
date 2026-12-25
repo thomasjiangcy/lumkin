@@ -1,7 +1,7 @@
 import type { ModelFailure } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 
-import * as words from "./en.ts";
+import type { Words } from "./en.ts";
 
 type Provider = typeof ModelProvider.Type;
 
@@ -15,12 +15,12 @@ interface FailureWords {
   readonly detail: string | null;
 }
 
-const services: Readonly<Record<Provider, string>> = {
+const servicesIn = (words: Words): Readonly<Record<Provider, string>> => ({
   claude_plan: words.servicesClaudePlan,
   chatgpt_plan: words.servicesChatgptPlan,
   anthropic_api: words.servicesAnthropicApi,
   openai_api: words.servicesOpenaiApi,
-};
+});
 
 const onPlan: ReadonlySet<Provider> = new Set(["claude_plan", "chatgpt_plan"]);
 
@@ -33,6 +33,7 @@ const just = (said: string, next: string | null, wait: string | null = null): Fa
 });
 
 export const failureWords = (
+  words: Words,
   why: Why | null,
   until: { readonly resets: (time: number) => string; readonly waits: (time: number) => string },
 ): FailureWords => {
@@ -44,7 +45,7 @@ export const failureWords = (
   if (provider === undefined) {
     return { ...just(words.failuresModel, words.failuresTryAgain), detail: message };
   }
-  const service = services[provider];
+  const service = servicesIn(words)[provider];
   const plan = onPlan.has(provider);
   const waits = (said: string, next: string = words.failuresTryAgain) =>
     resetAt === undefined

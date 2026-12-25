@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/en.ts",
     "./*": "./src/*"
   },
   "dependencies": {
