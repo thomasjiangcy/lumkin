@@ -8,7 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
-import { words } from "#words.ts";
+import { locale, words } from "#words.ts";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
 
@@ -77,7 +77,7 @@ export class CancelInvite extends Command.Service<CancelInvite>()("thread/Cancel
 }
 
 const day = (time: number) =>
-  DateTime.formatLocal(DateTime.makeUnsafe(time), { day: "numeric", month: "long" });
+  DateTime.formatLocal(DateTime.makeUnsafe(time), { locale, day: "numeric", month: "long" });
 
 export const InviteAskNoDeps = Html.component({
   name: "InviteAsk",

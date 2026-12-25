@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Clock, Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
+import type { Words } from "@lumkin/words/en.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
@@ -168,6 +169,7 @@ export class Inbox extends Context.Service<
     readonly take: (username: string, update: Update) => Effect.Effect<Option.Option<Action>>;
     readonly knowOwner: (account: string, name: string) => Effect.Effect<void>;
     readonly connected: (username: string) => Effect.Effect<void>;
+    readonly words: Effect.Effect<Words>;
   }
 >()("lumkin/telegram/Inbox") {
   static readonly layer = Layer.effect(
@@ -190,6 +192,7 @@ export class Inbox extends Context.Service<
           knowOwner(account, name).pipe(Effect.orDie, Effect.provide(context)),
         connected: (username) =>
           telegramConnected(username).pipe(Effect.orDie, Effect.provide(context)),
+        words: Effect.provide(ownersWords, context),
       };
     }),
   );

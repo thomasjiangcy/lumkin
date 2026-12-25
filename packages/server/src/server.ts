@@ -28,8 +28,9 @@ import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
 import { GoogleNotices } from "#google/notices.ts";
 import { page, Pages } from "./pages.ts";
-import { guessTimeZone } from "./settings.ts";
+import { guessLanguage, guessTimeZone } from "./settings.ts";
 import { Updates } from "./updates.ts";
+import { browsersLanguage } from "#words.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   ControlApi,
@@ -95,8 +96,14 @@ const SetupHandlers = HttpApiBuilder.group(
             request.headers["user-agent"],
           );
 
+          const member = yield* open(memberId);
+          const language = browsersLanguage(request.headers);
+
           if (timeZone !== undefined) {
-            yield* guessTimeZone(timeZone).pipe(Effect.provideContext(yield* open(memberId)));
+            yield* Effect.provideContext(guessTimeZone(timeZone), member);
+          }
+          if (language !== null) {
+            yield* Effect.provideContext(guessLanguage(language), member);
           }
           if (Option.isSome(invite)) {
             yield* asOperator(joined(invite.value));

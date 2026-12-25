@@ -512,35 +512,38 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
         .class("ask-flag")
         .attr("role", "alert")
         .children(words.modelCardDidNotWork({ service: words.servicesChatgptPlan })),
-    h.ol.class("steps").children(
-      h.li.children(
-        signingIn.url === null
-          ? h.span.class("button", "ask-open", "waiting").children(words.modelCardGettingLink)
-          : h.a
-              .class("button", "ask-open")
-              .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
-              .children(
-                words.buttonsSignInTo({ name: words.servicesChatgptPlan }),
-                Icon(h, ArrowUpRight).class("external"),
-              ),
+    h.ol
+      .class("steps")
+      .attr("data-unsent", done ? undefined : "")
+      .children(
+        h.li.children(
+          signingIn.url === null
+            ? h.span.class("button", "ask-open", "waiting").children(words.modelCardGettingLink)
+            : h.a
+                .class("button", "ask-open")
+                .attrs({ href: signingIn.url, target: "_blank", rel: "noreferrer" })
+                .children(
+                  words.buttonsSignInTo({ name: words.servicesChatgptPlan }),
+                  Icon(h, ArrowUpRight).class("external"),
+                ),
+        ),
+        h.li.children(
+          h.p.class("ask-note").children(words.modelCardCopyAddress),
+          h.input
+            .class("ask-key")
+            .attrs({
+              type: "text",
+              placeholder: addressLooksLike,
+              "aria-label": addressLooksLike,
+              autocomplete: "off",
+              autocapitalize: "off",
+              spellcheck: "false",
+            })
+            .value(signingIn.answer)
+            .disabled(!ready)
+            .on("input", ({ value }) => ModelCardMessage.UpdatedSignInAnswer({ text: value })),
+        ),
       ),
-      h.li.children(
-        h.p.class("ask-note").children(words.modelCardCopyAddress),
-        h.input
-          .class("ask-key")
-          .attrs({
-            type: "text",
-            placeholder: addressLooksLike,
-            "aria-label": addressLooksLike,
-            autocomplete: "off",
-            autocapitalize: "off",
-            spellcheck: "false",
-          })
-          .value(signingIn.answer)
-          .disabled(!ready)
-          .on("input", ({ value }) => ModelCardMessage.UpdatedSignInAnswer({ text: value })),
-      ),
-    ),
     done
       ? Connected(h)
       : h.div.class("ask-actions").children(

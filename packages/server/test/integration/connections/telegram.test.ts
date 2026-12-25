@@ -19,9 +19,11 @@ import { SqlClient } from "effect/sql";
 
 import { Connection } from "@lumkin/api";
 import { en } from "@lumkin/words/en.ts";
+import { zhHans } from "@lumkin/words/zh-hans.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
+import { updateSetting } from "#settings.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
@@ -1987,6 +1989,46 @@ it.live("sends every card a turn opens, each once", () =>
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "I need two things for that." }] },
+      ],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("says its own words on Telegram in the owner's language", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
+    const texts = () =>
+      api.asked.filter(({ method }) => method === "sendMessage").map(({ body }) => body["text"]);
+    const until = (count: number) =>
+      soon(Effect.suspend(() => (texts().length === count ? Effect.void : Effect.fail("Not yet"))));
+
+    yield* serving(
+      Effect.gen(function* () {
+        yield* updateSetting("locale.language", "zh-Hans");
+        yield* post("/connections/telegram", { token: "123:fake" });
+        api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }));
+        yield* until(1);
+
+        api.receive(message(2, { text: "Anything in my mail?" }));
+        yield* until(3);
+
+        expect(texts()).toEqual([
+          zhHans.telegramChatPaired,
+          zhHans.telegramChatNeeds({ name: "Google" }),
+          "Once Google is connected.",
+        ]);
+      }),
+      [
+        {
+          id: "ask",
+          match: { hasToolResult: false },
+          reply: [
+            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
+          ],
+        },
+        { id: "reply", reply: [{ type: "text", text: "Once Google is connected." }] },
       ],
       api.url,
       ServedWithTelegram,

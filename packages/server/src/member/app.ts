@@ -83,16 +83,22 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
         Effect.flatMap(threadIn(params.id), (id) => readThread(id, query.after)),
         readSettings(),
       ]).pipe(
-        Effect.map(([{ waiting, events, ...thread }, { "ui.show_steps": showSteps }]) => ({
-          ...thread,
-          showSteps,
-          events: showSteps || query.after !== undefined ? events : withoutFinishedSteps(events),
-          waiting: waiting.map(({ id, data, createdAt }) => ({
-            id,
-            content: data.content,
-            createdAt,
-          })),
-        })),
+        Effect.map(
+          ([
+            { waiting, events, ...thread },
+            { "ui.show_steps": showSteps, "locale.language": language },
+          ]) => ({
+            ...thread,
+            showSteps,
+            language,
+            events: showSteps || query.after !== undefined ? events : withoutFinishedSteps(events),
+            waiting: waiting.map(({ id, data, createdAt }) => ({
+              id,
+              content: data.content,
+              createdAt,
+            })),
+          }),
+        ),
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
       ),
