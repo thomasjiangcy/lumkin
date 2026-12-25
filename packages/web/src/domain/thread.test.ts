@@ -620,7 +620,7 @@ describe("summaryOf", () => {
         tool("web__fetch", {}, { failed: true }),
         tool("codemode", { code: "email.read({ thread })" }),
       ]),
-    ).toBe("Searched the web twice, fetched 3 pages, checked email");
+    ).toBe("Searched the web twice, read 3 pages, checked email");
   });
 
   it("names three kinds, then how many more", () => {

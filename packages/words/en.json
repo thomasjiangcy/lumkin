@@ -91,10 +91,10 @@
   "steps.runScript.doing": "running a script",
   "steps.runScript.done": "ran a script",
   "steps.runScript.times": "ran {count} scripts",
-  "steps.readPage.doing": "fetching {code}",
-  "steps.readPage.done": "fetched {code}",
-  "steps.readPage.once": "fetched a page",
-  "steps.readPage.times": "fetched {count} pages",
+  "steps.readPage.doing": "reading {code}",
+  "steps.readPage.done": "read {code}",
+  "steps.readPage.once": "read a page",
+  "steps.readPage.times": "read {count} pages",
   "steps.searchWeb.doing": "searching the web for {code}",
   "steps.searchWeb.done": "searched the web for {code}",
   "steps.searchWeb.once": "searched the web",
@@ -217,6 +217,30 @@
   "summary.skipped": "skipped {step}",
   "summary.asked": "asked about {step}",
   "summary.thoughtItOver": "thought it over",
+
+  "stepFacts.pagesFound": {
+    "one": "{count} page found",
+    "other": "{count} pages found"
+  },
+  "stepFacts.nothingFound": "Nothing found",
+  "stepFacts.didNotLoad": "Didn't load",
+  "stepFacts.read": "Read",
+  "stepFacts.written": "Written",
+  "stepFacts.edited": "Edited",
+  "stepFacts.added": {
+    "one": "{count} line added",
+    "other": "{count} lines added"
+  },
+  "stepFacts.removed": {
+    "one": "{count} line removed",
+    "other": "{count} lines removed"
+  },
+  "stepFacts.changed": {
+    "one": "{count} line changed",
+    "other": "{count} lines changed"
+  },
+  "stepFacts.both": "{added}, {removed}",
+  "stepFacts.opensPage": "Opens the page",
 
   "stepStates.failed": "failed",
   "stepStates.stopped": "stopped",

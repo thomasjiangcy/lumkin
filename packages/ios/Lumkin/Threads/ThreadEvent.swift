@@ -35,6 +35,19 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var asked: Bool?
     var stopped: Bool?
     var sent: [SentFile]?
+    var pages: [Page]?
+    var file: Touched?
+
+    struct Touched: Decodable, Equatable {
+      let path: String
+      var added: Int?
+      var removed: Int?
+    }
+  }
+
+  struct Page: Decodable, Equatable {
+    let url: String
+    var title: String?
   }
 
   struct Answered: Decodable, Equatable {
@@ -59,17 +72,19 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
   }
 
   let id: String
+  let threadId: String
   let seq: Int
   let createdAt: Date
   var what: What
 
   private enum Key: CodingKey {
-    case id, seq, createdAt, type, data
+    case id, threadId, seq, createdAt, type, data
   }
 
   init(from decoder: any Decoder) throws {
     let event = try decoder.container(keyedBy: Key.self)
     id = try event.decode(String.self, forKey: .id)
+    threadId = try event.decode(String.self, forKey: .threadId)
     seq = try event.decode(Int.self, forKey: .seq)
     createdAt = try event.decode(Date.self, forKey: .createdAt)
     what =

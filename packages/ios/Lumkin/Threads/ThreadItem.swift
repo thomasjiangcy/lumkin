@@ -47,6 +47,9 @@ nonisolated struct Step: Identifiable, Equatable {
 
   let id: String
   var kind: Kind
+  var subject: Subject?
+  var pages: [ThreadEvent.Page]?
+  var file: TouchedFile?
 }
 
 nonisolated extension [Step] {

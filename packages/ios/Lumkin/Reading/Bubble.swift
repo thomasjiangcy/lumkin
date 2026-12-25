@@ -8,7 +8,7 @@ struct Bubble: View {
   let open: (() -> Void)?
   let isSelecting: Bool
   let select: (Bool) -> Void
-  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+  let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
   @State private var place = Place()
 
@@ -59,7 +59,9 @@ struct Bubble: View {
 
   private var words: some View {
     VStack(alignment: .leading, spacing: .space8) {
-      if !message.steps.isEmpty { StepsLine(steps: message.steps) }
+      if !message.steps.isEmpty {
+        StepsLine(steps: message.steps, answers: hasAnswer, toggle: toggle)
+      }
       ForEach(videos.indices, id: \.self) {
         SpokenWords(file: videos[$0], isWaiting: isWaiting, toggle: toggle)
       }
@@ -98,9 +100,10 @@ struct Bubble: View {
     .padding(.vertical, .space8)
   }
 
-  private var hasWords: Bool {
-    !message.steps.isEmpty || !files.isEmpty || !videos.isEmpty || !message.text.isEmpty
-      || message.about != nil
+  private var hasWords: Bool { !message.steps.isEmpty || hasAnswer }
+
+  private var hasAnswer: Bool {
+    !files.isEmpty || !videos.isEmpty || !message.text.isEmpty || message.about != nil
   }
 
   private var isWaiting: Bool { message.event == nil }

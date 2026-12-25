@@ -192,8 +192,16 @@ nonisolated struct LumkinServer {
   }
 
   func download(_ hash: String, as session: Session) async throws -> URL {
+    try await download(from: "files/\(hash)", as: session)
+  }
+
+  func download(_ file: TouchedFile, as session: Session) async throws -> URL {
+    try await download(from: "threads/\(file.thread)/step-files/\(file.event)", as: session)
+  }
+
+  private func download(from path: String, as session: Session) async throws -> URL {
     let (file, response) = try await Self.files.download(
-      for: request("GET", "files/\(hash)", as: session), delegate: NoRedirects())
+      for: request("GET", path, as: session), delegate: NoRedirects())
     try Self.check(try Self.status(of: response), is: 200)
 
     return file

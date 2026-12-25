@@ -44,6 +44,35 @@ private final class Tests {}
     }
   }
 
+  @Test func opensAFileLumkinWroteAsItIsNow() async throws {
+    let session = try await RealLumkin.session()
+    let server = LumkinServer(address: session.address)
+    var written: TouchedFile?
+
+    try await RealLumkin.say("Write down the hotel.")
+    try await until("The file is written") {
+      for event in try await server.read("main", after: 0, as: session).events {
+        if case .toolFinished(let finished) = event.what, let file = finished.file {
+          written = TouchedFile(file, in: event)
+        }
+      }
+      return written != nil
+    }
+    let file = try #require(written)
+    let source = FileSource.lumkin(session, kept: .some())
+    let place = try await source.touched(file)
+
+    #expect(file.path == "notes/hotel")
+    #expect(place.lastPathComponent == "hotel.txt")
+    #expect(try Data(contentsOf: place) == Data("The Prince".utf8))
+    try Data("Old".utf8).write(to: place)
+    #expect(try await source.touched(file) == place)
+    #expect(try Data(contentsOf: place) == Data("The Prince".utf8))
+
+    let gone = TouchedFile(thread: file.thread, event: UUID().uuidString, path: file.path)
+    await #expect(throws: LumkinServer.Failure.self) { try await source.touched(gone) }
+  }
+
   @Test func playsWhatTelegramRecordsStraightFromLumkin() async throws {
     let session = try await RealLumkin.session()
     let sample = try #require(

@@ -70,8 +70,8 @@ private func call(_ id: String, _ name: String, _ arguments: String = "{}") -> S
   #"{"type": "toolCall", "id": "\#(id)", "name": "\#(name)", "arguments": \#(arguments)}"#
 }
 
-private func finished(_ id: String, isError: Bool = false) -> String {
-  #""type": "tool-finished", "data": {"toolCallId": "\#(id)", "isError": \#(isError)}"#
+private func finished(_ id: String, isError: Bool = false, _ facts: String = "") -> String {
+  #""type": "tool-finished", "data": {"toolCallId": "\#(id)", "isError": \#(isError)\#(facts)}"#
 }
 
 private func ended(_ reason: String = "done") -> String {
@@ -125,12 +125,65 @@ struct TranscriptTests {
     #expect(
       items.map(\.words) == [
         "day Today", "you Where should I stay?",
-        "lumkin [Searched the web, fetched a page] Stay at Tombo-no-yu.",
+        "lumkin [Searched the web, read a page] Stay at Tombo-no-yu.",
       ])
     guard case .lumkin(let message) = items.last?.kind else { return }
     #expect(message.steps.count == 4)
     #expect(message.steps[0].kind == .thought(heading: "Searching", text: "Near the station."))
     #expect(message.steps[2].kind == .said("Two look good."))
+  }
+
+  @Test func saysWhatCameOfEachStep() throws {
+    let items = try Told().items(
+      input("Where should I stay?"),
+      responded(
+        call("c1", "web__search", #"{"objective": "rooms near the station"}"#),
+        call("c2", "web__search", #"{"objective": "nothing"}"#),
+        call("c3", "web__fetch", #"{"url": "https://a.example/old"}"#),
+        call("c4", "web__fetch", #"{"url": "https://www.b.example/"}"#),
+        call("c5", "workspace__read", #"{"path": "notes/trip.md"}"#),
+        call("c6", "workspace__edit", #"{"path": "notes/trip.md"}"#),
+        call("c7", "workspace__edit", #"{"path": "notes/trip.md"}"#),
+        call("c8", "workspace__shell", #"{"command": "ls"}"#),
+        call("c9", "web__fetch", #"{"url": "javascript:alert(1)"}"#),
+        call("c10", "web__fetch", #"{"url": "https://d.example/x"}"#),
+        call("c11", "workspace__edit", #"{"path": "a.md"}"#), stop: "toolUse"),
+      finished(
+        "c1",
+        """
+        , "pages": [{"url": "https://a.example/new", "title": "A"},
+        {"url": "https://www.b.example/", "title": "B"},
+        {"url": "https://c.example/", "title": "C"}, {"url": "https://c.example/"}]
+        """),
+      finished("c2", #", "pages": []"#),
+      finished("c3", #", "pages": [{"url": "https://a.example/new", "title": "A, whole"}]"#),
+      finished("c4", isError: true),
+      finished("c5", #", "file": {"path": "notes/trip.md"}"#),
+      finished("c6", #", "file": {"path": "notes/trip.md", "added": 2, "removed": 1}"#),
+      finished("c7"), finished("c8", isError: true), finished("c9"), finished("c10"),
+      finished("c11", #", "file": {"path": "a.md", "added": 1, "removed": 1}"#),
+      responded(text("Stay at A.")), ended())
+    guard case .lumkin(let message) = items.last?.kind else {
+      Issue.record("The answer is missing")
+      return
+    }
+    let steps = message.steps.titled
+
+    #expect(
+      steps.map { [$0.title, $0.fact] } == [
+        ["Rooms near the station", "4 pages found"], ["Nothing", "Nothing found"],
+        ["A, whole", "a.example"], ["B", "Didn't load"], ["trip.md", "Read"],
+        ["trip.md", "2 lines added, 1 line removed"], ["trip.md", "Edited"], ["ls", "Failed"],
+        ["javascript:alert(1)", nil], ["d.example/x", nil], ["a.md", "1 line changed"],
+      ])
+    #expect(steps.otherPages(from: steps[0]).map(\.title) == ["C"])
+    #expect(steps[2].page?.absoluteString == "https://a.example/new")
+    #expect(steps[3].page?.absoluteString == "https://www.b.example/")
+    #expect(steps[8].page == nil)
+    #expect(
+      steps[5].file
+        == TouchedFile(thread: "t", event: "e8", path: "notes/trip.md", added: 2, removed: 1))
+    #expect(steps[6].file == nil)
   }
 
   @Test func leavesFinishedStepsOutUnlessAskedFor() throws {
