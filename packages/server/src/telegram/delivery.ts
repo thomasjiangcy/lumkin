@@ -58,7 +58,9 @@ import {
   failureNotice,
   groupFailedText,
   groupFailureNotice,
+  isDrawn,
   newSignInCard,
+  payloadFor,
   runFailureNotice,
 } from "./cards.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
@@ -135,8 +137,16 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
     const text =
       about === null
         ? unsent.text
-        : [unsent.text, eventWords(about, yield* ownersZone, yield* Clock.currentTimeMillis)]
-            .filter((words) => words !== "")
+        : [
+            unsent.text,
+            eventWords(
+              yield* ownersWords,
+              about,
+              yield* ownersZone,
+              yield* Clock.currentTimeMillis,
+            ),
+          ]
+            .filter((said) => said !== "")
             .join("\n\n");
     const name = about?.title ?? unsent.name;
     const part = parts(name === null ? text : headed(name, text))[unsent.sent];
@@ -248,7 +258,7 @@ const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
   const kept = yield* Effect.mapError(store.has(file.hash), () => new TelegramUnavailable({}));
 
   if (Option.isNone(kept)) {
-    return yield* sendNotice(telegram, bot, chatId, fileLost(file));
+    return yield* sendNotice(telegram, bot, chatId, fileLost(yield* ownersWords, file));
   }
   if (file.size > largestSent) {
     return yield* sendNotice(telegram, bot, chatId, yield* linkTo);
@@ -277,13 +287,15 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
   externalThreadId: string,
   chatId: number,
 ) {
+  const words = yield* ownersWords;
+
   for (const card of yield* answeredCards(externalThreadId)) {
     const closed = yield* persist(
       telegram,
       bot,
       chatId,
       telegram
-        .editCard(bot.token, Number(card.externalId), closedCard(card, chatId))
+        .editCard(bot.token, Number(card.externalId), closedCard(words, card, chatId))
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone ? Effect.fail(refused) : Effect.void,
@@ -382,18 +394,20 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   externalThreadId: string,
   chatId: number,
 ) {
+  const words = yield* ownersWords;
+
   for (const card of yield* openCards(threadId)) {
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
     const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
     const asked = { ...card, local, files };
-    const linked = cardFor(asked, chatId, origin);
-    const written = cardFor(asked, chatId, origin, "text");
+    const linked = cardFor(words, asked, chatId, origin);
+    const written = cardFor(words, asked, chatId, origin, "text");
     const before = yield* sentFor(card.eventId);
 
     if (Option.isSome(before)) {
       const { externalId, payload } = before.value;
 
-      if ([linked, written].every((each) => JSON.stringify(each) !== payload)) {
+      if (payload === null || ![linked, written].some((each) => isDrawn(payload, each))) {
         const redrawn = yield* persist(
           telegram,
           bot,
@@ -402,7 +416,11 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
         );
 
         if (Option.isSome(redrawn)) {
-          yield* recordRedrawn(externalThreadId, externalId, JSON.stringify(redrawn.value));
+          yield* recordRedrawn(
+            externalThreadId,
+            externalId,
+            payloadFor(words, asked, redrawn.value),
+          );
         }
       }
       continue;
@@ -415,7 +433,7 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
         externalId: String(sent.value.messageId),
         eventId: card.eventId,
         part: 0,
-        payload: JSON.stringify(sent.value.card),
+        payload: payloadFor(words, asked, sent.value.card),
       });
     }
   }
@@ -488,12 +506,13 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
     if (next.value.kind === "file") {
       const { eventId, index, file } = next.value;
+      const words = yield* ownersWords;
       const linkTo = yield* Effect.cachedWithTTL(
         linked.value.audience === "shared"
           ? Effect.map(Effect.orDie(shareFile(memberId, file)), (token) =>
-              groupsLink(file, origin, token),
+              groupsLink(words, file, origin, token),
             )
-          : Effect.succeed(ownersLink(file, origin)),
+          : Effect.succeed(ownersLink(words, file, origin)),
         Duration.hours(1),
       );
       const sent = yield* persist(

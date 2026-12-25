@@ -54,8 +54,15 @@ const TokenResponse = Schema.Struct({
 
 const UserInfo = Schema.Struct({ email: Schema.String });
 
+export type GoogleSignInProblem =
+  | {
+      readonly why: "no-client" | "took-too-long" | "code-refused" | "not-kept" | "no-account";
+    }
+  | { readonly why: "account-gone"; readonly account: string }
+  | { readonly why: "google-said"; readonly error: string };
+
 export class GoogleSignInFailed extends Data.TaggedError("GoogleSignInFailed")<{
-  readonly reason: string;
+  readonly problem: GoogleSignInProblem;
 }> {}
 
 export interface AskedFor {
@@ -119,12 +126,12 @@ const make = Effect.gen(function* () {
       secrets.set(`${accountPrefix}${account}`, Redacted.make(value)),
     ).pipe(Effect.catchTag("SchemaError", Effect.die));
 
-  const failed = (reason: string) => Effect.fail(new GoogleSignInFailed({ reason }));
+  const failed = (problem: GoogleSignInProblem) => Effect.fail(new GoogleSignInFailed({ problem }));
 
   const neededClient = Effect.flatMap(
     savedClient,
     Option.match({
-      onNone: () => failed("no Google client is saved"),
+      onNone: () => failed({ why: "no-client" }),
       onSome: Effect.succeed,
     }),
   );
@@ -185,7 +192,7 @@ const make = Effect.gen(function* () {
     });
 
     if (Option.isNone(kept)) {
-      return yield* failed(`${asked.account} isn't connected anymore`);
+      return yield* failed({ why: "account-gone", account: asked.account });
     }
     if (account !== asked.account) {
       return yield* new GoogleNotAllowed({ asked, problem: { why: "other-account", account } });
@@ -209,7 +216,7 @@ const make = Effect.gen(function* () {
     });
 
     if (Option.isNone(started) || started.value.expiresAt <= now) {
-      return yield* failed("it isn't from a sign-in started here, or it took too long");
+      return yield* failed({ why: "took-too-long" });
     }
     const { asked } = started.value;
     const error = callback.get("error");
@@ -217,7 +224,7 @@ const make = Effect.gen(function* () {
       return yield* new GoogleNotAllowed({ asked, problem: { why: "not-allowed" } });
     }
     if (error !== null) {
-      return yield* failed(`Google said ${error}`);
+      return yield* failed({ why: "google-said", error });
     }
 
     const { clientId, secret } = yield* neededClient;
@@ -228,10 +235,10 @@ const make = Effect.gen(function* () {
       code: callback.get("code") ?? "",
       code_verifier: started.value.verifier,
       redirect_uri: started.value.returnAddress,
-    }).pipe(Effect.catch(() => failed("Google didn't take the code")));
+    }).pipe(Effect.catch(() => failed({ why: "code-refused" })));
 
     if (response.refresh_token === undefined) {
-      return yield* failed("Google didn't let Lumkin stay signed in");
+      return yield* failed({ why: "not-kept" });
     }
 
     const { email } = yield* client
@@ -242,7 +249,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.flatMap(HttpIncomingMessage.schemaBodyJson(UserInfo)),
-        Effect.catch(() => failed("Google didn't say which account it is")),
+        Effect.catch(() => failed({ why: "no-account" })),
       );
 
     const tokens = {

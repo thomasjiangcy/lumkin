@@ -25,8 +25,7 @@ import { mainThread, startThread } from "#thread/threads.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { stoppedWords } from "#telegram/inbox.ts";
-import { answer, expiredWords, pairedWords, Polling } from "#telegram/polling.ts";
+import { answer, Polling } from "#telegram/polling.ts";
 import { runDue } from "#automations/runs.ts";
 import {
   answeredCards,
@@ -36,7 +35,7 @@ import {
   sentFor,
   threadFor,
 } from "#external/threads.ts";
-import { cardFor, closedText, groupFailedText } from "#telegram/cards.ts";
+import { cardFor, closedText, groupFailedText, payloadFor } from "#telegram/cards.ts";
 import { connectedResult, disconnectedResult } from "#telegram/connector.ts";
 import { closedResult } from "#thread/answers.ts";
 import { openCards } from "#thread/asks.ts";
@@ -292,7 +291,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       );
       expect(yield* answer(username, start("/start someone-elses-code"))).toEqual(Option.none());
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-        Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
+        Option.some({ kind: "reply", chatId: 7, text: en.telegramChatPaired }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
       expect(yield* status).toEqual({
@@ -328,7 +327,9 @@ it.live("says a link has expired, and makes each new link replace the last", () 
         answer(bot.username, start(`/start ${codeOf(second.link)}`)),
       ).pipe(Effect.provide(TestClock.layer()));
 
-      expect(yield* late).toEqual(Option.some({ kind: "reply", chatId: 7, text: expiredWords }));
+      expect(yield* late).toEqual(
+        Option.some({ kind: "reply", chatId: 7, text: en.telegramChatLinkExpired }),
+      );
     }),
   ),
 );
@@ -400,7 +401,7 @@ it.live(
         const { username, link } = yield* pairing;
         expect(username).toBe("lumkin_family_bot");
         expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-          Option.some({ kind: "reply", chatId: 7, text: pairedWords }),
+          Option.some({ kind: "reply", chatId: 7, text: en.telegramChatPaired }),
         );
         expect(yield* status).toEqual({
           bot: "lumkin_family_bot",
@@ -767,7 +768,7 @@ it.live(
           yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
 
           expect(yield* answer(bot.username, message(11, { text: "Stop." }))).toEqual(
-            Option.some({ kind: "reply", chatId: 7, text: stoppedWords }),
+            Option.some({ kind: "reply", chatId: 7, text: en.threadStopped }),
           );
           const threadId = yield* threadOf("7");
 
@@ -828,7 +829,7 @@ it.live(
             false,
           );
 
-          const stopping = Option.some({ kind: "reply", chatId: -100, text: stoppedWords });
+          const stopping = Option.some({ kind: "reply", chatId: -100, text: en.threadStopped });
 
           expect(yield* answer(bot.username, tagged(23, "stop"))).toEqual(stopping);
           yield* asked(2);
@@ -1349,7 +1350,7 @@ it.live(
         expect(ask.ask).toMatchObject({ kind: "google" });
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
-        const card = cardFor(ask, 7, "https://lumkin.example");
+        const card = cardFor(en, ask, 7, "https://lumkin.example");
         expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.ask.id}`,
@@ -1360,7 +1361,7 @@ it.live(
           externalId: "30",
           eventId: ask.eventId,
           part: 0,
-          payload: JSON.stringify(card),
+          payload: payloadFor(en, ask, card),
         });
         expect(yield* sentFor(ask.eventId)).toMatchObject({ value: { externalId: "30" } });
         expect(yield* answeredCards(externalThreadId)).toEqual([]);
@@ -1381,7 +1382,7 @@ it.live(
           accepted: false,
           closed: false,
         });
-        expect(answered === undefined ? null : closedText(answered)).toBe(
+        expect(answered === undefined ? null : closedText(en, answered)).toBe(
           `${card.text}\n\nNot now.`,
         );
         expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.ask.id}`))).toEqual(
@@ -1518,7 +1519,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: JSON.stringify(cardFor(ask, 7, "https://lumkin.example")),
+        payload: payloadFor(en, ask, cardFor(en, ask, 7, "https://lumkin.example")),
       });
       expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
@@ -1526,7 +1527,9 @@ it.live("closes the card of the last model disconnected, though nothing can repl
 
       const [answered] = yield* answeredCards(externalThreadId);
       expect(answered).toMatchObject({ externalId: "30", accepted: true });
-      expect(answered === undefined ? null : closedText(answered)).toMatch(/\n\nDisconnected\.$/);
+      expect(answered === undefined ? null : closedText(en, answered)).toMatch(
+        /\n\nDisconnected\.$/,
+      );
     }),
     [
       {
@@ -1563,7 +1566,7 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: JSON.stringify(cardFor(ask, 7, "https://lumkin.example")),
+        payload: payloadFor(en, ask, cardFor(en, ask, 7, "https://lumkin.example")),
       });
 
       const finishedTurns = (count: number) =>
@@ -1584,7 +1587,7 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
       ]);
       expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
       const [closed] = yield* answeredCards(externalThreadId);
-      expect(closed === undefined ? null : closedText(closed)).toMatch(/\n\nClosed\.$/);
+      expect(closed === undefined ? null : closedText(en, closed)).toMatch(/\n\nClosed\.$/);
     }),
     [
       {
@@ -1967,7 +1970,7 @@ it.live("sends every card a turn opens, each once", () =>
         yield* Effect.sleep(Duration.millis(200));
 
         expect(sent().map(({ body }) => body["text"])).toEqual([
-          pairedWords,
+          en.telegramChatPaired,
           expect.stringMatching(/^I need Google/),
           expect.stringMatching(/^I need a model/),
           "I need two things for that.",
@@ -2058,9 +2061,11 @@ it.live("disconnects from its own button, then comes back without what it missed
         const paired = yield* post("/connections/telegram", { token: "123:fake" });
         expect(yield* paired.json).toEqual({ paired: false, groupPrivacy: false });
 
-        const before = texts().filter((text) => text === pairedWords).length;
+        const before = texts().filter((text) => text === en.telegramChatPaired).length;
         api.receive(message(id, { text: `/start ${codeOf((yield* pairing).link)}` }));
-        yield* until(() => texts().filter((text) => text === pairedWords).length > before);
+        yield* until(
+          () => texts().filter((text) => text === en.telegramChatPaired).length > before,
+        );
       });
 
     yield* serving(
@@ -2127,7 +2132,7 @@ it.live("disconnects from its own button, then comes back without what it missed
         api.receive(message(6, { text: "Hello again" }));
         yield* until(() => texts().length === 5);
 
-        expect(texts().slice(3)).toEqual([pairedWords, "Hello."]);
+        expect(texts().slice(3)).toEqual([en.telegramChatPaired, "Hello."]);
         expect(JSON.stringify(yield* eventsOf)).not.toContain("Are you there?");
       }),
       [

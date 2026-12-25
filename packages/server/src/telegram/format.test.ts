@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
+import { en } from "@lumkin/words/en.ts";
 import { eventWords, headed, parts } from "./format.ts";
 
 it("turns Markdown into Telegram's HTML, with a plain copy", () => {
@@ -74,6 +75,7 @@ it("words when and where an event is, in the owner's time", () => {
     Temporal.PlainDateTime.from(local).toZonedDateTime("Asia/Tokyo").epochMilliseconds;
   const words = (from: string, to: string, allDay = false, place = "") =>
     eventWords(
+      en,
       { title: "x", place, from: time(from), to: time(to), allDay },
       "Asia/Tokyo",
       time("2026-12-25T09:00"),
