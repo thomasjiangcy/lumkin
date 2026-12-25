@@ -47,10 +47,7 @@ extension PickedFile {
   }
 
   init?(dropped item: NSItemProvider) {
-    guard
-      let type = item.registeredContentTypes.first(where: { $0.conforms(to: .data) }),
-      item.suggestedName != nil || !type.conforms(to: .text)
-    else { return nil }
+    guard let type = item.fileType else { return nil }
 
     let arriving = Task { try await Self.copy(dropped: item, as: type) }
     self.init(
@@ -98,6 +95,19 @@ nonisolated private struct PickedMedia: Transferable {
 
   init(_ received: ReceivedTransferredFile) throws {
     place = try copyAside(received.file, named: received.file.lastPathComponent)
+  }
+}
+
+extension NSItemProvider {
+  var fileType: UTType? {
+    let types = registeredContentTypes
+    let isLink = types.contains { $0.conforms(to: .url) && !$0.conforms(to: .fileURL) }
+    let isNamed = suggestedName != nil && !isLink
+    guard isNamed || !types.contains(where: { $0.conforms(to: .plainText) }) else { return nil }
+
+    return types.first {
+      $0.conforms(to: .data) && !$0.conforms(to: .url) && (isNamed || !$0.conforms(to: .text))
+    }
   }
 }
 

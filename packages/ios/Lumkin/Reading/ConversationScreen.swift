@@ -22,6 +22,7 @@ struct ConversationScreen: View {
   @State private var place = Place()
   @State private var isAway = false
   @State private var glides = 0
+  @State private var selecting: ThreadItem.ID?
 
   private var items: [ThreadItem] { conversation.items }
 
@@ -37,6 +38,10 @@ struct ConversationScreen: View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
           row(items[index], last: isLast(index))
             .geometryGroup()
+            .highPriorityGesture(
+              TapGesture().onEnded { selecting = nil },
+              isEnabled: selecting != nil && selecting != items[index].id
+            )
             .padding(.top, gap(above: index))
             .transition(.rise(still: still))
             .onGeometryChange(for: CGFloat.self) {
@@ -52,6 +57,10 @@ struct ConversationScreen: View {
       .padding(.horizontal, .space20)
       .padding(.bottom, .space24)
       .frame(minHeight: height, alignment: .bottom)
+      .background {
+        Rectangle().fill(.opacity(0)).contentShape(.rect).onTapGesture { selecting = nil }
+          .allowsHitTesting(selecting != nil).accessibilityHidden(true)
+      }
       .coordinateSpace(.named(Place.conversation))
     }
     .transaction(value: items) { $0.animation = nil }
@@ -242,6 +251,10 @@ struct ConversationScreen: View {
       message: message, mine: mine, last: last,
       selected: opened != nil && message.event == opened,
       open: message.event.flatMap { event in openThread.map { open in { open(event) } } },
+      isSelecting: selecting == id,
+      select: { starts in
+        if starts { selecting = id } else if selecting == id { selecting = nil }
+      },
       toggle: { folds, change in toggle(id, folds: folds, change) })
   }
 

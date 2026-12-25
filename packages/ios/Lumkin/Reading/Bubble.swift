@@ -6,7 +6,11 @@ struct Bubble: View {
   let last: Bool
   let selected: Bool
   let open: (() -> Void)?
+  let isSelecting: Bool
+  let select: (Bool) -> Void
   let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+
+  @State private var place = Place()
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -27,9 +31,16 @@ struct Bubble: View {
     .clipShape(shape)
     .background { paper }
     .contentShape(.rect)
-    .onTapGesture { open?() }
+    .onTapGesture { if isSelecting { select(false) } else { open?() } }
     .contentShape(.contextMenuPreview, shape)
-    .contextMenu {
+    .gesture(PressPlace { place.press = UIAccessibility.isVoiceOverRunning ? nil : $0 })
+    .contextMenu { if !isSelecting, open != nil || !message.text.isEmpty { menu } }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
+  }
+
+  private var menu: some View {
+    Section {
       if let open {
         Button(.Words.threadReply, image: .reply, action: open)
       }
@@ -37,10 +48,13 @@ struct Bubble: View {
         Button(.Words.buttonsCopy, systemImage: "document.on.document") {
           UIPasteboard.general.string = message.text
         }
+        Button(.Words.buttonsSelectText, systemImage: "character.cursor.ibeam") {
+          select(true)
+        }
       }
+    } header: {
+      if let at = message.at { Text(Clock().time(at)) }
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
   }
 
   private var words: some View {
@@ -61,9 +75,19 @@ struct Bubble: View {
       }
       if !message.text.isEmpty {
         if mine {
-          LongWords(text: message.text, toggle: toggle)
+          LongWords(
+            text: message.text, isSelecting: isSelecting, press: place.press,
+            selected: { select(false) },
+            toggle: toggle)
+        } else if isSelecting {
+          SelectableText(
+            words: .said(message.text), color: .ink, was: place.size, press: place.press
+          ) {
+            select(false)
+          }
         } else {
           Said(text: message.text)
+            .onGeometryChange(for: CGSize.self, of: \.size) { place.size = $0 }
         }
       }
       if let about = message.about {
@@ -113,6 +137,11 @@ struct Bubble: View {
       .strokeBorder(.hairline)
     }
   }
+}
+
+private final class Place {
+  var size: CGSize?
+  var press: CGPoint?
 }
 
 private struct NameStrip: View {

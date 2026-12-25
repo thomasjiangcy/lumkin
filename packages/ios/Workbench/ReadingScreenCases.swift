@@ -7,7 +7,7 @@ private func day(_ name: String) -> ThreadItem {
 func you(
   _ id: String, _ text: String = "", files: [SentFile] = [], thread: ThreadOn? = nil
 ) -> ThreadItem {
-  ThreadItem(id: id, kind: .you(Message(files: files, text: text, thread: thread)))
+  ThreadItem(id: id, kind: .you(Message(files: files, text: text, thread: thread, at: .now)))
 }
 
 func lumkin(
@@ -16,7 +16,9 @@ func lumkin(
 ) -> ThreadItem {
   ThreadItem(
     id: id,
-    kind: .lumkin(Message(from: from, steps: steps, text: text, about: about, thread: thread)))
+    kind: .lumkin(
+      Message(
+        from: from, steps: steps, text: text, about: about, thread: thread, at: .now)))
 }
 
 func did(_ tool: String, _ arguments: String = "{}", _ state: Step.State = .done) -> Step {

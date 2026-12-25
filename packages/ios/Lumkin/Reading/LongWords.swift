@@ -3,6 +3,9 @@ import SwiftUI
 struct LongWords: View {
   let text: String
   var folds: (over: CGFloat, to: CGFloat) = (over: 13, to: 10)
+  var isSelecting = false
+  var press: CGPoint?
+  var selected: () -> Void = {}
   let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
 
   @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
@@ -11,22 +14,32 @@ struct LongWords: View {
   var body: some View {
     UpTo(height: line * (folds.over + 0.5)) {
       ViewThatFits(in: .vertical) {
-        Words(text: text)
+        words
         VStack(alignment: .leading, spacing: .space4) {
-          Words(text: text)
+          words
             .fixedSize(horizontal: false, vertical: true)
             .frame(height: unfolded ? nil : line * folds.to, alignment: .top)
             .clipped()
             .mask { fade }
-            .accessibilityHidden(true)
+            .accessibilityHidden(!isSelecting)
             .overlay {
-              Rectangle().fill(.opacity(0)).accessibilityElement().accessibilityLabel(text)
-                .accessibilityAddTraits(.isStaticText)
+              if !isSelecting {
+                Rectangle().fill(.opacity(0)).accessibilityElement().accessibilityLabel(text)
+                  .accessibilityAddTraits(.isStaticText)
+              }
             }
           showAll
         }
         .fixedSize(horizontal: false, vertical: true)
       }
+    }
+  }
+
+  @ViewBuilder private var words: some View {
+    if isSelecting {
+      SelectableText(words: .plain(text), color: .onAccent, press: press, done: selected)
+    } else {
+      Words(text: text)
     }
   }
 
@@ -42,6 +55,7 @@ struct LongWords: View {
 
   private var showAll: some View {
     Button {
+      if isSelecting { selected() }
       toggle(unfolded) { unfolded.toggle() }
     } label: {
       HStack(spacing: .space4) {
@@ -54,6 +68,9 @@ struct LongWords: View {
       .contentShape(.rect.inset(by: -.space8))
     }
     .buttonStyle(.quietPress)
+    .onChange(of: isSelecting, initial: true) {
+      if isSelecting && !unfolded { toggle(false) { unfolded = true } }
+    }
   }
 }
 

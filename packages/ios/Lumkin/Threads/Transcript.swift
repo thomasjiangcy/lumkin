@@ -74,7 +74,7 @@ nonisolated private struct Telling {
       }
       if let files = finished.sent {
         endTurn(running: false)
-        add("files-\(event.id)", .lumkin(Message(files: files)), event.seq)
+        add("files-\(event.id)", .lumkin(Message(files: files, at: event.createdAt)), event.seq)
       }
     case .answered(let answered):
       tell(answered, in: event)
@@ -86,7 +86,7 @@ nonisolated private struct Telling {
         files: sent.content.files,
         text: sent.content.text,
         about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },
-        thread: thread(on: event), event: event.id)
+        thread: thread(on: event), event: event.id, at: event.createdAt)
       add("sent-\(event.id)", .lumkin(message), event.seq)
     case .runFailed(let failed):
       endTurn(running: false)
@@ -116,7 +116,7 @@ nonisolated private struct Telling {
     let id = transcript.sent.first { $0.queueId == queueId }?.key ?? queueId
     let message = Message(
       files: content.files, text: content.text, thread: event.flatMap { thread(on: $0) },
-      event: event?.id)
+      event: event?.id, at: time)
 
     endTurn(running: false)
     onDay(time, above: id)
@@ -180,7 +180,7 @@ nonisolated private struct Telling {
             kind: .lumkin(
               Message(
                 text: text, thread: isLast ? thread(on: event) : nil,
-                event: isLast ? event.id : nil)),
+                event: isLast ? event.id : nil, at: event.createdAt)),
             seq: event.seq))
       default:
         break

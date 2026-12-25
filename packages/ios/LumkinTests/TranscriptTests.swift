@@ -215,6 +215,18 @@ struct TranscriptTests {
     #expect(Set([thinking, searching, answered].map { $0.last?.id }).count == 1)
   }
 
+  @Test func knowsWhenEachMessageWasSent() throws {
+    let written = morning - 60_000
+    let items = try Told().items(input("Hi", at: written), responded(text("Hello")), ended())
+    let times = items.compactMap { item in
+      switch item.kind {
+      case .you(let message), .lumkin(let message): message.at
+      default: nil
+      }
+    }
+    #expect(times.map { $0.timeIntervalSince1970 * 1000 } == [Double(written), Double(morning)])
+  }
+
   @Test func showsAMessageThatIsStillWaiting() throws {
     let waiting = try Told(waiting: [
       #"{"id": "q1", "createdAt": \#(morning), "content": [{"type": "text", "text": "Hi"}]}"#

@@ -128,7 +128,19 @@ import UIKit
     } catch is PickedFile.Lost {
       fail(id, String(words: .Words.filesNotAdded), canRetry: false)
     } catch {
-      if !Task.isCancelled { fail(id, String(words: .Words.filesUploadAgain), canRetry: true) }
+      if !Task.isCancelled { fail(id, String(words: Self.why(error)), canRetry: true) }
+    }
+  }
+
+  static func why(_ failure: any Error) -> LocalizedStringResource {
+    switch failure {
+    case LumkinServer.Failure.unexpected(status: 507): .Words.filesNoRoom
+    case LumkinServer.Failure.unexpected(status: 503): .Words.filesCannotSaveAgain
+    case URLError.notConnectedToInternet, URLError.dataNotAllowed,
+      URLError.internationalRoamingOff, URLError.networkConnectionLost,
+      URLError.cannotConnectToHost, URLError.cannotFindHost, URLError.timedOut:
+      .Words.filesOfflineAgain
+    default: .Words.filesUploadAgain
     }
   }
 

@@ -189,6 +189,7 @@ private struct MessageBox: View {
           finishedWord = false
         }
         .accessibilityLabel(label)
+        .modifier(TakesPaste(writing: writing))
       }
     }
     .font(.lumkinBody)
