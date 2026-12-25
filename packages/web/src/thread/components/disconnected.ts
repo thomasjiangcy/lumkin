@@ -5,6 +5,7 @@ import { TelegramMark } from "#components/logos.ts";
 import { problemTitle } from "#domain/problems.ts";
 import { AskFlag, AskHead } from "./ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
+import { words } from "#words.ts";
 
 export const Disconnected = <M>(
   h: Html.H<M>,
@@ -44,7 +45,7 @@ export const Disconnected = <M>(
               .attr("type", "button")
               .disabled(card.disabled ?? false)
               .on("click", card.reconnect)
-              .children("Reconnect"),
+              .children(words.buttonsReconnect),
         ),
     );
 
@@ -73,8 +74,6 @@ export const TelegramDisconnected = <M>(
         mark: TelegramMark(h),
         title: problemTitle({ kind: "telegram", account: options.username }),
         meaning:
-          options.reconnect === null
-            ? "Your Telegram messages won't reach Lumkin until whoever runs it reconnects the bot."
-            : "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there.",
+          options.reconnect === null ? words.reconnectTelegramByOwner : words.reconnectTelegram,
         reconnect: options.reconnect,
       });

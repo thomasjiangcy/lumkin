@@ -9,6 +9,7 @@ import { Icon } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
@@ -76,7 +77,7 @@ export class DeclineAsk extends Command.Service<DeclineAsk>()("thread/DeclineAsk
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: "Parallel didn't accept that key. Copy it again from Parallel, and paste it here.",
   unavailable: "Parallel didn't answer. Try again in a moment.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 const accountWords = "About 5,000 searches a month are free, with a payment card on your account.";
@@ -89,7 +90,7 @@ const notNow = (h: Html.H<typeof SearchAskMessage.Type>, busy: boolean, declinin
     .attr("type", "button")
     .disabled(busy)
     .on("click", SearchAskMessage.RequestedDecline())
-    .children(declining ? "Skipping…" : "Not now");
+    .children(declining ? words.buttonsSkipping : words.buttonsNotNow);
 
 export const SearchAskNoDeps = Html.component({
   name: "SearchAsk",

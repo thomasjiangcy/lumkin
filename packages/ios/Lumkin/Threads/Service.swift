@@ -1,4 +1,8 @@
+import Foundation
+
 nonisolated struct Service: Decodable, Equatable {
+  private typealias Words = LocalizedStringResource.Words
+
   let kind: String
   var provider: String?
   var account: String?
@@ -10,34 +14,43 @@ nonisolated struct Service: Decodable, Equatable {
   var broken: OpenCard? {
     switch kind {
     case "model" where refused == true:
-      card(OpenCard.logo(of: provider), "\(named(in: connectionNames)) is disconnected")
+      card(
+        OpenCard.logo(of: provider),
+        OpenCard.name(of: provider).map { Words.reconnectDisconnected(name: $0) }
+          ?? Words.reconnectUnknownModel)
     case "telegram" where refused == true:
-      card(.telegram, "\(account.map { "@\($0)" } ?? "Telegram") is disconnected")
+      card(
+        .telegram,
+        Words.reconnectDisconnected(
+          name: account.map { "@\($0)" } ?? String(localized: Words.servicesTelegram)))
     case "transcription" where problem != nil && provider != "local":
       card(
         .audioLines,
-        "\(named(in: Self.transcribers)) \(problem == "account" ? "needs your attention" : "is disconnected")"
-      )
+        problem == "account"
+          ? Words.reconnectNeedsAttention(name: transcriber)
+          : Words.reconnectDisconnected(name: transcriber))
     default: nil
     }
   }
 
-  private func card(_ mark: OpenCard.Mark, _ title: String) -> OpenCard {
+  private var transcriber: String {
+    String(
+      localized: provider == "cloudflare_workers_ai"
+        ? Words.servicesCloudflare : Words.servicesTranscription)
+  }
+
+  private func card(_ mark: OpenCard.Mark, _ title: LocalizedStringResource) -> OpenCard {
     OpenCard(
-      id: "reconnect-\(kind)", mark: mark, title: title, path: "reconnect/\(kind)", isProblem: true)
+      id: "reconnect-\(kind)", mark: mark, title: String(localized: title),
+      path: "reconnect/\(kind)", isProblem: true)
   }
-
-  private func named(in names: [String: String]) -> String {
-    provider.flatMap { names[$0] } ?? (isModel ? "Your model" : "Transcription")
-  }
-
-  private static let transcribers = ["cloudflare_workers_ai": "Cloudflare"]
 }
 
 nonisolated extension [Service] {
   func broken(inMain: Bool) -> [OpenCard] {
     let first = OpenCard(
-      id: "first-model", mark: .flame, title: "Connect a provider", path: "reconnect/model")
+      id: "first-model", mark: .flame, title: String(localized: .Words.cardsFirstModel),
+      path: "reconnect/model")
     let shown = filter { inMain || $0.isModel }
 
     return (contains(where: \.isModel) ? [] : [first]) + shown.compactMap(\.broken)

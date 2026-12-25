@@ -40,7 +40,7 @@ export const countWords = (count: number) => `${count} ${count === 1 ? "reply" :
 
 export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
   const marked = !current && (thread.unread || thread.asking);
-  const doing = thread.asking ? "Waiting for you" : thread.working && "Lumkin is replying";
+  const doing = thread.asking ? words.cardsWaiting : thread.working && "Lumkin is replying";
 
   return (
     (thread.replies > 0 || thread.working) &&
@@ -67,7 +67,7 @@ export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
         marked ? h.span.class("dot") : Icon(h, Reply).class("reply-icon"),
         thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
         thread.asking
-          ? h.span.class("preview").children("Waiting for you")
+          ? h.span.class("preview").children(words.cardsWaiting)
           : thread.working
             ? h.span.class("preview").children("Replying…")
             : thread.latest !== null && h.span.class("preview").children(plainOf(thread.latest)),

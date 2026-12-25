@@ -47,10 +47,10 @@ struct CardSheet: View {
       }
       .padding(.trailing, .space32)
       if page.hasFailed {
-        Text("That didn't open. Check your connection, and try again.")
+        Text(.Words.cardsNotOpened)
           .font(.lumkinSmall)
           .foregroundStyle(.danger)
-        Button("Try again") { attempt += 1 }
+        Button(.Words.buttonsTryAgain) { attempt += 1 }
           .buttonStyle(.lumkin(.primary))
       }
     }
@@ -64,7 +64,7 @@ struct CloseButton: View {
   let close: () -> Void
 
   var body: some View {
-    Button("Close", systemImage: "xmark", role: .close, action: close)
+    Button(.Words.buttonsClose, systemImage: "xmark", role: .close, action: close)
       .labelStyle(.iconOnly)
       .buttonStyle(.glass)
       .buttonBorderShape(.circle)

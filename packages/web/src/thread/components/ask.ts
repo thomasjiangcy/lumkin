@@ -9,6 +9,7 @@ import { LumkinApi } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
 
 import { Icon } from "#components/icons.ts";
+import { words } from "#words.ts";
 
 export const AskHead = <M>(
   h: Html.H<M>,
@@ -20,21 +21,21 @@ export const AskHead = <M>(
     readonly back?: M | false;
     readonly disabled?: boolean;
   },
-  ...words: View.Children<M, never>
+  ...said: View.Children<M, never>
 ) =>
   h.div.class("ask-head").children(
     head.back !== undefined &&
       head.back !== false &&
       h.button
         .class("ask-back", "reach")
-        .attrs({ type: "button", "aria-label": "Back" })
+        .attrs({ type: "button", "aria-label": words.buttonsBack })
         .disabled(head.disabled ?? false)
         .on("click", head.back)
         .children(Icon(h, ChevronLeft)),
     h.span.class("ask-mark").children(head.mark, head.badge),
     h.div
       .class("ask-words")
-      .children(h.p.class("ask-title").attr("id", head.id).children(head.title), ...words),
+      .children(h.p.class("ask-title").attr("id", head.id).children(head.title), ...said),
   );
 
 export const AskFlag = <M>(h: Html.H<M>, flag: string | null) =>
@@ -57,11 +58,7 @@ export const Unread = <M>(
     .class("ask", "paper")
     .attrs({ "aria-labelledby": options.id })
     .children(
-      AskHead(
-        h,
-        options,
-        AskFlag(h, "Lumkin didn't answer. Check your connection, and try again."),
-      ),
+      AskHead(h, options, AskFlag(h, words.cardsUnanswered)),
       h.div.class("ask-actions").children(
         options.notNow,
         h.button
@@ -69,7 +66,7 @@ export const Unread = <M>(
           .attr("type", "button")
           .disabled(options.retrying)
           .on("click", options.retry)
-          .children(options.retrying ? "Trying…" : "Try again"),
+          .children(options.retrying ? words.buttonsTrying : words.buttonsTryAgain),
       ),
     );
 
@@ -77,7 +74,10 @@ export const Connected = <M>(h: Html.H<M>) =>
   h.div
     .class("ask-actions")
     .children(
-      h.span.class("connected").attr("role", "status").children(Icon(h, Check), "Connected"),
+      h.span
+        .class("connected")
+        .attr("role", "status")
+        .children(Icon(h, Check), words.buttonsConnected),
     );
 
 export const KeyFields = <M>(
@@ -109,7 +109,7 @@ export const KeyFields = <M>(
         .on("input", ({ value }) => update(value)),
     ),
     AskFlag(h, options.flag),
-    h.p.class("ask-note").children("Kept encrypted, and never shown to the model."),
+    h.p.class("ask-note").children(words.cardsKeptEncrypted),
   );
 
 export const Download = Schema.Struct({ received: Schema.Number, total: Schema.Number });
@@ -117,13 +117,16 @@ export const Download = Schema.Struct({ received: Schema.Number, total: Schema.N
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 export const downloadWords = ({ received, total }: typeof Download.Type) =>
-  `Downloading · ${megabytes(received)} of ${megabytes(total)} MB`;
+  words.cardsDownloading({
+    received: String(megabytes(received)),
+    total: String(megabytes(total)),
+  });
 
 export const DownloadBar = <M>(h: Html.H<M>, download: typeof Download.Type | undefined) =>
   h.progress.class("download").attrs({
     max: String(download?.total ?? 1),
     ...(download === undefined ? {} : { value: String(download.received) }),
-    "aria-label": "Download",
+    "aria-label": words.cardsDownload,
   });
 
 export const declineAsk = Effect.map(

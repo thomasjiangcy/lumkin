@@ -269,13 +269,6 @@ nonisolated extension ToolWords {
   }
 }
 
-nonisolated let connectionNames = [
-  "claude_plan": "Claude plan",
-  "chatgpt_plan": "ChatGPT plan",
-  "anthropic_api": "Anthropic API",
-  "openai_api": "OpenAI API",
-]
-
 nonisolated private func permissionWords(_ permission: String) -> String? {
   typealias Words = LocalizedStringResource.Words
 

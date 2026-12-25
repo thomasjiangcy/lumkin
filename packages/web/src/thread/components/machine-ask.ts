@@ -8,6 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Code = Schema.Struct({ code: Schema.String, expiresAt: Schema.Int });
 
@@ -188,7 +189,7 @@ export const MachineAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(model.declining)
             .on("click", MachineAskMessage.RequestedDecline())
-            .children(model.declining ? "Skipping…" : "Not now"),
+            .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow),
           model.failed &&
             current === null &&
             h.button

@@ -2,85 +2,94 @@ import { Schema } from "effect";
 
 import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem } from "@lumkin/api";
 import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
-import {
-  connectionNames,
-  credentialNames,
-  onPlan,
-  providerNames,
-  transcriptionServices,
-} from "./providers.ts";
+import { words } from "#words.ts";
+import { connectionNames, onPlan, services, transcriptionServices } from "./providers.ts";
 
 export const Asked = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("switch-model"), to: ModelSwitch }),
   Schema.Struct({ kind: Schema.Literal("disconnect"), from: Disconnecting }),
 ]);
 
-const forgottenKey = (name: string, key = "key") =>
-  `Lumkin forgets your ${name} ${key}. The ${key} itself still works until you delete it at ${name}.`;
-
 const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
   name === null
-    ? `Switch to your ${connectionNames[provider]}?`
+    ? words.switchModelToYours({ name: connectionNames[provider] })
     : name === ""
-      ? `Switch back to your ${connectionNames[provider]}'s own model?`
-      : `Switch to ${name}?`;
+      ? words.switchModelToOwnModel({ name: connectionNames[provider] })
+      : words.switchModelTo({ name });
 
-const uncached = (provider: typeof ModelProvider.Type) =>
-  `Each thread's next reply reads it without the cache, which ${onPlan.has(provider) ? "uses more of your plan" : "costs more"}.`;
+const uncached = (first: string, provider: typeof ModelProvider.Type) =>
+  words.sentences({
+    first,
+    second: onPlan.has(provider) ? words.switchModelUncachedPlan : words.switchModelUncachedApi,
+  });
 
 const keptFor: Readonly<Record<typeof ModelProvider.Type, string>> = {
-  claude_plan: "You stay signed in to Claude on Lumkin's computer.",
-  chatgpt_plan: "To use ChatGPT again, you sign in again.",
-  anthropic_api: forgottenKey(providerNames.anthropic),
-  openai_api: forgottenKey(providerNames.openai),
+  claude_plan: words.disconnectClaudePlanNote,
+  chatgpt_plan: words.disconnectChatgptPlanNote,
+  anthropic_api: words.disconnectKeyNote({ service: services.anthropic_api }),
+  openai_api: words.disconnectKeyNote({ service: services.openai_api }),
 };
 
 const disconnectWords = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
       return {
-        title: `Disconnect ${from.account}?`,
-        facts: from.usedByOthers
-          ? "Lumkin won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected."
-          : "Lumkin won't be able to use its Gmail or Calendar, and its access ends at Google too.",
-        note: `Its events leave Lumkin, and so do your reminders about them. What it already read stays in your threads.${from.usedByOthers ? "" : " Another Lumkin set up with the same Google app loses this account as well."}`,
+        title: words.disconnectTitle({ name: from.account }),
+        facts: from.usedByOthers ? words.disconnectGoogleSharedFacts : words.disconnectGoogleFacts,
+        note: from.usedByOthers
+          ? words.disconnectGoogleNote
+          : words.sentences({
+              first: words.disconnectGoogleNote,
+              second: words.disconnectGoogleElsewhere,
+            }),
       };
     case "model":
       return {
-        title: `Disconnect your ${credentialNames[from.provider]}?`,
+        title: onPlan.has(from.provider)
+          ? words.disconnectPlan({ service: services[from.provider] })
+          : words.disconnectKey({ service: services[from.provider] }),
         facts:
           from.next === null
-            ? "It's the only one connected, so Lumkin can't reply anywhere until you connect another."
+            ? words.disconnectOnlyModel
             : from.inUse
-              ? `Lumkin will think with your ${connectionNames[from.next]} instead. ${uncached(from.next)}`
-              : "Lumkin isn't using it now, so its replies don't change.",
+              ? uncached(
+                  words.disconnectModelInUse({ name: connectionNames[from.next] }),
+                  from.next,
+                )
+              : words.disconnectModelNotInUse,
         note: keptFor[from.provider],
       };
     case "search":
       return {
-        title: "Disconnect Parallel?",
-        facts: "Lumkin can still search the web, just not as much.",
-        note: from.withKey ? forgottenKey("Parallel") : null,
+        title: words.disconnectTitle({ name: words.servicesSearch }),
+        facts: words.disconnectSearchFacts,
+        note: from.withKey ? words.disconnectKeyNote({ service: words.servicesSearch }) : null,
       };
     case "transcription":
       return {
-        title: "Turn off transcription?",
-        facts: "Lumkin won't be able to transcribe audio from you, or anyone you've invited.",
+        title: words.disconnectTranscription,
+        facts: words.disconnectTranscriptionFacts,
         note:
           from.keyFor === null
             ? null
-            : forgottenKey(transcriptionServices[from.keyFor].name, "token"),
+            : words.disconnectTokenNote({ service: transcriptionServices[from.keyFor].name }),
       };
     case "telegram":
       return {
-        title: `Disconnect @${from.account}?`,
-        facts: `Your Telegram messages won't reach Lumkin, and Lumkin can't reply there.${from.ends === "everyone" ? " It stops for everyone else here too." : ""}`,
-        note: from.ends === "pairing" ? null : "The bot itself stays yours, in BotFather.",
+        title: words.disconnectTitle({ name: `@${from.account}` }),
+        facts:
+          from.ends === "everyone"
+            ? words.sentences({
+                first: words.disconnectTelegramFacts,
+                second: words.disconnectTelegramEveryone,
+              })
+            : words.disconnectTelegramFacts,
+        note: from.ends === "pairing" ? null : words.disconnectTelegramNote,
       };
     case "machine":
       return {
-        title: `Remove ${from.name}?`,
-        facts: "It disconnects now, and can't connect again unless you add it again.",
+        title: words.disconnectMachine({ name: from.name }),
+        facts: words.disconnectMachineFacts,
         note: null,
       };
   }
@@ -89,11 +98,23 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
 const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
   switch (kind) {
     case "machine":
-      return { accept: "Remove", accepting: "Removing…", accepted: "Removed" };
+      return {
+        accept: words.buttonsRemove,
+        accepting: words.buttonsRemoving,
+        accepted: words.buttonsRemoved,
+      };
     case "transcription":
-      return { accept: "Turn off", accepting: "Turning off…", accepted: "Turned off" };
+      return {
+        accept: words.buttonsTurnOff,
+        accepting: words.buttonsTurningOff,
+        accepted: words.buttonsTurnedOff,
+      };
     default:
-      return { accept: "Disconnect", accepting: "Disconnecting…", accepted: "Disconnected" };
+      return {
+        accept: words.buttonsDisconnect,
+        accepting: words.buttonsDisconnecting,
+        accepted: words.buttonsDisconnected,
+      };
   }
 };
 
@@ -101,72 +122,74 @@ export const wordsFor = (asked: typeof Asked.Type) =>
   asked.kind === "switch-model"
     ? {
         title: switchQuestion(asked.to),
-        facts: `Lumkin thinks with it in every thread. ${uncached(asked.to.provider)}`,
+        facts: uncached(words.switchModelFacts, asked.to.provider),
         note: null,
-        accept: "Switch",
-        accepting: "Switching…",
-        accepted: "Switched",
+        accept: words.buttonsSwitch,
+        accepting: words.buttonsSwitching,
+        accepted: words.buttonsSwitched,
       }
     : {
         ...disconnectWords(asked.from),
         ...buttonWords(asked.from),
       };
 
-const cannotSend = "Google's page also mentions sending, but Lumkin can't send email.";
-
 export const permissionCard = ({ permission, account }: typeof PermissionAsked.Type) => {
+  const facts = words.permissionCardFacts({ account });
+  const withoutSending = (first: string) =>
+    words.sentences({ first, second: words.permissionCardCannotSend });
+
   switch (permission) {
     case "read_email":
-      return { title: "Let Lumkin read your email?", facts: `In ${account}.` };
+      return { title: words.permissionCardReadEmail, facts };
     case "write_drafts":
-      return { title: "Let Lumkin write drafts?", facts: `In ${account}. ${cannotSend}` };
+      return { title: words.permissionCardWriteDrafts, facts: withoutSending(facts) };
     case "organize_email":
       return {
-        title: "Let Lumkin tidy your email?",
-        facts: `Archive it and mark it as read, in ${account}. ${cannotSend}`,
+        title: words.permissionCardOrganizeEmail,
+        facts: withoutSending(words.permissionCardOrganizeEmailFacts({ account })),
       };
     case "read_calendars":
-      return { title: "Let Lumkin see your calendars?", facts: `In ${account}.` };
+      return { title: words.permissionCardReadCalendars, facts };
     case "change_events":
-      return { title: "Let Lumkin change your calendar?", facts: `In ${account}.` };
+      return { title: words.permissionCardChangeEvents, facts };
   }
 };
 
 export const problemWords = (problem: typeof PermissionProblem.Type, account: string) => {
   switch (problem.why) {
     case "not-allowed":
-      return "Google says you didn't allow it.";
+      return words.permissionCardNotAllowed;
     case "other-account":
-      return `You picked ${problem.account}. Pick ${account} instead.`;
+      return words.permissionCardOtherAccount({ picked: problem.account ?? "", account });
     case "left-out":
-      return "Google left out something Lumkin could already do. Try again, and leave everything ticked.";
+      return words.permissionCardLeftOut;
   }
 };
 
 export const titleFor = (ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
-      return "Connect a model to think with";
+      return words.cardsModel;
     case "search":
-      return "Get more web searches";
+      return words.cardsSearch;
     case "google":
-      return "Connect Google";
+      return words.cardsConnect({ name: words.servicesGoogle });
     case "telegram":
-      return "Connect Telegram";
+      return words.cardsConnect({ name: words.servicesTelegram });
     case "large-files":
-      return "Download big files from Telegram";
+      return words.cardsLargeFiles;
     case "transcription":
-      return "Let Lumkin transcribe audio";
+      return words.cardsTranscription;
     case "files":
-      return "Where files are kept";
+      return words.cardsFiles;
     case "machine":
-      return "Add a machine";
+      return words.cardsMachine;
     case "ios":
-      return "Connect the Lumkin app";
+      return words.cardsApp;
     case "sign-ins":
-      return "Where you're signed in";
+      return words.cardsSignIns;
     case "invite":
-      return `Invite ${ask.name}`;
+      return words.cardsInvite({ name: ask.name });
     case "switch-model":
     case "disconnect":
       return wordsFor(ask).title;

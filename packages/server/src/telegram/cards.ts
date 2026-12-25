@@ -7,7 +7,6 @@ import {
   type LocalTranscriptionStatus,
 } from "@lumkin/api/connections/local-transcription.ts";
 
-import { deviceName } from "@lumkin/api/device-names.ts";
 import type { FilePlace, FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { Device } from "@lumkin/api/login.ts";
 import type {
@@ -15,6 +14,7 @@ import type {
   PermissionAsked,
   TranscriptionService,
 } from "@lumkin/api/providers.ts";
+import { deviceName } from "@lumkin/words/devices.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import type { Button, Card } from "#connections/telegram.ts";
@@ -379,30 +379,36 @@ export const closedCard = (card: Answered, chatId: number): Card => ({
   link_preview_options: { is_disabled: true },
 });
 
-const newSignInWords = (device: typeof Device.Type) =>
-  `New sign-in: ${deviceName(device)}. Was it you?`;
+const newSignInWords = (words: Words, device: typeof Device.Type) =>
+  words.newSignInAsked({ device: deviceName(words, device) });
 
-export const newSignInCard = (id: string, device: typeof Device.Type, chatId: number): Card => ({
+export const newSignInCard = (
+  words: Words,
+  id: string,
+  device: typeof Device.Type,
+  chatId: number,
+): Card => ({
   chat_id: chatId,
-  text: newSignInWords(device),
+  text: newSignInWords(words, device),
   parse_mode: "HTML",
   reply_markup: {
     inline_keyboard: [
       [
-        { text: "No, sign it out", callback_data: `out:${id}` },
-        { text: "Yes, it was me", callback_data: `mine:${id}` },
+        { text: words.newSignInNo, callback_data: `out:${id}` },
+        { text: words.newSignInYes, callback_data: `mine:${id}` },
       ],
     ],
   },
 });
 
 export const answeredSignInCard = (
+  words: Words,
   answer: "confirmed" | "ended",
   device: typeof Device.Type,
   chatId: number,
 ): Card => ({
   chat_id: chatId,
-  text: `${newSignInWords(device)}\n\n${answer === "ended" ? "Signed out." : "It was you."}`,
+  text: `${newSignInWords(words, device)}\n\n${answer === "ended" ? words.newSignInSignedOut : words.newSignInWasYou}`,
   parse_mode: "HTML",
 });
 

@@ -5,6 +5,7 @@ import { Schema } from "effect";
 import { localModel } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
 import { AskFlag, AskHead, Download, DownloadBar, downloadWords } from "./ask.ts";
+import { words } from "#words.ts";
 
 export const LocalTranscription = Schema.Struct({
   state: Schema.Literals(["absent", "downloading", "failed", "unused", "starting", "ready"]),
@@ -102,7 +103,13 @@ export const LocalTranscriptionAsk = <M>(
             .attr("type", "button")
             .disabled(state === "starting" || options.declining)
             .on("click", downloading ? options.cancel : options.decline)
-            .children(downloading ? "Cancel" : options.declining ? "Skipping…" : "Not now"),
+            .children(
+              downloading
+                ? "Cancel"
+                : options.declining
+                  ? words.buttonsSkipping
+                  : words.buttonsNotNow,
+            ),
         ),
     );
 };

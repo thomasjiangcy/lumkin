@@ -10,6 +10,7 @@ import { QrCode } from "#components/qr-code.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { usePasskey } from "#queries/use-passkey.ts";
 import { AskFlag, AskHead, declineAsk, Lapses } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
 
@@ -172,7 +173,7 @@ export const IOSAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(declining)
             .on("click", IOSAskMessage.RequestedDecline())
-            .children(declining ? "Skipping…" : "Not now"),
+            .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
           h.button
             .key("next")
             .class("button", link === null && "primary")

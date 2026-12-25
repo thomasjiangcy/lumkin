@@ -2,8 +2,7 @@ import { Predicate, Schema } from "effect";
 
 import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
 import { gap } from "@lumkin/words/around.ts";
-import { servicesIn } from "@lumkin/words/failures.ts";
-import { onPlan } from "./providers.ts";
+import { onPlan, services } from "./providers.ts";
 import { words } from "#words.ts";
 
 export interface ToolWords {
@@ -13,8 +12,6 @@ export interface ToolWords {
   readonly once?: string;
   readonly several?: (count: number) => string;
 }
-
-const services = servicesIn(words);
 
 export const plain = (text: string, code = "") => text.replace(gap, () => code).trim();
 

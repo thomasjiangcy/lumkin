@@ -10,6 +10,7 @@ import { Icon } from "#components/icons.ts";
 import { AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
 import { LocalTranscription, LocalTranscriptionAsk } from "./local-transcription.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "unavailable", "failed"]);
 
@@ -156,7 +157,7 @@ export class DeclineTranscription extends Command.Service<DeclineTranscription>(
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: "Cloudflare didn't accept those. Check the account ID and token, then try again.",
   unavailable: "Cloudflare didn't answer. Try again in a moment.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 const heard = (
@@ -315,7 +316,13 @@ export const TranscriptionAskNoDeps = Html.component({
           ? TranscriptionAskMessage.RequestedCancel()
           : TranscriptionAskMessage.RequestedDecline(),
       )
-      .children(h.props.toolCallId === null ? "Cancel" : declining ? "Skipping…" : "Not now");
+      .children(
+        h.props.toolCallId === null
+          ? "Cancel"
+          : declining
+            ? words.buttonsSkipping
+            : words.buttonsNotNow,
+      );
 
     if (step === "loading") {
       return Loading(h);

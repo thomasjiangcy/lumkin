@@ -27,6 +27,7 @@ import {
   notTyped,
 } from "./telegram-app-key.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["refused", "key-refused", "unavailable", "failed"]);
 
@@ -154,7 +155,7 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: "Telegram didn't accept that token. Copy it again from BotFather.",
   "key-refused": keyRefusedWords,
   unavailable: "Telegram didn't answer. Try again in a moment.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 const expiredWords = "That link expired before Telegram heard from you. Open the new one.";
@@ -293,7 +294,7 @@ export const TelegramAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(busy)
             .on("click", TelegramAskMessage.RequestedDecline())
-            .children(model.declining ? "Skipping…" : "Not now");
+            .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow);
 
     if (model.step === "loading") {
       return Loading(h);

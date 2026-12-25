@@ -18,6 +18,7 @@ import {
   type ClaudeAskMessages,
   ClaudeState,
 } from "./claude-plan.ts";
+import { words } from "#words.ts";
 
 export const ModelCardMessage = UiSchema.TaggedEnum({
   PickedProvider: { provider: Provider },
@@ -379,7 +380,7 @@ const ModelAsk = (
                   .attr("type", "button")
                   .disabled(declining)
                   .on("click", ModelCardMessage.RequestedDecline())
-                  .children(declining ? "Skipping…" : "Not now"),
+                  .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
               ),
           ),
       );
@@ -483,9 +484,7 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
               },
             ],
             disabled: keying.connecting,
-            flag: keying.failed
-              ? "That didn't go through. Check your connection, and try again."
-              : null,
+            flag: keying.failed ? words.cardsFailed : null,
           }),
           done
             ? Connected(h)
@@ -726,7 +725,7 @@ export const ModelCardNoDeps = Html.component({
     FailedDeclineAsk: ($) =>
       $.evolve({
         declining: false,
-        flag: "That didn't go through. Check your connection, and try again.",
+        flag: words.cardsFailed,
       }),
     Left: ($) => $.emit(ModelCardEvents.Left()),
   },

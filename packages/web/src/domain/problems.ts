@@ -5,6 +5,7 @@ import type {
   TranscriptionService,
 } from "@lumkin/api/providers.ts";
 
+import { words } from "#words.ts";
 import { connectionNames, transcriptionServices } from "./providers.ts";
 
 type Problem =
@@ -38,15 +39,15 @@ export const problemOf = (connection: typeof Connection.Type): Problem | null =>
 export const problemTitle = (problem: Problem) => {
   switch (problem.kind) {
     case "model":
-      return `${connectionNames[problem.provider]} is disconnected`;
+      return words.reconnectDisconnected({ name: connectionNames[problem.provider] });
     case "telegram":
-      return `@${problem.account} is disconnected`;
+      return words.reconnectDisconnected({ name: `@${problem.account}` });
     case "transcription": {
       const { name } = transcriptionServices[problem.provider];
 
       return problem.problem === "account"
-        ? `${name} needs your attention`
-        : `${name} is disconnected`;
+        ? words.reconnectNeedsAttention({ name })
+        : words.reconnectDisconnected({ name });
     }
   }
 };

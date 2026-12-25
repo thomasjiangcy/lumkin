@@ -190,4 +190,36 @@ final class Sheet {
 
     #expect(read.asks.compactMap(\.card).map(\.title) == ["Lumkin needs something from you"])
   }
+
+  @Test(arguments: [
+    (
+      #""kind": "switch-model", "to": {"provider": "new_plan", "name": null}"#,
+      "Switch to another model?"
+    ),
+    (#""kind": "switch-model", "to": {"provider": "new_plan", "name": "Nova"}"#, "Switch to Nova?"),
+    (
+      #""kind": "disconnect", "from": {"kind": "model", "provider": "new_plan"}"#,
+      "Disconnect this?"
+    ),
+    (#""kind": "disconnect", "from": {"kind": "something-new"}"#, "Disconnect this?"),
+    (#""kind": "permission", "permission": "something_new""#, "Let Lumkin do one more thing?"),
+  ])
+  func titlesCardsNewerThanTheApp(asked: String, title: String) throws {
+    let card = try JSONDecoder().decode(
+      OpenCard.self, from: Data(#"{"id": "1", \#(asked)}"#.utf8))
+
+    #expect(card.title == title)
+  }
+
+  @Test(arguments: [
+    (#""kind": "model", "refused": true"#, "Your model is disconnected"),
+    (#""kind": "transcription", "problem": "refused""#, "Transcription is disconnected"),
+    (#""kind": "transcription", "problem": "account""#, "Transcription needs your attention"),
+  ])
+  func titlesServicesNewerThanTheApp(service: String, title: String) throws {
+    let read = try JSONDecoder().decode(
+      Service.self, from: Data(#"{"provider": "new_one", \#(service)}"#.utf8))
+
+    #expect(read.broken?.title == title)
+  }
 }
