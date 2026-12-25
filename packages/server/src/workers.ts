@@ -19,7 +19,7 @@ import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
-import { identityIn } from "#thread/instructions.ts";
+import { instructionsIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
@@ -46,8 +46,8 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const instructions: Sections = inGroup(kind)
-    ? [identityIn(kind)]
-    : [identityIn(kind), ...(yield* scriptTools), ...(yield* connectorInstructions)];
+    ? instructionsIn(kind)
+    : [...instructionsIn(kind), ...(yield* scriptTools), ...(yield* connectorInstructions)];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
   const services = yield* Effect.context<

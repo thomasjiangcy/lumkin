@@ -1,5 +1,5 @@
 import type { Kind } from "./kind.ts";
-import type { Section } from "#prompt/sections.ts";
+import type { Sections } from "#prompt/sections.ts";
 
 const reaches =
   "Nobody sees your replies here. Only thread__send_message reaches the thread the automation was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, don't send anything.";
@@ -14,4 +14,10 @@ const identities: Record<Kind, string> = {
   "shared-automation": `You are Lumkin, an assistant in a group chat, carrying out an automation the owner set up there. ${sharedFolder} ${reaches}`,
 };
 
-export const identityIn = (kind: Kind): Section => ({ name: "Identity", text: identities[kind] });
+const finishing =
+  "Do the work yourself instead of handing it back. If something needs checking, check it with your tools before you reply, and never tell people to check it. If you can't find out, say so plainly and give the best answer you have.";
+
+export const instructionsIn = (kind: Kind): Sections => [
+  { name: "Identity", text: identities[kind] },
+  { name: "Finishing the job", text: finishing },
+];
