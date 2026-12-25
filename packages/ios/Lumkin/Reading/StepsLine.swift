@@ -43,12 +43,13 @@ private struct StepLine: View {
     switch step.kind {
     case .tool(let words, let state):
       switch state {
-      case .done: DoingWords(words: words.did, code: words.code)
-      case .failed: DoingWords(words: words.did, code: words.code, flag: "failed", danger: true)
-      case .stopped: DoingWords(words: words.doing, code: words.code, flag: "stopped")
-      case .skipped: DoingWords(words: words.doing, code: words.code, flag: "skipped")
-      case .waiting: DoingWords(words: words.doing, code: words.code, flag: "waiting for you")
-      case .asked, .running: DoingWords(words: words.doing, code: words.code)
+      case .done: DoingWords(words: words, isDone: true)
+      case .failed:
+        DoingWords(words: words, isDone: true, flag: .Words.stepStatesFailed, danger: true)
+      case .stopped: DoingWords(words: words, flag: .Words.stepStatesStopped)
+      case .skipped: DoingWords(words: words, flag: .Words.stepStatesSkipped)
+      case .waiting: DoingWords(words: words, flag: .Words.stepStatesWaiting)
+      case .asked, .running: DoingWords(words: words)
       }
     case .thought(let heading, let text):
       VStack(alignment: .leading, spacing: .space4) {
@@ -62,23 +63,32 @@ private struct StepLine: View {
 }
 
 struct DoingWords: View {
-  let words: String
-  var code: String?
-  var flag: String?
+  let words: ToolWords
+  var isDone = false
+  var flag: LocalizedStringResource?
   var danger = false
 
   var body: some View {
-    Text("\(words)\(shownCode)\(shownFlag)")
+    Text("\(said)\(shownFlag)")
   }
 
-  private var shownCode: Text {
-    guard let code, !code.isEmpty else { return Text(verbatim: "") }
-    return Text(" \(Text(verbatim: code).monospaced().foregroundStyle(.ink))")
+  private var said: Text {
+    let parts = (isDone ? words.done : words.doing).uppercasedFirst
+      .split(separator: ToolWords.gap, maxSplits: 1, omittingEmptySubsequences: false)
+
+    guard let before = parts.first, let after = parts.dropFirst().first else {
+      return Text(verbatim: parts.joined())
+    }
+    guard let code = words.code, !code.isEmpty else {
+      return Text(verbatim: "\(before)\(after)".trimmed)
+    }
+    let shown = Text(verbatim: code).monospaced().foregroundStyle(.ink)
+    return Text("\(Text(verbatim: String(before)))\(shown)\(Text(verbatim: String(after)))")
   }
 
   private var shownFlag: Text {
     guard let flag else { return Text(verbatim: "") }
-    return Text(verbatim: " · \(flag)").foregroundStyle(danger ? .danger : .ink2)
+    return Text(" · \(Text(flag))").foregroundStyle(danger ? .danger : .ink2)
   }
 }
 
@@ -90,10 +100,10 @@ struct WorkingLine: View {
   var body: some View {
     Group {
       if let words {
-        DoingWords(words: words.doing, code: words.code).lineLimit(2)
+        DoingWords(words: words).lineLimit(2)
       } else {
         TimelineView(.periodic(from: since, by: 1)) { time in
-          Text("Thinking\(lasted(until: time.date))").monospacedDigit()
+          Text("\(Text(.Words.thinkingNow))\(lasted(until: time.date))").monospacedDigit()
         }
         .onAppear { since = .now }
       }

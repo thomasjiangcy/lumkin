@@ -57,29 +57,30 @@ nonisolated extension [Step] {
   }
 
   var summary: String {
-    var tallies: [(tally: ToolWords.Tally, count: Int)] = []
+    typealias Words = LocalizedStringResource.Words
+
+    var kinds: [(words: ToolWords, state: Step.State, count: Int)] = []
 
     for case .tool(let words, let state) in map(\.kind) {
-      let doing = words.doing.replacing(#/ for$/#, with: "").lowercasedFirst
-      let tally =
-        switch state {
-        case .skipped: ToolWords.Tally("skipped \(doing)")
-        case .waiting: ToolWords.Tally("asked about \(doing)")
-        default: words.tally
-        }
+      let said = words.inSummary(state)
 
-      if let found = tallies.firstIndex(where: { $0.tally.one == tally.one }) {
-        tallies[found].count += 1
+      if let found = kinds.firstIndex(where: { $0.words.inSummary($0.state) == said }) {
+        kinds[found].count += 1
       } else {
-        tallies.append((tally, 1))
+        kinds.append((words, state, 1))
       }
     }
 
-    let parts = tallies.map { $0.tally.words(for: $0.count) }
+    let said = kinds.map { $0.words.inSummary($0.state, times: $0.count) }
+    guard let first = said.first else {
+      return String(localized: Words.summaryThoughtItOver).uppercasedFirst
+    }
+    let listed = said.prefix(3).dropFirst().reduce(first) { steps, step in
+      String(localized: Words.summaryList(steps: steps, step: step))
+    }
     let words =
-      parts.count > 3
-      ? "\(parts.prefix(3).joined(separator: ", ")) and \(parts.count - 3) more"
-      : parts.joined(separator: ", ")
-    return words.isEmpty ? "Thought it over" : words.uppercasedFirst
+      said.count > 3
+      ? String(localized: Words.summaryMore(steps: listed, count: said.count - 3)) : listed
+    return words.uppercasedFirst
   }
 }

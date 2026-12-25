@@ -11,16 +11,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Running",
-      "did": "Ran",
+      "doing": "running ￼",
+      "done": "ran ￼",
       "code": "ls",
-      "done": [
+      "summaries": [
         "Ran a command",
         "Ran 2 commands",
         "Ran 3 commands"
       ],
-      "waiting": "Asked about running",
-      "skipped": "Skipped running"
+      "waiting": "Asked about running ls",
+      "skipped": "Skipped running ls"
     },
     {
       "tool": "workspace__read",
@@ -33,16 +33,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Reading",
-      "did": "Read",
+      "doing": "reading ￼",
+      "done": "read ￼",
       "code": "notes/trip.md",
-      "done": [
+      "summaries": [
         "Read a file",
         "Read 2 files",
         "Read 3 files"
       ],
-      "waiting": "Asked about reading",
-      "skipped": "Skipped reading"
+      "waiting": "Asked about reading notes/trip.md",
+      "skipped": "Skipped reading notes/trip.md"
     },
     {
       "tool": "workspace__write",
@@ -55,16 +55,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Writing",
-      "did": "Wrote",
+      "doing": "writing ￼",
+      "done": "wrote ￼",
       "code": "notes/trip.md",
-      "done": [
+      "summaries": [
         "Wrote a file",
         "Wrote 2 files",
         "Wrote 3 files"
       ],
-      "waiting": "Asked about writing",
-      "skipped": "Skipped writing"
+      "waiting": "Asked about writing notes/trip.md",
+      "skipped": "Skipped writing notes/trip.md"
     },
     {
       "tool": "workspace__edit",
@@ -77,58 +77,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Editing",
-      "did": "Edited",
+      "doing": "editing ￼",
+      "done": "edited ￼",
       "code": "notes/trip.md",
-      "done": [
+      "summaries": [
         "Edited a file",
         "Edited 2 files",
         "Edited 3 files"
       ],
-      "waiting": "Asked about editing",
-      "skipped": "Skipped editing"
-    },
-    {
-      "tool": "thread__fetch_files",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Getting your files",
-      "did": "Got your files",
-      "done": [
-        "Got your files",
-        "Got your files",
-        "Got your files"
-      ],
-      "waiting": "Asked about getting your files",
-      "skipped": "Skipped getting your files"
-    },
-    {
-      "tool": "thread__transcribe",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Transcribing audio",
-      "did": "Transcribed audio",
-      "done": [
-        "Transcribed audio",
-        "Transcribed audio",
-        "Transcribed audio"
-      ],
-      "waiting": "Asked about transcribing audio",
-      "skipped": "Skipped transcribing audio"
+      "waiting": "Asked about editing notes/trip.md",
+      "skipped": "Skipped editing notes/trip.md"
     },
     {
       "tool": "web__fetch",
@@ -141,16 +99,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Fetching",
-      "did": "Fetched",
+      "doing": "fetching ￼",
+      "done": "fetched ￼",
       "code": "https://example.com",
-      "done": [
+      "summaries": [
         "Fetched a page",
         "Fetched 2 pages",
         "Fetched 3 pages"
       ],
-      "waiting": "Asked about fetching",
-      "skipped": "Skipped fetching"
+      "waiting": "Asked about fetching https://example.com",
+      "skipped": "Skipped fetching https://example.com"
     },
     {
       "tool": "web__search",
@@ -163,16 +121,59 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Searching the web for",
-      "did": "Searched the web for",
+      "doing": "searching the web for ￼",
+      "done": "searched the web for ￼",
       "code": "trains",
-      "done": [
+      "summaries": [
         "Searched the web",
         "Searched the web twice",
         "Searched the web 3 times"
       ],
-      "waiting": "Asked about searching the web",
-      "skipped": "Skipped searching the web"
+      "waiting": "Asked about searching the web for trains",
+      "skipped": "Skipped searching the web for trains"
+    },
+    {
+      "tool": "outputs__grep",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "searching the output for ￼",
+      "done": "searched the output for ￼",
+      "code": "error",
+      "summaries": [
+        "Searched the output",
+        "Searched the output twice",
+        "Searched the output 3 times"
+      ],
+      "waiting": "Asked about searching the output for error",
+      "skipped": "Skipped searching the output for error"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "running a script",
+      "done": "ran a script",
+      "summaries": [
+        "Ran a script",
+        "Ran 2 scripts",
+        "Ran 3 scripts"
+      ],
+      "waiting": "Asked about running a script",
+      "skipped": "Skipped running a script"
     },
     {
       "tool": "settings__connect",
@@ -185,183 +186,15 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Connecting Google",
-      "did": "Connected Google",
-      "done": [
+      "doing": "connecting Google",
+      "done": "connected Google",
+      "summaries": [
         "Connected Google",
         "Connected Google",
         "Connected Google"
       ],
       "waiting": "Asked about connecting Google",
       "skipped": "Skipped connecting Google"
-    },
-    {
-      "tool": "machines__add",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Adding a machine",
-      "did": "Added a machine",
-      "done": [
-        "Added a machine",
-        "Added a machine",
-        "Added a machine"
-      ],
-      "waiting": "Asked about adding a machine",
-      "skipped": "Skipped adding a machine"
-    },
-    {
-      "tool": "settings__connect_ios",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Connecting the Lumkin app",
-      "did": "Connected the Lumkin app",
-      "done": [
-        "Connected the Lumkin app",
-        "Connected the Lumkin app",
-        "Connected the Lumkin app"
-      ],
-      "waiting": "Asked about connecting the Lumkin app",
-      "skipped": "Skipped connecting the Lumkin app"
-    },
-    {
-      "tool": "settings__show_sign_ins",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Finding where you're signed in",
-      "did": "Showed where you're signed in",
-      "done": [
-        "Showed where you're signed in",
-        "Showed where you're signed in",
-        "Showed where you're signed in"
-      ],
-      "waiting": "Asked about finding where you're signed in",
-      "skipped": "Skipped finding where you're signed in"
-    },
-    {
-      "tool": "settings__invite_person",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Inviting Morning summary",
-      "did": "Invited Morning summary",
-      "done": [
-        "Invited Morning summary",
-        "Invited Morning summary",
-        "Invited Morning summary"
-      ],
-      "waiting": "Asked about inviting Morning summary",
-      "skipped": "Skipped inviting Morning summary"
-    },
-    {
-      "tool": "machines__list",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Checking your machines",
-      "did": "Checked your machines",
-      "done": [
-        "Checked your machines",
-        "Checked your machines",
-        "Checked your machines"
-      ],
-      "waiting": "Asked about checking your machines",
-      "skipped": "Skipped checking your machines"
-    },
-    {
-      "tool": "machines__rename",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Renaming a machine",
-      "did": "Renamed a machine",
-      "done": [
-        "Renamed a machine",
-        "Renamed a machine",
-        "Renamed a machine"
-      ],
-      "waiting": "Asked about renaming a machine",
-      "skipped": "Skipped renaming a machine"
-    },
-    {
-      "tool": "machines__remove",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Removing a machine",
-      "did": "Removed a machine",
-      "done": [
-        "Removed a machine",
-        "Removed a machine",
-        "Removed a machine"
-      ],
-      "waiting": "Asked about removing a machine",
-      "skipped": "Skipped removing a machine"
-    },
-    {
-      "tool": "thread__close_card",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Closing a card",
-      "did": "Closed a card",
-      "done": [
-        "Closed a card",
-        "Closed a card",
-        "Closed a card"
-      ],
-      "waiting": "Asked about closing a card",
-      "skipped": "Skipped closing a card"
     },
     {
       "tool": "settings__disconnect",
@@ -374,9 +207,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Disconnecting Google",
-      "did": "Disconnected Google",
-      "done": [
+      "doing": "disconnecting Google",
+      "done": "disconnected Google",
+      "summaries": [
         "Disconnected Google",
         "Disconnected Google",
         "Disconnected Google"
@@ -395,9 +228,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Getting permission",
-      "did": "Got permission",
-      "done": [
+      "doing": "getting permission",
+      "done": "got permission",
+      "summaries": [
         "Got permission",
         "Got permission",
         "Got permission"
@@ -406,7 +239,7 @@
       "skipped": "Skipped getting permission"
     },
     {
-      "tool": "codemode",
+      "tool": "settings__invite_person",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -416,18 +249,18 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Running a script",
-      "did": "Ran a script",
-      "done": [
-        "Ran a script",
-        "Ran 2 scripts",
-        "Ran 3 scripts"
+      "doing": "inviting Morning summary",
+      "done": "invited Morning summary",
+      "summaries": [
+        "Invited Morning summary",
+        "Invited Morning summary",
+        "Invited Morning summary"
       ],
-      "waiting": "Asked about running a script",
-      "skipped": "Skipped running a script"
+      "waiting": "Asked about inviting Morning summary",
+      "skipped": "Skipped inviting Morning summary"
     },
     {
-      "tool": "current_time",
+      "tool": "schedule__create_automation",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -437,18 +270,18 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Checking the time",
-      "did": "Checked the time",
-      "done": [
-        "Checked the time",
-        "Checked the time",
-        "Checked the time"
+      "doing": "setting up Morning summary",
+      "done": "set up Morning summary",
+      "summaries": [
+        "Set up Morning summary",
+        "Set up Morning summary",
+        "Set up Morning summary"
       ],
-      "waiting": "Asked about checking the time",
-      "skipped": "Skipped checking the time"
+      "waiting": "Asked about setting up Morning summary",
+      "skipped": "Skipped setting up Morning summary"
     },
     {
-      "tool": "settings__read",
+      "tool": "calendar__create_event",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -458,15 +291,15 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Checking your settings",
-      "did": "Checked your settings",
-      "done": [
-        "Checked your settings",
-        "Checked your settings",
-        "Checked your settings"
+      "doing": "adding Dentist to your calendar",
+      "done": "added Dentist to your calendar",
+      "summaries": [
+        "Added an event",
+        "Added 2 events",
+        "Added 3 events"
       ],
-      "waiting": "Asked about checking your settings",
-      "skipped": "Skipped checking your settings"
+      "waiting": "Asked about adding Dentist to your calendar",
+      "skipped": "Skipped adding Dentist to your calendar"
     },
     {
       "tool": "change_setting",
@@ -479,9 +312,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Changing a setting",
-      "did": "Changed a setting",
-      "done": [
+      "doing": "changing a setting",
+      "done": "changed a setting",
+      "summaries": [
         "Changed a setting",
         "Changed 2 settings",
         "Changed 3 settings"
@@ -500,9 +333,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Changing a setting",
-      "did": "Changed a setting",
-      "done": [
+      "doing": "changing a setting",
+      "done": "changed a setting",
+      "summaries": [
         "Changed a setting",
         "Changed 2 settings",
         "Changed 3 settings"
@@ -521,15 +354,36 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Answering in a thread",
-      "did": "Answered in a thread",
-      "done": [
+      "doing": "answering in a thread",
+      "done": "answered in a thread",
+      "summaries": [
         "Answered in a thread",
         "Answered in 2 threads",
         "Answered in 3 threads"
       ],
       "waiting": "Asked about answering in a thread",
       "skipped": "Skipped answering in a thread"
+    },
+    {
+      "tool": "thread__send_message",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "sending a message",
+      "done": "sent a message",
+      "summaries": [
+        "Sent a message",
+        "Sent 2 messages",
+        "Sent 3 messages"
+      ],
+      "waiting": "Asked about sending a message",
+      "skipped": "Skipped sending a message"
     },
     {
       "tool": "schedule__create_event_reminder",
@@ -542,9 +396,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Setting a reminder",
-      "did": "Set a reminder",
-      "done": [
+      "doing": "setting a reminder",
+      "done": "set a reminder",
+      "summaries": [
         "Set a reminder",
         "Set 2 reminders",
         "Set 3 reminders"
@@ -563,183 +417,15 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Setting a reminder",
-      "did": "Set a reminder",
-      "done": [
+      "doing": "setting a reminder",
+      "done": "set a reminder",
+      "summaries": [
         "Set a reminder",
         "Set 2 reminders",
         "Set 3 reminders"
       ],
       "waiting": "Asked about setting a reminder",
       "skipped": "Skipped setting a reminder"
-    },
-    {
-      "tool": "schedule__update_event_reminder",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Changing a reminder",
-      "did": "Changed a reminder",
-      "done": [
-        "Changed a reminder",
-        "Changed a reminder",
-        "Changed a reminder"
-      ],
-      "waiting": "Asked about changing a reminder",
-      "skipped": "Skipped changing a reminder"
-    },
-    {
-      "tool": "schedule__update_reminder",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Changing a reminder",
-      "did": "Changed a reminder",
-      "done": [
-        "Changed a reminder",
-        "Changed a reminder",
-        "Changed a reminder"
-      ],
-      "waiting": "Asked about changing a reminder",
-      "skipped": "Skipped changing a reminder"
-    },
-    {
-      "tool": "schedule__create_automation",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Setting up Morning summary",
-      "did": "Set up Morning summary",
-      "done": [
-        "Set up Morning summary",
-        "Set up Morning summary",
-        "Set up Morning summary"
-      ],
-      "waiting": "Asked about setting up Morning summary",
-      "skipped": "Skipped setting up Morning summary"
-    },
-    {
-      "tool": "schedule__list",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Checking what's set up",
-      "did": "Checked what's set up",
-      "done": [
-        "Checked what's set up",
-        "Checked what's set up",
-        "Checked what's set up"
-      ],
-      "waiting": "Asked about checking what's set up",
-      "skipped": "Skipped checking what's set up"
-    },
-    {
-      "tool": "schedule__update_automation",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Changing what's set up",
-      "did": "Changed what's set up",
-      "done": [
-        "Changed what's set up",
-        "Changed what's set up",
-        "Changed what's set up"
-      ],
-      "waiting": "Asked about changing what's set up",
-      "skipped": "Skipped changing what's set up"
-    },
-    {
-      "tool": "schedule__delete",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Deleting what was set up",
-      "did": "Deleted what was set up",
-      "done": [
-        "Deleted what was set up",
-        "Deleted what was set up",
-        "Deleted what was set up"
-      ],
-      "waiting": "Asked about deleting what was set up",
-      "skipped": "Skipped deleting what was set up"
-    },
-    {
-      "tool": "calendar__create_event",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Adding Dentist to your calendar",
-      "did": "Added Dentist to your calendar",
-      "done": [
-        "Added an event",
-        "Added 2 events",
-        "Added 3 events"
-      ],
-      "waiting": "Asked about adding Dentist to your calendar",
-      "skipped": "Skipped adding Dentist to your calendar"
-    },
-    {
-      "tool": "calendar__list_events",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Checking your calendar",
-      "did": "Checked your calendar",
-      "done": [
-        "Checked your calendar",
-        "Checked your calendar",
-        "Checked your calendar"
-      ],
-      "waiting": "Asked about checking your calendar",
-      "skipped": "Skipped checking your calendar"
     },
     {
       "tool": "calendar__update_event",
@@ -752,9 +438,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Changing an event",
-      "did": "Changed an event",
-      "done": [
+      "doing": "changing an event",
+      "done": "changed an event",
+      "summaries": [
         "Changed an event",
         "Changed 2 events",
         "Changed 3 events"
@@ -773,15 +459,393 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Deleting an event",
-      "did": "Deleted an event",
-      "done": [
+      "doing": "deleting an event",
+      "done": "deleted an event",
+      "summaries": [
         "Deleted an event",
         "Deleted 2 events",
         "Deleted 3 events"
       ],
       "waiting": "Asked about deleting an event",
       "skipped": "Skipped deleting an event"
+    },
+    {
+      "tool": "settings__connect_ios",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "connecting the Lumkin app",
+      "done": "connected the Lumkin app",
+      "summaries": [
+        "Connected the Lumkin app",
+        "Connected the Lumkin app",
+        "Connected the Lumkin app"
+      ],
+      "waiting": "Asked about connecting the Lumkin app",
+      "skipped": "Skipped connecting the Lumkin app"
+    },
+    {
+      "tool": "settings__show_sign_ins",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "finding where you're signed in",
+      "done": "showed where you're signed in",
+      "summaries": [
+        "Showed where you're signed in",
+        "Showed where you're signed in",
+        "Showed where you're signed in"
+      ],
+      "waiting": "Asked about finding where you're signed in",
+      "skipped": "Skipped finding where you're signed in"
+    },
+    {
+      "tool": "machines__add",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "adding a machine",
+      "done": "added a machine",
+      "summaries": [
+        "Added a machine",
+        "Added a machine",
+        "Added a machine"
+      ],
+      "waiting": "Asked about adding a machine",
+      "skipped": "Skipped adding a machine"
+    },
+    {
+      "tool": "machines__list",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking your machines",
+      "done": "checked your machines",
+      "summaries": [
+        "Checked your machines",
+        "Checked your machines",
+        "Checked your machines"
+      ],
+      "waiting": "Asked about checking your machines",
+      "skipped": "Skipped checking your machines"
+    },
+    {
+      "tool": "machines__rename",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "renaming a machine",
+      "done": "renamed a machine",
+      "summaries": [
+        "Renamed a machine",
+        "Renamed a machine",
+        "Renamed a machine"
+      ],
+      "waiting": "Asked about renaming a machine",
+      "skipped": "Skipped renaming a machine"
+    },
+    {
+      "tool": "machines__remove",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "removing a machine",
+      "done": "removed a machine",
+      "summaries": [
+        "Removed a machine",
+        "Removed a machine",
+        "Removed a machine"
+      ],
+      "waiting": "Asked about removing a machine",
+      "skipped": "Skipped removing a machine"
+    },
+    {
+      "tool": "thread__fetch_files",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "getting your files",
+      "done": "got your files",
+      "summaries": [
+        "Got your files",
+        "Got your files",
+        "Got your files"
+      ],
+      "waiting": "Asked about getting your files",
+      "skipped": "Skipped getting your files"
+    },
+    {
+      "tool": "thread__send_files",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "sending files",
+      "done": "sent files",
+      "summaries": [
+        "Sent files",
+        "Sent files",
+        "Sent files"
+      ],
+      "waiting": "Asked about sending files",
+      "skipped": "Skipped sending files"
+    },
+    {
+      "tool": "thread__transcribe",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "transcribing audio",
+      "done": "transcribed audio",
+      "summaries": [
+        "Transcribed audio",
+        "Transcribed audio",
+        "Transcribed audio"
+      ],
+      "waiting": "Asked about transcribing audio",
+      "skipped": "Skipped transcribing audio"
+    },
+    {
+      "tool": "thread__close_card",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "closing a card",
+      "done": "closed a card",
+      "summaries": [
+        "Closed a card",
+        "Closed a card",
+        "Closed a card"
+      ],
+      "waiting": "Asked about closing a card",
+      "skipped": "Skipped closing a card"
+    },
+    {
+      "tool": "current_time",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking the time",
+      "done": "checked the time",
+      "summaries": [
+        "Checked the time",
+        "Checked the time",
+        "Checked the time"
+      ],
+      "waiting": "Asked about checking the time",
+      "skipped": "Skipped checking the time"
+    },
+    {
+      "tool": "settings__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking your settings",
+      "done": "checked your settings",
+      "summaries": [
+        "Checked your settings",
+        "Checked your settings",
+        "Checked your settings"
+      ],
+      "waiting": "Asked about checking your settings",
+      "skipped": "Skipped checking your settings"
+    },
+    {
+      "tool": "schedule__update_event_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "changing a reminder",
+      "done": "changed a reminder",
+      "summaries": [
+        "Changed a reminder",
+        "Changed a reminder",
+        "Changed a reminder"
+      ],
+      "waiting": "Asked about changing a reminder",
+      "skipped": "Skipped changing a reminder"
+    },
+    {
+      "tool": "schedule__update_reminder",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "changing a reminder",
+      "done": "changed a reminder",
+      "summaries": [
+        "Changed a reminder",
+        "Changed a reminder",
+        "Changed a reminder"
+      ],
+      "waiting": "Asked about changing a reminder",
+      "skipped": "Skipped changing a reminder"
+    },
+    {
+      "tool": "schedule__list",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking what's set up",
+      "done": "checked what's set up",
+      "summaries": [
+        "Checked what's set up",
+        "Checked what's set up",
+        "Checked what's set up"
+      ],
+      "waiting": "Asked about checking what's set up",
+      "skipped": "Skipped checking what's set up"
+    },
+    {
+      "tool": "schedule__update_automation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "changing what's set up",
+      "done": "changed what's set up",
+      "summaries": [
+        "Changed what's set up",
+        "Changed what's set up",
+        "Changed what's set up"
+      ],
+      "waiting": "Asked about changing what's set up",
+      "skipped": "Skipped changing what's set up"
+    },
+    {
+      "tool": "schedule__delete",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "deleting what was set up",
+      "done": "deleted what was set up",
+      "summaries": [
+        "Deleted what was set up",
+        "Deleted what was set up",
+        "Deleted what was set up"
+      ],
+      "waiting": "Asked about deleting what was set up",
+      "skipped": "Skipped deleting what was set up"
+    },
+    {
+      "tool": "calendar__list_events",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking your calendar",
+      "done": "checked your calendar",
+      "summaries": [
+        "Checked your calendar",
+        "Checked your calendar",
+        "Checked your calendar"
+      ],
+      "waiting": "Asked about checking your calendar",
+      "skipped": "Skipped checking your calendar"
     },
     {
       "tool": "calendar__list_calendars",
@@ -794,9 +858,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Checking your calendars",
-      "did": "Checked your calendars",
-      "done": [
+      "doing": "checking your calendars",
+      "done": "checked your calendars",
+      "summaries": [
         "Checked your calendars",
         "Checked your calendars",
         "Checked your calendars"
@@ -815,9 +879,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Answering an invitation",
-      "did": "Answered an invitation",
-      "done": [
+      "doing": "answering an invitation",
+      "done": "answered an invitation",
+      "summaries": [
         "Answered an invitation",
         "Answered an invitation",
         "Answered an invitation"
@@ -836,9 +900,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Changing where new events go",
-      "did": "Changed where new events go",
-      "done": [
+      "doing": "changing where new events go",
+      "done": "changed where new events go",
+      "summaries": [
         "Changed where new events go",
         "Changed where new events go",
         "Changed where new events go"
@@ -857,9 +921,9 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Changing who sees a calendar",
-      "did": "Changed who sees a calendar",
-      "done": [
+      "doing": "changing who sees a calendar",
+      "done": "changed who sees a calendar",
+      "summaries": [
         "Changed who sees a calendar",
         "Changed who sees a calendar",
         "Changed who sees a calendar"
@@ -878,57 +942,15 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Looking through your history",
-      "did": "Looked through your history",
-      "done": [
+      "doing": "looking through your history",
+      "done": "looked through your history",
+      "summaries": [
         "Looked through your history",
         "Looked through your history",
         "Looked through your history"
       ],
       "waiting": "Asked about looking through your history",
       "skipped": "Skipped looking through your history"
-    },
-    {
-      "tool": "thread__send_message",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Sending a message",
-      "did": "Sent a message",
-      "done": [
-        "Sent a message",
-        "Sent 2 messages",
-        "Sent 3 messages"
-      ],
-      "waiting": "Asked about sending a message",
-      "skipped": "Skipped sending a message"
-    },
-    {
-      "tool": "thread__send_files",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Sending files",
-      "did": "Sent files",
-      "done": [
-        "Sent files",
-        "Sent files",
-        "Sent files"
-      ],
-      "waiting": "Asked about sending files",
-      "skipped": "Skipped sending files"
     },
     {
       "tool": "outputs__read",
@@ -941,37 +963,15 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Reading the output",
-      "did": "Read the output",
-      "done": [
+      "doing": "reading the output",
+      "done": "read the output",
+      "summaries": [
         "Read the output",
         "Read the output",
         "Read the output"
       ],
       "waiting": "Asked about reading the output",
       "skipped": "Skipped reading the output"
-    },
-    {
-      "tool": "outputs__grep",
-      "arguments": {
-        "command": "ls",
-        "path": "notes/trip.md",
-        "url": "https://example.com",
-        "objective": "trains",
-        "pattern": "error",
-        "name": "Morning summary",
-        "title": "Dentist"
-      },
-      "doing": "Searching the output for",
-      "did": "Searched the output for",
-      "code": "error",
-      "done": [
-        "Searched the output",
-        "Searched the output twice",
-        "Searched the output 3 times"
-      ],
-      "waiting": "Asked about searching the output",
-      "skipped": "Skipped searching the output"
     },
     {
       "tool": "something_new",
@@ -984,25 +984,25 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "Using",
-      "did": "Used",
+      "doing": "using ￼",
+      "done": "used ￼",
       "code": "something_new",
-      "done": [
+      "summaries": [
         "Used something_new",
         "Used something_new",
         "Used something_new"
       ],
-      "waiting": "Asked about using",
-      "skipped": "Skipped using"
+      "waiting": "Asked about using something_new",
+      "skipped": "Skipped using something_new"
     },
     {
       "tool": "settings__connect",
       "arguments": {
         "service": "model"
       },
-      "doing": "Connecting a model",
-      "did": "Connected a model",
-      "done": [
+      "doing": "connecting a model",
+      "done": "connected a model",
+      "summaries": [
         "Connected a model",
         "Connected a model",
         "Connected a model"
@@ -1015,9 +1015,9 @@
       "arguments": {
         "service": "search"
       },
-      "doing": "Getting more web searches",
-      "did": "Got more web searches",
-      "done": [
+      "doing": "getting more web searches",
+      "done": "got more web searches",
+      "summaries": [
         "Got more web searches",
         "Got more web searches",
         "Got more web searches"
@@ -1030,9 +1030,9 @@
       "arguments": {
         "service": "telegram"
       },
-      "doing": "Connecting Telegram",
-      "did": "Connected Telegram",
-      "done": [
+      "doing": "connecting Telegram",
+      "done": "connected Telegram",
+      "summaries": [
         "Connected Telegram",
         "Connected Telegram",
         "Connected Telegram"
@@ -1045,9 +1045,9 @@
       "arguments": {
         "service": "transcription"
       },
-      "doing": "Turning on transcription",
-      "did": "Turned on transcription",
-      "done": [
+      "doing": "turning on transcription",
+      "done": "turned on transcription",
+      "summaries": [
         "Turned on transcription",
         "Turned on transcription",
         "Turned on transcription"
@@ -1060,9 +1060,9 @@
       "arguments": {
         "service": "files"
       },
-      "doing": "Choosing where files are kept",
-      "did": "Chose where files are kept",
-      "done": [
+      "doing": "choosing where files are kept",
+      "done": "chose where files are kept",
+      "summaries": [
         "Chose where files are kept",
         "Chose where files are kept",
         "Chose where files are kept"
@@ -1075,9 +1075,9 @@
       "arguments": {
         "service": "google"
       },
-      "doing": "Connecting Google",
-      "did": "Connected Google",
-      "done": [
+      "doing": "connecting Google",
+      "done": "connected Google",
+      "summaries": [
         "Connected Google",
         "Connected Google",
         "Connected Google"
@@ -1090,9 +1090,9 @@
       "arguments": {
         "service": "search"
       },
-      "doing": "Disconnecting Parallel",
-      "did": "Disconnected Parallel",
-      "done": [
+      "doing": "disconnecting Parallel",
+      "done": "disconnected Parallel",
+      "summaries": [
         "Disconnected Parallel",
         "Disconnected Parallel",
         "Disconnected Parallel"
@@ -1105,9 +1105,9 @@
       "arguments": {
         "service": "telegram"
       },
-      "doing": "Disconnecting Telegram",
-      "did": "Disconnected Telegram",
-      "done": [
+      "doing": "disconnecting Telegram",
+      "done": "disconnected Telegram",
+      "summaries": [
         "Disconnected Telegram",
         "Disconnected Telegram",
         "Disconnected Telegram"
@@ -1120,9 +1120,9 @@
       "arguments": {
         "service": "transcription"
       },
-      "doing": "Turning off transcription",
-      "did": "Turned off transcription",
-      "done": [
+      "doing": "turning off transcription",
+      "done": "turned off transcription",
+      "summaries": [
         "Turned off transcription",
         "Turned off transcription",
         "Turned off transcription"
@@ -1135,9 +1135,9 @@
       "arguments": {
         "service": "google"
       },
-      "doing": "Disconnecting Google",
-      "did": "Disconnected Google",
-      "done": [
+      "doing": "disconnecting Google",
+      "done": "disconnected Google",
+      "summaries": [
         "Disconnected Google",
         "Disconnected Google",
         "Disconnected Google"
@@ -1150,9 +1150,9 @@
       "arguments": {
         "service": "claude_plan"
       },
-      "doing": "Disconnecting your Claude plan",
-      "did": "Disconnected your Claude plan",
-      "done": [
+      "doing": "disconnecting your Claude plan",
+      "done": "disconnected your Claude plan",
+      "summaries": [
         "Disconnected your Claude plan",
         "Disconnected your Claude plan",
         "Disconnected your Claude plan"
@@ -1165,9 +1165,9 @@
       "arguments": {
         "service": "chatgpt_plan"
       },
-      "doing": "Disconnecting your ChatGPT plan",
-      "did": "Disconnected your ChatGPT plan",
-      "done": [
+      "doing": "disconnecting your ChatGPT plan",
+      "done": "disconnected your ChatGPT plan",
+      "summaries": [
         "Disconnected your ChatGPT plan",
         "Disconnected your ChatGPT plan",
         "Disconnected your ChatGPT plan"
@@ -1180,9 +1180,9 @@
       "arguments": {
         "service": "anthropic_api"
       },
-      "doing": "Disconnecting your Anthropic API key",
-      "did": "Disconnected your Anthropic API key",
-      "done": [
+      "doing": "disconnecting your Anthropic API key",
+      "done": "disconnected your Anthropic API key",
+      "summaries": [
         "Disconnected your Anthropic API key",
         "Disconnected your Anthropic API key",
         "Disconnected your Anthropic API key"
@@ -1195,9 +1195,9 @@
       "arguments": {
         "service": "openai_api"
       },
-      "doing": "Disconnecting your OpenAI API key",
-      "did": "Disconnected your OpenAI API key",
-      "done": [
+      "doing": "disconnecting your OpenAI API key",
+      "done": "disconnected your OpenAI API key",
+      "summaries": [
         "Disconnected your OpenAI API key",
         "Disconnected your OpenAI API key",
         "Disconnected your OpenAI API key"
@@ -1211,9 +1211,9 @@
         "service": "google",
         "account": "ana@example.com"
       },
-      "doing": "Disconnecting ana@example.com",
-      "did": "Disconnected ana@example.com",
-      "done": [
+      "doing": "disconnecting ana@example.com",
+      "done": "disconnected ana@example.com",
+      "summaries": [
         "Disconnected ana@example.com",
         "Disconnected ana@example.com",
         "Disconnected ana@example.com"
@@ -1227,9 +1227,9 @@
         "service": "model",
         "account": ""
       },
-      "doing": "Disconnecting a model",
-      "did": "Disconnected a model",
-      "done": [
+      "doing": "disconnecting a model",
+      "done": "disconnected a model",
+      "summaries": [
         "Disconnected a model",
         "Disconnected a model",
         "Disconnected a model"
@@ -1243,9 +1243,9 @@
         "service": "model",
         "account": "claude_plan"
       },
-      "doing": "Disconnecting your Claude plan",
-      "did": "Disconnected your Claude plan",
-      "done": [
+      "doing": "disconnecting your Claude plan",
+      "done": "disconnected your Claude plan",
+      "summaries": [
         "Disconnected your Claude plan",
         "Disconnected your Claude plan",
         "Disconnected your Claude plan"
@@ -1259,9 +1259,9 @@
         "service": "model",
         "account": "chatgpt_plan"
       },
-      "doing": "Disconnecting your ChatGPT plan",
-      "did": "Disconnected your ChatGPT plan",
-      "done": [
+      "doing": "disconnecting your ChatGPT plan",
+      "done": "disconnected your ChatGPT plan",
+      "summaries": [
         "Disconnected your ChatGPT plan",
         "Disconnected your ChatGPT plan",
         "Disconnected your ChatGPT plan"
@@ -1275,9 +1275,9 @@
         "service": "model",
         "account": "anthropic_api"
       },
-      "doing": "Disconnecting your Anthropic API key",
-      "did": "Disconnected your Anthropic API key",
-      "done": [
+      "doing": "disconnecting your Anthropic API key",
+      "done": "disconnected your Anthropic API key",
+      "summaries": [
         "Disconnected your Anthropic API key",
         "Disconnected your Anthropic API key",
         "Disconnected your Anthropic API key"
@@ -1291,9 +1291,9 @@
         "service": "model",
         "account": "openai_api"
       },
-      "doing": "Disconnecting your OpenAI API key",
-      "did": "Disconnected your OpenAI API key",
-      "done": [
+      "doing": "disconnecting your OpenAI API key",
+      "done": "disconnected your OpenAI API key",
+      "summaries": [
         "Disconnected your OpenAI API key",
         "Disconnected your OpenAI API key",
         "Disconnected your OpenAI API key"
@@ -1306,9 +1306,9 @@
       "arguments": {
         "permission": "read_email"
       },
-      "doing": "Getting permission to read email",
-      "did": "Got permission to read email",
-      "done": [
+      "doing": "getting permission to read email",
+      "done": "got permission to read email",
+      "summaries": [
         "Got permission to read email",
         "Got permission to read email",
         "Got permission to read email"
@@ -1321,9 +1321,9 @@
       "arguments": {
         "permission": "write_drafts"
       },
-      "doing": "Getting permission to write drafts",
-      "did": "Got permission to write drafts",
-      "done": [
+      "doing": "getting permission to write drafts",
+      "done": "got permission to write drafts",
+      "summaries": [
         "Got permission to write drafts",
         "Got permission to write drafts",
         "Got permission to write drafts"
@@ -1336,9 +1336,9 @@
       "arguments": {
         "permission": "organize_email"
       },
-      "doing": "Getting permission to tidy email",
-      "did": "Got permission to tidy email",
-      "done": [
+      "doing": "getting permission to tidy email",
+      "done": "got permission to tidy email",
+      "summaries": [
         "Got permission to tidy email",
         "Got permission to tidy email",
         "Got permission to tidy email"
@@ -1351,9 +1351,9 @@
       "arguments": {
         "permission": "read_calendars"
       },
-      "doing": "Getting permission to see calendars",
-      "did": "Got permission to see calendars",
-      "done": [
+      "doing": "getting permission to see calendars",
+      "done": "got permission to see calendars",
+      "summaries": [
         "Got permission to see calendars",
         "Got permission to see calendars",
         "Got permission to see calendars"
@@ -1366,9 +1366,9 @@
       "arguments": {
         "permission": "change_events"
       },
-      "doing": "Getting permission to change events",
-      "did": "Got permission to change events",
-      "done": [
+      "doing": "getting permission to change events",
+      "done": "got permission to change events",
+      "summaries": [
         "Got permission to change events",
         "Got permission to change events",
         "Got permission to change events"
@@ -1381,9 +1381,9 @@
       "arguments": {
         "permission": "something_new"
       },
-      "doing": "Getting permission",
-      "did": "Got permission",
-      "done": [
+      "doing": "getting permission",
+      "done": "got permission",
+      "summaries": [
         "Got permission",
         "Got permission",
         "Got permission"
@@ -1396,9 +1396,9 @@
       "arguments": {
         "code": "email.search({})"
       },
-      "doing": "Checking email",
-      "did": "Checked email",
-      "done": [
+      "doing": "checking email",
+      "done": "checked email",
+      "summaries": [
         "Checked email",
         "Checked email",
         "Checked email"
@@ -1411,9 +1411,9 @@
       "arguments": {
         "code": "email.list_drafts({})"
       },
-      "doing": "Checking email",
-      "did": "Checked email",
-      "done": [
+      "doing": "checking email",
+      "done": "checked email",
+      "summaries": [
         "Checked email",
         "Checked email",
         "Checked email"
@@ -1426,9 +1426,9 @@
       "arguments": {
         "code": "email.create_draft({})"
       },
-      "doing": "Drafting an email",
-      "did": "Drafted an email",
-      "done": [
+      "doing": "drafting an email",
+      "done": "drafted an email",
+      "summaries": [
         "Drafted an email",
         "Drafted an email",
         "Drafted an email"
@@ -1441,9 +1441,9 @@
       "arguments": {
         "code": "email.fetch_attachments({})"
       },
-      "doing": "Getting attachments",
-      "did": "Got attachments",
-      "done": [
+      "doing": "getting attachments",
+      "done": "got attachments",
+      "summaries": [
         "Got attachments",
         "Got attachments",
         "Got attachments"
@@ -1456,9 +1456,9 @@
       "arguments": {
         "code": "email.update ({})"
       },
-      "doing": "Updating email",
-      "did": "Updated email",
-      "done": [
+      "doing": "updating email",
+      "done": "updated email",
+      "summaries": [
         "Updated email",
         "Updated email",
         "Updated email"
@@ -1471,9 +1471,9 @@
       "arguments": {
         "code": "calendar.list ()"
       },
-      "doing": "Running a script",
-      "did": "Ran a script",
-      "done": [
+      "doing": "running a script",
+      "done": "ran a script",
+      "summaries": [
         "Ran a script",
         "Ran 2 scripts",
         "Ran 3 scripts"
@@ -1486,15 +1486,47 @@
       "arguments": {
         "code": "email"
       },
-      "doing": "Running a script",
-      "did": "Ran a script",
-      "done": [
+      "doing": "running a script",
+      "done": "ran a script",
+      "summaries": [
         "Ran a script",
         "Ran 2 scripts",
         "Ran 3 scripts"
       ],
       "waiting": "Asked about running a script",
       "skipped": "Skipped running a script"
+    }
+  ],
+  "mixed": [
+    {
+      "tools": [],
+      "summary": "Thought it over"
+    },
+    {
+      "tools": [
+        "workspace__read",
+        "web__search"
+      ],
+      "summary": "Read a file, searched the web"
+    },
+    {
+      "tools": [
+        "workspace__read",
+        "web__search",
+        "workspace__read",
+        "current_time"
+      ],
+      "summary": "Read 2 files, searched the web, checked the time"
+    },
+    {
+      "tools": [
+        "workspace__read",
+        "web__search",
+        "workspace__read",
+        "current_time",
+        "codemode"
+      ],
+      "summary": "Read 2 files, searched the web, checked the time and 1 more"
     }
   ],
   "asks": [
@@ -2480,35 +2512,35 @@
         "kind": "model",
         "provider": "claude_plan"
       },
-      "words": "Connected Claude plan"
+      "words": "connected Claude plan"
     },
     {
       "connected": {
         "kind": "model",
         "provider": "chatgpt_plan"
       },
-      "words": "Connected ChatGPT plan"
+      "words": "connected ChatGPT plan"
     },
     {
       "connected": {
         "kind": "model",
         "provider": "anthropic_api"
       },
-      "words": "Connected Anthropic API"
+      "words": "connected Anthropic API"
     },
     {
       "connected": {
         "kind": "model",
         "provider": "openai_api"
       },
-      "words": "Connected OpenAI API"
+      "words": "connected OpenAI API"
     },
     {
       "connected": {
         "kind": "google",
         "account": "ana@example.com"
       },
-      "words": "Connected ana@example.com"
+      "words": "connected ana@example.com"
     },
     {
       "connected": {
@@ -2518,7 +2550,17 @@
           "email"
         ]
       },
-      "words": "Connected ana@example.com, without email"
+      "words": "connected ana@example.com, without email"
+    },
+    {
+      "connected": {
+        "kind": "google",
+        "account": "ana@example.com",
+        "without": [
+          "calendars"
+        ]
+      },
+      "words": "connected ana@example.com, without calendars"
     },
     {
       "connected": {
@@ -2529,7 +2571,7 @@
           "calendars"
         ]
       },
-      "words": "Connected ana@example.com, without email or calendars"
+      "words": "connected ana@example.com, without email or calendars"
     },
     {
       "connected": {
@@ -2581,59 +2623,59 @@
         "kind": "telegram",
         "account": "lumkin_bot"
       },
-      "words": "Connected @lumkin_bot"
+      "words": "connected @lumkin_bot"
     },
     {
       "connected": {
         "kind": "search"
       },
-      "words": "Connected Parallel"
+      "words": "connected Parallel"
     },
     {
       "connected": {
         "kind": "transcription"
       },
-      "words": "Turned on transcription"
+      "words": "turned on transcription"
     },
     {
       "connected": {
         "kind": "machine",
         "name": "Studio"
       },
-      "words": "Added Studio"
+      "words": "added Studio"
     },
     {
       "connected": {
         "kind": "ios"
       },
-      "words": "Connected the Lumkin app"
+      "words": "connected the Lumkin app"
     },
     {
       "connected": {
         "kind": "large-files"
       },
-      "words": "Turned on big files"
+      "words": "turned on big files"
     },
     {
       "connected": {
         "kind": "files",
         "did": "moved"
       },
-      "words": "Moved your files"
+      "words": "moved your files"
     },
     {
       "connected": {
         "kind": "files",
         "did": "deleted-old"
       },
-      "words": "Deleted the old copies"
+      "words": "deleted the old copies"
     },
     {
       "connected": {
         "kind": "files",
         "did": "changed-key"
       },
-      "words": "Changed the bucket's key"
+      "words": "changed the bucket's key"
     },
     {
       "connected": {

@@ -272,7 +272,5 @@ nonisolated extension String {
 
   var isBlank: Bool { trimmed.isEmpty }
 
-  var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
-
   var uppercasedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

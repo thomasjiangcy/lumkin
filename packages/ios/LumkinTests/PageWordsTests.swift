@@ -10,11 +10,16 @@ private struct Page: Decodable {
     let tool: String
     let arguments: Arguments
     let doing: String
-    let did: String
+    let done: String
     var code: String?
-    let done: [String]
+    let summaries: [String]
     let waiting: String
     let skipped: String
+  }
+
+  struct Mixed: Decodable {
+    let tools: [String]
+    let summary: String
   }
 
   struct Connection: Decodable {
@@ -70,6 +75,7 @@ private struct Page: Decodable {
   let files: [File]
   let limits: Limits
   let tools: [Tool]
+  let mixed: [Mixed]
   let asks: [Asked]
   let services: [Broken]
   let devices: [Arrived]
@@ -92,10 +98,20 @@ struct PageWordsTests {
         (0..<count).map { Step(id: String($0), kind: .tool(words, state)) }.summary
       }
 
-      #expect([words.doing, words.did, words.code] == [tool.doing, tool.did, tool.code])
-      #expect((1...3).map { summary($0, .done) } == tool.done)
+      #expect([words.doing, words.done, words.code] == [tool.doing, tool.done, tool.code])
+      #expect((1...3).map { summary($0, .done) } == tool.summaries)
       #expect(summary(1, .waiting) == tool.waiting)
       #expect(summary(1, .skipped) == tool.skipped)
+    }
+  }
+
+  @Test func sumsUpDifferentStepsAsThePageDoes() throws {
+    for mixed in try Page.saved().mixed {
+      let steps = mixed.tools.enumerated().map { index, tool in
+        Step(id: String(index), kind: .tool(ToolWords(for: tool, Arguments()), .done))
+      }
+
+      #expect(steps.summary == mixed.summary)
     }
   }
 

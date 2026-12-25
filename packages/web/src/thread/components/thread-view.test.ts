@@ -1735,7 +1735,7 @@ it.live("pins a card above the message box, and puts a line in the thread once i
       .toHaveAttribute("aria-expanded", "false")
       .expect(
         HtmlLocator.role("button", {
-          name: "Asked about searching the web",
+          name: "Asked about searching the web for Kyoto concerts this weekend",
         }),
       )
       .toHaveCount(1)
@@ -1810,7 +1810,7 @@ it.live("says the search was skipped once the owner says not now", () =>
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .click(
         HtmlLocator.role("button", {
-          name: "Asked about searching the web",
+          name: "Asked about searching the web for Kyoto concerts this weekend",
         }),
       )
       .expect(Locator.text("Searching the web for Kyoto concerts this weekend · waiting for you"))

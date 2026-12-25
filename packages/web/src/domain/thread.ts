@@ -1,32 +1,18 @@
-import { DateTime, Predicate, Schema } from "effect";
+import { DateTime } from "effect";
 
 import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
-import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
+import { capital } from "@lumkin/words/capital.ts";
 import type { Why } from "@lumkin/words/failures.ts";
-import { connectionNames, credentialNames } from "./providers.ts";
+import { words } from "#words.ts";
+import { connectedWords, plain, type ToolWords, toolWords } from "./tool-words.ts";
 
 type Waiting = typeof WaitingMessage.Type;
 type ThreadEvent = typeof ThreadEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
-
-export interface ToolWords {
-  readonly doing: string;
-  readonly did: string;
-  readonly code?: string;
-  readonly tally?: Tally;
-}
-
-export interface Tally {
-  readonly one: string;
-  readonly many: (count: number) => string;
-}
-
-const times = (count: number) => (count === 2 ? "twice" : `${count} times`);
-const counted = (one: string, many: (count: number) => string): Tally => ({ one, many });
 
 export type Item =
   | { readonly kind: "day"; readonly key: string; readonly day: number }
@@ -95,308 +81,6 @@ export const textOf = (content: Content) =>
   content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
 const filesOf = (content: Content) => content.filter((part) => part.type === "file");
-
-const permissionNames: Readonly<Record<typeof Permission.Type, string>> = {
-  read_email: "read email",
-  write_drafts: "write drafts",
-  organize_email: "tidy email",
-  read_calendars: "see calendars",
-  change_events: "change events",
-};
-
-const permissionWords = (permission: string): ToolWords => {
-  const what = Schema.is(Permission)(permission)
-    ? `permission to ${permissionNames[permission]}`
-    : "permission";
-
-  return { doing: `Getting ${what}`, did: `Got ${what}` };
-};
-
-export const connectedWords = (connected: typeof Connected.Type) => {
-  switch (connected.kind) {
-    case "model":
-      return `Connected ${connectionNames[connected.provider]}`;
-    case "google":
-      return `Connected ${connected.account}${connected.without === undefined ? "" : `, without ${connected.without.join(" or ")}`}`;
-    case "permission":
-      return `Lumkin can ${permissionNames[connected.permission]} in ${connected.account}`;
-    case "telegram":
-      return `Connected @${connected.account}`;
-    case "search":
-      return "Connected Parallel";
-    case "transcription":
-      return "Turned on transcription";
-    case "machine":
-      return `Added ${connected.name}`;
-    case "ios":
-      return "Connected the Lumkin app";
-    case "large-files":
-      return "Turned on big files";
-    case "files":
-      return connected.did === "moved"
-        ? "Moved your files"
-        : connected.did === "deleted-old"
-          ? "Deleted the old copies"
-          : "Changed the bucket's key";
-    case "invite":
-      return `${connected.name} joined`;
-  }
-};
-
-const asString = (value: unknown) => (typeof value === "string" ? value : "");
-
-const scriptWords = (code: string): ToolWords => {
-  if (/\bemail\.\w+_draft\s*\(/.test(code)) {
-    return { doing: "Drafting an email", did: "Drafted an email" };
-  }
-  if (/\bemail\.update\s*\(/.test(code)) {
-    return { doing: "Updating email", did: "Updated email" };
-  }
-  if (/\bemail\.fetch_attachments\s*\(/.test(code)) {
-    return { doing: "Getting attachments", did: "Got attachments" };
-  }
-  if (/\bemail\.\w+\s*\(/.test(code)) {
-    return { doing: "Checking email", did: "Checked email" };
-  }
-  return {
-    doing: "Running a script",
-    did: "Ran a script",
-    tally: counted("ran a script", (n) => `ran ${n} scripts`),
-  };
-};
-
-const disconnectWords = (service: string, account: string): ToolWords => {
-  if (service === "transcription") {
-    return { doing: "Turning off transcription", did: "Turned off transcription" };
-  }
-  const provider = service === "model" ? account : service;
-  const what = Schema.is(ModelProvider)(provider)
-    ? `your ${credentialNames[provider]}`
-    : service === "model"
-      ? "a model"
-      : service === "search"
-        ? "Parallel"
-        : service === "telegram"
-          ? "Telegram"
-          : account || "Google";
-
-  return { doing: `Disconnecting ${what}`, did: `Disconnected ${what}` };
-};
-
-export const toolWords = (name: string, args: unknown): ToolWords => {
-  const arg = (key: string) => (Predicate.hasProperty(args, key) ? asString(args[key]) : "");
-
-  switch (name) {
-    case "workspace__shell":
-      return {
-        doing: "Running",
-        did: "Ran",
-        code: arg("command"),
-        tally: counted("ran a command", (n) => `ran ${n} commands`),
-      };
-    case "workspace__read":
-      return {
-        doing: "Reading",
-        did: "Read",
-        code: arg("path"),
-        tally: counted("read a file", (n) => `read ${n} files`),
-      };
-    case "workspace__write":
-      return {
-        doing: "Writing",
-        did: "Wrote",
-        code: arg("path"),
-        tally: counted("wrote a file", (n) => `wrote ${n} files`),
-      };
-    case "workspace__edit":
-      return {
-        doing: "Editing",
-        did: "Edited",
-        code: arg("path"),
-        tally: counted("edited a file", (n) => `edited ${n} files`),
-      };
-    case "thread__fetch_files":
-      return {
-        doing: "Getting your files",
-        did: "Got your files",
-        tally: counted("got your files", () => "got your files"),
-      };
-    case "thread__transcribe":
-      return {
-        doing: "Transcribing audio",
-        did: "Transcribed audio",
-        tally: counted("transcribed audio", () => "transcribed audio"),
-      };
-    case "web__fetch":
-      return {
-        doing: "Fetching",
-        did: "Fetched",
-        code: arg("url"),
-        tally: counted("fetched a page", (n) => `fetched ${n} pages`),
-      };
-    case "web__search":
-      return {
-        doing: "Searching the web for",
-        did: "Searched the web for",
-        code: arg("objective"),
-        tally: counted("searched the web", (n) => `searched the web ${times(n)}`),
-      };
-    case "settings__connect":
-      return arg("service") === "model"
-        ? { doing: "Connecting a model", did: "Connected a model" }
-        : arg("service") === "telegram"
-          ? { doing: "Connecting Telegram", did: "Connected Telegram" }
-          : arg("service") === "transcription"
-            ? { doing: "Turning on transcription", did: "Turned on transcription" }
-            : arg("service") === "files"
-              ? { doing: "Choosing where files are kept", did: "Chose where files are kept" }
-              : arg("service") === "search"
-                ? { doing: "Getting more web searches", did: "Got more web searches" }
-                : { doing: "Connecting Google", did: "Connected Google" };
-    case "machines__add":
-      return { doing: "Adding a machine", did: "Added a machine" };
-    case "settings__connect_ios":
-      return { doing: "Connecting the Lumkin app", did: "Connected the Lumkin app" };
-    case "settings__show_sign_ins":
-      return {
-        doing: "Finding where you're signed in",
-        did: "Showed where you're signed in",
-      };
-    case "settings__invite_person":
-      return { doing: `Inviting ${arg("name")}`, did: `Invited ${arg("name")}` };
-    case "machines__list":
-      return {
-        doing: "Checking your machines",
-        did: "Checked your machines",
-        tally: counted("checked your machines", () => "checked your machines"),
-      };
-    case "machines__rename":
-      return { doing: "Renaming a machine", did: "Renamed a machine" };
-    case "machines__remove":
-      return { doing: "Removing a machine", did: "Removed a machine" };
-    case "thread__close_card":
-      return { doing: "Closing a card", did: "Closed a card" };
-    case "settings__disconnect":
-      return disconnectWords(arg("service"), arg("account"));
-    case "settings__request_permission":
-      return permissionWords(arg("permission"));
-    case "codemode":
-      return scriptWords(arg("code"));
-    case "current_time":
-      return { doing: "Checking the time", did: "Checked the time" };
-    case "settings__read":
-      return {
-        doing: "Checking your settings",
-        did: "Checked your settings",
-        tally: counted("checked your settings", () => "checked your settings"),
-      };
-    case "change_setting":
-    case "settings__update":
-      return {
-        doing: "Changing a setting",
-        did: "Changed a setting",
-        tally: counted("changed a setting", (n) => `changed ${n} settings`),
-      };
-    case "thread__reply":
-      return {
-        doing: "Answering in a thread",
-        did: "Answered in a thread",
-        tally: counted("answered in a thread", (n) => `answered in ${n} threads`),
-      };
-    case "schedule__create_event_reminder":
-    case "schedule__create_reminder":
-      return {
-        doing: "Setting a reminder",
-        did: "Set a reminder",
-        tally: counted("set a reminder", (n) => `set ${n} reminders`),
-      };
-    case "schedule__update_event_reminder":
-    case "schedule__update_reminder":
-      return { doing: "Changing a reminder", did: "Changed a reminder" };
-    case "schedule__create_automation":
-      return { doing: `Setting up ${arg("name")}`, did: `Set up ${arg("name")}` };
-    case "schedule__list":
-      return {
-        doing: "Checking what's set up",
-        did: "Checked what's set up",
-        tally: counted("checked what's set up", () => "checked what's set up"),
-      };
-    case "schedule__update_automation":
-      return { doing: "Changing what's set up", did: "Changed what's set up" };
-    case "schedule__delete":
-      return { doing: "Deleting what was set up", did: "Deleted what was set up" };
-    case "calendar__create_event":
-      return {
-        doing: `Adding ${arg("title")} to your calendar`,
-        did: `Added ${arg("title")} to your calendar`,
-        tally: counted("added an event", (n) => `added ${n} events`),
-      };
-    case "calendar__list_events":
-      return {
-        doing: "Checking your calendar",
-        did: "Checked your calendar",
-        tally: counted("checked your calendar", () => "checked your calendar"),
-      };
-    case "calendar__update_event":
-      return {
-        doing: "Changing an event",
-        did: "Changed an event",
-        tally: counted("changed an event", (n) => `changed ${n} events`),
-      };
-    case "calendar__delete_event":
-      return {
-        doing: "Deleting an event",
-        did: "Deleted an event",
-        tally: counted("deleted an event", (n) => `deleted ${n} events`),
-      };
-    case "calendar__list_calendars":
-      return {
-        doing: "Checking your calendars",
-        did: "Checked your calendars",
-        tally: counted("checked your calendars", () => "checked your calendars"),
-      };
-    case "calendar__answer_invitation":
-      return { doing: "Answering an invitation", did: "Answered an invitation" };
-    case "calendar__set_main":
-      return { doing: "Changing where new events go", did: "Changed where new events go" };
-    case "calendar__share":
-      return { doing: "Changing who sees a calendar", did: "Changed who sees a calendar" };
-    case "history__query":
-      return {
-        doing: "Looking through your history",
-        did: "Looked through your history",
-        tally: counted("looked through your history", () => "looked through your history"),
-      };
-    case "thread__send_message":
-      return {
-        doing: "Sending a message",
-        did: "Sent a message",
-        tally: counted("sent a message", (n) => `sent ${n} messages`),
-      };
-    case "thread__send_files":
-      return {
-        doing: "Sending files",
-        did: "Sent files",
-        tally: counted("sent files", () => "sent files"),
-      };
-    case "outputs__read":
-      return { doing: "Reading the output", did: "Read the output" };
-    case "outputs__grep":
-      return {
-        doing: "Searching the output for",
-        did: "Searched the output for",
-        code: arg("pattern"),
-        tally: counted("searched the output", (n) => `searched the output ${times(n)}`),
-      };
-    default:
-      return {
-        doing: "Using",
-        did: "Used",
-        code: name,
-        tally: counted(`used ${name}`, () => `used ${name}`),
-      };
-  }
-};
 
 export const thoughtOf = (thinking: string) => {
   const [first = "", ...rest] = thinking.trim().split("\n");
@@ -519,7 +203,7 @@ export const project = (
         const did =
           connected === undefined
             ? asked?.kind === "tool"
-              ? asked.words.did
+              ? plain(asked.words.done, asked.words.code)
               : null
             : connectedWords(connected);
 
@@ -532,11 +216,11 @@ export const project = (
                 words:
                   connected === undefined || connected.kind === "permission" || did === null
                     ? tool.words
-                    : { doing: tool.words.doing, did },
+                    : { doing: tool.words.doing, done: did },
               },
         );
         if (answer === "connected" && did !== null) {
-          items.push({ kind: "connected", key: `answered-${event.id}`, words: did });
+          items.push({ kind: "connected", key: `answered-${event.id}`, words: capital(did) });
         }
         break;
       }
@@ -726,41 +410,40 @@ export const runningStep = (steps: ReadonlyArray<Step>) => {
   );
 };
 
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+const summarised = ({ words: said, state }: Extract<Step, { kind: "tool" }>) => {
+  const step = plain(said.doing, said.code);
+
+  return state === "skipped"
+    ? { once: words.summarySkipped({ step }) }
+    : state === "waiting"
+      ? { once: words.summaryAsked({ step }) }
+      : { once: said.once ?? plain(said.done, said.code), several: said.several };
+};
 
 export const summaryOf = (steps: ReadonlyArray<Step>) => {
-  const tallies = new Map<string, { readonly tally: Tally; count: number }>();
-
-  const count = (tally: Tally) => {
-    const found = tallies.get(tally.one);
-    if (found === undefined) {
-      tallies.set(tally.one, { tally, count: 1 });
-    } else {
-      found.count += 1;
-    }
-  };
+  const kinds = new Map<string, { readonly several: ToolWords["several"]; count: number }>();
 
   for (const step of steps) {
     if (step.kind === "tool") {
-      if (step.state === "skipped" || step.state === "waiting") {
-        const how = step.state === "skipped" ? "skipped" : "asked about";
-        const said = `${how} ${lowerFirst(step.words.doing.replace(/ for$/, ""))}`;
-        count(counted(said, () => said));
-        continue;
+      const { once, several } = summarised(step);
+      const found = kinds.get(once);
+
+      if (found === undefined) {
+        kinds.set(once, { several, count: 1 });
+      } else {
+        found.count += 1;
       }
-      const did = lowerFirst(step.words.did);
-      count(step.words.tally ?? counted(did, () => did));
     }
   }
-
-  const parts = [...tallies.values()].map(({ tally, count }) =>
-    count === 1 ? tally.one : tally.many(count),
+  const said = [...kinds].map(([once, { several, count }]) =>
+    count === 1 || several === undefined ? once : several(count),
   );
-  const shown =
-    parts.length > 3
-      ? `${parts.slice(0, 3).join(", ")} and ${parts.length - 3} more`
-      : parts.join(", ");
-  return shown === "" ? "Thought it over" : shown.charAt(0).toUpperCase() + shown.slice(1);
+  const [first = words.summaryThoughtItOver, ...others] = said.slice(0, 3);
+  const listed = others.reduce((steps, step) => words.summaryList({ steps, step }), first);
+
+  return capital(
+    said.length > 3 ? words.summaryMore({ steps: listed, count: said.length - 3 }) : listed,
+  );
 };
 
 const lastWordsOf = (event: ThreadEvent) => {

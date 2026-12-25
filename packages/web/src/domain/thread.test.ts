@@ -3,7 +3,9 @@ import { describe, expect, it } from "@effect/vitest";
 import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Connected as ConnectedSchema } from "@lumkin/api/providers.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
+import { gap } from "@lumkin/words/around.ts";
 import { uuid } from "#workbench/uuid.ts";
+import { toolWords } from "./tool-words.ts";
 import {
   dayOf,
   firstNew,
@@ -14,7 +16,6 @@ import {
   runningStep,
   summaryOf,
   threadLines,
-  toolWords,
   withSent,
   type Step,
 } from "./thread.ts";
@@ -99,7 +100,13 @@ describe("project", () => {
         {
           kind: "tool",
           key: "tool-call-1",
-          words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
+          words: {
+            doing: `running ${gap}`,
+            done: `ran ${gap}`,
+            code: "ls",
+            once: "ran a command",
+            several: expect.any(Function),
+          },
           state: "done",
           outputIn: uuid(4),
           failed: false,
@@ -112,56 +119,70 @@ describe("project", () => {
 
   it("says in plain words what changing a setting or answering in a thread did", () => {
     expect(toolWords("settings__update", { key: "ui.show_steps", value: true })).toEqual({
-      doing: "Changing a setting",
-      did: "Changed a setting",
-      tally: { one: "changed a setting", many: expect.any(Function) },
+      doing: "changing a setting",
+      done: "changed a setting",
+      several: expect.any(Function),
     });
-    expect(toolWords("settings__update", {}).tally?.many(2)).toBe("changed 2 settings");
-    expect(toolWords("thread__reply", {}).did).toBe("Answered in a thread");
-    expect(toolWords("thread__reply", {}).tally?.many(3)).toBe("answered in 3 threads");
-    expect(toolWords("thread__transcribe", { from_messages: [3] }).did).toBe("Transcribed audio");
+    expect(toolWords("settings__update", {}).several?.(2)).toBe("changed 2 settings");
+    expect(toolWords("thread__reply", {}).done).toBe("answered in a thread");
+    expect(toolWords("thread__reply", {}).several?.(3)).toBe("answered in 3 threads");
+    expect(toolWords("thread__transcribe", { from_messages: [3] }).done).toBe("transcribed audio");
     expect(toolWords("thread__fetch_files", { from_messages: [3] })).toMatchObject({
-      doing: "Getting your files",
-      did: "Got your files",
+      doing: "getting your files",
+      done: "got your files",
     });
-    expect(toolWords("settings__connect", { service: "model" }).did).toBe("Connected a model");
-    expect(toolWords("settings__connect", { service: "google" }).did).toBe("Connected Google");
-    expect(toolWords("settings__connect", { service: "search" }).did).toBe("Got more web searches");
-    expect(toolWords("settings__connect", { service: "transcription" }).did).toBe(
-      "Turned on transcription",
+    expect(toolWords("settings__connect", { service: "model" }).done).toBe("connected a model");
+    expect(toolWords("settings__connect", { service: "google" }).done).toBe("connected Google");
+    expect(toolWords("settings__connect", { service: "search" }).done).toBe(
+      "got more web searches",
     );
-    expect(toolWords("settings__disconnect", { service: "transcription" }).did).toBe(
-      "Turned off transcription",
+    expect(toolWords("settings__connect", { service: "transcription" }).done).toBe(
+      "turned on transcription",
+    );
+    expect(toolWords("settings__disconnect", { service: "transcription" }).done).toBe(
+      "turned off transcription",
     );
     for (const input of [
       { service: "model", account: "chatgpt_plan" },
       { service: "chatgpt_plan" },
     ]) {
-      expect(toolWords("settings__disconnect", input).did).toBe("Disconnected your ChatGPT plan");
+      expect(toolWords("settings__disconnect", input).done).toBe("disconnected your ChatGPT plan");
     }
-    expect(toolWords("settings__disconnect", { service: "model" }).did).toBe(
-      "Disconnected a model",
+    expect(toolWords("settings__disconnect", { service: "model" }).done).toBe(
+      "disconnected a model",
+    );
+  });
+
+  it("names a step from before its tool was renamed", () => {
+    const events = [
+      input(1, "Disconnect Google."),
+      responded([{ type: "toolCall", id: "call-1", name: "disconnect", arguments: {} }], "toolUse"),
+      logged({ type: "answered", data: { toolCallId: "call-1", answer: "connected" } }),
+    ];
+
+    expect(project(events, [], zone).items).toContainEqual(
+      expect.objectContaining({ kind: "connected", words: "Used disconnect" }),
     );
   });
 
   it("says which services a script used, and which account was connected", () => {
     expect(toolWords("codemode", { code: 'return await email.search({ text: "x" })' })).toEqual({
-      doing: "Checking email",
-      did: "Checked email",
+      doing: "checking email",
+      done: "checked email",
     });
-    expect(toolWords("codemode", { code: "await email.list_drafts({})" }).did).toBe(
-      "Checked email",
+    expect(toolWords("codemode", { code: "await email.list_drafts({})" }).done).toBe(
+      "checked email",
     );
-    expect(toolWords("codemode", { code: "await email.update_draft({ draft })" }).did).toBe(
-      "Drafted an email",
+    expect(toolWords("codemode", { code: "await email.update_draft({ draft })" }).done).toBe(
+      "drafted an email",
     );
-    expect(toolWords("codemode", { code: "email.fetch_attachments({ attachments })" }).did).toBe(
-      "Got attachments",
+    expect(toolWords("codemode", { code: "email.fetch_attachments({ attachments })" }).done).toBe(
+      "got attachments",
     );
-    expect(toolWords("codemode", { code: "await email.update({ thread })" }).did).toBe(
-      "Updated email",
+    expect(toolWords("codemode", { code: "await email.update({ thread })" }).done).toBe(
+      "updated email",
     );
-    expect(toolWords("codemode", { code: 'return await docs("email")' }).did).toBe("Ran a script");
+    expect(toolWords("codemode", { code: 'return await docs("email")' }).done).toBe("ran a script");
 
     const connect = {
       type: "toolCall" as const,
@@ -186,7 +207,7 @@ describe("project", () => {
     ];
 
     expect(project(events, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject({
-      words: { doing: "Connecting Google", did: "Connected you@gmail.com" },
+      words: { doing: "connecting Google", done: "connected you@gmail.com" },
       state: "done",
     });
 
@@ -199,7 +220,10 @@ describe("project", () => {
     ];
 
     expect(project(connectedBot, [], zone).items.find(({ kind }) => kind === "tool")).toMatchObject(
-      { words: { doing: "Connecting Telegram", did: "Connected @lumkin_home_bot" }, state: "done" },
+      {
+        words: { doing: "connecting Telegram", done: "connected @lumkin_home_bot" },
+        state: "done",
+      },
     );
 
     const model = { ...connect, arguments: { service: "model" } };
@@ -212,7 +236,7 @@ describe("project", () => {
 
     expect(
       project(connectedModel, [], zone).items.find(({ kind }) => kind === "tool"),
-    ).toMatchObject({ words: { did: "Connected OpenAI API" }, state: "done" });
+    ).toMatchObject({ words: { done: "connected OpenAI API" }, state: "done" });
 
     const permission = {
       ...connect,
@@ -256,7 +280,7 @@ describe("project", () => {
     const { items } = project(added, [], zone);
 
     expect(items.find(({ kind }) => kind === "tool")).toMatchObject({
-      words: { doing: "Adding a machine", did: "Added optiplex" },
+      words: { doing: "adding a machine", done: "added optiplex" },
       state: "done",
     });
     expect(items.find(({ kind }) => kind === "connected")).toMatchObject({
@@ -278,7 +302,7 @@ describe("project", () => {
     ).items;
 
     expect(invited.find(({ kind }) => kind === "tool")).toMatchObject({
-      words: { doing: "Inviting Ana", did: "Ana joined" },
+      words: { doing: "inviting Ana", done: "Ana joined" },
     });
   });
 
@@ -424,7 +448,13 @@ describe("project", () => {
       {
         kind: "tool",
         key: "tool-call-1",
-        words: { doing: "Running", did: "Ran", code: "ls", tally: expect.anything() },
+        words: {
+          doing: `running ${gap}`,
+          done: `ran ${gap}`,
+          code: "ls",
+          once: "ran a command",
+          several: expect.any(Function),
+        },
         state: "stopped",
         outputIn: null,
         failed: false,

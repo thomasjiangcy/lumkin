@@ -21,7 +21,8 @@ import {
 } from "../api/src/providers.ts";
 import { en } from "../words/src/en.ts";
 import { failureWords } from "../words/src/failures.ts";
-import { connectedWords, summaryOf, type ToolWords, toolWords } from "../web/src/domain/thread.ts";
+import { summaryOf } from "../web/src/domain/thread.ts";
+import { connectedWords, type ToolWords, toolWords } from "../web/src/domain/tool-words.ts";
 import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
@@ -31,13 +32,11 @@ import { providerOf } from "../web/src/domain/providers.ts";
 import { problemOf, problemTitle } from "../web/src/domain/problems.ts";
 import { uuid } from "../web/src/workbench/uuid.ts";
 
-const source = readFileSync(join(import.meta.dirname, "../web/src/domain/thread.ts"), "utf8");
+const source = readFileSync(join(import.meta.dirname, "../web/src/domain/tool-words.ts"), "utf8");
 const tools = new Set(
-  [
-    ...source
-      .slice(source.indexOf("export const toolWords"), source.indexOf("export const thoughtOf"))
-      .matchAll(/case "(\w+)":/g),
-  ].map(([, tool = ""]) => tool),
+  [...source.slice(source.indexOf("export const toolWords")).matchAll(/case "(\w+)":/g)].map(
+    ([, tool = ""]) => tool,
+  ),
 );
 
 const values = {
@@ -86,6 +85,7 @@ const connected = [
   ...ModelProvider.literals.map((provider) => ({ kind: "model" as const, provider })),
   { kind: "google" as const, account: "ana@example.com" },
   { kind: "google" as const, account: "ana@example.com", without: ["email" as const] },
+  { kind: "google" as const, account: "ana@example.com", without: ["calendars" as const] },
   {
     kind: "google" as const,
     account: "ana@example.com",
@@ -226,9 +226,9 @@ const files = [
   { ...stored, mediaType: "application/zip", size: 12_400_000 },
 ];
 
-const summary = (words: ToolWords, count: number, state: "done" | "waiting" | "skipped" = "done") =>
+const summary = (said: ReadonlyArray<ToolWords>, state: "done" | "waiting" | "skipped" = "done") =>
   summaryOf(
-    Array.from({ length: count }, (_, index) => ({
+    said.map((words, index) => ({
       kind: "tool",
       key: String(index),
       words,
@@ -238,21 +238,28 @@ const summary = (words: ToolWords, count: number, state: "done" | "waiting" | "s
     })),
   );
 
+const mixed = ["workspace__read", "web__search", "workspace__read", "current_time", "codemode"];
+
 it("gives the app's tests what the page says, for the app to say the same", async () => {
   const page = {
     tools: calls.map((call) => {
       const said = toolWords(call.tool, call.arguments);
-      const { doing, did, code } = said;
+      const { doing, done, code } = said;
 
       return {
         ...call,
         doing,
-        did,
+        done,
         code,
-        done: [1, 2, 3].map((count) => summary(said, count)),
-        waiting: summary(said, 1, "waiting"),
-        skipped: summary(said, 1, "skipped"),
+        summaries: [1, 2, 3].map((count) => summary(Array.from({ length: count }, () => said))),
+        waiting: summary([said], "waiting"),
+        skipped: summary([said], "skipped"),
       };
+    }),
+    mixed: [0, 2, 4, 5].map((count) => {
+      const tools = mixed.slice(0, count);
+
+      return { tools, summary: summary(tools.map((tool) => toolWords(tool, {}))) };
     }),
     asks: asks.map((ask) => ({ ask, title: titleFor(ask) })),
     services: services.map((service) => {

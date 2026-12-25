@@ -1,0 +1,345 @@
+import { Predicate, Schema } from "effect";
+
+import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
+import { gap } from "@lumkin/words/around.ts";
+import { servicesIn } from "@lumkin/words/failures.ts";
+import { onPlan } from "./providers.ts";
+import { words } from "#words.ts";
+
+export interface ToolWords {
+  readonly doing: string;
+  readonly done: string;
+  readonly code?: string;
+  readonly once?: string;
+  readonly several?: (count: number) => string;
+}
+
+const services = servicesIn(words);
+
+export const plain = (text: string, code = "") => text.replace(gap, () => code).trim();
+
+const permissions: Readonly<Record<typeof Permission.Type, string>> = {
+  read_email: words.permissionsReadEmail,
+  write_drafts: words.permissionsWriteDrafts,
+  organize_email: words.permissionsOrganizeEmail,
+  read_calendars: words.permissionsReadCalendars,
+  change_events: words.permissionsChangeEvents,
+};
+
+const step = (doing: string, done: string, several?: ToolWords["several"]): ToolWords => ({
+  doing,
+  done,
+  ...(several === undefined ? {} : { several }),
+});
+
+const withCode = (
+  code: string,
+  doing: (gaps: { readonly code: string }) => string,
+  done: (gaps: { readonly code: string }) => string,
+  once: string,
+  several: (gaps: { readonly count: number }) => string,
+  twice?: string,
+): ToolWords => ({
+  doing: doing({ code: gap }),
+  done: done({ code: gap }),
+  code,
+  once,
+  several: (count) => (count === 2 && twice !== undefined ? twice : several({ count })),
+});
+
+const connecting = (name: string) =>
+  step(words.stepsConnectDoing({ name }), words.stepsConnectDone({ name }));
+
+export const connectedWords = (connected: typeof Connected.Type) => {
+  switch (connected.kind) {
+    case "model": {
+      const service = services[connected.provider];
+
+      return onPlan.has(connected.provider)
+        ? words.connectedPlan({ service })
+        : words.connectedApi({ service });
+    }
+    case "google": {
+      const { account, without = [] } = connected;
+
+      return without.length > 1
+        ? words.connectedWithoutBoth({ account })
+        : without.includes("email")
+          ? words.connectedWithoutEmail({ account })
+          : without.includes("calendars")
+            ? words.connectedWithoutCalendars({ account })
+            : words.stepsConnectDone({ name: account });
+    }
+    case "permission":
+      return words.connectedPermission({
+        what: permissions[connected.permission],
+        account: connected.account,
+      });
+    case "telegram":
+      return words.stepsConnectDone({ name: `@${connected.account}` });
+    case "search":
+      return words.stepsConnectDone({ name: words.servicesSearch });
+    case "transcription":
+      return words.stepsTurnOnTranscriptionDone;
+    case "machine":
+      return words.connectedMachine({ name: connected.name });
+    case "ios":
+      return words.stepsConnectAppDone;
+    case "large-files":
+      return words.connectedLargeFiles;
+    case "files":
+      return connected.did === "moved"
+        ? words.connectedMovedFiles
+        : connected.did === "deleted-old"
+          ? words.connectedDeletedOldFiles
+          : words.connectedChangedFilesKey;
+    case "invite":
+      return words.connectedPerson({ name: connected.name });
+  }
+};
+
+const connectWords = (service: string) => {
+  switch (service) {
+    case "model":
+      return step(words.stepsConnectModelDoing, words.stepsConnectModelDone);
+    case "telegram":
+      return connecting(words.servicesTelegram);
+    case "transcription":
+      return step(words.stepsTurnOnTranscriptionDoing, words.stepsTurnOnTranscriptionDone);
+    case "files":
+      return step(words.stepsChooseFileStoreDoing, words.stepsChooseFileStoreDone);
+    case "search":
+      return step(words.stepsGetMoreSearchesDoing, words.stepsGetMoreSearchesDone);
+    default:
+      return connecting(words.servicesGoogle);
+  }
+};
+
+const disconnectWords = (service: string, account: string) => {
+  const provider = service === "model" ? account : service;
+
+  if (Schema.is(ModelProvider)(provider)) {
+    const named = { service: services[provider] };
+
+    return onPlan.has(provider)
+      ? step(words.stepsDisconnectPlanDoing(named), words.stepsDisconnectPlanDone(named))
+      : step(words.stepsDisconnectKeyDoing(named), words.stepsDisconnectKeyDone(named));
+  }
+  if (service === "model") {
+    return step(words.stepsDisconnectModelDoing, words.stepsDisconnectModelDone);
+  }
+  if (service === "transcription") {
+    return step(words.stepsTurnOffTranscriptionDoing, words.stepsTurnOffTranscriptionDone);
+  }
+  const name =
+    service === "search"
+      ? words.servicesSearch
+      : service === "telegram"
+        ? words.servicesTelegram
+        : account || words.servicesGoogle;
+
+  return step(words.stepsDisconnectDoing({ name }), words.stepsDisconnectDone({ name }));
+};
+
+const permissionWords = (permission: string) => {
+  if (!Schema.is(Permission)(permission)) {
+    return step(words.stepsGetPermissionDoing, words.stepsGetPermissionDone);
+  }
+  const what = permissions[permission];
+
+  return step(words.stepsGetPermissionToDoing({ what }), words.stepsGetPermissionToDone({ what }));
+};
+
+const scriptWords = (code: string) => {
+  if (/\bemail\.\w+_draft\s*\(/.test(code)) {
+    return step(words.stepsDraftEmailDoing, words.stepsDraftEmailDone);
+  }
+  if (/\bemail\.update\s*\(/.test(code)) {
+    return step(words.stepsUpdateEmailDoing, words.stepsUpdateEmailDone);
+  }
+  if (/\bemail\.fetch_attachments\s*\(/.test(code)) {
+    return step(words.stepsGetAttachmentsDoing, words.stepsGetAttachmentsDone);
+  }
+  if (/\bemail\.\w+\s*\(/.test(code)) {
+    return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
+  }
+  return step(words.stepsRunScriptDoing, words.stepsRunScriptDone, (count) =>
+    words.stepsRunScriptTimes({ count }),
+  );
+};
+
+export const toolWords = (name: string, args: unknown): ToolWords => {
+  const arg = (key: string) => {
+    const value = Predicate.hasProperty(args, key) ? args[key] : undefined;
+
+    return typeof value === "string" ? value : "";
+  };
+
+  switch (name) {
+    case "workspace__shell":
+      return withCode(
+        arg("command"),
+        words.stepsRunCommandDoing,
+        words.stepsRunCommandDone,
+        words.stepsRunCommandOnce,
+        words.stepsRunCommandTimes,
+      );
+    case "workspace__read":
+      return withCode(
+        arg("path"),
+        words.stepsReadFileDoing,
+        words.stepsReadFileDone,
+        words.stepsReadFileOnce,
+        words.stepsReadFileTimes,
+      );
+    case "workspace__write":
+      return withCode(
+        arg("path"),
+        words.stepsWriteFileDoing,
+        words.stepsWriteFileDone,
+        words.stepsWriteFileOnce,
+        words.stepsWriteFileTimes,
+      );
+    case "workspace__edit":
+      return withCode(
+        arg("path"),
+        words.stepsEditFileDoing,
+        words.stepsEditFileDone,
+        words.stepsEditFileOnce,
+        words.stepsEditFileTimes,
+      );
+    case "web__fetch":
+      return withCode(
+        arg("url"),
+        words.stepsReadPageDoing,
+        words.stepsReadPageDone,
+        words.stepsReadPageOnce,
+        words.stepsReadPageTimes,
+      );
+    case "web__search":
+      return withCode(
+        arg("objective"),
+        words.stepsSearchWebDoing,
+        words.stepsSearchWebDone,
+        words.stepsSearchWebOnce,
+        words.stepsSearchWebTimes,
+        words.stepsSearchWebTwice,
+      );
+    case "outputs__grep":
+      return withCode(
+        arg("pattern"),
+        words.stepsSearchOutputDoing,
+        words.stepsSearchOutputDone,
+        words.stepsSearchOutputOnce,
+        words.stepsSearchOutputTimes,
+        words.stepsSearchOutputTwice,
+      );
+    case "codemode":
+      return scriptWords(arg("code"));
+    case "settings__connect":
+      return connectWords(arg("service"));
+    case "settings__disconnect":
+      return disconnectWords(arg("service"), arg("account"));
+    case "settings__request_permission":
+      return permissionWords(arg("permission"));
+    case "settings__invite_person": {
+      const invited = { name: arg("name") };
+
+      return step(words.stepsInviteDoing(invited), words.stepsInviteDone(invited));
+    }
+    case "schedule__create_automation": {
+      const automation = { name: arg("name") };
+
+      return step(words.stepsSetUpDoing(automation), words.stepsSetUpDone(automation));
+    }
+    case "calendar__create_event": {
+      const event = { title: arg("title") };
+
+      return {
+        doing: words.stepsAddEventDoing(event),
+        done: words.stepsAddEventDone(event),
+        once: words.stepsAddEventOnce,
+        several: (count) => words.stepsAddEventTimes({ count }),
+      };
+    }
+    case "change_setting":
+    case "settings__update":
+      return step(words.stepsChangeSettingDoing, words.stepsChangeSettingDone, (count) =>
+        words.stepsChangeSettingTimes({ count }),
+      );
+    case "thread__reply":
+      return step(words.stepsAnswerInThreadDoing, words.stepsAnswerInThreadDone, (count) =>
+        words.stepsAnswerInThreadTimes({ count }),
+      );
+    case "thread__send_message":
+      return step(words.stepsSendMessageDoing, words.stepsSendMessageDone, (count) =>
+        words.stepsSendMessageTimes({ count }),
+      );
+    case "schedule__create_event_reminder":
+    case "schedule__create_reminder":
+      return step(words.stepsSetReminderDoing, words.stepsSetReminderDone, (count) =>
+        words.stepsSetReminderTimes({ count }),
+      );
+    case "calendar__update_event":
+      return step(words.stepsChangeEventDoing, words.stepsChangeEventDone, (count) =>
+        words.stepsChangeEventTimes({ count }),
+      );
+    case "calendar__delete_event":
+      return step(words.stepsDeleteEventDoing, words.stepsDeleteEventDone, (count) =>
+        words.stepsDeleteEventTimes({ count }),
+      );
+    case "settings__connect_ios":
+      return step(words.stepsConnectAppDoing, words.stepsConnectAppDone);
+    case "settings__show_sign_ins":
+      return step(words.stepsShowSignInsDoing, words.stepsShowSignInsDone);
+    case "machines__add":
+      return step(words.stepsAddMachineDoing, words.stepsAddMachineDone);
+    case "machines__list":
+      return step(words.stepsCheckMachinesDoing, words.stepsCheckMachinesDone);
+    case "machines__rename":
+      return step(words.stepsRenameMachineDoing, words.stepsRenameMachineDone);
+    case "machines__remove":
+      return step(words.stepsRemoveMachineDoing, words.stepsRemoveMachineDone);
+    case "thread__fetch_files":
+      return step(words.stepsGetFilesDoing, words.stepsGetFilesDone);
+    case "thread__send_files":
+      return step(words.stepsSendFilesDoing, words.stepsSendFilesDone);
+    case "thread__transcribe":
+      return step(words.stepsTranscribeDoing, words.stepsTranscribeDone);
+    case "thread__close_card":
+      return step(words.stepsCloseCardDoing, words.stepsCloseCardDone);
+    case "current_time":
+      return step(words.stepsCheckTimeDoing, words.stepsCheckTimeDone);
+    case "settings__read":
+      return step(words.stepsCheckSettingsDoing, words.stepsCheckSettingsDone);
+    case "schedule__update_event_reminder":
+    case "schedule__update_reminder":
+      return step(words.stepsChangeReminderDoing, words.stepsChangeReminderDone);
+    case "schedule__list":
+      return step(words.stepsCheckSetUpDoing, words.stepsCheckSetUpDone);
+    case "schedule__update_automation":
+      return step(words.stepsChangeSetUpDoing, words.stepsChangeSetUpDone);
+    case "schedule__delete":
+      return step(words.stepsDeleteSetUpDoing, words.stepsDeleteSetUpDone);
+    case "calendar__list_events":
+      return step(words.stepsCheckCalendarDoing, words.stepsCheckCalendarDone);
+    case "calendar__list_calendars":
+      return step(words.stepsCheckCalendarsDoing, words.stepsCheckCalendarsDone);
+    case "calendar__answer_invitation":
+      return step(words.stepsAnswerInvitationDoing, words.stepsAnswerInvitationDone);
+    case "calendar__set_main":
+      return step(words.stepsSetMainCalendarDoing, words.stepsSetMainCalendarDone);
+    case "calendar__share":
+      return step(words.stepsShareCalendarDoing, words.stepsShareCalendarDone);
+    case "history__query":
+      return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
+    case "outputs__read":
+      return step(words.stepsReadOutputDoing, words.stepsReadOutputDone);
+    default:
+      return {
+        doing: words.stepsUseToolDoing({ code: gap }),
+        done: words.stepsUseToolDone({ code: gap }),
+        code: name,
+      };
+  }
+};
