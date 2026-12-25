@@ -202,7 +202,7 @@ struct AudioRow: View {
 struct SpokenWords: View {
   let file: SentFile
   let isWaiting: Bool
-  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+  let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
   @Environment(FileShelf.self) private var shelf
 
@@ -261,20 +261,25 @@ struct FileRow: View {
   private var hasFailed: Bool { file.hash != nil && opener.failed == file.hash }
 }
 
-struct Fetching: View {
+struct Turning: View {
   @State private var turns = false
 
+  var body: some View {
+    Circle()
+      .trim(from: 0, to: 0.28)
+      .stroke(.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+      .rotationEffect(.degrees(turns ? 360 : 0))
+      .animation(.linear(duration: .spin).repeatForever(autoreverses: false), value: turns)
+      .onAppear { turns = true }
+  }
+}
+
+struct Fetching: View {
   var body: some View {
     RoundedRectangle(cornerRadius: .cornerControl)
       .fill(.bg)
       .overlay {
-        Circle()
-          .trim(from: 0, to: 0.28)
-          .stroke(.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-          .padding(.space8)
-          .rotationEffect(.degrees(turns ? 360 : 0))
-          .animation(.linear(duration: .spin).repeatForever(autoreverses: false), value: turns)
+        Turning().padding(.space8)
       }
-      .onAppear { turns = true }
   }
 }

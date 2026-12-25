@@ -132,13 +132,13 @@ struct ConversationScreen: View {
     }
   }
 
-  private func toggle(_ id: ThreadItem.ID, folds: Bool, _ change: @escaping () -> Void) {
+  private func toggle(_ id: ThreadItem.ID, toStart: Bool, _ change: @escaping () -> Void) {
     let start = place.tops[id] ?? 0
-    let startsAbove = folds && start < place.top
+    let startsAbove = toStart && start < place.top
 
     follows = false
     if startsAbove { place.folding = (start, place.top) }
-    withAnimation(still || startsAbove ? nil : folds ? .change : .arrive, change) {
+    withAnimation(still || startsAbove ? nil : toStart ? .change : .arrive, change) {
       follows = place.top >= place.end - 24
       place.isHeldAtEnd = follows
     }
@@ -255,7 +255,7 @@ struct ConversationScreen: View {
       select: { starts in
         if starts { selecting = id } else if selecting == id { selecting = nil }
       },
-      toggle: { folds, change in toggle(id, folds: folds, change) })
+      toggle: { toStart, change in toggle(id, toStart: toStart, change) })
   }
 
   private func isLast(_ index: Int) -> Bool {

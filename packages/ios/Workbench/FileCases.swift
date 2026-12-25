@@ -165,6 +165,11 @@ extension FileSource {
   static let bundled = FileSource { file in
     guard let place = place(of: file) else { throw CocoaError(.fileNoSuchFile) }
     return place
+  } touched: { file in
+    let place = URL.temporaryDirectory.appending(path: file.name)
+    try Data("# Karuizawa\n\n- The Prince, a five-minute walk\n- Hotel Cypress, by bus\n".utf8)
+      .write(to: place)
+    return place
   } asset: { file in
     place(of: file).map { AVURLAsset(url: $0) }
   } upload: { prepared, told in
@@ -181,6 +186,9 @@ extension FileSource {
   }
 
   static let stuck = FileSource { _ in
+    try await Task.sleep(for: .seconds(3600))
+    throw CocoaError(.fileNoSuchFile)
+  } touched: { _ in
     try await Task.sleep(for: .seconds(3600))
     throw CocoaError(.fileNoSuchFile)
   } asset: { _ in

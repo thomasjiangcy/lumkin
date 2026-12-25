@@ -50,6 +50,17 @@ const reading = [
       },
     ],
   },
+  {
+    id: "hotel",
+    match: { textContains: "Write down the hotel.", hasToolResult: false },
+    reply: [
+      {
+        type: "tool_call",
+        name: "workspace__write",
+        arguments: { path: "notes/hotel", content: "The Prince" },
+      },
+    ],
+  },
   ...connectingIOS.slice(1),
 ];
 

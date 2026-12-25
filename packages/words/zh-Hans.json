@@ -200,6 +200,26 @@
   "summary.asked": "询问是否{step}",
   "summary.thoughtItOver": "思考了一下",
 
+  "stepFacts.pagesFound": {
+    "other": "找到 {count} 个网页"
+  },
+  "stepFacts.nothingFound": "没有找到",
+  "stepFacts.didNotLoad": "没能打开",
+  "stepFacts.read": "已读取",
+  "stepFacts.written": "已写入",
+  "stepFacts.edited": "已编辑",
+  "stepFacts.added": {
+    "other": "新增 {count} 行"
+  },
+  "stepFacts.removed": {
+    "other": "删除 {count} 行"
+  },
+  "stepFacts.changed": {
+    "other": "修改 {count} 行"
+  },
+  "stepFacts.both": "{added}，{removed}",
+  "stepFacts.opensPage": "打开网页",
+
   "stepStates.failed": "失败",
   "stepStates.stopped": "已停止",
   "stepStates.skipped": "已跳过",

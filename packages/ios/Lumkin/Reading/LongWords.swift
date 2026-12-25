@@ -6,7 +6,7 @@ struct LongWords: View {
   var isSelecting = false
   var press: CGPoint?
   var selected: () -> Void = {}
-  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+  let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
   @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
   @State private var unfolded = false

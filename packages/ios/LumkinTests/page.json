@@ -99,16 +99,16 @@
         "name": "Morning summary",
         "title": "Dentist"
       },
-      "doing": "fetching ￼",
-      "done": "fetched ￼",
+      "doing": "reading ￼",
+      "done": "read ￼",
       "code": "https://example.com",
       "summaries": [
-        "Fetched a page",
-        "Fetched 2 pages",
-        "Fetched 3 pages"
+        "Read a page",
+        "Read 2 pages",
+        "Read 3 pages"
       ],
-      "waiting": "Asked about fetching https://example.com",
-      "skipped": "Skipped fetching https://example.com"
+      "waiting": "Asked about reading https://example.com",
+      "skipped": "Skipped reading https://example.com"
     },
     {
       "tool": "web__search",

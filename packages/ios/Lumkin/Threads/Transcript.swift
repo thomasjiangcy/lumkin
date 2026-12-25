@@ -67,8 +67,10 @@ nonisolated private struct Telling {
     case .toolStarted(let started):
       update(started.toolCallId) { $0 = .running }
     case .toolFinished(let finished):
-      update(finished.toolCallId) {
-        $0 =
+      change(finished.toolCallId) { step, _, state in
+        step.pages = finished.pages
+        step.file = finished.file.map { TouchedFile($0, in: event) }
+        state =
           finished.stopped == true
           ? .stopped : finished.asked == true ? .waiting : finished.isError ? .failed : .done
       }
@@ -169,7 +171,9 @@ nonisolated private struct Telling {
       case .toolCall(let id, let name, let arguments) where part.isStep:
         let words = ToolWords(for: name, arguments)
         calls[id] = .current(
-          step("tool-\(id)", .tool(words, .asked), event.seq))
+          step(
+            "tool-\(id)", .tool(words, .asked), event.seq,
+            about: Step.Subject(of: name, arguments)))
       case .text(let text) where !text.isBlank:
         let isLast = parts[(index + 1)...].allSatisfy {
           if case .text(let text) = $0 { text.isBlank } else { true }
@@ -189,7 +193,9 @@ nonisolated private struct Telling {
   }
 
   @discardableResult
-  private mutating func step(_ id: String, _ kind: Step.Kind, _ seq: Int) -> Int {
+  private mutating func step(
+    _ id: String, _ kind: Step.Kind, _ seq: Int, about subject: Step.Subject? = nil
+  ) -> Int {
     for said in turn.said {
       if case .lumkin(let message) = said.kind {
         turn.steps.append(Step(id: said.id, kind: .said(message.text)))
@@ -197,7 +203,7 @@ nonisolated private struct Telling {
       turn.stepsSeq = turn.stepsSeq ?? said.seq
     }
     turn.said.removeAll(where: \.isMessage)
-    turn.steps.append(Step(id: id, kind: kind))
+    turn.steps.append(Step(id: id, kind: kind, subject: subject))
     turn.stepsSeq = turn.stepsSeq ?? seq
     return turn.steps.count - 1
   }
@@ -206,7 +212,7 @@ nonisolated private struct Telling {
     var did = answered.connected?.words
     let hasWords = did != nil && answered.connected?.kind != "permission"
 
-    change(answered.toolCallId) { words, state in
+    change(answered.toolCallId) { _, words, state in
       did = did ?? words.plainDone
       if answered.answer == "declined" {
         state = .skipped
@@ -222,17 +228,19 @@ nonisolated private struct Telling {
   }
 
   private mutating func update(_ call: String, _ update: (inout Step.State) -> Void) {
-    change(call) { _, state in update(&state) }
+    change(call) { _, _, state in update(&state) }
   }
 
   private mutating func change(
-    _ call: String, _ change: (inout ToolWords, inout Step.State) -> Void
+    _ call: String, _ change: (inout Step, inout ToolWords, inout Step.State) -> Void
   ) {
     func changed(_ step: Step) -> Step {
       guard case .tool(var words, var state) = step.kind else { return step }
 
-      change(&words, &state)
-      return Step(id: step.id, kind: .tool(words, state))
+      var step = step
+      change(&step, &words, &state)
+      step.kind = .tool(words, state)
+      return step
     }
 
     switch calls[call] {

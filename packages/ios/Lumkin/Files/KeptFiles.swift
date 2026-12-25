@@ -15,6 +15,12 @@ final class KeptFiles {
     directory.appending(path: hash).appending(path: file.nameOnDisk)
   }
 
+  func place(for file: TouchedFile) -> URL {
+    let named = SentFile(mediaType: "text/plain", name: file.name)
+
+    return directory.appending(path: file.event).appending(path: named.nameOnDisk)
+  }
+
   func has(_ place: URL) -> Bool {
     FileManager.default.fileExists(atPath: place.path(percentEncoded: false))
   }
@@ -26,6 +32,12 @@ final class KeptFiles {
     try FileManager.default.createDirectory(
       at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
     if !has(place) { try FileManager.default.moveItem(at: fetched, to: place) }
+  }
+
+  func replace(_ fetched: URL, at place: URL) throws -> URL {
+    if !isForgotten { try? FileManager.default.removeItem(at: place) }
+    try keep(fetched, at: place)
+    return place
   }
 
   func startOver() -> KeptFiles {

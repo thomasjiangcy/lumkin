@@ -21,15 +21,85 @@ func lumkin(
         from: from, steps: steps, text: text, about: about, thread: thread, at: .now)))
 }
 
-func did(_ tool: String, _ arguments: String = "{}", _ state: Step.State = .done) -> Step {
-  Step(id: "\(tool) \(arguments)", kind: .tool(words(tool, arguments), state))
+func did(
+  _ tool: String, _ arguments: String = "{}", _ state: Step.State = .done,
+  found pages: [ThreadEvent.Page]? = nil, touched file: TouchedFile? = nil
+) -> Step {
+  Step(
+    id: "\(tool) \(arguments)", kind: .tool(words(tool, arguments), state),
+    subject: Step.Subject(of: tool, decoded(arguments)), pages: pages, file: file)
 }
 
 private func words(_ tool: String, _ arguments: String = "{}") -> ToolWords {
-  ToolWords(
-    for: tool,
-    (try? JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8))) ?? Arguments())
+  ToolWords(for: tool, decoded(arguments))
 }
+
+private func decoded(_ arguments: String) -> Arguments {
+  (try? JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8))) ?? Arguments()
+}
+
+private func page(_ site: String, _ title: String) -> ThreadEvent.Page {
+  ThreadEvent.Page(url: "https://\(site)/", title: title)
+}
+
+private let karuizawa = TouchedFile(
+  thread: "main", event: "notes", path: "notes/karuizawa.md", added: 2, removed: 0)
+
+private let stay = [
+  day("Today"),
+  you("1", "Where could the four of us stay in Karuizawa, near the station?"),
+  lumkin(
+    "2",
+    """
+    Two are close and take four in one room:
+
+    - **The Prince**, a five-minute walk, ¥48,000 a night
+    - **Hotel Cypress**, ten minutes by bus, ¥39,000 a night
+
+    I added both to your notes.
+    """,
+    steps: [
+      did(
+        "web__search", #"{"objective": "family rooms near Karuizawa station"}"#,
+        found: [
+          page("prince.example.com", "The Prince Karuizawa: rooms"),
+          page("cypress.example.com", "Hotel Cypress: family stays"),
+          page("inn.example.com", "Station Inn"),
+          page("travel.example.com", "Karuizawa hotels for families"),
+          page("www.nagano.example.com", "Where to stay near the station"),
+          page("lodge.example.com", "Lakeside Lodge"),
+          page("birch.example.com", "Pension Birch: rooms"),
+          page("walks.example.com", "Karuizawa on foot"),
+        ]),
+      did(
+        "web__fetch", #"{"url": "https://prince.example.com/"}"#,
+        found: [page("prince.example.com", "The Prince Karuizawa: rooms")]),
+      did(
+        "web__fetch", #"{"url": "https://cypress.example.com/"}"#,
+        found: [page("cypress.example.com", "Hotel Cypress: family stays")]),
+      did("web__fetch", #"{"url": "https://inn.example.com/"}"#, .failed),
+      did("workspace__edit", #"{"path": "notes/karuizawa.md"}"#, touched: karuizawa),
+    ]),
+]
+
+private let otherSteps = [
+  day("Today"),
+  you("1", "Run the backup, then note when it ran and remind me next week."),
+  lumkin(
+    "2", "Done. 7 new files were copied, and I'll remind you next Friday.",
+    steps: [
+      Step(
+        id: "thought",
+        kind: .thought(
+          heading: "Planning the backup",
+          text: "The script is in the workspace, so I'll run it and check the notes after.")),
+      did("workspace__shell", #"{"command": "./backup.sh --verify --to /Volumes/Archive"}"#),
+      Step(id: "said", kind: .said("The backup went through. Now the notes.")),
+      did("workspace__read", #"{"path": "notes/backups.md"}"#),
+      did("workspace__shell", #"{"command": "./notify.sh"}"#, .failed),
+      did("schedule__create_reminder"),
+    ]),
+]
 
 private func thread(
   _ replies: Int, _ latest: String?, working: Bool = false, unread: Bool = false,
@@ -277,6 +347,8 @@ let readingScreen = [
     Reading(main: trip, side: nil, connection: .lost, opened: "3")),
   Case("ReadingScreen/kinds", Reading(main: kinds)),
   Case("ReadingScreen/markdown", Reading(main: markdown)),
+  Case("ReadingScreen/steps", Reading(main: stay)),
+  Case("ReadingScreen/other-steps", Reading(main: otherSteps)),
   Case("ReadingScreen/lines", Reading(main: lines)),
   Case(
     "ReadingScreen/new-replies",
