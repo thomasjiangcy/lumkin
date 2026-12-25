@@ -2,6 +2,7 @@ import type { ModelFailure } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 
 import type { Words } from "./en.ts";
+import { onPlan, servicesIn } from "./services.ts";
 
 type Provider = typeof ModelProvider.Type;
 
@@ -14,15 +15,6 @@ interface FailureWords {
   readonly reconnect: Provider | null;
   readonly detail: string | null;
 }
-
-export const servicesIn = (words: Words): Readonly<Record<Provider, string>> => ({
-  claude_plan: words.servicesClaudePlan,
-  chatgpt_plan: words.servicesChatgptPlan,
-  anthropic_api: words.servicesAnthropicApi,
-  openai_api: words.servicesOpenaiApi,
-});
-
-const onPlan: ReadonlySet<Provider> = new Set(["claude_plan", "chatgpt_plan"]);
 
 const just = (said: string, next: string | null, wait: string | null = null): FailureWords => ({
   said,

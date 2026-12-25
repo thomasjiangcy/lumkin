@@ -5,6 +5,7 @@ import { Effect, Queue, Stream } from "effect";
 
 import { Icon } from "#components/icons.ts";
 import { type Attached, AttachedFile } from "./attachments.ts";
+import { words } from "#words.ts";
 
 export const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
   (draft.trim() !== "" || attached.length > 0) &&
@@ -40,7 +41,7 @@ export interface ComposerMessages<M> {
 const Jump = <M>(h: Html.H<M>, shown: boolean, jumped: M) =>
   h.button
     .class("button", "jump", shown && "shown")
-    .attrs({ type: "button", "aria-label": "Jump to latest", inert: shown ? undefined : "" })
+    .attrs({ type: "button", "aria-label": words.threadJump, inert: shown ? undefined : "" })
     .on("click", jumped)
     .children(Icon(h, ArrowDown));
 
@@ -64,7 +65,7 @@ export const Composer = <M, R = never>(
     h.p
       .class("status")
       .attr("role", "status")
-      .children(offline && "Reconnecting"),
+      .children(offline && words.threadReconnecting),
     above,
     h.form
       .class("composer", "paper")
@@ -76,12 +77,12 @@ export const Composer = <M, R = never>(
             .children(attached.map((file) => AttachedFile(h, file, on.removed))),
         h.label
           .class("button", "quiet", "attach")
-          .attr("title", "Attach files")
+          .attr("title", words.filesAttach)
           .children(
             Icon(h, Plus),
             h.input
               .class("hidden-input")
-              .attrs({ type: "file", multiple: "", "aria-label": "Attach files" })
+              .attrs({ type: "file", multiple: "", "aria-label": words.filesAttach })
               .value("")
               .disabled(closed)
               .on("change", ({ files }) => (files.length > 0 ? on.picked(files) : undefined)),
@@ -93,7 +94,7 @@ export const Composer = <M, R = never>(
             h.textarea
               .attrs({
                 rows: "1",
-                placeholder: closed ? "Connect a provider to start" : label,
+                placeholder: closed ? words.threadConnectToStart : label,
                 "aria-label": label,
                 autocomplete: "off",
               })
@@ -110,7 +111,10 @@ export const Composer = <M, R = never>(
           ),
         h.button
           .class("button", "primary", "send", stops && "stops")
-          .attrs({ type: stops ? "button" : "submit", "aria-label": stops ? "Stop" : "Send" })
+          .attrs({
+            type: stops ? "button" : "submit",
+            "aria-label": stops ? words.buttonsStop : words.buttonsSend,
+          })
           .disabled(!stops && (closed || !canSend(draft, attached)))
           .on("click", () => (stops ? on.stop : undefined))
           .children(Icon(h, ArrowUp), Icon(h, Square).class("filled")),

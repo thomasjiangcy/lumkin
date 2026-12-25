@@ -20,7 +20,10 @@ extension PickedFile {
   init(_ item: PhotosPickerItem) {
     let isVideo = item.supportedContentTypes.contains { $0.conforms(to: .movie) }
 
-    self.init(name: isVideo ? "Video" : "Photo", type: isVideo ? .movie : .image, isPhoto: true) {
+    self.init(
+      name: String(localized: isVideo ? .Words.filesVideo : .Words.filesPhoto),
+      type: isVideo ? .movie : .image, isPhoto: true
+    ) {
       guard let media = try await item.loadTransferable(type: PickedMedia.self) else {
         throw CocoaError(.fileReadUnknown)
       }
@@ -40,7 +43,7 @@ extension PickedFile {
     let place = try placeAside(named: "Video.\(video.pathExtension)")
 
     try FileManager.default.moveItem(at: video, to: place)
-    self.init(name: "Video", type: .movie) { place }
+    self.init(name: String(localized: .Words.filesVideo), type: .movie) { place }
   }
 
   init?(dropped item: NSItemProvider) {
@@ -51,7 +54,7 @@ extension PickedFile {
 
     let arriving = Task { try await Self.copy(dropped: item, as: type) }
     self.init(
-      name: item.suggestedName ?? "File", type: type,
+      name: item.suggestedName ?? String(localized: .Words.filesFile), type: type,
       isPhoto: [.jpeg, .png, .heic, .heif].contains(type)
     ) {
       do { return try await arriving.value } catch { throw Lost() }

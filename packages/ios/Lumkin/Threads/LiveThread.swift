@@ -72,9 +72,9 @@ final class LiveThread {
   private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
 
   var problem: String? {
-    if couldNotStop { return "That didn't stop Lumkin. Check your connection, and try again." }
+    if couldNotStop { return String(localized: .Words.threadNotStopped) }
     if attachments.hasTooMany { return Attachments.tooMany }
-    if !tried.isEmpty { return "That didn't send. Check your connection, and try again." }
+    if !tried.isEmpty { return String(localized: .Words.threadNotSent) }
     return attachments.problem
   }
 

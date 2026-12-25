@@ -60,7 +60,7 @@ struct PictureViewer: View {
         }
         if files.count > 1 {
           ToolbarItem(placement: .principal) {
-            Text("\(shown + 1) of \(files.count)")
+            Text(.Words.filesPlace(at: "\(shown + 1)", total: "\(files.count)"))
               .font(.lumkinLabel)
               .monospacedDigit()
               .foregroundStyle(.onTerminal)
@@ -84,7 +84,9 @@ struct PictureViewer: View {
 
   private var file: SentFile { files[shown] }
 
-  private var name: String { file.name ?? (file.isVideo ? "Video" : "Photo") }
+  private var name: String {
+    file.name ?? String(localized: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+  }
 }
 
 private nonisolated struct SharedPicture: Transferable {
@@ -116,7 +118,7 @@ private struct PicturePage: View {
       if let picture = whole ?? shelf.smallPicture(of: file) {
         Zoomable(picture: picture)
       } else if hasFailed {
-        Text("Couldn't open this.").font(.lumkinLabel).foregroundStyle(.onTerminal)
+        Text(.Words.filesCouldNotOpen).font(.lumkinLabel).foregroundStyle(.onTerminal)
       } else {
         Fetching().frame(width: 36, height: 36)
       }
@@ -124,7 +126,7 @@ private struct PicturePage: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement()
     .accessibilityAddTraits(.isImage)
-    .accessibilityLabel(file.name ?? "Photo")
+    .accessibilityLabel(file.name ?? String(localized: .Words.filesPhoto))
     .task(id: isNear) {
       guard isNear else { return whole = nil }
 
@@ -147,7 +149,7 @@ private struct VideoPage: View {
   var body: some View {
     ZStack {
       if player?.currentItem?.status == .failed {
-        Text("Couldn't play this.").font(.lumkinLabel).foregroundStyle(.onTerminal)
+        Text(.Words.filesCouldNotPlay).font(.lumkinLabel).foregroundStyle(.onTerminal)
       } else if let player {
         VideoPlayer(player: player)
       } else if let still = shelf.smallPicture(of: file) {

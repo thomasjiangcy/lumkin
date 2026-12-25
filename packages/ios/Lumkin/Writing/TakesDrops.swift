@@ -29,7 +29,7 @@ struct DropVeil: View {
 
   var body: some View {
     if isShown {
-      Text("Drop files to attach them")
+      Text(.Words.filesDrop)
         .font(.lumkinLead)
         .foregroundStyle(.ink)
         .padding(.horizontal, .space16)

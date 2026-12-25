@@ -1,5 +1,7 @@
 import Foundation
 
+private typealias Words = LocalizedStringResource.Words
+
 nonisolated extension SentFile {
   var isAudio: Bool { mediaType.hasPrefix("audio/") }
 
@@ -16,23 +18,30 @@ nonisolated extension SentFile {
 
   func note(isWaiting: Bool, clock: Clock = Clock()) -> String? {
     guard isAudio || isVideo else { return nil }
-    guard let transcript else { return isWaiting && recorded == true ? "Listening…" : nil }
-
-    if transcript.text != nil { return words == nil ? "No words in this" : nil }
-    if transcript.missing == "not-connected" { return "Not listened to yet" }
-    if let until = transcript.until, until > clock.now {
-      return "Can't listen until \(clock.time(until))"
+    guard let transcript else {
+      return isWaiting && recorded == true ? String(localized: Words.filesListening) : nil
     }
-    return transcript.missing == "used-up" && transcript.until == nil
-      ? "Limit reached" : "Couldn't be listened to"
+    if transcript.text != nil { return words == nil ? String(localized: Words.filesNoWords) : nil }
+    if transcript.missing == "not-connected" { return String(localized: Words.filesNotListened) }
+    if let until = transcript.until, until > clock.now {
+      return String(localized: Words.filesCannotListenUntil(time: clock.time(until)))
+    }
+    return String(
+      localized: transcript.missing == "used-up" && transcript.until == nil
+        ? Words.filesLimitReached : Words.filesCouldNotListen)
   }
 
   var shownName: String {
-    name ?? (isAudio ? "Audio" : isVideo ? "Video" : "Untitled")
+    name
+      ?? String(
+        localized: isAudio
+          ? Words.filesAudio : isVideo ? Words.filesVideo : Words.filesUntitled)
   }
 
   var about: String {
-    let size = hash == nil ? "not downloaded" : size.map(Self.words(forBytes:))
+    let size =
+      hash == nil
+      ? String(localized: Words.filesNotDownloaded) : size.map(Self.words(forBytes:))
     return [kind, size].compactMap(\.self).joined(separator: " · ")
   }
 
@@ -42,7 +51,8 @@ nonisolated extension SentFile {
     if let name, let dot = name.lastIndex(of: ".") {
       return name[name.index(after: dot)...].uppercased()
     }
-    return mediaType.hasPrefix("text/") ? "Text" : "File"
+    return String(
+      localized: mediaType.hasPrefix("text/") ? Words.filesText : Words.filesFile)
   }
 
   static func length(_ seconds: Int) -> String {

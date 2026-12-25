@@ -4,14 +4,14 @@ struct ConnectScreen: View {
   enum Problem: CaseIterable {
     case notACode, used, interrupted, noCamera, noScanner, signedOut
 
-    var words: String {
+    var words: LocalizedStringResource {
       switch self {
-      case .notACode: "That isn't a code from Lumkin."
-      case .used: "That code has run out or been used. Ask Lumkin for a new one."
-      case .interrupted: "Couldn't connect. Try again, or ask Lumkin for a new code."
-      case .noCamera: "Allow the camera in Settings, or paste the code."
-      case .noScanner: "The camera didn't start. Try again, or paste the code."
-      case .signedOut: "You were signed out. Ask Lumkin for a new code."
+      case .notACode: .Words.appConnectNotACode
+      case .used: .Words.appConnectUsed
+      case .interrupted: .Words.appConnectInterrupted
+      case .noCamera: .Words.appConnectNoCamera
+      case .noScanner: .Words.appConnectNoScanner
+      case .signedOut: .Words.appConnectSignedOut
       }
     }
   }
@@ -24,17 +24,18 @@ struct ConnectScreen: View {
 
   var body: some View {
     TitledPage(
-      title: "Connect to Lumkin",
-      words: "Ask Lumkin to connect the app, then \(canScan ? "scan" : "paste") the code.",
-      problem: problem?.words
+      title: String(localized: .Words.appConnectTitle),
+      words: String(
+        localized: canScan ? .Words.appConnectThenScan : .Words.appConnectThenPaste),
+      problem: problem.map { String(localized: $0.words) }
     ) {
       if canScan {
-        Button(connecting ? "Connecting…" : "Scan code", action: scan)
+        Button(connecting ? .Words.buttonsConnecting : .Words.appConnectScan, action: scan)
           .buttonStyle(.lumkin(.primary, busy: connecting))
-        Button("Paste code", action: paste)
+        Button(.Words.appConnectPaste, action: paste)
           .buttonStyle(.lumkin(.plain))
       } else {
-        Button(connecting ? "Connecting…" : "Paste code", action: paste)
+        Button(connecting ? .Words.buttonsConnecting : .Words.appConnectPaste, action: paste)
           .buttonStyle(.lumkin(.primary, busy: connecting))
       }
     }

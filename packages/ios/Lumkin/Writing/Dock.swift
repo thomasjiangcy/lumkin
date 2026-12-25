@@ -48,7 +48,7 @@ struct Dock: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       if isOffline {
-        Text("Reconnecting")
+        Text(.Words.threadReconnecting)
           .font(.lumkinNote)
           .foregroundStyle(.ink2)
           .frame(maxWidth: .infinity)
@@ -65,7 +65,8 @@ struct Dock: View {
         PinnedCards(cards: writing.waiting, open: open).transition(.rise(still: still))
       }
       MessageBox(
-        writing: writing, label: writing.isClosed ? "Connect a provider to start" : label,
+        writing: writing,
+        label: writing.isClosed ? String(localized: .Words.threadConnectToStart) : label,
         isTyping: $isTyping)
     }
     .animation(.change, value: isOffline)
@@ -233,7 +234,7 @@ private struct SendButton: View {
       .animation(.change, value: stops)
     }
     .buttonStyle(SquareButton(size: size))
-    .accessibilityLabel(stops ? "Stop" : "Send")
+    .accessibilityLabel(stops ? .Words.buttonsStop : .Words.buttonsSend)
   }
 }
 

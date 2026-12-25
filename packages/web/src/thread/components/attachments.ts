@@ -10,6 +10,7 @@ import type { Clock } from "./clock.ts";
 import { DownloadCard, FileWords, kindOf, sizeOf } from "./file-card.ts";
 import { aboutWords } from "./file-notes.ts";
 import { VideoPlayer } from "./video-player.ts";
+import { words } from "#words.ts";
 
 export const Attached = Schema.Struct({
   key: Schema.String,
@@ -37,7 +38,8 @@ export const SentFile = <M>(
 ) => {
   const audio = isAudio(file.mediaType);
   const video = isVideo(file.mediaType);
-  const name = file.name ?? (audio ? "Audio" : video ? "Video" : "Untitled");
+  const name =
+    file.name ?? (audio ? words.filesAudio : video ? words.filesVideo : words.filesUntitled);
   const kind = kindOf(file.mediaType, file.name, file.seconds);
 
   if (!("hash" in file)) {
@@ -47,7 +49,7 @@ export const SentFile = <M>(
       .attr("title", name)
       .children(
         h.span.class("file-mark").children(Icon(h, audio ? AudioLines : video ? Film : File)),
-        FileWords(h, name, `${kind} · not downloaded`),
+        FileWords(h, name, `${kind} · ${words.filesNotDownloaded}`),
       );
   }
   const said = {
@@ -90,7 +92,12 @@ export const SentFile = <M>(
     ? h.a
         .key(key)
         .class("shot")
-        .attrs({ href, target: "_blank", rel: "noopener", "aria-label": `Open ${name}` })
+        .attrs({
+          href,
+          target: "_blank",
+          rel: "noopener",
+          "aria-label": words.buttonsOpen({ name }),
+        })
         .children(h.img.attrs({ src: href, alt: name, loading: "lazy" }))
     : DownloadCard(h, { hash: file.hash, name, below }).key(key);
 };
@@ -124,11 +131,14 @@ export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: str
       uploading &&
         h.span
           .class("progress")
-          .attrs({ role: "progressbar", "aria-label": `Uploading ${file.name}` })
+          .attrs({
+            role: "progressbar",
+            "aria-label": words.filesUploadingNamed({ name: file.name }),
+          })
           .style({ "--progress": String(file.progress) }),
       h.button
         .class("remove", "reach")
-        .attrs({ type: "button", "aria-label": `Remove ${file.name}` })
+        .attrs({ type: "button", "aria-label": words.filesRemove({ name: file.name }) })
         .on("click", removed(file.key))
         .children(Icon(h, X)),
     );

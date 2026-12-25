@@ -29,7 +29,8 @@ struct ReadingScreen: View {
           .safeAreaBar(edge: .bottom, spacing: 0) {
             if let writing = main?.writing {
               Dock(
-                writing: writing, label: "Write to Lumkin", isOffline: connection == .lost,
+                writing: writing, label: String(localized: .Words.threadWrite),
+                isOffline: connection == .lost,
                 ground: .bg)
             }
           }
@@ -59,11 +60,15 @@ struct ReadingScreen: View {
     .background { Rectangle().fill(.bg).ignoresSafeArea() }
     .onGeometryChange(for: Room.self, of: Room.init) { room = $0 }
     .tint(.ink)
-    .alert("Couldn't sign out", isPresented: $signOutFailed) {
-      Button("Sign out on this device only", role: .destructive, action: actions.forget)
-      Button("Cancel", role: .cancel) {}
+    .alert(.Words.accountNotSignedOut, isPresented: $signOutFailed) {
+      Button(.Words.accountSignOutHere, role: .destructive, action: actions.forget)
+      Button(.Words.buttonsCancel, role: .cancel) {}
     }
     .sheet(isPresented: isOver) { thread.tint(.ink).presentationBackground(.recessed) }
+  }
+
+  private var unreachable: some View {
+    TitledPage(title: String(localized: .Words.threadUnreachable), words: lumkin, problem: nil) {}
   }
 
   private var isWide: Bool { room.width >= 760 && !textSize.isAccessibilitySize }
@@ -82,10 +87,11 @@ struct ReadingScreen: View {
     if let main {
       if main.items.isEmpty {
         TitledPage(
-          title: main.writing?.isClosed == true ? "Hi, I'm Lumkin." : Clock().greeting,
-          words: main.writing?.isClosed == true
-            ? "Connect a provider below, and we can get started."
-            : "Tell me what's on your plate, or ask me anything.", problem: nil
+          title: main.writing?.isClosed == true
+            ? String(localized: .Words.helloTitle) : Clock().greeting,
+          words: String(
+            localized: main.writing?.isClosed == true
+              ? .Words.helloConnect : .Words.helloAsk), problem: nil
         ) {}
       } else {
         ConversationScreen(
@@ -93,7 +99,7 @@ struct ReadingScreen: View {
           openThread: { event in withAnimation(.arrive) { actions.open(event) } })
       }
     } else if connection == .lost {
-      TitledPage(title: "Can't reach Lumkin", words: lumkin, problem: nil) {}
+      unreachable
     } else {
       Loading()
     }
@@ -105,7 +111,7 @@ struct ReadingScreen: View {
         if let side {
           ConversationScreen(conversation: side).id(opened)
         } else if connection == .lost {
-          TitledPage(title: "Can't reach Lumkin", words: lumkin, problem: nil) {}
+          unreachable
         } else {
           Loading()
         }
@@ -114,7 +120,8 @@ struct ReadingScreen: View {
       .safeAreaBar(edge: .bottom, spacing: 0) {
         if let writing = side?.writing {
           Dock(
-            writing: isBeside ? writing.withoutBroken : writing, label: "Reply in thread",
+            writing: isBeside ? writing.withoutBroken : writing,
+            label: String(localized: .Words.threadReply),
             isOffline: connection == .lost,
             ground: .recessed
           )
@@ -130,7 +137,7 @@ struct ReadingScreen: View {
       .toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) {
-          Text("Thread")
+          Text(.Words.threadTitle)
             .font(.lumkinLabel)
             .fontWeight(.semibold)
             .foregroundStyle(.ink)
@@ -145,10 +152,11 @@ struct ReadingScreen: View {
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
     ToolbarItem(placement: .primaryAction) {
-      Menu("Account", systemImage: "person.crop.circle") {
+      Menu(.Words.accountTitle, systemImage: "person.crop.circle") {
         Section(lumkin) {
           Button(
-            signingOut ? "Signing out…" : "Sign out", role: .destructive, action: actions.signOut
+            signingOut ? .Words.accountSigningOut : .Words.buttonsSignOut, role: .destructive,
+            action: actions.signOut
           )
           .disabled(signingOut)
         }
@@ -161,7 +169,7 @@ private struct Loading: View {
   @State private var isSlow = false
 
   var body: some View {
-    Text("Loading")
+    Text(.Words.threadLoading)
       .font(.lumkinSmall)
       .foregroundStyle(.ink2)
       .opacity(isSlow ? 1 : 0)

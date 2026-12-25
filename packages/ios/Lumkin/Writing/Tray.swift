@@ -62,7 +62,7 @@ private struct AttachedFile: View {
     if case .failed(_, canRetry: true) = file.state {
       Button(action: retry) { card }
         .buttonStyle(.quietPress)
-        .accessibilityHint("Tries again")
+        .accessibilityHint(.Words.filesTriesAgain)
     } else if file.isPicture, failure == nil {
       Rectangle()
         .fill(.line)
@@ -128,7 +128,7 @@ private struct AttachedFile: View {
         .animation(.change, value: done)
         .transition(.opacity)
         .accessibilityElement()
-        .accessibilityLabel("Uploading")
+        .accessibilityLabel(.Words.filesUploading)
         .accessibilityValue(done.formatted(.percent.precision(.fractionLength(0))))
     }
   }
@@ -158,6 +158,6 @@ private struct RemoveButton: View {
     .buttonStyle(.quietPress)
     .dynamicTypeSize(.large)
     .offset(x: .space8, y: -.space8)
-    .accessibilityLabel("Remove \(name)")
+    .accessibilityLabel(.Words.filesRemove(name: name))
   }
 }

@@ -82,11 +82,10 @@ nonisolated private struct Telling {
       endTurn(running: false)
       onDay(event.createdAt, above: event.id)
       let message = Message(
-        from: sent.event?.title ?? sent.name ?? "Reminder", files: sent.content.files,
+        from: sent.event?.title ?? sent.name ?? String(localized: .Words.threadReminder),
+        files: sent.content.files,
         text: sent.content.text,
-        about: sent.event.map {
-          "\(transcript.clock.words(for: $0, sentAt: event.createdAt))\($0.place.isEmpty ? "" : ", at \($0.place)")"
-        },
+        about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },
         thread: thread(on: event), event: event.id)
       add("sent-\(event.id)", .lumkin(message), event.seq)
     case .runFailed(let failed):

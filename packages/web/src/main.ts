@@ -18,6 +18,7 @@ import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const root = document.getElementById("root");
 const { hash } = location;
@@ -102,7 +103,7 @@ const page = (root: HTMLElement) => {
   }
 
   if (location.pathname === "/sign-in") {
-    document.title = "Sign in to Lumkin";
+    document.title = words.buttonsSignInTo({ name: "Lumkin" });
     const next = new URLSearchParams(location.search).get("next") ?? "";
 
     return BrowserHost.mount(SignInPage, {}, root).pipe(
@@ -115,6 +116,7 @@ const page = (root: HTMLElement) => {
     );
   }
 
+  document.title = words.setupTitle;
   const token = hash.slice(1);
   const invited = location.pathname === "/invite";
 
