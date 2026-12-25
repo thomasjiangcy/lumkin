@@ -95,7 +95,7 @@ it.live("shows the setup page until there's an owner, then goes to the thread", 
   }).pipe(Effect.provide(TestServer)),
 );
 
-const setUpWith = (timeZone: string) =>
+const setUpWith = (timeZone: string, languages = "") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const token = yield* newToken;
@@ -109,23 +109,58 @@ const setUpWith = (timeZone: string) =>
         response: newPasskey().register(challenge),
         timeZone,
       }),
+      HttpClientRequest.setHeader("accept-language", languages),
       HttpClient.execute,
     );
-    const saved = yield* sql<{ readonly value: string }>`
-      select value from settings where key = 'locale.time_zone'
+    const saved = yield* sql<{ readonly key: string; readonly value: string }>`
+      select key, value from settings
     `;
 
-    return { status: response.status, saved: saved.map(({ value }) => JSON.parse(value)) };
+    return {
+      status: response.status,
+      saved: Object.fromEntries(saved.map(({ key, value }) => [key, JSON.parse(value)])),
+    };
   });
 
 it.live("saves the browser's time zone when the owner sets up", () =>
   Effect.gen(function* () {
-    expect(yield* setUpWith("Asia/Tokyo")).toEqual({ status: 204, saved: ["Asia/Tokyo"] });
+    expect(yield* setUpWith("Asia/Tokyo")).toEqual({
+      status: 204,
+      saved: { "locale.time_zone": "Asia/Tokyo" },
+    });
   }).pipe(Effect.provide(TestServer)),
 );
 
 it.live("sets up the owner without a time zone when the browser's isn't a real one", () =>
   Effect.gen(function* () {
-    expect(yield* setUpWith("Mars/Olympus")).toEqual({ status: 204, saved: [] });
+    expect(yield* setUpWith("Mars/Olympus")).toEqual({ status: 204, saved: {} });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("saves the first of the browser's languages it speaks when the owner sets up", () =>
+  Effect.gen(function* () {
+    expect(yield* setUpWith("Asia/Shanghai", "fr-FR, zh-CN;q=0.9, en;q=0.8")).toEqual({
+      status: 204,
+      saved: { "locale.time_zone": "Asia/Shanghai", "locale.language": "zh-Hans" },
+    });
+  }).pipe(Effect.provide(TestServer)),
+);
+
+const languageOf = (path: string, languages: string) =>
+  HttpClientRequest.get(path).pipe(
+    HttpClientRequest.setHeader("accept-language", languages),
+    HttpClient.execute,
+    Effect.flatMap((response) => response.text),
+    Effect.map((html) => /<html lang="([^"]*)">/.exec(html)?.[1]),
+  );
+
+it.live("serves pages in the browser's language before anyone signs in, or English", () =>
+  Effect.gen(function* () {
+    expect(yield* languageOf("/setup", "zh-CN,zh;q=0.9")).toBe("zh-Hans");
+    expect(yield* languageOf("/sign-in", "zh-TW,en;q=0.5")).toBe("en");
+    expect(yield* languageOf("/sign-in", "fr")).toBe("en");
+    expect(yield* languageOf("/sign-in", "*")).toBe("en");
+    expect(yield* languageOf("/sign-in", "en;q=0.1, zh-CN;q=0.9")).toBe("zh-Hans");
+    expect(yield* languageOf("/sign-in", "zh-CN;q=0, en")).toBe("en");
   }).pipe(Effect.provide(TestServer)),
 );

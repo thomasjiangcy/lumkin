@@ -3,7 +3,8 @@ import * as MarkdownParser from "@effect/ui/html/MarkdownParser";
 import { Option } from "effect";
 
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
-import type { Words } from "@lumkin/words/en.ts";
+import { type Language, wordsIn } from "@lumkin/words/languages.ts";
+import { dateLocales } from "#words.ts";
 
 export interface Part {
   readonly html: string;
@@ -165,16 +166,22 @@ export const headed = (name: string, text: string) =>
   name === "" ? `⏰ ${text}` : `⏰ **${escaped(name)}**${text === "" ? "" : `\n\n${text}`}`;
 
 export const eventWords = (
-  words: Words,
+  language: Language,
   { from, to, allDay, place }: typeof UpcomingEvent.Type,
   zone: string,
   now: number,
 ) => {
+  const words = wordsIn[language];
   const at = (time: number) =>
     Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone);
   const clock = (time: number) => at(time).toPlainTime().toString({ smallestUnit: "minute" });
-  const day = (time: number) =>
-    at(time).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const days = new Intl.DateTimeFormat(dateLocales[language], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: zone,
+  });
+  const day = (time: number) => days.format(time);
   const [first, last] = [day(from), day(to - 1)];
   const starts = clock(from);
   const when = allDay

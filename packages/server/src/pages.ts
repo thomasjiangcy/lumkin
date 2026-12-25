@@ -9,6 +9,8 @@ import { Id } from "@lumkin/api/ids.ts";
 import { isHash } from "#files/store.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
+import { Members } from "#member/members.ts";
+import { browsersLanguage, ownersLanguage } from "#words.ts";
 
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
   sea.isSea()
@@ -35,13 +37,27 @@ const policy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-export const page = read("index.html").pipe(
-  Effect.flatMap(
-    Option.match({
+const visitorsLanguage = Effect.gen(function* () {
+  const member = yield* signedIn;
+
+  if (Option.isNone(member)) {
+    return browsersLanguage((yield* HttpServerRequest.HttpServerRequest).headers) ?? "en";
+  }
+  const { open } = yield* Members;
+
+  return yield* Effect.provideContext(ownersLanguage, yield* open(member.value));
+}).pipe(Effect.scoped);
+
+export const page = Effect.all([read("index.html"), visitorsLanguage]).pipe(
+  Effect.flatMap(([html, language]) =>
+    Option.match(html, {
       onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),
       onSome: (html) =>
         Effect.succeed(
-          HttpServerResponse.uint8Array(html, { contentType: "text/html; charset=utf-8" }).pipe(
+          HttpServerResponse.text(
+            new TextDecoder().decode(html).replace('<html lang="en">', `<html lang="${language}">`),
+            { contentType: "text/html; charset=utf-8" },
+          ).pipe(
             HttpServerResponse.setHeaders({
               "content-security-policy": policy,
               "cache-control": "no-store",

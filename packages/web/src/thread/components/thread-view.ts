@@ -753,7 +753,10 @@ export const ThreadView = Html.component({
     const greets = loaded && items.length === 0 && h.props.thread === "main";
     const introduces = welcome === null ? closed : welcome !== "going";
 
-    const page = h.div.class("thread", offline && "offline", greets && "empty");
+    const unsent = attached.length > 0 || sent.some(({ queueId }) => queueId === null);
+    const page = h.div
+      .class("thread", offline && "offline", greets && "empty")
+      .attr("data-unsent", unsent ? "" : undefined);
 
     return (
       closed

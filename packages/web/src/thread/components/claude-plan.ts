@@ -186,6 +186,7 @@ export const ClaudeAsk = <M>(
             h.div
               .key("claude-sign-in")
               .class("terminal")
+              .attr("data-unsent", "")
               .attr("aria-label", words.claudeCardSignIn)
               .onMount(ClaudeSignIn().pipe(Mount.map(on.closedSignIn))),
             h.div

@@ -3,7 +3,6 @@ import { Context, Duration, Effect, Layer, Option, Stream } from "effect";
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
 import { accountOwner, giveGroup, groupOwner, linkAccount, pairingWith } from "#control/linked.ts";
 import { Members } from "#member/members.ts";
-import { ownersWords } from "#words.ts";
 import { type Action, Inbox } from "./inbox.ts";
 
 const provider = "telegram";
@@ -28,7 +27,8 @@ const pair = Effect.fn("telegram.pair")(function* (
     return null;
   }
   const { memberId, expired } = link.value;
-  const words = yield* ownersWords;
+  const inbox = yield* inboxOf(memberId);
+  const words = yield* inbox.words;
 
   if (expired) {
     return words.telegramChatLinkExpired;
@@ -36,7 +36,6 @@ const pair = Effect.fn("telegram.pair")(function* (
   if (Option.exists(yield* accountOwner(provider, account), (other) => other !== memberId)) {
     return words.telegramChatTaken;
   }
-  const inbox = yield* inboxOf(memberId);
 
   yield* inbox.knowOwner(account, user.name);
   yield* linkAccount(provider, account, memberId);

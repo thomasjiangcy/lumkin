@@ -3,7 +3,7 @@ import { DateTime } from "effect";
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 
 import { dayOf } from "#domain/thread.ts";
-import { words } from "#words.ts";
+import { locale, words } from "#words.ts";
 
 export interface Clock {
   readonly now: number;
@@ -21,11 +21,16 @@ export const dayLabel = (day: number, clock: Clock) => {
       ? words.timesTomorrow
       : ago === 1
         ? words.timesYesterday
-        : DateTime.format(zoned(day, clock), { weekday: "long", day: "numeric", month: "long" });
+        : DateTime.format(zoned(day, clock), {
+            locale,
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          });
 };
 
 export const timeOf = (time: number, clock: Clock) =>
-  DateTime.format(zoned(time, clock), { hour: "numeric", minute: "2-digit" });
+  DateTime.format(zoned(time, clock), { locale, hour: "numeric", minute: "2-digit" });
 
 export const eventTime = (
   { from, to, allDay }: typeof UpcomingEvent.Type,
@@ -59,7 +64,7 @@ export const resetsAt = (time: number, clock: Clock) => {
     : words.timesOnAt({
         day: DateTime.format(
           zoned(time, clock),
-          days < 7 ? { weekday: "long" } : { day: "numeric", month: "long" },
+          days < 7 ? { locale, weekday: "long" } : { locale, day: "numeric", month: "long" },
         ),
         time: timeOf(time, clock),
       });

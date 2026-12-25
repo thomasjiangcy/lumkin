@@ -42,7 +42,7 @@ import {
   unsentQuestions,
 } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
-import { ownersWords } from "#words.ts";
+import { ownersLanguage, ownersWords } from "#words.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
@@ -140,7 +140,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
         : [
             unsent.text,
             eventWords(
-              yield* ownersWords,
+              yield* ownersLanguage,
               about,
               yield* ownersZone,
               yield* Clock.currentTimeMillis,

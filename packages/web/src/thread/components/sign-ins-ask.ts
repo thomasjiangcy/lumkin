@@ -13,7 +13,7 @@ import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, Loading, Unread } from "./ask.ts";
 import type { Clock } from "./clock.ts";
 import { deviceIcon } from "./devices.ts";
-import { words } from "#words.ts";
+import { locale, words } from "#words.ts";
 
 const Read = Schema.Struct({
   signIns: Schema.Array(SignIn),
@@ -149,7 +149,7 @@ const lastUsed = (time: number, clock: Clock) => {
       : words.signInsLastUsed({
           day: DateTime.format(
             DateTime.makeZonedUnsafe(time, { timeZone: clock.timeZone }),
-            days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" },
+            days < 7 ? { locale, weekday: "long" } : { locale, day: "numeric", month: "short" },
           ),
         });
 };
