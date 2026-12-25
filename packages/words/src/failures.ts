@@ -15,7 +15,7 @@ interface FailureWords {
   readonly detail: string | null;
 }
 
-const servicesIn = (words: Words): Readonly<Record<Provider, string>> => ({
+export const servicesIn = (words: Words): Readonly<Record<Provider, string>> => ({
   claude_plan: words.servicesClaudePlan,
   chatgpt_plan: words.servicesChatgptPlan,
   anthropic_api: words.servicesAnthropicApi,

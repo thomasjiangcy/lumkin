@@ -1,181 +1,270 @@
+import Foundation
+
 nonisolated struct ToolWords: Equatable {
-  struct Tally: Equatable {
-    let one: String
-    let some: String?
+  typealias Words = LocalizedStringResource.Words
 
-    init(_ one: String, _ some: String? = nil) {
-      self.one = one
-      self.some = some
-    }
-
-    func words(for count: Int) -> String {
-      guard count > 1, let some else { return one }
-
-      return
-        some
-        .replacing("%times", with: count == 2 ? "twice" : "\(count) times")
-        .replacing("%", with: String(count))
-    }
-  }
+  static let gap = "\u{FFFC}"
 
   let doing: String
-  let did: String
-  let code: String?
-  let tally: Tally
+  let done: String
+  var code: String?
+  private let once: String
+  private let several: (@Sendable (Int) -> LocalizedStringResource)?
 
-  init(_ doing: String, _ did: String, code: String? = nil, tally: Tally? = nil) {
-    self.doing = doing
-    self.did = did
-    self.code = code
-    self.tally = tally ?? Tally(did.lowercasedFirst)
+  init(
+    _ doing: LocalizedStringResource, _ done: LocalizedStringResource, code: String? = nil,
+    once: LocalizedStringResource? = nil,
+    several: (@Sendable (Int) -> LocalizedStringResource)? = nil
+  ) {
+    self.init(
+      String(localized: doing), String(localized: done), code: code,
+      once: once.map { String(localized: $0) }, several: several)
   }
 
+  init(
+    _ doing: String, _ done: String, code: String? = nil, once: String? = nil,
+    several: (@Sendable (Int) -> LocalizedStringResource)? = nil
+  ) {
+    self.doing = doing
+    self.done = done
+    self.code = code
+    self.once = once ?? Self.plain(done, code)
+    self.several = several
+  }
+
+  static func == (one: Self, other: Self) -> Bool {
+    one.doing == other.doing && one.done == other.done && one.code == other.code
+  }
+
+  var plainDone: String { Self.plain(done, code) }
+
+  func inSummary(_ state: Step.State) -> String {
+    let step = Self.plain(doing, code)
+
+    return switch state {
+    case .skipped: String(localized: Words.summarySkipped(step: step))
+    case .waiting: String(localized: Words.summaryAsked(step: step))
+    default: once
+    }
+  }
+
+  func inSummary(_ state: Step.State, times count: Int) -> String {
+    guard count > 1, let several, state != .skipped, state != .waiting else {
+      return inSummary(state)
+    }
+    return String(localized: several(count))
+  }
+
+  private static func plain(_ text: String, _ code: String?) -> String {
+    text.replacing(gap, with: code ?? "").trimmed
+  }
+}
+
+nonisolated extension ToolWords {
   init(for tool: String, _ arguments: Arguments) {
     self =
       switch tool {
       case "workspace__shell":
         Self(
-          "Running", "Ran", code: arguments["command"],
-          tally: Tally("ran a command", "ran % commands"))
+          Words.stepsRunCommandDoing(code: Self.gap), Words.stepsRunCommandDone(code: Self.gap),
+          code: arguments["command"], once: Words.stepsRunCommandOnce,
+          several: Words.stepsRunCommandTimes)
       case "workspace__read":
         Self(
-          "Reading", "Read", code: arguments["path"], tally: Tally("read a file", "read % files"))
+          Words.stepsReadFileDoing(code: Self.gap), Words.stepsReadFileDone(code: Self.gap),
+          code: arguments["path"], once: Words.stepsReadFileOnce, several: Words.stepsReadFileTimes)
       case "workspace__write":
         Self(
-          "Writing", "Wrote", code: arguments["path"], tally: Tally("wrote a file", "wrote % files")
-        )
+          Words.stepsWriteFileDoing(code: Self.gap), Words.stepsWriteFileDone(code: Self.gap),
+          code: arguments["path"], once: Words.stepsWriteFileOnce,
+          several: Words.stepsWriteFileTimes)
       case "workspace__edit":
         Self(
-          "Editing", "Edited", code: arguments["path"],
-          tally: Tally("edited a file", "edited % files"))
-      case "thread__fetch_files": Self("Getting your files", "Got your files")
-      case "thread__transcribe": Self("Transcribing audio", "Transcribed audio")
+          Words.stepsEditFileDoing(code: Self.gap), Words.stepsEditFileDone(code: Self.gap),
+          code: arguments["path"], once: Words.stepsEditFileOnce, several: Words.stepsEditFileTimes)
       case "web__fetch":
         Self(
-          "Fetching", "Fetched", code: arguments["url"],
-          tally: Tally("fetched a page", "fetched % pages"))
+          Words.stepsReadPageDoing(code: Self.gap), Words.stepsReadPageDone(code: Self.gap),
+          code: arguments["url"], once: Words.stepsReadPageOnce, several: Words.stepsReadPageTimes)
       case "web__search":
         Self(
-          "Searching the web for", "Searched the web for", code: arguments["objective"],
-          tally: Tally("searched the web", "searched the web %times"))
+          Words.stepsSearchWebDoing(code: Self.gap), Words.stepsSearchWebDone(code: Self.gap),
+          code: arguments["objective"], once: Words.stepsSearchWebOnce,
+          several: { $0 == 2 ? Words.stepsSearchWebTwice : Words.stepsSearchWebTimes(count: $0) })
+      case "outputs__grep":
+        Self(
+          Words.stepsSearchOutputDoing(code: Self.gap), Words.stepsSearchOutputDone(code: Self.gap),
+          code: arguments["pattern"], once: Words.stepsSearchOutputOnce,
+          several: {
+            $0 == 2 ? Words.stepsSearchOutputTwice : Words.stepsSearchOutputTimes(count: $0)
+          })
+      case "codemode": Self(running: arguments["code"])
       case "settings__connect": Self(connecting: arguments["service"])
-      case "machines__add": Self("Adding a machine", "Added a machine")
-      case "settings__connect_ios": Self("Connecting the Lumkin app", "Connected the Lumkin app")
-      case "settings__show_sign_ins":
-        Self("Finding where you're signed in", "Showed where you're signed in")
-      case "settings__invite_person":
-        Self("Inviting \(arguments["name"])", "Invited \(arguments["name"])")
-      case "machines__list": Self("Checking your machines", "Checked your machines")
-      case "machines__rename": Self("Renaming a machine", "Renamed a machine")
-      case "machines__remove": Self("Removing a machine", "Removed a machine")
-      case "thread__close_card": Self("Closing a card", "Closed a card")
       case "settings__disconnect":
         Self(disconnecting: arguments["service"], account: arguments["account"])
       case "settings__request_permission": Self(permission: arguments["permission"])
-      case "codemode": Self(running: arguments["code"])
-      case "current_time": Self("Checking the time", "Checked the time")
-      case "settings__read":
+      case "settings__invite_person":
         Self(
-          "Checking your settings", "Checked your settings",
-          tally: Tally("checked your settings", "checked your settings"))
-      case "change_setting", "settings__update":
-        Self(
-          "Changing a setting", "Changed a setting",
-          tally: Tally("changed a setting", "changed % settings"))
-      case "thread__reply":
-        Self(
-          "Answering in a thread", "Answered in a thread",
-          tally: Tally("answered in a thread", "answered in % threads"))
-      case "schedule__create_event_reminder", "schedule__create_reminder":
-        Self(
-          "Setting a reminder", "Set a reminder", tally: Tally("set a reminder", "set % reminders"))
-      case "schedule__update_event_reminder", "schedule__update_reminder":
-        Self("Changing a reminder", "Changed a reminder")
+          Words.stepsInviteDoing(name: arguments["name"]),
+          Words.stepsInviteDone(name: arguments["name"]))
       case "schedule__create_automation":
-        Self("Setting up \(arguments["name"])", "Set up \(arguments["name"])")
-      case "schedule__list": Self("Checking what's set up", "Checked what's set up")
-      case "schedule__update_automation": Self("Changing what's set up", "Changed what's set up")
-      case "schedule__delete": Self("Deleting what was set up", "Deleted what was set up")
+        Self(
+          Words.stepsSetUpDoing(name: arguments["name"]),
+          Words.stepsSetUpDone(name: arguments["name"]))
       case "calendar__create_event":
         Self(
-          "Adding \(arguments["title"]) to your calendar",
-          "Added \(arguments["title"]) to your calendar",
-          tally: Tally("added an event", "added % events"))
-      case "calendar__list_events": Self("Checking your calendar", "Checked your calendar")
-      case "calendar__update_event":
+          Words.stepsAddEventDoing(title: arguments["title"]),
+          Words.stepsAddEventDone(title: arguments["title"]), once: Words.stepsAddEventOnce,
+          several: Words.stepsAddEventTimes)
+      case "change_setting", "settings__update":
         Self(
-          "Changing an event", "Changed an event",
-          tally: Tally("changed an event", "changed % events"))
-      case "calendar__delete_event":
+          Words.stepsChangeSettingDoing, Words.stepsChangeSettingDone,
+          several: Words.stepsChangeSettingTimes)
+      case "thread__reply":
         Self(
-          "Deleting an event", "Deleted an event",
-          tally: Tally("deleted an event", "deleted % events"))
-      case "calendar__list_calendars": Self("Checking your calendars", "Checked your calendars")
-      case "calendar__answer_invitation": Self("Answering an invitation", "Answered an invitation")
-      case "calendar__set_main":
-        Self("Changing where new events go", "Changed where new events go")
-      case "calendar__share":
-        Self("Changing who sees a calendar", "Changed who sees a calendar")
-      case "history__query": Self("Looking through your history", "Looked through your history")
-      case "thread__send_files": Self("Sending files", "Sent files")
+          Words.stepsAnswerInThreadDoing, Words.stepsAnswerInThreadDone,
+          several: Words.stepsAnswerInThreadTimes)
       case "thread__send_message":
         Self(
-          "Sending a message", "Sent a message", tally: Tally("sent a message", "sent % messages"))
-      case "outputs__read": Self("Reading the output", "Read the output")
-      case "outputs__grep":
+          Words.stepsSendMessageDoing, Words.stepsSendMessageDone,
+          several: Words.stepsSendMessageTimes)
+      case "schedule__create_event_reminder", "schedule__create_reminder":
         Self(
-          "Searching the output for", "Searched the output for", code: arguments["pattern"],
-          tally: Tally("searched the output", "searched the output %times"))
-      default: Self("Using", "Used", code: tool, tally: Tally("used \(tool)"))
+          Words.stepsSetReminderDoing, Words.stepsSetReminderDone,
+          several: Words.stepsSetReminderTimes)
+      case "calendar__update_event":
+        Self(
+          Words.stepsChangeEventDoing, Words.stepsChangeEventDone,
+          several: Words.stepsChangeEventTimes)
+      case "calendar__delete_event":
+        Self(
+          Words.stepsDeleteEventDoing, Words.stepsDeleteEventDone,
+          several: Words.stepsDeleteEventTimes)
+      case "settings__connect_ios":
+        Self(Words.stepsConnectAppDoing, Words.stepsConnectAppDone)
+      case "settings__show_sign_ins":
+        Self(Words.stepsShowSignInsDoing, Words.stepsShowSignInsDone)
+      case "machines__add":
+        Self(Words.stepsAddMachineDoing, Words.stepsAddMachineDone)
+      case "machines__list":
+        Self(Words.stepsCheckMachinesDoing, Words.stepsCheckMachinesDone)
+      case "machines__rename":
+        Self(Words.stepsRenameMachineDoing, Words.stepsRenameMachineDone)
+      case "machines__remove":
+        Self(Words.stepsRemoveMachineDoing, Words.stepsRemoveMachineDone)
+      case "thread__fetch_files":
+        Self(Words.stepsGetFilesDoing, Words.stepsGetFilesDone)
+      case "thread__send_files":
+        Self(Words.stepsSendFilesDoing, Words.stepsSendFilesDone)
+      case "thread__transcribe":
+        Self(Words.stepsTranscribeDoing, Words.stepsTranscribeDone)
+      case "thread__close_card":
+        Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
+      case "current_time":
+        Self(Words.stepsCheckTimeDoing, Words.stepsCheckTimeDone)
+      case "settings__read":
+        Self(Words.stepsCheckSettingsDoing, Words.stepsCheckSettingsDone)
+      case "schedule__update_event_reminder", "schedule__update_reminder":
+        Self(Words.stepsChangeReminderDoing, Words.stepsChangeReminderDone)
+      case "schedule__list":
+        Self(Words.stepsCheckSetUpDoing, Words.stepsCheckSetUpDone)
+      case "schedule__update_automation":
+        Self(Words.stepsChangeSetUpDoing, Words.stepsChangeSetUpDone)
+      case "schedule__delete":
+        Self(Words.stepsDeleteSetUpDoing, Words.stepsDeleteSetUpDone)
+      case "calendar__list_events":
+        Self(Words.stepsCheckCalendarDoing, Words.stepsCheckCalendarDone)
+      case "calendar__list_calendars":
+        Self(Words.stepsCheckCalendarsDoing, Words.stepsCheckCalendarsDone)
+      case "calendar__answer_invitation":
+        Self(Words.stepsAnswerInvitationDoing, Words.stepsAnswerInvitationDone)
+      case "calendar__set_main":
+        Self(Words.stepsSetMainCalendarDoing, Words.stepsSetMainCalendarDone)
+      case "calendar__share":
+        Self(Words.stepsShareCalendarDoing, Words.stepsShareCalendarDone)
+      case "history__query":
+        Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
+      case "outputs__read":
+        Self(Words.stepsReadOutputDoing, Words.stepsReadOutputDone)
+      default:
+        Self(
+          Words.stepsUseToolDoing(code: Self.gap), Words.stepsUseToolDone(code: Self.gap),
+          code: tool)
       }
   }
 
   private init(connecting service: String) {
     self =
       switch service {
-      case "model": Self("Connecting a model", "Connected a model")
-      case "telegram": Self("Connecting Telegram", "Connected Telegram")
-      case "transcription": Self("Turning on transcription", "Turned on transcription")
-      case "files": Self("Choosing where files are kept", "Chose where files are kept")
-      case "search": Self("Getting more web searches", "Got more web searches")
-      default: Self("Connecting Google", "Connected Google")
+      case "model": Self(Words.stepsConnectModelDoing, Words.stepsConnectModelDone)
+      case "telegram": Self(connecting: Words.servicesTelegram)
+      case "transcription":
+        Self(Words.stepsTurnOnTranscriptionDoing, Words.stepsTurnOnTranscriptionDone)
+      case "files": Self(Words.stepsChooseFileStoreDoing, Words.stepsChooseFileStoreDone)
+      case "search": Self(Words.stepsGetMoreSearchesDoing, Words.stepsGetMoreSearchesDone)
+      default: Self(connecting: Words.servicesGoogle)
       }
+  }
+
+  private init(connecting service: LocalizedStringResource) {
+    let name = String(localized: service)
+
+    self.init(Words.stepsConnectDoing(name: name), Words.stepsConnectDone(name: name))
   }
 
   private init(disconnecting service: String, account: String) {
-    if service == "transcription" {
-      self.init("Turning off transcription", "Turned off transcription")
+    let provider = service == "model" ? account : service
+
+    if FailureWords.providers.contains(provider) {
+      let service = String(localized: FailureWords.service(of: provider))
+
+      self =
+        provider.hasSuffix("_plan")
+        ? Self(
+          Words.stepsDisconnectPlanDoing(service: service),
+          Words.stepsDisconnectPlanDone(service: service))
+        : Self(
+          Words.stepsDisconnectKeyDoing(service: service),
+          Words.stepsDisconnectKeyDone(service: service))
       return
     }
-    let provider = service == "model" ? account : service
-    let what =
+    self =
       switch service {
-      case "search": "Parallel"
-      case "telegram": "Telegram"
+      case "model": Self(Words.stepsDisconnectModelDoing, Words.stepsDisconnectModelDone)
+      case "transcription":
+        Self(Words.stepsTurnOffTranscriptionDoing, Words.stepsTurnOffTranscriptionDone)
+      case "search": Self(disconnecting: String(localized: Words.servicesSearch))
+      case "telegram": Self(disconnecting: String(localized: Words.servicesTelegram))
       default:
-        connectionNames[provider].map { "your \($0)\(provider.hasSuffix("_api") ? " key" : "")" }
-          ?? (service == "model" ? "a model" : account.isEmpty ? "Google" : account)
+        Self(disconnecting: account.isEmpty ? String(localized: Words.servicesGoogle) : account)
       }
-    self.init("Disconnecting \(what)", "Disconnected \(what)")
+  }
+
+  private init(disconnecting name: String) {
+    self.init(Words.stepsDisconnectDoing(name: name), Words.stepsDisconnectDone(name: name))
   }
 
   private init(permission: String) {
-    let what = permissionNames[permission].map { "permission to \($0)" } ?? "permission"
-    self.init("Getting \(what)", "Got \(what)")
+    guard let what = permissionWords(permission) else {
+      self.init(Words.stepsGetPermissionDoing, Words.stepsGetPermissionDone)
+      return
+    }
+    self.init(
+      Words.stepsGetPermissionToDoing(what: what), Words.stepsGetPermissionToDone(what: what))
   }
 
   private init(running code: String) {
     if code.contains(/\bemail\.\w+_draft\s*\(/) {
-      self.init("Drafting an email", "Drafted an email")
+      self.init(Words.stepsDraftEmailDoing, Words.stepsDraftEmailDone)
     } else if code.contains(/\bemail\.update\s*\(/) {
-      self.init("Updating email", "Updated email")
+      self.init(Words.stepsUpdateEmailDoing, Words.stepsUpdateEmailDone)
     } else if code.contains(/\bemail\.fetch_attachments\s*\(/) {
-      self.init("Getting attachments", "Got attachments")
+      self.init(Words.stepsGetAttachmentsDoing, Words.stepsGetAttachmentsDone)
     } else if code.contains(/\bemail\.\w+\s*\(/) {
-      self.init("Checking email", "Checked email")
+      self.init(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
     } else {
       self.init(
-        "Running a script", "Ran a script", tally: Tally("ran a script", "ran % scripts"))
+        Words.stepsRunScriptDoing, Words.stepsRunScriptDone, several: Words.stepsRunScriptTimes)
     }
   }
 }
@@ -187,42 +276,72 @@ nonisolated let connectionNames = [
   "openai_api": "OpenAI API",
 ]
 
-nonisolated private let permissionNames = [
-  "read_email": "read email",
-  "write_drafts": "write drafts",
-  "organize_email": "tidy email",
-  "read_calendars": "see calendars",
-  "change_events": "change events",
-]
+nonisolated private func permissionWords(_ permission: String) -> String? {
+  typealias Words = LocalizedStringResource.Words
+
+  let what: LocalizedStringResource? =
+    switch permission {
+    case "read_email": Words.permissionsReadEmail
+    case "write_drafts": Words.permissionsWriteDrafts
+    case "organize_email": Words.permissionsOrganizeEmail
+    case "read_calendars": Words.permissionsReadCalendars
+    case "change_events": Words.permissionsChangeEvents
+    default: nil
+    }
+  return what.map { String(localized: $0) }
+}
 
 nonisolated extension Connected {
-  var words: String? {
+  private typealias Words = LocalizedStringResource.Words
+
+  var words: String? { said.map { String(localized: $0) } }
+
+  private var said: LocalizedStringResource? {
     switch kind {
-    case "model": provider.map { "Connected \(connectionNames[$0] ?? "a model")" }
-    case "google":
-      account.map { name in
-        "Connected \(name)" + (without.map { ", without \($0.joined(separator: " or "))" } ?? "")
-      }
+    case "model": provider.map(connectedModel)
+    case "google": account.map(connectedGoogle)
     case "permission":
-      if let account, let name = permission.flatMap({ permissionNames[$0] }) {
-        "Lumkin can \(name) in \(account)"
+      if let account, let what = permission.flatMap(permissionWords) {
+        Words.connectedPermission(what: what, account: account)
       } else {
         nil
       }
-    case "telegram": account.map { "Connected @\($0)" }
-    case "search": "Connected Parallel"
-    case "transcription": "Turned on transcription"
-    case "machine": name.map { "Added \($0)" }
-    case "ios": "Connected the Lumkin app"
-    case "large-files": "Turned on big files"
+    case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
+    case "search": Words.stepsConnectDone(name: String(localized: Words.servicesSearch))
+    case "transcription": Words.stepsTurnOnTranscriptionDone
+    case "machine": name.map { Words.connectedMachine(name: $0) }
+    case "ios": Words.stepsConnectAppDone
+    case "large-files": Words.connectedLargeFiles
     case "files":
       switch did {
-      case "moved": "Moved your files"
-      case "deleted-old": "Deleted the old copies"
-      default: "Changed the bucket's key"
+      case "moved": Words.connectedMovedFiles
+      case "deleted-old": Words.connectedDeletedOldFiles
+      default: Words.connectedChangedFilesKey
       }
-    case "invite": name.map { "\($0) joined" }
+    case "invite": name.map { Words.connectedPerson(name: $0) }
     default: nil
+    }
+  }
+
+  private func connectedModel(_ provider: String) -> LocalizedStringResource {
+    guard FailureWords.providers.contains(provider) else { return Words.stepsConnectModelDone }
+    let service = String(localized: FailureWords.service(of: provider))
+
+    return provider.hasSuffix("_plan")
+      ? Words.connectedPlan(service: service) : Words.connectedApi(service: service)
+  }
+
+  private func connectedGoogle(_ account: String) -> LocalizedStringResource {
+    let without = without ?? []
+
+    return if without.count > 1 {
+      Words.connectedWithoutBoth(account: account)
+    } else if without.contains("email") {
+      Words.connectedWithoutEmail(account: account)
+    } else if without.contains("calendars") {
+      Words.connectedWithoutCalendars(account: account)
+    } else {
+      Words.stepsConnectDone(name: account)
     }
   }
 }

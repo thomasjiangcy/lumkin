@@ -6,14 +6,10 @@ import { Option } from "effect";
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { around, gap } from "@lumkin/words/around.ts";
+import { capital } from "@lumkin/words/capital.ts";
 import { failureWords, type Why } from "@lumkin/words/failures.ts";
-import {
-  runningStep,
-  summaryOf,
-  type Item,
-  type ThreadOn,
-  type ToolWords,
-} from "#domain/thread.ts";
+import { runningStep, summaryOf, type Item, type ThreadOn } from "#domain/thread.ts";
+import type { ToolWords } from "#domain/tool-words.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { words } from "#words.ts";
@@ -81,14 +77,8 @@ export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
 
 type ThreadLineNode = ReturnType<typeof ThreadLine>;
 
-const Words = (h: H, words: ToolWords, done: boolean) =>
-  h.span
-    .class("words")
-    .children(
-      done ? words.did : words.doing,
-      words.code !== undefined && " ",
-      words.code !== undefined && h.code(words.code),
-    );
+const Words = (h: H, { doing, done, code = "" }: ToolWords, isDone: boolean) =>
+  h.span.class("words").children(...around(capital(isDone ? done : doing), h.code(code)));
 
 const keeps = () => undefined;
 const views = {
@@ -133,7 +123,7 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
   return h.span
     .key(key)
     .onMount(Counting().pipe(Mount.map((seconds) => ThreadViewMessage.Waited({ key, seconds }))))
-    .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
+    .children(words.thinkingNow, seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
 export const Thinking = (h: H, key: string, waited: Waited) =>
@@ -179,7 +169,7 @@ export const StepsLine = (
                   ? Words(h, step.words, false)
                   : item.pending !== null
                     ? ThinkingWords(h, item.pending, waited)
-                    : "Thinking",
+                    : words.thinkingNow,
             ),
           Icon(h, ChevronRight).class("chevron"),
         ),
@@ -250,7 +240,7 @@ export const Line = (
             .disabled(!more)
             .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
             .children(
-              h.span.class("label").children(item.heading ?? "Thought"),
+              h.span.class("label").children(item.heading ?? words.thinkingThought),
               Icon(h, ChevronRight).class("chevron"),
             ),
           isOpen && h.div.class("thought-text").children(Said(h, item.text)),
@@ -278,10 +268,10 @@ export const Line = (
                 .class("label")
                 .children(
                   Words(h, item.words, done),
-                  item.failed && h.span.class("flag").children(" · failed"),
-                  stopped && h.span.class("aside").children(" · stopped"),
-                  skipped && h.span.class("aside").children(" · skipped"),
-                  waiting && h.span.class("aside").children(" · waiting for you"),
+                  item.failed && h.span.class("flag").children(` · ${words.stepStatesFailed}`),
+                  stopped && h.span.class("aside").children(` · ${words.stepStatesStopped}`),
+                  skipped && h.span.class("aside").children(` · ${words.stepStatesSkipped}`),
+                  waiting && h.span.class("aside").children(` · ${words.stepStatesWaiting}`),
                 ),
               Icon(h, ChevronRight).class("chevron"),
             ),

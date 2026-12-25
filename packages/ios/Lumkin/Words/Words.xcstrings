@@ -45,6 +45,39 @@
         }
       }
     },
+    "services.google": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google"
+          }
+        }
+      }
+    },
+    "services.telegram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram"
+          }
+        }
+      }
+    },
+    "services.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parallel"
+          }
+        }
+      }
+    },
     "services.other": {
       "extractionState": "manual",
       "localizations": {
@@ -575,6 +608,1843 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin couldn't answer that. Try again later."
+          }
+        }
+      }
+    },
+    "steps.runCommand.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "running %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.runCommand.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ran %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.runCommand.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ran a command"
+          }
+        }
+      }
+    },
+    "steps.runCommand.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ran %1$(count)lld commands"
+          }
+        }
+      }
+    },
+    "steps.readFile.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.readFile.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.readFile.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read a file"
+          }
+        }
+      }
+    },
+    "steps.readFile.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read %1$(count)lld files"
+          }
+        }
+      }
+    },
+    "steps.writeFile.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "writing %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.writeFile.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wrote %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.writeFile.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wrote a file"
+          }
+        }
+      }
+    },
+    "steps.writeFile.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wrote %1$(count)lld files"
+          }
+        }
+      }
+    },
+    "steps.editFile.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "editing %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.editFile.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "edited %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.editFile.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "edited a file"
+          }
+        }
+      }
+    },
+    "steps.editFile.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "edited %1$(count)lld files"
+          }
+        }
+      }
+    },
+    "steps.runScript.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "running a script"
+          }
+        }
+      }
+    },
+    "steps.runScript.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ran a script"
+          }
+        }
+      }
+    },
+    "steps.runScript.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ran %1$(count)lld scripts"
+          }
+        }
+      }
+    },
+    "steps.readPage.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fetching %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.readPage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fetched %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.readPage.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fetched a page"
+          }
+        }
+      }
+    },
+    "steps.readPage.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fetched %1$(count)lld pages"
+          }
+        }
+      }
+    },
+    "steps.searchWeb.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searching the web for %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.searchWeb.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the web for %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.searchWeb.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the web"
+          }
+        }
+      }
+    },
+    "steps.searchWeb.twice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the web twice"
+          }
+        }
+      }
+    },
+    "steps.searchWeb.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the web %1$(count)lld times"
+          }
+        }
+      }
+    },
+    "steps.readOutput.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading the output"
+          }
+        }
+      }
+    },
+    "steps.readOutput.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read the output"
+          }
+        }
+      }
+    },
+    "steps.searchOutput.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searching the output for %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.searchOutput.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the output for %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.searchOutput.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the output"
+          }
+        }
+      }
+    },
+    "steps.searchOutput.twice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the output twice"
+          }
+        }
+      }
+    },
+    "steps.searchOutput.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "searched the output %1$(count)lld times"
+          }
+        }
+      }
+    },
+    "steps.useTool.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "using %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.useTool.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "used %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.getFiles.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting your files"
+          }
+        }
+      }
+    },
+    "steps.getFiles.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got your files"
+          }
+        }
+      }
+    },
+    "steps.sendFiles.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sending files"
+          }
+        }
+      }
+    },
+    "steps.sendFiles.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sent files"
+          }
+        }
+      }
+    },
+    "steps.transcribe.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "transcribing audio"
+          }
+        }
+      }
+    },
+    "steps.transcribe.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "transcribed audio"
+          }
+        }
+      }
+    },
+    "steps.sendMessage.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sending a message"
+          }
+        }
+      }
+    },
+    "steps.sendMessage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sent a message"
+          }
+        }
+      }
+    },
+    "steps.sendMessage.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sent %1$(count)lld messages"
+          }
+        }
+      }
+    },
+    "steps.answerInThread.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answering in a thread"
+          }
+        }
+      }
+    },
+    "steps.answerInThread.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answered in a thread"
+          }
+        }
+      }
+    },
+    "steps.answerInThread.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answered in %1$(count)lld threads"
+          }
+        }
+      }
+    },
+    "steps.lookThroughHistory.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "looking through your history"
+          }
+        }
+      }
+    },
+    "steps.lookThroughHistory.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "looked through your history"
+          }
+        }
+      }
+    },
+    "steps.closeCard.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "closing a card"
+          }
+        }
+      }
+    },
+    "steps.closeCard.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "closed a card"
+          }
+        }
+      }
+    },
+    "steps.checkTime.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking the time"
+          }
+        }
+      }
+    },
+    "steps.checkTime.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked the time"
+          }
+        }
+      }
+    },
+    "steps.checkEmail.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking email"
+          }
+        }
+      }
+    },
+    "steps.checkEmail.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked email"
+          }
+        }
+      }
+    },
+    "steps.draftEmail.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "drafting an email"
+          }
+        }
+      }
+    },
+    "steps.draftEmail.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "drafted an email"
+          }
+        }
+      }
+    },
+    "steps.updateEmail.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "updating email"
+          }
+        }
+      }
+    },
+    "steps.updateEmail.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "updated email"
+          }
+        }
+      }
+    },
+    "steps.getAttachments.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting attachments"
+          }
+        }
+      }
+    },
+    "steps.getAttachments.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got attachments"
+          }
+        }
+      }
+    },
+    "steps.checkCalendar.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking your calendar"
+          }
+        }
+      }
+    },
+    "steps.checkCalendar.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked your calendar"
+          }
+        }
+      }
+    },
+    "steps.checkCalendars.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking your calendars"
+          }
+        }
+      }
+    },
+    "steps.checkCalendars.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked your calendars"
+          }
+        }
+      }
+    },
+    "steps.addEvent.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "adding %1$(title)@ to your calendar"
+          }
+        }
+      }
+    },
+    "steps.addEvent.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added %1$(title)@ to your calendar"
+          }
+        }
+      }
+    },
+    "steps.addEvent.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added an event"
+          }
+        }
+      }
+    },
+    "steps.addEvent.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added %1$(count)lld events"
+          }
+        }
+      }
+    },
+    "steps.changeEvent.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing an event"
+          }
+        }
+      }
+    },
+    "steps.changeEvent.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed an event"
+          }
+        }
+      }
+    },
+    "steps.changeEvent.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed %1$(count)lld events"
+          }
+        }
+      }
+    },
+    "steps.deleteEvent.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleting an event"
+          }
+        }
+      }
+    },
+    "steps.deleteEvent.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleted an event"
+          }
+        }
+      }
+    },
+    "steps.deleteEvent.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleted %1$(count)lld events"
+          }
+        }
+      }
+    },
+    "steps.answerInvitation.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answering an invitation"
+          }
+        }
+      }
+    },
+    "steps.answerInvitation.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "answered an invitation"
+          }
+        }
+      }
+    },
+    "steps.setMainCalendar.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing where new events go"
+          }
+        }
+      }
+    },
+    "steps.setMainCalendar.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed where new events go"
+          }
+        }
+      }
+    },
+    "steps.shareCalendar.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing who sees a calendar"
+          }
+        }
+      }
+    },
+    "steps.shareCalendar.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed who sees a calendar"
+          }
+        }
+      }
+    },
+    "steps.setReminder.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting a reminder"
+          }
+        }
+      }
+    },
+    "steps.setReminder.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set a reminder"
+          }
+        }
+      }
+    },
+    "steps.setReminder.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set %1$(count)lld reminders"
+          }
+        }
+      }
+    },
+    "steps.changeReminder.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing a reminder"
+          }
+        }
+      }
+    },
+    "steps.changeReminder.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed a reminder"
+          }
+        }
+      }
+    },
+    "steps.setUp.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.setUp.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.checkSetUp.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking what's set up"
+          }
+        }
+      }
+    },
+    "steps.checkSetUp.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked what's set up"
+          }
+        }
+      }
+    },
+    "steps.changeSetUp.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing what's set up"
+          }
+        }
+      }
+    },
+    "steps.changeSetUp.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed what's set up"
+          }
+        }
+      }
+    },
+    "steps.deleteSetUp.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleting what was set up"
+          }
+        }
+      }
+    },
+    "steps.deleteSetUp.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleted what was set up"
+          }
+        }
+      }
+    },
+    "steps.checkSettings.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking your settings"
+          }
+        }
+      }
+    },
+    "steps.checkSettings.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked your settings"
+          }
+        }
+      }
+    },
+    "steps.changeSetting.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing a setting"
+          }
+        }
+      }
+    },
+    "steps.changeSetting.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed a setting"
+          }
+        }
+      }
+    },
+    "steps.changeSetting.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed %1$(count)lld settings"
+          }
+        }
+      }
+    },
+    "steps.checkMachines.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking your machines"
+          }
+        }
+      }
+    },
+    "steps.checkMachines.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked your machines"
+          }
+        }
+      }
+    },
+    "steps.addMachine.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "adding a machine"
+          }
+        }
+      }
+    },
+    "steps.addMachine.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added a machine"
+          }
+        }
+      }
+    },
+    "steps.renameMachine.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "renaming a machine"
+          }
+        }
+      }
+    },
+    "steps.renameMachine.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "renamed a machine"
+          }
+        }
+      }
+    },
+    "steps.removeMachine.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removing a machine"
+          }
+        }
+      }
+    },
+    "steps.removeMachine.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removed a machine"
+          }
+        }
+      }
+    },
+    "steps.invite.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inviting %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.invite.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "invited %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.showSignIns.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "finding where you're signed in"
+          }
+        }
+      }
+    },
+    "steps.showSignIns.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "showed where you're signed in"
+          }
+        }
+      }
+    },
+    "steps.getPermission.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting permission"
+          }
+        }
+      }
+    },
+    "steps.getPermission.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got permission"
+          }
+        }
+      }
+    },
+    "steps.getPermissionTo.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting permission to %1$(what)@"
+          }
+        }
+      }
+    },
+    "steps.getPermissionTo.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got permission to %1$(what)@"
+          }
+        }
+      }
+    },
+    "steps.connect.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connecting %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.connect.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.connectModel.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connecting a model"
+          }
+        }
+      }
+    },
+    "steps.connectModel.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected a model"
+          }
+        }
+      }
+    },
+    "steps.connectApp.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connecting the Lumkin app"
+          }
+        }
+      }
+    },
+    "steps.connectApp.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected the Lumkin app"
+          }
+        }
+      }
+    },
+    "steps.chooseFileStore.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "choosing where files are kept"
+          }
+        }
+      }
+    },
+    "steps.chooseFileStore.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chose where files are kept"
+          }
+        }
+      }
+    },
+    "steps.getMoreSearches.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting more web searches"
+          }
+        }
+      }
+    },
+    "steps.getMoreSearches.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got more web searches"
+          }
+        }
+      }
+    },
+    "steps.turnOnTranscription.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turning on transcription"
+          }
+        }
+      }
+    },
+    "steps.turnOnTranscription.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned on transcription"
+          }
+        }
+      }
+    },
+    "steps.turnOffTranscription.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turning off transcription"
+          }
+        }
+      }
+    },
+    "steps.turnOffTranscription.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned off transcription"
+          }
+        }
+      }
+    },
+    "steps.disconnect.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnecting %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.disconnect.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnected %1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.disconnectModel.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnecting a model"
+          }
+        }
+      }
+    },
+    "steps.disconnectModel.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnected a model"
+          }
+        }
+      }
+    },
+    "steps.disconnectPlan.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnecting your %1$(service)@ plan"
+          }
+        }
+      }
+    },
+    "steps.disconnectPlan.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnected your %1$(service)@ plan"
+          }
+        }
+      }
+    },
+    "steps.disconnectKey.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnecting your %1$(service)@ API key"
+          }
+        }
+      }
+    },
+    "steps.disconnectKey.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnected your %1$(service)@ API key"
+          }
+        }
+      }
+    },
+    "summary.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(steps)@, %2$(step)@"
+          }
+        }
+      }
+    },
+    "summary.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(steps)@ and %2$(count)lld more"
+          }
+        }
+      }
+    },
+    "summary.skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "skipped %1$(step)@"
+          }
+        }
+      }
+    },
+    "summary.asked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "asked about %1$(step)@"
+          }
+        }
+      }
+    },
+    "summary.thoughtItOver": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "thought it over"
+          }
+        }
+      }
+    },
+    "stepStates.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "failed"
+          }
+        }
+      }
+    },
+    "stepStates.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stopped"
+          }
+        }
+      }
+    },
+    "stepStates.skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "skipped"
+          }
+        }
+      }
+    },
+    "stepStates.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for you"
+          }
+        }
+      }
+    },
+    "thinking.now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking"
+          }
+        }
+      }
+    },
+    "thinking.thought": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thought"
+          }
+        }
+      }
+    },
+    "connected.plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(service)@ plan"
+          }
+        }
+      }
+    },
+    "connected.api": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(service)@ API"
+          }
+        }
+      }
+    },
+    "connected.withoutEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(account)@, without email"
+          }
+        }
+      }
+    },
+    "connected.withoutCalendars": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(account)@, without calendars"
+          }
+        }
+      }
+    },
+    "connected.withoutBoth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected %1$(account)@, without email or calendars"
+          }
+        }
+      }
+    },
+    "connected.permission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can %1$(what)@ in %2$(account)@"
+          }
+        }
+      }
+    },
+    "connected.machine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added %1$(name)@"
+          }
+        }
+      }
+    },
+    "connected.largeFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned on big files"
+          }
+        }
+      }
+    },
+    "connected.movedFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moved your files"
+          }
+        }
+      }
+    },
+    "connected.deletedOldFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleted the old copies"
+          }
+        }
+      }
+    },
+    "connected.changedFilesKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed the bucket's key"
+          }
+        }
+      }
+    },
+    "connected.person": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ joined"
+          }
+        }
+      }
+    },
+    "permissions.readEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read email"
+          }
+        }
+      }
+    },
+    "permissions.writeDrafts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "write drafts"
+          }
+        }
+      }
+    },
+    "permissions.organizeEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tidy email"
+          }
+        }
+      }
+    },
+    "permissions.readCalendars": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "see calendars"
+          }
+        }
+      }
+    },
+    "permissions.changeEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "change events"
           }
         }
       }

@@ -207,7 +207,7 @@ nonisolated private struct Telling {
     let hasWords = did != nil && answered.connected?.kind != "permission"
 
     change(answered.toolCallId) { words, state in
-      did = did ?? words.did
+      did = did ?? words.plainDone
       if answered.answer == "declined" {
         state = .skipped
       } else {
@@ -217,7 +217,7 @@ nonisolated private struct Telling {
     }
     if answered.answer == "connected", let did {
       endTurn(running: false)
-      add("answered-\(event.id)", .connected(did), nil)
+      add("answered-\(event.id)", .connected(did.uppercasedFirst), nil)
     }
   }
 

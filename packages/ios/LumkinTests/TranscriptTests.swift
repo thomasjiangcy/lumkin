@@ -211,7 +211,7 @@ struct TranscriptTests {
       search[0], search[1], search[2], search[3], search[4], search[5])
 
     #expect(thinking.last?.words == "working ")
-    #expect(searching.last?.words == "working Searching the web for")
+    #expect(searching.last?.words == "working searching the web for \(ToolWords.gap)")
     #expect(Set([thinking, searching, answered].map { $0.last?.id }).count == 1)
   }
 
@@ -340,6 +340,14 @@ struct TranscriptTests {
         "lumkin [Connected ana@example.com] Go ahead.", "Connected ana@example.com",
       ])
     #expect(declined.last?.words == "lumkin [Skipped connecting Google] Go ahead.")
+  }
+
+  @Test func namesAStepFromBeforeItsToolWasRenamed() throws {
+    let items = try Told().items(
+      input("Disconnect Google"), responded(call("c1", "disconnect"), stop: "toolUse"),
+      #""type": "answered", "data": {"toolCallId": "c1", "answer": "connected"}"#)
+
+    #expect(items.contains { $0.words == "Used disconnect" })
   }
 
   @Test func saysWhatLumkinWasAllowed() throws {

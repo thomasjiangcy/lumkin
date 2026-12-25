@@ -85,7 +85,7 @@ nonisolated private func sent(_ id: String, _ text: String, _ files: SentFile...
   ThreadItem(id: id, kind: .lumkin(Message(files: files, text: text)))
 }
 
-private let sending = ToolWords("Sending files", "Sent files")
+private let sending = ToolWords(.Words.stepsSendFilesDoing, .Words.stepsSendFilesDone)
 
 private let fromLumkin = [
   you("1", "Can you send me the quote and the picture of the lake?"),
