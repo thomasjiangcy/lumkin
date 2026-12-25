@@ -539,9 +539,10 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
 ) {
   const { id: memberId } = yield* Member;
   const chatId = Number(bot.account);
+  const words = yield* ownersWords;
 
   for (const { id, device } of yield* unsentQuestions(memberId, bot.pairedAt)) {
-    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(id, device, chatId));
+    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(words, id, device, chatId));
 
     if (Option.isNone(sent)) {
       return;
@@ -550,7 +551,7 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
   }
   for (const question of yield* answeredQuestions(memberId, bot.pairedAt)) {
     const askedIn = Number(question.chatId);
-    const card = answeredSignInCard(question.answer, question.device, askedIn);
+    const card = answeredSignInCard(words, question.answer, question.device, askedIn);
     const closed = yield* persist(
       telegram,
       bot,

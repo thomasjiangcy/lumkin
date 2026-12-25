@@ -9,8 +9,9 @@ import { Logo } from "#components/logos.ts";
 import { problemTitle } from "#domain/problems.ts";
 import { connectionNames, providerOf } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
+import { language, words } from "#words.ts";
 
-const eitherOf = new Intl.ListFormat("en", { type: "disjunction" });
+const eitherOf = new Intl.ListFormat(language, { type: "disjunction" });
 
 export const ModelDisconnectedMessage = UiSchema.TaggedEnum({
   RequestedReconnect: {},
@@ -72,9 +73,11 @@ export const ModelDisconnectedNoDeps = Html.component({
       title: problemTitle({ kind: "model", provider }),
       meaning:
         others.length === 0
-          ? "Lumkin can't reply anywhere until you reconnect."
-          : `Lumkin can't reply anywhere until you reconnect or switch to your ${eitherOf.format(others.map((other) => connectionNames[other]))}.`,
-      flag: failed ? "That didn't go through. Check your connection, and try again." : null,
+          ? words.reconnectModel
+          : words.reconnectModelOrSwitch({
+              names: eitherOf.format(others.map((other) => connectionNames[other])),
+            }),
+      flag: failed ? words.cardsFailed : null,
       disabled: switchingTo !== null,
       others: others.map((other) =>
         h.button
@@ -83,7 +86,11 @@ export const ModelDisconnectedNoDeps = Html.component({
           .attr("type", "button")
           .disabled(switchingTo !== null)
           .on("click", ModelDisconnectedMessage.RequestedUse({ provider: other }))
-          .children(switchingTo === other ? "Switching…" : `Switch to ${connectionNames[other]}`),
+          .children(
+            switchingTo === other
+              ? words.buttonsSwitching
+              : words.buttonsSwitchTo({ name: connectionNames[other] }),
+          ),
       ),
       reconnect: ModelDisconnectedMessage.RequestedReconnect(),
     });

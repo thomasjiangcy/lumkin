@@ -10,6 +10,7 @@ import { GoogleMark } from "#components/logos.ts";
 import { permissionCard, problemWords } from "#domain/asks.ts";
 import { AskFlag, AskHead, declineAsk } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 export const PermissionAskMessage = UiSchema.TaggedEnum({
   RequestedAllow: {},
@@ -69,7 +70,7 @@ export const PermissionAskNoDeps = Html.component({
   view: (h, { openedAfter, declining, failed }) => {
     const { asked, askId, problem } = h.props;
     const title = `${h.props.id}-title`;
-    const words = permissionCard(asked);
+    const said = permissionCard(asked);
     const waiting = openedAfter === (problem?.at ?? 0);
 
     return h.div
@@ -78,12 +79,14 @@ export const PermissionAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: GoogleMark(h), title: words.title },
-          h.p.class("ask-facts").children(waiting ? "Finish on Google's page." : words.facts),
+          { id: title, mark: GoogleMark(h), title: said.title },
+          h.p
+            .class("ask-facts")
+            .children(waiting ? words.permissionCardFinishAtGoogle : said.facts),
           AskFlag(
             h,
             failed
-              ? "That didn't go through. Check your connection, and try again."
+              ? words.cardsFailed
               : problem === null || waiting
                 ? null
                 : problemWords(problem, asked.account),
@@ -95,7 +98,7 @@ export const PermissionAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(declining)
             .on("click", PermissionAskMessage.RequestedDecline())
-            .children(declining ? "Skipping…" : "Not now"),
+            .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
           h.a
             .class("button", waiting ? "ask-open" : "primary", "opens")
             .attrs({
@@ -105,7 +108,7 @@ export const PermissionAskNoDeps = Html.component({
             })
             .on("click", PermissionAskMessage.RequestedAllow())
             .children(
-              waiting ? "Open Google again" : "Allow",
+              waiting ? words.permissionCardOpenGoogleAgain : words.buttonsAllow,
               Icon(h, ArrowUpRight).class("external"),
             ),
         ),

@@ -8,6 +8,7 @@ import { TelegramMark } from "#components/logos.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskHead, Connected, declineAsk } from "./ask.ts";
 import { AppKey, appKeyFrom, AppKeySteps, keyRefusedWords } from "./telegram-app-key.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals(["key-refused", "bot-refused", "unavailable", "failed"]);
 
@@ -72,7 +73,7 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   "key-refused": keyRefusedWords,
   "bot-refused": "Telegram stopped accepting your bot's token. Connect the bot again first.",
   unavailable: "Telegram didn't answer. Try again in a moment.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 export const TelegramLargeFilesAskNoDeps = Html.component({
@@ -158,7 +159,7 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
                 .attr("type", "button")
                 .disabled(busy)
                 .on("click", TelegramLargeFilesAskMessage.RequestedDecline())
-                .children(model.declining ? "Skipping…" : "Not now"),
+                .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow),
               h.button
                 .class("button", "primary")
                 .attr("type", "submit")

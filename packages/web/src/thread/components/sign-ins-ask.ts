@@ -5,14 +5,15 @@ import { Clock as Now, DateTime, Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { deviceName } from "@lumkin/api/device-names.ts";
 import { SignIn } from "@lumkin/api/login.ts";
+import { deviceName } from "@lumkin/words/devices.ts";
 import { Icon } from "#components/icons.ts";
 import { dayOf } from "#domain/thread.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, Loading, Unread } from "./ask.ts";
 import { type Clock, dayLabel } from "./clock.ts";
 import { deviceIcon } from "./devices.ts";
+import { words } from "#words.ts";
 
 const Read = Schema.Struct({
   signIns: Schema.Array(SignIn),
@@ -245,14 +246,7 @@ export const SignInsAskNoDeps = Html.component({
       .class("ask", "sign-ins-ask", "paper")
       .attrs({ "aria-labelledby": title })
       .children(
-        AskHead(
-          h,
-          head,
-          AskFlag(
-            h,
-            failed ? "That didn't go through. Check your connection, and try again." : null,
-          ),
-        ),
+        AskHead(h, head, AskFlag(h, failed ? words.cardsFailed : null)),
         h.ul.class("sign-ins").children(
           signIns.map(({ id, device, here, lastUsedAt }) =>
             h.li
@@ -263,7 +257,7 @@ export const SignInsAskNoDeps = Html.component({
                 h.div
                   .class("plan-text")
                   .children(
-                    h.span.class("sign-in-name").children(deviceName(device)),
+                    h.span.class("sign-in-name").children(deviceName(words, device)),
                     h.span
                       .class("plan-status")
                       .children(here ? "You're here now" : lastUsed(lastUsedAt, clock)),
@@ -275,7 +269,10 @@ export const SignInsAskNoDeps = Html.component({
                       .children(Icon(h, Check), "Signed out")
                   : h.button
                       .class("button")
-                      .attrs({ type: "button", "aria-label": `Sign out ${deviceName(device)}` })
+                      .attrs({
+                        type: "button",
+                        "aria-label": `Sign out ${deviceName(words, device)}`,
+                      })
                       .disabled(
                         finishing || signingOut.includes(id) || (here && signingOut.length > 0),
                       )

@@ -2,8 +2,9 @@ import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
-import { deviceName } from "@lumkin/api/device-names.ts";
 import type { Device } from "@lumkin/api/login.ts";
+import { deviceName } from "@lumkin/words/devices.ts";
+import { en } from "@lumkin/words/en.ts";
 import { Member } from "#member/member.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, openAsks } from "#thread/asks.ts";
@@ -14,7 +15,7 @@ import { endOtherSignIns, endSignIn, signInsOf } from "./sessions.ts";
 import { sessionToken } from "./while-signed-in.ts";
 
 const finishedResult = (devices: ReadonlyArray<typeof Device.Type>) =>
-  `The owner closed the list. They're still signed in on: ${devices.map(deviceName).join(", ")}.`;
+  `The owner closed the list. They're still signed in on: ${devices.map((device) => deviceName(en, device)).join(", ")}.`;
 
 export const SignInsHandlers = HttpApiBuilder.group(
   MemberApi,

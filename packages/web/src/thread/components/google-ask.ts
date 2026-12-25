@@ -10,6 +10,7 @@ import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
 
@@ -113,7 +114,7 @@ export class DeclineGoogleAsk extends Command.Service<DeclineGoogleAsk>()(
 
 const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
   notClientId: "That isn't a client ID from Google. It ends in .apps.googleusercontent.com.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 const signInAddress = "/connections/google/start";
@@ -213,7 +214,7 @@ export const GoogleAskNoDeps = Html.component({
       .attr("type", "button")
       .disabled(busy)
       .on("click", GoogleAskMessage.RequestedDecline())
-      .children(model.declining ? "Skipping…" : "Not now");
+      .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow);
 
     if (model.step === "loading") {
       return Loading(h);
@@ -351,7 +352,7 @@ export const GoogleAskNoDeps = Html.component({
           .children(
             notNow,
             model.signingIn
-              ? Open(h, signInAddress, "Open Google again")
+              ? Open(h, signInAddress, words.permissionCardOpenGoogleAgain)
               : h.a
                   .class("button", "google-sign-in")
                   .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })

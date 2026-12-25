@@ -17,7 +17,7 @@ struct PinnedCards: View {
         }
       }
       .accessibilityElement(children: .contain)
-      .accessibilityLabel("Waiting for you")
+      .accessibilityLabel(Text(.Words.cardsWaiting))
       .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
     }
     .scrollBounceBehavior(.basedOnSize)

@@ -14,7 +14,7 @@ private let lost = OpenCard(id: "lost", mark: .google, title: "Connect Google")
 
 private func page(of card: OpenCard) -> CardPage {
   let sample = "http://localhost:5183/__workbench/AskPage/in-app-\(card.id)"
-  guard let address = URL(string: card == lost ? "http://localhost:1" : sample) else {
+  guard let address = URL(string: card == lost ? "http://localhost:1/asks/lost" : sample) else {
     preconditionFailure("\(card.id) has no sample page")
   }
 

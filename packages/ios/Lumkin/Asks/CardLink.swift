@@ -71,9 +71,9 @@ struct FollowsLinks: ViewModifier {
         }
         if !Task.isCancelled { page.link = nil }
       }
-      .alert("That sign-in didn't finish", isPresented: $didNotSignIn) {
+      .alert(.Words.cardsSignInUnfinished, isPresented: $didNotSignIn) {
       } message: {
-        Text("Try again in a moment.")
+        Text(.Words.cardsTryAgainSoon)
       }
   }
 

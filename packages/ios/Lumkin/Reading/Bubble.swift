@@ -173,7 +173,7 @@ private struct ThreadLine: View {
   private var isUnread: Bool { (thread.unread || thread.asking) && !selected }
 
   private var latest: String? {
-    if thread.asking { return "Waiting for you" }
+    if thread.asking { return String(localized: .Words.cardsWaiting) }
     if thread.working { return "Replying…" }
     return thread.latest.map(MarkdownBlock.plain)
   }

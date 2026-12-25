@@ -11,6 +11,7 @@ import { Asked, wordsFor } from "#domain/asks.ts";
 import { providerOf } from "#domain/providers.ts";
 import { AskFlag, AskHead, declineAsk } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
+import { words } from "#words.ts";
 
 export const ConfirmAskMessage = UiSchema.TaggedEnum({
   RequestedAccept: {},
@@ -128,7 +129,7 @@ export const ConfirmAskNoDeps = Html.component({
   },
   view: (h, { accepting, accepted, declining, failed }) => {
     const title = `${h.props.id}-title`;
-    const words = wordsFor(h.props.asked);
+    const said = wordsFor(h.props.asked);
     const busy = accepting || declining || accepted;
 
     return h.form
@@ -138,13 +139,10 @@ export const ConfirmAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: markFor(h, h.props.asked), title: words.title },
-          h.p.class("ask-facts").children(words.facts),
-          words.note !== null && h.p.class("ask-note").children(words.note),
-          AskFlag(
-            h,
-            failed ? "That didn't go through. Check your connection, and try again." : null,
-          ),
+          { id: title, mark: markFor(h, h.props.asked), title: said.title },
+          h.p.class("ask-facts").children(said.facts),
+          said.note !== null && h.p.class("ask-note").children(said.note),
+          AskFlag(h, failed ? words.cardsFailed : null),
         ),
         accepted
           ? h.div
@@ -153,7 +151,7 @@ export const ConfirmAskNoDeps = Html.component({
                 h.span
                   .class("connected")
                   .attr("role", "status")
-                  .children(Icon(h, Check), words.accepted),
+                  .children(Icon(h, Check), said.accepted),
               )
           : h.div.class("ask-actions").children(
               h.button
@@ -161,12 +159,12 @@ export const ConfirmAskNoDeps = Html.component({
                 .attr("type", "button")
                 .disabled(busy)
                 .on("click", ConfirmAskMessage.RequestedDecline())
-                .children(declining ? "Skipping…" : "Not now"),
+                .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
               h.button
                 .class("button", "primary")
                 .attr("type", "submit")
                 .disabled(busy)
-                .children(accepting ? words.accepting : words.accept),
+                .children(accepting ? said.accepting : said.accept),
             ),
       );
   },

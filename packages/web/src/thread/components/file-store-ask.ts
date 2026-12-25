@@ -13,6 +13,7 @@ import {
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals([...BucketUnusable.fields.why.literals, "failed"]);
 
@@ -152,7 +153,7 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   region: "Fill in the bucket's own region.",
   key: "The bucket didn't accept that key. It has to be able to read, write and delete.",
   other: "The bucket answered, but a test file didn't come back right.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  failed: words.cardsFailed,
 };
 
 const fields: ReadonlyArray<{
@@ -255,20 +256,20 @@ export const FileStoreAskNoDeps = Html.component({
     const mark = Icon(h, HardDrive);
     const busy = sending !== null || declining;
     const flag = failure === null ? null : failureWords[failure];
-    const decline = (words: string) =>
+    const decline = (label: string) =>
       h.button
         .class("button", "quiet")
         .attr("type", "button")
         .disabled(busy)
         .on("click", FileStoreAskMessage.RequestedDecline())
-        .children(declining ? "Skipping…" : words);
-    const other = (words: string, message: typeof FileStoreAskMessage.Type) =>
+        .children(declining ? words.buttonsSkipping : label);
+    const other = (label: string, message: typeof FileStoreAskMessage.Type) =>
       h.button
         .class("ask-other", "reach")
         .attr("type", "button")
         .disabled(busy)
         .on("click", message)
-        .children(words);
+        .children(label);
     const change = (change: typeof Change.Type) => FileStoreAskMessage.RequestedChange({ change });
     const card = (key: string) =>
       h.div.key(key).class("ask", "paper", "file-store-ask").attrs({ "aria-labelledby": id });
@@ -280,7 +281,7 @@ export const FileStoreAskNoDeps = Html.component({
         title: "Where files are kept",
         retrying: unread === "retrying",
         retry: FileStoreAskMessage.RequestedRead(),
-        notNow: decline("Not now"),
+        notNow: decline(words.buttonsNotNow),
       });
     }
     if (status === null) {
@@ -321,7 +322,7 @@ export const FileStoreAskNoDeps = Html.component({
             flag,
           }),
           h.div.class("ask-actions").children(
-            !changing && decline("Not now"),
+            !changing && decline(words.buttonsNotNow),
             h.button
               .class("button", "primary")
               .attr("type", "submit")
@@ -342,7 +343,7 @@ export const FileStoreAskNoDeps = Html.component({
           ),
           h.div.class("ask-actions").children(
             other("Change the bucket or key", FileStoreAskMessage.RequestedForm()),
-            decline("Not now"),
+            decline(words.buttonsNotNow),
             h.button
               .class("button", "primary")
               .attr("type", "button")
