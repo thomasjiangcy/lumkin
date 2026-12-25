@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.18.0 (2026-12-25)
+
+### Added
+
+- Start OpenAI at low effort, and Claude with Sonnet 5.6 at medium ([#313](https://github.com/thomasjiangcy/lumkin/pull/313))
+- Search the web from the start, and turn it off by asking ([#314](https://github.com/thomasjiangcy/lumkin/pull/314))
+- Say when to ask again once the free searches run out, and offer more ([#315](https://github.com/thomasjiangcy/lumkin/pull/315))
+- Let Lumkin close the cards it showed ([#316](https://github.com/thomasjiangcy/lumkin/pull/316))
+- Tell the model when its tools have changed ([#319](https://github.com/thomasjiangcy/lumkin/pull/319))
+- Keep a thread's instructions in the thread, and note what changed ([#321](https://github.com/thomasjiangcy/lumkin/pull/321))
+- Give Lumkin its own email tools ([#322](https://github.com/thomasjiangcy/lumkin/pull/322))
+- Get email attachments from scripts ([#323](https://github.com/thomasjiangcy/lumkin/pull/323))
+- Let Lumkin read its settings ([#329](https://github.com/thomasjiangcy/lumkin/pull/329))
+- Know what each Google account allows ([#333](https://github.com/thomasjiangcy/lumkin/pull/333))
+- Ask Google for one more permission when a task needs it ([#334](https://github.com/thomasjiangcy/lumkin/pull/334))
+- Turn off a Telegram bot's Group Privacy when it's connected ([#335](https://github.com/thomasjiangcy/lumkin/pull/335))
+- Tell Lumkin's own calendars from connected ones ([#336](https://github.com/thomasjiangcy/lumkin/pull/336))
+- Translate error messages into Simplified Chinese ([#339](https://github.com/thomasjiangcy/lumkin/pull/339))
+- Keep step descriptions in the shared words, in English and Chinese ([#340](https://github.com/thomasjiangcy/lumkin/pull/340))
+- Keep the cards' text in the shared words, in English and Chinese ([#341](https://github.com/thomasjiangcy/lumkin/pull/341))
+- Tell Lumkin to check things itself ([#342](https://github.com/thomasjiangcy/lumkin/pull/342))
+
+### Fixed
+
+- Stop Anthropic refusing requests made with an API key ([#312](https://github.com/thomasjiangcy/lumkin/pull/312))
+- Ask what name to use before inviting someone ([#317](https://github.com/thomasjiangcy/lumkin/pull/317))
+- Keep the times on past messages when the time zone changes ([#331](https://github.com/thomasjiangcy/lumkin/pull/331))
+
 ## 0.17.0 (2026-12-23)
 
 ### Added
