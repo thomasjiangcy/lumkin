@@ -166,6 +166,44 @@ export const searchNotes = Effect.fn("notes.search")(function* (
   return closest.slice(0, most).map(({ note }) => note);
 });
 
+const perMessage = 6;
+const mostRelated = 15;
+
+export const relatedNotes = Effect.fn("notes.related")(function* (
+  threadId: string,
+  messages: ReadonlyArray<string>,
+  given: ReadonlyArray<string>,
+) {
+  yield* embedNotes().pipe(Effect.timeout("10 seconds"), Effect.ignore);
+
+  const pinned = new Set((yield* pinnedNotes(threadId)).map(({ id }) => id));
+  const current = new Map(
+    (yield* visibleIn(threadId)).flatMap(({ note, replaced }) =>
+      note.ended || replaced ? [] : [[note.id, note]],
+    ),
+  );
+  const scores = new Map<string, number>();
+
+  for (const message of messages) {
+    const { closest } = yield* closestNotes(threadId, message, "10 seconds");
+    const near = closest.filter(({ note }) => current.has(note.id)).slice(0, perMessage);
+
+    for (const [index, { note, score = 1 / (index + 1) }] of near.entries()) {
+      scores.set(note.id, Math.max(score, scores.get(note.id) ?? 0));
+    }
+  }
+  const related = [...scores]
+    .toSorted(([, one], [, other]) => other - one)
+    .slice(0, mostRelated)
+    .map(([id]) => id);
+
+  return [...new Set([...related, ...pinned, ...given])].flatMap((id) => {
+    const note = current.get(id);
+
+    return note === undefined ? [] : [{ ...note, pinned: pinned.has(id) }];
+  });
+});
+
 export const toldBy = Effect.fn("notes.toldBy")(function* (messages: ReadonlyArray<string>) {
   const sql = yield* SqlClient.SqlClient;
   const found = yield* sql<{ readonly id: string }>`
@@ -308,7 +346,11 @@ const pin = Effect.fnUntraced(function* (id: string, createdAt: number) {
   }
 });
 
-export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
+export const insertNote = Effect.fn("notes.insert")(function* (
+  threadId: string,
+  note: NewNote,
+  writer: "reply" | "background",
+) {
   const sql = yield* SqlClient.SqlClient;
   const id = randomUUID();
 
@@ -329,6 +371,7 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
       yield* sql`insert into notes ${sql.insert({
         id,
         text: note.text,
+        writer,
         true_from: note.from ?? null,
         true_until: note.until ?? null,
         created_at: now,
@@ -370,6 +413,12 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
       }
     }),
   );
+
+  return id;
+});
+
+export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
+  const id = yield* insertNote(threadId, note, "reply");
 
   yield* embedNotes().pipe(Effect.timeout("2 seconds"), Effect.ignore);
 

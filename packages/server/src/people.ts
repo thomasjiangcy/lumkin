@@ -65,6 +65,17 @@ export const personFor = Effect.fn("people.personFor")(function* (
   );
 });
 
+export const ownerName = Effect.fn("people.ownerName")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const [found] = yield* sql<{ readonly name: string }>`
+    select identities.name from identities join people on people.id = person_id
+    where owner = 1 and identities.name <> ''
+    order by identities.created_at desc, identities.id limit 1
+  `;
+
+  return found?.name;
+});
+
 export const guestName = Effect.fn("people.guestName")(function* (personId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({

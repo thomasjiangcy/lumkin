@@ -394,6 +394,7 @@ CREATE TABLE notes (
       text text not null check (length(text) between 1 and 300),
       true_from text check (true_from glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
       true_until text check (true_until glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      writer text not null check (writer in ('reply', 'background')),
       created_at integer not null,
       check (true_from <= true_until)
     ) strict;
@@ -433,6 +434,11 @@ CREATE TABLE note_access (
 CREATE TABLE pinned_notes (
       note_id text primary key references notes (id),
       created_at integer not null
+    ) strict;
+
+CREATE TABLE noted_threads (
+      thread_id text primary key references threads (id),
+      up_to integer not null
     ) strict;
 
 CREATE VIRTUAL TABLE note_words using fts5 (

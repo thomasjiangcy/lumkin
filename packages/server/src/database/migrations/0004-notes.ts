@@ -10,6 +10,7 @@ export const notes: Migration = {
       text text not null check (length(text) between 1 and 300),
       true_from text check (true_from ${date}),
       true_until text check (true_until ${date}),
+      writer text not null check (writer in ('reply', 'background')),
       created_at integer not null,
       check (true_from <= true_until)
     ) strict`,
@@ -41,6 +42,10 @@ export const notes: Migration = {
     `create table pinned_notes (
       note_id text primary key references notes (id),
       created_at integer not null
+    ) strict`,
+    `create table noted_threads (
+      thread_id text primary key references threads (id),
+      up_to integer not null
     ) strict`,
     `create virtual table note_words using fts5 (
       note_id unindexed, text, tokenize = 'porter unicode61'

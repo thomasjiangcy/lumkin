@@ -76,7 +76,9 @@ const addNote = (person: Person) =>
     const id = randomUUID();
     const text = `Ana likes ${person.word} jam.`;
 
-    database.prepare("insert into notes values (?, ?, null, null, 0)").run(id, text);
+    database
+      .prepare("insert into notes (id, text, writer, created_at) values (?, ?, 'reply', 0)")
+      .run(id, text);
     database.prepare("insert into note_words values (?, ?)").run(id, text);
   });
 
