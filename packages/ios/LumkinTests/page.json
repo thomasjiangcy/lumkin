@@ -659,6 +659,48 @@
       "skipped": "Skipped transcribing audio"
     },
     {
+      "tool": "notes__save",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "remembering this",
+      "done": "remembered this",
+      "summaries": [
+        "Remembered this",
+        "Remembered this",
+        "Remembered this"
+      ],
+      "waiting": "Asked about remembering this",
+      "skipped": "Skipped remembering this"
+    },
+    {
+      "tool": "notes__search",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "thinking back",
+      "done": "thought back",
+      "summaries": [
+        "Thought back",
+        "Thought back",
+        "Thought back"
+      ],
+      "waiting": "Asked about thinking back",
+      "skipped": "Skipped thinking back"
+    },
+    {
       "tool": "thread__close_card",
       "arguments": {
         "command": "ls",

@@ -388,3 +388,64 @@ CREATE TRIGGER setups_never_change before update on setups begin
 CREATE TRIGGER setups_are_kept before delete on setups begin
       select raise(abort, 'setups are never deleted');
     end;
+
+CREATE TABLE notes (
+      id text primary key,
+      text text not null check (length(text) between 1 and 300),
+      true_from text check (true_from glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      true_until text check (true_until glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      created_at integer not null,
+      check (true_from <= true_until)
+    ) strict;
+
+CREATE TRIGGER notes_never_change before update on notes begin
+      select raise(abort, 'notes never change');
+    end;
+
+CREATE TRIGGER notes_are_kept before delete on notes begin
+      select raise(abort, 'notes are never deleted');
+    end;
+
+CREATE TABLE note_messages (
+      note_id text not null references notes (id),
+      event_id text not null references events (id),
+      primary key (note_id, event_id)
+    ) strict;
+
+CREATE INDEX note_messages_by_event on note_messages (event_id);
+
+CREATE TABLE note_replacements (
+      note_id text primary key references notes (id),
+      by_note_id text not null references notes (id),
+      why text not null check (why in ('changed', 'wrong', 'joined')),
+      check (note_id <> by_note_id)
+    ) strict;
+
+CREATE INDEX note_replacements_by_note on note_replacements (by_note_id);
+
+CREATE TABLE note_access (
+      note_id text not null references notes (id),
+      group_id text not null,
+      created_at integer not null,
+      primary key (note_id, group_id)
+    ) strict;
+
+CREATE VIRTUAL TABLE note_words using fts5 (
+      note_id unindexed, text, tokenize = 'porter unicode61'
+    );
+
+CREATE TABLE 'note_words_data'(id INTEGER PRIMARY KEY, block BLOB);
+
+CREATE TABLE 'note_words_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID;
+
+CREATE TABLE 'note_words_content'(id INTEGER PRIMARY KEY, c0, c1);
+
+CREATE TABLE 'note_words_docsize'(id INTEGER PRIMARY KEY, sz BLOB);
+
+CREATE TABLE 'note_words_config'(k PRIMARY KEY, v) WITHOUT ROWID;
+
+CREATE TABLE note_vectors (
+      note_id text primary key references notes (id),
+      model text not null,
+      vector blob not null
+    ) strict;

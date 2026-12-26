@@ -1,0 +1,287 @@
+import { randomUUID } from "node:crypto";
+
+import { Clock, Data, Effect, Option, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { Id } from "@lumkin/api/ids.ts";
+import { ownersZone } from "#automations/automations.ts";
+import { Embedding } from "#embedding/embedding.ts";
+import { modelName } from "#embedding/model.ts";
+import { similarity } from "#embedding/vectors.ts";
+import { ownerId } from "#people.ts";
+import { groupWorkspaceOf } from "#thread/kind.ts";
+import { embedNotes } from "./vectors.ts";
+
+export class NotNoted extends Data.TaggedError("NotNoted")<{ readonly why: string }> {}
+
+export type NewNote = {
+  readonly text: string;
+  readonly mattersWhen: string;
+  readonly messages: ReadonlyArray<number>;
+  readonly from?: string | undefined;
+  readonly until?: string | undefined;
+  readonly replaces?:
+    | { readonly notes: ReadonlyArray<string>; readonly why: "changed" | "wrong" | "joined" }
+    | undefined;
+};
+
+export type Found = {
+  readonly id: string;
+  readonly text: string;
+  readonly from: string | null;
+  readonly until: string | null;
+  readonly ended: boolean;
+};
+
+const Visible = Schema.Struct({
+  id: Id,
+  text: Schema.String,
+  from: Schema.NullOr(Schema.String),
+  until: Schema.NullOr(Schema.String),
+  replacedFrom: Schema.NullOr(Schema.String),
+  replacedAt: Schema.NullOr(Schema.Int),
+  vector: Schema.NullOr(Schema.Uint8Array),
+});
+
+const dayOf = (time: number, zone: string) =>
+  Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone).toPlainDate().toString();
+
+const visibleIn = Effect.fnUntraced(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const group = Option.getOrNull(yield* groupWorkspaceOf(threadId));
+  const zone = yield* ownersZone;
+  const today = dayOf(yield* Clock.currentTimeMillis, zone);
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Visible,
+    execute: () => sql`
+      select
+        notes.id, notes.text, notes.true_from as "from", notes.true_until as until,
+        newer.true_from as replacedFrom, newer.created_at as replacedAt, note_vectors.vector
+      from notes
+      left join note_replacements on note_replacements.note_id = notes.id
+      left join notes as newer on newer.id = note_replacements.by_note_id
+      left join note_vectors
+        on note_vectors.note_id = notes.id and note_vectors.model = ${modelName}
+      where (note_replacements.why is null or note_replacements.why = 'changed')
+      and (${group} is null or (
+        notes.id in (select note_id from note_access where group_id = ${group})
+        and (newer.id is null or newer.id in (
+          select note_id from note_access where group_id = ${group}
+        ))
+      ))
+      order by notes.created_at desc, notes.id
+    `,
+  });
+
+  return (yield* find(undefined)).map(({ replacedFrom, replacedAt, vector, until, ...note }) => {
+    const replaced = replacedAt === null ? null : (replacedFrom ?? dayOf(replacedAt, zone));
+
+    return {
+      note: {
+        ...note,
+        until: replaced !== null && (until === null || replaced < until) ? replaced : until,
+        ended: (until !== null && until < today) || (replaced !== null && replaced <= today),
+      } satisfies Found,
+      replaced: replaced !== null,
+      vector: vector === null ? undefined : new Float32Array(vector.slice().buffer),
+    };
+  });
+});
+
+const byWords = Effect.fnUntraced(function* (query: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const words = query.match(/[\p{L}\p{N}]+/gu) ?? [];
+
+  if (words.length === 0) {
+    return [];
+  }
+  const found = yield* sql<{ readonly noteId: string }>`
+    select note_id as noteId from note_words
+    where note_words match ${words.map((word) => `"${word}"`).join(" OR ")} order by rank
+  `;
+
+  return found.map(({ noteId }) => noteId);
+});
+
+export const searchNotes = Effect.fn("notes.search")(function* (
+  threadId: string,
+  query: string,
+  most: number,
+) {
+  yield* embedNotes().pipe(Effect.timeout("5 seconds"), Effect.ignore);
+  const visible = yield* visibleIn(threadId);
+
+  if (visible.length === 0) {
+    return [];
+  }
+  const { embed } = yield* Embedding;
+  const [asked] = yield* embed([query]).pipe(
+    Effect.timeout("5 seconds"),
+    Effect.orElseSucceed(() => []),
+  );
+
+  if (asked !== undefined) {
+    return visible
+      .flatMap(({ note, vector }) =>
+        vector === undefined ? [] : [{ note, score: similarity(asked, vector) }],
+      )
+      .toSorted((one, other) => other.score - one.score)
+      .slice(0, most)
+      .map(({ note }) => note);
+  }
+  const notes = new Map(visible.map(({ note }) => [note.id, note]));
+
+  return (yield* byWords(query)).flatMap((id) => notes.get(id) ?? []).slice(0, most);
+});
+
+const Source = Schema.Struct({
+  id: Id,
+  authorId: Id,
+  automationId: Schema.NullOr(Id),
+});
+
+const sourcesIn = Effect.fnUntraced(function* (threadId: string, messages: ReadonlyArray<number>) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Source,
+    execute: () => sql`
+      select id, data ->> 'authorId' as authorId, data ->> 'automationId' as automationId
+      from events where type = 'input' and seq in ${sql.in(messages)} and thread_id in (
+        select ${threadId}
+        union all
+        select parent.thread_id from threads
+        join events as parent on parent.id = threads.parent_event_id
+        where threads.id = ${threadId}
+      )
+    `,
+  });
+  const found = yield* find(undefined);
+
+  if (
+    found.length < new Set(messages).size ||
+    found.some(({ automationId }) => automationId !== null)
+  ) {
+    return yield* new NotNoted({
+      why: "Give the ids of messages people sent in this thread, from their message tags.",
+    });
+  }
+
+  return found;
+});
+
+const checkReplaced = Effect.fnUntraced(function* (
+  threadId: string,
+  { notes: replaced, why }: NonNullable<NewNote["replaces"]>,
+  byOwner: boolean,
+  owner: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const group = Option.getOrNull(yield* groupWorkspaceOf(threadId));
+  const visible = yield* visibleIn(threadId);
+  const ids = new Set<string>();
+
+  for (const given of replaced) {
+    const [old, another] = visible.filter(({ note }) => note.id.startsWith(given));
+
+    if (old === undefined) {
+      return yield* new NotNoted({
+        why: `There's no note ${given}. Look it up with notes__search.`,
+      });
+    }
+    if (another !== undefined) {
+      return yield* new NotNoted({
+        why: `More than one note has the id ${given}, so it can't be replaced. Save this as a note of its own.`,
+      });
+    }
+    const { id } = old.note;
+
+    if (old.replaced) {
+      return yield* new NotNoted({ why: `Note ${given} has already been replaced.` });
+    }
+    const [owners] = yield* sql`
+      select 1 from note_messages join events on events.id = note_messages.event_id
+      where note_messages.note_id = ${id} and events.data ->> 'authorId' = ${owner}
+    `;
+
+    if (owners !== undefined && !byOwner) {
+      return yield* new NotNoted({
+        why: `Note ${given} is something the owner said, so only they can change it. Save what this person said as a note of its own, saying who said it.`,
+      });
+    }
+    const [elsewhere] = yield* sql`
+      select 1 from note_access where note_id = ${id} and group_id is not ${group}
+    `;
+
+    if (elsewhere !== undefined && why === "joined") {
+      return yield* new NotNoted({
+        why: `Note ${given} is also used in a group that wouldn't see the new one. Save only what's new, as a note of its own.`,
+      });
+    }
+    ids.add(id);
+  }
+
+  return [...ids];
+});
+
+export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
+  const sql = yield* SqlClient.SqlClient;
+  const id = randomUUID();
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      const owner = yield* ownerId();
+      const sources = yield* sourcesIn(threadId, note.messages);
+      const group = yield* groupWorkspaceOf(threadId);
+      const replaces = note.replaces ?? { notes: [], why: "changed" };
+
+      const replaced = yield* checkReplaced(
+        threadId,
+        replaces,
+        sources.some(({ authorId }) => authorId === owner),
+        owner,
+      );
+      yield* sql`insert into notes ${sql.insert({
+        id,
+        text: note.text,
+        true_from: note.from ?? null,
+        true_until: note.until ?? null,
+        created_at: now,
+      })}`;
+      yield* sql`insert into note_words ${sql.insert({
+        note_id: id,
+        text: `${note.text}\nMatters when ${note.mattersWhen}`,
+      })}`;
+      yield* Effect.forEach(
+        sources,
+        (source) =>
+          sql`insert into note_messages ${sql.insert({ note_id: id, event_id: source.id })}`,
+        { discard: true },
+      );
+
+      if (Option.isSome(group)) {
+        yield* sql`insert into note_access ${sql.insert({
+          note_id: id,
+          group_id: group.value,
+          created_at: now,
+        })}`;
+      }
+      yield* Effect.forEach(
+        replaced,
+        (old) =>
+          sql`insert into note_replacements ${sql.insert({
+            note_id: old,
+            by_note_id: id,
+            why: replaces.why,
+          })}`,
+        { discard: true },
+      );
+    }),
+  );
+
+  yield* embedNotes().pipe(Effect.timeout("2 seconds"), Effect.ignore);
+
+  return id;
+});

@@ -1,4 +1,5 @@
 import type { EmailServices } from "#email/services.ts";
+import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -394,6 +395,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | CalendarServices
       | CalendarSync
       | EmailServices
+      | Embedding
       | FileStore
       | ModelConnections
       | Models
@@ -454,6 +456,8 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "calendar__set_main",
       "thread__fetch_files",
       "thread__transcribe",
+      "notes__save",
+      "notes__search",
       "thread__send_files",
       "schedule__create_reminder",
       "schedule__create_event_reminder",

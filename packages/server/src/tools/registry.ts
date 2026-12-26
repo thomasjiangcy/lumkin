@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
+import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
@@ -52,6 +53,7 @@ import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
 import { listMachines, removeMachine, renameMachine } from "./machines.ts";
+import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
@@ -112,6 +114,7 @@ export const toolsFor = (
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | Embedding
     | FileStore
     | ModelConnections
     | Models
@@ -128,20 +131,25 @@ export const toolsFor = (
 
   const listen = withContext(transcribe, services);
 
-  const scheduling =
-    kind === "automation" || kind === "shared-automation"
-      ? [withContext(sendMessage, services)]
-      : [
-          withContext(withService(sendFiles, Environment, environment), services),
-          withContext(createReminder, services),
-          withContext(createEventReminder, services),
-          withContext(createAutomation, services),
-          withContext(listScheduled, services),
-          withContext(updateReminder, services),
-          withContext(updateEventReminder, services),
-          withContext(updateAutomation, services),
-          withContext(deleteScheduled, services),
-        ];
+  const byThemselves = kind === "automation" || kind === "shared-automation";
+  const notes = [
+    ...(byThemselves ? [] : [withContext(saveNoteTool, services)]),
+    withContext(searchNotesTool, services),
+  ];
+
+  const scheduling = byThemselves
+    ? [withContext(sendMessage, services)]
+    : [
+        withContext(withService(sendFiles, Environment, environment), services),
+        withContext(createReminder, services),
+        withContext(createEventReminder, services),
+        withContext(createAutomation, services),
+        withContext(listScheduled, services),
+        withContext(updateReminder, services),
+        withContext(updateEventReminder, services),
+        withContext(updateAutomation, services),
+        withContext(deleteScheduled, services),
+      ];
 
   const files = [
     withContext(withService(readFile, Environment, environment), services),
@@ -162,6 +170,7 @@ export const toolsFor = (
       withContext(deleteEvent, services),
       fetchAgain,
       listen,
+      ...notes,
       ...scheduling,
       ...files,
     ];
@@ -204,6 +213,7 @@ export const toolsFor = (
         ]),
     fetchAgain,
     listen,
+    ...notes,
     ...scheduling,
     ...files,
   ];

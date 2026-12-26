@@ -158,6 +158,10 @@ nonisolated extension ToolWords {
         Self(Words.stepsSendFilesDoing, Words.stepsSendFilesDone)
       case "thread__transcribe":
         Self(Words.stepsTranscribeDoing, Words.stepsTranscribeDone)
+      case "notes__save":
+        Self(Words.stepsRememberDoing, Words.stepsRememberDone)
+      case "notes__search":
+        Self(Words.stepsRecallDoing, Words.stepsRecallDone)
       case "thread__close_card":
         Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
       case "current_time":
