@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 (2026-12-26)
+
+### Fixed
+
+- Note what people want from Lumkin in general ([#364](https://github.com/thomasjiangcy/lumkin/pull/364))
+
 ## 0.19.0 (2026-12-26)
 
 ### Added
