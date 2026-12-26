@@ -18,7 +18,7 @@ import {
   turnFinished,
 } from "@lumkin/api/events.ts";
 import type { StoredFile } from "@lumkin/api/content.ts";
-import { NotesFound } from "#notes/found.ts";
+import { NotesFound, PinnedNotes } from "#notes/found.ts";
 import { Told } from "#prompt/told.ts";
 import type { Claim } from "./claims.ts";
 import { Updates } from "#updates.ts";
@@ -37,6 +37,7 @@ const NewEvent = Schema.Union([
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
   kind("instructions", Told),
+  kind("pinned-notes", PinnedNotes),
   kind("notes-found", NotesFound),
 ]);
 

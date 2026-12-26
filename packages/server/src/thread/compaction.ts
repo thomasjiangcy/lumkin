@@ -5,7 +5,7 @@ import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
-import { buildPrompt, type Fork, inPrompt, toldSince, toToolkit } from "./prompt.ts";
+import { buildPrompt, type Fork, inPrompt, pinnedAtStart, toldSince, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
 
@@ -39,7 +39,7 @@ const sections = `Use these sections, leaving out any that would be empty:
 
 Rules:
 - Write short bullets, not paragraphs.
-- Keep only what people said and what was done. When it wasn't the owner, say who it was. Leave out your instructions and tools, and any notes about them changing, since you'll be given today's again.
+- Keep only what people said and what was done. When it wasn't the owner, say who it was. Leave out your instructions and tools, any notes about them changing, and what only <notes> say, since you'll be given today's again.
 - Where two things disagree, keep the newer.
 - Don't mention this summary, or that the thread was shortened.
 - Don't call tools. Reply with the summary only.`;
@@ -58,6 +58,8 @@ const sizeOf = (event: Event) => {
   switch (event.type) {
     case "instructions":
       return 0;
+    case "pinned-notes":
+      return estimate(event.data.notes);
     case "notes-found":
       return estimate(event.data.added);
     default:
@@ -136,22 +138,29 @@ const reached = (
   percent: number,
 ) => contextWindow !== undefined && promptSize(events) >= (contextWindow * percent) / 100;
 
+export const covered = (events: ReadonlyArray<Event>, upTo: number) => {
+  const [first] = toldSince(events);
+  const pinned = pinnedAtStart(events);
+
+  return events.filter(
+    (event) =>
+      event.seq <= upTo || event.type === "compacted" || event === first || event === pinned,
+  );
+};
+
 const summarise = Effect.fn("thread.summarise")(function* (
   events: ReadonlyArray<Event>,
   upTo: number,
   request: Request,
 ) {
   const { provider, model } = yield* Model;
-  const [first] = toldSince(events);
-  const covered = events.filter(
-    (event) => event.seq <= upTo || event.type === "compacted" || event === first,
-  );
-  const after = covered.findLast((event) => event.type === "compacted")?.id;
+  const summarised = covered(events, upTo);
+  const after = summarised.findLast((event) => event.type === "compacted")?.id;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(covered, {
+    prompt: buildPrompt(summarised, {
       ask: after === undefined ? firstAsk : updateAsk,
       fork: request.fork,
-      files: yield* loadFiles(inPrompt(covered).kept),
+      files: yield* loadFiles(inPrompt(summarised).kept),
       workspace: request.workspace,
     }),
     toolkit: toToolkit(request.tools),
@@ -159,7 +168,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
     disableToolCallResolution: true,
   }).pipe(whole, Effect.timeout(summaryLasts), Effect.result);
 
-  yield* Effect.annotateCurrentSpan({ "compaction.events": covered.length });
+  yield* Effect.annotateCurrentSpan({ "compaction.events": summarised.length });
 
   if (Result.isFailure(result)) {
     yield* Effect.logWarning("Couldn't summarise the thread", result.failure);

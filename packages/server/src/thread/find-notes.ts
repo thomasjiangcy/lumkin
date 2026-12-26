@@ -1,11 +1,11 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { NotesFound } from "#notes/found.ts";
-import { closestNotes, newestOf, toldBy } from "#notes/notes.ts";
+import type { Found, NotesFound } from "#notes/found.ts";
+import { closestNotes, newestOf, pinnedNotes, toldBy } from "#notes/notes.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, type Event, wordsIn } from "./events.ts";
-import { inPrompt } from "./prompt.ts";
+import { inPrompt, pinnedAtStart, sinceCompacted } from "./prompt.ts";
 
 const most = 5;
 const recorded = 50;
@@ -21,11 +21,13 @@ const unsearched = (events: ReadonlyArray<Event>) => {
   return latest.filter((event) => event.type === "input").filter(({ id }) => !searched.has(id));
 };
 
-const alreadyHere = Effect.fnUntraced(function* (kept: ReadonlyArray<Event>) {
+const alreadyHere = Effect.fnUntraced(function* (events: ReadonlyArray<Event>) {
+  const { kept } = inPrompt(events);
   const said = yield* toldBy(kept.flatMap(({ id, type }) => (type === "input" ? [id] : [])));
-  const added = kept.flatMap((event) =>
-    event.type === "notes-found" ? event.data.added.map(({ id }) => id) : [],
-  );
+  const added = [
+    ...(pinnedAtStart(events)?.data.notes ?? []),
+    ...kept.flatMap((event) => (event.type === "notes-found" ? event.data.added : [])),
+  ].map(({ id }) => id);
   const results = kept.flatMap((event) =>
     event.type === "tool-finished" ? [wordsIn(event.data.content)] : [],
   );
@@ -44,16 +46,19 @@ const findFor = Effect.fn("thread.findNotes")(function* (
 ) {
   const started = yield* Clock.currentTimeMillis;
   const { by, closest } = yield* closestNotes(threadId, wordsIn(data.content), wait);
-  const here = yield* alreadyHere(inPrompt(events).kept);
+  const here = yield* alreadyHere(events);
   const newest = yield* newestOf(threadId, here.added);
   const updates = newest.filter(({ id }) => !here.has(id));
+  const isNew = ({ id }: Found) => !here.has(id) && !updates.some((update) => update.id === id);
+  const pinned = (yield* pinnedNotes(threadId)).filter(isNew);
   const added = [
     ...updates,
+    ...pinned,
     ...closest
       .filter(({ note, score = 1 }) => !note.ended && score > closeEnough)
       .slice(0, most)
       .map(({ note }) => note)
-      .filter(({ id }) => !here.has(id) && !updates.some((update) => update.id === id)),
+      .filter((note) => isNew(note) && !pinned.some(({ id }) => id === note.id)),
   ];
   const milliseconds = (yield* Clock.currentTimeMillis) - started;
 
@@ -62,6 +67,7 @@ const findFor = Effect.fn("thread.findNotes")(function* (
     "notes.closest": closest.length,
     "notes.added": added.length,
     "notes.updated": updates.length,
+    "notes.pinned": pinned.length,
   });
 
   return {
@@ -76,6 +82,23 @@ const findFor = Effect.fn("thread.findNotes")(function* (
       })),
     },
   } satisfies NotesFound;
+});
+
+export const startWithPinned = Effect.fnUntraced(function* (
+  claim: Claim,
+  events: ReadonlyArray<Event>,
+) {
+  if (
+    pinnedAtStart(events) !== undefined ||
+    sinceCompacted(events).some(({ type }) => type === "model-responded")
+  ) {
+    return events;
+  }
+  const notes = yield* pinnedNotes(claim.threadId);
+
+  return notes.length === 0
+    ? events
+    : [...events, yield* appendInTransaction(claim, { type: "pinned-notes", data: { notes } })];
 });
 
 export const findNotes = Effect.fnUntraced(function* (claim: Claim, events: ReadonlyArray<Event>) {

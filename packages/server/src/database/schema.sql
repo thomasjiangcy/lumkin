@@ -430,6 +430,11 @@ CREATE TABLE note_access (
       primary key (note_id, group_id)
     ) strict;
 
+CREATE TABLE pinned_notes (
+      note_id text primary key references notes (id),
+      created_at integer not null
+    ) strict;
+
 CREATE VIRTUAL TABLE note_words using fts5 (
       note_id unindexed, text, tokenize = 'porter unicode61'
     );

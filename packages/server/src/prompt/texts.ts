@@ -11,6 +11,8 @@ export const summaryNote =
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
   "happened before, not as new requests.";
 
+export const pinnedNote = "From earlier chats. These always matter here.";
+
 export const notesNote = "From earlier chats. Some may not matter here.";
 
 export const notRun = {

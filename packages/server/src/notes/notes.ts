@@ -24,7 +24,10 @@ export type NewNote = {
   readonly replaces?:
     | { readonly notes: ReadonlyArray<string>; readonly why: "changed" | "wrong" | "joined" }
     | undefined;
+  readonly pinned?: boolean | undefined;
 };
+
+const mostPinned = 20;
 
 const Visible = Schema.Struct({
   id: Id,
@@ -39,9 +42,8 @@ const Visible = Schema.Struct({
 const dayOf = (time: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone).toPlainDate().toString();
 
-const visibleIn = Effect.fnUntraced(function* (threadId: string) {
+const visibleTo = Effect.fnUntraced(function* (group: string | null, which: "all" | "pinned") {
   const sql = yield* SqlClient.SqlClient;
-  const group = Option.getOrNull(yield* groupWorkspaceOf(threadId));
   const zone = yield* ownersZone;
   const today = dayOf(yield* Clock.currentTimeMillis, zone);
   const find = SqlSchema.findAll({
@@ -63,6 +65,7 @@ const visibleIn = Effect.fnUntraced(function* (threadId: string) {
           select note_id from note_access where group_id = ${group}
         ))
       ))
+      and (${which} = 'all' or notes.id in (select note_id from pinned_notes))
       order by notes.created_at desc, notes.id
     `,
   });
@@ -80,6 +83,16 @@ const visibleIn = Effect.fnUntraced(function* (threadId: string) {
       vector: vector === null ? undefined : new Float32Array(vector.slice().buffer),
     };
   });
+});
+
+const visibleIn = Effect.fnUntraced(function* (threadId: string, which: "all" | "pinned" = "all") {
+  return yield* visibleTo(Option.getOrNull(yield* groupWorkspaceOf(threadId)), which);
+});
+
+export const pinnedNotes = Effect.fn("notes.pinned")(function* (threadId: string) {
+  return (yield* visibleIn(threadId, "pinned"))
+    .map(({ note }) => note)
+    .filter(({ ended }) => !ended);
 });
 
 const byWords = Effect.fnUntraced(function* (query: string) {
@@ -282,6 +295,19 @@ const checkReplaced = Effect.fnUntraced(function* (
   return [...ids];
 });
 
+const pin = Effect.fnUntraced(function* (id: string, createdAt: number) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`insert into pinned_notes ${sql.insert({ note_id: id, created_at: createdAt })}`;
+  const pinned = (yield* visibleTo(null, "pinned")).filter(({ note }) => !note.ended);
+
+  if (pinned.length > mostPinned) {
+    return yield* new NotNoted({
+      why: `${mostPinned} notes are pinned already, and that's the most there can be. Save this one with pinned false, or have it replace one of them.`,
+    });
+  }
+});
+
 export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
   const sql = yield* SqlClient.SqlClient;
   const id = randomUUID();
@@ -335,6 +361,13 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
           })}`,
         { discard: true },
       );
+      const [replacesPinned] = yield* sql`
+        select 1 from pinned_notes where ${sql.in("note_id", replaced)}
+      `;
+
+      if (note.pinned ?? replacesPinned !== undefined) {
+        yield* pin(id, now);
+      }
     }),
   );
 

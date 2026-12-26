@@ -12,7 +12,7 @@ import * as LocalFiles from "#files/local.ts";
 import { type NewNote, saveNote } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
-import { notesNote } from "#prompt/texts.ts";
+import { notesNote, pinnedNote } from "#prompt/texts.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { type Event, readEvents } from "#thread/events.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
@@ -56,7 +56,7 @@ const logged = Effect.fnUntraced(function* (threadId: string, type: string, data
   return event?.seq ?? 0;
 });
 
-const says = Effect.fnUntraced(function* (threadId: string) {
+const said = Effect.fnUntraced(function* (threadId: string) {
   const data = { queueId: randomUUID(), authorId: owner, receivedAt: 0, content: [] };
   const seq = yield* logged(threadId, "input", data);
   yield* logged(threadId, "turn-finished", { reason: "done" });
@@ -68,7 +68,7 @@ const save = Effect.fnUntraced(function* (text: string, more: Partial<NewNote> =
   return yield* saveNote(side, {
     text,
     mattersWhen: "planning.",
-    messages: [yield* says(side)],
+    messages: [yield* said(side)],
     ...more,
   });
 });
@@ -115,6 +115,16 @@ const conversation = Effect.gen(function* () {
   };
 });
 
+const compacted = Effect.gen(function* () {
+  yield* logged(main, "compacted", {
+    upTo: (yield* readEvents(main)).at(-1)?.seq,
+    summary: "They said hello.",
+    provider: "test",
+    model: "test",
+    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  });
+});
+
 const isSearch = (event: Event) => event.type === "notes-found";
 
 const searches = (threadId: string) =>
@@ -156,13 +166,7 @@ it.live("brings a note back once compaction has cleared it", () =>
     yield* notesAfter("What can Mei eat?");
     yield* notesAfter("Hello.");
 
-    yield* logged(main, "compacted", {
-      upTo: (yield* readEvents(main)).at(-1)?.seq,
-      summary: "They said hello.",
-      provider: "test",
-      model: "test",
-      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    });
+    yield* compacted;
 
     expect(yield* notesAfter("What can Mei eat?")).toEqual([
       `- Mei can't eat prawns. [${shortId(prawns)}]`,
@@ -192,11 +196,11 @@ it.live("leaves out what was said in the thread itself", () =>
   Effect.gen(function* () {
     const { notesAfter } = yield* conversation;
     yield* notesAfter("Mei lives in Bedok.");
-    const said = (yield* readEvents(main)).find(({ type }) => type === "input");
+    const message = (yield* readEvents(main)).find(({ type }) => type === "input");
     yield* saveNote(main, {
       text: "Mei lives in Bedok.",
       mattersWhen: "planning.",
-      messages: [said?.seq ?? 0],
+      messages: [message?.seq ?? 0],
     });
 
     expect(yield* notesAfter("Where does Mei live?")).toEqual([]);
@@ -214,13 +218,84 @@ it.live("gives a group only what the group may use", () =>
     const osaka = yield* saveNote(family, {
       text: "The family is planning a trip.",
       mattersWhen: "planning.",
-      messages: [yield* says(family)],
+      messages: [yield* said(family)],
     });
 
     yield* notesAfter("What are we planning?", family);
     expect((yield* searches(family)).at(-1)).toMatchObject({
       data: { search: { closest: [{ id: osaka }] } },
     });
+  }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
+);
+
+it.live("starts a thread with the pinned notes, and only changes them after compaction", () =>
+  Effect.gen(function* () {
+    const { says, notesAfter } = yield* conversation;
+    const prawns = yield* save("Mei can't eat prawns.", { pinned: true });
+    yield* save("Mei was on a diet.", { pinned: true, until: "2020-01-05" });
+    const atStart = `- Mei can't eat prawns. [${shortId(prawns)}]`;
+
+    const first = yield* says("Hello.");
+    expect(first[1]).toBe(`<notes>\n${pinnedNote}\n${atStart}\n</notes>`);
+    expect(first[2]).toContain("Hello.");
+
+    const short = yield* save("Daniel wants short replies.", { pinned: true });
+    const crab = yield* save("Mei can eat prawns, but not crab.", {
+      replaces: { notes: [prawns], why: "changed" },
+    });
+    const changes = [
+      `- Mei can eat prawns, but not crab. [${shortId(crab)}], instead of [${shortId(prawns)}]`,
+      `- Daniel wants short replies. [${shortId(short)}]`,
+    ].join("\n");
+    const second = yield* says("Thanks!");
+    expect(second.slice(0, first.length)).toEqual(first);
+    expect(notesIn(second)).toEqual([atStart, changes]);
+    expect(yield* notesAfter("What can Mei eat?")).toEqual([atStart, changes]);
+
+    yield* compacted;
+    const fresh = yield* says("Hello again.");
+    expect(fresh[1]).toContain("They said hello.");
+    expect(fresh[2]).toContain(pinnedNote);
+    expect(notesIn(fresh)).toHaveLength(1);
+    expect(notesIn(fresh)[0]?.split("\n").toSorted()).toEqual(
+      [
+        `- Mei can eat prawns, but not crab. [${shortId(crab)}]`,
+        `- Daniel wants short replies. [${shortId(short)}]`,
+      ].toSorted(),
+    );
+    expect((yield* readThread(main)).events.map(({ type }) => type)).not.toContain("pinned-notes");
+  }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
+);
+
+it.live("adds the first pinned note beside the next message when a thread is under way", () =>
+  Effect.gen(function* () {
+    const { says } = yield* conversation;
+    const before = yield* says("Hello.");
+    const prawns = yield* save("Mei can't eat prawns.", { pinned: true });
+
+    const after = yield* says("Thanks!");
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after.at(-1)).toBe(
+      `<notes>\n${notesNote}\n- Mei can't eat prawns. [${shortId(prawns)}]\n</notes>`,
+    );
+  }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
+);
+
+it.live("starts a group with only the pinned notes the group may use", () =>
+  Effect.gen(function* () {
+    const { says } = yield* conversation;
+    const { threadId: family } = yield* threadFor("telegram", "-100", "shared");
+    yield* save("Daniel has a heart condition.", { pinned: true });
+    const nuts = yield* saveNote(family, {
+      text: "Mei is allergic to nuts.",
+      mattersWhen: "planning.",
+      messages: [yield* said(family)],
+      pinned: true,
+    });
+
+    expect(notesIn(yield* says("Hello.", family))).toEqual([
+      `- Mei is allergic to nuts. [${shortId(nuts)}]`,
+    ]);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
