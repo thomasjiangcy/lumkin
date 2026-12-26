@@ -24,6 +24,7 @@ import { Parallel } from "#connections/parallel.ts";
 import { Delivery } from "#telegram/delivery.ts";
 import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
+import { WriteNotes } from "#notes/background.ts";
 import { NoteVectors } from "#notes/vectors.ts";
 import { ParallelSearch } from "#parallel/search.ts";
 import { Search } from "#search/search.ts";
@@ -55,6 +56,7 @@ export const MemberLumkin = Layer.mergeAll(
   RunAutomations,
   WatchProblem,
   NoteVectors,
+  WriteNotes,
 ).pipe(
   Layer.provide(MemberConnectors),
   Layer.provideMerge(CalendarSync.layer),
