@@ -41,6 +41,7 @@ import {
   Servers,
 } from "../new-database.ts";
 import { startRecorder } from "../recorder.ts";
+import { afterFirstMessage } from "../after-first-message.ts";
 import { startIssuer } from "./issuer.ts";
 import { connectedResult, disconnectedResult } from "#model/connector.ts";
 import { connectedProviders } from "#model/providers.ts";
@@ -277,6 +278,7 @@ const Thread = Schema.Struct({
 
 const thread = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap(HttpIncomingMessage.schemaBodyJson(Thread)),
+  Effect.map(({ events, waiting }) => ({ events: afterFirstMessage(events), waiting })),
 );
 
 const finishedTurns = (count: number) =>

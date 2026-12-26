@@ -51,6 +51,7 @@ import {
   spansIn,
   valueOf,
 } from "./collector.ts";
+import { afterFirstMessage } from "./after-first-message.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   LocalGoogle,
@@ -438,7 +439,7 @@ const LumkinOnClaude = (
 
 const eventsIn = (threadId: string) =>
   Effect.map(readEvents(threadId), (events) =>
-    events.filter(({ type }) => type !== "instructions"),
+    afterFirstMessage(events.filter(({ type }) => type !== "instructions")),
   );
 
 const log = Effect.flatMap(mainThread(), eventsIn);

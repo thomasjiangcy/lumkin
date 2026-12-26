@@ -83,8 +83,9 @@ nonisolated private struct Telling {
     case .sent(let sent):
       endTurn(running: false)
       onDay(event.createdAt, above: event.id)
+      let name = sent.event?.title ?? sent.name ?? String(words: .Words.threadReminder)
       let message = Message(
-        from: sent.event?.title ?? sent.name ?? String(words: .Words.threadReminder),
+        from: sent.automationId == nil ? nil : name,
         files: sent.content.files,
         text: sent.content.text,
         about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },

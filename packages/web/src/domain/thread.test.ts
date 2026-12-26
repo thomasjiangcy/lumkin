@@ -928,6 +928,7 @@ describe("a message from an automation", () => {
       {
         kind: "sent",
         key: `sent-${message.id}`,
+        automationId: uuid(1),
         name: "Calls",
         text: "Call Mum.",
         time: message.createdAt,

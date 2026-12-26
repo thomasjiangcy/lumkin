@@ -184,7 +184,9 @@ const forkedFrom = ({ from }: SideThread) => {
     case "message":
       return `message ${from.id}`;
     case "sent":
-      return `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
+      return from.sent.automationId === undefined
+        ? "your first message"
+        : `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
     case "reply":
       return `your reply to message ${from.to}`;
   }

@@ -9464,6 +9464,125 @@
         }
       }
     },
+    "hello.titleTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi %1$(name)@, I'm Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@，你好，我是 Lumkin。"
+          }
+        }
+      }
+    },
+    "hello.offer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here's what you can hand to me:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些事都可以交给我："
+          }
+        }
+      }
+    },
+    "hello.remember": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Things to remember.** Tell me once, and I'll remind you when it matters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**要记住的事**：说一次就好，到时候我会提醒你。"
+          }
+        }
+      }
+    },
+    "hello.findOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Things to find out.** I'll do the looking and come back with an answer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**想弄清楚的事**：我去查，查好了告诉你。"
+          }
+        }
+      }
+    },
+    "hello.plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Plans to make.** Trips, weekends, dinners, whatever's only half decided."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**要安排的事**：旅行、周末、聚餐，只想好一半也没关系。"
+          }
+        }
+      }
+    },
+    "hello.calendarAndEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Your calendar and email.** Say \"connect my calendar\" or \"connect my email\", and I'll show you where to sign in. Then I can keep track of your days and find things in your inbox."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**你的日历和邮件**：说“连接我的日历”或“连接我的邮件”，我会告诉你在哪里登录。之后我就能帮你留意每天的安排，也能在邮箱里找东西。"
+          }
+        }
+      }
+    },
+    "hello.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's been on your mind lately? Give me one thing and I'll get started."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近有什么事一直惦记着？随便说一件，我现在就开始。"
+          }
+        }
+      }
+    },
     "hello.connect": {
       "extractionState": "manual",
       "localizations": {

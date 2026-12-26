@@ -57,6 +57,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
   }
 
   struct Sent: Decodable, Equatable {
+    var automationId: String?
     var name: String?
     var event: UpcomingEvent?
     let content: [ContentPart]

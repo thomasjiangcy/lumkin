@@ -1407,6 +1407,47 @@ it.live("welcomes the owner once the card says the model is connected, then lets
   }),
 );
 
+it.live("shows what Lumkin wrote first once the welcome is over", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const first = Locator.text("What's been on your mind lately?");
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...empty, connections: [] })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .childEmit(ModelCard, "providers", ModelCardEvents.Connected())
+      .loaded("thread", {
+        ...empty,
+        events: [
+          {
+            type: "sent",
+            data: { content: [{ type: "text", text: "What's been on your mind lately?" }] },
+            id: uuid(1),
+            seq: 1,
+            threadId: uuid(1),
+            createdAt: props.now,
+          },
+        ],
+      })
+      .expect(heading)
+      .toHaveText("Hi, I'm Lumkin.")
+      .expect(first)
+      .toHaveCount(0)
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
+      .resolve(WaitToWelcome, ThreadViewMessage.WaitedToWelcome())
+      .expect(first)
+      .toHaveCount(0)
+      .childEmit(ModelCard, "providers", ModelCardEvents.Left())
+      .expect(heading)
+      .toHaveCount(0)
+      .expect(first)
+      .toHaveCount(1)
+      .expect(Locator.text("Reminder"))
+      .toHaveCount(0);
+  }),
+);
+
 const failedWith = (
   error: typeof ModelFailure.Type,
   api = "claude-code",

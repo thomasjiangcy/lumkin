@@ -614,6 +614,13 @@
   "thread.jump": "Jump to latest",
 
   "hello.title": "Hi, I'm Lumkin.",
+  "hello.titleTo": "Hi {name}, I'm Lumkin.",
+  "hello.offer": "Here's what you can hand to me:",
+  "hello.remember": "**Things to remember.** Tell me once, and I'll remind you when it matters.",
+  "hello.findOut": "**Things to find out.** I'll do the looking and come back with an answer.",
+  "hello.plan": "**Plans to make.** Trips, weekends, dinners, whatever's only half decided.",
+  "hello.calendarAndEmail": "**Your calendar and email.** Say \"connect my calendar\" or \"connect my email\", and I'll show you where to sign in. Then I can keep track of your days and find things in your inbox.",
+  "hello.start": "What's been on your mind lately? Give me one thing and I'll get started.",
   "hello.connect": "Connect a provider below, and we can get started.",
   "hello.ask": "Tell me what's on your plate, or ask me anything.",
   "hello.morning": "Good morning.",

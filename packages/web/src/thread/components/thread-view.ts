@@ -628,12 +628,22 @@ export const ThreadView = Html.component({
     const offline = loaded && !thread.value.connected;
     const showSteps = !loaded || thread.value.showSteps;
     const steps = folded(items, working);
-    const groups = exchanges(
-      steps.filter(
-        (item, index) =>
-          showSteps || item.kind !== "steps" || (item.running && steps[index + 1]?.kind !== "said"),
-      ),
-    );
+    const introducing =
+      welcome !== null &&
+      items.length > 0 &&
+      items.every(
+        (item) => item.kind === "day" || (item.kind === "sent" && item.automationId === null),
+      );
+    const groups = introducing
+      ? []
+      : exchanges(
+          steps.filter(
+            (item, index) =>
+              showSteps ||
+              item.kind !== "steps" ||
+              (item.running && steps[index + 1]?.kind !== "said"),
+          ),
+        );
     const ruled =
       loaded && newAfter !== null && ruleFor === h.props.showing
         ? firstNew(
@@ -714,7 +724,8 @@ export const ThreadView = Html.component({
           return Bubble(
             h,
             item,
-            NameLine(h, item.event?.title ?? item.name ?? words.threadReminder),
+            item.automationId !== null &&
+              NameLine(h, item.event?.title ?? item.name ?? words.threadReminder),
             {
               about: item.event !== null && EventLine(h, item.event, item.time, clock),
               last: true,
@@ -750,8 +761,8 @@ export const ThreadView = Html.component({
     const more = AsyncResult.isSuccess(earlier) ? earlier.value.more._tag : null;
     const didntLoad = more === "Failed" || AsyncResult.isFailure(earlier);
     const canLoad = more === "Available" || (!back && loaded && thread.value.earlier !== null);
-    const greets = loaded && items.length === 0 && h.props.thread === "main";
-    const introduces = welcome === null ? closed : welcome !== "going";
+    const greets = loaded && (introducing || items.length === 0) && h.props.thread === "main";
+    const introduces = welcome === null ? closed : introducing || welcome !== "going";
 
     const unsent = attached.length > 0 || sent.some(({ queueId }) => queueId === null);
     const page = h.div
@@ -785,7 +796,12 @@ export const ThreadView = Html.component({
           .children(
             greets &&
               h.div
-                .class("hello", welcome === "fading" && "leaves", welcome === "going" && "arrives")
+                .class(
+                  "hello",
+                  (welcome === "fading" || (welcome === "going" && introducing)) && "leaves",
+                  welcome === "going" && introducing && "gone",
+                  welcome === "going" && !introducing && "arrives",
+                )
                 .children(
                   Flame(h),
                   h.h1(introduces ? words.helloTitle : greeting(clock)),
