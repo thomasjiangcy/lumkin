@@ -23,7 +23,18 @@ it.live("says hello once, before anyone has written", () =>
     yield* sendFirstMessage();
 
     expect(yield* inMain).toEqual([
-      "Hi, I'm Lumkin.\n\nI can remember things for you, find things out, and help keep your days in order.\n\nShall we start with your week?",
+      [
+        "Hi, I'm Lumkin.",
+        "",
+        "Here's what you can hand to me:",
+        "",
+        "- **Things to remember.** Tell me once, and I'll remind you when it matters.",
+        "- **Things to find out.** I'll do the looking and come back with an answer.",
+        "- **Plans to make.** Trips, weekends, dinners, whatever's only half decided.",
+        `- **Your calendar and email.** Say "connect my calendar" or "connect my email", and I'll show you where to sign in. Then I can keep track of your days and find things in your inbox.`,
+        "",
+        "What's been on your mind lately? Give me one thing and I'll get started.",
+      ].join("\n"),
       "turn-finished",
     ]);
   }).pipe(Effect.provide(testLayer)),

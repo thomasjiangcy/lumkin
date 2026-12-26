@@ -13,7 +13,16 @@ const firstMessage = Effect.gen(function* () {
   const name = yield* memberName;
   const hello = name === null ? words.helloTitle : words.helloTitleTo({ name });
 
-  return [hello, words.helloCanDo, words.helloStart].join("\n\n");
+  const offers = [
+    words.helloRemember,
+    words.helloFindOut,
+    words.helloPlan,
+    words.helloCalendarAndEmail,
+  ]
+    .map((offer) => `- ${offer}`)
+    .join("\n");
+
+  return [hello, words.helloOffer, offers, words.helloStart].join("\n\n");
 });
 
 export const sendFirstMessage = Effect.fn("thread.sendFirstMessage")(function* () {

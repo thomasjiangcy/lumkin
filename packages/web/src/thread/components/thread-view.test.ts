@@ -1410,7 +1410,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
 it.live("shows what Lumkin wrote first once the welcome is over", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
-    const first = Locator.text("Shall we start with your week?");
+    const first = Locator.text("What's been on your mind lately?");
 
     scene
       .expectMount(PastedFiles())
@@ -1422,7 +1422,7 @@ it.live("shows what Lumkin wrote first once the welcome is over", () =>
         events: [
           {
             type: "sent",
-            data: { content: [{ type: "text", text: "Shall we start with your week?" }] },
+            data: { content: [{ type: "text", text: "What's been on your mind lately?" }] },
             id: uuid(1),
             seq: 1,
             threadId: uuid(1),
