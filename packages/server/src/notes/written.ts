@@ -26,6 +26,10 @@ export const Written = Schema.Struct({
 });
 export type Written = typeof Written.Type;
 
+const howToWrite = `- "text": ${onItsOwn} At most ${longestNote} characters.
+- "true_from" and "true_until": days like 2027-02-01, only when they give a date. Anything that will be over on a known day needs "true_until".
+- "matters_when": ${mattersWhen}`;
+
 export const writersInstructions = `You keep notes about the people who talk to Lumkin, a personal assistant. Lumkin reads them in later chats, where it can't see this one. You get the new messages from one chat, a few earlier ones so you can follow them, and older notes that might be related. Write notes only about what people say in the new messages.
 
 Write a note when a later answer would be wrong or clearly worse without it. That means lasting facts and dated plans about the people and their lives, and how they want Lumkin to work. Most chats need no notes.
@@ -40,9 +44,8 @@ Don't note:
 Each note holds everything about one thing that would be needed at the same moment, and nothing that would be needed at another. Keep the details and conditions that would change an answer. If people disagree, say who thinks what.
 
 For each note, fill in:
-- "text": ${onItsOwn} At most ${longestNote} characters.
+${howToWrite}
 - "from": the ids of the messages people sent that say it.
-- "true_from" and "true_until": days like 2027-02-01, only when they give a date. Anything that will be over on a known day needs "true_until".
 - "how", compared with the older notes:
   - "new": none of them covers it.
   - "same": an older note already says it. Leave "text" and the rest null.
@@ -50,7 +53,6 @@ For each note, fill in:
   - "changed": an older note used to be true. Write how things are now, keeping what's still true.
   - "corrected": an older note was never right. Write the right version.
 - "replaces": the ids of the older notes it repeats or takes over from.
-- "matters_when": ${mattersWhen}
 - "pinned": true only for what Lumkin must never miss about the people who talk to it, their partner and their children: ${alwaysMatters}, or when they say to always remember it.
 
 Put every new message a person sent in some note's "from" or in "skipped", with a few words on why.`;
@@ -61,6 +63,13 @@ type Stretch = NonNullable<ReturnType<typeof nextStretch>>;
 
 const jsonLines = (lines: ReadonlyArray<object>) =>
   lines.length === 0 ? "none" : lines.map((line) => JSON.stringify(line)).join("\n");
+
+const forModel = ({ id, text, from, until }: Found) => ({
+  id: shortId(id),
+  text,
+  true_from: from,
+  true_until: until,
+});
 
 const minute = (time: number, zone: string) =>
   DateTime.formatIsoOffset(DateTime.setZoneNamedUnsafe(DateTime.makeUnsafe(time), zone))
@@ -89,15 +98,7 @@ export const writersMessage = ({
 
   return `# Older notes that might be related
 
-${jsonLines(
-  older.map(({ id, text, from, until, pinned }) => ({
-    id: shortId(id),
-    text,
-    true_from: from,
-    true_until: until,
-    pinned,
-  })),
-)}
+${jsonLines(older.map(({ pinned, ...note }) => ({ ...forModel(note), pinned })))}
 
 # The chat
 
@@ -125,6 +126,28 @@ ${problems.join("\n")}
 
 Fix these, and give the whole answer again.`;
 
+const problemInText = ({
+  text,
+  matters_when: mattersWhen,
+  true_from: from,
+  true_until: until,
+}: Pick<Draft, "text" | "matters_when" | "true_from" | "true_until">) => {
+  if (text === null || text.trim() === "" || text.length > longestNote) {
+    return `"text" must be 1 to ${longestNote} characters. It has ${text?.length ?? 0}.`;
+  }
+  if (mattersWhen === null || mattersWhen.trim() === "") {
+    return `"matters_when" is missing.`;
+  }
+  if ([from, until].some((day) => day !== null && !isDay(day))) {
+    return `"true_from" and "true_until" must be days like 2027-02-01.`;
+  }
+  if (from !== null && until !== null && from > until) {
+    return `"true_until" is before "true_from".`;
+  }
+
+  return undefined;
+};
+
 export const problemWith = (
   draft: Draft,
   index: number,
@@ -141,7 +164,6 @@ export const problemWith = (
   const sent = new Set([...before.filter(isPerson), ...people].map(({ id }) => id));
   const strangers = draft.from.filter((id) => !sent.has(id));
   const unknown = draft.replaces.filter((id) => !known.has(id));
-  const { text, true_from: from, true_until: until } = draft;
 
   if (index >= mostNotes) {
     return `Write at most ${mostNotes} notes.`;
@@ -163,18 +185,48 @@ export const problemWith = (
   if (draft.how === "same") {
     return undefined;
   }
-  if (text === null || text.trim() === "" || text.length > longestNote) {
-    return `"text" must be 1 to ${longestNote} characters. It has ${text?.length ?? 0}.`;
-  }
-  if (draft.matters_when === null || draft.matters_when.trim() === "") {
-    return `"matters_when" is missing.`;
-  }
-  if ([from, until].some((day) => day !== null && !isDay(day))) {
-    return `"true_from" and "true_until" must be days like 2027-02-01.`;
-  }
-  if (from !== null && until !== null && from > until) {
-    return `"true_until" is before "true_from".`;
-  }
 
-  return undefined;
+  return problemInText(draft);
 };
+
+const Outdated = Schema.Struct({
+  shown_by: Schema.String,
+  how: Schema.Literals(["changed", "corrected"]),
+  replaces: Schema.Array(Schema.String),
+  text: Schema.String,
+  matters_when: Schema.String,
+  true_from: Schema.NullOr(Schema.String),
+  true_until: Schema.NullOr(Schema.String),
+});
+type Outdated = typeof Outdated.Type;
+
+export const Updates = Schema.Struct({ notes: Schema.Array(Outdated) });
+
+export const comparersInstructions = `You keep notes about the people who talk to Lumkin, a personal assistant. New notes were just written from a group chat. You also get older notes from the owner's private chats that might be about the same things. The group can't see those, so they weren't updated.
+
+Find the private notes that the new ones show are out of date or wrong, and write each one again. Most of the time there are none. Leave out a private note that's still true, even when a new note says the same or adds to it.
+
+For each one, fill in:
+- "shown_by": the id of the new note that shows it.
+- "how": "changed" if the private note used to be true, or "corrected" if it was never right.
+- "replaces": the ids of the private notes it takes over from.
+${howToWrite}
+
+Keep everything in the private note that's still true. Say no more than the notes do.`;
+
+export const comparersMessage = (
+  fresh: ReadonlyArray<Found>,
+  privateNotes: ReadonlyArray<Found>,
+) => `# New notes from the group
+
+${jsonLines(fresh.map(forModel))}
+
+# Private notes
+
+${jsonLines(privateNotes.map(forModel))}`;
+
+export const problemWithUpdate = (update: Outdated, privateNotes: ReadonlyArray<Found>) =>
+  update.replaces.length === 0 ||
+  !update.replaces.every((id) => privateNotes.some((note) => shortId(note.id) === id))
+    ? "It names a note it wasn't given."
+    : problemInText(update);

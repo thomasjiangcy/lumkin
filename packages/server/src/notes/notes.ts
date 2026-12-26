@@ -204,6 +204,44 @@ export const relatedNotes = Effect.fn("notes.related")(function* (
   });
 });
 
+const closeEnough = 0.6;
+
+export const comparedWithPrivate = Effect.fn("notes.comparedWithPrivate")(function* (
+  messages: ReadonlyArray<number>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const sources = yield* sql<{ readonly noteId: string; readonly message: number }>`
+    select note_id as noteId, events.seq as message from note_messages
+    join events on events.id = event_id where events.seq in ${sql.in(messages)}
+    and note_id in (select note_id from note_access)
+  `;
+  const shared = new Set(
+    (yield* sql<{ readonly id: string }>`select note_id as id from note_access`).map(
+      ({ id }) => id,
+    ),
+  );
+  const all = yield* visibleTo(null, "all");
+  const current = all.filter(({ note, replaced }) => !replaced && !note.ended);
+  const fresh = current.filter(({ note }) => sources.some(({ noteId }) => noteId === note.id));
+  const scoreOf = (vector: Float32Array) =>
+    Math.max(...fresh.map((one) => (one.vector ? similarity(one.vector, vector) : 0)));
+
+  return {
+    fresh: fresh.map(({ note }) => ({
+      ...note,
+      messages: sources.flatMap(({ noteId, message }) => (noteId === note.id ? [message] : [])),
+    })),
+    privateNotes: current
+      .flatMap(({ note, vector }) =>
+        vector === undefined || shared.has(note.id) ? [] : [{ note, score: scoreOf(vector) }],
+      )
+      .filter(({ score }) => score >= closeEnough)
+      .toSorted((one, other) => other.score - one.score)
+      .slice(0, mostRelated)
+      .map(({ note }) => note),
+  };
+});
+
 export const toldBy = Effect.fn("notes.toldBy")(function* (messages: ReadonlyArray<string>) {
   const sql = yield* SqlClient.SqlClient;
   const found = yield* sql<{ readonly id: string }>`
@@ -280,14 +318,13 @@ const sourcesIn = Effect.fnUntraced(function* (threadId: string, messages: Reado
 });
 
 const checkReplaced = Effect.fnUntraced(function* (
-  threadId: string,
+  group: string | null,
   { notes: replaced, why }: NonNullable<NewNote["replaces"]>,
   byOwner: boolean,
   owner: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const group = Option.getOrNull(yield* groupWorkspaceOf(threadId));
-  const visible = yield* visibleIn(threadId);
+  const visible = yield* visibleTo(group, "all");
   const ids = new Set<string>();
 
   for (const given of replaced) {
@@ -350,6 +387,7 @@ export const insertNote = Effect.fn("notes.insert")(function* (
   threadId: string,
   note: NewNote,
   writer: "reply" | "background",
+  onlyForOwner = false,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const id = randomUUID();
@@ -359,11 +397,11 @@ export const insertNote = Effect.fn("notes.insert")(function* (
       const now = yield* Clock.currentTimeMillis;
       const owner = yield* ownerId();
       const sources = yield* sourcesIn(threadId, note.messages);
-      const group = yield* groupWorkspaceOf(threadId);
+      const group = onlyForOwner ? null : Option.getOrNull(yield* groupWorkspaceOf(threadId));
       const replaces = note.replaces ?? { notes: [], why: "changed" };
 
       const replaced = yield* checkReplaced(
-        threadId,
+        group,
         replaces,
         sources.some(({ authorId }) => authorId === owner),
         owner,
@@ -387,10 +425,10 @@ export const insertNote = Effect.fn("notes.insert")(function* (
         { discard: true },
       );
 
-      if (Option.isSome(group)) {
+      if (group !== null) {
         yield* sql`insert into note_access ${sql.insert({
           note_id: id,
-          group_id: group.value,
+          group_id: group,
           created_at: now,
         })}`;
       }

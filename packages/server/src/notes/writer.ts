@@ -1,4 +1,4 @@
-import { Clock, Data, Effect, Option } from "effect";
+import { Clock, Data, Effect, Option, type Schema } from "effect";
 import { LanguageModel, Prompt } from "effect/ai";
 import { SqlClient } from "effect/sql";
 
@@ -7,12 +7,17 @@ import { ownerName } from "#people.ts";
 import { type Event, readHistory } from "#thread/events.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import { linesIn, nextStretch } from "./chat.ts";
-import { insertNote, type NewNote, relatedNotes } from "./notes.ts";
+import { comparedWithPrivate, insertNote, type NewNote, relatedNotes } from "./notes.ts";
+import { shortId } from "./short-id.ts";
 import { embedNotes } from "./vectors.ts";
 import {
   askedAgain,
+  comparersInstructions,
+  comparersMessage,
   type Draft,
   problemWith,
+  problemWithUpdate,
+  Updates,
   Written,
   writersInstructions,
   writersMessage,
@@ -69,6 +74,68 @@ const givenIn = (events: ReadonlyArray<Event>) =>
     }
   });
 
+const ask = <const Answer extends Schema.Codec<object, Schema.JsonObject>>(
+  instructions: string,
+  message: string,
+  schema: Answer,
+) =>
+  LanguageModel.generateObject({
+    prompt: Prompt.make([
+      { role: "system", content: instructions },
+      { role: "user", content: message },
+    ]),
+    schema,
+    objectName: "notes",
+  }).pipe(
+    Effect.timeout(answersWithin),
+    Effect.map(({ value }) => value),
+  );
+
+const updatePrivateNotes = Effect.fn("notes.updatePrivate")(function* (
+  threadId: string,
+  messages: ReadonlyArray<number>,
+) {
+  const { fresh, privateNotes } = yield* comparedWithPrivate(messages);
+
+  if (privateNotes.length === 0) {
+    return;
+  }
+  const { notes } = yield* ask(
+    comparersInstructions,
+    comparersMessage(fresh, privateNotes),
+    Updates,
+  );
+  let written = 0;
+
+  for (const update of notes) {
+    const from = fresh.find(({ id }) => shortId(id) === update.shown_by);
+
+    if (from !== undefined && problemWithUpdate(update, privateNotes) === undefined) {
+      yield* insertNote(
+        threadId,
+        {
+          text: update.text,
+          mattersWhen: update.matters_when,
+          messages: from.messages,
+          from: update.true_from ?? undefined,
+          until: update.true_until ?? undefined,
+          replaces: { notes: update.replaces, why: why[update.how] },
+        },
+        "background",
+        true,
+      ).pipe(
+        Effect.tap(() => Effect.sync(() => (written += 1))),
+        Effect.catchTag("NotNoted", () => Effect.void),
+      );
+    }
+  }
+  yield* Effect.annotateCurrentSpan({
+    "notes.compared": privateNotes.length,
+    "notes.written": written,
+    "notes.dropped": notes.length - written,
+  });
+});
+
 export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const events = yield* readHistory(threadId);
@@ -89,28 +156,16 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
     people.map(({ text }) => text),
     givenIn(events.filter(({ seq }) => seq > from && seq <= upTo)),
   );
+  const inGroup = Option.isSome(yield* groupWorkspaceOf(threadId));
   const message = writersMessage({
-    chat: Option.isSome(yield* groupWorkspaceOf(threadId))
-      ? "A group chat"
-      : `A private chat between ${owner} and Lumkin`,
+    chat: inGroup ? "A group chat" : `A private chat between ${owner} and Lumkin`,
     zone: yield* ownersZone,
     older,
     before,
     messages,
   });
 
-  const answer = (text: string) =>
-    LanguageModel.generateObject({
-      prompt: Prompt.make([
-        { role: "system", content: writersInstructions },
-        { role: "user", content: text },
-      ]),
-      schema: Written,
-      objectName: "notes",
-    }).pipe(
-      Effect.timeout(answersWithin),
-      Effect.map(({ value }) => value),
-    );
+  const answer = (text: string) => ask(writersInstructions, text, Written);
 
   const save = Effect.fnUntraced(function* (written: Written, evenSo: boolean) {
     return yield* sql.withTransaction(
@@ -169,6 +224,20 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
     "notes.milliseconds": (yield* Clock.currentTimeMillis) - started,
   });
   yield* embedNotes().pipe(Effect.timeout("10 seconds"), Effect.ignore);
+
+  if (inGroup) {
+    yield* updatePrivateNotes(
+      threadId,
+      people.map(({ id }) => id),
+    ).pipe(
+      Effect.catchTags({
+        AiError: ({ reason }) =>
+          Effect.logWarning(`Couldn't compare a group's notes with private ones: ${reason._tag}`),
+        TimeoutError: () =>
+          Effect.logWarning("Couldn't compare a group's notes with private ones in time"),
+      }),
+    );
+  }
 });
 
 export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
