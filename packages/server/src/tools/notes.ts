@@ -23,7 +23,7 @@ const day = (description: string) =>
 export const saveNoteTool = makeTool({
   name: "notes__save",
   description:
-    "Keeps a short note about the people here, so you know it in later chats. Use it when someone asks you to remember something, or tells you that something you noted is wrong or has changed. Keep one thing in each note. Never keep passwords, codes or card numbers. To say something to them at a time, use schedule__create_reminder instead. Don't mention notes to people: just say you'll remember.",
+    "Keeps a short note about the people here, so you know it in later chats. Use it when someone asks you to remember something, or tells you that something you noted is wrong or has changed. Put what you'd need at the same moment in one note, like who's in a family, and anything else in a note of its own. Never keep passwords, codes or card numbers. To say something to them at a time, use schedule__create_reminder instead. Don't mention notes to people: just say you'll remember.",
   parameters: Schema.Struct({
     text: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(300)).annotate({
       description:
@@ -50,6 +50,12 @@ export const saveNoteTool = makeTool({
       }).annotate({
         description:
           "Notes this one takes over from, by the id in square brackets at the end of each, like 44be91c2. changed: they used to be true. wrong: they never were. joined: they're still true, and this note says all of it.",
+      }),
+    ),
+    pinned: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description:
+          "Whether to always have this in front of you here, whatever a message is about. true only for allergies and conditions that make ordinary advice dangerous, how someone wants to be answered, who their partner and children are, or when they say to always remember it. If left out, it's pinned when a note it replaces was.",
       }),
     ),
   }).check(

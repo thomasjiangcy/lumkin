@@ -33,10 +33,14 @@ const forkedFrom = (events: ReadonlyArray<Event>, { parentEventId }: Fork): Side
 
 type Instructions = Extract<Event, { type: "instructions" }>;
 
+export const sinceCompacted = (events: ReadonlyArray<Event>) =>
+  events.slice(events.findLastIndex(({ type }) => type === "compacted") + 1);
+
 export const toldSince = (events: ReadonlyArray<Event>): ReadonlyArray<Instructions> =>
-  events
-    .slice(events.findLastIndex(({ type }) => type === "compacted") + 1)
-    .filter((event) => event.type === "instructions");
+  sinceCompacted(events).filter((event) => event.type === "instructions");
+
+export const pinnedAtStart = (events: ReadonlyArray<Event>) =>
+  sinceCompacted(events).find((event) => event.type === "pinned-notes");
 
 export const inPrompt = (events: ReadonlyArray<Event>) => {
   const latest = events.findLast((event) => event.type === "compacted");
@@ -130,9 +134,15 @@ const requestFrom = (
     }
   };
 
+  const pinned = pinnedAtStart(events);
+
   if (summary !== undefined) {
     add({ kind: "summary", text: summary });
-
+  }
+  if (pinned !== undefined) {
+    add({ kind: "pinned-notes", notes: pinned.data.notes });
+  }
+  if (summary !== undefined) {
     if (threadStarts !== undefined && !kept.includes(threadStarts)) {
       addFork();
     }
@@ -214,6 +224,7 @@ const requestFrom = (
           add({ kind: "notes", notes: event.data.added });
         }
         break;
+      case "pinned-notes":
       case "compacted":
         break;
     }

@@ -38,6 +38,10 @@ export const notes: Migration = {
       created_at integer not null,
       primary key (note_id, group_id)
     ) strict`,
+    `create table pinned_notes (
+      note_id text primary key references notes (id),
+      created_at integer not null
+    ) strict`,
     `create virtual table note_words using fts5 (
       note_id unindexed, text, tokenize = 'porter unicode61'
     )`,

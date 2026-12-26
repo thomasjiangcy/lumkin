@@ -17,6 +17,9 @@ const AddedNote = Schema.Struct({
   replaces: Schema.optionalKey(Schema.Array(Id)),
 });
 
+export const PinnedNotes = Schema.Struct({ notes: Schema.Array(Found) });
+export type PinnedNotes = typeof PinnedNotes.Type;
+
 export const NotesFound = Schema.Struct({
   messageId: Id,
   added: Schema.Array(AddedNote),

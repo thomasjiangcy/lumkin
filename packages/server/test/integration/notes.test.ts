@@ -7,7 +7,8 @@ import { SqlClient } from "effect/sql";
 import { dataDirectory } from "#data-directory.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { takeOverWorkspace, threadFor } from "#external/threads.ts";
-import { type NewNote, saveNote, searchNotes } from "#notes/notes.ts";
+import { type NewNote, pinnedNotes, saveNote, searchNotes } from "#notes/notes.ts";
+import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
 import { personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -318,3 +319,38 @@ describe("with the embedding model", () => {
     }).pipe(Effect.provide(WithTheModel)),
   );
 });
+
+it.live("pins what replaces a pinned note, unless told not to", () =>
+  Effect.gen(function* () {
+    const { save } = yield* notes(main);
+    const pinned = Effect.map(pinnedNotes(main), (all) => all.map(({ text }) => text));
+    const first = yield* save("Mei can't eat raw fish.", { pinned: true });
+    yield* save("Mei likes tea.");
+    expect(yield* pinned).toEqual(["Mei can't eat raw fish."]);
+
+    const second = yield* save("Mei can't eat raw fish or liver.", {
+      replaces: { notes: [shortId(first)], why: "joined" },
+    });
+    expect(yield* pinned).toEqual(["Mei can't eat raw fish or liver."]);
+
+    yield* save("Mei can eat everything again.", {
+      replaces: { notes: [shortId(second)], why: "changed" },
+      pinned: false,
+    });
+    expect(yield* pinned).toEqual([]);
+  }).pipe(Effect.provide(WithoutTheModel)),
+);
+
+it.live("pins at most 20 notes, and can still replace one of them", () =>
+  Effect.gen(function* () {
+    const { save, refusal } = yield* notes(main);
+    const [first = ""] = yield* Effect.forEach(Array.from({ length: 20 }), (_, index) =>
+      save(`Rule ${index}.`, { pinned: true }),
+    );
+
+    expect(yield* refusal({ pinned: true })).toContain("20 notes are pinned already");
+    expect(yield* found(main, "else")).toEqual([]);
+    yield* save("Rule 0 again.", { replaces: { notes: [first], why: "changed" } });
+    expect(yield* pinnedNotes(main)).toHaveLength(20);
+  }).pipe(Effect.provide(WithoutTheModel)),
+);
