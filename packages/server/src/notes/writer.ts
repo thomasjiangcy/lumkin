@@ -37,7 +37,9 @@ const noteFrom = ({ how, replaces, ...draft }: Draft): NewNote | undefined =>
         replaces: how === "new" ? undefined : { notes: replaces, why: why[how] },
       };
 
-const noted = Effect.fnUntraced(function* (threadId: string, upTo: number) {
+export class AlreadyNoted extends Data.TaggedError("AlreadyNoted") {}
+
+const setNoted = Effect.fnUntraced(function* (threadId: string, upTo: number) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
@@ -80,7 +82,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const { before, messages, people, upTo } = stretch;
 
   if (people.length === 0) {
-    return yield* noted(threadId, upTo);
+    return yield* setNoted(threadId, upTo);
   }
   const older = yield* relatedNotes(
     threadId,
@@ -115,6 +117,10 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
       Effect.gen(function* () {
         const problems: Array<string> = [];
 
+        if ((yield* notedUpTo(threadId)) !== from) {
+          return yield* new AlreadyNoted();
+        }
+
         for (const [index, draft] of written.notes.entries()) {
           const note = noteFrom(draft);
           const problem =
@@ -134,7 +140,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
         if (problems.length > 0 && !evenSo) {
           return yield* new Refused({ problems });
         }
-        yield* noted(threadId, upTo);
+        yield* setNoted(threadId, upTo);
 
         return problems;
       }),
@@ -163,4 +169,13 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
     "notes.milliseconds": (yield* Clock.currentTimeMillis) - started,
   });
   yield* embedNotes().pipe(Effect.timeout("10 seconds"), Effect.ignore);
+});
+
+export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
+  const lines = linesIn(yield* readHistory(threadId), "");
+  const stretch = nextStretch(lines, threadId, yield* notedUpTo(threadId));
+
+  if (stretch !== undefined) {
+    yield* setNoted(threadId, stretch.upTo);
+  }
 });

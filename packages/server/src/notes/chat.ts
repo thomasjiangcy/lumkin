@@ -3,8 +3,8 @@ import { Duration } from "effect";
 import type { File, Text } from "@lumkin/api/content.ts";
 import { type Event, wordsIn } from "#thread/events.ts";
 
-const pause = Duration.toMillis("5 minutes");
-const mostMessages = 30;
+export const pause = Duration.toMillis("5 minutes");
+export const mostMessages = 30;
 const mostBefore = 6;
 const longest = 2000;
 
