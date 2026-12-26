@@ -45,6 +45,8 @@ Don't note:
 
 Each note holds everything about one thing that would be needed at the same moment, and nothing that would be needed at another. Keep the details and conditions that would change an answer. If people disagree, say who thinks what.
 
+When people correct how Lumkin works, the task it came up in is usually only an example. Write what they want from now on in any task, unless they limit it to one kind.
+
 For each note, fill in:
 ${howToWrite}
 - "from": the ids of the messages people sent that say it.
