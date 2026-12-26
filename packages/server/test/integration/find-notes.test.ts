@@ -22,6 +22,7 @@ import { Summaries } from "#thread/summaries.ts";
 import { readThread } from "#thread/threads.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
+import { searchNotesTool } from "#tools/notes.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { toListeners } from "#updates.ts";
 import { here, linkedIn, NotDownloaded, WithoutModel } from "../embedding-model.ts";
@@ -207,6 +208,23 @@ it.live("leaves out what was said in the thread itself", () =>
     expect(yield* searches(main)).toMatchObject([
       { data: { added: [], search: { closest: [{}] } } },
     ]);
+  }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
+);
+
+it.live("leaves out what a search in the thread already showed", () =>
+  Effect.gen(function* () {
+    const { notesAfter } = yield* conversation;
+    yield* notesAfter("Hello.");
+    yield* save("Mei can't eat prawns.");
+    const content = yield* searchNotesTool.run(
+      { query: "prawns" },
+      { threadId: main, callId: "call" },
+    );
+    yield* logged(main, "tool-finished", { toolCallId: "call", content, isError: false });
+    yield* logged(main, "turn-finished", { reason: "done" });
+
+    expect(yield* notesAfter("What can Mei eat?")).toEqual([]);
+    expect(yield* searches(main)).toMatchObject([{ data: { added: [] } }]);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
