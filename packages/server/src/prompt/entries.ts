@@ -22,6 +22,8 @@ import type {
 import type { Loaded } from "#thread/attachments.ts";
 import { closeTag, openTag, tag, untagged } from "./tag.ts";
 import {
+  afterEach,
+  afterEachInPrivate,
   declinedNote,
   failedNote,
   notRun,
@@ -104,7 +106,8 @@ const message = (
 };
 
 const notes = ({ kind, notes }: Notes | PinnedNotes) => {
-  const about = kind === "pinned-notes" ? pinnedNote : notesNote;
+  const ends = notes.some(({ groups }) => groups !== undefined) ? afterEachInPrivate : afterEach;
+  const about = `${kind === "pinned-notes" ? pinnedNote : notesNote} ${ends}`;
 
   return said(tag("notes", {}, untagged([about, ...notes.map((note) => shown(note))].join("\n"))));
 };

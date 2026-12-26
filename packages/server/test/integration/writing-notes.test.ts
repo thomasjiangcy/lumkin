@@ -134,7 +134,7 @@ it.live("writes notes on what's new in a thread, once", () =>
     ]);
     const [message] = yield* asked;
     expect(message).toContain(
-      `{"id":"${shortId(old)}","text":"Mei can't eat prawns.","true_from":null,"true_until":null,"pinned":true}`,
+      `{"id":"${shortId(old)}","text":"Mei can't eat prawns.","true_from":null,"true_until":null,"said_by":["The owner"],"said_on":"1970-01-01","known_to":"private","pinned":true}`,
     );
     expect(message).toContain(
       `{"id":${news},"at":"1970-01-01 00:00","from":"The owner","text":"Mei can eat prawns now, just not crab."}`,

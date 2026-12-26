@@ -93,16 +93,17 @@ const ask = <const Answer extends Schema.Codec<object, Schema.JsonObject>>(
 
 const updatePrivateNotes = Effect.fn("notes.updatePrivate")(function* (
   threadId: string,
+  owner: string,
   messages: ReadonlyArray<number>,
 ) {
-  const { fresh, privateNotes } = yield* comparedWithPrivate(messages);
+  const { fresh, privateNotes } = yield* comparedWithPrivate(threadId, messages);
 
   if (privateNotes.length === 0) {
     return;
   }
   const { notes } = yield* ask(
     comparersInstructions,
-    comparersMessage(fresh, privateNotes),
+    comparersMessage(owner, fresh, privateNotes),
     Updates,
   );
   let written = 0;
@@ -158,6 +159,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   );
   const inGroup = Option.isSome(yield* groupWorkspaceOf(threadId));
   const message = writersMessage({
+    owner,
     chat: inGroup ? "A group chat" : `A private chat between ${owner} and Lumkin`,
     zone: yield* ownersZone,
     older,
@@ -228,6 +230,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   if (inGroup) {
     yield* updatePrivateNotes(
       threadId,
+      owner,
       people.map(({ id }) => id),
     ).pipe(
       Effect.catchTags({

@@ -91,7 +91,15 @@ it("counts the notes added beside a message, but not the search that found them"
     type: "notes-found",
     data: {
       messageId: "1",
-      added: texts.map((text) => ({ id: "n", text, from: null, until: null, ended: false })),
+      added: texts.map((text) => ({
+        id: "n",
+        text,
+        from: null,
+        until: null,
+        ended: false,
+        saidBy: [null],
+        saidOn: "2026-12-01",
+      })),
       search: {
         by: "meaning",
         milliseconds: 1,

@@ -77,6 +77,27 @@ export const takeOverWorkspace = Effect.fn("external.takeOverWorkspace")(functio
   `;
 });
 
+export const groupNames = Effect.fn("external.groupNames")(function* (
+  workspaceIds: ReadonlyArray<string>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Array(Id),
+    Result: Schema.Struct({ id: Id, name: Schema.String }),
+    execute: (ids) => sql`
+      select value as id, (
+        select json_extract(payload, '$.chat.title') from external_messages
+        join external_threads on external_threads.id = external_thread_id
+        where workspace_id = value and direction = 'in'
+        order by external_messages.seq desc limit 1
+      ) as name
+      from json_each(${JSON.stringify(ids)}) where name is not null
+    `,
+  });
+
+  return new Map((yield* find([...new Set(workspaceIds)])).map(({ id, name }) => [id, name]));
+});
+
 export const recordReceived = Effect.fn("external.recordReceived")(function* (message: {
   readonly externalThreadId: string;
   readonly externalId: string;
