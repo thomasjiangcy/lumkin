@@ -103,7 +103,7 @@ export const UpcomingEvent = Schema.Struct({
 });
 
 export const Sent = Schema.Struct({
-  automationId: Id,
+  automationId: Schema.optionalKey(Id),
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),

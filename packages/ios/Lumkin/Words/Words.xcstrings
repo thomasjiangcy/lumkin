@@ -9464,6 +9464,57 @@
         }
       }
     },
+    "hello.titleTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hi %1$(name)@, I'm Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@，你好，我是 Lumkin。"
+          }
+        }
+      }
+    },
+    "hello.canDo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can remember things for you, find things out, and help keep your days in order."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我可以帮你记事、查资料，也可以帮你安排好每一天。"
+          }
+        }
+      }
+    },
+    "hello.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall we start with your week?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要不要先看看你这一周的安排？"
+          }
+        }
+      }
+    },
     "hello.connect": {
       "extractionState": "manual",
       "localizations": {

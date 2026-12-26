@@ -614,6 +614,9 @@
   "thread.jump": "Jump to latest",
 
   "hello.title": "Hi, I'm Lumkin.",
+  "hello.titleTo": "Hi {name}, I'm Lumkin.",
+  "hello.canDo": "I can remember things for you, find things out, and help keep your days in order.",
+  "hello.start": "Shall we start with your week?",
   "hello.connect": "Connect a provider below, and we can get started.",
   "hello.ask": "Tell me what's on your plate, or ask me anything.",
   "hello.morning": "Good morning.",

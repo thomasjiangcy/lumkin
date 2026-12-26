@@ -24,6 +24,18 @@ export const isOperator = Effect.gen(function* () {
   return (yield* operatorId) === id;
 });
 
+export const memberName = Effect.gen(function* () {
+  const control = yield* Control;
+  const { id } = yield* Member;
+  const find = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ name: Schema.NullOr(Schema.String) }),
+    execute: () => control`select name from members where id = ${id}`,
+  });
+
+  return (yield* find(undefined)).name;
+});
+
 export const memberIds = Effect.gen(function* () {
   const control = yield* Control;
   const find = SqlSchema.findAll({

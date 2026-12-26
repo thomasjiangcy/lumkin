@@ -5,6 +5,7 @@ import type { Connector } from "#connections/connectors.ts";
 import { updateSetting } from "#settings.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
+import { sendFirstMessage } from "#thread/first-message.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { currentProvider, Models, refusedProvider } from "./models.ts";
@@ -45,6 +46,7 @@ export const modelConnected = Effect.fn("model.connector.connected")(function* (
   provider: Provider,
 ) {
   yield* updateSetting("model.provider", provider);
+  yield* sendFirstMessage();
   const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
     connectedAsks(kind, { kind: "model", provider }, connectedResult(provider)),
   );

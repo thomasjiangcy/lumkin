@@ -33,6 +33,7 @@ export type Item =
   | {
       readonly kind: "sent";
       readonly key: string;
+      readonly automationId: string | null;
       readonly name: string | null;
       readonly text: string;
       readonly time: number;
@@ -229,6 +230,7 @@ export const project = (
         items.push({
           kind: "sent",
           key: sentKey(event),
+          automationId: event.data.automationId ?? null,
           name: event.data.name ?? null,
           text: textOf(event.data.content),
           time: event.createdAt,

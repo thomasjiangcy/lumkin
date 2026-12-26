@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
-import { newPage } from "./browser.ts";
+import { connectOpenAi, newPage } from "./browser.ts";
 import { run, serve } from "./lumkin.ts";
 
 it.live("invites someone from a card, who gets a Lumkin of their own on the page", () =>
@@ -29,15 +29,7 @@ it.live("invites someone from a card, who gets a Lumkin of their own on the page
       await mine.goto(setup.trim());
       await mine.getByRole("button", { name: "Create a passkey" }).click();
       await mine.getByText("Which provider should Lumkin use?").waitFor();
-      await mine.evaluate(
-        (url) =>
-          fetch("/connections/openai", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ url }),
-          }),
-        `${emulator.url}/v1`,
-      );
+      await connectOpenAi(mine, `${emulator.url}/v1`);
       await mine.getByRole("textbox", { name: "Write to Lumkin" }).fill("Invite Ana.");
       await mine.getByRole("button", { name: "Send" }).click();
       await mine.getByText("Send her the link.", { exact: true }).waitFor();
@@ -58,6 +50,8 @@ it.live("invites someone from a card, who gets a Lumkin of their own on the page
       await hers.reload();
       await hers.getByRole("button", { name: "Create a passkey" }).click();
       await hers.getByText("Which provider should Lumkin use?").waitFor();
+      await connectOpenAi(hers, `${emulator.url}/v1`);
+      await hers.getByText("Hi Ana, I'm Lumkin.").waitFor();
       expect(hers.url()).toBe(`${url}/`);
       await hers.goBack();
       expect(hers.url()).toBe("about:blank");

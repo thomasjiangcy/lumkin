@@ -363,19 +363,26 @@ struct TranscriptTests {
   @Test func showsWhatLumkinSentOnItsOwn() throws {
     let tomorrow = morning + 86_400_000
     let items = try Told().items(
+      #""type": "sent", "data": {"content": [{"type": "text", "text": "Hi, I'm Lumkin."}]}"#,
       """
-      "type": "sent", "data": {"name": "Morning summary",
+      "type": "sent", "data": {"automationId": "a1",
+      "content": [{"type": "text", "text": "Water the plants."}]}
+      """,
+      """
+      "type": "sent", "data": {"automationId": "a2", "name": "Morning summary",
       "content": [{"type": "text", "text": "Rain from three."}]}
       """,
       """
-      "type": "sent", "data": {"content": [], "event": {"title": "Dentist", "place": "Ebisu",
+      "type": "sent", "data": {"automationId": "a3", "content": [],
+      "event": {"title": "Dentist", "place": "Ebisu",
       "from": \(tomorrow), "to": \(tomorrow + 1_800_000), "allDay": false}}
       """,
       #""type": "run-failed", "data": {"name": "Evening summary"}"#)
 
     #expect(
       items.map(\.words) == [
-        "day Today", "lumkin Morning summary Rain from three.",
+        "day Today", "lumkin Hi, I'm Lumkin.", "lumkin Reminder Water the plants.",
+        "lumkin Morning summary Rain from three.",
         "lumkin Dentist Tomorrow, 10:00 to 10:30, at Ebisu",
         "failed Evening summary didn't finish.",
       ])

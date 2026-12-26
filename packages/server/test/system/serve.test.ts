@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 import type { Page } from "playwright-core";
 
+import { afterFirstMessage } from "../integration/after-first-message.ts";
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
 import { ownersFolder, run, serve } from "./lumkin.ts";
@@ -164,9 +165,7 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     yield* Effect.promise(() =>
       page.getByText("Which provider should Lumkin use?").waitFor({ state: "detached" }),
     );
-    expect(yield* Effect.promise(() => page.getByRole("heading").textContent())).toMatch(
-      /^Good \w+\.$/,
-    );
+    yield* Effect.promise(() => page.getByText("Shall we start with your week?").waitFor());
 
     yield* Effect.promise(async () => {
       await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Write a note.");
@@ -178,7 +177,7 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
       Effect.flatMap(({ body }) => Schema.decodeUnknownEffect(Events)(body)),
     );
 
-    expect(answered.events.map(({ type }) => type)).toEqual([
+    expect(afterFirstMessage(answered.events).map(({ type }) => type)).toEqual([
       "input",
       "model-responded",
       "turn-finished",

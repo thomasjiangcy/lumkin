@@ -29,6 +29,17 @@ export const newPage = Effect.gen(function* () {
   return page;
 });
 
+export const connectOpenAi = (page: Page, url: string) =>
+  page.evaluate(
+    (url) =>
+      fetch("/connections/openai", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url }),
+      }),
+    url,
+  );
+
 export const connectingIOS = [
   {
     id: "ask",
@@ -52,15 +63,7 @@ export const signedUpPage = Effect.fnUntraced(function* (
     await page.goto(init.stdout.trim());
     await page.getByRole("button", { name: "Create a passkey" }).click();
     await page.getByText("Which provider should Lumkin use?").waitFor();
-    await page.evaluate(
-      (url) =>
-        fetch("/connections/openai", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url }),
-        }),
-      `${model}/v1`,
-    );
+    await connectOpenAi(page, `${model}/v1`);
   });
 
   return page;

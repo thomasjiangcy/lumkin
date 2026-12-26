@@ -589,6 +589,9 @@
   "thread.jump": "跳到最新消息",
 
   "hello.title": "你好，我是 Lumkin。",
+  "hello.titleTo": "{name}，你好，我是 Lumkin。",
+  "hello.canDo": "我可以帮你记事、查资料，也可以帮你安排好每一天。",
+  "hello.start": "要不要先看看你这一周的安排？",
   "hello.connect": "在下方连接模型服务，我们就可以开始了。",
   "hello.ask": "告诉我你手头有什么事，或者随便问我什么。",
   "hello.morning": "早上好。",
