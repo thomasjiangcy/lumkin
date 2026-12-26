@@ -188,6 +188,26 @@ it.live("keeps a thread's requests together with an OpenAI key too", () =>
   }).pipe(Effect.scoped, Effect.provide(inNewDataDirectory(ServerDatabase))),
 );
 
+it.live("streams every request to OpenAI, as the ChatGPT plan takes no other kind", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "lunch", reply: [{ type: "object", value: { lunch: "soup" } }] },
+    ]);
+    const recorder = yield* startRecorder(url);
+
+    const { value, usage } = yield* LanguageModel.generateObject({
+      prompt: "What's for lunch?",
+      schema: Schema.Struct({ lunch: Schema.String }),
+    }).pipe(Effect.provide(emulatedModel(recorder.url)));
+
+    expect(value).toEqual({ lunch: "soup" });
+    expect(usage.outputTokens.total).toBeGreaterThan(0);
+    expect(recorder.requests.map(({ body }) => body)).toEqual([
+      expect.objectContaining({ stream: true, store: false }),
+    ]);
+  }).pipe(Effect.scoped),
+);
+
 it.live("has Anthropic keep the instructions and tools for the next thread", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);

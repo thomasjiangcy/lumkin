@@ -15,6 +15,7 @@ import {
   type Tracer,
 } from "effect";
 import { AiError, LanguageModel, Prompt, type Response, Telemetry, Tool } from "effect/ai";
+import { toCodecAnthropic } from "effect/ai/AnthropicStructuredOutput";
 
 import { ClaudeCode } from "#claude-code/program.ts";
 import { CurrentThread, type Effort, Model } from "#model/model.ts";
@@ -418,6 +419,12 @@ export class ClaudeConversations extends Context.Service<
       effort: Effort | undefined,
       options: LanguageModel.ProviderOptions,
     ) => Stream.Stream<Response.StreamPartEncoded, AiError.AiError>;
+    readonly object: (
+      thread: string,
+      model: string,
+      effort: Effort | undefined,
+      options: LanguageModel.ProviderOptions,
+    ) => Effect.Effect<Array<Response.PartEncoded>, AiError.AiError>;
     readonly contextWindow: (model: string) => number | undefined;
     readonly models: Effect.Effect<ReadonlyArray<ModelInfo>, AiError.AiError>;
   }
@@ -467,6 +474,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
     mark: Mark | undefined,
     thread: string,
     copy: Copy = "none",
+    shape?: Record<string, unknown>,
   ) {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
       failure(message),
@@ -560,8 +568,9 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             snapshot: false,
           },
           ...(mark === undefined ? {} : { resume: mark.session, resumeSessionAt: mark.uuid }),
-          ...(copy === "aside" ? { forkSession: true, persistSession: false } : {}),
+          ...(copy === "aside" ? { forkSession: mark !== undefined, persistSession: false } : {}),
           ...(copy === "kept" ? { forkSession: true } : {}),
+          ...(shape === undefined ? {} : { outputFormat: { type: "json_schema", schema: shape } }),
         },
       }),
       send: (message) => {
@@ -921,6 +930,101 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       Stream.withSpan("claudeConversations.reply"),
     );
 
+  const object = Effect.fn("claudeConversations.object")(function* (
+    thread: string,
+    model: string,
+    effort: Effort | undefined,
+    { prompt, responseFormat, span }: LanguageModel.ProviderOptions,
+  ) {
+    if (responseFormat.type !== "json") {
+      return yield* failure("Claude Code is only asked for streamed replies.");
+    }
+    Telemetry.addGenAIAnnotations(span, {
+      provider: { name: "anthropic" },
+      operation: { name: "chat" },
+      request: { model },
+    });
+    const [first, ...rest] = prompt.content;
+    const shape = Tool.getJsonSchemaFromSchema(responseFormat.schema, {
+      transformer: toCodecAnthropic,
+    });
+    const aside = yield* start(
+      model,
+      effort,
+      first?.role === "system" ? first.content : "",
+      [],
+      undefined,
+      thread,
+      "aside",
+      { ...shape },
+    );
+
+    return yield* Effect.gen(function* () {
+      let category: string | undefined;
+      let resetsAt: number | undefined;
+
+      aside.send({
+        type: "user",
+        message: { role: "user", content: userContent([], rest) },
+        parent_tool_use_id: null,
+      });
+
+      for (;;) {
+        const next = yield* Effect.tryPromise({
+          try: () => aside.query.next(),
+          catch: (error) => failure(`Claude Code stopped: ${String(error)}`),
+        });
+        if (next.done === true) {
+          return yield* failure("Claude Code ended before it replied.");
+        }
+        const received: SDKMessage = next.value;
+
+        if (received.type === "assistant") {
+          category = received.error ?? category;
+        } else if (
+          received.type === "rate_limit_event" &&
+          received.rate_limit_info.status === "rejected"
+        ) {
+          resetsAt = received.rate_limit_info.resetsAt;
+        } else if (received.type === "result") {
+          if (received.subtype !== "success" || received.is_error) {
+            const text =
+              received.subtype === "success" ? received.result : received.errors.join("; ");
+            yield* Effect.logWarning(`Claude Code couldn't answer: ${text}`);
+            return yield* failed(text, received.terminal_reason, category, resetsAt);
+          }
+          if (received.structured_output === undefined) {
+            return yield* failure("Claude Code answered without the fields it was asked for.");
+          }
+          const { usage } = received;
+          const cacheRead = usage.cache_read_input_tokens;
+          const cacheWrite = usage.cache_creation_input_tokens;
+          const text = {
+            type: "text",
+            text: JSON.stringify(received.structured_output),
+          } satisfies Response.PartEncoded;
+          const finish = {
+            type: "finish",
+            reason: "stop",
+            usage: {
+              inputTokens: {
+                uncached: usage.input_tokens,
+                total: usage.input_tokens + cacheRead + cacheWrite,
+                cacheRead,
+                cacheWrite,
+              },
+              outputTokens: { total: usage.output_tokens },
+            },
+          } satisfies Response.PartEncoded;
+
+          annotateReply(span, finish);
+
+          return [text, finish];
+        }
+      }
+    }).pipe(Effect.ensuring(shut(aside)));
+  });
+
   const models = Effect.gen(function* () {
     const executable = yield* Effect.mapError(claudeCode.executable, ({ message }) =>
       failure(message),
@@ -953,6 +1057,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
 
   return ClaudeConversations.of({
     reply,
+    object,
     contextWindow: (model) => windows.get(model),
     models,
   });
@@ -977,12 +1082,12 @@ export const claudePlan = (options: {
       LanguageModel.LanguageModel,
       Effect.gen(function* () {
         const thread = yield* CurrentThread;
-        const { reply } = yield* ClaudeConversations;
+        const { reply, object } = yield* ClaudeConversations;
 
         return yield* LanguageModel.make({
           streamText: (provider) => reply(thread, options.model, options.effort, provider),
-          generateText: () =>
-            Effect.fail(failure("Claude Code is only asked for streamed replies.")),
+          generateText: (provider) => object(thread, options.model, options.effort, provider),
+          codecTransformer: toCodecAnthropic,
         });
       }),
     ),
