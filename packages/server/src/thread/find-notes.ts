@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import type { Found, NotesFound } from "#notes/found.ts";
 import { closestNotes, newestOf, pinnedNotes, toldBy } from "#notes/notes.ts";
+import { shortId } from "#notes/short-id.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, type Event, wordsIn } from "./events.ts";
 import { inPrompt, pinnedAtStart, sinceCompacted } from "./prompt.ts";
@@ -35,7 +36,7 @@ const alreadyHere = Effect.fnUntraced(function* (events: ReadonlyArray<Event>) {
 
   return {
     added,
-    has: (id: string) => here.has(id) || results.some((result) => result.includes(id)),
+    has: (id: string) => here.has(id) || results.some((result) => result.includes(shortId(id))),
   };
 });
 
