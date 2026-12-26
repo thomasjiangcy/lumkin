@@ -209,6 +209,11 @@ const requestFrom = (
         }
         break;
       }
+      case "notes-found":
+        if (event.data.added.length > 0) {
+          add({ kind: "notes", notes: event.data.added });
+        }
+        break;
       case "compacted":
         break;
     }

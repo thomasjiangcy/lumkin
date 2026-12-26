@@ -11,6 +11,7 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
+import { findNotes } from "./find-notes.ts";
 import { instructionsIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
@@ -208,7 +209,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
 
   for (;;) {
-    const events = yield* tell(claim, yield* history(claim), told);
+    const events = yield* findNotes(claim, yield* tell(claim, yield* history(claim), told));
     const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);

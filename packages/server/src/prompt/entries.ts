@@ -1,6 +1,7 @@
 import { DateTime, Option } from "effect";
 import type { Prompt } from "effect/ai";
 
+import { shown } from "#notes/found.ts";
 import { fileParts, partsOf, textOf } from "./files.ts";
 import type {
   Answer,
@@ -8,6 +9,7 @@ import type {
   Entry,
   FailedRun,
   Message,
+  Notes,
   Reply,
   Request,
   SentByLumkin,
@@ -18,7 +20,7 @@ import type {
 } from "./request.ts";
 import type { Loaded } from "#thread/attachments.ts";
 import { closeTag, openTag, tag, untagged } from "./tag.ts";
-import { declinedNote, failedNote, notRun, stoppedNote, summaryNote } from "./texts.ts";
+import { declinedNote, failedNote, notRun, notesNote, stoppedNote, summaryNote } from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
 type UserPart = Prompt.UserMessagePartEncoded;
@@ -91,6 +93,9 @@ const message = (
     ),
   );
 };
+
+const notes = ({ notes }: Notes) =>
+  said(tag("notes", {}, untagged([notesNote, ...notes.map(shown)].join("\n"))));
 
 const reply = ({ content }: Reply): InWords => ({
   role: "assistant",
@@ -179,6 +184,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return summary(entry);
     case "message":
       return message(entry, files, hasWorkspace);
+    case "notes":
+      return notes(entry);
     case "reply":
       return reply(entry);
     case "tool-results":

@@ -18,6 +18,7 @@ import {
   turnFinished,
 } from "@lumkin/api/events.ts";
 import type { StoredFile } from "@lumkin/api/content.ts";
+import { NotesFound } from "#notes/found.ts";
 import { Told } from "#prompt/told.ts";
 import type { Claim } from "./claims.ts";
 import { Updates } from "#updates.ts";
@@ -36,6 +37,7 @@ const NewEvent = Schema.Union([
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
   kind("instructions", Told),
+  kind("notes-found", NotesFound),
 ]);
 
 export const Event = NewEvent.mapMembers(logged);
@@ -49,11 +51,11 @@ type Part = {
   readonly transcript?: (typeof StoredFile.Type)["transcript"];
 };
 
-const wordsIn = ({ type, text, transcript }: Part) =>
+const wordsOf = ({ type, text, transcript }: Part) =>
   type === "text" ? text : transcript !== undefined && "text" in transcript ? transcript.text : "";
 
-const textOf = (parts: ReadonlyArray<Part>) =>
-  parts.flatMap((part) => wordsIn(part) || []).join("\n\n");
+export const wordsIn = (parts: ReadonlyArray<Part>) =>
+  parts.flatMap((part) => wordsOf(part) || []).join("\n\n");
 
 const project = Effect.fn("events.project")(function* (event: Event) {
   const sql = yield* SqlClient.SqlClient;
@@ -66,13 +68,13 @@ const project = Effect.fn("events.project")(function* (event: Event) {
         thread_id: event.threadId,
         author_id: event.data.authorId,
         sent_at: event.data.receivedAt,
-        text: textOf(event.data.content),
+        text: wordsIn(event.data.content),
       })}`;
       break;
     case "model-responded":
     case "sent": {
       const about = event.type === "sent" ? event.data.event : undefined;
-      const text = [textOf(event.data.content), about?.title, about?.place]
+      const text = [wordsIn(event.data.content), about?.title, about?.place]
         .filter(Boolean)
         .join("\n");
 
@@ -100,7 +102,7 @@ const project = Effect.fn("events.project")(function* (event: Event) {
     case "tool-finished":
       yield* sql`
         update tool_call set
-          result = ${textOf(event.data.content)},
+          result = ${wordsIn(event.data.content)},
           failed = ${event.data.isError ? 1 : 0},
           finished_at = ${event.createdAt}
         where thread_id = ${event.threadId} and id = ${event.data.toolCallId}

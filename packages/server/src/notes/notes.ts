@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, type Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -10,6 +10,7 @@ import { modelName } from "#embedding/model.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ownerId } from "#people.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
+import type { Found } from "./found.ts";
 import { embedNotes } from "./vectors.ts";
 
 export class NotNoted extends Data.TaggedError("NotNoted")<{ readonly why: string }> {}
@@ -23,14 +24,6 @@ export type NewNote = {
   readonly replaces?:
     | { readonly notes: ReadonlyArray<string>; readonly why: "changed" | "wrong" | "joined" }
     | undefined;
-};
-
-export type Found = {
-  readonly id: string;
-  readonly text: string;
-  readonly from: string | null;
-  readonly until: string | null;
-  readonly ended: boolean;
 };
 
 const Visible = Schema.Struct({
@@ -96,12 +89,57 @@ const byWords = Effect.fnUntraced(function* (query: string) {
   if (words.length === 0) {
     return [];
   }
-  const found = yield* sql<{ readonly noteId: string }>`
+  const rows = yield* sql<{ readonly noteId: string }>`
     select note_id as noteId from note_words
     where note_words match ${words.map((word) => `"${word}"`).join(" OR ")} order by rank
   `;
 
-  return found.map(({ noteId }) => noteId);
+  return rows.map(({ noteId }) => noteId);
+});
+
+type Closest = {
+  readonly by: "meaning" | "words";
+  readonly closest: ReadonlyArray<{ readonly note: Found; readonly score?: number }>;
+};
+
+const found = (by: Closest["by"], closest: Closest["closest"]): Closest => ({ by, closest });
+
+export const closestNotes = Effect.fn("notes.closest")(function* (
+  threadId: string,
+  query: string,
+  wait: Duration.Input,
+) {
+  const visible = yield* visibleIn(threadId);
+
+  if (visible.length === 0 || query.trim() === "") {
+    return found("meaning", []);
+  }
+  const { embed } = yield* Embedding;
+  const [asked] = yield* embed([query]).pipe(
+    Effect.timeout(wait),
+    Effect.orElseSucceed(() => []),
+  );
+
+  if (asked !== undefined) {
+    return found(
+      "meaning",
+      visible
+        .flatMap(({ note, vector }) =>
+          vector === undefined ? [] : [{ note, score: similarity(asked, vector) }],
+        )
+        .toSorted((one, other) => other.score - one.score),
+    );
+  }
+  const notes = new Map(visible.map(({ note }) => [note.id, note]));
+
+  return found(
+    "words",
+    (yield* byWords(query)).flatMap((id) => {
+      const note = notes.get(id);
+
+      return note === undefined ? [] : [{ note }];
+    }),
+  );
 });
 
 export const searchNotes = Effect.fn("notes.search")(function* (
@@ -110,29 +148,48 @@ export const searchNotes = Effect.fn("notes.search")(function* (
   most: number,
 ) {
   yield* embedNotes().pipe(Effect.timeout("5 seconds"), Effect.ignore);
-  const visible = yield* visibleIn(threadId);
+  const { closest } = yield* closestNotes(threadId, query, "5 seconds");
 
-  if (visible.length === 0) {
+  return closest.slice(0, most).map(({ note }) => note);
+});
+
+export const toldBy = Effect.fn("notes.toldBy")(function* (messages: ReadonlyArray<string>) {
+  const sql = yield* SqlClient.SqlClient;
+  const found = yield* sql<{ readonly id: string }>`
+    select note_id as id from note_messages
+    left join json_each(${JSON.stringify(messages)}) as here on here.value = event_id
+    group by note_id having count(*) = count(here.value)
+  `;
+
+  return found.map(({ id }) => id);
+});
+
+export const newestOf = Effect.fn("notes.newestOf")(function* (
+  threadId: string,
+  ids: ReadonlyArray<string>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const replaced = yield* sql<{ readonly old: string; readonly newest: string }>`
+    with recursive later (old, newest, untrue) as (
+      select note_id, by_note_id, why <> 'joined' from note_replacements
+      where note_id in (select value from json_each(${JSON.stringify(ids)}))
+      union all
+      select later.old, by_note_id, untrue or why <> 'joined' from later
+      join note_replacements on note_id = later.newest
+    )
+    select old, newest from later
+    where untrue and newest not in (select note_id from note_replacements)
+  `;
+
+  if (replaced.length === 0) {
     return [];
   }
-  const { embed } = yield* Embedding;
-  const [asked] = yield* embed([query]).pipe(
-    Effect.timeout("5 seconds"),
-    Effect.orElseSucceed(() => []),
-  );
 
-  if (asked !== undefined) {
-    return visible
-      .flatMap(({ note, vector }) =>
-        vector === undefined ? [] : [{ note, score: similarity(asked, vector) }],
-      )
-      .toSorted((one, other) => other.score - one.score)
-      .slice(0, most)
-      .map(({ note }) => note);
-  }
-  const notes = new Map(visible.map(({ note }) => [note.id, note]));
+  return (yield* visibleIn(threadId)).flatMap(({ note }) => {
+    const replaces = replaced.flatMap(({ old, newest }) => (newest === note.id ? [old] : []));
 
-  return (yield* byWords(query)).flatMap((id) => notes.get(id) ?? []).slice(0, most);
+    return replaces.length === 0 ? [] : [{ ...note, replaces }];
+  });
 });
 
 const Source = Schema.Struct({
