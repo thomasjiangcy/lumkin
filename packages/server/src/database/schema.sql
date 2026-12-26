@@ -403,10 +403,6 @@ CREATE TRIGGER notes_never_change before update on notes begin
       select raise(abort, 'notes never change');
     end;
 
-CREATE TRIGGER notes_are_kept before delete on notes begin
-      select raise(abort, 'notes are never deleted');
-    end;
-
 CREATE TABLE note_messages (
       note_id text not null references notes (id),
       event_id text not null references events (id),
@@ -460,3 +456,7 @@ CREATE TABLE note_vectors (
       model text not null,
       vector blob not null
     ) strict;
+
+CREATE TRIGGER notes_are_kept before delete on notes begin
+      select raise(abort, 'notes are never deleted');
+    end;
