@@ -2,7 +2,7 @@ import { DateTime, Schema } from "effect";
 
 import { isPerson, type Line, type nextStretch } from "./chat.ts";
 import { isDay } from "./day.ts";
-import type { Found } from "./found.ts";
+import type { SourcedNote } from "./found.ts";
 import { alwaysMatters, longestNote, mattersWhen, neverNoted, onItsOwn } from "./rules.ts";
 import { shortId } from "./short-id.ts";
 
@@ -32,6 +32,8 @@ const howToWrite = `- "text": ${onItsOwn} At most ${longestNote} characters.
 
 export const writersInstructions = `You keep notes about the people who talk to Lumkin, a personal assistant. Lumkin reads them in later chats, where it can't see this one. You get the new messages from one chat, a few earlier ones so you can follow them, and older notes that might be related. Write notes only about what people say in the new messages.
 
+Each older note has who said it in "said_by" and when in "said_on". In a private chat, "known_to" has the groups that know it, or "private" if none does.
+
 Write a note when a later answer would be wrong or clearly worse without it. That means lasting facts and dated plans about the people and their lives, and how they want Lumkin to work. Most chats need no notes.
 
 Don't note:
@@ -57,19 +59,24 @@ ${howToWrite}
 
 Put every new message a person sent in some note's "from" or in "skipped", with a few words on why.`;
 
-type Older = Found & { readonly pinned: boolean };
+type Older = SourcedNote & { readonly pinned: boolean };
 
 type Stretch = NonNullable<ReturnType<typeof nextStretch>>;
 
 const jsonLines = (lines: ReadonlyArray<object>) =>
   lines.length === 0 ? "none" : lines.map((line) => JSON.stringify(line)).join("\n");
 
-const forModel = ({ id, text, from, until }: Found) => ({
-  id: shortId(id),
-  text,
-  true_from: from,
-  true_until: until,
-});
+const forModel =
+  (owner: string) =>
+  ({ id, text, from, until, saidBy, saidOn, groups }: SourcedNote) => ({
+    id: shortId(id),
+    text,
+    true_from: from,
+    true_until: until,
+    said_by: saidBy.map((name) => name ?? owner),
+    said_on: saidOn,
+    known_to: groups?.length === 0 ? "private" : groups?.map((name) => name ?? "a group"),
+  });
 
 const minute = (time: number, zone: string) =>
   DateTime.formatIsoOffset(DateTime.setZoneNamedUnsafe(DateTime.makeUnsafe(time), zone))
@@ -78,12 +85,14 @@ const minute = (time: number, zone: string) =>
 
 export const writersMessage = ({
   chat,
+  owner,
   zone,
   older,
   before,
   messages,
 }: Pick<Stretch, "before" | "messages"> & {
   readonly chat: string;
+  readonly owner: string;
   readonly zone: string;
   readonly older: ReadonlyArray<Older>;
 }) => {
@@ -98,7 +107,7 @@ export const writersMessage = ({
 
   return `# Older notes that might be related
 
-${jsonLines(older.map(({ pinned, ...note }) => ({ ...forModel(note), pinned })))}
+${jsonLines(older.map(({ pinned, ...note }) => ({ ...forModel(owner)(note), pinned })))}
 
 # The chat
 
@@ -215,17 +224,18 @@ ${howToWrite}
 Keep everything in the private note that's still true. Say no more than the notes do.`;
 
 export const comparersMessage = (
-  fresh: ReadonlyArray<Found>,
-  privateNotes: ReadonlyArray<Found>,
+  owner: string,
+  fresh: ReadonlyArray<SourcedNote>,
+  privateNotes: ReadonlyArray<SourcedNote>,
 ) => `# New notes from the group
 
-${jsonLines(fresh.map(forModel))}
+${jsonLines(fresh.map(forModel(owner)))}
 
 # Private notes
 
-${jsonLines(privateNotes.map(forModel))}`;
+${jsonLines(privateNotes.map(forModel(owner)))}`;
 
-export const problemWithUpdate = (update: Outdated, privateNotes: ReadonlyArray<Found>) =>
+export const problemWithUpdate = (update: Outdated, privateNotes: ReadonlyArray<SourcedNote>) =>
   update.replaces.length === 0 ||
   !update.replaces.every((id) => privateNotes.some((note) => shortId(note.id) === id))
     ? "It names a note it wasn't given."

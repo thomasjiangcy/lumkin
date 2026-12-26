@@ -15,6 +15,11 @@ export const pinnedNote = "From earlier chats. These always matter here.";
 
 export const notesNote = "From earlier chats. Some may not matter here.";
 
+export const afterEach = "After each: its id, who said it and when.";
+
+export const afterEachInPrivate =
+  "After each: its id, who said it, when, and the group that knows it, or private if none does.";
+
 export const notRun = {
   wroteAgain: "Not run, because a new message came first. Call it again if it still fits.",
   stopped: "Not run, because you were stopped.",

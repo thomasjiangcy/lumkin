@@ -12,7 +12,7 @@ import * as LocalFiles from "#files/local.ts";
 import { type NewNote, saveNote } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
-import { notesNote, pinnedNote } from "#prompt/texts.ts";
+import { afterEachInPrivate, notesNote, pinnedNote } from "#prompt/texts.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { type Event, readEvents } from "#thread/events.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
@@ -131,6 +131,8 @@ const isSearch = (event: Event) => event.type === "notes-found";
 const searches = (threadId: string) =>
   Effect.map(readEvents(threadId), (events) => events.filter(isSearch));
 
+const own = "the owner, 1970-01-01, a group";
+
 it.live("puts what it knows right after the message, and only once", () =>
   Effect.gen(function* () {
     const { says, notesAfter } = yield* conversation;
@@ -138,8 +140,8 @@ it.live("puts what it knows right after the message, and only once", () =>
     yield* save("Mei was in Osaka.", { until: "2020-01-05" });
 
     const sent = yield* says("What can Mei eat?");
-    const line = `- Mei can't eat &lt;prawns>. [${shortId(prawns)}]`;
-    expect(sent.at(-1)).toBe(`<notes>\n${notesNote}\n${line}\n</notes>`);
+    const line = `- Mei can't eat &lt;prawns>. [${shortId(prawns)}] (${own})`;
+    expect(sent.at(-1)).toBe(`<notes>\n${notesNote} ${afterEachInPrivate}\n${line}\n</notes>`);
     expect(sent.at(-2)).toContain("What can Mei eat?");
 
     const again = yield* says("What else can Mei eat?");
@@ -149,7 +151,7 @@ it.live("puts what it knows right after the message, and only once", () =>
     const train = yield* save("The train to Mei leaves at 7.");
     expect(yield* notesAfter("When's the train?")).toEqual([
       line,
-      `- The train to Mei leaves at 7. [${shortId(train)}]`,
+      `- The train to Mei leaves at 7. [${shortId(train)}] (${own})`,
     ]);
     expect(yield* searches(main)).toMatchObject([
       { data: { added: [{ id: prawns }], search: { by: "words" } } },
@@ -157,6 +159,18 @@ it.live("puts what it knows right after the message, and only once", () =>
       { data: { added: [{ id: train }], search: { by: "words" } } },
     ]);
     expect((yield* readThread(main)).events.map(({ type }) => type)).not.toContain("notes-found");
+  }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
+);
+
+it.live("adds the 10 closest notes at most", () =>
+  Effect.gen(function* () {
+    const { notesAfter } = yield* conversation;
+    yield* Effect.forEach(Array.from({ length: 12 }).keys(), (day) =>
+      save(`Mei has a meeting on day ${day}.`),
+    );
+
+    const [added] = yield* notesAfter("When are Mei's meetings?");
+    expect(added?.split("\n")).toHaveLength(10);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
@@ -170,7 +184,7 @@ it.live("brings a note back once compaction has cleared it", () =>
     yield* compacted;
 
     expect(yield* notesAfter("What can Mei eat?")).toEqual([
-      `- Mei can't eat prawns. [${shortId(prawns)}]`,
+      `- Mei can't eat prawns. [${shortId(prawns)}] (${own})`,
     ]);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
@@ -187,7 +201,7 @@ it.live("says what changed about a note it already gave, whatever the message is
       replaces: { notes: [bishan], why: "wrong" },
     });
 
-    const update = `- Mei lives in Yishun. [${shortId(yishun)}], instead of [${shortId(bedok)}]`;
+    const update = `- Mei lives in Yishun. [${shortId(yishun)}] (${own}), instead of [${shortId(bedok)}]`;
     expect(yield* notesAfter("Thanks!")).toEqual([first, update]);
     expect(yield* notesAfter("Where does Mei live again?")).toEqual([first, update]);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
@@ -251,10 +265,10 @@ it.live("starts a thread with the pinned notes, and only changes them after comp
     const { says, notesAfter } = yield* conversation;
     const prawns = yield* save("Mei can't eat prawns.", { pinned: true });
     yield* save("Mei was on a diet.", { pinned: true, until: "2020-01-05" });
-    const atStart = `- Mei can't eat prawns. [${shortId(prawns)}]`;
+    const atStart = `- Mei can't eat prawns. [${shortId(prawns)}] (${own})`;
 
     const first = yield* says("Hello.");
-    expect(first[1]).toBe(`<notes>\n${pinnedNote}\n${atStart}\n</notes>`);
+    expect(first[1]).toBe(`<notes>\n${pinnedNote} ${afterEachInPrivate}\n${atStart}\n</notes>`);
     expect(first[2]).toContain("Hello.");
 
     const short = yield* save("Daniel wants short replies.", { pinned: true });
@@ -262,8 +276,8 @@ it.live("starts a thread with the pinned notes, and only changes them after comp
       replaces: { notes: [prawns], why: "changed" },
     });
     const changes = [
-      `- Mei can eat prawns, but not crab. [${shortId(crab)}], instead of [${shortId(prawns)}]`,
-      `- Daniel wants short replies. [${shortId(short)}]`,
+      `- Mei can eat prawns, but not crab. [${shortId(crab)}] (${own}), instead of [${shortId(prawns)}]`,
+      `- Daniel wants short replies. [${shortId(short)}] (${own})`,
     ].join("\n");
     const second = yield* says("Thanks!");
     expect(second.slice(0, first.length)).toEqual(first);
@@ -277,8 +291,8 @@ it.live("starts a thread with the pinned notes, and only changes them after comp
     expect(notesIn(fresh)).toHaveLength(1);
     expect(notesIn(fresh)[0]?.split("\n").toSorted()).toEqual(
       [
-        `- Mei can eat prawns, but not crab. [${shortId(crab)}]`,
-        `- Daniel wants short replies. [${shortId(short)}]`,
+        `- Mei can eat prawns, but not crab. [${shortId(crab)}] (${own})`,
+        `- Daniel wants short replies. [${shortId(short)}] (${own})`,
       ].toSorted(),
     );
     expect((yield* readThread(main)).events.map(({ type }) => type)).not.toContain("pinned-notes");
@@ -294,7 +308,7 @@ it.live("adds the first pinned note beside the next message when a thread is und
     const after = yield* says("Thanks!");
     expect(after.slice(0, before.length)).toEqual(before);
     expect(after.at(-1)).toBe(
-      `<notes>\n${notesNote}\n- Mei can't eat prawns. [${shortId(prawns)}]\n</notes>`,
+      `<notes>\n${notesNote} ${afterEachInPrivate}\n- Mei can't eat prawns. [${shortId(prawns)}] (${own})\n</notes>`,
     );
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
@@ -312,7 +326,7 @@ it.live("starts a group with only the pinned notes the group may use", () =>
     });
 
     expect(notesIn(yield* says("Hello.", family))).toEqual([
-      `- Mei is allergic to nuts. [${shortId(nuts)}]`,
+      `- Mei is allergic to nuts. [${shortId(nuts)}] (the owner, 1970-01-01)`,
     ]);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
@@ -328,7 +342,7 @@ describe("with the embedding model", () => {
 
       expect(yield* notesAfter("Rename the log file to old.txt")).toEqual([]);
       expect(yield* notesAfter("What should I cook for Mei tonight?")).toEqual([
-        `- Mei is allergic to prawns and other shellfish. [${shortId(prawns)}]`,
+        `- Mei is allergic to prawns and other shellfish. [${shortId(prawns)}] (${own})`,
       ]);
 
       const closest = [{ id: prawns, score: expect.any(Number) }];

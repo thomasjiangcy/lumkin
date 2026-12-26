@@ -10,7 +10,9 @@ import { modelName } from "#embedding/model.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ownerId } from "#people.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
-import type { Found } from "./found.ts";
+import { dayOf } from "./day.ts";
+import type { Note } from "./found.ts";
+import { withSources } from "./sources.ts";
 import { embedNotes } from "./vectors.ts";
 
 export class NotNoted extends Data.TaggedError("NotNoted")<{ readonly why: string }> {}
@@ -38,9 +40,6 @@ const Visible = Schema.Struct({
   replacedAt: Schema.NullOr(Schema.Int),
   vector: Schema.NullOr(Schema.Uint8Array),
 });
-
-const dayOf = (time: number, zone: string) =>
-  Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone).toPlainDate().toString();
 
 const visibleTo = Effect.fnUntraced(function* (group: string | null, which: "all" | "pinned") {
   const sql = yield* SqlClient.SqlClient;
@@ -78,7 +77,7 @@ const visibleTo = Effect.fnUntraced(function* (group: string | null, which: "all
         ...note,
         until: replaced !== null && (until === null || replaced < until) ? replaced : until,
         ended: (until !== null && until < today) || (replaced !== null && replaced <= today),
-      } satisfies Found,
+      } satisfies Note,
       replaced: replaced !== null,
       vector: vector === null ? undefined : new Float32Array(vector.slice().buffer),
     };
@@ -112,7 +111,7 @@ const byWords = Effect.fnUntraced(function* (query: string) {
 
 type Closest = {
   readonly by: "meaning" | "words";
-  readonly closest: ReadonlyArray<{ readonly note: Found; readonly score?: number }>;
+  readonly closest: ReadonlyArray<{ readonly note: Note; readonly score?: number }>;
 };
 
 const found = (by: Closest["by"], closest: Closest["closest"]): Closest => ({ by, closest });
@@ -163,7 +162,10 @@ export const searchNotes = Effect.fn("notes.search")(function* (
   yield* embedNotes().pipe(Effect.timeout("5 seconds"), Effect.ignore);
   const { closest } = yield* closestNotes(threadId, query, "5 seconds");
 
-  return closest.slice(0, most).map(({ note }) => note);
+  return yield* withSources(
+    threadId,
+    closest.slice(0, most).map(({ note }) => note),
+  );
 });
 
 const perMessage = 6;
@@ -197,16 +199,20 @@ export const relatedNotes = Effect.fn("notes.related")(function* (
     .slice(0, mostRelated)
     .map(([id]) => id);
 
-  return [...new Set([...related, ...pinned, ...given])].flatMap((id) => {
-    const note = current.get(id);
+  return yield* withSources(
+    threadId,
+    [...new Set([...related, ...pinned, ...given])].flatMap((id) => {
+      const note = current.get(id);
 
-    return note === undefined ? [] : [{ ...note, pinned: pinned.has(id) }];
-  });
+      return note === undefined ? [] : [{ ...note, pinned: pinned.has(id) }];
+    }),
+  );
 });
 
 const closeEnough = 0.6;
 
 export const comparedWithPrivate = Effect.fn("notes.comparedWithPrivate")(function* (
+  threadId: string,
   messages: ReadonlyArray<number>,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -227,18 +233,24 @@ export const comparedWithPrivate = Effect.fn("notes.comparedWithPrivate")(functi
     Math.max(...fresh.map((one) => (one.vector ? similarity(one.vector, vector) : 0)));
 
   return {
-    fresh: fresh.map(({ note }) => ({
-      ...note,
-      messages: sources.flatMap(({ noteId, message }) => (noteId === note.id ? [message] : [])),
-    })),
-    privateNotes: current
-      .flatMap(({ note, vector }) =>
-        vector === undefined || shared.has(note.id) ? [] : [{ note, score: scoreOf(vector) }],
-      )
-      .filter(({ score }) => score >= closeEnough)
-      .toSorted((one, other) => other.score - one.score)
-      .slice(0, mostRelated)
-      .map(({ note }) => note),
+    fresh: yield* withSources(
+      threadId,
+      fresh.map(({ note }) => ({
+        ...note,
+        messages: sources.flatMap(({ noteId, message }) => (noteId === note.id ? [message] : [])),
+      })),
+    ),
+    privateNotes: yield* withSources(
+      threadId,
+      current
+        .flatMap(({ note, vector }) =>
+          vector === undefined || shared.has(note.id) ? [] : [{ note, score: scoreOf(vector) }],
+        )
+        .filter(({ score }) => score >= closeEnough)
+        .toSorted((one, other) => other.score - one.score)
+        .slice(0, mostRelated)
+        .map(({ note }) => note),
+    ),
   };
 });
 

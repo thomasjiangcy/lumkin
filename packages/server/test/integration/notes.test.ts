@@ -6,7 +6,8 @@ import { SqlClient } from "effect/sql";
 
 import { dataDirectory } from "#data-directory.ts";
 import { Embedding } from "#embedding/embedding.ts";
-import { takeOverWorkspace, threadFor } from "#external/threads.ts";
+import { recordReceived, takeOverWorkspace, threadFor } from "#external/threads.ts";
+import { sourceOf } from "#notes/found.ts";
 import { type NewNote, pinnedNotes, saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
@@ -166,6 +167,41 @@ it.live("says when a note with a last day is over", () =>
   }).pipe(Effect.provide(WithoutTheModel)),
 );
 
+it.live("says who said a note and when, and in the owner's own chats, which group knows it", () =>
+  Effect.gen(function* () {
+    const { id, threadId: family } = yield* threadFor("telegram", "-100", "shared");
+    const { threadId: unnamed } = yield* threadFor("telegram", "-200", "shared");
+    const chat = (title: string) => ({ chat: { title } });
+    yield* recordReceived({ externalThreadId: id, externalId: "1", payload: chat("Old") });
+    yield* recordReceived({ externalThreadId: id, externalId: "2", payload: chat("The Lims") });
+    const ana = yield* personFor("telegram", "9", "Ana");
+    const byAna = yield* says(family, ana, {
+      authorName: "Ana",
+      receivedAt: Date.UTC(2026, 11, 26),
+    });
+    const inFamily = yield* notes(family);
+    yield* (yield* notes(main)).save("Camp is on the 7th.");
+    yield* inFamily.save("Ana says camp is on the 14th.", { messages: [byAna] });
+    yield* inFamily.save("Camp needs boots.", { messages: [inFamily.byOwner, byAna] });
+    yield* (yield* notes(unnamed)).save("Camp is far.");
+
+    const sources = (threadId: string) =>
+      Effect.map(searchNotes(threadId, "camp", 8), (all) =>
+        all.map((note) => `${note.text} (${sourceOf(note)})`).toSorted(),
+      );
+    expect(yield* sources(main)).toEqual([
+      'Ana says camp is on the 14th. ("Ana", 2026-12-26, group "The Lims")',
+      "Camp is far. (the owner, 1970-01-01, a group)",
+      "Camp is on the 7th. (the owner, 1970-01-01, private)",
+      'Camp needs boots. ("Ana", the owner, 2026-12-26, group "The Lims")',
+    ]);
+    expect(yield* sources(family)).toEqual([
+      'Ana says camp is on the 14th. ("Ana", 2026-12-26)',
+      'Camp needs boots. ("Ana", the owner, 2026-12-26)',
+    ]);
+  }).pipe(Effect.provide(WithoutTheModel)),
+);
+
 it.live("lets nobody else in a group replace what the owner said", () =>
   Effect.gen(function* () {
     const { threadId: family } = yield* threadFor("telegram", "-100", "shared");
@@ -257,7 +293,10 @@ it.live("saves and finds through the tools, and says why it can't", () =>
     const id = saved?.type === "text" ? /note (\S+)\./u.exec(saved.text)?.[1] : undefined;
 
     expect(yield* searchNotesTool.run({ query: "Osaka" }, context)).toEqual([
-      { type: "text", text: `- (until 2020-01-05) Mei is in Osaka. [${id}]` },
+      {
+        type: "text",
+        text: `- (until 2020-01-05) Mei is in Osaka. [${id}] (the owner, 1970-01-01, private)`,
+      },
     ]);
     expect(yield* searchNotesTool.run({ query: "Osaka" }, { ...context, threadId: side })).toEqual([
       { type: "text", text: "No notes." },
