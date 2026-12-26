@@ -1,21 +1,32 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { dataDirectory } from "#data-directory.ts";
+import { Embedding } from "#embedding/embedding.ts";
 import { threadFor } from "#external/threads.ts";
-import { saveNote } from "#notes/notes.ts";
+import { saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
+import { embedNotes } from "#notes/vectors.ts";
 import { writeNotes } from "#notes/writer.ts";
 import type { Draft } from "#notes/written.ts";
 import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
-import { WithoutModel } from "../embedding-model.ts";
+import { here, linkedIn, NotDownloaded, WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { main, NewDatabase, owner } from "./new-database.ts";
 
 const Services = WithoutModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
+
+const WithTheModel = Layer.unwrap(
+  Effect.gen(function* () {
+    yield* linkedIn(yield* dataDirectory);
+
+    return Embedding.layerRetrying("200 millis").pipe(Layer.provide(NotDownloaded));
+  }),
+).pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
 
 const logged = Effect.fnUntraced(function* (threadId: string, type: string, data: object) {
   const sql = yield* SqlClient.SqlClient;
@@ -228,4 +239,72 @@ it.live("keeps a group's notes to what the group may use", () =>
     expect(all).not.toContain("surprise party");
     expect(all).toContain("only they can change it");
   }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+it.live.skipIf(!here)("brings a private note up to date with what's said in a group", () =>
+  Effect.gen(function* () {
+    const { write, asked } = yield* writer;
+    const { threadId: family } = yield* threadFor("telegram", "-100", "shared");
+    const save = Effect.fnUntraced(function* (text: string, by?: object) {
+      return yield* saveNote(main, {
+        text,
+        mattersWhen: "planning the summer.",
+        messages: [yield* says(main, text, by)],
+      });
+    });
+    const old = yield* save("Leo's summer camp starts on 2027-06-07.");
+    yield* save("The car is due for a service.");
+    yield* embedNotes().pipe(Effect.retry(Schedule.spaced("200 millis")));
+    const ana = { authorId: yield* personFor("telegram", "1", "Ana"), authorName: "Ana" };
+    const update = (noteId: string) => ({
+      id: randomUUID(),
+      match: { textContains: "# Private notes" },
+      reply: [
+        {
+          type: "object",
+          value: {
+            notes: [
+              {
+                shown_by: shortId(noteId),
+                how: "changed",
+                replaces: [shortId(old)],
+                text: "Leo's summer camp starts on 2027-06-14.",
+                matters_when: "planning the summer.",
+                true_from: null,
+                true_until: null,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const camp = (text: string) =>
+      Effect.map(
+        says(family, text).pipe(
+          Effect.flatMap((message) =>
+            saveNote(family, { text, mattersWhen: "planning.", messages: [message] }),
+          ),
+        ),
+        update,
+      );
+
+    const hers = yield* says(family, "Leo's camp is later I think.", ana);
+    const guess = draft(hers, "Ana thinks Leo's summer camp starts later.");
+    const byTheOwner = yield* camp("Leo's summer camp now starts on 2027-06-14.");
+    yield* write(family, [byTheOwner, answers([guess])]);
+
+    const all = yield* asked;
+    const compared = all.find((message) => message.includes("# Private notes")) ?? "";
+    expect(compared).toContain("Leo's summer camp starts on 2027-06-07.");
+    expect(compared).toContain("Ana thinks Leo's summer camp starts later.");
+    expect(compared).not.toContain("The car is due for a service.");
+    const [mine] = yield* searchNotes(main, "When does Leo's camp start?", 1);
+    expect((yield* kept).filter(({ group }) => group === null)).toMatchObject([
+      { text: "Leo's summer camp starts on 2027-06-07.", replacedAs: "changed" },
+      { text: "The car is due for a service.", replacedAs: null },
+      { text: "Leo's summer camp starts on 2027-06-14.", writer: "background" },
+    ]);
+    expect(mine?.text).toContain("2027-06-14");
+    expect(yield* searchNotes(family, "When does Leo's camp start?", 9)).toHaveLength(2);
+  }).pipe(Effect.scoped, Effect.provide(WithTheModel)),
 );
