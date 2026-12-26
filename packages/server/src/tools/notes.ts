@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { type Found, NotNoted, saveNote, searchNotes } from "#notes/notes.ts";
+import { shortId } from "#notes/short-id.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const isDate = (value: string) => {
@@ -40,11 +41,14 @@ export const saveNoteTool = makeTool({
     ),
     replaces: Schema.optionalKey(
       Schema.Struct({
-        notes: Schema.Array(Schema.String).check(Schema.isMinLength(1), Schema.isMaxLength(10)),
+        notes: Schema.Array(Schema.String.check(Schema.isMinLength(8))).check(
+          Schema.isMinLength(1),
+          Schema.isMaxLength(10),
+        ),
         why: Schema.Literals(["changed", "wrong", "joined"]),
       }).annotate({
         description:
-          "Notes this one takes over from, by their ids from notes__search. changed: they used to be true. wrong: they never were. joined: they're still true, and this note says all of it.",
+          "Notes this one takes over from, by the id in square brackets at the end of each, like 44be91c2. changed: they used to be true. wrong: they never were. joined: they're still true, and this note says all of it.",
       }),
     ),
   }).check(
@@ -59,7 +63,7 @@ export const saveNoteTool = makeTool({
   replay: "unsafe",
   run: ({ matters_when: mattersWhen, true_from: from, true_until: until, ...note }, { threadId }) =>
     saveNote(threadId, { ...note, mattersWhen, from, until }).pipe(
-      Effect.map((id) => text(`Saved as note ${id}.`)),
+      Effect.map((id) => text(`Saved as note ${shortId(id)}.`)),
       Effect.catch((error) =>
         error instanceof NotNoted
           ? Effect.fail(new ToolFailed({ message: error.why }))
@@ -71,13 +75,13 @@ export const saveNoteTool = makeTool({
 const shown = ({ id, text, from, until, ended }: Found) => {
   const when = ended ? `until ${until}` : from === null ? "" : `from ${from}`;
 
-  return `- ${when === "" ? "" : `(${when}) `}${text} [${id}]`;
+  return `- ${when === "" ? "" : `(${when}) `}${text} [${shortId(id)}]`;
 };
 
 export const searchNotesTool = makeTool({
   name: "notes__search",
   description:
-    "Searches what you've noted about the people here from earlier chats, by meaning, and returns the 8 closest notes, with their ids. Notes hold their plans, preferences, health, family, home, money and how they like things done. A note marked until isn't true anymore, but it answers questions about the past.",
+    "Searches what you've noted about the people here from earlier chats, by meaning, and returns the 8 closest notes, each with its id at the end in square brackets. Notes hold their plans, preferences, health, family, home, money and how they like things done. A note marked until isn't true anymore, but it answers questions about the past.",
   parameters: Schema.Struct({
     query: Schema.Trim.check(Schema.isMinLength(1)).annotate({
       description: "What you want to know, as a short question.",

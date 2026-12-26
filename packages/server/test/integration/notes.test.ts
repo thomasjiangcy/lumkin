@@ -265,8 +265,33 @@ it.live("saves and finds through the tools, and says why it can't", () =>
       yield* Effect.flip(saveNoteTool.run({ ...note, messages: [99_999] }, context)),
     ).toMatchObject({ _tag: "ToolFailed" });
 
+    expect(id).toHaveLength(8);
+    const back = {
+      ...note,
+      text: "Mei is home.",
+      replaces: { notes: [id ?? ""], why: "changed" as const },
+    };
+    const sql = yield* SqlClient.SqlClient;
+    const twin = `${id}-0000-4000-8000-000000000000`;
+    yield* sql
+      .withTransaction(
+        Effect.gen(function* () {
+          yield* sql`insert into notes (id, text, created_at) values (${twin}, 'Twin.', 0)`;
+          expect(yield* Effect.flip(saveNoteTool.run(back, context))).toMatchObject({
+            message: `More than one note has the id ${id}, so it can't be replaced. Save this as a note of its own.`,
+          });
+          return yield* Effect.fail("undo");
+        }),
+      )
+      .pipe(Effect.flip);
+    yield* saveNoteTool.run(back, context);
+    expect(yield* Effect.flip(saveNoteTool.run(back, context))).toMatchObject({
+      message: `Note ${id} has already been replaced.`,
+    });
+
     const takes = Schema.is(saveNoteTool.parameters);
     expect(takes({ ...note, true_from: "2026-02-28" })).toBe(true);
+    expect(takes({ ...note, replaces: { notes: ["4"], why: "wrong" } })).toBe(false);
     expect(takes({ ...note, true_from: "2026-02-30" })).toBe(false);
     expect(takes({ ...note, true_from: "2026-03-01", true_until: "2026-02-28" })).toBe(false);
   }).pipe(Effect.provide(WithoutTheModel)),

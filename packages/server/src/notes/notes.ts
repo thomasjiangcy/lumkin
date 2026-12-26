@@ -180,15 +180,25 @@ const checkReplaced = Effect.fnUntraced(function* (
   const sql = yield* SqlClient.SqlClient;
   const group = Option.getOrNull(yield* groupWorkspaceOf(threadId));
   const visible = yield* visibleIn(threadId);
+  const ids = new Set<string>();
 
-  for (const id of replaced) {
-    const old = visible.find(({ note }) => note.id === id);
+  for (const given of replaced) {
+    const [old, another] = visible.filter(({ note }) => note.id.startsWith(given));
 
     if (old === undefined) {
-      return yield* new NotNoted({ why: `There's no note ${id}. Look it up with notes__search.` });
+      return yield* new NotNoted({
+        why: `There's no note ${given}. Look it up with notes__search.`,
+      });
     }
+    if (another !== undefined) {
+      return yield* new NotNoted({
+        why: `More than one note has the id ${given}, so it can't be replaced. Save this as a note of its own.`,
+      });
+    }
+    const { id } = old.note;
+
     if (old.replaced) {
-      return yield* new NotNoted({ why: `Note ${id} has already been replaced.` });
+      return yield* new NotNoted({ why: `Note ${given} has already been replaced.` });
     }
     const [owners] = yield* sql`
       select 1 from note_messages join events on events.id = note_messages.event_id
@@ -197,7 +207,7 @@ const checkReplaced = Effect.fnUntraced(function* (
 
     if (owners !== undefined && !byOwner) {
       return yield* new NotNoted({
-        why: `Note ${id} is something the owner said, so only they can change it. Save what this person said as a note of its own, saying who said it.`,
+        why: `Note ${given} is something the owner said, so only they can change it. Save what this person said as a note of its own, saying who said it.`,
       });
     }
     const [elsewhere] = yield* sql`
@@ -206,10 +216,13 @@ const checkReplaced = Effect.fnUntraced(function* (
 
     if (elsewhere !== undefined && why === "joined") {
       return yield* new NotNoted({
-        why: `Note ${id} is also used in a group that wouldn't see the new one. Save only what's new, as a note of its own.`,
+        why: `Note ${given} is also used in a group that wouldn't see the new one. Save only what's new, as a note of its own.`,
       });
     }
+    ids.add(id);
   }
+
+  return [...ids];
 });
 
 export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
@@ -224,7 +237,7 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
       const group = yield* groupWorkspaceOf(threadId);
       const replaces = note.replaces ?? { notes: [], why: "changed" };
 
-      yield* checkReplaced(
+      const replaced = yield* checkReplaced(
         threadId,
         replaces,
         sources.some(({ authorId }) => authorId === owner),
@@ -256,7 +269,7 @@ export const saveNote = Effect.fn("notes.save")(function* (threadId: string, not
         })}`;
       }
       yield* Effect.forEach(
-        new Set(replaces.notes),
+        replaced,
         (old) =>
           sql`insert into note_replacements ${sql.insert({
             note_id: old,
