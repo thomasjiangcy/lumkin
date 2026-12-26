@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.19.0 (2026-12-26)
+
+### Added
+
+- Keep the setup cards' text in the shared words, in English and Chinese ([#344](https://github.com/thomasjiangcy/lumkin/pull/344))
+- Keep the rest of the page's and the app's text in the shared words ([#345](https://github.com/thomasjiangcy/lumkin/pull/345))
+- Keep Telegram's text in the shared words, in English and Chinese ([#346](https://github.com/thomasjiangcy/lumkin/pull/346))
+- Choose the language Lumkin's own text is in ([#347](https://github.com/thomasjiangcy/lumkin/pull/347))
+- Show the app in the language Lumkin is set to ([#348](https://github.com/thomasjiangcy/lumkin/pull/348))
+- Select text, paste files and see message times in the app ([#349](https://github.com/thomasjiangcy/lumkin/pull/349))
+- Run an embedding model on the server ([#350](https://github.com/thomasjiangcy/lumkin/pull/350))
+- Keep what each step found or touched ([#351](https://github.com/thomasjiangcy/lumkin/pull/351))
+- List what Lumkin did under a message in the app ([#352](https://github.com/thomasjiangcy/lumkin/pull/352))
+- Remember what people ask, and find it again ([#353](https://github.com/thomasjiangcy/lumkin/pull/353))
+- Look up notes for every message ([#355](https://github.com/thomasjiangcy/lumkin/pull/355))
+- Start every thread with the pinned notes ([#356](https://github.com/thomasjiangcy/lumkin/pull/356))
+- Take structured answers from the ChatGPT and Claude plans ([#358](https://github.com/thomasjiangcy/lumkin/pull/358))
+- Write notes from what people say in a thread ([#359](https://github.com/thomasjiangcy/lumkin/pull/359))
+- Write notes once a thread goes quiet ([#360](https://github.com/thomasjiangcy/lumkin/pull/360))
+- Update private notes when a group says otherwise ([#361](https://github.com/thomasjiangcy/lumkin/pull/361))
+- Tell Lumkin who said each note, when and where ([#362](https://github.com/thomasjiangcy/lumkin/pull/362))
+
+### Fixed
+
+- Lay out cards properly on the folding iPhone ([#354](https://github.com/thomasjiangcy/lumkin/pull/354))
+- Don't add a note a search already showed ([#357](https://github.com/thomasjiangcy/lumkin/pull/357))
+
 ## 0.18.0 (2026-12-25)
 
 ### Added
