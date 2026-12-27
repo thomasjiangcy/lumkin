@@ -62,7 +62,7 @@ nonisolated private struct Telling {
       you(input.queueId, input.content, at: input.receivedAt, on: event)
     case .responded(let responded):
       failure = responded.error
-      replied = responded.stopReason == "stop"
+      replied = responded.isReply
       if responded.stopReason != "error" { say(responded.content, in: event) }
     case .toolStarted(let started):
       update(started.toolCallId) { $0 = .running }

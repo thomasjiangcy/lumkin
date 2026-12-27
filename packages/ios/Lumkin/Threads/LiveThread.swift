@@ -346,7 +346,7 @@ final class LiveThread {
 
       return switch event.what {
       case .sent: true
-      case .responded(let responded): responded.stopReason == "stop"
+      case .responded(let responded): responded.isReply
       default: false
       }
     }

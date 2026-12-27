@@ -225,6 +225,22 @@ export const readEvent = Effect.fn("events.readOne")(function* (eventId: string)
   return yield* find(eventId);
 });
 
+export const eventsSinceResponse = Effect.fn("events.sinceResponse")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Event,
+    execute: (id) => sql`
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} and seq >= coalesce(
+        (select max(seq) from events where thread_id = ${id} and type = 'model-responded'), 0
+      ) order by seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
 export const unansweredInputs = Effect.fn("events.unansweredInputs")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({

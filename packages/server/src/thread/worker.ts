@@ -7,7 +7,13 @@ import { messageSent, waitingMessages } from "#automations/messages.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
 import { callsPending } from "./calls.ts";
-import { appendInTransaction, lastEvent, threadChanged, unansweredInputs } from "./events.ts";
+import {
+  appendInTransaction,
+  eventsSinceResponse,
+  lastEvent,
+  threadChanged,
+  unansweredInputs,
+} from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { transcribeWaiting } from "./recordings.ts";
@@ -50,9 +56,10 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
 
   const delivered = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const last = yield* lastEvent(claim.threadId);
+      const events = yield* eventsSinceResponse(claim.threadId);
+      const last = events.at(-1);
 
-      if (callsPending(last)) {
+      if (callsPending(events)) {
         return { answered: 0, quiet: false };
       }
       const answered = yield* takeAnswered(claim.threadId);

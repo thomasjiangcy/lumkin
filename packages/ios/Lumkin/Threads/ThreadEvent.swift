@@ -23,6 +23,8 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var content: [ModelPart]
     let stopReason: String
     var error: ModelFailure?
+
+    var isReply: Bool { ["stop", "length"].contains(stopReason) }
   }
 
   struct ToolStarted: Decodable, Equatable {

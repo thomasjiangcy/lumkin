@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerName } from "#people.ts";
 import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
 import { readHistory } from "#thread/events.ts";
 import { isPrivate } from "#thread/kind.ts";
 import { setDone } from "#thread/quiet.ts";
+import { isWorking } from "#thread/states.ts";
 
 const mostRecent = 30;
 
@@ -29,8 +29,7 @@ export const chatsSinceLook = Effect.fnUntraced(function* (look: Automation) {
       and events.seq > coalesce(planned_threads.up_to, 0)
       and events.type = 'input' and events.data ->> 'automationId' is null
     where ${look.private ? sql.literal(isPrivate) : sql`threads.id = ${look.threadId}`}
-      and (select type from events where thread_id = threads.id order by seq desc limit 1)
-        = ${turnFinished}
+      and not ${sql.literal(isWorking("threads.id"))}
     group by threads.id
   `;
 });

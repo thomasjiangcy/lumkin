@@ -2,7 +2,11 @@ import { DateTime } from "effect";
 
 import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
-import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
+import {
+  isReply,
+  type ThreadEvent as ThreadEventSchema,
+  type UpcomingEvent,
+} from "@lumkin/api/events.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
 import { capital } from "@lumkin/words/capital.ts";
 import type { Why } from "@lumkin/words/failures.ts";
@@ -470,7 +474,7 @@ export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<strin
   );
 
 export const isAnswer = (event: ThreadEvent) =>
-  event.type === "sent" || (event.type === "model-responded" && event.data.stopReason === "stop");
+  event.type === "sent" || (event.type === "model-responded" && isReply(event.data));
 
 export const firstNew = (
   items: ReadonlyArray<Item>,

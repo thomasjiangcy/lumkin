@@ -1,0 +1,14 @@
+import { repliedStops, turnFinished } from "@lumkin/api/events.ts";
+
+const stops = repliedStops.map((stop) => `'${stop}'`).join();
+
+export const isReply = `(events.type = 'model-responded' and events.data ->> 'stopReason' in (${stops}))`;
+
+export const isWorking = (thread: string) => `(
+  exists (select 1 from queue where queue.thread_id = ${thread})
+  or coalesce(
+    (select type from events where events.thread_id = ${thread} order by seq desc limit 1)
+      <> '${turnFinished}',
+    (select handed_off from threads as started where started.id = ${thread})
+  )
+)`;

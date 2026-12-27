@@ -2,11 +2,11 @@ import { Cause, Clock, Data, Duration, Effect, Layer, Option } from "effect";
 import { AiError } from "effect/ai";
 import { SqlClient } from "effect/sql";
 
-import { turnFinished } from "@lumkin/api/events.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { mostMessages, pause } from "./chat.ts";
+import { isWorking } from "./states.ts";
 
 const looksEvery = Duration.seconds(30);
 const longestWait = Duration.hours(1);
@@ -25,9 +25,7 @@ export const quietThread = Effect.fnUntraced(function* (progress: Progress) {
       and events.type = 'input'
       and events.data ->> 'automationId' is null
     where not exists (select 1 from automation_runs where thread_id = threads.id)
-    and (
-      select type from events where thread_id = threads.id order by seq desc limit 1
-    ) = ${turnFinished}
+    and not ${sql.literal(isWorking("threads.id"))}
     group by threads.id
     having max(events.created_at) <= ${quietSince} or count(*) >= ${mostMessages}
     order by min(events.seq) limit 1

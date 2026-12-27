@@ -4,8 +4,9 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ModelFailure, ToolFinished, turnFinished, UpcomingEvent } from "@lumkin/api/events.ts";
+import { ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
+import { isReply, isWorking } from "#thread/states.ts";
 
 export type Audience = "private" | "shared";
 
@@ -303,9 +304,7 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
     Result: Linked,
     execute: (id) => sql`
       select id, external_id as externalId, audience,
-        exists (select 1 from queue where queue.thread_id = ${id})
-          or coalesce((select type from events where events.thread_id = ${id}
-            order by events.seq desc limit 1) <> ${turnFinished}, 0) as working,
+        ${sql.literal(isWorking("external_threads.thread_id"))} as working,
         exists (select 1 from asks where asks.thread_id = ${id} and answer is null) as asking
       from external_threads
       where provider = ${provider} and thread_id = ${id} and blocked_at is null
@@ -384,8 +383,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.created_at >= ${since}
-        and (events.type = 'sent' or (events.type = 'model-responded'
-          and json_extract(events.data, '$.stopReason') = 'stop'))
+        and (events.type = 'sent' or ${sql.literal(isReply)})
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'files', null, null, null, null, 1, events.data,

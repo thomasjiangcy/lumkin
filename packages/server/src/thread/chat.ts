@@ -84,7 +84,7 @@ export const linesIn = (events: ReadonlyArray<Event>, ownersName: string) => {
         const { content, stopReason } = event.data;
         const text = said(content.flatMap((part) => (part.type === "text" ? [part] : [])));
 
-        if (text !== "" && stopReason !== "error" && stopReason !== "aborted") {
+        if (text !== "" && stopReason !== "error") {
           reply(event, text);
         }
         break;

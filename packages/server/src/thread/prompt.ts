@@ -186,7 +186,7 @@ const requestFrom = (
       case "model-responded": {
         const { content, stopReason } = event.data;
 
-        if (stopReason === "error" || stopReason === "aborted") {
+        if (stopReason === "error") {
           break;
         }
         add({ kind: "reply", content });
