@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.0 (2026-12-27)
+
+### Added
+
+- See and change who can see an event ([#375](https://github.com/thomasjiangcy/lumkin/pull/375))
+- Think ahead about what's on people's minds ([#378](https://github.com/thomasjiangcy/lumkin/pull/378))
+- Go through the notes every night ([#379](https://github.com/thomasjiangcy/lumkin/pull/379))
+
+### Fixed
+
+- Keep an event that comes back to a calendar it left ([#376](https://github.com/thomasjiangcy/lumkin/pull/376))
+
 ## 0.22.0 (2026-12-27)
 
 ### Added
