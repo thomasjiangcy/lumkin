@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import { ReasoningEffort, Settings } from "@lumkin/api";
 import { ModelProvider } from "@lumkin/api/providers.ts";
+import type { Language } from "@lumkin/words/languages.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
 import { Updates } from "#updates.ts";
@@ -10,8 +11,9 @@ import { Updates } from "#updates.ts";
 export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
   model: "The model you think with.",
-  locale: "Where the owner is and how they read times and dates.",
+  locale: "Where the owner is, and the language they read.",
   search: "Searching the web.",
+  schedule: "What's set up to happen later.",
 };
 
 export const unknownZone = (inGroup: boolean) =>
@@ -95,9 +97,21 @@ export const settingsAbout: {
         ? Effect.fail(new CantChange({ why: `There's no time zone called ${zone}.` }))
         : Effect.void,
   },
+  "locale.language": {
+    takes: "en for English, or zh-Hans for Simplified Chinese",
+    description:
+      "The language of Lumkin's own words around your messages, such as buttons, cards and notices, on its page, in its app and on Telegram. Set it when they ask for that. It doesn't change what language you answer in.",
+    default: "en",
+  },
   "search.enabled": {
     takes: "true or false",
     description: "Whether you may search the web, in every thread and group.",
+    default: true,
+  },
+  "schedule.unasked": {
+    takes: "true or false",
+    description:
+      "Whether you may set things up by yourself, in every thread and group, to come back to something later without being asked, and go through their new email and calendar changes to tell them what matters. Turning it off stops you going through what's new, but keeps what you already set up for later, so delete those too if they want no more of them. To stop only one of these, use schedule__list instead.",
     default: true,
   },
 };
@@ -133,19 +147,26 @@ export const readSettings = Effect.fn("settings.read")(function* () {
   ).pipe(Effect.orDie);
 });
 
-export const guessTimeZone = Effect.fn("settings.guessTimeZone")(function* (zone: string) {
-  const named = DateTime.zoneMakeNamed(zone);
-  if (Option.isNone(named)) {
-    return;
-  }
+const guess = Effect.fnUntraced(function* (key: Key, value: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const key: Key = "locale.time_zone";
 
   yield* sql`
-    insert into settings (key, value, changed_at) values (${key}, ${JSON.stringify(named.value.id)}, ${now})
+    insert into settings (key, value, changed_at) values (${key}, ${JSON.stringify(value)}, ${now})
     on conflict (key) do nothing
   `;
+});
+
+export const guessTimeZone = Effect.fn("settings.guessTimeZone")(function* (zone: string) {
+  const named = DateTime.zoneMakeNamed(zone);
+
+  if (Option.isSome(named)) {
+    yield* guess("locale.time_zone", named.value.id);
+  }
+});
+
+export const guessLanguage = Effect.fn("settings.guessLanguage")(function* (language: Language) {
+  yield* guess("locale.language", language);
 });
 
 export const updateSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {

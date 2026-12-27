@@ -262,6 +262,36 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(abs(try #require(screen.scroll).contentSize.height - end) < 1)
   }
 
+  @Test func keepsThePressedStepInPlaceAsItsPagesOpenAndClose() async throws {
+    let earlier = (1...30).map { Step(id: "said \($0)", kind: .said("Looking at \($0).")) }
+    let search = Step(
+      id: "search", kind: .tool(ToolWords(for: "web__search", Arguments()), .done),
+      subject: .search("Rooms"),
+      pages: (1...12).map { ThreadEvent.Page(url: "https://\($0).example/", title: "Room \($0)") })
+    let answer = ThreadItem(
+      id: "answer", kind: .lumkin(Message(steps: earlier + [search], text: "Two look good.")))
+    let screen = try Screen(talk(0..<10) + [answer] + talk(10..<30))
+    _ = try await screen.settled()
+
+    screen.scroll?.contentOffset.y += try screen.top(of: "Searched the web") - 200
+    _ = try await screen.settled()
+    try screen.press("Searched the web")
+    _ = try await screen.settled()
+    let row = "Rooms, 12 pages found"
+    screen.scroll?.contentOffset.y += try screen.top(of: row) - 300
+    let before = try await screen.settled()
+    try screen.press(row)
+    let open = try await screen.settled()
+    #expect(screen.button("Room 12, 12.example") != nil)
+    #expect(abs(open.top - before.top) < 1)
+
+    try screen.press(row)
+    let closed = try await screen.settled()
+    #expect(screen.button("Room 12, 12.example") == nil)
+    #expect(abs(closed.top - before.top) < 1)
+    #expect(abs(try screen.top(of: row) - 300) < 1)
+  }
+
   @Test(arguments: [false, true])
   func followsAgainOnlyOnceALongMessageCloses(still: Bool) async throws {
     let opened = talk(0..<10) + [long("long"), lumkin("reply")]

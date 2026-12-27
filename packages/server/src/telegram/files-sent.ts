@@ -1,35 +1,43 @@
 import type { StoredFile } from "@lumkin/api/content.ts";
+import type { Words } from "@lumkin/words/en.ts";
 import { escape, type Part, sizeOf } from "./format.ts";
 
 type File = typeof StoredFile.Type;
 
-const nameOf = ({ name }: File) => name ?? "A file";
+const nameOf = (words: Words, { name }: File) => name ?? words.telegramChatAFile;
 
-export const fileLost = (file: File): Part => ({
-  html: `<b>${escape(nameOf(file))}</b> couldn't be sent. Ask for it again.`,
-  plain: `${nameOf(file)} couldn't be sent. Ask for it again.`,
-});
+export const fileLost = (words: Words, file: File): Part => {
+  const name = nameOf(words, file);
 
-const linked = (file: File, link: string, words: string, note = ""): Part => {
   return {
-    html: `<b>${escape(nameOf(file))}</b> · ${sizeOf(file.size)}\n<a href="${escape(link)}">${words}</a>${note && `\n${note}`}`,
-    plain: `${nameOf(file)} · ${sizeOf(file.size)}\n${words}: ${link}${note && `\n${note}`}`,
+    html: words.telegramChatFileNotSent({ name: `<b>${escape(name)}</b>` }),
+    plain: words.telegramChatFileNotSent({ name }),
   };
 };
 
-export const ownersLink = (file: File, origin: string) => {
+const linked = (words: Words, file: File, link: string, open: string, note = ""): Part => {
+  const name = nameOf(words, file);
+
+  return {
+    html: `<b>${escape(name)}</b> · ${sizeOf(file.size)}\n<a href="${escape(link)}">${escape(open)}</a>${note && `\n${escape(note)}`}`,
+    plain: `${name} · ${sizeOf(file.size)}\n${open}\n${link}${note && `\n${note}`}`,
+  };
+};
+
+export const ownersLink = (words: Words, file: File, origin: string) => {
   const link = new URL(`/download/${file.hash}`, origin);
 
   if (file.name !== undefined) {
     link.searchParams.set("name", file.name);
   }
-  return linked(file, link.href, "Open in Lumkin");
+  return linked(words, file, link.href, words.telegramChatOpenInLumkin);
 };
 
-export const groupsLink = (file: File, origin: string, token: string) =>
+export const groupsLink = (words: Words, file: File, origin: string, token: string) =>
   linked(
+    words,
     file,
     new URL(`/shared/${token}`, origin).href,
-    "Download",
-    "Anyone with this link can open it for 24 hours.",
+    words.cardsDownload,
+    words.telegramChatLinkLasts,
   );

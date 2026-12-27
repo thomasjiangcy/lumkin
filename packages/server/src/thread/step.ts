@@ -11,7 +11,8 @@ import { callsToRun, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
-import { identityIn } from "./instructions.ts";
+import { findNotes, startWithPinned } from "./find-notes.ts";
+import { instructionsIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
 import type { Sections } from "#prompt/sections.ts";
@@ -20,7 +21,7 @@ import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
 export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
-  defaultValue: () => [identityIn("main")],
+  defaultValue: () => instructionsIn("main", false),
 });
 
 const callsInARow = 3;
@@ -208,7 +209,8 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
 
   for (;;) {
-    const events = yield* tell(claim, yield* history(claim), told);
+    const started = yield* startWithPinned(claim, yield* tell(claim, yield* history(claim), told));
+    const events = yield* findNotes(claim, started);
     const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);

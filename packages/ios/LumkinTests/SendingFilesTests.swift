@@ -187,6 +187,14 @@ extension LiveThread {
     #expect(attachments.shown.last?.state == .failed("Couldn't add this", canRetry: false))
   }
 
+  @Test func saysWhyAFileDidNotUpload() {
+    #expect(Attachments.why(LumkinServer.Failure.unexpected(status: 507)) == .Words.filesNoRoom)
+    #expect(
+      Attachments.why(LumkinServer.Failure.unexpected(status: 503)) == .Words.filesCannotSaveAgain)
+    #expect(
+      Attachments.why(LumkinServer.Failure.unexpected(status: 500)) == .Words.filesUploadAgain)
+  }
+
   @Test func uploadsOnceItCanBeRead() async throws {
     let place = try list()
     var tries = 0
@@ -239,7 +247,7 @@ extension LiveThread {
   @Test func saysWhenAFileDidNotUploadAndTriesAgain() async throws {
     let attachments = Attachments(source: .lumkin(.nowhere, kept: .some()))
     attachments.add([try list()])
-    let failed = Attached.State.failed("Didn't upload. Try again", canRetry: true)
+    let failed = Attached.State.failed("No connection. Try again", canRetry: true)
 
     try await until("It fails") { attachments.shown.first?.state == failed }
     #expect(!attachments.canSend)

@@ -8,6 +8,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { NewSignIn } from "@lumkin/api/login.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
+import { followLanguage } from "./follow-language.ts";
 import { keepConnected } from "./keep-connected.ts";
 
 export const ThreadId = Schema.Union([Schema.Literal("main"), Id]);
@@ -79,6 +80,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
           ]).pipe(
             Effect.map(([latest, connections, signIns]) => {
               answered = true;
+              followLanguage(latest.language);
               thread = {
                 ...latest,
                 events: latest.showSteps ? latest.events : withoutFinishedSteps(latest.events),

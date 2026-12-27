@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Redacted, type Scope } from "effect";
 
+import { en } from "@lumkin/words/en.ts";
 import { lumkinWith } from "#cli/serve.ts";
 import { Telegram } from "#connections/telegram.ts";
-import { pairedWords, takenWords } from "#telegram/polling.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";
 import { appKey, telegramForApps } from "./connections/telegram-app.ts";
 import { chatting } from "./chatting.ts";
@@ -139,8 +139,8 @@ it.live("answers two people and two groups at once, each from the right Lumkin",
 
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ben);
-      expect(chat.told(accounts.ana)).toEqual([pairedWords]);
-      expect(chat.told(accounts.ben)).toEqual([pairedWords]);
+      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired]);
+      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired]);
       expect(yield* statusOf(his)).toEqual({
         bot: username,
         paired: true,
@@ -165,8 +165,8 @@ it.live("answers two people and two groups at once, each from the right Lumkin",
       );
       yield* aMoment;
 
-      expect(chat.told(accounts.ana)).toEqual([pairedWords, "It's apricot."]);
-      expect(chat.told(accounts.ben)).toEqual([pairedWords, "It's walnut."]);
+      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired, "It's apricot."]);
+      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired, "It's walnut."]);
       expect(chat.told(herGroup)).toEqual(["It's apricot."]);
       expect(chat.told(hisGroup)).toEqual(["It's walnut."]);
       expect(chat.told(accounts.stranger)).toEqual([]);
@@ -198,7 +198,7 @@ it.live("keeps an account, its buttons and its groups with the person they belon
       yield* hers.ask("/connections/telegram", { token });
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ana);
-      expect(chat.told(accounts.ana)).toEqual([pairedWords, takenWords]);
+      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired, en.telegramChatTaken]);
       expect(yield* statusOf(his)).toEqual({
         bot: username,
         paired: false,
@@ -287,7 +287,7 @@ it.live("lets someone leave Telegram alone, and stops it for everyone when the b
       chat.says(accounts.ana, "Hello.");
       yield* until(() => chat.told(accounts.ana).length === 2);
       yield* aMoment;
-      expect(chat.told(accounts.ben)).toEqual([pairedWords]);
+      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired]);
       expect(chat.told(hisGroup)).toEqual([]);
       expect(savedBy(ben.folder)).not.toMatch(/are you there\?/i);
 

@@ -293,6 +293,7 @@ const listing = (where: Whose) =>
       ),
     }),
     replay: "safe",
+    readOnly: true,
     execution: "parallel",
     run: (given, { threadId }) =>
       told(
@@ -472,6 +473,7 @@ export const listCalendars = makeTool({
     "Lists the owner's calendars, Lumkin's own and those of every service they've connected, and what each group can see of them. What's on Lumkin's own is only kept here, so it doesn't show in the owner's other calendar apps.",
   parameters: noArguments,
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: (_, { threadId }) =>
     told(

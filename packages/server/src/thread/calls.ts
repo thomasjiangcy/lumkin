@@ -1,9 +1,9 @@
 import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 
-import type { Content, StoredFile } from "@lumkin/api/content.ts";
+import type { Content } from "@lumkin/api/content.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
-import { text } from "#tools/tool.ts";
+import { type ContentWithFacts, text } from "#tools/tool.ts";
 import { type Asking, openAsk } from "./asks.ts";
 
 export const askedResult =
@@ -110,14 +110,7 @@ export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<str
 const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
-type Ran =
-  | {
-      readonly content: typeof Content.Type;
-      readonly isError: boolean;
-      readonly sent?: ReadonlyArray<typeof StoredFile.Type>;
-      readonly originals?: boolean;
-    }
-  | { readonly asked: Asking };
+type Ran = (ContentWithFacts & { readonly isError: boolean }) | { readonly asked: Asking };
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
 
@@ -125,7 +118,7 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: 
   tool.run(args, { threadId, callId }).pipe(
     tool.limitsItself === true ? identity : Effect.timeout(toolLasts),
     Effect.map((result): Ran =>
-      "sent" in result ? { ...result, isError: false } : { content: result, isError: false },
+      "content" in result ? { ...result, isError: false } : { content: result, isError: false },
     ),
     Effect.catchTags({
       ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),

@@ -51,6 +51,7 @@ import {
   spansIn,
   valueOf,
 } from "./collector.ts";
+import { afterFirstMessage } from "./after-first-message.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
   LocalGoogle,
@@ -60,6 +61,7 @@ import {
   NewWorkspace,
   ServerConnectors,
   ServerSearch,
+  ServerEmbedding,
   ServerTranscription,
   withTelegramFiles,
   Servers,
@@ -410,6 +412,7 @@ const LumkinOnClaude = (
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
+                    ServerEmbedding,
                     ServerTranscription,
                     Places.layer,
                     withTelegramFiles(Telegram.layer),
@@ -436,7 +439,7 @@ const LumkinOnClaude = (
 
 const eventsIn = (threadId: string) =>
   Effect.map(readEvents(threadId), (events) =>
-    events.filter(({ type }) => type !== "instructions"),
+    afterFirstMessage(events.filter(({ type }) => type !== "instructions")),
   );
 
 const log = Effect.flatMap(mainThread(), eventsIn);
@@ -983,6 +986,47 @@ it.live("takes a summary aside, on a copy, leaving the conversation as it was", 
     expect(
       (yield* sent(url, 4)).filter(({ role }) => role !== "system").map(({ text }) => text),
     ).toEqual(["Hello.", "Hi.", "And?", "Hi.", "More?"]);
+  }).pipe(Effect.scoped),
+);
+
+const asking = LanguageModel.generateObject({
+  prompt: Prompt.make([system, { role: "user", content: "Mei likes tea." }]),
+  schema: Schema.Struct({ text: Schema.String, until: Schema.NullOr(Schema.String) }),
+}).pipe(
+  Effect.provide(claudePlan({ model: "claude-opus-5-5" })),
+  Effect.provideService(CurrentThread, "thread"),
+);
+
+it.live("fills in the fields it's asked for", () =>
+  Effect.gen(function* () {
+    const filledIn = { text: "Mei likes tea.", until: null };
+    const { url } = yield* startEmulator([
+      {
+        id: "fields",
+        reply: [{ type: "tool_call", name: "StructuredOutput", arguments: filledIn }],
+      },
+    ]);
+    const { value, usage } = yield* asking.pipe(Effect.provide(ClaudeCodeAt(url, yield* withHome)));
+
+    expect(value).toEqual(filledIn);
+    expect(usage.inputTokens.total).toBeGreaterThan(0);
+    expect(yield* calls(url)).toHaveLength(1);
+    const [instructions, message] = yield* sent(url, 0);
+    expect(instructions?.text).toContain("Keep replies short.");
+    expect(message?.text).toBe("Mei likes tea.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("fails when the fields never come", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "words", reply: [{ type: "text", text: "Mei likes tea." }] },
+    ]);
+    const error = yield* Effect.flip(
+      asking.pipe(Effect.provide(ClaudeCodeAt(url, yield* withHome))),
+    );
+
+    expect(error).toMatchObject({ _tag: "AiError" });
   }).pipe(Effect.scoped),
 );
 

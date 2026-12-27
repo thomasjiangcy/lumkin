@@ -72,9 +72,9 @@ final class LiveThread {
   private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
 
   var problem: String? {
-    if couldNotStop { return "That didn't stop Lumkin. Check your connection, and try again." }
+    if couldNotStop { return String(words: .Words.threadNotStopped) }
     if attachments.hasTooMany { return Attachments.tooMany }
-    if !tried.isEmpty { return "That didn't send. Check your connection, and try again." }
+    if !tried.isEmpty { return String(words: .Words.threadNotSent) }
     return attachments.problem
   }
 
@@ -106,6 +106,7 @@ final class LiveThread {
       startsOver = true
     }
     guard last == transcript.events.last?.seq else { return try await refresh() }
+    Language.follow(read.language)
 
     if startsOver {
       transcript.events = []

@@ -16,7 +16,7 @@ export const writeFile = makeTool({
     const bytes = new TextEncoder().encode(content);
 
     return writeAll(path, bytes).pipe(
-      Effect.as(text(`Wrote ${bytes.length} bytes to ${path}.`)),
+      Effect.as({ content: text(`Wrote ${bytes.length} bytes to ${path}.`), file: { path } }),
       Effect.mapError(({ message }) => new ToolFailed({ message })),
     );
   },

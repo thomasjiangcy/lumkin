@@ -23,6 +23,7 @@ import type { Clock } from "./clock.ts";
 import { markFor } from "./confirm-ask.ts";
 import { deviceIcon, newSignInTitle } from "./devices.ts";
 import { NewSignInAsk } from "./new-sign-in-ask.ts";
+import { words } from "#words.ts";
 
 const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
@@ -108,7 +109,7 @@ export const PinnedAsks = <M>(
   h.div
     .key("pinned-asks")
     .class("pinned-asks", "paper")
-    .attrs({ role: "region", "aria-label": "Waiting for you" })
+    .attrs({ role: "region", "aria-label": words.cardsWaiting })
     .children(
       ...options.newSignIns.map(({ id, device, signedInAt }) => {
         const key = `new-sign-in-${id}`;

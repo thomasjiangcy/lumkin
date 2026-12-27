@@ -10,6 +10,7 @@ import { dayOf } from "#domain/thread.ts";
 import { AskFlag, AskHead } from "./ask.ts";
 import { dayLabel, timeOf } from "./clock.ts";
 import { deviceIcon, newSignInTitle } from "./devices.ts";
+import { words } from "#words.ts";
 
 const Answer = Schema.Literals(["mine", "not-mine"]);
 
@@ -78,10 +79,10 @@ export const NewSignInAskNoDeps = Html.component({
           h,
           { id: title, mark: Icon(h, deviceIcon(device)), title: newSignInTitle(device) },
           failed
-            ? AskFlag(h, "That didn't go through. Check your connection, and try again.")
+            ? AskFlag(h, words.cardsFailed)
             : h.p
                 .class("ask-facts")
-                .children(`${day} at ${timeOf(signedInAt, clock)}. Was it you?`),
+                .children(words.newSignInWhen({ day, time: timeOf(signedInAt, clock) })),
         ),
         h.div.class("ask-actions").children(
           h.button
@@ -89,13 +90,13 @@ export const NewSignInAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(answering !== null)
             .on("click", NewSignInAskMessage.RequestedAnswer({ answer: "not-mine" }))
-            .children(answering === "not-mine" ? "Signing out…" : "No, sign it out"),
+            .children(answering === "not-mine" ? words.newSignInSigningOut : words.newSignInNo),
           h.button
             .class("button", "primary")
             .attr("type", "button")
             .disabled(answering !== null)
             .on("click", NewSignInAskMessage.RequestedAnswer({ answer: "mine" }))
-            .children("Yes, it was me"),
+            .children(words.newSignInYes),
         ),
       );
   },

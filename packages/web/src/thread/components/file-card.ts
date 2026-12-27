@@ -3,6 +3,7 @@ import type { Html } from "@effect/ui/html";
 
 import { lengthOf } from "@lumkin/api/content.ts";
 import { Icon } from "#components/icons.ts";
+import { words } from "#words.ts";
 
 export const sizeOf = (bytes: number) =>
   bytes < 1000
@@ -19,7 +20,7 @@ export const kindOf = (mediaType: string, name?: string, seconds?: number) => {
 
   return mediaType === "application/pdf"
     ? "PDF"
-    : (extension ?? (mediaType.startsWith("text/") ? "Text" : "File"));
+    : (extension ?? (mediaType.startsWith("text/") ? words.filesText : words.filesFile));
 };
 
 export const FileWords = <M>(h: Html.H<M>, name: string, below: string, failed = false) =>
@@ -34,7 +35,7 @@ export const downloading = ({ hash, name }: { readonly hash: string; readonly na
   href: `/files/${hash}?name=${encodeURIComponent(name)}`,
   download: name,
   title: name,
-  "aria-label": `Download ${name}`,
+  "aria-label": words.filesDownload({ name }),
 });
 
 export const DownloadCard = <M>(

@@ -5,14 +5,6 @@ import { accountOwner, giveGroup, groupOwner, linkAccount, pairingWith } from "#
 import { Members } from "#member/members.ts";
 import { type Action, Inbox } from "./inbox.ts";
 
-export const pairedWords =
-  "Hi, it's Lumkin. You're paired, so I'll know it's you here. Message me here as you would on Lumkin's page.";
-
-export const expiredWords = "That link has expired. Open the new one from Lumkin's page.";
-
-export const takenWords =
-  "Someone else here already uses this Telegram account with Lumkin. Open the link from another one.";
-
 const provider = "telegram";
 const away = new Set(["left", "kicked"]);
 const groups = new Set(["group", "supergroup"]);
@@ -35,20 +27,21 @@ const pair = Effect.fn("telegram.pair")(function* (
     return null;
   }
   const { memberId, expired } = link.value;
+  const inbox = yield* inboxOf(memberId);
+  const words = yield* inbox.words;
 
   if (expired) {
-    return expiredWords;
+    return words.telegramChatLinkExpired;
   }
   if (Option.exists(yield* accountOwner(provider, account), (other) => other !== memberId)) {
-    return takenWords;
+    return words.telegramChatTaken;
   }
-  const inbox = yield* inboxOf(memberId);
 
   yield* inbox.knowOwner(account, user.name);
   yield* linkAccount(provider, account, memberId);
   yield* inbox.connected(username);
 
-  return pairedWords;
+  return words.telegramChatPaired;
 });
 
 const ownerOfGroup = Effect.fnUntraced(function* (chatId: number, upgradedFrom?: number) {

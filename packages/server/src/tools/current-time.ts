@@ -8,6 +8,7 @@ export const currentTime = makeTool({
   description: "The current date and time, in the owner's time zone.",
   parameters: noArguments,
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: () =>
     Effect.gen(function* () {

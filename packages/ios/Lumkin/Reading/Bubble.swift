@@ -6,7 +6,11 @@ struct Bubble: View {
   let last: Bool
   let selected: Bool
   let open: (() -> Void)?
-  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+  let isSelecting: Bool
+  let select: (Bool) -> Void
+  let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
+
+  @State private var place = Place()
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -27,25 +31,37 @@ struct Bubble: View {
     .clipShape(shape)
     .background { paper }
     .contentShape(.rect)
-    .onTapGesture { open?() }
+    .onTapGesture { if isSelecting { select(false) } else { open?() } }
     .contentShape(.contextMenuPreview, shape)
-    .contextMenu {
+    .gesture(PressPlace { place.press = UIAccessibility.isVoiceOverRunning ? nil : $0 })
+    .contextMenu { if !isSelecting, open != nil || !message.text.isEmpty { menu } }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
+  }
+
+  private var menu: some View {
+    Section {
       if let open {
-        Button("Reply in thread", image: .reply, action: open)
+        Button(.Words.threadReply, image: .reply, action: open)
       }
       if !message.text.isEmpty {
-        Button("Copy", systemImage: "document.on.document") {
+        Button(.Words.buttonsCopy, systemImage: "document.on.document") {
           UIPasteboard.general.string = message.text
         }
+        Button(.Words.buttonsSelectText, systemImage: "character.cursor.ibeam") {
+          select(true)
+        }
       }
+    } header: {
+      if let at = message.at { Text(Clock().time(at)) }
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(mine ? "You" : "Lumkin")
   }
 
   private var words: some View {
     VStack(alignment: .leading, spacing: .space8) {
-      if !message.steps.isEmpty { StepsLine(steps: message.steps) }
+      if !message.steps.isEmpty {
+        StepsLine(steps: message.steps, answers: hasAnswer, toggle: toggle)
+      }
       ForEach(videos.indices, id: \.self) {
         SpokenWords(file: videos[$0], isWaiting: isWaiting, toggle: toggle)
       }
@@ -61,9 +77,19 @@ struct Bubble: View {
       }
       if !message.text.isEmpty {
         if mine {
-          LongWords(text: message.text, toggle: toggle)
+          LongWords(
+            text: message.text, isSelecting: isSelecting, press: place.press,
+            selected: { select(false) },
+            toggle: toggle)
+        } else if isSelecting {
+          SelectableText(
+            words: .said(message.text), color: .ink, was: place.size, press: place.press
+          ) {
+            select(false)
+          }
         } else {
           Said(text: message.text)
+            .onGeometryChange(for: CGSize.self, of: \.size) { place.size = $0 }
         }
       }
       if let about = message.about {
@@ -74,9 +100,10 @@ struct Bubble: View {
     .padding(.vertical, .space8)
   }
 
-  private var hasWords: Bool {
-    !message.steps.isEmpty || !files.isEmpty || !videos.isEmpty || !message.text.isEmpty
-      || message.about != nil
+  private var hasWords: Bool { !message.steps.isEmpty || hasAnswer }
+
+  private var hasAnswer: Bool {
+    !files.isEmpty || !videos.isEmpty || !message.text.isEmpty || message.about != nil
   }
 
   private var isWaiting: Bool { message.event == nil }
@@ -115,6 +142,11 @@ struct Bubble: View {
   }
 }
 
+private final class Place {
+  var size: CGSize?
+  var press: CGPoint?
+}
+
 private struct NameStrip: View {
   let name: String
 
@@ -148,7 +180,7 @@ private struct ThreadLine: View {
           Icon(image: .reply, size: 14)
         }
         if thread.replies > 0 {
-          Text("^[\(thread.replies) reply](inflect: true)")
+          Text(.Words.threadReplies(count: thread.replies))
             .fontWeight(isUnread ? .semibold : .regular)
             .layoutPriority(1)
         }
@@ -166,15 +198,15 @@ private struct ThreadLine: View {
       .contentShape(.rect)
     }
     .buttonStyle(ThreadLinePress(mine: mine))
-    .accessibilityValue(isUnread && !thread.asking ? "New" : "")
-    .accessibilityHint("Opens the thread")
+    .accessibilityValue(Text(.Words.threadNew), isEnabled: isUnread && !thread.asking)
+    .accessibilityHint(.Words.threadOpens)
   }
 
   private var isUnread: Bool { (thread.unread || thread.asking) && !selected }
 
   private var latest: String? {
-    if thread.asking { return "Waiting for you" }
-    if thread.working { return "Replying…" }
+    if thread.asking { return String(words: .Words.cardsWaiting) }
+    if thread.working { return String(words: .Words.threadReplying) }
     return thread.latest.map(MarkdownBlock.plain)
   }
 

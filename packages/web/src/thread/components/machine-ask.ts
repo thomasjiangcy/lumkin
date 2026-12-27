@@ -8,6 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Code = Schema.Struct({ code: Schema.String, expiresAt: Schema.Int });
 
@@ -151,22 +152,21 @@ export const MachineAskNoDeps = Html.component({
       .children(
         AskHead(
           h,
-          { id: title, mark: Icon(h, PcCase), title: "Add a machine" },
+          { id: title, mark: Icon(h, PcCase), title: words.cardsMachine },
           model.failed
-            ? AskFlag(h, "Lumkin didn't answer. Check your connection, and try again.")
+            ? AskFlag(h, words.cardsUnanswered)
             : h.p
                 .class("ask-facts")
-                .children(
-                  model.ranOut
-                    ? "The code ran out. Copy the new one."
-                    : "Run this on the computer you want to add.",
-                ),
+                .children(model.ranOut ? words.cardsCodeRanOut : words.machineCardRun),
         ),
         current !== null &&
           h.button
             .key(current.code)
             .class("command")
-            .attrs({ type: "button", "aria-label": model.copied ? "Copied" : "Copy the command" })
+            .attrs({
+              type: "button",
+              "aria-label": model.copied ? words.buttonsCopied : words.machineCardCopy,
+            })
             .on("click", MachineAskMessage.RequestedCopy())
             .onMount(
               Lapses({ expiresAt: current.expiresAt }).pipe(
@@ -188,7 +188,7 @@ export const MachineAskNoDeps = Html.component({
             .attr("type", "button")
             .disabled(model.declining)
             .on("click", MachineAskMessage.RequestedDecline())
-            .children(model.declining ? "Skipping…" : "Not now"),
+            .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow),
           model.failed &&
             current === null &&
             h.button
@@ -196,7 +196,7 @@ export const MachineAskNoDeps = Html.component({
               .attr("type", "button")
               .disabled(model.getting)
               .on("click", MachineAskMessage.RequestedCode())
-              .children(model.getting ? "Trying…" : "Try again"),
+              .children(model.getting ? words.buttonsTrying : words.buttonsTryAgain),
         ),
       );
   },

@@ -172,6 +172,77 @@ const Services = Layer.mergeAll(
   NewWorkspace,
 );
 
+const saysAt = Effect.fnUntraced(function* (
+  threadId: string,
+  text: string,
+  receivedAt: number,
+  { authorName, forwardedFrom }: { authorName?: string; forwardedFrom?: string } = {},
+) {
+  yield* addInput({
+    threadId,
+    data: {
+      authorId: owner,
+      ...(authorName === undefined ? {} : { authorName }),
+      ...(forwardedFrom === undefined ? {} : { forwardedFrom }),
+      receivedAt,
+      content: [{ type: "text", text }],
+    },
+  });
+  const claim = yield* claimed;
+  yield* runIteration(claim, () => Effect.succeed("done" as const));
+  yield* releaseClaim(claim);
+});
+
+const recentFor = (automationId: string) =>
+  Effect.gen(function* () {
+    const run = (yield* runs).findLast((run) => run.automationId === automationId);
+    const [input] = yield* waitingInputs(run?.threadId ?? "");
+
+    return input?.data.recent;
+  });
+
+it.live("shows a run what was said last where it was set up, and nowhere else", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(at("2026-12-21T09:00:00Z"));
+    const id = yield* automation("Find out if Rosie's opens.", 0, { home: side });
+    const repeating = yield* automation("Say the weather.", 0, { home: side, enabled: false });
+
+    const earlier = yield* runOf(repeating);
+    yield* saysAt(earlier, "It's time.", 0);
+    yield* sendFromRun(earlier, "call-1", "Sunny.");
+    const claim = yield* claimed;
+    yield* runIteration(claim, neverSteps);
+    yield* releaseClaim(claim);
+    yield* saysAt(yield* mainThread(), "Not for the group.", 1);
+    yield* saysAt(side, "Dad wants the almond cake.", 2, {
+      authorName: "Mia",
+      forwardedFrom: "Dan",
+    });
+    yield* saysAt(side, "I'll get it.", 3);
+
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`update automations set enabled_at = -1 where id = ${id}`;
+    yield* runDue();
+    expect(yield* recentFor(id)).toEqual([
+      { at: expect.any(Number), from: "Lumkin", text: "Sunny." },
+      { at: 2, from: "Mia", forwardedFrom: "Dan", text: "Dad wants the almond cake." },
+      { at: 3, from: "The owner", text: "I'll get it." },
+    ]);
+
+    yield* Effect.forEach(Array.from({ length: 35 }).keys(), (index) =>
+      saysAt(side, `Message ${index}`, 10 + index),
+    );
+    yield* sql`update automations set enabled_at = 1, trigger = ${Schema.encodeSync(
+      Schema.fromJsonString(Trigger),
+    )({ kind: "time", start: at("2026-12-21T08:00:00Z") })} where id = ${repeating}`;
+    yield* runDue();
+    const recent = (yield* recentFor(repeating))?.map(({ text }) => text);
+    expect(recent).toHaveLength(31);
+    expect(recent?.slice(0, 2)).toEqual(["Sunny.", "Message 5"]);
+    expect(recent?.at(-1)).toBe("Message 34");
+  }).pipe(Effect.provide([Services, TestClock.layer()])),
+);
+
 it.live(
   "delivers each message once, without calling the model, however often it's sent again",
   () =>

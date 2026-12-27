@@ -34,7 +34,7 @@ import {
   unsentReplies,
 } from "#external/threads.ts";
 import { ownersZone } from "#automations/automations.ts";
-import type { Why } from "./failures.ts";
+import type { Why } from "@lumkin/words/failures.ts";
 import {
   answeredQuestions,
   recordClosed,
@@ -42,6 +42,7 @@ import {
   unsentQuestions,
 } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { ownersLanguage, ownersWords } from "#words.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
@@ -57,7 +58,9 @@ import {
   failureNotice,
   groupFailedText,
   groupFailureNotice,
+  isDrawn,
   newSignInCard,
+  payloadFor,
   runFailureNotice,
 } from "./cards.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
@@ -84,6 +87,7 @@ type Next = {
       readonly index: number;
       readonly html: string;
       readonly plain: string;
+      readonly previews: boolean;
     }
   | {
       readonly kind: "file";
@@ -134,8 +138,16 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
     const text =
       about === null
         ? unsent.text
-        : [unsent.text, eventWords(about, yield* ownersZone, yield* Clock.currentTimeMillis)]
-            .filter((words) => words !== "")
+        : [
+            unsent.text,
+            eventWords(
+              yield* ownersLanguage,
+              about,
+              yield* ownersZone,
+              yield* Clock.currentTimeMillis,
+            ),
+          ]
+            .filter((said) => said !== "")
             .join("\n\n");
     const name = about?.title ?? unsent.name;
     const part = parts(name === null ? text : headed(name, text))[unsent.sent];
@@ -146,6 +158,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
         kind: "reply",
         eventId: unsent.eventId,
         index: unsent.sent,
+        previews: unsent.previews,
         ...part,
       });
     }
@@ -247,7 +260,7 @@ const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
   const kept = yield* Effect.mapError(store.has(file.hash), () => new TelegramUnavailable({}));
 
   if (Option.isNone(kept)) {
-    return yield* sendNotice(telegram, bot, chatId, fileLost(file));
+    return yield* sendNotice(telegram, bot, chatId, fileLost(yield* ownersWords, file));
   }
   if (file.size > largestSent) {
     return yield* sendNotice(telegram, bot, chatId, yield* linkTo);
@@ -276,13 +289,15 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
   externalThreadId: string,
   chatId: number,
 ) {
+  const words = yield* ownersWords;
+
   for (const card of yield* answeredCards(externalThreadId)) {
     const closed = yield* persist(
       telegram,
       bot,
       chatId,
       telegram
-        .editCard(bot.token, Number(card.externalId), closedCard(card, chatId))
+        .editCard(bot.token, Number(card.externalId), closedCard(words, card, chatId))
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone ? Effect.fail(refused) : Effect.void,
@@ -339,8 +354,9 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   const asked = yield* askedBefore(group.externalThreadId, failed.eventId);
   const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
   const now = yield* Clock.currentTimeMillis;
+  const words = yield* ownersWords;
   const notice = (pageLinked: "button" | "text") =>
-    groupFailureNotice(failed.why, chatId, origin, now, title, pageLinked, failed.name);
+    groupFailureNotice(words, failed.why, chatId, origin, now, title, pageLinked, failed.name);
   const question = failed.name === null ? asked : Option.none();
   const replying = Option.map(question, ({ externalId }) => ({
     ...notice("button"),
@@ -380,18 +396,20 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   externalThreadId: string,
   chatId: number,
 ) {
+  const words = yield* ownersWords;
+
   for (const card of yield* openCards(threadId)) {
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
     const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
     const asked = { ...card, local, files };
-    const linked = cardFor(asked, chatId, origin);
-    const written = cardFor(asked, chatId, origin, "text");
+    const linked = cardFor(words, asked, chatId, origin);
+    const written = cardFor(words, asked, chatId, origin, "text");
     const before = yield* sentFor(card.eventId);
 
     if (Option.isSome(before)) {
       const { externalId, payload } = before.value;
 
-      if ([linked, written].every((each) => JSON.stringify(each) !== payload)) {
+      if (payload === null || ![linked, written].some((each) => isDrawn(payload, each))) {
         const redrawn = yield* persist(
           telegram,
           bot,
@@ -400,7 +418,11 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
         );
 
         if (Option.isSome(redrawn)) {
-          yield* recordRedrawn(externalThreadId, externalId, JSON.stringify(redrawn.value));
+          yield* recordRedrawn(
+            externalThreadId,
+            externalId,
+            payloadFor(words, asked, redrawn.value),
+          );
         }
       }
       continue;
@@ -413,7 +435,7 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
         externalId: String(sent.value.messageId),
         eventId: card.eventId,
         part: 0,
-        payload: JSON.stringify(sent.value.card),
+        payload: payloadFor(words, asked, sent.value.card),
       });
     }
   }
@@ -447,7 +469,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       const { eventId, name, why } = next.value;
       const sent = yield* sendLinked(telegram, bot, chatId, {
         chat_id: chatId,
-        text: groupFailedText(name),
+        text: groupFailedText(yield* ownersWords, name),
         parse_mode: "HTML",
       });
 
@@ -466,10 +488,11 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     if (next.value.kind === "failed") {
       const { eventId, name, why } = next.value;
       const now = yield* Clock.currentTimeMillis;
+      const words = yield* ownersWords;
       const notice = (pageLinked: "button" | "text") =>
         name === null
-          ? failureNotice(why, chatId, origin, now, pageLinked)
-          : runFailureNotice(name, why, chatId, origin, now, pageLinked);
+          ? failureNotice(words, why, chatId, origin, now, pageLinked)
+          : runFailureNotice(words, name, why, chatId, origin, now, pageLinked);
       const sent = yield* sendLinked(telegram, bot, chatId, notice("button"), notice("text"));
 
       if (Option.isNone(sent)) {
@@ -485,12 +508,13 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
     if (next.value.kind === "file") {
       const { eventId, index, file } = next.value;
+      const words = yield* ownersWords;
       const linkTo = yield* Effect.cachedWithTTL(
         linked.value.audience === "shared"
           ? Effect.map(Effect.orDie(shareFile(memberId, file)), (token) =>
-              groupsLink(file, origin, token),
+              groupsLink(words, file, origin, token),
             )
-          : Effect.succeed(ownersLink(file, origin)),
+          : Effect.succeed(ownersLink(words, file, origin)),
         Duration.hours(1),
       );
       const sent = yield* persist(
@@ -506,18 +530,18 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
       continue;
     }
-    const { eventId, index, html, plain } = next.value;
+    const { eventId, index, html, plain, previews } = next.value;
     const sent = yield* persist(
       telegram,
       bot,
       chatId,
       telegram
-        .sendMessage(bot.token, chatId, html, true)
+        .sendMessage(bot.token, chatId, html, { html: true, previews })
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone
               ? Effect.fail(refused)
-              : telegram.sendMessage(bot.token, chatId, plain),
+              : telegram.sendMessage(bot.token, chatId, plain, { previews }),
           ),
         ),
     );
@@ -536,9 +560,10 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
 ) {
   const { id: memberId } = yield* Member;
   const chatId = Number(bot.account);
+  const words = yield* ownersWords;
 
   for (const { id, device } of yield* unsentQuestions(memberId, bot.pairedAt)) {
-    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(id, device, chatId));
+    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(words, id, device, chatId));
 
     if (Option.isNone(sent)) {
       return;
@@ -547,7 +572,7 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
   }
   for (const question of yield* answeredQuestions(memberId, bot.pairedAt)) {
     const askedIn = Number(question.chatId);
-    const card = answeredSignInCard(question.answer, question.device, askedIn);
+    const card = answeredSignInCard(words, question.answer, question.device, askedIn);
     const closed = yield* persist(
       telegram,
       bot,

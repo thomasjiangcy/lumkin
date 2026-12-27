@@ -13,6 +13,7 @@ import {
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { words } from "#words.ts";
 
 const Failure = Schema.Literals([...BucketUnusable.fields.why.literals, "failed"]);
 
@@ -147,12 +148,12 @@ export class DeclineFileStore extends Command.Service<DeclineFileStore>()(
 }
 
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  address: "Nothing answered at that address. Check it, then try again.",
-  bucket: "There's no bucket with that name there.",
-  region: "Fill in the bucket's own region.",
-  key: "The bucket didn't accept that key. It has to be able to read, write and delete.",
-  other: "The bucket answered, but a test file didn't come back right.",
-  failed: "That didn't go through. Check your connection, and try again.",
+  address: words.filesCardWrongAddress,
+  bucket: words.filesCardNoBucket,
+  region: words.filesCardWrongRegion,
+  key: words.filesCardKeyRefused,
+  other: words.filesCardWrongAnswer,
+  failed: words.cardsFailed,
 };
 
 const fields: ReadonlyArray<{
@@ -160,23 +161,21 @@ const fields: ReadonlyArray<{
   readonly name: string;
   readonly shown: boolean;
 }> = [
-  { field: "address", name: "Address", shown: true },
-  { field: "name", name: "Bucket", shown: true },
-  { field: "region", name: "Region, if it has one", shown: true },
-  { field: "keyId", name: "Access key ID", shown: true },
-  { field: "key", name: "Secret access key", shown: false },
+  { field: "address", name: words.filesCardAddress, shown: true },
+  { field: "name", name: words.filesCardBucket, shown: true },
+  { field: "region", name: words.filesCardRegion, shown: true },
+  { field: "keyId", name: words.filesCardKeyId, shown: true },
+  { field: "key", name: words.filesCardKey, shown: false },
 ];
 
 const nameOf = (place: typeof FilePlace.Type) =>
-  place.kind === "server" ? "the server" : place.name;
+  place.kind === "server" ? words.filesCardServer : place.name;
 
 const megabyte = 1_000_000;
 const sizeOf = (bytes: number) =>
   bytes >= 1000 * megabyte
     ? `${(bytes / (1000 * megabyte)).toFixed(1)} GB`
     : `${bytes === 0 ? 0 : Math.max(1, Math.round(bytes / megabyte))} MB`;
-
-const counted = (files: number) => (files === 1 ? "1 file" : `${files} files`);
 
 const underWay = (status: typeof FileStoreStatus.Type | null) =>
   status?._tag === "Moving" || status?._tag === "Deleting";
@@ -255,20 +254,20 @@ export const FileStoreAskNoDeps = Html.component({
     const mark = Icon(h, HardDrive);
     const busy = sending !== null || declining;
     const flag = failure === null ? null : failureWords[failure];
-    const decline = (words: string) =>
+    const decline = (label: string) =>
       h.button
         .class("button", "quiet")
         .attr("type", "button")
         .disabled(busy)
         .on("click", FileStoreAskMessage.RequestedDecline())
-        .children(declining ? "Skipping…" : words);
-    const other = (words: string, message: typeof FileStoreAskMessage.Type) =>
+        .children(declining ? words.buttonsSkipping : label);
+    const other = (label: string, message: typeof FileStoreAskMessage.Type) =>
       h.button
         .class("ask-other", "reach")
         .attr("type", "button")
         .disabled(busy)
         .on("click", message)
-        .children(words);
+        .children(label);
     const change = (change: typeof Change.Type) => FileStoreAskMessage.RequestedChange({ change });
     const card = (key: string) =>
       h.div.key(key).class("ask", "paper", "file-store-ask").attrs({ "aria-labelledby": id });
@@ -277,10 +276,10 @@ export const FileStoreAskNoDeps = Html.component({
       return Unread(h, {
         id,
         mark,
-        title: "Where files are kept",
+        title: words.cardsFiles,
         retrying: unread === "retrying",
         retry: FileStoreAskMessage.RequestedRead(),
-        notNow: decline("Not now"),
+        notNow: decline(words.buttonsNotNow),
       });
     }
     if (status === null) {
@@ -302,13 +301,11 @@ export const FileStoreAskNoDeps = Html.component({
             {
               id,
               mark,
-              title: "Keep files in your own bucket",
+              title: words.filesCardOwnBucket,
               back: changing && FileStoreAskMessage.RequestedBack(),
               disabled: busy,
             },
-            h.p
-              .class("ask-facts")
-              .children("Any S3-compatible storage works. The files you have now move there too."),
+            h.p.class("ask-facts").children(words.filesCardOwnBucketFacts),
           ),
           KeyFields(h, {
             fields: fields.map(({ field, name, shown }) => ({
@@ -321,12 +318,12 @@ export const FileStoreAskNoDeps = Html.component({
             flag,
           }),
           h.div.class("ask-actions").children(
-            !changing && decline("Not now"),
+            !changing && decline(words.buttonsNotNow),
             h.button
               .class("button", "primary")
               .attr("type", "submit")
               .disabled(busy || missing)
-              .children(sending === "bucket" ? "Checking…" : "Connect"),
+              .children(sending === "bucket" ? words.buttonsChecking : words.buttonsConnect),
           ),
         );
     }
@@ -336,19 +333,19 @@ export const FileStoreAskNoDeps = Html.component({
         return card("kept").children(
           AskHead(
             h,
-            { id, mark, title: `Files are kept in ${nameOf(status.place)}` },
+            { id, mark, title: words.filesCardKeptIn({ place: nameOf(status.place) }) },
             status.place.kind === "bucket" && h.p.class("ask-facts").children(status.place.host),
             AskFlag(h, flag),
           ),
           h.div.class("ask-actions").children(
-            other("Change the bucket or key", FileStoreAskMessage.RequestedForm()),
-            decline("Not now"),
+            other(words.filesCardChange, FileStoreAskMessage.RequestedForm()),
+            decline(words.buttonsNotNow),
             h.button
               .class("button", "primary")
               .attr("type", "button")
               .disabled(busy)
               .on("click", change("server"))
-              .children(sending === "server" ? "Moving…" : "Move to the server"),
+              .children(sending === "server" ? words.filesCardMoving : words.filesCardMoveToServer),
           ),
         );
       case "Moving": {
@@ -357,10 +354,8 @@ export const FileStoreAskNoDeps = Html.component({
         return card("moving").children(
           AskHead(
             h,
-            { id, mark, title: `Moving your files to ${nameOf(place)}` },
-            h.p
-              .class("ask-facts")
-              .children("Every file still opens, and new ones already go there."),
+            { id, mark, title: words.filesCardMovingTo({ place: nameOf(place) }) },
+            h.p.class("ask-facts").children(words.filesCardMovingFacts),
             AskFlag(h, flag),
           ),
           h.div.class("ask-row").children(
@@ -369,30 +364,32 @@ export const FileStoreAskNoDeps = Html.component({
               .attr("role", "status")
               .children(
                 stopped === "no-room"
-                  ? "Waiting for room on the server"
+                  ? words.filesCardWaitingForRoom
                   : stopped === "unavailable"
-                    ? "The bucket isn't answering. Trying again…"
+                    ? words.filesCardNotAnswering
                     : total === 0
-                      ? "Starting…"
-                      : `${sizeOf(moved)} of ${sizeOf(total)}`,
+                      ? words.buttonsStarting
+                      : words.filesCardMovedSoFar({ moved: sizeOf(moved), total: sizeOf(total) }),
               ),
             h.progress.class("download").attrs({
               max: String(Math.max(1, total)),
               value: String(moved),
-              "aria-label": "Files moved",
+              "aria-label": words.filesCardFilesMoved,
             }),
           ),
           (stopped === "unavailable" || old.kind === "server") &&
             h.div.class("ask-actions").children(
               stopped === "unavailable" &&
-                other("Use a different key", FileStoreAskMessage.RequestedForm()),
+                other(words.filesCardOtherKey, FileStoreAskMessage.RequestedForm()),
               old.kind === "server" &&
                 h.button
                   .class("button", "quiet")
                   .attr("type", "button")
                   .disabled(busy)
                   .on("click", change("server"))
-                  .children(sending === "server" ? "Moving back…" : "Move them back"),
+                  .children(
+                    sending === "server" ? words.filesCardMovingBack : words.filesCardMoveBack,
+                  ),
             ),
         );
       }
@@ -402,28 +399,25 @@ export const FileStoreAskNoDeps = Html.component({
         return card("moved").children(
           AskHead(
             h,
-            { id, mark, title: `Delete the old copies from ${nameOf(old)}?` },
-            h.p
-              .class("ask-facts")
-              .children(
-                `${counted(files - lost)}, ${sizeOf(size)}, moved to ${nameOf(place)}. Deleting the old copies can't be undone.`,
-              ),
-            lost > 0 &&
-              h.p
-                .class("ask-flag")
-                .children(
-                  `${counted(lost)} couldn't be moved: the old copy was already damaged or missing.`,
-                ),
+            { id, mark, title: words.filesCardDeleteOld({ place: nameOf(old) }) },
+            h.p.class("ask-facts").children(
+              words.filesCardMoved({
+                count: files - lost,
+                size: sizeOf(size),
+                place: nameOf(place),
+              }),
+            ),
+            lost > 0 && h.p.class("ask-flag").children(words.filesCardLost({ count: lost })),
             AskFlag(h, flag),
           ),
           h.div.class("ask-actions").children(
-            decline("Keep them"),
+            decline(words.filesCardKeep),
             h.button
               .class("button", "primary")
               .attr("type", "button")
               .disabled(busy)
               .on("click", change("delete-old"))
-              .children(sending === "delete-old" ? "Deleting…" : "Delete them"),
+              .children(sending === "delete-old" ? words.filesCardDeleting : words.filesCardDelete),
           ),
         );
       }
@@ -431,8 +425,8 @@ export const FileStoreAskNoDeps = Html.component({
         return card("deleting").children(
           AskHead(
             h,
-            { id, mark, title: `Deleting the old copies from ${nameOf(status.old)}…` },
-            h.p.class("ask-facts").children("Each one is checked in its new place first."),
+            { id, mark, title: words.filesCardDeletingOld({ place: nameOf(status.old) }) },
+            h.p.class("ask-facts").children(words.filesCardDeletingFacts),
           ),
         );
     }

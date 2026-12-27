@@ -78,6 +78,28 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
   return yield* claim(undefined);
 });
 
+export const claimForFirstMessage = Effect.fn("claims.claimForFirstMessage")(function* (
+  threadId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const { expiresAt } = yield* expiry;
+  const claim = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Claim,
+    execute: () => sql`
+      insert into claims (id, thread_id, expires_at)
+      select ${randomUUID()}, id, ${expiresAt} from threads
+      where id = ${threadId}
+      and not exists (select 1 from events)
+      and not exists (select 1 from queue)
+      and not exists (select 1 from claims where thread_id = threads.id)
+      returning id, thread_id as threadId
+    `,
+  });
+
+  return yield* claim(undefined);
+});
+
 export const nextExpiry = Effect.fn("claims.nextExpiry")(function* (since: number) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;

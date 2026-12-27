@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { ModelFailure } from "@lumkin/api/events.ts";
+import { lookAgainLater } from "#arrivals/looks.ts";
 
 export const recordFailure = Effect.fn("automations.recordFailure")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -13,8 +14,10 @@ export const recordFailure = Effect.fn("automations.recordFailure")(function* (t
     select automation_runs.id, ${createdAt} from automation_runs
     join automations on automations.id = automation_runs.automation_id
     where automation_runs.thread_id = ${threadId} and automations.deleted_at is null
+      and automations.made_by = 'owner'
     on conflict do nothing
   `;
+  yield* lookAgainLater(threadId);
 });
 
 export const waitingFailures = Effect.fn("automations.waitingFailures")(function* (

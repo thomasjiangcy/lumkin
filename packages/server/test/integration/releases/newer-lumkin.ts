@@ -15,16 +15,16 @@ import { port } from "#listening.ts";
 
 const [, , health] = process.argv;
 
-const withoutNotes = {
+const withoutScribbles = {
   name: "9999_without_notes",
-  statements: ["drop table notes", "create table later (id integer primary key) strict"],
+  statements: ["drop table scribbles", "create table later (id integer primary key) strict"],
 };
 
 const Databases = Effect.map(dataDirectory, (data) =>
   Layer.mergeAll(
-    databaseIn(data, "control.db", [...controlMigrations, withoutNotes]),
+    databaseIn(data, "control.db", [...controlMigrations, withoutScribbles]),
     ...readdirSync(join(data, "people")).map((id) =>
-      databaseIn(join(data, "people", id), "lumkin.db", [...migrations, withoutNotes]),
+      databaseIn(join(data, "people", id), "lumkin.db", [...migrations, withoutScribbles]),
     ),
   ),
 ).pipe(Layer.unwrap);

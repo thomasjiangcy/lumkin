@@ -3,6 +3,7 @@ import { DateTime } from "effect";
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 
 import { dayOf } from "#domain/thread.ts";
+import { locale, words } from "#words.ts";
 
 export interface Clock {
   readonly now: number;
@@ -15,16 +16,21 @@ export const dayLabel = (day: number, clock: Clock) => {
   const ago = Math.round((dayOf(clock.now, clock.timeZone) - day) / 86_400_000);
 
   return ago === 0
-    ? "Today"
+    ? words.timesToday
     : ago === -1
-      ? "Tomorrow"
+      ? words.timesTomorrow
       : ago === 1
-        ? "Yesterday"
-        : DateTime.format(zoned(day, clock), { weekday: "long", day: "numeric", month: "long" });
+        ? words.timesYesterday
+        : DateTime.format(zoned(day, clock), {
+            locale,
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          });
 };
 
 export const timeOf = (time: number, clock: Clock) =>
-  DateTime.format(zoned(time, clock), { hour: "numeric", minute: "2-digit" });
+  DateTime.format(zoned(time, clock), { locale, hour: "numeric", minute: "2-digit" });
 
 export const eventTime = (
   { from, to, allDay }: typeof UpcomingEvent.Type,
@@ -36,31 +42,40 @@ export const eventTime = (
   const same = day(from) === day(to - 1);
 
   if (allDay) {
-    return same ? `${label(from)}, all day` : `${label(from)} to ${label(to - 1)}`;
+    return same
+      ? words.timesAllDay({ day: label(from) })
+      : words.timesRange({ from: label(from), to: label(to - 1) });
   }
+  const at = (time: number, dated: boolean) =>
+    dated
+      ? words.timesDayTime({ day: label(time), time: timeOf(time, clock) })
+      : timeOf(time, clock);
 
-  return `${day(from) === day(sent) ? "" : `${label(from)}, `}${timeOf(from, clock)} to ${same ? "" : `${label(to)}, `}${timeOf(to, clock)}`;
+  return words.timesRange({ from: at(from, day(from) !== day(sent)), to: at(to, !same) });
 };
 
 export const resetsAt = (time: number, clock: Clock) => {
   const days = Math.round(
     (dayOf(time, clock.timeZone) - dayOf(clock.now, clock.timeZone)) / 86_400_000,
   );
-  const at = `at ${timeOf(time, clock)}`;
 
   return days <= 0
-    ? at
-    : days < 7
-      ? `on ${DateTime.format(zoned(time, clock), { weekday: "long" })} ${at}`
-      : `on ${DateTime.format(zoned(time, clock), { day: "numeric", month: "long" })} ${at}`;
+    ? words.timesAt({ time: timeOf(time, clock) })
+    : words.timesOnAt({
+        day: DateTime.format(
+          zoned(time, clock),
+          days < 7 ? { locale, weekday: "long" } : { locale, day: "numeric", month: "long" },
+        ),
+        time: timeOf(time, clock),
+      });
 };
 
 export const greeting = (clock: Clock) => {
   const hour = DateTime.getPart(zoned(clock.now, clock), "hour");
 
   return hour >= 5 && hour < 12
-    ? "Good morning."
+    ? words.helloMorning
     : hour >= 12 && hour < 18
-      ? "Good afternoon."
-      : "Good evening.";
+      ? words.helloAfternoon
+      : words.helloEvening;
 };

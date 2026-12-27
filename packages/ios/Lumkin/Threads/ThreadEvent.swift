@@ -35,6 +35,19 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var asked: Bool?
     var stopped: Bool?
     var sent: [SentFile]?
+    var pages: [Page]?
+    var file: Touched?
+
+    struct Touched: Decodable, Equatable {
+      let path: String
+      var added: Int?
+      var removed: Int?
+    }
+  }
+
+  struct Page: Decodable, Equatable {
+    let url: String
+    var title: String?
   }
 
   struct Answered: Decodable, Equatable {
@@ -44,6 +57,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
   }
 
   struct Sent: Decodable, Equatable {
+    var automationId: String?
     var name: String?
     var event: UpcomingEvent?
     let content: [ContentPart]
@@ -59,17 +73,19 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
   }
 
   let id: String
+  let threadId: String
   let seq: Int
   let createdAt: Date
   var what: What
 
   private enum Key: CodingKey {
-    case id, seq, createdAt, type, data
+    case id, threadId, seq, createdAt, type, data
   }
 
   init(from decoder: any Decoder) throws {
     let event = try decoder.container(keyedBy: Key.self)
     id = try event.decode(String.self, forKey: .id)
+    threadId = try event.decode(String.self, forKey: .threadId)
     seq = try event.decode(Int.self, forKey: .seq)
     createdAt = try event.decode(Date.self, forKey: .createdAt)
     what =
@@ -90,7 +106,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
 nonisolated enum ModelPart: Decodable, Equatable {
   case text(String)
   case thinking(String)
-  case toolCall(id: String, name: String, words: ToolWords)
+  case toolCall(id: String, name: String, arguments: Arguments)
   case other
 
   private enum Key: CodingKey {
@@ -115,7 +131,7 @@ nonisolated enum ModelPart: Decodable, Equatable {
 
     return .toolCall(
       id: try part.decode(String.self, forKey: .id), name: name,
-      words: ToolWords(for: name, arguments))
+      arguments: arguments)
   }
 
   var isStep: Bool {
@@ -231,9 +247,11 @@ nonisolated struct ThreadOn: Decodable, Equatable {
 
 nonisolated struct ThreadRead: Decodable {
   struct Asked: Decodable {
-    let card: OpenCard?
+    private let ask: Ask?
 
-    init(from decoder: any Decoder) throws { card = try? OpenCard(from: decoder) }
+    init(from decoder: any Decoder) throws { ask = try? Ask(from: decoder) }
+
+    var card: OpenCard? { ask?.card }
   }
 
   struct Waiting: Decodable {
@@ -244,6 +262,7 @@ nonisolated struct ThreadRead: Decodable {
 
   let parent: ThreadEvent?
   let showSteps: Bool
+  let language: String?
   let earlier: Int?
   let readUpTo: Int?
   let events: [ThreadEvent]
@@ -271,8 +290,6 @@ nonisolated extension String {
   var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var isBlank: Bool { trimmed.isEmpty }
-
-  var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 
   var uppercasedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

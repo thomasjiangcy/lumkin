@@ -234,7 +234,10 @@ CREATE TABLE automations (
       enabled_at integer,
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null,
+      changed_at integer not null, read_only integer not null default 0
+      check (read_only in (0, 1)), made_by text not null default 'owner' check (
+      made_by = 'owner' or (made_by = 'lumkin' and read_only = 1)
+    ),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
     ) strict;
@@ -343,7 +346,7 @@ CREATE TABLE calendar_events (
       added_by text references people (id),
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null,
+      changed_at integer not null, creator text,
       unique (calendar_id, external_id),
       unique (series_id, original_start),
       check ((series_id is null) = (original_start is null)),
@@ -388,3 +391,111 @@ CREATE TRIGGER setups_never_change before update on setups begin
 CREATE TRIGGER setups_are_kept before delete on setups begin
       select raise(abort, 'setups are never deleted');
     end;
+
+CREATE TABLE notes (
+      id text primary key,
+      text text not null check (length(text) between 1 and 300),
+      true_from text check (true_from glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      true_until text check (true_until glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      writer text not null check (writer in ('reply', 'background')),
+      created_at integer not null,
+      check (true_from <= true_until)
+    ) strict;
+
+CREATE TRIGGER notes_never_change before update on notes begin
+      select raise(abort, 'notes never change');
+    end;
+
+CREATE TRIGGER notes_are_kept before delete on notes begin
+      select raise(abort, 'notes are never deleted');
+    end;
+
+CREATE TABLE note_messages (
+      note_id text not null references notes (id),
+      event_id text not null references events (id),
+      primary key (note_id, event_id)
+    ) strict;
+
+CREATE INDEX note_messages_by_event on note_messages (event_id);
+
+CREATE TABLE note_replacements (
+      note_id text primary key references notes (id),
+      by_note_id text not null references notes (id),
+      why text not null check (why in ('changed', 'wrong', 'joined')),
+      check (note_id <> by_note_id)
+    ) strict;
+
+CREATE INDEX note_replacements_by_note on note_replacements (by_note_id);
+
+CREATE TABLE note_access (
+      note_id text not null references notes (id),
+      group_id text not null,
+      created_at integer not null,
+      primary key (note_id, group_id)
+    ) strict;
+
+CREATE TABLE pinned_notes (
+      note_id text primary key references notes (id),
+      created_at integer not null
+    ) strict;
+
+CREATE TABLE noted_threads (
+      thread_id text primary key references threads (id),
+      up_to integer not null
+    ) strict;
+
+CREATE VIRTUAL TABLE note_words using fts5 (
+      note_id unindexed, text, tokenize = 'porter unicode61'
+    );
+
+CREATE TABLE 'note_words_data'(id INTEGER PRIMARY KEY, block BLOB);
+
+CREATE TABLE 'note_words_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID;
+
+CREATE TABLE 'note_words_content'(id INTEGER PRIMARY KEY, c0, c1);
+
+CREATE TABLE 'note_words_docsize'(id INTEGER PRIMARY KEY, sz BLOB);
+
+CREATE TABLE 'note_words_config'(k PRIMARY KEY, v) WITHOUT ROWID;
+
+CREATE TABLE note_vectors (
+      note_id text primary key references notes (id),
+      model text not null,
+      vector blob not null
+    ) strict;
+
+CREATE TRIGGER automations_stay_read_only before update of read_only on automations begin
+      select raise(abort, 'what an automation may use never changes');
+    end;
+
+CREATE TRIGGER automations_keep_their_maker before update of made_by on automations begin
+      select raise(abort, 'who made an automation never changes');
+    end;
+
+CREATE TABLE planned_threads (
+      thread_id text primary key references threads (id),
+      up_to integer not null
+    ) strict;
+
+CREATE TABLE arrivals (
+      id text primary key,
+      source text not null check (source in ('email', 'calendar')),
+      account text not null,
+      external_id text not null,
+      sender text not null,
+      title text not null,
+      text text not null,
+      arrived_at integer not null,
+      sorted_as text check (sorted_as in ('noise', 'soon', 'later')),
+      run_id text references automation_runs (id),
+      created_at integer not null,
+      unique (source, account, external_id, arrived_at)
+    ) strict;
+
+CREATE INDEX arrivals_run on arrivals (run_id);
+
+CREATE TABLE email_checks (
+      account text primary key,
+      started_at integer not null,
+      up_to integer not null
+    ) strict;

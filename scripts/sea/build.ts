@@ -72,6 +72,31 @@ for (const [name, folder] of Object.entries(transcribePackages)) {
   }
 }
 
+const onnx = realpathSync(join(root, "packages/server/node_modules/onnxruntime-node"));
+const onnxCommon = besides(onnx, "onnxruntime-common");
+const onnxNative = `bin/napi-v6/${process.platform}/${process.arch}`;
+const onnxLibrary =
+  process.platform === "darwin" ? "libonnxruntime.1.dylib" : "libonnxruntime.so.1";
+const embedFiles = {
+  "onnxruntime-node": {
+    folder: onnx,
+    files: [
+      "package.json",
+      `${onnxNative}/onnxruntime_binding.node`,
+      `${onnxNative}/${onnxLibrary}`,
+    ],
+    scripts: "dist",
+  },
+  "onnxruntime-common": { folder: onnxCommon, files: ["package.json"], scripts: "dist/cjs" },
+};
+for (const [name, { folder, files, scripts }] of Object.entries(embedFiles)) {
+  const loaded = readdirSync(join(folder, scripts)).filter((file) => /\.js(on)?$/.test(file));
+
+  for (const file of [...files, ...loaded.map((file) => join(scripts, file))]) {
+    assets[`embed/node_modules/${name}/${file}`] = join(folder, file);
+  }
+}
+
 const sdk = dirname(server.resolve("@anthropic-ai/claude-agent-sdk"));
 const manifest = JSON.parse(readFileSync(join(sdk, "manifest.json"), "utf8"));
 const claudeCode = {
@@ -94,7 +119,7 @@ await build({
     "import.meta.url": "__lumkinFileUrl",
   },
   banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
-  external: ["node-pty", "transcribe-cpp"],
+  external: ["node-pty", "onnxruntime-node", "transcribe-cpp"],
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });

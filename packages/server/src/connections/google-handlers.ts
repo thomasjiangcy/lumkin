@@ -5,17 +5,27 @@ import type { SqlClient } from "effect/sql";
 
 import { MemberApi } from "@lumkin/api";
 import { Id } from "@lumkin/api/ids.ts";
+import { capital } from "@lumkin/words/capital.ts";
+import { en, type Words } from "@lumkin/words/en.ts";
+import { inTurn } from "@lumkin/words/in-turn.ts";
 import { isOperator } from "#control/members.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { type AskedFor, Google, type GoogleNotAllowed } from "./google.ts";
+import { ownersWords } from "#words.ts";
+import {
+  type AskedFor,
+  Google,
+  type GoogleNotAllowed,
+  type GoogleSignInProblem,
+} from "./google.ts";
 import { connectedResult, leftOut } from "#google/connector.ts";
 import { permissionsIn } from "#google/permissions.ts";
 import { GoogleSetup } from "./google-setup.ts";
 import { notAllowed, nowAllowed, permissionAsked } from "./permissions.ts";
+import { plainPage } from "./plain-page.ts";
 
 export const GoogleHandlers = HttpApiBuilder.group(
   MemberApi,
@@ -63,38 +73,65 @@ const askedFor = Effect.fnUntraced(function* (
   return ask && { askId, account: ask.account, permission: ask.permission };
 });
 
-const notAllowedWords = ({ asked, problem }: GoogleNotAllowed) => {
+const notAllowedWords = (words: Words, { asked, problem }: GoogleNotAllowed) => {
   switch (problem.why) {
     case "not-allowed":
-      return "Google says you didn't allow it.";
+      return words.permissionCardNotAllowed;
     case "other-account":
-      return `You picked ${problem.account}, and Lumkin asked about ${asked.account}.`;
+      return words.googlePageOtherAccount({
+        picked: problem.account ?? "",
+        account: asked.account,
+      });
     case "left-out":
-      return "Google left out something Lumkin could already do, so nothing changed.";
+      return words.googlePageLeftOut;
   }
 };
 
+const problemWords = (words: Words, problem: GoogleSignInProblem) => {
+  switch (problem.why) {
+    case "no-client":
+      return words.googlePageNoClient;
+    case "account-gone":
+      return words.googlePageAccountGone({ account: problem.account });
+    case "took-too-long":
+      return words.googlePageTookTooLong;
+    case "google-said":
+      return words.googlePageGoogleSaid({ error: problem.error });
+    case "code-refused":
+      return words.googlePageCodeRefused;
+    case "not-kept":
+      return words.googlePageNotKept;
+    case "no-account":
+      return words.googlePageNoAccount;
+  }
+};
+
+const connectedWords = (words: Words, account: string, without: ReturnType<typeof leftOut>) =>
+  without.length > 1
+    ? words.connectedWithoutBoth({ account })
+    : without.includes("email")
+      ? words.connectedWithoutEmail({ account })
+      : without.includes("calendars")
+        ? words.connectedWithoutCalendars({ account })
+        : words.stepsConnectDone({ name: account });
+
 const startSignIn = Effect.gen(function* () {
   const google = yield* Google;
+  const words = yield* ownersWords;
   const { url } = yield* HttpServerRequest.HttpServerRequest;
   const { searchParams } = new URL(url, "http://lumkin");
   const askId = searchParams.get("ask");
   const asked = askId === null ? undefined : yield* askedFor(askId);
 
   if (askId !== null && asked === undefined) {
-    return HttpServerResponse.text(
-      "This was already answered. You can close this tab and go back to Lumkin.",
-      { status: 404 },
-    );
+    return plainPage(words.googlePageAnswered, 404);
   }
 
   return yield* google.signIn(yield* returnAddress, searchParams.has("app"), asked).pipe(
     Effect.map(({ url }) => HttpServerResponse.redirect(url)),
-    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
+    Effect.catchTag("GoogleSignInFailed", ({ problem }) =>
       Effect.succeed(
-        HttpServerResponse.text(`Lumkin can't sign in to Google yet: ${reason}.`, {
-          status: 400,
-        }),
+        plainPage(inTurn(words, words.googlePageNotStarted, problemWords(words, problem)), 400),
       ),
     ),
     Effect.orDie,
@@ -104,6 +141,7 @@ const startSignIn = Effect.gen(function* () {
 const finishSignIn = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const google = yield* Google;
+  const words = yield* ownersWords;
   const { send } = yield* Updates;
   const { wake } = yield* Wakeup;
 
@@ -128,25 +166,32 @@ const finishSignIn = Effect.gen(function* () {
           yield* Effect.forEach(waited, threadChanged, { discard: true });
         }
 
-        return HttpServerResponse.text(
+        return plainPage(
           asked === undefined
-            ? `Connected ${[account, ...without.map((each) => `without ${each}`)].join(", ")}. You can close this tab and go back to Lumkin.`
-            : "Allowed. You can close this tab and go back to Lumkin.",
+            ? words.googlePageConnected({
+                connected: capital(connectedWords(words, account, without)),
+              })
+            : words.googlePageAllowed,
         );
       }),
     ),
     Effect.catchTag("GoogleNotAllowed", (error) =>
       Effect.as(
         notAllowed(error.asked.askId, error.problem),
-        HttpServerResponse.text(`${notAllowedWords(error)} Go back to Lumkin to try again.`),
+        plainPage(inTurn(words, notAllowedWords(words, error), words.googlePageGoBack)),
       ),
     ),
-    Effect.catchTag("GoogleSignInFailed", ({ reason }) =>
+    Effect.catchTag("GoogleSignInFailed", ({ problem }) =>
       Effect.as(
-        Effect.logWarning(`Google sign-in didn't finish: ${reason}`),
-        HttpServerResponse.text(
-          `Google didn't finish signing in: ${reason}. Go back to Lumkin and sign in again.`,
-          { status: 400 },
+        Effect.logWarning(`Google sign-in didn't finish: ${problemWords(en, problem)}`),
+        plainPage(
+          inTurn(
+            words,
+            words.googlePageNotFinished,
+            problemWords(words, problem),
+            words.googlePageSignInAgain,
+          ),
+          400,
         ),
       ),
     ),

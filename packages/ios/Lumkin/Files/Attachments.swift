@@ -4,8 +4,8 @@ import UIKit
 @Observable final class Attachments {
   static let most = 10
   static let largest = 1024 * 1024 * 1024
-  static let tooMany = "A message can have at most 10 files."
-  static let tooLarge = "Too large: at most 1 GB"
+  static var tooMany: String { String(words: .Words.filesTooMany(most: "\(most)")) }
+  static var tooLarge: String { String(words: .Words.filesTooLarge(size: "1 GB")) }
 
   private(set) var shown: [Attached] = []
   private(set) var problem: String?
@@ -126,9 +126,21 @@ import UIKit
     } catch LumkinServer.Failure.tooLarge {
       fail(id, Self.tooLarge, canRetry: false)
     } catch is PickedFile.Lost {
-      fail(id, "Couldn't add this", canRetry: false)
+      fail(id, String(words: .Words.filesNotAdded), canRetry: false)
     } catch {
-      if !Task.isCancelled { fail(id, "Didn't upload. Try again", canRetry: true) }
+      if !Task.isCancelled { fail(id, String(words: Self.why(error)), canRetry: true) }
+    }
+  }
+
+  static func why(_ failure: any Error) -> LocalizedStringResource {
+    switch failure {
+    case LumkinServer.Failure.unexpected(status: 507): .Words.filesNoRoom
+    case LumkinServer.Failure.unexpected(status: 503): .Words.filesCannotSaveAgain
+    case URLError.notConnectedToInternet, URLError.dataNotAllowed,
+      URLError.internationalRoamingOff, URLError.networkConnectionLost,
+      URLError.cannotConnectToHost, URLError.cannotFindHost, URLError.timedOut:
+      .Words.filesOfflineAgain
+    default: .Words.filesUploadAgain
     }
   }
 

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Clock, Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
+import type { Words } from "@lumkin/words/en.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
@@ -17,6 +18,7 @@ import { isOperator } from "#control/members.ts";
 import { deleteOldFiles } from "#files/status.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
+import { ownersWords } from "#words.ts";
 import { connectedResult } from "./connector.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
@@ -37,10 +39,6 @@ export const largeFilesResult =
 export const largeFilesAllowed = Effect.fn("telegram.largeFilesAllowed")(() =>
   nowConnected({ kind: "large-files" }, largeFilesResult),
 );
-
-export const stoppedWords = "Stopped.";
-
-export const stillConnectedWords = "Google didn't answer, so it's still connected. Try again.";
 
 const answerSignIn = Effect.fn("telegram.answerSignIn")(function* (id: string, mine: boolean) {
   const { id: memberId } = yield* Member;
@@ -101,7 +99,9 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
     case "disconnect":
       return yield* disconnect(thread, ask.toolCallId).pipe(
         Effect.as({}),
-        Effect.catchTag("Unreachable", () => Effect.succeed({ text: stillConnectedWords })),
+        Effect.catchTag("Unreachable", () =>
+          Effect.map(ownersWords, (words) => ({ text: words.telegramChatStillConnected })),
+        ),
       );
   }
 });
@@ -129,7 +129,11 @@ const take = Effect.fn("telegram.take")(function* (username: string, update: Upd
   } else if (membership !== undefined) {
     yield* threadFor("telegram", String(membership.chat.id), "shared");
   } else if (message !== undefined && (yield* stopped(username, update))) {
-    return Option.some<Action>({ kind: "reply", chatId: message.chat.id, text: stoppedWords });
+    return Option.some<Action>({
+      kind: "reply",
+      chatId: message.chat.id,
+      text: (yield* ownersWords).threadStopped,
+    });
   } else if (message?.chat.type === "private") {
     yield* received(update);
   } else {
@@ -165,6 +169,7 @@ export class Inbox extends Context.Service<
     readonly take: (username: string, update: Update) => Effect.Effect<Option.Option<Action>>;
     readonly knowOwner: (account: string, name: string) => Effect.Effect<void>;
     readonly connected: (username: string) => Effect.Effect<void>;
+    readonly words: Effect.Effect<Words>;
   }
 >()("lumkin/telegram/Inbox") {
   static readonly layer = Layer.effect(
@@ -187,6 +192,7 @@ export class Inbox extends Context.Service<
           knowOwner(account, name).pipe(Effect.orDie, Effect.provide(context)),
         connected: (username) =>
           telegramConnected(username).pipe(Effect.orDie, Effect.provide(context)),
+        words: Effect.provide(ownersWords, context),
       };
     }),
   );

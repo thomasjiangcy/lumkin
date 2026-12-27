@@ -8,6 +8,7 @@ import {
 } from "effect/http-api";
 
 import { Id } from "./ids.ts";
+import { Language } from "./languages.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
@@ -213,6 +214,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       success: Schema.Struct({
         parent: Schema.NullOr(ThreadEvent),
         showSteps: Schema.Boolean,
+        language: Language,
         earlier: Schema.NullOr(Schema.Int),
         readUpTo: Schema.NullOr(Schema.Int),
         events: Schema.Array(ThreadEvent),
@@ -245,6 +247,12 @@ const ThreadsGroup = HttpApiGroup.make("threads")
     HttpApiEndpoint.get("output", "/threads/:id/outputs/:eventId", {
       params: { ...thread, eventId: Id },
       success: Schema.Struct({ content: Content }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("stepFile", "/threads/:id/step-files/:eventId", {
+      params: { ...thread, eventId: Id },
       error: HttpApiError.NotFoundNoContent,
     }),
   )
@@ -466,7 +474,9 @@ export const Settings = Schema.Struct({
   "model.name": Schema.String,
   "model.reasoning_effort": Schema.Union([Schema.Literal(""), ReasoningEffort]),
   "locale.time_zone": Schema.String,
+  "locale.language": Language,
   "search.enabled": Schema.Boolean,
+  "schedule.unasked": Schema.Boolean,
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

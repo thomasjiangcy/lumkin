@@ -8,6 +8,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { Flame } from "#components/flame.ts";
 import { OpenAsk, ReadAsk } from "#queries/read-ask.ts";
 import { AskCard } from "#thread/components/ask-card.ts";
+import { words } from "#words.ts";
 
 export const AskPageMessage = UiSchema.TaggedEnum({ ChangedAsk: {} });
 
@@ -55,8 +56,8 @@ export const AskPageNoDeps = Html.component({
         ? null
         : open === null
           ? last !== null
-            ? Ended(h, "Done", "Lumkin is carrying on where you asked. You can close this page.")
-            : Ended(h, "This was already answered", "You can close this page.")
+            ? Ended(h, words.buttonsDone, words.cardPageCarryingOn)
+            : Ended(h, words.cardPageAnswered, words.cardPageClose)
           : AskCard(h, {
               ask: open.ask,
               thread: open.thread,

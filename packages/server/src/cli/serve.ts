@@ -8,6 +8,8 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { Embedding } from "#embedding/embedding.ts";
+import { EmbeddingModel } from "#embedding/model.ts";
 import { MovingFiles } from "#files/moving.ts";
 import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
@@ -31,6 +33,7 @@ export const lumkinWith = ({
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
+  embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
 } = {}) =>
   Layer.mergeAll(Server, Polling, MovingFiles).pipe(
     Layer.provide(HttpServer),
@@ -40,6 +43,7 @@ export const lumkinWith = ({
       google,
       cloudflare,
       localTranscription,
+      embedding,
       TranscriptionProblem.layer,
       Places.layer,
       JoinCodes.layerMemory,

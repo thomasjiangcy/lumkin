@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
+import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
@@ -52,6 +53,7 @@ import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
 import { listMachines, removeMachine, renameMachine } from "./machines.ts";
+import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
@@ -80,6 +82,9 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   { defaultValue: () => inEveryThread },
 );
 
+export const withoutPages = (tools: ReadonlyArray<RegisteredTool>) =>
+  tools.filter((tool) => tool !== webFetch);
+
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
   tag: Context.Key<Identifier, Shape>,
@@ -99,6 +104,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 
 export const toolsFor = (
   kind: Kind,
+  readOnly: boolean,
   operator: boolean,
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
@@ -112,6 +118,7 @@ export const toolsFor = (
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | Embedding
     | FileStore
     | ModelConnections
     | Models
@@ -128,20 +135,28 @@ export const toolsFor = (
 
   const listen = withContext(transcribe, services);
 
-  const scheduling =
-    kind === "automation" || kind === "shared-automation"
-      ? [withContext(sendMessage, services)]
-      : [
-          withContext(withService(sendFiles, Environment, environment), services),
-          withContext(createReminder, services),
-          withContext(createEventReminder, services),
-          withContext(createAutomation, services),
-          withContext(listScheduled, services),
-          withContext(updateReminder, services),
-          withContext(updateEventReminder, services),
-          withContext(updateAutomation, services),
-          withContext(deleteScheduled, services),
-        ];
+  const byThemselves = kind === "automation" || kind === "shared-automation";
+  const notes = [
+    ...(byThemselves ? [] : [withContext(saveNoteTool, services)]),
+    withContext(searchNotesTool, services),
+  ];
+
+  const sending = withContext(sendMessage, services);
+  const allowed = (tools: ReadonlyArray<RegisteredTool>) =>
+    readOnly ? tools.filter((tool) => tool.readOnly === true || tool === sending) : tools;
+  const scheduling = byThemselves
+    ? [sending]
+    : [
+        withContext(withService(sendFiles, Environment, environment), services),
+        withContext(createReminder, services),
+        withContext(createEventReminder, services),
+        withContext(createAutomation, services),
+        withContext(listScheduled, services),
+        withContext(updateReminder, services),
+        withContext(updateEventReminder, services),
+        withContext(updateAutomation, services),
+        withContext(deleteScheduled, services),
+      ];
 
   const files = [
     withContext(withService(readFile, Environment, environment), services),
@@ -153,7 +168,7 @@ export const toolsFor = (
   if (inGroup(kind)) {
     const [createEvent, listEvents, updateEvent, deleteEvent] = groupCalendar;
 
-    return [
+    return allowed([
       ...inEveryThread,
       searchWeb,
       withContext(createEvent, services),
@@ -162,17 +177,18 @@ export const toolsFor = (
       withContext(deleteEvent, services),
       fetchAgain,
       listen,
+      ...notes,
       ...scheduling,
       ...files,
-    ];
+    ]);
   }
   const [createEvent, listEvents, updateEvent, deleteEvent] = ownCalendar;
 
-  return [
+  return allowed([
     ...inEveryThread,
     searchWeb,
     withContext(
-      withService(withService(codemode, McpServers, mcp), Environment, environment),
+      withService(withService(codemode(readOnly), McpServers, mcp), Environment, environment),
       services,
     ),
     connect(connectors),
@@ -204,7 +220,8 @@ export const toolsFor = (
         ]),
     fetchAgain,
     listen,
+    ...notes,
     ...scheduling,
     ...files,
-  ];
+  ]);
 };

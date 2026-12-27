@@ -22,6 +22,7 @@ struct ConversationScreen: View {
   @State private var place = Place()
   @State private var isAway = false
   @State private var glides = 0
+  @State private var selecting: ThreadItem.ID?
 
   private var items: [ThreadItem] { conversation.items }
 
@@ -37,6 +38,10 @@ struct ConversationScreen: View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
           row(items[index], last: isLast(index))
             .geometryGroup()
+            .highPriorityGesture(
+              TapGesture().onEnded { selecting = nil },
+              isEnabled: selecting != nil && selecting != items[index].id
+            )
             .padding(.top, gap(above: index))
             .transition(.rise(still: still))
             .onGeometryChange(for: CGFloat.self) {
@@ -52,6 +57,10 @@ struct ConversationScreen: View {
       .padding(.horizontal, .space20)
       .padding(.bottom, .space24)
       .frame(minHeight: height, alignment: .bottom)
+      .background {
+        Rectangle().fill(.opacity(0)).contentShape(.rect).onTapGesture { selecting = nil }
+          .allowsHitTesting(selecting != nil).accessibilityHidden(true)
+      }
       .coordinateSpace(.named(Place.conversation))
     }
     .transaction(value: items) { $0.animation = nil }
@@ -123,13 +132,13 @@ struct ConversationScreen: View {
     }
   }
 
-  private func toggle(_ id: ThreadItem.ID, folds: Bool, _ change: @escaping () -> Void) {
+  private func toggle(_ id: ThreadItem.ID, toStart: Bool, _ change: @escaping () -> Void) {
     let start = place.tops[id] ?? 0
-    let startsAbove = folds && start < place.top
+    let startsAbove = toStart && start < place.top
 
     follows = false
     if startsAbove { place.folding = (start, place.top) }
-    withAnimation(still || startsAbove ? nil : folds ? .change : .arrive, change) {
+    withAnimation(still || startsAbove ? nil : toStart ? .change : .arrive, change) {
       follows = place.top >= place.end - 24
       place.isHeldAtEnd = follows
     }
@@ -230,7 +239,7 @@ struct ConversationScreen: View {
     case .working(let words): WorkingLine(words: words)
     case .connected(let words): ConnectedLine(words: words)
     case .failed(let words): FailedLine(words: words)
-    case .stopped: Text("Stopped.").font(.lumkinLabel).foregroundStyle(.ink2)
+    case .stopped: Text(.Words.threadStopped).font(.lumkinLabel).foregroundStyle(.ink2)
     case .day, .new, .you: EmptyView()
     }
   }
@@ -242,7 +251,11 @@ struct ConversationScreen: View {
       message: message, mine: mine, last: last,
       selected: opened != nil && message.event == opened,
       open: message.event.flatMap { event in openThread.map { open in { open(event) } } },
-      toggle: { folds, change in toggle(id, folds: folds, change) })
+      isSelecting: selecting == id,
+      select: { starts in
+        if starts { selecting = id } else if selecting == id { selecting = nil }
+      },
+      toggle: { toStart, change in toggle(id, toStart: toStart, change) })
   }
 
   private func isLast(_ index: Int) -> Bool {
@@ -337,10 +350,8 @@ private struct FailedLine: View {
   let words: FailureWords
 
   var body: some View {
-    let then = [words.wait, words.next].compactMap(\.self).joined(separator: " ")
-
     VStack(alignment: .leading, spacing: .space4) {
-      Text("\(Text(words.said).foregroundStyle(.danger)) \(then)")
+      Text(line)
         .font(.lumkinLabel)
         .lineHeight(.multiple(factor: .leadingText))
       if let detail = words.detail, !detail.isEmpty {
@@ -349,12 +360,22 @@ private struct FailedLine: View {
     }
     .foregroundStyle(.ink2)
   }
+
+  private var line: AttributedString {
+    let all = [words.wait, words.next].compactMap(\.self).reduce(words.said) {
+      String(words: .Words.sentences(first: $0, second: $1))
+    }
+    var line = AttributedString(all)
+
+    if let said = line.range(of: words.said) { line[said].foregroundColor = .danger }
+    return line
+  }
 }
 
 private struct NewRule: View {
   var body: some View {
     HStack(spacing: .space12) {
-      Text("New").font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
+      Text(.Words.threadNew).font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
       Rectangle().fill(.warm).frame(height: 1)
     }
     .accessibilityElement(children: .combine)
@@ -367,9 +388,9 @@ private struct EarlierFailed: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text("Earlier messages didn't load.").foregroundStyle(.ink2)
+      Text(.Words.threadEarlierFailed).foregroundStyle(.ink2)
       Button(action: tryAgain) {
-        Text("Try again").underline().frame(minHeight: 44).contentShape(.rect)
+        Text(.Words.buttonsTryAgain).underline().frame(minHeight: 44).contentShape(.rect)
       }
       .buttonStyle(.quietPress)
       .foregroundStyle(.ink)

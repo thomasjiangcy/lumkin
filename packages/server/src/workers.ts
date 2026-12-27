@@ -1,12 +1,15 @@
 import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { startedByArrivals } from "#automations/arrivals.ts";
+import { onlyReads } from "#automations/automations.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import type { EmailServices } from "#email/services.ts";
+import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
@@ -19,7 +22,7 @@ import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
-import { identityIn } from "#thread/instructions.ts";
+import { instructionsIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
@@ -28,13 +31,14 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { scriptTools } from "#tools/codemode.ts";
-import { ToolRegistry, toolsFor } from "#tools/registry.ts";
+import { ToolRegistry, toolsFor, withoutPages } from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
 
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const kind = yield* kindOf(claim.threadId);
+  const readOnly = yield* onlyReads(claim.threadId);
   const environments = yield* Environments;
   const environment = yield* environments.forThread(claim.threadId);
   const search = yield* Search;
@@ -46,8 +50,12 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const instructions: Sections = inGroup(kind)
-    ? [identityIn(kind)]
-    : [identityIn(kind), ...(yield* scriptTools), ...(yield* connectorInstructions)];
+    ? instructionsIn(kind, readOnly)
+    : [
+        ...instructionsIn(kind, readOnly),
+        ...(yield* scriptTools(readOnly)),
+        ...(yield* connectorInstructions),
+      ];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
@@ -57,6 +65,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | Embedding
     | FileStore
     | ModelConnections
     | Models
@@ -65,6 +74,17 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     | Member
   >();
 
+  const tools = toolsFor(
+    kind,
+    readOnly,
+    yield* isOperator,
+    search,
+    mcp,
+    environment,
+    sources,
+    connectors,
+    services,
+  );
   const { forget } = yield* LoadedFiles;
 
   return yield* step(claim).pipe(
@@ -73,7 +93,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     ),
     Effect.provideService(
       ToolRegistry,
-      toolsFor(kind, yield* isOperator, search, mcp, environment, sources, connectors, services),
+      (yield* startedByArrivals(claim.threadId)) ? withoutPages(tools) : tools,
     ),
     Effect.provideService(Instructions, instructions),
     Effect.provide(model.value.layer),

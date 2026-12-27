@@ -8,6 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 
 import { OpenThread } from "#pages/open-thread.ts";
 import { askForNew } from "#queries/passkey-reply.ts";
+import { words } from "#words.ts";
 
 const Outcome = Schema.Literals(["done", "unusable", "refused", "cancelled"]);
 
@@ -53,20 +54,19 @@ const Stage = Schema.Literals(["ready", "creating", "done", "unusable", "refused
 type Said = Record<typeof Stage.Type, string>;
 
 const said: Said = {
-  ready: "Create a passkey to become Lumkin's owner.",
-  creating: "Follow your browser's steps to make a passkey.",
-  done: "Done. You're Lumkin's owner, and signed in.",
-  unusable:
-    "This link doesn't work. It may have expired or been used. Run lumkin init for a new one.",
-  refused: "That passkey wasn't accepted. Try again.",
-  cancelled: "No passkey was made. Try again, or open this page in Safari or Chrome.",
+  ready: words.setupOwner,
+  creating: words.setupCreating,
+  done: words.setupOwnerDone,
+  unusable: words.setupOwnerUnusable,
+  refused: words.passkeyRefused,
+  cancelled: words.setupCancelled,
 };
 
 const saidToGuest: Said = {
   ...said,
-  ready: "Create a passkey to get a Lumkin of your own. Whoever runs it could open your files.",
-  done: "Done. This Lumkin is yours, and you're signed in.",
-  unusable: "This link doesn't work. It may have expired or been used. Ask for a new one.",
+  ready: words.setupGuest,
+  done: words.setupGuestDone,
+  unusable: words.setupGuestUnusable,
 };
 
 export const SetupPage = Html.component({
@@ -88,7 +88,7 @@ export const SetupPage = Html.component({
   },
   view: (h, { stage }) =>
     h.main.class("passkey-page").children(
-      h.h1.children(h.props.invited ? "You're invited to Lumkin" : "Set up Lumkin"),
+      h.h1.children(h.props.invited ? words.setupInvited : words.setupTitle),
       h.p.attr("role", "status").children((h.props.invited ? saidToGuest : said)[stage]),
       stage !== "done" &&
         stage !== "unusable" &&
@@ -97,6 +97,6 @@ export const SetupPage = Html.component({
           onPress: SetupPageMessage.ClickedCreate(),
         })
           .class("button", "primary")
-          .children("Create a passkey"),
+          .children(words.setupCreate),
     ),
 });

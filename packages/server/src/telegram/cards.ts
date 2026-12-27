@@ -1,23 +1,23 @@
 import { Schema } from "effect";
 
-import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
+import type { Ask, Disconnecting } from "@lumkin/api";
 
 import {
   localModel,
   type LocalTranscriptionStatus,
 } from "@lumkin/api/connections/local-transcription.ts";
 
-import { deviceName } from "@lumkin/api/device-names.ts";
 import type { FilePlace, FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { Device } from "@lumkin/api/login.ts";
-import type {
-  ModelProvider,
-  PermissionAsked,
-  TranscriptionService,
-} from "@lumkin/api/providers.ts";
+import type { PermissionAsked } from "@lumkin/api/providers.ts";
+import { deviceName } from "@lumkin/words/devices.ts";
+import type { Words } from "@lumkin/words/en.ts";
+import type { Why } from "@lumkin/words/failures.ts";
+import { inTurn } from "@lumkin/words/in-turn.ts";
+import { disconnectQuestion, switchQuestion } from "@lumkin/words/questions.ts";
+import { connectionName, onPlan, servicesIn } from "@lumkin/words/services.ts";
 import type { Button, Card } from "#connections/telegram.ts";
-import { providerNames } from "#model/providers.ts";
-import { failureWords, type Why } from "./failures.ts";
+import { failureWordsAt } from "./failures.ts";
 import { escape } from "./format.ts";
 
 export interface Asked {
@@ -26,97 +26,95 @@ export interface Asked {
   readonly files?: typeof FileStoreStatus.Type | null;
 }
 
-const mentionsSending = "Google's page also mentions sending, but I can't send email.";
-
-const needed = { google: "Google", telegram: "Telegram", model: "a model" } as const;
-
-const moreSearchesWords =
-  "I can search the web more with an account of your own. You set it up on Lumkin's page";
-
-const switchQuestion = ({ provider, name }: typeof ModelSwitch.Type) =>
-  name === null
-    ? `Switch to your ${providerNames[provider]}?`
-    : name === ""
-      ? `Switch back to your ${providerNames[provider]}'s own model?`
-      : `Switch to ${name}?`;
-
-const disconnectQuestion = (from: typeof Disconnecting.Type) => {
+const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
       return from.usedByOthers
-        ? `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. I'll forget its events, and your reminders about them. What I already read stays in your threads.`
-        : `Disconnect ${from.account}? I won't be able to use its Gmail or Calendar, and my access ends at Google too. I'll forget its events, and your reminders about them. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well.`;
-    case "model": {
-      const name = providerNames[from.provider];
-      const asked = `Disconnect your ${from.provider.endsWith("_api") ? `${name} key` : name}?`;
-
+        ? words.telegramChatDisconnectGoogleShared
+        : words.telegramChatDisconnectGoogle;
+    case "model":
       return from.next === null
-        ? `${asked} It's the only one connected, so I can't reply anywhere until you connect another on Lumkin's page.`
+        ? words.telegramChatOnlyModel
         : from.inUse
-          ? `${asked} I'll think with your ${providerNames[from.next]} instead.`
-          : `${asked} I'm not using it now, so my replies don't change.`;
-    }
+          ? words.telegramChatModelInUse({ name: connectionName(words, from.next) })
+          : words.telegramChatModelNotInUse;
     case "search":
-      return "Disconnect Parallel? I can still search the web, just not as much.";
+      return words.telegramChatDisconnectSearch;
     case "transcription":
-      return "Turn off transcription? I won't be able to transcribe audio from you, or anyone you've invited.";
+      return words.telegramChatDisconnectTranscription;
     case "telegram":
-      return `Disconnect @${from.account}?\n\nThis chat goes quiet: your messages here won't reach me, and I can't reply. You can still find me on Lumkin's page.${from.ends === "everyone" ? " It goes quiet for everyone else here too." : ""}`;
+      return inTurn(
+        words,
+        words.telegramChatDisconnectTelegram,
+        from.ends === "everyone" ? words.telegramChatDisconnectEveryone : null,
+      );
     case "machine":
-      return `Remove ${from.name}? It disconnects now, and can't connect again unless you add it again.`;
+      return words.disconnectMachineFacts;
   }
 };
 
-const permissionQuestion = ({ permission, account }: typeof PermissionAsked.Type) => {
-  switch (permission) {
-    case "read_email":
-      return `Let me read your email in ${account}?`;
-    case "write_drafts":
-      return `Let me write drafts in ${account}? ${mentionsSending}`;
-    case "organize_email":
-      return `Let me archive email and mark it as read in ${account}? ${mentionsSending}`;
-    case "read_calendars":
-      return `Let me see your calendars in ${account}?`;
-    case "change_events":
-      return `Let me change your calendar in ${account}?`;
-  }
-};
-
-const signInsWords = "You can see where you're signed in on Lumkin's page";
-
-const forgets = (site: string, key = "key") =>
-  `\n\nI'll forget your ${site} ${key}. The ${key} itself still works until you delete it at ${site}.`;
-
-const modelKeys: Readonly<Record<typeof ModelProvider.Type, string>> = {
-  claude_plan: "",
-  chatgpt_plan: "",
-  anthropic_api: forgets("Anthropic"),
-  openai_api: forgets("OpenAI"),
-};
-
-const transcriptionKeys: Readonly<Record<typeof TranscriptionService.Type, string>> = {
-  cloudflare_workers_ai: forgets("Cloudflare", "token"),
-};
-
-const forgottenKey = (from: typeof Disconnecting.Type) => {
+const forgottenKey = (words: Words, from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "model":
-      return modelKeys[from.provider];
+      return onPlan.has(from.provider)
+        ? null
+        : words.telegramChatForgetKey({ service: servicesIn(words)[from.provider] });
     case "search":
-      return from.withKey ? forgets("Parallel") : "";
+      return from.withKey ? words.telegramChatForgetKey({ service: words.servicesSearch }) : null;
     case "transcription":
-      return from.keyFor === null ? "" : transcriptionKeys[from.keyFor];
+      return from.keyFor === null
+        ? null
+        : words.telegramChatForgetToken({ service: words.servicesCloudflare });
     default:
-      return "";
+      return null;
   }
 };
 
-const disconnectButton = ({ kind }: typeof Disconnecting.Type) =>
-  kind === "machine" ? "Remove" : kind === "transcription" ? "Turn off" : "Disconnect";
+const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
+  const question = disconnectQuestion(words, from);
+  const facts = disconnectFacts(words, from);
+  const forgotten = forgottenKey(words, from);
 
-const linkTo = (page: string, words: string) => `<a href="${page}">${words}</a>`;
+  return [
+    ...(from.kind === "telegram" ? [question, facts] : [inTurn(words, question, facts)]),
+    ...(forgotten === null ? [] : [forgotten]),
+  ].join("\n\n");
+};
+
+const disconnectWords = (words: Words, { kind }: typeof Disconnecting.Type) =>
+  kind === "machine"
+    ? { accept: words.buttonsRemove, accepted: words.telegramChatRemoved }
+    : kind === "transcription"
+      ? { accept: words.buttonsTurnOff, accepted: words.telegramChatTurnedOff }
+      : { accept: words.buttonsDisconnect, accepted: words.telegramChatDisconnected };
+
+const permissionQuestion = (words: Words, { permission, account }: typeof PermissionAsked.Type) => {
+  switch (permission) {
+    case "read_email":
+      return words.telegramChatReadEmail({ account });
+    case "write_drafts":
+      return inTurn(
+        words,
+        words.telegramChatWriteDrafts({ account }),
+        words.telegramChatCannotSend,
+      );
+    case "organize_email":
+      return inTurn(
+        words,
+        words.telegramChatOrganizeEmail({ account }),
+        words.telegramChatCannotSend,
+      );
+    case "read_calendars":
+      return words.telegramChatReadCalendars({ account });
+    case "change_events":
+      return words.telegramChatChangeEvents({ account });
+  }
+};
+
+const linkTo = (page: string, name: string) => `<a href="${page}">${name}</a>`;
 
 const localWords = (
+  words: Words,
   status: Exclude<typeof LocalTranscriptionStatus.Type, { _tag: "DoesNotFit" }>,
 ) => {
   const model = linkTo(localModel.page, localModel.name);
@@ -124,79 +122,128 @@ const localWords = (
   switch (status._tag) {
     case "Absent":
       return {
-        said: `I need a model to transcribe audio. I recommend ${model}, which runs free on your server, in ${linkTo(localModel.languagesPage, localModel.languages)}.`,
-        choose: "Download",
+        said: words.telegramChatRecommendModel({
+          model,
+          languages: linkTo(localModel.languagesPage, words.transcriptionCardLanguages),
+        }),
+        choose: words.cardsDownload,
       };
     case "Ready":
-      return {
-        said: `I need a model to transcribe audio. ${model} is already on your server.`,
-        choose: "Use it",
-      };
+      return { said: words.telegramChatModelReady({ model }), choose: words.buttonsUseIt };
     case "DownloadFailed":
-      return { said: `The download of ${model} stopped.`, choose: "Try again" };
+      return { said: words.telegramChatModelStopped({ model }), choose: words.buttonsTryAgain };
     case "Downloading":
-      return {
-        said: `Downloading ${model} to your server. I'll tell you when it's ready.`,
-        choose: null,
-      };
+      return { said: words.telegramChatModelDownloading({ model }), choose: null };
   }
 };
 
-const placeWords = (place: typeof FilePlace.Type) =>
-  place.kind === "server" ? "this server" : `the bucket ${place.name}`;
+const placeWords = (words: Words, place: typeof FilePlace.Type) =>
+  place.kind === "server"
+    ? words.telegramChatThisServer
+    : words.telegramChatBucket({ name: place.name });
 
-const deletingWords = "Deleting the old copies of your files";
-
-const filesWords = (status: typeof FileStoreStatus.Type) => {
+const filesWords = (words: Words, status: typeof FileStoreStatus.Type | null) => {
+  if (status === null) {
+    return words.telegramChatOwnBucket;
+  }
   switch (status._tag) {
     case "Kept":
       return status.place.kind === "server"
-        ? "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page"
-        : `The files people send are kept in ${placeWords(status.place)}. You can change that on Lumkin's page`;
-    case "Moving":
+        ? words.telegramChatOwnBucket
+        : words.telegramChatFilesKept({ place: placeWords(words, status.place) });
+    case "Moving": {
+      const place = placeWords(words, status.place);
+
       return status.stopped === "no-room"
-        ? `I'm waiting for room on ${placeWords(status.place)} to move your files. You can see how far it is on Lumkin's page`
+        ? words.telegramChatFilesWaiting({ place })
         : status.stopped === "unavailable"
-          ? "The bucket isn't answering, so I'll keep trying to move your files. You can see how far it is on Lumkin's page"
-          : `Moving your files to ${placeWords(status.place)}. I'll tell you when it's done. You can see how far it is on Lumkin's page`;
+          ? words.telegramChatFilesNotAnswering
+          : words.telegramChatFilesMoving({ place });
+    }
     case "Moved":
-      return `Your files are in ${placeWords(status.place)} now. ${status.lost > 0 ? `${status.lost} couldn't be moved, because the old copy was damaged or missing. ` : ""}Delete the old copies from ${placeWords(status.old)}? This can't be undone.`;
+      return inTurn(
+        words,
+        words.telegramChatFilesMoved({ place: placeWords(words, status.place) }),
+        status.lost > 0 ? words.telegramChatFilesLost({ count: status.lost }) : null,
+        words.telegramChatDeleteOld({ place: placeWords(words, status.old) }),
+      );
     case "Deleting":
-      return deletingWords;
+      return words.telegramChatDeletingOld;
+  }
+};
+
+type SetUpElsewhere = Exclude<
+  typeof Ask.Type,
+  { kind: "switch-model" | "disconnect" | "permission" }
+>;
+
+const setUpWords = (words: Words, ask: SetUpElsewhere, files: Asked["files"] = null) => {
+  const open = words.buttonsSetUp;
+
+  switch (ask.kind) {
+    case "google":
+      return { said: words.telegramChatNeeds({ name: words.servicesGoogle }), open };
+    case "telegram":
+      return { said: words.telegramChatNeeds({ name: words.servicesTelegram }), open };
+    case "model":
+      return { said: words.telegramChatNeedsModel, open };
+    case "search":
+      return { said: words.telegramChatMoreSearches, open };
+    case "ios":
+      return { said: words.telegramChatConnectApp, open };
+    case "transcription":
+      return { said: words.telegramChatTranscription, open };
+    case "large-files":
+      return { said: words.telegramChatLargeFiles, open };
+    case "machine":
+      return { said: words.telegramChatAddMachine, open: words.telegramChatAddIt };
+    case "sign-ins":
+      return { said: words.telegramChatSignIns, open: words.telegramChatSeeThem };
+    case "invite":
+      return {
+        said: words.telegramChatInvite({ name: ask.name }),
+        open: words.telegramChatGetLink,
+      };
+    case "files":
+      return {
+        said: filesWords(words, files),
+        open: files === null || files._tag === "Kept" ? open : words.telegramChatSeeIt,
+      };
   }
 };
 
 export const cardFor = (
+  words: Words,
   { ask, local = null, files = null }: Asked,
   chatId: number,
   origin: string,
   pageLinked: "button" | "text" = "button",
 ): Card => {
   const { id } = ask;
-  const notNow = { text: "Not now", callback_data: `no:${id}` };
+  const notNow = { text: words.buttonsNotNow, callback_data: `no:${id}` };
   const page = `${origin}/asks/${id}`;
 
   if (ask.kind === "switch-model") {
     return {
       chat_id: chatId,
-      text: escape(`${switchQuestion(ask.to)} It applies from your next message, in every thread.`),
+      text: escape(inTurn(words, switchQuestion(words, ask.to), words.telegramChatSwitchFacts)),
       parse_mode: "HTML",
       reply_markup: {
-        inline_keyboard: [[notNow, { text: "Switch", callback_data: `switch:${id}` }]],
+        inline_keyboard: [[notNow, { text: words.buttonsSwitch, callback_data: `switch:${id}` }]],
       },
     };
   }
   if (ask.kind === "disconnect") {
     return {
       chat_id: chatId,
-      text: escape(`${disconnectQuestion(ask.from)}${forgottenKey(ask.from)}`),
+      text: escape(disconnectText(words, ask.from)),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
           [
             notNow,
             {
-              text: disconnectButton(ask.from),
+              text: disconnectWords(words, ask.from).accept,
               callback_data: `disconnect:${id}`,
             },
           ],
@@ -205,30 +252,30 @@ export const cardFor = (
     };
   }
   if (ask.kind === "permission") {
-    const question = escape(permissionQuestion(ask));
+    const question = escape(permissionQuestion(words, ask));
 
     return {
       chat_id: chatId,
       text:
         pageLinked === "button"
           ? question
-          : `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${escape(page)}</code>`,
+          : `${question}\n\n${escape(words.telegramChatCanAllow)}\n\n<code>${escape(page)}</code>`,
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
-          pageLinked === "button" ? [notNow, { text: "Allow", url: page }] : [notNow],
+          pageLinked === "button" ? [notNow, { text: words.buttonsAllow, url: page }] : [notNow],
         ],
       },
     };
   }
   if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
-    const { said, choose } = localWords(local);
+    const { said, choose } = localWords(words, local);
     const cloudflare = `${page}#cloudflare`;
     const first: Button =
       choose === null
-        ? { text: "Cancel", callback_data: `stop:${id}` }
+        ? { text: words.buttonsCancel, callback_data: `stop:${id}` }
         : { text: choose, callback_data: `download:${id}` };
-    const written = `${said}\n\nOr use Cloudflare on Lumkin's page:\n\n<code>${escape(cloudflare)}</code>`;
+    const written = `${said}\n\n${escape(words.telegramChatOrCloudflare)}\n\n<code>${escape(cloudflare)}</code>`;
 
     return {
       chat_id: chatId,
@@ -237,7 +284,9 @@ export const cardFor = (
       link_preview_options: { is_disabled: true },
       reply_markup: {
         inline_keyboard: [
-          pageLinked === "button" ? [first, { text: "Use Cloudflare", url: cloudflare }] : [first],
+          pageLinked === "button"
+            ? [first, { text: words.telegramChatUseCloudflare, url: cloudflare }]
+            : [first],
           ...(choose === null ? [] : [[notNow]]),
         ],
       },
@@ -246,83 +295,72 @@ export const cardFor = (
   if (ask.kind === "files" && files?._tag === "Moved") {
     return {
       chat_id: chatId,
-      text: escape(filesWords(files)),
+      text: escape(filesWords(words, files)),
       parse_mode: "HTML",
       reply_markup: {
         inline_keyboard: [
           [
-            { text: "Keep them", callback_data: `no:${id}` },
-            { text: "Delete them", callback_data: `clear:${id}` },
+            { text: words.filesCardKeep, callback_data: `no:${id}` },
+            { text: words.filesCardDelete, callback_data: `clear:${id}` },
           ],
         ],
       },
     };
   }
-  const needs =
-    ask.kind === "search"
-      ? moreSearchesWords
-      : ask.kind === "machine"
-        ? "You can add the machine from Lumkin's page"
-        : ask.kind === "ios"
-          ? "You can connect the Lumkin app from Lumkin's page"
-          : ask.kind === "sign-ins"
-            ? signInsWords
-            : ask.kind === "invite"
-              ? `The link to send ${escape(ask.name)} is on Lumkin's page`
-              : ask.kind === "transcription"
-                ? "I can't transcribe audio yet. You can turn that on from Lumkin's page"
-                : ask.kind === "large-files"
-                  ? "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page"
-                  : ask.kind === "files"
-                    ? escape(filesWords(files ?? { _tag: "Kept", place: { kind: "server" } }))
-                    : `I need ${needed[ask.kind]} for this. You set it up on Lumkin's page`;
+  const { said, open } = setUpWords(words, ask, files);
 
   return pageLinked === "button"
     ? {
         chat_id: chatId,
-        text: `${needs}.`,
+        text: escape(said),
         parse_mode: "HTML",
-        reply_markup: {
-          inline_keyboard: [
-            [
-              notNow,
-              {
-                text:
-                  ask.kind === "machine"
-                    ? "Add it"
-                    : ask.kind === "invite"
-                      ? "Get the link"
-                      : ask.kind === "sign-ins"
-                        ? "See them"
-                        : ask.kind === "files" && files !== null && files._tag !== "Kept"
-                          ? "See it"
-                          : "Set it up",
-                url: page,
-              },
-            ],
-          ],
-        },
+        reply_markup: { inline_keyboard: [[notNow, { text: open, url: page }]] },
       }
     : {
         chat_id: chatId,
-        text: `${needs}:\n\n<code>${escape(page)}</code>`,
+        text: `${escape(said)}\n\n<code>${escape(page)}</code>`,
         parse_mode: "HTML",
         reply_markup: { inline_keyboard: [[notNow]] },
       };
 };
 
+const acceptedText = (words: Words, { ask, local = null, files = null }: Asked, asked: string) => {
+  const ending = (said: string) => `${asked}\n\n${said}`;
+
+  switch (ask.kind) {
+    case "switch-model":
+      return ending(words.telegramChatSwitched);
+    case "disconnect":
+      return ending(disconnectWords(words, ask.from).accepted);
+    case "permission":
+      return ending(words.telegramChatAllowed);
+    case "invite":
+      return ending(words.telegramChatJoined);
+    case "sign-ins":
+      return ending(words.telegramChatDone);
+    case "transcription":
+      return local === null || local._tag === "DoesNotFit"
+        ? ending(words.telegramChatConnected)
+        : words.telegramChatCanTranscribe;
+    case "files":
+      return files?._tag === "Moved" || files?._tag === "Deleting"
+        ? words.telegramChatOldDeleted
+        : ending(files?._tag === "Moving" ? words.telegramChatDone : words.telegramChatConnected);
+    default:
+      return ending(words.telegramChatConnected);
+  }
+};
+
+export const payloadFor = (words: Words, asked: Asked, card: Card) =>
+  JSON.stringify({ ...card, accepted: acceptedText(words, asked, card.text) });
+
 const Sent = Schema.fromJsonString(
-  Schema.Struct({
-    text: Schema.String,
-    reply_markup: Schema.Struct({
-      inline_keyboard: Schema.Array(
-        Schema.Array(
-          Schema.Struct({ text: Schema.String, callback_data: Schema.optionalKey(Schema.String) }),
-        ),
-      ),
-    }),
-  }),
+  Schema.Struct({ text: Schema.String, accepted: Schema.optionalKey(Schema.String) }),
 );
+
+export const isDrawn = (payload: string, card: Card) =>
+  JSON.stringify(JSON.parse(payload), (key, value) => (key === "accepted" ? undefined : value)) ===
+  JSON.stringify(card);
 
 interface Answered {
   readonly payload: string;
@@ -330,77 +368,53 @@ interface Answered {
   readonly closed: boolean;
 }
 
-export const closedText = (card: Answered) => {
-  const sent = Schema.decodeUnknownSync(Sent)(card.payload);
-  const pressedWith = (answer: string) =>
-    sent.reply_markup.inline_keyboard
-      .flat()
-      .some(({ callback_data }) => callback_data?.startsWith(`${answer}:`));
-  const offered = (words: string) =>
-    sent.reply_markup.inline_keyboard.flat().some(({ text }) => text === words);
+export const closedText = (words: Words, card: Answered) => {
+  const { text, accepted = `${text}\n\n${words.telegramChatDone}` } = Schema.decodeUnknownSync(
+    Sent,
+  )(card.payload);
 
-  if (card.accepted && (pressedWith("download") || pressedWith("stop"))) {
-    return "I can transcribe audio now.";
-  }
-  if (card.accepted && (pressedWith("clear") || sent.text.startsWith(deletingWords))) {
-    return "The old copies of your files are deleted.";
-  }
-  const said = card.closed
-    ? "Closed."
-    : !card.accepted
-      ? "Not now."
-      : sent.text.startsWith(signInsWords)
-        ? "Done."
-        : pressedWith("switch")
-          ? "Switched."
-          : offered("Remove")
-            ? "Removed."
-            : sent.text.startsWith("Let me ")
-              ? "Allowed."
-              : offered("Turn off")
-                ? "Turned off."
-                : offered("Get the link")
-                  ? "Joined."
-                  : offered("See it")
-                    ? "Done."
-                    : pressedWith("disconnect")
-                      ? "Disconnected."
-                      : "Connected.";
-
-  return `${sent.text}\n\n${said}`;
+  return card.accepted
+    ? accepted
+    : `${text}\n\n${card.closed ? words.telegramChatClosed : words.telegramChatNotNow}`;
 };
 
-export const closedCard = (card: Answered, chatId: number): Card => ({
+export const closedCard = (words: Words, card: Answered, chatId: number): Card => ({
   chat_id: chatId,
-  text: closedText(card),
+  text: closedText(words, card),
   parse_mode: "HTML",
   link_preview_options: { is_disabled: true },
 });
 
-const newSignInWords = (device: typeof Device.Type) =>
-  `New sign-in: ${deviceName(device)}. Was it you?`;
+const newSignInWords = (words: Words, device: typeof Device.Type) =>
+  words.newSignInAsked({ device: deviceName(words, device) });
 
-export const newSignInCard = (id: string, device: typeof Device.Type, chatId: number): Card => ({
+export const newSignInCard = (
+  words: Words,
+  id: string,
+  device: typeof Device.Type,
+  chatId: number,
+): Card => ({
   chat_id: chatId,
-  text: newSignInWords(device),
+  text: newSignInWords(words, device),
   parse_mode: "HTML",
   reply_markup: {
     inline_keyboard: [
       [
-        { text: "No, sign it out", callback_data: `out:${id}` },
-        { text: "Yes, it was me", callback_data: `mine:${id}` },
+        { text: words.newSignInNo, callback_data: `out:${id}` },
+        { text: words.newSignInYes, callback_data: `mine:${id}` },
       ],
     ],
   },
 });
 
 export const answeredSignInCard = (
+  words: Words,
   answer: "confirmed" | "ended",
   device: typeof Device.Type,
   chatId: number,
 ): Card => ({
   chat_id: chatId,
-  text: `${newSignInWords(device)}\n\n${answer === "ended" ? "Signed out." : "It was you."}`,
+  text: `${newSignInWords(words, device)}\n\n${answer === "ended" ? words.newSignInSignedOut : words.newSignInWasYou}`,
   parse_mode: "HTML",
 });
 
@@ -430,49 +444,55 @@ export const pressed = (data: string | undefined) => {
 };
 
 export const failureNotice = (
+  words: Words,
   why: Why | null,
   chatId: number,
   origin: string,
   now: number,
   pageLinked: "button" | "text" = "button",
 ): Card => {
-  const words = failureWords(why, now);
+  const failure = failureWordsAt(words, why, now);
 
-  if (words.reconnect !== null) {
-    const asked = `⚠️ ${escape(words.said)} Reconnect on Lumkin's page, then send a message to carry on`;
+  if (failure.reconnect !== null) {
+    const notice = (next: string) => `⚠️ ${escape(inTurn(words, failure.said, next))}`;
 
     return pageLinked === "button"
       ? {
           chat_id: chatId,
-          text: `${asked}.`,
+          text: notice(words.failuresReconnectOnPageThen),
           parse_mode: "HTML",
-          reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+          reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
         }
       : {
           chat_id: chatId,
-          text: `${asked}:\n\n<code>${escape(origin)}</code>`,
+          text: `${notice(words.failuresReconnectAtThen)}\n\n<code>${escape(origin)}</code>`,
           parse_mode: "HTML",
         };
   }
-  const said = [why === null ? null : "Lumkin couldn't reply.", words.said, words.wait, words.next]
-    .filter((part) => part !== null)
-    .join(" ");
+  const said = inTurn(
+    words,
+    why === null ? null : words.failuresNoReply,
+    failure.said,
+    failure.wait,
+    failure.next,
+  );
 
   return {
     chat_id: chatId,
-    text: [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])].join(
+    text: [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])].join(
       "\n\n",
     ),
     parse_mode: "HTML",
   };
 };
 
-export const groupFailedText = (run: string | null) =>
+export const groupFailedText = (words: Words, run: string | null) =>
   run === null
-    ? "⚠️ Lumkin couldn't answer that. Try again later."
-    : `⚠️ ${escape(run)} didn't finish.`;
+    ? `⚠️ ${escape(words.failuresTryLater)}`
+    : `⚠️ ${escape(words.failuresRun({ name: run }))}`;
 
 const report = (
+  words: Words,
   what: string,
   why: Why | null,
   chatId: number,
@@ -480,29 +500,28 @@ const report = (
   now: number,
   pageLinked: "button" | "text",
 ): Card => {
-  const words = failureWords(why, now);
-  const said = [
+  const failure = failureWordsAt(words, why, now);
+  const said = inTurn(
+    words,
     what,
-    why === null ? null : words.said,
-    words.wait,
-    words.reconnect === null ? null : "Reconnect on Lumkin's page.",
-  ]
-    .filter((part) => part !== null)
-    .join(" ");
-  const text = [`⚠️ ${escape(said)}`, ...(words.detail === null ? [] : [escape(words.detail)])];
+    why === null ? null : failure.said,
+    failure.wait,
+    failure.reconnect === null ? null : words.failuresReconnectOnPage,
+  );
+  const text = [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])];
 
-  if (words.reconnect !== null && pageLinked === "button") {
+  if (failure.reconnect !== null && pageLinked === "button") {
     return {
       chat_id: chatId,
       text: text.join("\n\n"),
       parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
+      reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
     };
   }
 
   return {
     chat_id: chatId,
-    text: [...text, ...(words.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
+    text: [...text, ...(failure.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
       "\n\n",
     ),
     parse_mode: "HTML",
@@ -510,15 +529,17 @@ const report = (
 };
 
 export const runFailureNotice = (
+  words: Words,
   run: string,
   why: Why | null,
   chatId: number,
   origin: string,
   now: number,
   pageLinked: "button" | "text" = "button",
-) => report(`${run} didn't finish.`, why, chatId, origin, now, pageLinked);
+) => report(words, words.failuresRun({ name: run }), why, chatId, origin, now, pageLinked);
 
 export const groupFailureNotice = (
+  words: Words,
   why: Why | null,
   chatId: number,
   origin: string,
@@ -527,14 +548,14 @@ export const groupFailureNotice = (
   pageLinked: "button" | "text" = "button",
   run: string | null = null,
 ) => {
-  const place = group === null ? "a group" : `“${group}”`;
+  const said =
+    run === null
+      ? group === null
+        ? words.failuresNoReplyInAGroup
+        : words.failuresNoReplyInGroup({ group })
+      : group === null
+        ? words.failuresRunInAGroup({ name: run })
+        : words.failuresRunInGroup({ name: run, group });
 
-  return report(
-    run === null ? `Lumkin couldn't reply in ${place}.` : `${run} didn't finish in ${place}.`,
-    why,
-    chatId,
-    origin,
-    now,
-    pageLinked,
-  );
+  return report(words, said, why, chatId, origin, now, pageLinked);
 };

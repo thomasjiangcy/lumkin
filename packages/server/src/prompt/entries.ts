@@ -1,6 +1,7 @@
 import { DateTime, Option } from "effect";
 import type { Prompt } from "effect/ai";
 
+import { shown } from "#notes/found.ts";
 import { fileParts, partsOf, textOf } from "./files.ts";
 import type {
   Answer,
@@ -8,6 +9,8 @@ import type {
   Entry,
   FailedRun,
   Message,
+  Notes,
+  PinnedNotes,
   Reply,
   Request,
   SentByLumkin,
@@ -18,7 +21,20 @@ import type {
 } from "./request.ts";
 import type { Loaded } from "#thread/attachments.ts";
 import { closeTag, openTag, tag, untagged } from "./tag.ts";
-import { declinedNote, failedNote, notRun, stoppedNote, summaryNote } from "./texts.ts";
+import {
+  afterEach,
+  afterEachInPrivate,
+  arrivalsNote,
+  declinedNote,
+  failedNote,
+  notRun,
+  notesNote,
+  pinnedNote,
+  recentNote,
+  stoppedNote,
+  summaryNote,
+  toldNote,
+} from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
 type UserPart = Prompt.UserMessagePartEncoded;
@@ -62,8 +78,50 @@ const enclosed = (
     : [...opened, { type: "text", text: close }];
 };
 
+const jsonIn = (
+  name: string,
+  note: string,
+  lines: ReadonlyArray<object>,
+): ReadonlyArray<UserPart> =>
+  lines.length === 0
+    ? []
+    : [
+        {
+          type: "text",
+          text: tag(
+            name,
+            {},
+            untagged([note, ...lines.map((line) => JSON.stringify(line))].join("\n")),
+          ),
+        },
+      ];
+
+const recently = (timeZone: string, recent: Message["recent"] = []) =>
+  jsonIn(
+    "recent",
+    recentNote,
+    recent.map(({ at, from, forwardedFrom, text }) => ({
+      at: timeIn(timeZone, at),
+      from,
+      forwarded_from: forwardedFrom,
+      text,
+    })),
+  );
+
+const arrived = (timeZone: string, arrivals: Message["arrivals"] = { told: [], new: [] }) => {
+  const shown = <A extends { readonly at: number }>(each: A) => ({
+    ...each,
+    at: timeIn(timeZone, each.at),
+  });
+
+  return [
+    ...jsonIn("told", toldNote, arrivals.told.map(shown)),
+    ...jsonIn("new", arrivalsNote, arrivals.new.map(shown)),
+  ];
+};
+
 const message = (
-  { id, at, timeZone, guest, automationId, forwardedFrom, content }: Message,
+  { id, at, timeZone, guest, automationId, forwardedFrom, content, recent, arrivals }: Message,
   files: Loaded,
   hasWorkspace: boolean,
 ) => {
@@ -86,10 +144,17 @@ const message = (
         ? parts.map((part) =>
             part.type === "text" ? { ...part, text: untagged(part.text) } : part,
           )
-        : parts,
+        : [...parts, ...recently(timeZone, recent), ...arrived(timeZone, arrivals)],
       closeTag("message"),
     ),
   );
+};
+
+const notes = ({ kind, notes }: Notes | PinnedNotes) => {
+  const ends = notes.some(({ groups }) => groups !== undefined) ? afterEachInPrivate : afterEach;
+  const about = `${kind === "pinned-notes" ? pinnedNote : notesNote} ${ends}`;
+
+  return said(tag("notes", {}, untagged([about, ...notes.map((note) => shown(note))].join("\n"))));
 };
 
 const reply = ({ content }: Reply): InWords => ({
@@ -164,7 +229,9 @@ const forkedFrom = ({ from }: SideThread) => {
     case "message":
       return `message ${from.id}`;
     case "sent":
-      return `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
+      return from.sent.automationId === undefined
+        ? "your first message"
+        : `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
     case "reply":
       return `your reply to message ${from.to}`;
   }
@@ -179,6 +246,9 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return summary(entry);
     case "message":
       return message(entry, files, hasWorkspace);
+    case "pinned-notes":
+    case "notes":
+      return notes(entry);
     case "reply":
       return reply(entry);
     case "tool-results":

@@ -587,7 +587,8 @@
       font-size: var(--text-lead);
     }
 
-    &.leaves > :not(.flame) {
+    &.leaves > :not(.flame),
+    &.gone > .flame {
       opacity: 0;
       transition: opacity var(--time-change) var(--ease);
     }

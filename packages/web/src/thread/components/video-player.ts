@@ -8,6 +8,7 @@ import { Icon } from "#components/icons.ts";
 import { DownloadCard, downloading } from "./file-card.ts";
 import { pauseOthers } from "./pause-others.ts";
 import { SpokenWords } from "./spoken-words.ts";
+import { words } from "#words.ts";
 
 export const VideoMessage = UiSchema.TaggedEnum({
   Measured: { seconds: Schema.Finite },
@@ -206,14 +207,14 @@ export const VideoPlayer = Html.component({
     h,
     { playing, at, sought, measured, appeared, buffered, waiting, full, settled, failed },
   ) => {
-    const { hash, name, seconds, dimensions, below, words, note } = h.props;
-    const spoken = words !== null || note !== null;
+    const { hash, name, seconds, dimensions, below, words: said, note } = h.props;
+    const spoken = said !== null || note !== null;
     const total = measured ?? seconds;
     const part = (time: number) =>
       String(total === null || total === 0 ? 0 : Math.min(1, time / total));
     const clock = (time: number) => lengthOf(Math.floor(time));
 
-    const file = { hash, name: name ?? "Video" };
+    const file = { hash, name: name ?? words.filesVideo };
 
     const shown = failed
       ? DownloadCard(h, { ...file, below }, Film)
@@ -229,7 +230,11 @@ export const VideoPlayer = Html.component({
               ? {}
               : { "--width": String(dimensions.width), "--height": String(dimensions.height) },
           )
-          .attrs({ role: "group", "aria-label": name ?? "Video", "aria-busy": String(waiting) })
+          .attrs({
+            role: "group",
+            "aria-label": name ?? words.filesVideo,
+            "aria-busy": String(waiting),
+          })
           .children(
             h.video
               .attrs({ src: `/files/${hash}`, playsinline: "", preload: "metadata" })
@@ -242,7 +247,10 @@ export const VideoPlayer = Html.component({
             h.div.class("controls", "paper").children(
               h.button
                 .class("play")
-                .attrs({ type: "button", "aria-label": playing ? "Pause" : "Play" })
+                .attrs({
+                  type: "button",
+                  "aria-label": playing ? words.filesPause : words.filesPlay,
+                })
                 .on("click", VideoMessage.Toggled())
                 .children(Icon(h, playing ? Pause : Play)),
               h.div
@@ -259,9 +267,11 @@ export const VideoPlayer = Html.component({
                       min: "0",
                       max: String(total ?? 0),
                       step: "0.1",
-                      "aria-label": "Position",
+                      "aria-label": words.filesPosition,
                       "aria-valuetext":
-                        total === null ? clock(at) : `${clock(at)} of ${clock(total)}`,
+                        total === null
+                          ? clock(at)
+                          : words.filesPlayed({ at: clock(at), total: clock(total) }),
                     })
                     .value(String(at))
                     .on("input", ({ value }) => VideoMessage.Sought({ seconds: Number(value) })),
@@ -269,7 +279,10 @@ export const VideoPlayer = Html.component({
               total !== null &&
                 h.span.class("length").children(at === 0 ? clock(total) : clock(at)),
               h.button
-                .attrs({ type: "button", "aria-label": full ? "Leave full screen" : "Full screen" })
+                .attrs({
+                  type: "button",
+                  "aria-label": full ? words.filesLeaveFullScreen : words.filesFullScreen,
+                })
                 .on("click", VideoMessage.ToggledFull())
                 .children(Icon(h, full ? Minimize2 : Maximize2)),
             ),
@@ -277,6 +290,6 @@ export const VideoPlayer = Html.component({
 
     return h.div
       .class("video-message", spoken && "bubble", spoken && "filled")
-      .children(shown, spoken && SpokenWords(h, { key: "spoken", props: { words, note } }));
+      .children(shown, spoken && SpokenWords(h, { key: "spoken", props: { words: said, note } }));
   },
 });

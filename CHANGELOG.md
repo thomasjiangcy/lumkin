@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.21.0 (2026-12-27)
+
+### Added
+
+- Write to people first, once their model is connected ([#367](https://github.com/thomasjiangcy/lumkin/pull/367))
+- Let an automation only read, and show it the recent chat ([#368](https://github.com/thomasjiangcy/lumkin/pull/368))
+- Let Lumkin set things up for later by itself ([#369](https://github.com/thomasjiangcy/lumkin/pull/369))
+- Collect new email and calendar changes, and sort them ([#370](https://github.com/thomasjiangcy/lumkin/pull/370))
+- Tell the owner what matters in what's new ([#371](https://github.com/thomasjiangcy/lumkin/pull/371))
+
+## 0.20.0 (2026-12-26)
+
+### Fixed
+
+- Note what people want from Lumkin in general ([#364](https://github.com/thomasjiangcy/lumkin/pull/364))
+
+## 0.19.0 (2026-12-26)
+
+### Added
+
+- Keep the setup cards' text in the shared words, in English and Chinese ([#344](https://github.com/thomasjiangcy/lumkin/pull/344))
+- Keep the rest of the page's and the app's text in the shared words ([#345](https://github.com/thomasjiangcy/lumkin/pull/345))
+- Keep Telegram's text in the shared words, in English and Chinese ([#346](https://github.com/thomasjiangcy/lumkin/pull/346))
+- Choose the language Lumkin's own text is in ([#347](https://github.com/thomasjiangcy/lumkin/pull/347))
+- Show the app in the language Lumkin is set to ([#348](https://github.com/thomasjiangcy/lumkin/pull/348))
+- Select text, paste files and see message times in the app ([#349](https://github.com/thomasjiangcy/lumkin/pull/349))
+- Run an embedding model on the server ([#350](https://github.com/thomasjiangcy/lumkin/pull/350))
+- Keep what each step found or touched ([#351](https://github.com/thomasjiangcy/lumkin/pull/351))
+- List what Lumkin did under a message in the app ([#352](https://github.com/thomasjiangcy/lumkin/pull/352))
+- Remember what people ask, and find it again ([#353](https://github.com/thomasjiangcy/lumkin/pull/353))
+- Look up notes for every message ([#355](https://github.com/thomasjiangcy/lumkin/pull/355))
+- Start every thread with the pinned notes ([#356](https://github.com/thomasjiangcy/lumkin/pull/356))
+- Take structured answers from the ChatGPT and Claude plans ([#358](https://github.com/thomasjiangcy/lumkin/pull/358))
+- Write notes from what people say in a thread ([#359](https://github.com/thomasjiangcy/lumkin/pull/359))
+- Write notes once a thread goes quiet ([#360](https://github.com/thomasjiangcy/lumkin/pull/360))
+- Update private notes when a group says otherwise ([#361](https://github.com/thomasjiangcy/lumkin/pull/361))
+- Tell Lumkin who said each note, when and where ([#362](https://github.com/thomasjiangcy/lumkin/pull/362))
+
+### Fixed
+
+- Lay out cards properly on the folding iPhone ([#354](https://github.com/thomasjiangcy/lumkin/pull/354))
+- Don't add a note a search already showed ([#357](https://github.com/thomasjiangcy/lumkin/pull/357))
+
+## 0.18.0 (2026-12-25)
+
+### Added
+
+- Start OpenAI at low effort, and Claude with Sonnet 5.6 at medium ([#313](https://github.com/thomasjiangcy/lumkin/pull/313))
+- Search the web from the start, and turn it off by asking ([#314](https://github.com/thomasjiangcy/lumkin/pull/314))
+- Say when to ask again once the free searches run out, and offer more ([#315](https://github.com/thomasjiangcy/lumkin/pull/315))
+- Let Lumkin close the cards it showed ([#316](https://github.com/thomasjiangcy/lumkin/pull/316))
+- Tell the model when its tools have changed ([#319](https://github.com/thomasjiangcy/lumkin/pull/319))
+- Keep a thread's instructions in the thread, and note what changed ([#321](https://github.com/thomasjiangcy/lumkin/pull/321))
+- Give Lumkin its own email tools ([#322](https://github.com/thomasjiangcy/lumkin/pull/322))
+- Get email attachments from scripts ([#323](https://github.com/thomasjiangcy/lumkin/pull/323))
+- Let Lumkin read its settings ([#329](https://github.com/thomasjiangcy/lumkin/pull/329))
+- Know what each Google account allows ([#333](https://github.com/thomasjiangcy/lumkin/pull/333))
+- Ask Google for one more permission when a task needs it ([#334](https://github.com/thomasjiangcy/lumkin/pull/334))
+- Turn off a Telegram bot's Group Privacy when it's connected ([#335](https://github.com/thomasjiangcy/lumkin/pull/335))
+- Tell Lumkin's own calendars from connected ones ([#336](https://github.com/thomasjiangcy/lumkin/pull/336))
+- Translate error messages into Simplified Chinese ([#339](https://github.com/thomasjiangcy/lumkin/pull/339))
+- Keep step descriptions in the shared words, in English and Chinese ([#340](https://github.com/thomasjiangcy/lumkin/pull/340))
+- Keep the cards' text in the shared words, in English and Chinese ([#341](https://github.com/thomasjiangcy/lumkin/pull/341))
+- Tell Lumkin to check things itself ([#342](https://github.com/thomasjiangcy/lumkin/pull/342))
+
+### Fixed
+
+- Stop Anthropic refusing requests made with an API key ([#312](https://github.com/thomasjiangcy/lumkin/pull/312))
+- Ask what name to use before inviting someone ([#317](https://github.com/thomasjiangcy/lumkin/pull/317))
+- Keep the times on past messages when the time zone changes ([#331](https://github.com/thomasjiangcy/lumkin/pull/331))
+
 ## 0.17.0 (2026-12-23)
 
 ### Added

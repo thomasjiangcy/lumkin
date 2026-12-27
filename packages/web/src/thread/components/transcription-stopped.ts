@@ -11,6 +11,7 @@ import { problemTitle } from "#domain/problems.ts";
 import { transcriptionServices } from "#domain/providers.ts";
 import { Disconnected } from "./disconnected.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
+import { words } from "#words.ts";
 
 const Outcome = Schema.Literals(["works", "refused", "failed"]);
 
@@ -71,12 +72,12 @@ export const TranscriptionStoppedNoDeps = Html.component({
         key: "transcription-account",
         mark,
         title,
-        meaning: "It refuses to transcribe audio for your account.",
+        meaning: words.reconnectAccountRefused,
         flag:
           outcome === "refused"
-            ? `${name} still refuses.`
+            ? words.reconnectStillRefuses({ service: name })
             : outcome === "failed"
-              ? `Couldn't ask ${name}. Try again in a moment.`
+              ? words.reconnectCouldNotAsk({ service: name })
               : null,
         reconnect: null,
         others: [
@@ -85,11 +86,11 @@ export const TranscriptionStoppedNoDeps = Html.component({
             .attr("type", "button")
             .disabled(checking)
             .on("click", TranscriptionStoppedMessage.RequestedCheck())
-            .children(checking ? "Checking…" : "Check again"),
+            .children(checking ? words.buttonsChecking : words.buttonsCheckAgain),
           h.a
             .class("button", "primary")
             .attrs({ href: site, target: "_blank", rel: "noreferrer" })
-            .children(`Open ${name}`, Icon(h, ArrowUpRight).class("external")),
+            .children(words.buttonsOpen({ name }), Icon(h, ArrowUpRight).class("external")),
         ],
       });
     }
@@ -109,7 +110,7 @@ export const TranscriptionStoppedNoDeps = Html.component({
           key: "transcription-disconnected",
           mark,
           title,
-          meaning: "Lumkin can't transcribe audio until you reconnect.",
+          meaning: words.reconnectTranscription,
           reconnect: TranscriptionStoppedMessage.RequestedReconnect(),
         });
   },

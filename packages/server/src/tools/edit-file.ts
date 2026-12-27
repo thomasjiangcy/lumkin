@@ -1,9 +1,13 @@
+import { diff } from "node:util";
+
 import { Effect, Schema } from "effect";
 
 import { readAll, writeAll } from "#environment/environment.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const largest = 10_000_000;
+const addedLine = -1;
+const removedLine = 1;
 
 type Edit = { readonly oldText: string; readonly newText: string };
 type Replacement = { readonly index: number; readonly length: number; readonly newText: string };
@@ -193,6 +197,28 @@ const apply = (path: string, content: string, edits: ReadonlyArray<Edit>) => {
   return { changed, replacements };
 };
 
+const linesIn = (text: string) => (text === "" ? [] : text.replace(/\n$/, "").split("\n"));
+
+const changedLines = (content: string, replacements: ReadonlyArray<Replacement>) => {
+  const changes = wholeLines(content, content, replacements).flatMap(
+    ({ index, length, newText }) => {
+      const end = index + length;
+      const joinsNext = newText !== "" && !newText.endsWith("\n") && end < content.length;
+      const next = joinsNext ? content.slice(end).split("\n", 1).join("") : "";
+
+      return diff(
+        linesIn(content.slice(index, end) + (joinsNext ? `${next}\n` : "")),
+        linesIn(newText + next),
+      );
+    },
+  );
+
+  return {
+    added: changes.filter(([change]) => change === addedLine).length,
+    removed: changes.filter(([change]) => change === removedLine).length,
+  };
+};
+
 const endingAt = (content: string, offset: number) => {
   let lineFeed = content.indexOf("\n", offset);
   if (lineFeed === -1) {
@@ -293,8 +319,11 @@ export const editFile = makeTool({
         Effect.mapError(({ message }) => new ToolFailed({ message })),
       );
 
-      return text(
-        `Replaced ${edits.length} ${edits.length === 1 ? "block" : "blocks"} in ${path}.`,
-      );
+      return {
+        content: text(
+          `Replaced ${edits.length} ${edits.length === 1 ? "block" : "blocks"} in ${path}.`,
+        ),
+        file: { path, ...changedLines(content, replacements) },
+      };
     }),
 });

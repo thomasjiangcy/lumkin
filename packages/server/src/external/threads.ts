@@ -77,6 +77,27 @@ export const takeOverWorkspace = Effect.fn("external.takeOverWorkspace")(functio
   `;
 });
 
+export const groupNames = Effect.fn("external.groupNames")(function* (
+  workspaceIds: ReadonlyArray<string>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Array(Id),
+    Result: Schema.Struct({ id: Id, name: Schema.String }),
+    execute: (ids) => sql`
+      select value as id, (
+        select json_extract(payload, '$.chat.title') from external_messages
+        join external_threads on external_threads.id = external_thread_id
+        where workspace_id = value and direction = 'in'
+        order by external_messages.seq desc limit 1
+      ) as name
+      from json_each(${JSON.stringify(ids)}) where name is not null
+    `,
+  });
+
+  return new Map((yield* find([...new Set(workspaceIds)])).map(({ id, name }) => [id, name]));
+});
+
 export const recordReceived = Effect.fn("external.recordReceived")(function* (message: {
   readonly externalThreadId: string;
   readonly externalId: string;
@@ -347,6 +368,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
       about: Schema.NullOr(About),
+      previews: Schema.BooleanFromBit,
       files: Schema.NullOr(Files),
       sent: Schema.Int,
     }),
@@ -354,7 +376,10 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
       select events.seq, events.id as eventId, 'reply' as kind,
         case when events.type = 'sent' then coalesce(json_extract(events.data, '$.name'), '') end as name,
         json_extract(events.data, '$.content') as content, null as why,
-        json_extract(events.data, '$.event') as about, null as files,
+        json_extract(events.data, '$.event') as about,
+        not exists (select 1 from automations
+          where automations.id = json_extract(events.data, '$.automationId')
+            and json_extract(automations.trigger, '$.kind') = 'arrivals') as previews, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -363,7 +388,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           and json_extract(events.data, '$.stopReason') = 'stop'))
         and events.seq >= ${lastSent}
       union all
-      select events.seq, events.id, 'files', null, null, null, null, events.data,
+      select events.seq, events.id, 'files', null, null, null, null, 1, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -380,7 +405,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
               where input.thread_id = events.thread_id and input.type = 'input'
                 and input.seq < events.seq), 0)
           order by responded.seq desc limit 1),
-        null, null,
+        null, 1, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -389,7 +414,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', json_extract(events.data, '$.name'), null,
-        json_extract(events.data, '$.error'), null, null,
+        json_extract(events.data, '$.error'), null, 1, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -401,7 +426,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   });
 
   return (yield* find(externalThreadId)).map(
-    ({ eventId, kind, name, content, why, about, files, sent }) => {
+    ({ eventId, kind, name, content, why, about, previews, files, sent }) => {
       switch (kind) {
         case "failed":
           return { kind, eventId, sent, name, why };
@@ -414,6 +439,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
             sent,
             name,
             about,
+            previews,
             text: (content ?? [])
               .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
               .join("\n\n"),

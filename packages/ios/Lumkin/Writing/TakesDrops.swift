@@ -13,10 +13,9 @@ struct TakesDrops: ViewModifier {
       .onDrop(of: [.item], isTargeted: $isDropping) { items in
         guard isOpen, let writing else { return false }
 
-        let room = max(Attachments.most - writing.attached.count, 0)
-        let files = items.prefix(room).compactMap(PickedFile.init(dropped:))
-        writing.attaching.add(files)
-        if items.count > room { writing.attaching.say(Attachments.tooMany) }
+        let dropped = items.filter { $0.fileType != nil }
+        let files = dropped.prefix(writing.room).compactMap(PickedFile.init(dropped:))
+        writing.attach(files, of: dropped.count)
         return !files.isEmpty
       }
   }
@@ -29,7 +28,7 @@ struct DropVeil: View {
 
   var body: some View {
     if isShown {
-      Text("Drop files to attach them")
+      Text(.Words.filesDrop)
         .font(.lumkinLead)
         .foregroundStyle(.ink)
         .padding(.horizontal, .space16)

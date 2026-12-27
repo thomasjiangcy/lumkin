@@ -54,6 +54,7 @@ export const readFile = makeTool({
     ...pageArguments,
   }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ path, offset, limit }) =>
     Effect.gen(function* () {
@@ -65,7 +66,7 @@ export const readFile = makeTool({
       );
 
       if (Option.isSome(mediaType) && Option.isSome(largest)) {
-        return yield* shown(path, mediaType.value, largest.value);
+        return { content: yield* shown(path, mediaType.value, largest.value), file: { path } };
       }
 
       const page = yield* readPage(Stream.decodeText(env.readFile(path)), {
@@ -77,6 +78,6 @@ export const readFile = makeTool({
         return yield* new ToolFailed({ message: `${path} isn't a text file.` });
       }
 
-      return text(formatPage(page, offset));
+      return { content: text(formatPage(page, offset)), file: { path } };
     }),
 });

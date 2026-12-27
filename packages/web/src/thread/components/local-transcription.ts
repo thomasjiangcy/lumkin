@@ -5,14 +5,16 @@ import { Schema } from "effect";
 import { localModel } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
 import { AskFlag, AskHead, Download, DownloadBar, downloadWords } from "./ask.ts";
+import { around, gap } from "@lumkin/words/around.ts";
+import { words } from "#words.ts";
 
 export const LocalTranscription = Schema.Struct({
   state: Schema.Literals(["absent", "downloading", "failed", "unused", "starting", "ready"]),
   download: Schema.optionalKey(Download),
 });
 
-const Out = <M>(h: Html.H<M>, href: string, words: string) =>
-  h.a.class("out").attrs({ href, target: "_blank", rel: "noreferrer" }).children(words);
+const Out = <M>(h: Html.H<M>, href: string, label: string) =>
+  h.a.class("out").attrs({ href, target: "_blank", rel: "noreferrer" }).children(label);
 
 export const LocalTranscriptionAsk = <M>(
   h: Html.H<M>,
@@ -30,18 +32,17 @@ export const LocalTranscriptionAsk = <M>(
   const downloading = state === "downloading";
   const status =
     state === "absent"
-      ? [
-          "Runs free on your server, in ",
-          Out(h, localModel.languagesPage, localModel.languages),
-          ".",
-        ]
+      ? around(
+          words.transcriptionCardRunsFree({ languages: gap }),
+          Out(h, localModel.languagesPage, words.transcriptionCardLanguages),
+        )
       : [
           state === "failed"
-            ? "The download stopped"
+            ? words.transcriptionCardStopped
             : !downloading
-              ? "On your server"
+              ? words.transcriptionCardOnServer
               : download === undefined
-                ? "Downloading…"
+                ? words.buttonsDownloading
                 : downloadWords(download),
         ];
 
@@ -52,7 +53,7 @@ export const LocalTranscriptionAsk = <M>(
     .children(
       AskHead(
         h,
-        { id: title, mark: Icon(h, AudioLines), title: "Let Lumkin transcribe audio" },
+        { id: title, mark: Icon(h, AudioLines), title: words.cardsTranscription },
         AskFlag(h, options.flag),
       ),
       h.div.class("ask-row").children(
@@ -62,7 +63,8 @@ export const LocalTranscriptionAsk = <M>(
               .class("plan-name")
               .children(
                 Out(h, localModel.page, localModel.name),
-                state === "absent" && h.span.class("recommended").children("Recommended"),
+                state === "absent" &&
+                  h.span.class("recommended").children(words.transcriptionCardRecommended),
               ),
             h.span
               .class("plan-status", state === "failed" && "flagged")
@@ -73,7 +75,10 @@ export const LocalTranscriptionAsk = <M>(
         downloading
           ? DownloadBar(h, download)
           : state === "ready"
-            ? h.span.class("connected").attr("role", "status").children(Icon(h, Check), "Ready")
+            ? h.span
+                .class("connected")
+                .attr("role", "status")
+                .children(Icon(h, Check), words.buttonsReady)
             : h.button
                 .class("button", "primary")
                 .attr("type", "button")
@@ -81,12 +86,12 @@ export const LocalTranscriptionAsk = <M>(
                 .on("click", options.choose)
                 .children(
                   state === "absent"
-                    ? "Download"
+                    ? words.cardsDownload
                     : state === "failed"
-                      ? "Try again"
+                      ? words.buttonsTryAgain
                       : state === "unused"
-                        ? "Use it"
-                        : "Starting…",
+                        ? words.buttonsUseIt
+                        : words.buttonsStarting,
                 ),
       ),
       state !== "ready" &&
@@ -96,13 +101,19 @@ export const LocalTranscriptionAsk = <M>(
             .attr("type", "button")
             .disabled(state === "starting" || options.declining)
             .on("click", options.useCloudflare)
-            .children("Or use Cloudflare for more languages"),
+            .children(words.transcriptionCardOrCloudflare),
           h.button
             .class("button", "quiet")
             .attr("type", "button")
             .disabled(state === "starting" || options.declining)
             .on("click", downloading ? options.cancel : options.decline)
-            .children(downloading ? "Cancel" : options.declining ? "Skipping…" : "Not now"),
+            .children(
+              downloading
+                ? words.buttonsCancel
+                : options.declining
+                  ? words.buttonsSkipping
+                  : words.buttonsNotNow,
+            ),
         ),
     );
 };

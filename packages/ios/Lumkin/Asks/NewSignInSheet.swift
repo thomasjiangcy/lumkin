@@ -52,21 +52,24 @@ struct NewSignInSheet: View {
       CloseButton { dismiss() }.disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
+    .modifier(FillsWidth())
     .modifier(Fitted(height: height))
     .presentationDragIndicator(.visible)
     .presentationBackground(.surface)
     .tint(.ink)
   }
 
-  private let failure = "That didn't go through. Check your connection, and try again."
+  private var failure: String { String(words: .Words.cardsFailed) }
 
   private var no: some View {
-    Button(answering == .notMine ? "Signing out…" : "No, sign it out") { give(.notMine) }
-      .buttonStyle(.lumkin(.quiet, busy: answering == .notMine))
+    Button(answering == .notMine ? .Words.newSignInSigningOut : .Words.newSignInNo) {
+      give(.notMine)
+    }
+    .buttonStyle(.lumkin(.quiet, busy: answering == .notMine))
   }
 
   private var yes: some View {
-    Button("Yes, it was me") { give(.mine) }
+    Button(.Words.newSignInYes) { give(.mine) }
       .buttonStyle(.lumkin(.primary, busy: answering == .mine))
   }
 

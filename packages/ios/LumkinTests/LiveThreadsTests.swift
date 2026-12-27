@@ -42,6 +42,7 @@ func following(
   @Test func showsWhatIsSaidElsewhereAsItHappens() async throws {
     try await following(as: RealLumkin.session()) { threads in
       #expect(threads.connection == .connected)
+      #expect(Language.chosen == "en")
       #expect(!threads.main.said.contains("New"))
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") {

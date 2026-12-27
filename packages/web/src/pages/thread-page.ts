@@ -7,6 +7,7 @@ import { Id } from "@lumkin/api/ids.ts";
 
 import { Icon } from "#components/icons.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
+import { words } from "#words.ts";
 
 export const PageRoute = Route.union({
   Main: Route.make("/", {
@@ -160,20 +161,20 @@ export const ThreadPage = Html.component({
               h.div.class("thread-backdrop").on("click", ThreadPageMessage.ClosedThread()),
               h.section
                 .class("thread-panel")
-                .attr("aria-label", "Thread")
+                .attr("aria-label", words.threadTitle)
                 .children(
                   h.header
                     .class("thread-bar")
                     .children(
                       h.button
                         .class("button", "quiet", "back")
-                        .attrs({ type: "button", "aria-label": "Back to the main thread" })
+                        .attrs({ type: "button", "aria-label": words.threadBack })
                         .on("click", ThreadPageMessage.ClosedThread())
                         .children(Icon(h, ChevronLeft)),
-                      h.h2("Thread"),
+                      h.h2(words.threadTitle),
                       h.button
                         .class("button", "quiet", "close")
-                        .attrs({ type: "button", "aria-label": "Close the thread" })
+                        .attrs({ type: "button", "aria-label": words.threadClose })
                         .on("click", ThreadPageMessage.ClosedThread())
                         .children(Icon(h, X)),
                     ),

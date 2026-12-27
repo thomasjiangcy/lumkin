@@ -5,16 +5,15 @@ import { Option } from "effect";
 
 import type { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
-import { failureWords, type Why } from "#domain/failures.ts";
-import {
-  runningStep,
-  summaryOf,
-  type Item,
-  type ThreadOn,
-  type ToolWords,
-} from "#domain/thread.ts";
+import { around, gap } from "@lumkin/words/around.ts";
+import { inTurn } from "@lumkin/words/in-turn.ts";
+import { capital } from "@lumkin/words/capital.ts";
+import { failureWords, type Why } from "@lumkin/words/failures.ts";
+import { runningStep, summaryOf, type Item, type ThreadOn } from "#domain/thread.ts";
+import type { ToolWords } from "#domain/tool-words.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { words } from "#words.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { SentFile } from "./attachments.ts";
 import { type Clock, dayLabel, eventTime, resetsAt, timeOf } from "./clock.ts";
@@ -30,19 +29,19 @@ export const EarlierFailed = (h: H) =>
     .class("failed", "earlier-failed")
     .attr("role", "status")
     .children(
-      "Earlier messages didn't load. ",
-      h.button
-        .class("inline")
-        .attr("type", "button")
-        .on("click", ThreadViewMessage.NearedEarlier())
-        .children("Try again"),
+      ...around(
+        words.sentences({ first: words.threadEarlierFailed, second: gap }),
+        h.button
+          .class("inline")
+          .attr("type", "button")
+          .on("click", ThreadViewMessage.NearedEarlier())
+          .children(words.buttonsTryAgain),
+      ),
     );
-
-export const countWords = (count: number) => `${count} ${count === 1 ? "reply" : "replies"}`;
 
 export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
   const marked = !current && (thread.unread || thread.asking);
-  const doing = thread.asking ? "Waiting for you" : thread.working && "Lumkin is replying";
+  const doing = thread.asking ? words.cardsWaiting : thread.working && words.threadLumkinReplying;
 
   return (
     (thread.replies > 0 || thread.working) &&
@@ -52,26 +51,29 @@ export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
       .attrs({
         type: "button",
         title: thread.asking
-          ? "Lumkin is waiting for your answer in this thread"
+          ? words.threadWaitingHere
           : thread.working
-            ? "Lumkin is replying in this thread"
-            : "Open the thread",
+            ? words.threadReplyingHere
+            : words.threadOpen,
         "aria-label": [
-          thread.unread && !current && "New replies",
-          thread.replies > 0 && countWords(thread.replies),
-          doing !== false ? doing : thread.latest !== null && `Latest: ${plainOf(thread.latest)}`,
+          thread.unread && !current && words.threadNewReplies,
+          thread.replies > 0 && words.threadReplies({ count: thread.replies }),
+          doing !== false
+            ? doing
+            : thread.latest !== null && words.threadLatest({ text: plainOf(thread.latest) }),
         ]
           .filter((part) => part !== false)
-          .join(". "),
+          .reduce((first, second) => words.threadThen({ first, second })),
       })
       .on("click", ThreadViewMessage.ClickedThread({ id: thread.id }))
       .children(
         marked ? h.span.class("dot") : Icon(h, Reply).class("reply-icon"),
-        thread.replies > 0 && h.span.class("count").children(countWords(thread.replies)),
+        thread.replies > 0 &&
+          h.span.class("count").children(words.threadReplies({ count: thread.replies })),
         thread.asking
-          ? h.span.class("preview").children("Waiting for you")
+          ? h.span.class("preview").children(words.cardsWaiting)
           : thread.working
-            ? h.span.class("preview").children("Replying…")
+            ? h.span.class("preview").children(words.threadReplying)
             : thread.latest !== null && h.span.class("preview").children(plainOf(thread.latest)),
       )
   );
@@ -79,14 +81,8 @@ export const ThreadLine = (h: H, thread: ThreadOn, current: boolean) => {
 
 type ThreadLineNode = ReturnType<typeof ThreadLine>;
 
-const Words = (h: H, words: ToolWords, done: boolean) =>
-  h.span
-    .class("words")
-    .children(
-      done ? words.did : words.doing,
-      words.code !== undefined && " ",
-      words.code !== undefined && h.code(words.code),
-    );
+const Words = (h: H, { doing, done, code = "" }: ToolWords, isDone: boolean) =>
+  h.span.class("words").children(...around(capital(isDone ? done : doing), h.code(code)));
 
 const keeps = () => undefined;
 const views = {
@@ -113,7 +109,7 @@ const Said = (h: H, text: string) => {
 const ReplyButton = (h: H, eventId: string) =>
   h.button
     .class("reply")
-    .attrs({ type: "button", title: "Reply in thread", "aria-label": "Reply in thread" })
+    .attrs({ type: "button", title: words.threadReply, "aria-label": words.threadReply })
     .on("click", ThreadViewMessage.ClickedReply({ eventId }))
     .children(Icon(h, Reply).class("reply-icon"));
 
@@ -121,7 +117,12 @@ const Avatar = (h: H, working: boolean) =>
   h.div.class("avatar", working && "working").children(Flame(h));
 
 const lasted = (seconds: number) =>
-  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  seconds < 60
+    ? words.timesSeconds({ seconds: String(seconds) })
+    : words.timesMinutes({
+        minutes: String(Math.floor(seconds / 60)),
+        seconds: String(seconds % 60),
+      });
 
 type Waited = { readonly key: string; readonly seconds: number } | null;
 
@@ -131,7 +132,7 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
   return h.span
     .key(key)
     .onMount(Counting().pipe(Mount.map((seconds) => ThreadViewMessage.Waited({ key, seconds }))))
-    .children("Thinking", seconds >= 5 && ` · ${lasted(seconds)}`);
+    .children(words.thinkingNow, seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
 export const Thinking = (h: H, key: string, waited: Waited) =>
@@ -177,14 +178,14 @@ export const StepsLine = (
                   ? Words(h, step.words, false)
                   : item.pending !== null
                     ? ThinkingWords(h, item.pending, waited)
-                    : "Thinking",
+                    : words.thinkingNow,
             ),
           Icon(h, ChevronRight).class("chevron"),
         ),
       isOpen &&
         h.div
           .class("steps-list")
-          .attrs({ role: "group", "aria-label": "Steps" })
+          .attrs({ role: "group", "aria-label": words.threadSteps })
           .children(item.steps.map((step) => Line(h, step, clock, open, at))),
     );
 };
@@ -248,7 +249,7 @@ export const Line = (
             .disabled(!more)
             .on("click", ThreadViewMessage.ClickedTool({ key: item.key }))
             .children(
-              h.span.class("label").children(item.heading ?? "Thought"),
+              h.span.class("label").children(item.heading ?? words.thinkingThought),
               Icon(h, ChevronRight).class("chevron"),
             ),
           isOpen && h.div.class("thought-text").children(Said(h, item.text)),
@@ -276,10 +277,10 @@ export const Line = (
                 .class("label")
                 .children(
                   Words(h, item.words, done),
-                  item.failed && h.span.class("flag").children(" · failed"),
-                  stopped && h.span.class("aside").children(" · stopped"),
-                  skipped && h.span.class("aside").children(" · skipped"),
-                  waiting && h.span.class("aside").children(" · waiting for you"),
+                  item.failed && h.span.class("flag").children(` · ${words.stepStatesFailed}`),
+                  stopped && h.span.class("aside").children(` · ${words.stepStatesStopped}`),
+                  skipped && h.span.class("aside").children(` · ${words.stepStatesSkipped}`),
+                  waiting && h.span.class("aside").children(` · ${words.stepStatesWaiting}`),
                 ),
               Icon(h, ChevronRight).class("chevron"),
             ),
@@ -311,17 +312,20 @@ export const Line = (
         .class("failed")
         .children(...RunFailure(h, item, clock));
     case "stopped":
-      return h.p.key(item.key).class("stopped").children("Stopped.");
+      return h.p.key(item.key).class("stopped").children(words.threadStopped);
   }
 };
 
 export const NameLine = (h: H, name: string) =>
   h.div.class("name-line").children(Icon(h, AlarmClock), h.span(name));
 
-export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, clock: Clock) =>
-  h.p
+export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, clock: Clock) => {
+  const when = eventTime(event, sent, clock);
+
+  return h.p
     .class("event-line")
-    .children(eventTime(event, sent, clock), event.place !== "" && `, at ${event.place}`);
+    .children(event.place === "" ? when : words.timesAtPlace({ when, place: event.place }));
+};
 
 export type Replies = {
   readonly tap: typeof ThreadViewMessage.Type;
@@ -396,9 +400,9 @@ export const isBubble = (item: Item | undefined) =>
   item?.kind === "steps";
 
 const wordsOf = (why: Why | null, clock: Clock) =>
-  failureWords(why, {
-    resets: (time) => resetsAt(time, clock),
-    until: (time) => timeOf(time, clock),
+  failureWords(words, why, {
+    resets: (time) => words.failuresResets({ when: resetsAt(time, clock) }),
+    waits: (time) => words.failuresWaitUntil({ time: timeOf(time, clock) }),
   });
 
 const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
@@ -406,38 +410,53 @@ const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
     .class("inline")
     .attr("type", "button")
     .on("click", ThreadViewMessage.RequestedReconnect({ connection }))
-    .children("Reconnect");
+    .children(words.failuresReconnect);
 
 const RunFailure = (
   h: H,
   { name, why }: Extract<Item, { kind: "run-failed" }>,
   clock: Clock,
 ): View.Children<typeof ThreadViewMessage.Type, never> => {
-  const words = wordsOf(why, clock);
+  const failure = wordsOf(why, clock);
+
+  const failed = words.failuresRun({ name });
 
   return [
-    `${name} didn't finish. `,
-    why !== null &&
-      h.span.children(
-        [words.said, words.wait].filter((part) => part !== null).join(" "),
-        ...(words.reconnect === null ? [] : [" ", Reconnect(h, words.reconnect), "."]),
-      ),
-    words.detail !== null && h.span.class("said-why").children(words.detail),
+    ...(why === null
+      ? [failed]
+      : around(
+          inTurn(words, failed, gap),
+          h.span.children(
+            ...(failure.reconnect === null
+              ? [inTurn(words, failure.said, failure.wait)]
+              : around(
+                  inTurn(
+                    words,
+                    failure.said,
+                    failure.wait,
+                    words.failuresReconnectNow({ reconnect: gap }),
+                  ),
+                  Reconnect(h, failure.reconnect),
+                )),
+          ),
+        )),
+    failure.detail !== null && h.span.class("said-why").children(failure.detail),
   ];
 };
 
 const Failure = (h: H, why: Why | null, clock: Clock) => {
-  const words = wordsOf(why, clock);
-  const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) => [
-    `${first} `,
-    h.span.children(...then),
-  ];
+  const failure = wordsOf(why, clock);
+  const said = (first: string, ...then: View.Children<typeof ThreadViewMessage.Type, never>) =>
+    around(inTurn(words, first, gap), h.span.children(...then));
 
-  if (words.reconnect !== null) {
-    return said(words.said, Reconnect(h, words.reconnect), ", then send a message to carry on.");
+  if (failure.reconnect !== null) {
+    return said(
+      failure.said,
+      ...around(words.failuresReconnectThen({ reconnect: gap }), Reconnect(h, failure.reconnect)),
+    );
   }
   return [
-    ...said(words.said, [words.wait, words.next].filter((part) => part !== null).join(" ")),
-    words.detail !== null && h.span.class("said-why").children(words.detail),
+    ...said(failure.said, inTurn(words, failure.wait, failure.next)),
+    failure.detail !== null && h.span.class("said-why").children(failure.detail),
   ];
 };

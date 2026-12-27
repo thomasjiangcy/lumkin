@@ -1,0 +1,98 @@
+import Foundation
+
+nonisolated struct Ask: Decodable {
+  private typealias Words = LocalizedStringResource.Words
+
+  struct Subject: Decodable {
+    var kind: String?
+    var account: String?
+    var provider: String?
+    var name: String?
+  }
+
+  let id: String
+  let kind: String
+  var name: String?
+  var to: Subject?
+  var from: Subject?
+  var permission: String?
+
+  var card: OpenCard {
+    let (mark, title) = about
+
+    return OpenCard(
+      id: id, mark: mark, title: String(words: title), needsPasskey: kind == "ios")
+  }
+
+  private var about: (OpenCard.Mark, LocalizedStringResource) {
+    switch kind {
+    case "model": (.flame, Words.cardsModel)
+    case "search": (.globe, Words.cardsSearch)
+    case "google": (.google, Words.cardsConnect(name: String(words: Words.servicesGoogle)))
+    case "telegram": (.telegram, Words.cardsConnect(name: String(words: Words.servicesTelegram)))
+    case "large-files": (.telegram, Words.cardsLargeFiles)
+    case "transcription": (.audioLines, Words.cardsTranscription)
+    case "files": (.hardDrive, Words.cardsFiles)
+    case "machine": (.pcCase, Words.cardsMachine)
+    case "ios": (.tabletSmartphone, Words.cardsApp)
+    case "sign-ins": (.monitorSmartphone, Words.cardsSignIns)
+    case "invite": (.userPlus, name.map { Words.cardsInvite(name: $0) } ?? Words.cardsUnknown)
+    case "switch-model": Self.switching(to: to ?? Subject())
+    case "disconnect": Self.disconnecting(from ?? Subject())
+    case "permission": (.google, Self.permission(permission ?? ""))
+    default: (.flame, Words.cardsUnknown)
+    }
+  }
+
+  private static func switching(to model: Subject) -> (OpenCard.Mark, LocalizedStringResource) {
+    let question =
+      switch (model.name, OpenCard.name(of: model.provider)) {
+      case (nil, let name?): Words.switchModelToYours(name: name)
+      case ("", let name?): Words.switchModelToOwnModel(name: name)
+      case (nil, nil), ("", nil): Words.switchModelUnknown
+      case (let name?, _): Words.switchModelTo(name: name)
+      }
+
+    return (OpenCard.logo(of: model.provider), question)
+  }
+
+  private static func permission(_ asked: String) -> LocalizedStringResource {
+    switch asked {
+    case "read_email": Words.permissionCardReadEmail
+    case "write_drafts": Words.permissionCardWriteDrafts
+    case "organize_email": Words.permissionCardOrganizeEmail
+    case "read_calendars": Words.permissionCardReadCalendars
+    case "change_events": Words.permissionCardChangeEvents
+    default: Words.permissionCardUnknown
+    }
+  }
+
+  private static func disconnecting(_ what: Subject) -> (OpenCard.Mark, LocalizedStringResource) {
+    switch what.kind {
+    case "google":
+      (.google, what.account.map { Words.disconnectTitle(name: $0) } ?? Words.disconnectUnknown)
+    case "model": (OpenCard.logo(of: what.provider), disconnecting(model: what.provider))
+    case "search":
+      (.parallel, Words.disconnectTitle(name: String(words: Words.servicesSearch)))
+    case "transcription": (.audioLines, Words.disconnectTranscription)
+    case "telegram":
+      (
+        .telegram,
+        what.account.map { Words.disconnectTitle(name: "@\($0)") } ?? Words.disconnectUnknown
+      )
+    case "machine":
+      (.pcCase, what.name.map { Words.disconnectMachine(name: $0) } ?? Words.disconnectUnknown)
+    default: (.flame, Words.disconnectUnknown)
+    }
+  }
+
+  private static func disconnecting(model provider: String?) -> LocalizedStringResource {
+    guard let provider, FailureWords.providers.contains(provider) else {
+      return Words.disconnectUnknown
+    }
+    let service = String(words: FailureWords.service(of: provider))
+
+    return provider.hasSuffix("_plan")
+      ? Words.disconnectPlan(service: service) : Words.disconnectKey(service: service)
+  }
+}

@@ -333,11 +333,17 @@ export const make = Effect.fn(function* (url: string) {
         }),
       );
     }),
-    sendMessage: Effect.fn("telegram.sendMessage")(function* (token, chatId, text, html = false) {
+    sendMessage: Effect.fn("telegram.sendMessage")(function* (
+      token,
+      chatId,
+      text,
+      { html = false, previews = true } = {},
+    ) {
       const sent = yield* call(token, "sendMessage", {
         chat_id: chatId,
         text,
         ...(html ? { parse_mode: "HTML" } : {}),
+        ...(previews ? {} : { link_preview_options: { is_disabled: true } }),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
 
       return yield* messageId(sent);
@@ -438,7 +444,7 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
       text: string,
-      html?: boolean,
+      options?: { readonly html?: boolean; readonly previews?: boolean },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendFile: (
       token: Redacted.Redacted<string>,

@@ -62,7 +62,9 @@ const fetched = (url: string) =>
   reachingAnything
     .run({ url }, context)
     .pipe(
-      Effect.map((content) => content.map((part) => ("text" in part ? part.text : "")).join("")),
+      Effect.map(({ content }) =>
+        content.map((part) => ("text" in part ? part.text : "")).join(""),
+      ),
     );
 
 const failure = (url: string, tool = reachingAnything) =>
@@ -100,6 +102,17 @@ it.live(
         "file:///etc/passwd isn't an http or https URL.",
       );
     }).pipe(Effect.scoped),
+);
+
+it.live("tells which page it read, where it ended up and its title", () =>
+  Effect.gen(function* () {
+    const base = `http://127.0.0.1:${yield* startServer}`;
+    const pages = (url: string) =>
+      Effect.map(reachingAnything.run({ url }, context), (given) => given.pages);
+
+    expect(yield* pages(`${base}/old`)).toEqual([{ url: `${base}/docs/plans`, title: "Plans" }]);
+    expect(yield* pages(`${base}/notes.txt`)).toEqual([{ url: `${base}/notes.txt` }]);
+  }).pipe(Effect.scoped),
 );
 
 it.live("won't reach this machine or the local network", () =>

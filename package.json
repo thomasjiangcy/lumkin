@@ -16,7 +16,8 @@
     "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts --reporter=./scripts/vitest/slowest-files.ts",
     "test:watch": "vitest",
     "tokens": "node packages/web/write-tokens.ts && node packages/ios/write-design.ts",
-    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p packages/web"
+    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p packages/web",
+    "words": "node packages/words/write.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

@@ -3,6 +3,7 @@ import UIKit
 
 nonisolated struct FileSource {
   let fetch: @MainActor (SentFile) async throws -> URL
+  let touched: @MainActor (TouchedFile) async throws -> URL
   let asset: @MainActor (SentFile) -> AVURLAsset?
   let upload:
     @MainActor (PreparedFile, _ told: @escaping @MainActor (Double) -> Void) async throws ->
@@ -30,6 +31,9 @@ extension FileSource {
         try kept.keep(fetched, at: place)
       }
       return place
+    } touched: { file in
+      let fetched = try await server.download(file, as: session)
+      return try kept.replace(fetched, at: kept.place(for: file))
     } asset: { file in
       file.hash.map { hash in
         let place = kept.place(for: file, hash: hash)

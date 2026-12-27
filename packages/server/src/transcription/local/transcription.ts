@@ -1,63 +1,15 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import * as sea from "node:sea";
-import { fileURLToPath } from "node:url";
+import { Context, Data, Duration, Effect, Layer, RcRef, Semaphore } from "effect";
 
-import { Context, Data, Duration, Effect, Layer, Queue, RcRef, Semaphore } from "effect";
-
+import { startProgram } from "#programs.ts";
 import { runtime } from "#unpacked.ts";
 import { soundIn } from "../sound.ts";
 import { NotTranscribed, type Transcribe } from "../transcription.ts";
 import { TranscriptionModels } from "./models.ts";
-import type { FromProgram, Models, ToProgram } from "./program.ts";
+import type { Answer, Ask, Start } from "./program.ts";
 
 class NotDownloaded extends Data.TaggedError("NotDownloaded") {}
 
-class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
-
 const partLasts = 300;
-const program = sea.isSea() ? [] : [fileURLToPath(new URL("../../cli/main.ts", import.meta.url))];
-
-const start = Effect.fn("localTranscription.start")(function* (directory: string, models: Models) {
-  const answers = yield* Queue.unbounded<FromProgram>();
-  const child = yield* Effect.acquireRelease(
-    Effect.sync((): ChildProcess => {
-      const stopped = (message: string) => Queue.offerUnsafe(answers, { type: "failed", message });
-      const child = spawn(process.execPath, [...program, "transcribe"], {
-        env: {},
-        serialization: "advanced",
-        stdio: ["ignore", "ignore", "inherit", "ipc"],
-      });
-      child.on("message", (message: FromProgram) => Queue.offerUnsafe(answers, message));
-      child.on("error", ({ message }) => stopped(message));
-      child.on("exit", (code, signal) => stopped(`It stopped with ${signal ?? code}`));
-
-      return child;
-    }),
-    (child) =>
-      Effect.callback<void>((resume) => {
-        if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
-          resume(Effect.void);
-        } else {
-          child.once("exit", () => resume(Effect.void));
-          child.kill("SIGKILL");
-        }
-      }),
-  );
-  const ask = Effect.fnUntraced(function* (message: ToProgram) {
-    yield* Effect.callback<void, Stopped>((resume) => {
-      child.send(message, (error) =>
-        resume(error === null ? Effect.void : Effect.fail(new Stopped({ message: error.message }))),
-      );
-    });
-    const answer = yield* Queue.take(answers);
-
-    return answer.type === "failed" ? yield* new Stopped(answer) : answer;
-  });
-
-  yield* ask({ type: "start", directory, ...models });
-
-  return ask;
-});
 
 export class LocalTranscription extends Context.Service<
   LocalTranscription,
@@ -73,7 +25,9 @@ export class LocalTranscription extends Context.Service<
           acquire: Effect.gen(function* () {
             const { _tag } = yield* finished("transcription");
 
-            return yield* _tag === "Ready" ? start(directory, paths) : new NotDownloaded();
+            return yield* _tag === "Ready"
+              ? startProgram<Start, Ask, Answer>("transcribe", { directory, ...paths })
+              : new NotDownloaded();
           }),
           idleTimeToLive: idle,
         });
@@ -81,7 +35,7 @@ export class LocalTranscription extends Context.Service<
 
         const hear = (audio: Uint8Array, last: boolean) =>
           RcRef.get(running).pipe(
-            Effect.flatMap((ask) => ask({ type: "hear", audio, last })),
+            Effect.flatMap(({ ask }) => ask({ audio, last })),
             Effect.timeout(Duration.minutes(10)),
             Effect.onError(() => RcRef.invalidate(running)),
             Effect.scoped,

@@ -4,13 +4,11 @@ import { Schema } from "effect";
 
 import { Icon } from "#components/icons.ts";
 import { KeyFields } from "./ask.ts";
+import { words } from "#words.ts";
 
 export const AppKey = Schema.Struct({ id: Schema.Int, hash: Schema.String });
 
 type Typed = { readonly appId: string; readonly appHash: string };
-
-export const keyRefusedWords =
-  "Telegram didn't accept that key. Copy both again from my.telegram.org.";
 
 export const halfTyped = ({ appId, appHash }: Typed) =>
   (appId.trim() === "") !== (appHash.trim() === "");
@@ -40,15 +38,14 @@ export const AppKeySteps = <M>(
       h.a
         .class("button", "ask-open")
         .attrs({ href: "https://my.telegram.org/apps", target: "_blank", rel: "noreferrer" })
-        .children("Open my.telegram.org", Icon(h, ArrowUpRight).class("external")),
-      h.p
-        .class("ask-note")
         .children(
-          "Log in with your phone number and the code Telegram sends you. Under API development tools, make an app if you haven't. Any name works.",
+          words.buttonsOpen({ name: "my.telegram.org" }),
+          Icon(h, ArrowUpRight).class("external"),
         ),
+      h.p.class("ask-note").children(words.telegramCardGetKey),
     ),
     h.li.children(
-      h.p.class("ask-note").children("Paste its App api_id and App api_hash."),
+      h.p.class("ask-note").children(words.telegramCardPasteKey),
       KeyFields(h, {
         fields: [
           { name: "App api_id", value: options.appId, update: options.updatedId },

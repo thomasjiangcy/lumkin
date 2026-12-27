@@ -94,7 +94,7 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 const context = { threadId: main, callId: "call_0" };
 
 const run = (code: string) =>
-  codemode
+  codemode(false)
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -112,14 +112,14 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
       const { accounts } = yield* Google;
 
       expect(yield* Effect.flip(signInAs("ana@example.com"))).toEqual(
-        new GoogleSignInFailed({ reason: "no Google client is saved" }),
+        new GoogleSignInFailed({ problem: { why: "no-client" } }),
       );
 
       yield* setUp;
 
       expect((yield* signInAs("ana@example.com")).account).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
-      expect(render(yield* scriptTools)).toContain(
+      expect(render(yield* scriptTools(false))).toContain(
         "ana@example.com (read email, write drafts, archive email and mark it as read).\n// Finds email threads",
       );
       expect(yield* subjects).toBe("[Returned]\nWelcome Ana");
@@ -138,15 +138,11 @@ it.live("turns down what didn't come from a sign-in started here, or came twice"
       forged.set("state", "forged");
 
       expect(yield* Effect.flip(finish(forged))).toEqual(
-        new GoogleSignInFailed({
-          reason: "it isn't from a sign-in started here, or it took too long",
-        }),
+        new GoogleSignInFailed({ problem: { why: "took-too-long" } }),
       );
       expect((yield* finish(sentBack)).account).toBe("ana@example.com");
       expect(yield* Effect.flip(finish(sentBack))).toEqual(
-        new GoogleSignInFailed({
-          reason: "it isn't from a sign-in started here, or it took too long",
-        }),
+        new GoogleSignInFailed({ problem: { why: "took-too-long" } }),
       );
     }),
   ),
@@ -367,6 +363,14 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
         expect(finished.status).toBe(200);
         expect(yield* finished.text).toBe(
           "Connected ana@example.com. You can close this tab and go back to Lumkin.",
+        );
+
+        const again = yield* HttpClient.get(`/connections/google/finish?${sentBack.toString()}`);
+
+        expect(again.status).toBe(400);
+        expect(again.headers["content-type"]).toBe("text/plain; charset=utf-8");
+        expect(yield* again.text).toBe(
+          "Google didn't finish signing in. It isn't from a sign-in started here, or it took too long. Go back to Lumkin and sign in again.",
         );
 
         expect(answerOf(yield* answeredTurn)).toEqual({

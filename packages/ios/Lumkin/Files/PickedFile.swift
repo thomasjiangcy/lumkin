@@ -20,7 +20,10 @@ extension PickedFile {
   init(_ item: PhotosPickerItem) {
     let isVideo = item.supportedContentTypes.contains { $0.conforms(to: .movie) }
 
-    self.init(name: isVideo ? "Video" : "Photo", type: isVideo ? .movie : .image, isPhoto: true) {
+    self.init(
+      name: String(words: isVideo ? .Words.filesVideo : .Words.filesPhoto),
+      type: isVideo ? .movie : .image, isPhoto: true
+    ) {
       guard let media = try await item.loadTransferable(type: PickedMedia.self) else {
         throw CocoaError(.fileReadUnknown)
       }
@@ -40,18 +43,15 @@ extension PickedFile {
     let place = try placeAside(named: "Video.\(video.pathExtension)")
 
     try FileManager.default.moveItem(at: video, to: place)
-    self.init(name: "Video", type: .movie) { place }
+    self.init(name: String(words: .Words.filesVideo), type: .movie) { place }
   }
 
   init?(dropped item: NSItemProvider) {
-    guard
-      let type = item.registeredContentTypes.first(where: { $0.conforms(to: .data) }),
-      item.suggestedName != nil || !type.conforms(to: .text)
-    else { return nil }
+    guard let type = item.fileType else { return nil }
 
     let arriving = Task { try await Self.copy(dropped: item, as: type) }
     self.init(
-      name: item.suggestedName ?? "File", type: type,
+      name: item.suggestedName ?? String(words: .Words.filesFile), type: type,
       isPhoto: [.jpeg, .png, .heic, .heif].contains(type)
     ) {
       do { return try await arriving.value } catch { throw Lost() }
@@ -95,6 +95,19 @@ nonisolated private struct PickedMedia: Transferable {
 
   init(_ received: ReceivedTransferredFile) throws {
     place = try copyAside(received.file, named: received.file.lastPathComponent)
+  }
+}
+
+extension NSItemProvider {
+  var fileType: UTType? {
+    let types = registeredContentTypes
+    let isLink = types.contains { $0.conforms(to: .url) && !$0.conforms(to: .fileURL) }
+    let isNamed = suggestedName != nil && !isLink
+    guard isNamed || !types.contains(where: { $0.conforms(to: .plainText) }) else { return nil }
+
+    return types.first {
+      $0.conforms(to: .data) && !$0.conforms(to: .url) && (isNamed || !$0.conforms(to: .text))
+    }
   }
 }
 

@@ -9,6 +9,7 @@ import { operatorId } from "#control/members.ts";
 import { Lumkin } from "#cli/serve.ts";
 import { Control } from "#control/control.ts";
 import { newSession } from "#login/sessions.ts";
+import { afterFirstMessage } from "./after-first-message.ts";
 import { freePort } from "../system/lumkin.ts";
 
 export interface Person {
@@ -90,7 +91,11 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
       };
     });
 
-  const events = Effect.map(ask("/threads/main/events"), ({ text }) => JSON.parse(text));
+  const events = Effect.map(ask("/threads/main/events"), ({ text }) => {
+    const thread = JSON.parse(text);
+
+    return { ...thread, events: afterFirstMessage<any>(thread.events) };
+  });
 
   return {
     ask,
@@ -133,7 +138,7 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
             waiting.length === 0 &&
             events.filter(({ type }: { type: string }) => type === "turn-finished").length >=
               turns &&
-            events.at(-1).type === "turn-finished",
+            events.at(-1)?.type === "turn-finished",
         ),
         eventually,
       ),

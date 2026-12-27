@@ -101,11 +101,15 @@ private struct Picture: View {
       if isVisible { loaded = await shelf.loadSmallPicture(of: file) }
     }
     .buttonStyle(.quietPress)
-    .accessibilityLabel(more > 0 ? "\(more) more" : file.name ?? kind)
-    .accessibilityHint(file.isVideo ? "Plays the video" : "Opens the photo")
+    .accessibilityLabel(
+      more > 0 ? String(words: .Words.filesMore(number: "\(more)")) : file.name ?? kind
+    )
+    .accessibilityHint(file.isVideo ? .Words.filesPlaysVideo : .Words.filesOpensPhoto)
   }
 
-  private var kind: String { file.isVideo ? "Video" : "Photo" }
+  private var kind: String {
+    String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+  }
 }
 
 struct PlayMark: View {
@@ -151,7 +155,7 @@ struct AudioRow: View {
         .animation(.change, value: isPlaying)
       }
       .buttonStyle(.quietPress)
-      .accessibilityLabel(isPlaying ? "Pause" : "Play")
+      .accessibilityLabel(isPlaying ? .Words.filesPause : .Words.filesPlay)
       track
       Text(SentFile.length(Int(at > 0 ? at : length)))
         .font(.lumkinNote)
@@ -198,12 +202,12 @@ struct AudioRow: View {
 struct SpokenWords: View {
   let file: SentFile
   let isWaiting: Bool
-  let toggle: (_ folds: Bool, _ change: @escaping () -> Void) -> Void
+  let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
   @Environment(FileShelf.self) private var shelf
 
   var body: some View {
-    if shelf.audio.couldNotPlay(file) { note("Couldn't play this.") }
+    if shelf.audio.couldNotPlay(file) { note(String(words: .Words.filesCouldNotPlay)) }
     if let words = file.words {
       LongWords(text: words, folds: (over: 5, to: 4), toggle: toggle)
     } else if let words = file.note(isWaiting: isWaiting) {
@@ -238,7 +242,8 @@ struct FileRow: View {
           Text(file.shownName)
             .font(.lumkinSmall)
             .truncationMode(.middle)
-          Text(hasFailed ? "Didn't open. Try again" : file.about).font(.lumkinNote).opacity(0.72)
+          Text(hasFailed ? String(words: .Words.filesOpenAgain) : file.about).font(.lumkinNote)
+            .opacity(0.72)
         }
         .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
       }
@@ -248,7 +253,7 @@ struct FileRow: View {
     .buttonStyle(.quietPress)
     .disabled(file.hash == nil)
     .accessibilityElement(children: .combine)
-    .accessibilityHint(file.hash == nil ? "" : "Opens the file")
+    .accessibilityHint(Text(.Words.filesOpensFile), isEnabled: file.hash != nil)
   }
 
   private var isOpening: Bool { file.hash != nil && opener.opening == file.hash }
@@ -256,20 +261,25 @@ struct FileRow: View {
   private var hasFailed: Bool { file.hash != nil && opener.failed == file.hash }
 }
 
-struct Fetching: View {
+struct Turning: View {
   @State private var turns = false
 
+  var body: some View {
+    Circle()
+      .trim(from: 0, to: 0.28)
+      .stroke(.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+      .rotationEffect(.degrees(turns ? 360 : 0))
+      .animation(.linear(duration: .spin).repeatForever(autoreverses: false), value: turns)
+      .onAppear { turns = true }
+  }
+}
+
+struct Fetching: View {
   var body: some View {
     RoundedRectangle(cornerRadius: .cornerControl)
       .fill(.bg)
       .overlay {
-        Circle()
-          .trim(from: 0, to: 0.28)
-          .stroke(.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-          .padding(.space8)
-          .rotationEffect(.degrees(turns ? 360 : 0))
-          .animation(.linear(duration: .spin).repeatForever(autoreverses: false), value: turns)
+        Turning().padding(.space8)
       }
-      .onAppear { turns = true }
   }
 }

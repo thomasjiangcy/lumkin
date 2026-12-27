@@ -2,5 +2,17 @@ import type { Migration } from "#database/migrator.ts";
 import { schema } from "./0001-schema.ts";
 import { firstRows } from "./0002-first-rows.ts";
 import { setups } from "./0003-setups.ts";
+import { notes } from "./0004-notes.ts";
+import { readOnlyAutomations } from "./0005-read-only-automations.ts";
+import { ownAutomations } from "./0006-own-automations.ts";
+import { arrivals } from "./0007-arrivals.ts";
 
-export const migrations: ReadonlyArray<Migration> = [schema, firstRows, setups];
+export const migrations: ReadonlyArray<Migration> = [
+  schema,
+  firstRows,
+  setups,
+  notes,
+  readOnlyAutomations,
+  ownAutomations,
+  arrivals,
+];

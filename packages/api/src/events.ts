@@ -16,6 +16,28 @@ const Usage = Schema.Struct({
 
 const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Json)));
 
+export const Said = Schema.Struct({
+  at: Schema.Int,
+  from: Schema.String,
+  forwardedFrom: Schema.optionalKey(Schema.String),
+  text: Schema.String,
+});
+
+export const Arrivals = Schema.Struct({
+  told: Schema.Array(Schema.Struct({ at: Schema.Int, text: Schema.String })),
+  new: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      source: Schema.String,
+      account: Schema.String,
+      from: Schema.String,
+      at: Schema.Int,
+      title: Schema.String,
+      text: Schema.String,
+    }),
+  ),
+});
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
@@ -24,6 +46,8 @@ export const Input = Schema.Struct({
   automationId: Schema.optionalKey(Id),
   receivedAt: Schema.Int,
   content: Content,
+  recent: Schema.optionalKey(Schema.Array(Said)),
+  arrivals: Schema.optionalKey(Arrivals),
 });
 
 export const ModelFailure = Schema.Struct({
@@ -64,6 +88,17 @@ export const ToolStarted = Schema.Struct({
   arguments: Schema.Json,
 });
 
+export const Page = Schema.Struct({
+  url: Schema.String,
+  title: Schema.optionalKey(Schema.String),
+});
+
+export const TouchedFile = Schema.Struct({
+  path: Schema.String,
+  added: Schema.optionalKey(Schema.Int),
+  removed: Schema.optionalKey(Schema.Int),
+});
+
 export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
@@ -72,6 +107,8 @@ export const ToolFinished = Schema.Struct({
   stopped: Schema.optionalKey(Schema.Boolean),
   sent: Schema.optionalKey(Schema.Array(StoredFile)),
   originals: Schema.optionalKey(Schema.Boolean),
+  pages: Schema.optionalKey(Schema.Array(Page)),
+  file: Schema.optionalKey(TouchedFile),
 });
 
 export const Answered = Schema.Struct({
@@ -90,7 +127,7 @@ export const UpcomingEvent = Schema.Struct({
 });
 
 export const Sent = Schema.Struct({
-  automationId: Id,
+  automationId: Schema.optionalKey(Id),
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
@@ -125,7 +162,7 @@ export const logged = Tuple.map(
 );
 
 export const ThreadEvent = Schema.Union([
-  plainKind("input", Input),
+  plainKind("input", Input.mapFields(Struct.omit(["recent", "arrivals"]))),
   plainKind(
     "model-responded",
     ModelResponded.mapFields(

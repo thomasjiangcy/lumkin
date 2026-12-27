@@ -9,7 +9,9 @@ import { connectedResult } from "#parallel/search.ts";
 import { nowConnected } from "#thread/answers.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
+import { ownersWords } from "#words.ts";
 import { Parallel } from "./parallel.ts";
+import { plainPage } from "./plain-page.ts";
 
 const searchConnected = nowConnected({ kind: "search" }, connectedResult);
 
@@ -41,6 +43,7 @@ export const ParallelHandlers = HttpApiBuilder.group(
 
 const startSignIn = Effect.gen(function* () {
   const parallel = yield* Parallel;
+  const words = yield* ownersWords;
   const { origin } = yield* publicUrl;
   const context = yield* Effect.context<SqlClient.SqlClient | Updates | Wakeup>();
 
@@ -51,10 +54,7 @@ const startSignIn = Effect.gen(function* () {
       Effect.catchTag("ParallelSignInFailed", ({ reason }) =>
         Effect.as(
           Effect.logWarning(`Couldn't start signing in to Parallel: ${reason}`),
-          HttpServerResponse.text(
-            `Parallel didn't start signing in: ${reason}. Go back to Lumkin and try again in a moment.`,
-            { status: 502 },
-          ),
+          plainPage(words.searchPageNotStarted({ service: words.servicesSearch }), 502),
         ),
       ),
       Effect.orDie,

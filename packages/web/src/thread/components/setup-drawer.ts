@@ -6,6 +6,7 @@ import type { ThreadId } from "#queries/read-thread.ts";
 import { Icon } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
 import { titleFor } from "#domain/asks.ts";
+import { words } from "#words.ts";
 
 export const SetupDrawer = <M>(
   h: Html.H<M>,
@@ -31,7 +32,7 @@ export const SetupDrawer = <M>(
           h.div.class("drawer-handle"),
           h.button
             .class("button", "quiet", "drawer-close")
-            .attrs({ type: "button", "aria-label": "Close" })
+            .attrs({ type: "button", "aria-label": words.buttonsClose })
             .on("click", options.close)
             .children(Icon(h, X)),
           AskCard(h, { ask: options.ask, thread: options.thread, origin: options.origin }),

@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { cutPoint, promptSize } from "./compaction.ts";
+import { covered, cutPoint, promptSize } from "./compaction.ts";
 import type { Event, NewEvent } from "./events.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
@@ -84,4 +84,52 @@ it("summarises only what the latest summary didn't cover", () => {
   ]);
 
   expect(cutPoint(events, 1)).toBe(2);
+});
+
+it("counts the notes added beside a message, but not the search that found them", () => {
+  const found = (texts: ReadonlyArray<string>, closest: number): NewEvent => ({
+    type: "notes-found",
+    data: {
+      messageId: "1",
+      added: texts.map((text) => ({
+        id: "n",
+        text,
+        from: null,
+        until: null,
+        ended: false,
+        saidBy: [null],
+        saidOn: "2026-12-01",
+      })),
+      search: {
+        by: "meaning",
+        milliseconds: 1,
+        closest: Array.from({ length: closest }, () => ({ id: "n", score: 0.5 })),
+      },
+    },
+  });
+
+  expect(promptSize(log([found([], 50)]))).toBeLessThan(5);
+  expect(promptSize(log([found([long], 0)]))).toBeGreaterThan(250);
+});
+
+it("summarises with what the thread started with, even when that comes after the cut", () => {
+  const compacted: NewEvent = {
+    type: "compacted",
+    data: { upTo: 1, summary: "Said hi.", provider: "p", model: "m", usage },
+  };
+  const instructions: NewEvent = { type: "instructions", data: { sections: [], tools: {} } };
+  const pinned: NewEvent = { type: "pinned-notes", data: { notes: [] } };
+  const events = log([
+    input(1, "Hi."),
+    instructions,
+    pinned,
+    responded([text("Hello.")]),
+    input(2, "Hi again."),
+    compacted,
+    instructions,
+    pinned,
+    responded([text("Hello again.")]),
+  ]);
+
+  expect(covered(events, 4).map(({ seq }) => seq)).toEqual([1, 2, 3, 4, 6, 7, 8]);
 });

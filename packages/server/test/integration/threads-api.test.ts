@@ -1,10 +1,14 @@
+import { randomUUID } from "node:crypto";
+
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { SqlClient } from "effect/sql";
 
+import { Environments } from "#environment/environments.ts";
 import { declineAsk, openAsk, openCards } from "#thread/asks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
@@ -19,6 +23,7 @@ import { SignedInAsOwner } from "./browser-headers.ts";
 import {
   eventAt,
   inNewDataDirectory,
+  main,
   nothing,
   owner,
   ServerDatabase,
@@ -538,6 +543,74 @@ it.live("sends steps without what they gave back or what's private to the model"
     ]) {
       expect((yield* HttpClient.get(path)).status).toBe(404);
     }
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("opens the file a step touched as it is now, and nothing else", () =>
+  Effect.gen(function* () {
+    const { forThread } = yield* Environments;
+    const workspace = yield* forThread(main);
+    const write = (text: string) =>
+      workspace.writeFile("notes/trip 1.md", Stream.make(new TextEncoder().encode(text)));
+    const open = (id: string, thread = "main") =>
+      HttpClient.get(`/threads/${thread}/step-files/${id}`);
+
+    yield* post("/threads/main/messages", message("Add the hotel to my notes."));
+    const claim = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(claim);
+    const finish = (toolCallId: string, file?: { readonly path: string }) =>
+      appendEvent(claim, {
+        type: "tool-finished",
+        data: { toolCallId, content: [], isError: false, ...(file && { file }) },
+      });
+    const touched = yield* finish("call-1", { path: "notes/trip 1.md" });
+    const ran = yield* finish("call-2");
+
+    expect((yield* open(touched.id)).status).toBe(404);
+    yield* write("One hotel.");
+    yield* write("Two hotels.");
+
+    const opened = yield* open(touched.id);
+    expect(opened.status).toBe(200);
+    expect(yield* opened.text).toBe("Two hotels.");
+    expect(opened.headers).toMatchObject({
+      "content-type": "text/markdown",
+      "content-disposition": "attachment; filename*=UTF-8''trip%201.md",
+      "content-security-policy": "sandbox; default-src 'none'",
+      "cache-control": "private, no-store",
+    });
+    expect((yield* open(ran.id)).status).toBe(404);
+    expect((yield* open(touched.id, side)).status).toBe(404);
+    expect((yield* open(nothing)).status).toBe(404);
+    const folder = yield* finish("call-3", { path: "notes" });
+    expect((yield* open(folder.id)).status).toBe(404);
+  }).pipe(Effect.provide(TestServer)),
+);
+
+it.live("opens a group's files from the group's own workspace", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`insert into external_threads
+      values (${randomUUID()}, 'telegram', '-100', 'shared', ${side}, ${randomUUID()}, null, 0)`;
+    const { forThread } = yield* Environments;
+    for (const [thread, text] of [
+      [main, "Mine."],
+      [side, "Ours."],
+    ] as const) {
+      const { writeFile } = yield* forThread(thread);
+      yield* writeFile("trip.md", Stream.make(new TextEncoder().encode(text)));
+    }
+
+    yield* post(`/threads/${side}/messages`, message("What's the plan?"));
+    const claim = Option.getOrThrow(yield* claimThread());
+    yield* takeInputs(claim);
+    const touched = yield* appendEvent(claim, {
+      type: "tool-finished",
+      data: { toolCallId: "call-1", content: [], isError: false, file: { path: "trip.md" } },
+    });
+
+    const opened = yield* HttpClient.get(`/threads/${side}/step-files/${touched.id}`);
+    expect(yield* opened.text).toBe("Ours.");
   }).pipe(Effect.provide(TestServer)),
 );
 

@@ -40,7 +40,6 @@ import { FollowLatest, latest, NearEarlier } from "./follow-latest.ts";
 import { dimensionsOf } from "./video-dimensions.ts";
 import {
   Bubble,
-  countWords,
   EarlierFailed,
   Files,
   isBubble,
@@ -54,6 +53,7 @@ import {
   ThreadLine,
 } from "./thread-lines.ts";
 import { ThreadViewMessage } from "./thread-view-message.ts";
+import { words } from "#words.ts";
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
   OpenedThread: { id: Id },
@@ -161,15 +161,13 @@ export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile
               request.status === 413
                 ? tooLarge
                 : request.status === 507
-                  ? "The server is out of room."
+                  ? words.filesNoRoom
                   : request.status === 503
-                    ? "Files can't be saved right now. Remove it, and try again in a moment."
-                    : "Couldn't upload. Remove it, and try again.",
+                    ? words.filesCannotSave
+                    : words.filesNotUploaded,
             );
           });
-          request.addEventListener("error", () =>
-            failed("Couldn't upload. Check your connection, remove it, and try again."),
-          );
+          request.addEventListener("error", () => failed(words.filesNotUploadedOffline));
           request.open("POST", "/files");
           request.setRequestHeader("content-type", file.type || "application/octet-stream");
           request.send(file);
@@ -378,7 +376,7 @@ export const ThreadView = Html.component({
         attachedCount: (count) => count + taken.length,
         notice: (notice) =>
           taken.length < files.length
-            ? `A message can have at most ${filesPerMessage} files.`
+            ? words.filesTooMany({ most: String(filesPerMessage) })
             : notice,
         attached: (attached) => [
           ...attached,
@@ -478,7 +476,7 @@ export const ThreadView = Html.component({
         attached: (attached) => [
           ...files.map((file, index) => ({
             key: `file-${$.model.attachedCount + index + 1}`,
-            name: file.name ?? "Untitled",
+            name: file.name ?? words.filesUntitled,
             mediaType: file.mediaType,
             size: file.size,
             preview: pictures.has(file.mediaType) ? `/files/${file.hash}` : null,
@@ -489,7 +487,7 @@ export const ThreadView = Html.component({
           })),
           ...attached,
         ],
-        notice: "That didn't send. Check your connection, and try again.",
+        notice: words.threadNotSent,
       });
     },
     ScrolledThread: ($, { atLatest }) => $.evolve({ atLatest }),
@@ -511,7 +509,7 @@ export const ThreadView = Html.component({
     FinishedStop: ($, { stopped }) =>
       $.evolve({
         stopping: false,
-        notice: stopped ? null : "That didn't stop Lumkin. Check your connection, and try again.",
+        notice: stopped ? null : words.threadNotStopped,
       }),
     ConnectedModel: ($) => $.evolve({ welcome: "connected" }).run(WaitToWelcome.make({ ms: 900 })),
     WaitedToWelcome: ($) =>
@@ -630,12 +628,22 @@ export const ThreadView = Html.component({
     const offline = loaded && !thread.value.connected;
     const showSteps = !loaded || thread.value.showSteps;
     const steps = folded(items, working);
-    const groups = exchanges(
-      steps.filter(
-        (item, index) =>
-          showSteps || item.kind !== "steps" || (item.running && steps[index + 1]?.kind !== "said"),
-      ),
-    );
+    const introducing =
+      welcome !== null &&
+      items.length > 0 &&
+      items.every(
+        (item) => item.kind === "day" || (item.kind === "sent" && item.automationId === null),
+      );
+    const groups = introducing
+      ? []
+      : exchanges(
+          steps.filter(
+            (item, index) =>
+              showSteps ||
+              item.kind !== "steps" ||
+              (item.running && steps[index + 1]?.kind !== "said"),
+          ),
+        );
     const ruled =
       loaded && newAfter !== null && ruleFor === h.props.showing
         ? firstNew(
@@ -713,13 +721,19 @@ export const ThreadView = Html.component({
         case "files":
           return Files(h, item, !isBubble(next), clock);
         case "sent":
-          return Bubble(h, item, NameLine(h, item.event?.title ?? item.name ?? "Reminder"), {
-            about: item.event !== null && EventLine(h, item.event, item.time, clock),
-            last: true,
-            working: false,
-            thread: threadLine(item.key),
-            reply: reply(item.key),
-          });
+          return Bubble(
+            h,
+            item,
+            item.automationId !== null &&
+              NameLine(h, item.event?.title ?? item.name ?? words.threadReminder),
+            {
+              about: item.event !== null && EventLine(h, item.event, item.time, clock),
+              last: true,
+              working: false,
+              thread: threadLine(item.key),
+              reply: reply(item.key),
+            },
+          );
         case "connected":
         case "failed":
         case "run-failed":
@@ -741,15 +755,19 @@ export const ThreadView = Html.component({
           parentOf(parent, h.props.timeZone).map((item, index, all) =>
             drawn(item, all[index - 1], all[index + 1]),
           ),
-          replies > 0 && h.div.class("replies-rule").children(countWords(replies)),
+          replies > 0 &&
+            h.div.class("replies-rule").children(words.threadReplies({ count: replies })),
         );
     const more = AsyncResult.isSuccess(earlier) ? earlier.value.more._tag : null;
     const didntLoad = more === "Failed" || AsyncResult.isFailure(earlier);
     const canLoad = more === "Available" || (!back && loaded && thread.value.earlier !== null);
-    const greets = loaded && items.length === 0 && h.props.thread === "main";
-    const introduces = welcome === null ? closed : welcome !== "going";
+    const greets = loaded && (introducing || items.length === 0) && h.props.thread === "main";
+    const introduces = welcome === null ? closed : introducing || welcome !== "going";
 
-    const page = h.div.class("thread", offline && "offline", greets && "empty");
+    const unsent = attached.length > 0 || sent.some(({ queueId }) => queueId === null);
+    const page = h.div
+      .class("thread", offline && "offline", greets && "empty")
+      .attr("data-unsent", unsent ? "" : undefined);
 
     return (
       closed
@@ -778,15 +796,16 @@ export const ThreadView = Html.component({
           .children(
             greets &&
               h.div
-                .class("hello", welcome === "fading" && "leaves", welcome === "going" && "arrives")
+                .class(
+                  "hello",
+                  (welcome === "fading" || (welcome === "going" && introducing)) && "leaves",
+                  welcome === "going" && introducing && "gone",
+                  welcome === "going" && !introducing && "arrives",
+                )
                 .children(
                   Flame(h),
-                  h.h1(introduces ? "Hi, I'm Lumkin." : greeting(clock)),
-                  h.p(
-                    introduces
-                      ? "Connect a provider below, and we can get started."
-                      : "Tell me what's on your plate, or ask me anything.",
-                  ),
+                  h.h1(introduces ? words.helloTitle : greeting(clock)),
+                  h.p(introduces ? words.helloConnect : words.helloAsk),
                 ),
             on,
             didntLoad && EarlierFailed(h),
@@ -797,7 +816,8 @@ export const ThreadView = Html.component({
                 .class("exchange")
                 .children(
                   group.items.flatMap((item, index) => [
-                    item.key === ruled && h.div.key("new-rule").class("new-rule").children("New"),
+                    item.key === ruled &&
+                      h.div.key("new-rule").class("new-rule").children(words.threadNew),
                     drawn(item, group.items[index - 1], group.items[index + 1]),
                   ]),
                   group === last && modelCard !== false && aside("model").children(modelCard),
@@ -815,7 +835,7 @@ export const ThreadView = Html.component({
         working && draft.trim() === "" && attached.length === 0,
         offline,
         closed,
-        h.props.thread === "main" ? "Write to Lumkin" : "Reply in thread",
+        h.props.thread === "main" ? words.threadWrite : words.threadReply,
         onComposer,
         model === undefined &&
           telegram === null &&
@@ -870,7 +890,7 @@ export const ThreadView = Html.component({
                 }),
             ),
       ),
-      dropping && h.div.class("drop").children(h.p("Drop files to attach them")),
+      dropping && h.div.class("drop").children(h.p(words.filesDrop)),
       drawer !== null &&
         at !== null &&
         SetupDrawer(h, {
