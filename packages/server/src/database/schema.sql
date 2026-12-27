@@ -346,7 +346,7 @@ CREATE TABLE calendar_events (
       added_by text references people (id),
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null,
+      changed_at integer not null, creator text,
       unique (calendar_id, external_id),
       unique (series_id, original_start),
       check ((series_id is null) = (original_start is null)),
@@ -474,5 +474,25 @@ CREATE TRIGGER automations_keep_their_maker before update of made_by on automati
 
 CREATE TABLE planned_threads (
       thread_id text primary key references threads (id),
+      up_to integer not null
+    ) strict;
+
+CREATE TABLE arrivals (
+      id text primary key,
+      source text not null check (source in ('email', 'calendar')),
+      account text not null,
+      external_id text not null,
+      sender text not null,
+      title text not null,
+      text text not null,
+      arrived_at integer not null,
+      sorted_as text check (sorted_as in ('noise', 'soon', 'later')),
+      created_at integer not null,
+      unique (source, account, external_id, arrived_at)
+    ) strict;
+
+CREATE TABLE email_checks (
+      account text primary key,
+      started_at integer not null,
       up_to integer not null
     ) strict;

@@ -192,6 +192,54 @@ it.live("copies a person's calendars in, but not hidden ones, and keeps them cur
   ),
 );
 
+it.live("notes what other people add, change and remove, but not the owner or a feed", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const arrived = sql`select sender, title, text from arrivals order by rowid`;
+      const on = (day: string) => ({ start: at(`${day}T12:00`), end: at(`${day}T13:00`) });
+      const theirs = { creator: { email: bo } };
+      google.put(ana, { id: "known", summary: "Known", ...on("2026-12-26"), ...theirs });
+      yield* signInAs(ana);
+      yield* listed();
+      expect(yield* arrived).toEqual([]);
+
+      google.put(ana, { id: "lunch", summary: "Lunch", ...on("2026-12-24"), ...theirs });
+      google.put(ana, { id: "gym", summary: "Gym", ...on("2026-12-24"), creator: { email: ana } });
+      google.put(ana, { id: "past", summary: "Past", ...on("2026-12-01"), ...theirs });
+      google.put("holidays", { id: "eve", summary: "Eve", ...on("2026-12-31"), ...theirs });
+      google.change(ana, "known", { ...on("2026-12-27"), location: "Ebisu" });
+      yield* later;
+      yield* listed();
+      google.remove(ana, "lunch");
+      google.change(ana, "gym", on("2026-12-25"));
+      yield* later;
+      yield* listed();
+      yield* later;
+      yield* listed();
+
+      const from = { sender: bo };
+      expect(yield* arrived).toEqual([
+        {
+          ...from,
+          title: "Known",
+          text: "Changed event, 2026-12-27T12:00 to 2026-12-27T13:00 Asia/Tokyo, at Ebisu",
+        },
+        {
+          ...from,
+          title: "Lunch",
+          text: "New event, 2026-12-24T12:00 to 2026-12-24T13:00 Asia/Tokyo",
+        },
+        {
+          ...from,
+          title: "Lunch",
+          text: "Removed or cancelled, 2026-12-24T12:00 to 2026-12-24T13:00 Asia/Tokyo",
+        },
+      ]);
+    }),
+  ),
+);
+
 it.live("shows a repeating event as its service does: skipped, moved and lone dates", () =>
   withCalendars((google) =>
     Effect.gen(function* () {

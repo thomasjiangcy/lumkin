@@ -50,8 +50,13 @@ export const defaultModel = "gpt-6.2-sol";
 
 export const defaultAnthropicModel = "claude-sonnet-5-6";
 
+export const smallModel = "gpt-6-luna";
+
+export const smallClaudeModel = "claude-haiku-5-5";
+
 const defaultEfforts: Readonly<Record<string, Effort>> = {
   [defaultModel]: "low",
+  [smallModel]: "low",
   [defaultAnthropicModel]: "medium",
 };
 
