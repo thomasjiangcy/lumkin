@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.0 (2026-12-27)
+
+### Added
+
+- Write to people first, once their model is connected ([#367](https://github.com/thomasjiangcy/lumkin/pull/367))
+- Let an automation only read, and show it the recent chat ([#368](https://github.com/thomasjiangcy/lumkin/pull/368))
+- Let Lumkin set things up for later by itself ([#369](https://github.com/thomasjiangcy/lumkin/pull/369))
+- Collect new email and calendar changes, and sort them ([#370](https://github.com/thomasjiangcy/lumkin/pull/370))
+- Tell the owner what matters in what's new ([#371](https://github.com/thomasjiangcy/lumkin/pull/371))
+
 ## 0.20.0 (2026-12-26)
 
 ### Fixed
