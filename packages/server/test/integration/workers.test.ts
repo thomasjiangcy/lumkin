@@ -298,7 +298,7 @@ it.live(
         "workspace__shell",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
-        JSON.stringify(render(instructionsIn("shared"))),
+        JSON.stringify(render(instructionsIn("shared", false))),
       );
       expect(own.tools).toEqual([
         "current_time",
@@ -350,7 +350,7 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-const startRun = Effect.fnUntraced(function* (home: string) {
+const startRun = Effect.fnUntraced(function* (home: string, readOnly = false) {
   const sql = yield* SqlClient.SqlClient;
   const run = yield* startAlone();
   const automation = randomUUID();
@@ -361,6 +361,7 @@ const startRun = Effect.fnUntraced(function* (home: string) {
       thread_id: home,
       name: "Bins reminder",
       instructions: "Remind us about the bins.",
+      read_only: readOnly ? 1 : 0,
       trigger: "{}",
       enabled_at: 0,
       created_at: 0,
@@ -510,6 +511,74 @@ it.live("sends an automation's message where it was set up, with only what that 
     expect(JSON.stringify(next.messages)).toMatch(
       /<sent automation=\\"[\da-f-]{36}\\" name=\\"Bins reminder\\">\\nBins go \*\*out\*\* today\.\\n<\/sent>/,
     );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("gives a read-only automation only what reads, and the message it sends", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      {
+        id: "change",
+        match: { hasToolResult: false },
+        reply: [
+          { type: "tool_call", name: "workspace__shell", arguments: { command: "touch made.txt" } },
+        ],
+      },
+      answer,
+    ]);
+
+    yield* Effect.gen(function* () {
+      const group = yield* threadFor("telegram", "-100", "shared");
+
+      for (const home of [yield* mainThread(), group.threadId]) {
+        const { run } = yield* startRun(home, true);
+
+        yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "It's time." }] }),
+          HttpClient.execute,
+        );
+        const events = yield* eventsIn(run).pipe(
+          Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+          eventually,
+        );
+
+        expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
+          isError: true,
+        });
+      }
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    const [own, , group] = yield* calls(url);
+
+    expect(own.tools).toEqual([
+      "current_time",
+      "outputs__read",
+      "outputs__grep",
+      "web__fetch",
+      "web__search",
+      "codemode",
+      "machines__list",
+      "settings__read",
+      "history__query",
+      "calendar__list_events",
+      "notes__search",
+      "thread__send_message",
+      "workspace__read",
+    ]);
+    expect(group.tools).toEqual([
+      "current_time",
+      "outputs__read",
+      "outputs__grep",
+      "web__fetch",
+      "web__search",
+      "calendar__list_events",
+      "notes__search",
+      "thread__send_message",
+      "workspace__read",
+    ]);
+    expect(JSON.stringify(own)).toContain("You can only look things up here");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -831,7 +900,7 @@ it.live("keeps what each reply was made with, once for as long as it stays the s
       expect(setupsUsed(yield* log)).toEqual([first?.id, first?.id, second?.id]);
       expect(second).toEqual({ ...first, id: second?.id, time_zone: "Asia/Singapore" });
       expect(first?.version).toBe("dev");
-      expect(first?.instructions).toContain(render(instructionsIn("main")));
+      expect(first?.instructions).toContain(render(instructionsIn("main", false)));
 
       const [asked] = yield* calls(url);
 

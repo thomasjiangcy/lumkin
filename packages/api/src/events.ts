@@ -16,6 +16,13 @@ const Usage = Schema.Struct({
 
 const ProviderData = Schema.optionalKey(Schema.Record(Schema.String, Schema.NullOr(Schema.Json)));
 
+export const Said = Schema.Struct({
+  at: Schema.Int,
+  from: Schema.String,
+  forwardedFrom: Schema.optionalKey(Schema.String),
+  text: Schema.String,
+});
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
@@ -24,6 +31,7 @@ export const Input = Schema.Struct({
   automationId: Schema.optionalKey(Id),
   receivedAt: Schema.Int,
   content: Content,
+  recent: Schema.optionalKey(Schema.Array(Said)),
 });
 
 export const ModelFailure = Schema.Struct({
@@ -138,7 +146,7 @@ export const logged = Tuple.map(
 );
 
 export const ThreadEvent = Schema.Union([
-  plainKind("input", Input),
+  plainKind("input", Input.mapFields(Struct.omit(["recent"]))),
   plainKind(
     "model-responded",
     ModelResponded.mapFields(

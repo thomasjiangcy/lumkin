@@ -30,6 +30,7 @@ const listed = [
   {
     name: "weather-now",
     description: "Says the weather.",
+    annotations: { readOnlyHint: true },
     inputSchema: { type: "object" as const, properties: { city: { type: "string" } } },
     outputSchema: {
       type: "object" as const,
@@ -70,8 +71,8 @@ const tools = () => {
   return server;
 };
 
-const run = (code: string) =>
-  codemode
+const run = (code: string, readOnly = false) =>
+  codemode(readOnly)
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -80,7 +81,7 @@ const run = (code: string) =>
     );
 
 const failure = (code: string) =>
-  Effect.map(Effect.flip(codemode.run({ code }, context)), (error) =>
+  Effect.map(Effect.flip(codemode(false).run({ code }, context)), (error) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
@@ -98,7 +99,7 @@ const connected = Effect.gen(function* () {
 
 it.live("runs a TypeScript script and gives back what it logged and returned", () =>
   Effect.gen(function* () {
-    expect(yield* scriptTools).toEqual([]);
+    expect(yield* scriptTools(false)).toEqual([]);
     expect(
       yield* run('const n: number = 2;\nconsole.log("adding", n);\nreturn { sum: n + n };'),
     ).toBe('adding 2\n[Returned]\n{\n  "sum": 4\n}');
@@ -106,11 +107,33 @@ it.live("runs a TypeScript script and gives back what it logged and returned", (
   }).pipe(Effect.provide(Connected)),
 );
 
+it.live("has only what's said to be read only when that's all it may use", () =>
+  Effect.gen(function* () {
+    yield* connected;
+
+    const [section] = yield* scriptTools(true);
+    expect(section === undefined ? "" : render([section])).toMatch(
+      /signature\.\ntest\.weather_now: Says the weather\.$/,
+    );
+    expect(yield* run('return (await test.weather_now({ city: "Oslo" })).degrees;', true)).toBe(
+      "[Returned]\n21",
+    );
+    const refused = yield* Effect.flip(
+      codemode(true).run({ code: "return await test.add({ a: 1, b: 2 });" }, context),
+    );
+    expect(refused).toMatchObject({ _tag: "ToolFailed" });
+    expect(yield* run('return await docs("email");', true)).not.toMatch(
+      /create_draft|update_draft|email\.update/,
+    );
+    expect(yield* run('return await docs("email");', true)).toContain("email.search");
+  }).pipe(Effect.scoped, Effect.provide(Connected)),
+);
+
 it.live("names each connected service and what its functions do", () =>
   Effect.gen(function* () {
     yield* connected;
 
-    expect(render(yield* scriptTools)).toBe(
+    expect(render(yield* scriptTools(false))).toBe(
       [
         "# Tools for scripts",
         'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
@@ -193,6 +216,6 @@ it.live("says when a service can't be reached", () =>
   Effect.gen(function* () {
     yield* Effect.scoped(connected);
 
-    expect(render(yield* scriptTools)).toContain("test: couldn't list its tools: test: ");
+    expect(render(yield* scriptTools(false))).toContain("test: couldn't list its tools: test: ");
   }).pipe(Effect.provide(Connected)),
 );

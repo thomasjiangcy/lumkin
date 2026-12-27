@@ -19,6 +19,7 @@ export const query = makeTool({
   description,
   parameters: Schema.Struct({ sql: Schema.String }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ sql }, { threadId }) =>
     Effect.flatMap(CalendarSync, ({ latest }) =>

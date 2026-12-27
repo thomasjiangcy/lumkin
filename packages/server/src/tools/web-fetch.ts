@@ -57,6 +57,7 @@ export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
       url: Schema.String.annotate({ description: "An http or https URL." }),
     }),
     replay: "safe",
+    readOnly: true,
     execution: "parallel",
     run: ({ url }) =>
       Effect.gen(function* () {

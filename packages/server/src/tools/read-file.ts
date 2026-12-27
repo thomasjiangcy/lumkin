@@ -54,6 +54,7 @@ export const readFile = makeTool({
     ...pageArguments,
   }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ path, offset, limit }) =>
     Effect.gen(function* () {

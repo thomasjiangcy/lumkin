@@ -408,6 +408,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const environment = yield* Environment;
     const inGroups = toolsFor(
       "shared",
+      false,
       true,
       search,
       mcp,
@@ -422,7 +423,17 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       acting,
     );
 
-    const tools = toolsFor("main", false, search, mcp, environment, sources, connectors, services);
+    const tools = toolsFor(
+      "main",
+      false,
+      false,
+      search,
+      mcp,
+      environment,
+      sources,
+      connectors,
+      services,
+    );
     const run = tools.find(({ name }) => name === "workspace__shell");
 
     expect(tools.map(({ name }) => name)).toEqual([

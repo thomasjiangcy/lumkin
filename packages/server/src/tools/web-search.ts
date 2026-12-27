@@ -39,6 +39,7 @@ export const webSearch = (inGroup: boolean) =>
         }),
     }),
     replay: "safe",
+    readOnly: true,
     execution: "parallel",
     run: (request) =>
       Effect.gen(function* () {

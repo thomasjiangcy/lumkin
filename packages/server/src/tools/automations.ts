@@ -28,7 +28,11 @@ const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).an
 });
 const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:
-    "What to do when the time comes, as instructions to yourself. You won't see this thread then, so include everything you'll need.",
+    "What to do when the time comes, as instructions to yourself. You'll see only this thread's latest messages then, so include everything else you'll need.",
+});
+const readOnly = Schema.Boolean.annotate({
+  description:
+    "True if the work is only looking things up and telling them, so that it can't change anything. False if it has to add, change, book or send something, or use the shell. It can't be changed later: set up a new one and delete the old one instead.",
 });
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000)).annotate({
   description:
@@ -189,14 +193,15 @@ export const createAutomation = makeTool({
   parameters: Schema.Struct({
     name,
     instructions,
+    read_only: readOnly,
     at,
     repeats: repeating,
   }),
   replay: "unsafe",
-  run: (given, { threadId }) =>
+  run: ({ read_only, ...given }, { threadId }) =>
     told(
       Effect.gen(function* () {
-        const made = yield* create(threadId, given);
+        const made = yield* create(threadId, { ...given, readOnly: read_only });
 
         return text(`${given.name} is set for ${yield* when(made)}. Its id is ${made.id}.`);
       }),
@@ -209,6 +214,7 @@ export const listScheduled = makeTool({
     "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Leaves out what's already happened.",
   parameters: noArguments,
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: (_, { threadId }) =>
     told(
@@ -231,6 +237,7 @@ export const listScheduled = makeTool({
                 : paused && trigger.kind === "time"
                   ? [`was for ${yield* shownTime(trigger.start)}`]
                   : []),
+              ...(automation.readOnly ? ["read only"] : []),
               ...(inMain ? [placeOf(automation)] : []),
             ];
 

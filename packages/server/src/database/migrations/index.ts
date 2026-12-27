@@ -3,5 +3,12 @@ import { schema } from "./0001-schema.ts";
 import { firstRows } from "./0002-first-rows.ts";
 import { setups } from "./0003-setups.ts";
 import { notes } from "./0004-notes.ts";
+import { readOnlyAutomations } from "./0005-read-only-automations.ts";
 
-export const migrations: ReadonlyArray<Migration> = [schema, firstRows, setups, notes];
+export const migrations: ReadonlyArray<Migration> = [
+  schema,
+  firstRows,
+  setups,
+  notes,
+  readOnlyAutomations,
+];
