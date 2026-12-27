@@ -24,6 +24,7 @@ import { closeTag, openTag, tag, untagged } from "./tag.ts";
 import {
   afterEach,
   afterEachInPrivate,
+  arrivalsNote,
   declinedNote,
   failedNote,
   notRun,
@@ -32,6 +33,7 @@ import {
   recentNote,
   stoppedNote,
   summaryNote,
+  toldNote,
 } from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
@@ -76,34 +78,50 @@ const enclosed = (
     : [...opened, { type: "text", text: close }];
 };
 
-const recently = (timeZone: string, recent: Message["recent"] = []): ReadonlyArray<UserPart> =>
-  recent.length === 0
+const jsonIn = (
+  name: string,
+  note: string,
+  lines: ReadonlyArray<object>,
+): ReadonlyArray<UserPart> =>
+  lines.length === 0
     ? []
     : [
         {
           type: "text",
           text: tag(
-            "recent",
+            name,
             {},
-            untagged(
-              [
-                recentNote,
-                ...recent.map(({ at, from, forwardedFrom, text }) =>
-                  JSON.stringify({
-                    at: timeIn(timeZone, at),
-                    from,
-                    forwarded_from: forwardedFrom,
-                    text,
-                  }),
-                ),
-              ].join("\n"),
-            ),
+            untagged([note, ...lines.map((line) => JSON.stringify(line))].join("\n")),
           ),
         },
       ];
 
+const recently = (timeZone: string, recent: Message["recent"] = []) =>
+  jsonIn(
+    "recent",
+    recentNote,
+    recent.map(({ at, from, forwardedFrom, text }) => ({
+      at: timeIn(timeZone, at),
+      from,
+      forwarded_from: forwardedFrom,
+      text,
+    })),
+  );
+
+const arrived = (timeZone: string, arrivals: Message["arrivals"] = { told: [], new: [] }) => {
+  const shown = <A extends { readonly at: number }>(each: A) => ({
+    ...each,
+    at: timeIn(timeZone, each.at),
+  });
+
+  return [
+    ...jsonIn("told", toldNote, arrivals.told.map(shown)),
+    ...jsonIn("new", arrivalsNote, arrivals.new.map(shown)),
+  ];
+};
+
 const message = (
-  { id, at, timeZone, guest, automationId, forwardedFrom, content, recent }: Message,
+  { id, at, timeZone, guest, automationId, forwardedFrom, content, recent, arrivals }: Message,
   files: Loaded,
   hasWorkspace: boolean,
 ) => {
@@ -126,7 +144,7 @@ const message = (
         ? parts.map((part) =>
             part.type === "text" ? { ...part, text: untagged(part.text) } : part,
           )
-        : [...parts, ...recently(timeZone, recent)],
+        : [...parts, ...recently(timeZone, recent), ...arrived(timeZone, arrivals)],
       closeTag("message"),
     ),
   );

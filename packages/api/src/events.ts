@@ -23,6 +23,21 @@ export const Said = Schema.Struct({
   text: Schema.String,
 });
 
+export const Arrivals = Schema.Struct({
+  told: Schema.Array(Schema.Struct({ at: Schema.Int, text: Schema.String })),
+  new: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      source: Schema.String,
+      account: Schema.String,
+      from: Schema.String,
+      at: Schema.Int,
+      title: Schema.String,
+      text: Schema.String,
+    }),
+  ),
+});
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
@@ -32,6 +47,7 @@ export const Input = Schema.Struct({
   receivedAt: Schema.Int,
   content: Content,
   recent: Schema.optionalKey(Schema.Array(Said)),
+  arrivals: Schema.optionalKey(Arrivals),
 });
 
 export const ModelFailure = Schema.Struct({
@@ -146,7 +162,7 @@ export const logged = Tuple.map(
 );
 
 export const ThreadEvent = Schema.Union([
-  plainKind("input", Input.mapFields(Struct.omit(["recent"]))),
+  plainKind("input", Input.mapFields(Struct.omit(["recent", "arrivals"]))),
   plainKind(
     "model-responded",
     ModelResponded.mapFields(

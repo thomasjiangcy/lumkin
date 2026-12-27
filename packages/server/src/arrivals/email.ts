@@ -115,4 +115,6 @@ export const checkEmail = Effect.fnUntraced(function* () {
       ),
     );
   }
+
+  return readable.size;
 });

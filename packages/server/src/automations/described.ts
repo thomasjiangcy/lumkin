@@ -32,6 +32,9 @@ export const when = Effect.fnUntraced(function* (automation: Timed) {
         : undefined
       : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
   }
+  if (trigger.kind === "arrivals") {
+    return "new email and calendar changes, as they come in";
+  }
   const { due, next } = dueIn(automation, zone, now);
   const first = due ?? next;
 

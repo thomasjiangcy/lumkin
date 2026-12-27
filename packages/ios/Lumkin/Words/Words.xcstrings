@@ -9447,6 +9447,23 @@
         }
       }
     },
+    "arrivals.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's new"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新动态"
+          }
+        }
+      }
+    },
     "hello.title": {
       "extractionState": "manual",
       "localizations": {

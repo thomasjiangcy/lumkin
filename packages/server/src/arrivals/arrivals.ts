@@ -10,7 +10,7 @@ export type Source = "email" | "calendar";
 export const Sorted = Schema.Literals(["noise", "soon", "later"]);
 export type Sorted = typeof Sorted.Type;
 
-const Arrival = Schema.Struct({
+export const columns = Schema.Struct({
   id: Id,
   source: Schema.Literals(["email", "calendar"]),
   account: Schema.String,
@@ -20,7 +20,7 @@ const Arrival = Schema.Struct({
   text: Schema.String,
   arrivedAt: Schema.Int,
 });
-export type Arrival = typeof Arrival.Type;
+export type Arrival = typeof columns.Type;
 
 const kept = Duration.toMillis("30 days");
 const unsortedFor = Duration.toMillis("6 hours");
@@ -45,7 +45,7 @@ export const unsortedArrivals = Effect.fnUntraced(function* (limit: number) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Void,
-    Result: Arrival,
+    Result: columns,
     execute: () => sql`
       select id, source, account, external_id as externalId, sender, title, text,
         arrived_at as arrivedAt

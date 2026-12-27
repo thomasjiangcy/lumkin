@@ -25,7 +25,9 @@ const BeforeEvent = Schema.Struct({
   events: Schema.NullOr(Schema.Array(Id)),
 });
 
-export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent]);
+const OnArrivals = Schema.Struct({ kind: Schema.Literal("arrivals") });
+
+export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent, OnArrivals]);
 
 const TriggerJson = Schema.fromJsonString(Trigger);
 const stored = Schema.encodeSync(TriggerJson);
@@ -140,7 +142,7 @@ export const dueIn = (
   zone: string,
   now: number,
 ): { readonly due?: number; readonly next?: number } => {
-  if (enabledAt === null || trigger.kind === "before-event") {
+  if (enabledAt === null || trigger.kind === "before-event" || trigger.kind === "arrivals") {
     return {};
   }
   const since = Math.max(enabledAt, lastDue ?? enabledAt);
@@ -165,7 +167,7 @@ export const ownersZone = Effect.map(
   (settings) => settings["locale.time_zone"] || "UTC",
 );
 
-const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
+export const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
 
 const onlyOwner = Effect.fnUntraced(function* (threadId: string) {
   const asked = yield* latestAuthor(threadId);
@@ -218,10 +220,15 @@ const repeating = Effect.fnUntraced(function* (start: string, given: string) {
 
 const automationsIn = Effect.fnUntraced(function* (threadId: string) {
   const all = yield* keptAutomations();
+  const kind = yield* kindOf(threadId);
 
-  return (yield* kindOf(threadId)) === "main"
+  return kind === "main"
     ? all
-    : all.filter((automation) => automation.threadId === threadId);
+    : all.filter(
+        (automation) =>
+          automation.threadId === threadId ||
+          (kind === "private" && automation.trigger.kind === "arrivals"),
+      );
 });
 
 export const calledBy = ({ name, message }: Pick<Automation, "name" | "message">) =>
@@ -428,13 +435,13 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
 ) {
   yield* onlyOwner(threadId);
   const before = yield* oneIn(threadId, id);
+  const { trigger } = before;
 
-  if (before.message === null) {
+  if (before.message === null || trigger.kind === "arrivals") {
     return yield* new CantAutomate({
       why: `${calledBy(before)} isn't a reminder, so use schedule__update_automation.`,
     });
   }
-  const { trigger } = before;
 
   if (trigger.kind === "before-event") {
     return yield* new CantAutomate({
@@ -471,6 +478,21 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
 
   if (trigger.kind === "before-event") {
     return yield* Effect.die(new Error("Only reminders come before events"));
+  }
+  if (trigger.kind === "arrivals") {
+    if (given.at !== undefined || given.repeats !== undefined) {
+      return yield* new CantAutomate({
+        why: `${calledBy(before)} happens when something new comes in, so it can't be given a time.`,
+      });
+    }
+    const paused = given.paused ?? before.enabledAt === null;
+
+    return yield* resave({
+      ...before,
+      name: name ?? before.name,
+      instructions: instructions ?? before.instructions,
+      enabledAt: paused ? null : (before.enabledAt ?? (yield* Clock.currentTimeMillis)),
+    });
   }
 
   return yield* update(
@@ -534,6 +556,11 @@ export const deleteScheduled = Effect.fn("automations.delete")(function* (
   yield* onlyOwner(threadId);
   const found = yield* oneIn(threadId, id);
 
+  if (found.trigger.kind === "arrivals") {
+    return yield* new CantAutomate({
+      why: `${calledBy(found)} can't be deleted, only paused. Pause it with schedule__update_automation instead.`,
+    });
+  }
   yield* remove(id);
 
   return calledBy(found);
@@ -550,6 +577,7 @@ export const upcomingHere = Effect.fn("automations.upcomingHere")(function* (thr
 
     return (
       automation.threadId === threadId &&
+      automation.trigger.kind !== "arrivals" &&
       (automation.enabledAt === null ||
         automation.trigger.kind === "before-event" ||
         due !== undefined ||
@@ -600,8 +628,8 @@ export const updateOwn = Effect.fn("automations.updateOwn")(function* (
   const before = yield* ownCalled(threadId, id);
   const { trigger } = before;
 
-  if (trigger.kind === "before-event") {
-    return yield* Effect.die(new Error("Only reminders come before events"));
+  if (trigger.kind === "before-event" || trigger.kind === "arrivals") {
+    return yield* Effect.die(new Error("This one has no time"));
   }
 
   return yield* update(
