@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
-import { AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { AskHead, DeclineAsk, KeyFields, Loading, NotNow, Unread } from "./ask.ts";
 import { LocalTranscription, LocalTranscriptionAsk } from "./local-transcription.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { around, gap } from "@lumkin/words/around.ts";
@@ -35,8 +35,7 @@ export const TranscriptionAskMessage = UiSchema.TaggedEnum({
   FailedConnectCloudflare: { failure: Failure },
   RequestedDecline: {},
   RequestedCancel: {},
-  SucceededDeclineTranscription: {},
-  FailedDeclineTranscription: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export const TranscriptionAskEvents = UiSchema.TaggedEnum({ Cancelled: {} });
@@ -133,25 +132,6 @@ export class ConnectCloudflare extends Command.Service<ConnectCloudflare>()(
             }),
           );
     }),
-  );
-}
-
-export class DeclineTranscription extends Command.Service<DeclineTranscription>()(
-  "thread/DeclineTranscription",
-  { args: { thread: ThreadId, toolCallId: Schema.String }, success: TranscriptionAskMessage },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => TranscriptionAskMessage.SucceededDeclineTranscription(),
-              onFailure: () => TranscriptionAskMessage.FailedDeclineTranscription(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -296,34 +276,32 @@ export const TranscriptionAskNoDeps = Html.component({
       return $.model.declining || toolCallId === null
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineTranscription.make({ thread, toolCallId }),
+            DeclineAsk.make({ thread, toolCallId }).pipe(
+              Command.map((declined) => TranscriptionAskMessage.FinishedDecline({ declined })),
+            ),
           );
     },
     RequestedCancel: ($) => $.emit(TranscriptionAskEvents.Cancelled()),
-    SucceededDeclineTranscription: ($) => $.evolve({ declining: false }),
-    FailedDeclineTranscription: ($) => $.evolve({ declining: false, failure: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, { step, local, accountId, token, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;
     const busy = connecting || declining;
     const flag = failure === null ? null : failureWords[failure];
-    const notNow = h.button
-      .class("button", "quiet")
-      .attr("type", "button")
-      .disabled(busy)
-      .on(
-        "click",
-        h.props.toolCallId === null
-          ? TranscriptionAskMessage.RequestedCancel()
-          : TranscriptionAskMessage.RequestedDecline(),
-      )
-      .children(
-        h.props.toolCallId === null
-          ? words.buttonsCancel
-          : declining
-            ? words.buttonsSkipping
-            : words.buttonsNotNow,
-      );
+    const notNow =
+      h.props.toolCallId === null
+        ? NotNow(h, {
+            label: words.buttonsCancel,
+            disabled: busy,
+            declining: false,
+            click: TranscriptionAskMessage.RequestedCancel(),
+          })
+        : NotNow(h, {
+            disabled: busy,
+            declining,
+            click: TranscriptionAskMessage.RequestedDecline(),
+          });
 
     if (step === "loading") {
       return Loading(h);
@@ -429,6 +407,6 @@ export const TranscriptionAsk = TranscriptionAskNoDeps.pipe(
     ChooseLocal.layer,
     CancelDownload.layer,
     ConnectCloudflare.layer,
-    DeclineTranscription.layer,
+    DeclineAsk.layer,
   ]),
 );

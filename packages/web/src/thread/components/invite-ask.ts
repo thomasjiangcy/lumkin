@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, declineAsk, Loading } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, Loading } from "./ask.ts";
 import { Copied, Copying, CopyLine, CopyText } from "./copying.ts";
 import { locale, words } from "#words.ts";
 
@@ -20,8 +20,7 @@ export const InviteAskMessage = UiSchema.TaggedEnum({
   RequestedCopy: {},
   FinishedCopy: { copied: Copied },
   RequestedCancel: {},
-  SucceededCancelInvite: {},
-  FailedCancelInvite: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 const card = { thread: ThreadId, toolCallId: Schema.String };
@@ -42,25 +41,6 @@ export class GetInviteLink extends Command.Service<GetInviteLink>()("thread/GetI
           }),
         );
     }),
-  );
-}
-
-export class CancelInvite extends Command.Service<CancelInvite>()("thread/CancelInvite", {
-  args: card,
-  success: InviteAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => InviteAskMessage.SucceededCancelInvite(),
-              onFailure: () => InviteAskMessage.FailedCancelInvite(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -106,10 +86,12 @@ export const InviteAskNoDeps = Html.component({
       $.model.cancelling
         ? $.model
         : $.evolve({ cancelling: true, failed: false }).run(
-            CancelInvite.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => InviteAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededCancelInvite: ($) => $.evolve({ cancelling: false }),
-    FailedCancelInvite: ($) => $.evolve({ cancelling: false, failed: true }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ cancelling: false }) : $.evolve({ cancelling: false, failed: true }),
   },
   view: (h, model) => {
     const title = `${h.props.id}-title`;
@@ -165,5 +147,5 @@ export const InviteAskNoDeps = Html.component({
 });
 
 export const InviteAsk = InviteAskNoDeps.pipe(
-  Component.provide([GetInviteLink.layer, CopyText.layer, CancelInvite.layer]),
+  Component.provide([GetInviteLink.layer, CopyText.layer, DeclineAsk.layer]),
 );

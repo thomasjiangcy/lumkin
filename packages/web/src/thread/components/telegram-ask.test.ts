@@ -6,14 +6,13 @@ import { uuid } from "#workbench/uuid.ts";
 
 import {
   ConnectTelegram,
-  DeclineTelegramAsk,
   PairTelegram,
   ReadTelegramStatus,
   TelegramAskMessage,
   TelegramAskEvents,
   TelegramAskNoDeps,
 } from "./telegram-ask.ts";
-import { Lapses } from "./ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
 
 const props = {
   id: "ask-call-telegram",
@@ -172,10 +171,10 @@ it.live("goes on without Telegram when the owner says not now", () =>
 
     scene
       .click(notNow)
-      .expectExact(DeclineTelegramAsk.make({ thread: uuid(3), toolCallId: "call-telegram" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-telegram" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineTelegramAsk, TelegramAskMessage.SucceededDeclineTelegramAsk());
+      .resolve(DeclineAsk, true);
   }),
 );
 

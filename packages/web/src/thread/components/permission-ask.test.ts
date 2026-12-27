@@ -4,7 +4,8 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
-import { DeclinePermission, PermissionAskMessage, PermissionAskNoDeps } from "./permission-ask.ts";
+import { DeclineAsk } from "./ask.ts";
+import { PermissionAskNoDeps } from "./permission-ask.ts";
 
 const props = {
   id: "ask-call-permission",
@@ -64,10 +65,10 @@ it.live("goes on without it when the owner says not now", () =>
   Effect.gen(function* () {
     (yield* HtmlScene.make(PermissionAskNoDeps, props))
       .click(notNow)
-      .expectExact(DeclinePermission.make({ thread: uuid(3), toolCallId: "call-permission" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-permission" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclinePermission, PermissionAskMessage.FailedDecline())
+      .resolve(DeclineAsk, false)
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.");
   }),

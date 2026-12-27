@@ -8,7 +8,7 @@ import { LumkinApi } from "@lumkin/api";
 import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, KeyFields, Loading, NotNow, Unread } from "./ask.ts";
 import { Copied, Copying, CopyText } from "./copying.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { words } from "#words.ts";
@@ -29,8 +29,7 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   FinishedCopy: { copied: Copied },
   RequestedSignIn: {},
   RequestedDecline: {},
-  SucceededDeclineGoogleAsk: {},
-  FailedDeclineGoogleAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export class ReadGoogleStatus extends Command.Service<ReadGoogleStatus>()(
@@ -75,28 +74,6 @@ export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
             }),
           );
     }),
-  );
-}
-
-export class DeclineGoogleAsk extends Command.Service<DeclineGoogleAsk>()(
-  "thread/DeclineGoogleAsk",
-  {
-    args: { thread: ThreadId, toolCallId: Schema.String },
-    success: GoogleAskMessage,
-  },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => GoogleAskMessage.SucceededDeclineGoogleAsk(),
-              onFailure: () => GoogleAskMessage.FailedDeclineGoogleAsk(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -190,10 +167,12 @@ export const GoogleAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, flag: null }).run(
-            DeclineGoogleAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => GoogleAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededDeclineGoogleAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineGoogleAsk: ($) => $.evolve({ declining: false, flag: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, flag: "failed" }),
   },
   view: (h, model) => {
     const { account, returnAddress } = h.props;
@@ -205,12 +184,11 @@ export const GoogleAskNoDeps = Html.component({
       : words.cardsConnect({ name: words.servicesGoogle });
     const busy = model.saving || model.declining;
 
-    const notNow = h.button
-      .class("button", "quiet")
-      .attr("type", "button")
-      .disabled(busy)
-      .on("click", GoogleAskMessage.RequestedDecline())
-      .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow);
+    const notNow = NotNow(h, {
+      disabled: busy,
+      declining: model.declining,
+      click: GoogleAskMessage.RequestedDecline(),
+    });
 
     if (model.step === "loading") {
       return Loading(h);
@@ -355,6 +333,6 @@ export const GoogleAsk = GoogleAskNoDeps.pipe(
     ReadGoogleStatus.layer,
     SaveGoogleClient.layer,
     CopyText.layer,
-    DeclineGoogleAsk.layer,
+    DeclineAsk.layer,
   ]),
 );

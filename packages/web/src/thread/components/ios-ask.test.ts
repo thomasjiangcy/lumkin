@@ -4,9 +4,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
-import { Lapses } from "./ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
 import { CopyText } from "./copying.ts";
-import { DeclineIOSAsk, GetIOSLink, IOSAskMessage, IOSAskNoDeps } from "./ios-ask.ts";
+import { GetIOSLink, IOSAskMessage, IOSAskNoDeps } from "./ios-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-ios" };
 const link = {
@@ -75,10 +75,10 @@ it.live("says what went wrong, and can be put off", () =>
       .expect(alert)
       .toHaveText("This was already answered. Ask Lumkin for a new one.")
       .click(HtmlLocator.role("button", { name: "Not now" }))
-      .expectExact(DeclineIOSAsk.make(card))
+      .expectExact(DeclineAsk.make(card))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineIOSAsk, IOSAskMessage.SucceededDeclineIOSAsk())
+      .resolve(DeclineAsk, true)
       .expect(Locator.text("Use your passkey to see the code."))
       .toHaveCount(1);
   }),

@@ -4,14 +4,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
-import { Lapses } from "./ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
 import { CopyText } from "./copying.ts";
-import {
-  DeclineMachineAsk,
-  GetJoinCode,
-  MachineAskMessage,
-  MachineAskNoDeps,
-} from "./machine-ask.ts";
+import { GetJoinCode, MachineAskMessage, MachineAskNoDeps } from "./machine-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-machine" };
 const props = { id: "ask-call-machine", ...card, origin: "https://lumkin.example.com" };
@@ -86,9 +81,9 @@ it.live("offers to try again when it can't get a code, and can be put off", () =
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Not now" }))
-      .expectExact(DeclineMachineAsk.make(card))
+      .expectExact(DeclineAsk.make(card))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineMachineAsk, MachineAskMessage.SucceededDeclineMachineAsk());
+      .resolve(DeclineAsk, true);
   }),
 );

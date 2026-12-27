@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, declineAsk, Loading } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, Loading, NotNow } from "./ask.ts";
 import { Copied, Copying, CopyLine, CopyText } from "./copying.ts";
 import { words } from "#words.ts";
 
@@ -21,8 +21,7 @@ export const MachineAskMessage = UiSchema.TaggedEnum({
   RequestedCopy: {},
   FinishedCopy: { copied: Copied },
   RequestedDecline: {},
-  SucceededDeclineMachineAsk: {},
-  FailedDeclineMachineAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 const card = { thread: ThreadId, toolCallId: Schema.String };
@@ -43,25 +42,6 @@ export class GetJoinCode extends Command.Service<GetJoinCode>()("thread/GetJoinC
           }),
         );
     }),
-  );
-}
-
-export class DeclineMachineAsk extends Command.Service<DeclineMachineAsk>()(
-  "thread/DeclineMachineAsk",
-  { args: card, success: MachineAskMessage },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => MachineAskMessage.SucceededDeclineMachineAsk(),
-              onFailure: () => MachineAskMessage.FailedDeclineMachineAsk(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -121,10 +101,12 @@ export const MachineAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, failed: false }).run(
-            DeclineMachineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => MachineAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededDeclineMachineAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineMachineAsk: ($) => $.evolve({ declining: false, failed: true }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failed: true }),
   },
   view: (h, model) => {
     const title = `${h.props.id}-title`;
@@ -162,12 +144,11 @@ export const MachineAskNoDeps = Html.component({
             h.span.class("run").children(runWith(current.code)),
           ),
         h.div.class("ask-actions").children(
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(model.declining)
-            .on("click", MachineAskMessage.RequestedDecline())
-            .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow),
+          NotNow(h, {
+            disabled: model.declining,
+            declining: model.declining,
+            click: MachineAskMessage.RequestedDecline(),
+          }),
           model.failed &&
             current === null &&
             h.button
@@ -182,5 +163,5 @@ export const MachineAskNoDeps = Html.component({
 });
 
 export const MachineAsk = MachineAskNoDeps.pipe(
-  Component.provide([GetJoinCode.layer, CopyText.layer, DeclineMachineAsk.layer]),
+  Component.provide([GetJoinCode.layer, CopyText.layer, DeclineAsk.layer]),
 );

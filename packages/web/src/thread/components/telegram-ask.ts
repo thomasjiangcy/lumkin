@@ -12,10 +12,11 @@ import {
   AskFlag,
   AskHead,
   Connected,
-  declineAsk,
+  DeclineAsk,
   KeyFields,
   Lapses,
   Loading,
+  NotNow,
   Unread,
 } from "./ask.ts";
 import { AppKey, appKeyFrom, AppKeySteps, halfTyped, notTyped } from "./telegram-app-key.ts";
@@ -62,8 +63,7 @@ export const TelegramAskMessage = UiSchema.TaggedEnum({
   OpenedTelegram: {},
   LinkLapsed: {},
   RequestedDecline: {},
-  SucceededDeclineTelegramAsk: {},
-  FailedDeclineTelegramAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
   RequestedCancel: {},
 });
 
@@ -140,28 +140,6 @@ export class PairTelegram extends Command.Service<PairTelegram>()("thread/PairTe
           }),
         );
     }),
-  );
-}
-
-export class DeclineTelegramAsk extends Command.Service<DeclineTelegramAsk>()(
-  "thread/DeclineTelegramAsk",
-  {
-    args: { thread: ThreadId, toolCallId: Schema.String },
-    success: TelegramAskMessage,
-  },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => TelegramAskMessage.SucceededDeclineTelegramAsk(),
-              onFailure: () => TelegramAskMessage.FailedDeclineTelegramAsk(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -284,11 +262,13 @@ export const TelegramAskNoDeps = Html.component({
       return $.model.declining || toolCallId === null
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineTelegramAsk.make({ thread, toolCallId }),
+            DeclineAsk.make({ thread, toolCallId }).pipe(
+              Command.map((declined) => TelegramAskMessage.FinishedDecline({ declined })),
+            ),
           );
     },
-    SucceededDeclineTelegramAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineTelegramAsk: ($) => $.evolve({ declining: false, failure: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
     RequestedCancel: ($) => $.emit(TelegramAskEvents.Cancelled()),
   },
   view: (h, model) => {
@@ -299,18 +279,17 @@ export const TelegramAskNoDeps = Html.component({
 
     const notNow =
       again !== null
-        ? h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(busy)
-            .on("click", TelegramAskMessage.RequestedCancel())
-            .children(words.buttonsCancel)
-        : h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(busy)
-            .on("click", TelegramAskMessage.RequestedDecline())
-            .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow);
+        ? NotNow(h, {
+            label: words.buttonsCancel,
+            disabled: busy,
+            declining: false,
+            click: TelegramAskMessage.RequestedCancel(),
+          })
+        : NotNow(h, {
+            disabled: busy,
+            declining: model.declining,
+            click: TelegramAskMessage.RequestedDecline(),
+          });
 
     if (model.step === "loading") {
       return Loading(h);
@@ -533,6 +512,6 @@ export const TelegramAsk = TelegramAskNoDeps.pipe(
     ReadTelegramStatus.layer,
     ConnectTelegram.layer,
     PairTelegram.layer,
-    DeclineTelegramAsk.layer,
+    DeclineAsk.layer,
   ]),
 );

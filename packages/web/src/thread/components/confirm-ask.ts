@@ -9,7 +9,7 @@ import { Icon } from "#components/icons.ts";
 import { GoogleMark, Logo, ParallelMark, TelegramMark } from "#components/logos.ts";
 import { Asked, wordsFor } from "#domain/asks.ts";
 import { providerOf } from "#domain/providers.ts";
-import { AskFlag, AskHead, declineAsk } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, NotNow } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { words } from "#words.ts";
 
@@ -18,8 +18,7 @@ export const ConfirmAskMessage = UiSchema.TaggedEnum({
   SucceededAccept: {},
   FailedAccept: {},
   RequestedDecline: {},
-  SucceededDecline: {},
-  FailedDecline: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", {
@@ -46,25 +45,6 @@ export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", 
           }),
         );
     }),
-  );
-}
-
-export class DeclineConfirm extends Command.Service<DeclineConfirm>()("thread/DeclineConfirm", {
-  args: { thread: ThreadId, toolCallId: Schema.String },
-  success: ConfirmAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => ConfirmAskMessage.SucceededDecline(),
-              onFailure: () => ConfirmAskMessage.FailedDecline(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -122,10 +102,12 @@ export const ConfirmAskNoDeps = Html.component({
       $.model.accepting || $.model.declining
         ? $.model
         : $.evolve({ declining: true, failed: false }).run(
-            DeclineConfirm.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => ConfirmAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededDecline: ($) => $.evolve({ declining: false }),
-    FailedDecline: ($) => $.evolve({ declining: false, failed: true }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failed: true }),
   },
   view: (h, { accepting, accepted, declining, failed }) => {
     const title = `${h.props.id}-title`;
@@ -154,12 +136,11 @@ export const ConfirmAskNoDeps = Html.component({
                   .children(Icon(h, Check), said.accepted),
               )
           : h.div.class("ask-actions").children(
-              h.button
-                .class("button", "quiet")
-                .attr("type", "button")
-                .disabled(busy)
-                .on("click", ConfirmAskMessage.RequestedDecline())
-                .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
+              NotNow(h, {
+                disabled: busy,
+                declining,
+                click: ConfirmAskMessage.RequestedDecline(),
+              }),
               h.button
                 .class("button", "primary")
                 .attr("type", "submit")
@@ -171,5 +152,5 @@ export const ConfirmAskNoDeps = Html.component({
 });
 
 export const ConfirmAsk = ConfirmAskNoDeps.pipe(
-  Component.provide([AcceptAsk.layer, DeclineConfirm.layer]),
+  Component.provide([AcceptAsk.layer, DeclineAsk.layer]),
 );

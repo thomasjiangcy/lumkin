@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
-import { Lapses } from "./ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
 import { CopyText } from "./copying.ts";
-import { CancelInvite, GetInviteLink, InviteAskMessage, InviteAskNoDeps } from "./invite-ask.ts";
+import { GetInviteLink, InviteAskMessage, InviteAskNoDeps } from "./invite-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-invite" };
 const props = { id: "ask-call-invite", ...card, name: "Ana" };
@@ -52,9 +52,9 @@ it.live("offers to try again when it can't get a link, and can be cancelled", ()
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Cancel invite" }))
-      .expectExact(CancelInvite.make(card))
+      .expectExact(DeclineAsk.make(card))
       .expect(HtmlLocator.role("button", { name: "Cancelling…" }))
       .toBeDisabled()
-      .resolve(CancelInvite, InviteAskMessage.SucceededCancelInvite());
+      .resolve(DeclineAsk, true);
   }),
 );

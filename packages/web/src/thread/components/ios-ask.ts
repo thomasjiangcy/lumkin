@@ -9,7 +9,7 @@ import { Icon } from "#components/icons.ts";
 import { QrCode } from "#components/qr-code.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { usePasskey } from "#queries/use-passkey.ts";
-import { AskFlag, AskHead, declineAsk, Lapses } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, Lapses, NotNow } from "./ask.ts";
 import { Copied, Copying, CopyText } from "./copying.ts";
 import { words } from "#words.ts";
 
@@ -25,8 +25,7 @@ export const IOSAskMessage = UiSchema.TaggedEnum({
   RequestedCopy: {},
   FinishedCopy: { copied: Copied },
   RequestedDecline: {},
-  SucceededDeclineIOSAsk: {},
-  FailedDeclineIOSAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 const card = { thread: ThreadId, toolCallId: Schema.String };
@@ -56,25 +55,6 @@ export class GetIOSLink extends Command.Service<GetIOSLink>()("thread/GetIOSLink
           Effect.catch(() => failed("failed")),
         );
     }),
-  );
-}
-
-export class DeclineIOSAsk extends Command.Service<DeclineIOSAsk>()("thread/DeclineIOSAsk", {
-  args: card,
-  success: IOSAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => IOSAskMessage.SucceededDeclineIOSAsk(),
-              onFailure: () => IOSAskMessage.FailedDeclineIOSAsk(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -123,10 +103,12 @@ export const IOSAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, problem: null }).run(
-            DeclineIOSAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => IOSAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededDeclineIOSAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineIOSAsk: ($) => $.evolve({ declining: false, problem: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, problem: "failed" }),
   },
   view: (h, { link, getting, copying, declining, problem }) => {
     const title = `${h.props.id}-title`;
@@ -168,12 +150,11 @@ export const IOSAskNoDeps = Html.component({
             )
             .children(QrCode(h, link.url, words.appCardCode)),
         h.div.class("ask-actions").children(
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(declining)
-            .on("click", IOSAskMessage.RequestedDecline())
-            .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
+          NotNow(h, {
+            disabled: declining,
+            declining,
+            click: IOSAskMessage.RequestedDecline(),
+          }),
           h.button
             .key("next")
             .class("button", link === null && "primary")
@@ -195,5 +176,5 @@ export const IOSAskNoDeps = Html.component({
 });
 
 export const IOSAsk = IOSAskNoDeps.pipe(
-  Component.provide([GetIOSLink.layer, CopyText.layer, DeclineIOSAsk.layer]),
+  Component.provide([GetIOSLink.layer, CopyText.layer, DeclineAsk.layer]),
 );

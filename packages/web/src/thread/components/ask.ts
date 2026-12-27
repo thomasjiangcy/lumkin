@@ -1,12 +1,12 @@
 import { Check, ChevronLeft } from "lucide";
-import { Mount, type View } from "@effect/ui";
+import { Command, Mount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Clock, Duration, Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 
-import type { ThreadId } from "#queries/read-thread.ts";
+import { ThreadId } from "#queries/read-thread.ts";
 
 import { Icon } from "#components/icons.ts";
 import { words } from "#words.ts";
@@ -70,6 +70,22 @@ export const Unread = <M>(
       ),
     );
 
+export const NotNow = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly label?: string;
+    readonly disabled: boolean;
+    readonly declining: boolean;
+    readonly click: M;
+  },
+) =>
+  h.button
+    .class("button", "quiet")
+    .attr("type", "button")
+    .disabled(options.disabled)
+    .on("click", options.click)
+    .children(options.declining ? words.buttonsSkipping : (options.label ?? words.buttonsNotNow));
+
 export const Connected = <M>(h: Html.H<M>) =>
   h.div
     .class("ask-actions")
@@ -129,13 +145,22 @@ export const DownloadBar = <M>(h: Html.H<M>, download: typeof Download.Type | un
     "aria-label": words.cardsDownload,
   });
 
-export const declineAsk = Effect.map(
-  HttpApiClient.make(LumkinApi),
-  (lumkin) => (thread: typeof ThreadId.Type, toolCallId: string) =>
-    lumkin.threads
-      .decline({ params: { id: thread, toolCallId } })
-      .pipe(Effect.catchTag("NotFound", () => Effect.void)),
-);
+export class DeclineAsk extends Command.Service<DeclineAsk>()("thread/DeclineAsk", {
+  args: { thread: ThreadId, toolCallId: Schema.String },
+  success: Schema.Boolean,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      HttpApiClient.make(LumkinApi),
+      (lumkin) =>
+        ({ thread, toolCallId }) =>
+          lumkin.threads.decline({ params: { id: thread, toolCallId } }).pipe(
+            Effect.catchTag("NotFound", () => Effect.void),
+            Effect.match({ onSuccess: () => true, onFailure: () => false }),
+          ),
+    ),
+  );
+}
 
 export const Lapses = Mount.makeStream(
   "Lapses",

@@ -4,7 +4,7 @@ import { Schema } from "effect";
 
 import { localModel } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
-import { AskFlag, AskHead, Download, DownloadBar, downloadWords } from "./ask.ts";
+import { AskFlag, AskHead, Download, DownloadBar, downloadWords, NotNow } from "./ask.ts";
 import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
@@ -102,18 +102,12 @@ export const LocalTranscriptionAsk = <M>(
             .disabled(state === "starting" || options.declining)
             .on("click", options.useCloudflare)
             .children(words.transcriptionCardOrCloudflare),
-          h.button
-            .class("button", "quiet")
-            .attr("type", "button")
-            .disabled(state === "starting" || options.declining)
-            .on("click", downloading ? options.cancel : options.decline)
-            .children(
-              downloading
-                ? words.buttonsCancel
-                : options.declining
-                  ? words.buttonsSkipping
-                  : words.buttonsNotNow,
-            ),
+          NotNow(h, {
+            label: downloading ? words.buttonsCancel : words.buttonsNotNow,
+            disabled: state === "starting" || options.declining,
+            declining: options.declining && !downloading,
+            click: downloading ? options.cancel : options.decline,
+          }),
         ),
     );
 };
