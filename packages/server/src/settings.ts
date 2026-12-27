@@ -111,7 +111,7 @@ export const settingsAbout: {
   "schedule.unasked": {
     takes: "true or false",
     description:
-      "Whether you may set things up by yourself, in every thread and group, to come back to something later without being asked, and go through their new email and calendar changes to tell them what matters. Turning it off stops you going through what's new, but keeps what you already set up for later, so delete those too if they want no more of them. To stop only one of these, use schedule__list instead.",
+      "Whether you may set things up by yourself, in every thread and group, to come back to something later without being asked, and look across their email, calendar and chats by yourself to tell them what they should know. Turning it off stops all of that in their own chats, but keeps what you already set up in groups, so delete those too if they want no more of them. To stop only one of these, use schedule__list instead.",
     default: true,
   },
 };

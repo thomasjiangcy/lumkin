@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -7,6 +8,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
+import { arrivals } from "#database/migrations/0007-arrivals.ts";
+import { looks } from "#database/migrations/0008-looks.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -187,4 +190,35 @@ it.live("recognises each broken schema rule", () =>
       ]),
     ),
   ),
+);
+
+it.live(
+  "turns what went through new email and calendar changes into the looks, deleted or not",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      const [main] = yield* sql<{ readonly id: string }>`select id from threads where main = 1`;
+
+      for (const deleted of [null, 1]) {
+        yield* sql`insert into automations ${sql.insert({
+          id: randomUUID(),
+          thread_id: main?.id ?? "",
+          name: "What's new",
+          instructions: "Go through it.",
+          trigger: '{"kind":"arrivals"}',
+          deleted_at: deleted,
+          created_at: 0,
+          changed_at: 0,
+        })}`;
+      }
+      for (const statement of looks.statements) {
+        yield* sql.unsafe(statement);
+      }
+
+      expect(yield* sql`select distinct trigger from automations`).toEqual([
+        { trigger: '{"kind":"looks"}' },
+      ]);
+      yield* Effect.flip(sql`update automations set name = 'Mine' where deleted_at is not null`);
+    }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(arrivals) + 1)))),
 );

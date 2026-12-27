@@ -806,6 +806,69 @@
       "skipped": "Skipped changing a reminder"
     },
     {
+      "tool": "thread__hold_message",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "holding a message for later",
+      "done": "held a message for later",
+      "summaries": [
+        "Held a message for later",
+        "Held a message for later",
+        "Held a message for later"
+      ],
+      "waiting": "Asked about holding a message for later",
+      "skipped": "Skipped holding a message for later"
+    },
+    {
+      "tool": "schedule__look_again",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "setting a time to look again",
+      "done": "set a time to look again",
+      "summaries": [
+        "Set a time to look again",
+        "Set a time to look again",
+        "Set a time to look again"
+      ],
+      "waiting": "Asked about setting a time to look again",
+      "skipped": "Skipped setting a time to look again"
+    },
+    {
+      "tool": "schedule__cancel_look",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "cancelling a time to look again",
+      "done": "cancelled a time to look again",
+      "summaries": [
+        "Cancelled a time to look again",
+        "Cancelled a time to look again",
+        "Cancelled a time to look again"
+      ],
+      "waiting": "Asked about cancelling a time to look again",
+      "skipped": "Skipped cancelling a time to look again"
+    },
+    {
       "tool": "schedule__list",
       "arguments": {
         "command": "ls",

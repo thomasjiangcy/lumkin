@@ -316,6 +316,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "schedule__update_event_reminder":
     case "schedule__update_reminder":
       return step(words.stepsChangeReminderDoing, words.stepsChangeReminderDone);
+    case "thread__hold_message":
+      return step(words.stepsHoldMessageDoing, words.stepsHoldMessageDone);
+    case "schedule__look_again":
+      return step(words.stepsLookAgainDoing, words.stepsLookAgainDone);
+    case "schedule__cancel_look":
+      return step(words.stepsCancelLookDoing, words.stepsCancelLookDone);
     case "schedule__list":
       return step(words.stepsCheckSetUpDoing, words.stepsCheckSetUpDone);
     case "schedule__update_automation":

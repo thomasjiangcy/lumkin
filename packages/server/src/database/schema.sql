@@ -244,11 +244,6 @@ CREATE TABLE automations (
 
 CREATE INDEX automations_by_thread on automations (thread_id);
 
-CREATE TRIGGER deleted_automations_never_change before update on automations
-      when old.deleted_at is not null begin
-      select raise(abort, 'a deleted automation never changes');
-    end;
-
 CREATE TRIGGER automations_never_move before update of thread_id on automations begin
       select raise(abort, 'the thread an automation belongs to never changes');
     end;
@@ -499,3 +494,8 @@ CREATE TABLE email_checks (
       started_at integer not null,
       up_to integer not null
     ) strict;
+
+CREATE TRIGGER deleted_automations_never_change before update on automations
+      when old.deleted_at is not null begin
+      select raise(abort, 'a deleted automation never changes');
+    end;

@@ -5,6 +5,7 @@ export const notesWork = {
   name: "notes",
   does: "write notes",
   progress: "noted_threads",
+  onlyGroups: false,
   work: writeNotes,
   giveUp: skipStretch,
 } as const;

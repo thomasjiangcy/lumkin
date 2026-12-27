@@ -7,7 +7,6 @@ import { askedAgain } from "#prompt/asked-again.ts";
 import { readSettings } from "#settings.ts";
 import { linesIn } from "#thread/chat.ts";
 import { readHistory } from "#thread/events.ts";
-import { inGroup, kindOf } from "#thread/kind.ts";
 import { AlreadyDone, doneUpTo, setDone, workInQuietThreads } from "#thread/quiet.ts";
 import { cancelOwn, createOwn, upcomingHere, updateOwn } from "./automations.ts";
 import { described } from "./described.ts";
@@ -76,9 +75,6 @@ export const planAhead = Effect.fn("automations.planAhead")(function* (threadId:
   const message = plannersMessage({
     now: yield* Clock.currentTimeMillis,
     zone,
-    chat: inGroup(yield* kindOf(threadId))
-      ? "A group chat"
-      : "A private chat between the owner and you",
     upcoming: yield* described(yield* upcomingHere(threadId), false),
     before,
     messages,
@@ -140,6 +136,7 @@ export const planning = {
   name: "plan",
   does: "plan ahead",
   progress,
+  onlyGroups: true,
   work: planAhead,
   giveUp: (threadId: string) =>
     Effect.gen(function* () {

@@ -1,7 +1,6 @@
 import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
-import { startedByArrivals } from "#automations/arrivals.ts";
 import { onlyReads } from "#automations/automations.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
@@ -12,6 +11,7 @@ import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
 import { FileSources } from "#files/sources.ts";
+import { lookIn } from "#looks/looks.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -31,7 +31,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { scriptTools } from "#tools/codemode.ts";
-import { ToolRegistry, toolsFor, withoutPages } from "#tools/registry.ts";
+import { ToolRegistry, toolsFor, toolsForLook } from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
 
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
@@ -93,7 +93,10 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     ),
     Effect.provideService(
       ToolRegistry,
-      (yield* startedByArrivals(claim.threadId)) ? withoutPages(tools) : tools,
+      Option.match(yield* lookIn(claim.threadId), {
+        onNone: () => tools,
+        onSome: ({ atSetTime }) => toolsForLook(tools, atSetTime, services),
+      }),
     ),
     Effect.provideService(Instructions, instructions),
     Effect.provide(model.value.layer),

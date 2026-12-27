@@ -1,25 +1,29 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Duration, Effect, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { ownerId } from "#people.ts";
 import { ownersWords } from "#words.ts";
-import { type Automation, changed, keptAutomations } from "./automations.ts";
+import { isSetTime } from "./times.ts";
+import { type Automation, changed, keptAutomations, ownersZone } from "#automations/automations.ts";
 
-const instructions = `Go through what's new for the owner, and tell them only what they'd want to hear from you. They also see their email and calendar themselves, so a message from you has to save them from missing something, or give them time they'd otherwise lose. Stay silent about what they've shown they don't want, and what's clearly of no use to them. When you're not sure, tell them, in a few words.
+const instructions = `Your job is to make sure the owner knows about anything they should be aware of.
 
-Before you decide, open what might matter and search for what explains it: whether they did it themselves, whether it's been sorted out since, whether several are about the same thing.
+Look across everything: what's new, what's coming up, and what's still open. Look things up until you understand what matters to them and whether it's already dealt with.
 
-Then send one short message with everything worth telling, or none. Say what matters, not what each one says. Only bring something up again when what they should do has changed.`;
+If there's something they should know, send one short message. If it'll matter later, set a time to look again. Otherwise do nothing.
 
-export const introduction = `You've never written to them by yourself about this. If you do now, also say in one short sentence that you go through their new email and calendar changes and speak up only when something matters, and that they can ask you to stop or tell you what to leave out.`;
+Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Assume they know about whatever they're in the middle of.
 
-const trigger = JSON.stringify({ kind: "arrivals" });
+They see their own email, calendar and chats, so a message has to save them from missing something or give them time they'd otherwise lose.`;
 
-export const forArrivals = Effect.map(keptAutomations(), (all) =>
-  all.find((automation) => automation.trigger.kind === "arrivals"),
+const trigger = JSON.stringify({ kind: "looks" });
+
+export const theLooks = Effect.map(keptAutomations(), (all) =>
+  all.find((automation) => automation.trigger.kind === "looks"),
 );
 
 const Thread = Schema.Struct({ threadId: Id });
@@ -49,11 +53,11 @@ export const latestPrivateThread = Effect.fnUntraced(function* () {
   return (yield* find(undefined)).threadId;
 });
 
-export const setUpForArrivals = Effect.fn("automations.setUpForArrivals")(function* () {
+export const setUpLooks = Effect.fn("looks.setUp")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const name = (yield* ownersWords).arrivalsName;
-  const found = yield* forArrivals;
+  const name = (yield* ownersWords).looksName;
+  const found = yield* theLooks;
 
   if (found === undefined) {
     yield* sql`insert into automations ${sql.insert({
@@ -97,17 +101,22 @@ export const inLatestThread = Effect.fnUntraced(function* (automation: Automatio
   return { ...automation, id, threadId };
 });
 
-const onArrivals = "json_extract(automations.trigger, '$.kind') = 'arrivals'";
+const isLook = "json_extract(automations.trigger, '$.kind') = 'looks'";
 
 export const lastLook = Effect.fnUntraced(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const [latest] = yield* sql<{ readonly dueAt: number | null }>`
-    select max(due_at) as dueAt from automation_runs
+  const [latest] = yield* sql<{ readonly dueAt: number; readonly failed: number }>`
+    select automation_runs.due_at as dueAt, coalesce((
+      select json_extract(events.data, '$.reason') = 'failed' from events
+      where events.thread_id = automation_runs.thread_id and events.type = ${turnFinished}
+      order by events.seq desc limit 1
+    ), 0) as failed
+    from automation_runs
     join automations on automations.id = automation_runs.automation_id
-    where ${sql.literal(onArrivals)}
+    where ${sql.literal(isLook)} order by automation_runs.due_at desc limit 1
   `;
 
-  return latest?.dueAt ?? 0;
+  return { at: latest?.dueAt ?? 0, failed: latest?.failed === 1 };
 });
 
 const toldFor = Duration.toMillis("7 days");
@@ -126,7 +135,7 @@ export const toldBefore = Effect.fnUntraced(function* () {
       from automation_messages
       join automation_runs on automation_runs.id = automation_messages.run_id
       join automations on automations.id = automation_runs.automation_id
-      where ${sql.literal(onArrivals)} and automation_messages.created_at > ${since}
+      where ${sql.literal(isLook)} and automation_messages.created_at > ${since}
       order by automation_messages.seq desc limit ${mostTold}
     `,
   });
@@ -134,21 +143,29 @@ export const toldBefore = Effect.fnUntraced(function* () {
     select 1 from automation_messages
     join automation_runs on automation_runs.id = automation_messages.run_id
     join automations on automations.id = automation_runs.automation_id
-    where ${sql.literal(onArrivals)} limit 1
+    where ${sql.literal(isLook)} limit 1
   `;
 
   return { told: (yield* find(undefined)).toReversed(), first: any === undefined };
 });
 
-export const startedByArrivals = Effect.fn("automations.startedByArrivals")(function* (
-  threadId: string,
-) {
+export const lookIn = Effect.fn("looks.in")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
-  const [found] = yield* sql`
-    select 1 from automation_runs
-    join automations on automations.id = automation_runs.automation_id
-    where automation_runs.thread_id = ${threadId} and ${sql.literal(onArrivals)}
-  `;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ home: Id, name: Schema.String, dueAt: Schema.Int }),
+    execute: (id) => sql`
+      select automations.thread_id as home, automations.name, automation_runs.due_at as dueAt
+      from automation_runs
+      join automations on automations.id = automation_runs.automation_id
+      where automation_runs.thread_id = ${id} and ${sql.literal(isLook)}
+    `,
+  });
+  const found = yield* find(threadId);
+  const zone = yield* ownersZone;
 
-  return found !== undefined;
+  return Option.map(found, ({ dueAt, ...look }) => ({
+    ...look,
+    atSetTime: isSetTime(dueAt, zone),
+  }));
 });

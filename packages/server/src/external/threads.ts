@@ -379,7 +379,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         json_extract(events.data, '$.event') as about,
         not exists (select 1 from automations
           where automations.id = json_extract(events.data, '$.automationId')
-            and json_extract(automations.trigger, '$.kind') = 'arrivals') as previews, null as files,
+            and json_extract(automations.trigger, '$.kind') = 'looks') as previews, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id

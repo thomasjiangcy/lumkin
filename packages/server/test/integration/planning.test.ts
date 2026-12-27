@@ -171,10 +171,10 @@ it.live("asks once more when a change can't be right, then keeps what is", () =>
   Effect.gen(function* () {
     yield* start;
     const { plan, asked } = yield* planner;
-    yield* says(main, "Is Rosie's open on New Year's Day?");
+    yield* says(side, "Is Rosie's open on New Year's Day?");
     const late = { ...bakery, name: "Late", at: "2026-12-01T10:00" };
 
-    yield* plan(main, [
+    yield* plan(side, [
       answers([bakery, late], { textContains: "What's wrong with it" }),
       answers([bakery, late, change({ do: "add", name: "Nothing else" })]),
     ]);
@@ -191,8 +191,8 @@ it.live("keeps at most 10 of its own in a thread", () =>
   Effect.gen(function* () {
     yield* start;
     const { plan } = yield* planner;
-    yield* says(main, "So much to look into.");
-    yield* plan(main, [answers(Array.from({ length: 12 }, () => bakery))]);
+    yield* says(side, "So much to look into.");
+    yield* plan(side, [answers(Array.from({ length: 12 }, () => bakery))]);
 
     expect(yield* kept).toHaveLength(10);
   }).pipe(Effect.scoped, Effect.provide(Services)),
@@ -203,18 +203,18 @@ it.live("sets nothing up while the owner has it turned off, or their time zone i
     yield* TestClock.setTime(at("2026-12-22T07:00:00Z"));
     const sql = yield* SqlClient.SqlClient;
     const { plan, asked } = yield* planner;
-    yield* says(main, "Is Rosie's open?");
-    yield* plan(main, [answers([bakery])]);
+    yield* says(side, "Is Rosie's open?");
+    yield* plan(side, [answers([bakery])]);
 
     yield* guessTimeZone("Asia/Tokyo");
     yield* sql`insert into settings (key, value, changed_at) values ('schedule.unasked', 'false', 0)`;
-    yield* says(main, "And the florist?");
-    expect(yield* quietThread(planning.progress)).toBe(main);
-    yield* plan(main, [answers([bakery])]);
+    yield* says(side, "And the florist?");
+    expect(yield* quietThread(planning.progress, planning.onlyGroups)).toBe(side);
+    yield* plan(side, [answers([bakery])]);
 
     expect(yield* asked).toEqual([]);
     expect(yield* kept).toEqual([]);
-    expect(yield* quietThread(planning.progress)).toBeUndefined();
+    expect(yield* quietThread(planning.progress, planning.onlyGroups)).toBeUndefined();
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
 
@@ -223,9 +223,10 @@ it.live("runs its own like any other, but says nothing when one fails", () =>
     yield* start;
     const sql = yield* SqlClient.SqlClient;
     const { plan } = yield* planner;
-    yield* says(main, "Is Rosie's open on New Year's Day?");
-    yield* plan(main, [answers([bakery])]);
+    yield* says(side, "Is Rosie's open on New Year's Day?");
+    yield* plan(side, [answers([bakery])]);
     const asked = { instructions: "Look it up.", readOnly: false, at: "2026-12-31T10:00" };
+    yield* says(main, "And look something up.");
     yield* createAutomation(main, { ...asked, name: "Asked for" });
 
     yield* TestClock.setTime(at("2026-12-31T01:00:00Z"));
@@ -255,8 +256,8 @@ it.live("never lets one of its own do more than read, or change who made one", (
     yield* start;
     const sql = yield* SqlClient.SqlClient;
     const { plan } = yield* planner;
-    yield* says(main, "Is Rosie's open on New Year's Day?");
-    yield* plan(main, [answers([bakery])]);
+    yield* says(side, "Is Rosie's open on New Year's Day?");
+    yield* plan(side, [answers([bakery])]);
     const all = sql`select made_by as madeBy, read_only as readOnly from automations`;
 
     yield* Effect.flip(sql`update automations set made_by = 'owner'`);
@@ -267,5 +268,15 @@ it.live("never lets one of its own do more than read, or change who made one", (
         changed_at, 0, 'lumkin' from automations
     `);
     expect(yield* all).toEqual([{ madeBy: "lumkin", readOnly: 1 }]);
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+it.live("leaves the owner's private chats to the looks", () =>
+  Effect.gen(function* () {
+    yield* start;
+    yield* says(main, "Is Rosie's open?");
+
+    expect(yield* quietThread(planning.progress)).toBe(main);
+    expect(yield* quietThread(planning.progress, planning.onlyGroups)).toBeUndefined();
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );

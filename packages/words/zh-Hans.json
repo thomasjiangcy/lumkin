@@ -104,6 +104,12 @@
   "steps.sendMessage.doing": "发送消息",
   "steps.sendMessage.done": "发送了一条消息",
   "steps.sendMessage.times": "发送了 {count} 条消息",
+  "steps.holdMessage.doing": "留一条消息稍后再说",
+  "steps.holdMessage.done": "留了一条消息稍后再说",
+  "steps.lookAgain.doing": "设置再次查看的时间",
+  "steps.lookAgain.done": "设置了再次查看的时间",
+  "steps.cancelLook.doing": "取消再次查看的时间",
+  "steps.cancelLook.done": "取消了再次查看的时间",
   "steps.answerInThread.doing": "在话题里回复",
   "steps.answerInThread.done": "在一个话题里回复了",
   "steps.answerInThread.times": "在 {count} 个话题里回复了",
@@ -588,7 +594,7 @@
   "thread.unreachable": "无法连接到 Lumkin",
   "thread.jump": "跳到最新消息",
 
-  "arrivals.name": "新动态",
+  "looks.name": "提个醒",
 
   "hello.title": "你好，我是 Lumkin。",
   "hello.titleTo": "{name}，你好，我是 Lumkin。",

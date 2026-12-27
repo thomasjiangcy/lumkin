@@ -7,6 +7,7 @@ import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { mostMessages, pause } from "./chat.ts";
+import { isPrivate } from "./kind.ts";
 
 const looksEvery = Duration.seconds(30);
 const longestWait = Duration.hours(1);
@@ -14,17 +15,19 @@ const mostTries = 3;
 
 type Progress = "noted_threads" | "planned_threads";
 
-export const quietThread = Effect.fnUntraced(function* (progress: Progress) {
+export const quietThread = Effect.fnUntraced(function* (progress: Progress, onlyGroups = false) {
   const sql = yield* SqlClient.SqlClient;
   const quietSince = (yield* Clock.currentTimeMillis) - pause;
   const [found] = yield* sql<{ readonly id: string }>`
     select threads.id from threads
     left join ${sql(progress)} as done on done.thread_id = threads.id
+    left join external_threads on external_threads.thread_id = threads.id
     join events on events.thread_id = threads.id
       and events.seq > coalesce(done.up_to, 0)
       and events.type = 'input'
       and events.data ->> 'automationId' is null
     where not exists (select 1 from automation_runs where thread_id = threads.id)
+    and (${onlyGroups ? 0 : 1} or not ${sql.literal(isPrivate)})
     and (
       select type from events where thread_id = threads.id order by seq desc limit 1
     ) = ${turnFinished}
@@ -73,6 +76,7 @@ interface QuietWork<R> {
   readonly name: string;
   readonly does: string;
   readonly progress: Progress;
+  readonly onlyGroups: boolean;
   readonly work: (threadId: string) => Effect.Effect<void, unknown, R>;
   readonly giveUp: (threadId: string) => Effect.Effect<void, unknown, SqlClient.SqlClient>;
 }
@@ -125,8 +129,8 @@ const attempt = Effect.fnUntraced(function* <R>(
 });
 
 export const workNext = Effect.fnUntraced(function* <R>(quietWork: QuietWork<R>, tries: Tries) {
-  const { does, progress, giveUp } = quietWork;
-  const threadId = yield* Effect.withTracerEnabled(quietThread(progress), false);
+  const { does, progress, onlyGroups, giveUp } = quietWork;
+  const threadId = yield* Effect.withTracerEnabled(quietThread(progress, onlyGroups), false);
   const outcome = threadId === undefined ? "nothing" : yield* attempt(quietWork, threadId);
 
   if (threadId === undefined || outcome === "nothing" || outcome === "no-model") {

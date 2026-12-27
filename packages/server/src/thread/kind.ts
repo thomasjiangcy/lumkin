@@ -7,6 +7,10 @@ const Kind = Schema.Literals(["main", "private", "shared", "automation", "shared
 
 export type Kind = typeof Kind.Type;
 
+export const isPrivate = `coalesce(threads.main = 1 or external_threads.audience = 'private'
+  or exists (select 1 from events as asked join threads as asking on asking.id = asked.thread_id
+    where asked.id = threads.parent_event_id and asking.main = 1), 0)`;
+
 export const inGroup = (kind: Kind) => kind === "shared" || kind === "shared-automation";
 
 const read = Effect.fnUntraced(function* (threadId: string) {

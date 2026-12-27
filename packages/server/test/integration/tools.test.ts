@@ -31,7 +31,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { toolsFor, withoutPages } from "#tools/registry.ts";
+import { toolsFor, toolsForLook } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
@@ -436,9 +436,34 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
 
-    expect(tools.filter((tool) => !withoutPages(tools).includes(tool))).toMatchObject([
-      { name: "web__fetch" },
+    const looking = (atSetTime: boolean) => {
+      const readOnly = toolsFor(
+        "automation",
+        true,
+        false,
+        search,
+        mcp,
+        environment,
+        sources,
+        connectors,
+        services,
+      );
+
+      return toolsForLook(readOnly, atSetTime, services).map(({ name }) => name);
+    };
+    const added = ["schedule__list", "schedule__look_again", "schedule__cancel_look"];
+
+    expect(looking(true).slice(-3)).toEqual(added);
+    expect(looking(true).filter((name) => name.startsWith("thread__"))).toEqual([
+      "thread__send_message",
     ]);
+    expect(looking(false).slice(-5)).toEqual([
+      "thread__send_message",
+      "thread__hold_message",
+      ...added,
+    ]);
+    expect(looking(false).filter((name) => name === "thread__send_message")).toHaveLength(1);
+    expect(looking(false)).not.toContain("web__fetch");
 
     expect(tools.map(({ name }) => name)).toEqual([
       "current_time",

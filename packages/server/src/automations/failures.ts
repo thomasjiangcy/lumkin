@@ -3,7 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { ModelFailure } from "@lumkin/api/events.ts";
-import { lookAgainLater } from "#arrivals/looks.ts";
+import { giveBack } from "#looks/failed.ts";
 
 export const recordFailure = Effect.fn("automations.recordFailure")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -17,7 +17,7 @@ export const recordFailure = Effect.fn("automations.recordFailure")(function* (t
       and automations.made_by = 'owner'
     on conflict do nothing
   `;
-  yield* lookAgainLater(threadId);
+  yield* giveBack(threadId);
 });
 
 export const waitingFailures = Effect.fn("automations.waitingFailures")(function* (
