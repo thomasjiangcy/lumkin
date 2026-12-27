@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0 (2026-12-27)
+
+### Added
+
+- Look across everything at once, instead of at each new thing ([#373](https://github.com/thomasjiangcy/lumkin/pull/373))
+
 ## 0.21.0 (2026-12-27)
 
 ### Added
