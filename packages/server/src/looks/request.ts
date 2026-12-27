@@ -7,12 +7,42 @@ import type { Occurrence } from "#calendar/rows.ts";
 const introduction =
   "You've never written to them by yourself. If you do now, also say in one short sentence that you look out for things they should know and speak up only when something matters, and that they can ask you to stop or tell you what to leave out.";
 
+const introductionToAGroup =
+  "You've never written here by yourself. If you do now, also say in one short sentence that you speak up here when something would help them, and that anyone here can ask you to stop.";
+
 const longestNotes = 400;
 
 interface Held {
   readonly heldAt: number;
   readonly text: string;
 }
+
+const opening = (id: string, now: number, zone: string) =>
+  `It's time for automation ${id}. It's ${weekday(now, zone)} ${minute(now, zone)} in ${zone}.`;
+
+const whyNow = (why: ReadonlyArray<string>) => `# Why you're looking now\n\n${why.join("\n")}`;
+
+export const groupLookRequest = ({
+  id,
+  now,
+  zone,
+  instructions,
+  why,
+  first,
+}: {
+  readonly id: string;
+  readonly now: number;
+  readonly zone: string;
+  readonly instructions: string;
+  readonly why: ReadonlyArray<string>;
+  readonly first: boolean;
+}) =>
+  [
+    opening(id, now, zone),
+    instructions,
+    ...(first ? [introductionToAGroup] : []),
+    whyNow(why),
+  ].join("\n\n");
 
 export const lookRequest = ({
   id,
@@ -41,10 +71,10 @@ export const lookRequest = ({
   const messages = jsonLines(held.map(({ heldAt, text }) => ({ at: minute(heldAt, zone), text })));
 
   return [
-    `It's time for automation ${id}. It's ${weekday(now, zone)} ${minute(now, zone)} in ${zone}.`,
+    opening(id, now, zone),
     instructions,
     ...(first ? [introduction] : []),
-    `# Why you're looking now\n\n${why.join("\n")}`,
+    whyNow(why),
     ...(atSetTime
       ? [
           `# The messages you held for now\n\nCheck whether each still matters, then send at most one message with everything worth telling.\n\n${untagged(messages)}`,

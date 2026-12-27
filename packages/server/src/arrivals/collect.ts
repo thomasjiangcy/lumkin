@@ -2,7 +2,7 @@ import { Clock, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { changed, ownersZone } from "#automations/automations.ts";
-import { setUpLooks, theLooks } from "#looks/looks.ts";
+import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
 import { ask } from "#model/ask.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
@@ -65,7 +65,10 @@ export const collectOnce = Effect.fn("arrivals.collect")(function* () {
   const { "schedule.unasked": wanted } = yield* readSettings();
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
-  if (!wanted || (yield* theLooks)?.enabledAt === null) {
+  if (wanted && Option.isSome(model)) {
+    yield* setUpLooks();
+  }
+  if (!wanted || (yield* theOwnersLook)?.enabledAt === null) {
     return yield* forgetEverything();
   }
   yield* forgetOldArrivals();
@@ -74,7 +77,6 @@ export const collectOnce = Effect.fn("arrivals.collect")(function* () {
   if (Option.isNone(model)) {
     return;
   }
-  yield* setUpLooks();
   yield* checkEmail();
   let sorted = false;
 

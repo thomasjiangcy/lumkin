@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerName } from "#people.ts";
+import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
 import { readHistory } from "#thread/events.ts";
 import { isPrivate } from "#thread/kind.ts";
@@ -16,7 +17,7 @@ interface Chat {
   readonly upTo: number;
 }
 
-export const chatsSinceLook = Effect.fnUntraced(function* () {
+export const chatsSinceLook = Effect.fnUntraced(function* (look: Automation) {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql<Chat>`
@@ -27,7 +28,7 @@ export const chatsSinceLook = Effect.fnUntraced(function* () {
     join events on events.thread_id = threads.id
       and events.seq > coalesce(planned_threads.up_to, 0)
       and events.type = 'input' and events.data ->> 'automationId' is null
-    where ${sql.literal(isPrivate)}
+    where ${look.private ? sql.literal(isPrivate) : sql`threads.id = ${look.threadId}`}
       and (select type from events where thread_id = threads.id order by seq desc limit 1)
         = ${turnFinished}
     group by threads.id
@@ -39,9 +40,10 @@ export const seenChats = (chats: ReadonlyArray<Chat>) =>
     discard: true,
   });
 
-export const latestMessages = Effect.fnUntraced(function* (home: string) {
+const latestPrivate = Effect.fnUntraced(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const latest = yield* sql<{ readonly threadId: string }>`
+
+  return yield* sql<{ readonly threadId: string }>`
     select distinct threadId from (
       select events.thread_id as threadId from events
       join threads on threads.id = events.thread_id
@@ -51,10 +53,14 @@ export const latestMessages = Effect.fnUntraced(function* (home: string) {
       order by events.seq desc limit ${mostRecent}
     )
   `;
+});
+
+export const latestMessages = Effect.fnUntraced(function* (look: Automation) {
+  const latest = look.private ? yield* latestPrivate() : [];
   const name = (yield* ownerName()) ?? "The owner";
   const lines = new Map<number, Line>();
 
-  for (const threadId of new Set([home, ...latest.map((each) => each.threadId)])) {
+  for (const threadId of new Set([look.threadId, ...latest.map((each) => each.threadId)])) {
     for (const line of linesIn(yield* readHistory(threadId), name)) {
       lines.set(line.id, line);
     }

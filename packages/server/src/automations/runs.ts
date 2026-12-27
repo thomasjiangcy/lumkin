@@ -98,13 +98,10 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
       let sent = false;
 
       const all = yield* keptAutomations();
-      const looked = yield* lookIfDue(all, zone, now);
 
-      if (looked.started !== undefined) {
-        threads.push(looked.started);
-      }
-      if (looked.next !== undefined) {
-        later.push(looked.next);
+      for (const look of yield* lookIfDue(all, zone, now)) {
+        threads.push(...(look.started === undefined ? [] : [look.started]));
+        later.push(...look.later);
       }
 
       for (const automation of all.filter((each) => !isForLooks(each))) {
