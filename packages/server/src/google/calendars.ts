@@ -293,16 +293,27 @@ export const googleCalendars = Effect.gen(function* () {
       ask(calendar.account, HttpClientRequest.get(at(calendar, `/${id}`)));
 
     if (given.kind === "add") {
-      const id = given.id.replaceAll("-", "");
       const { addGuests = [], videoCall: wanted } = given.besides;
-      const made = yield* send(HttpClientRequest.post(at(calendar, "")), {
-        id,
-        ...bodyOf(given.fields),
-        ...(addGuests.length === 0 ? {} : { attendees: attendeesWith([], { addGuests }) }),
-        ...(wanted === true ? videoCall(true, id) : {}),
-      });
+      const first = given.id.replaceAll("-", "");
 
-      return yield* accepted(made.status === 409 ? yield* get(id) : made);
+      for (let used = 0; ; used++) {
+        const id = used === 0 ? first : `${first}${used}`;
+        const made = yield* send(HttpClientRequest.post(at(calendar, "")), {
+          id,
+          ...bodyOf(given.fields),
+          ...(addGuests.length === 0 ? {} : { attendees: attendeesWith([], { addGuests }) }),
+          ...(wanted === true ? videoCall(true, id) : {}),
+        });
+
+        if (made.status !== 409) {
+          return yield* accepted(made);
+        }
+        const kept = yield* accepted(yield* get(id));
+
+        if (Option.isSome(kept)) {
+          return kept;
+        }
+      }
     }
     const id = idOf(given.target);
     const matching = (request: HttpClientRequest.HttpClientRequest) =>

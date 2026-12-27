@@ -349,6 +349,37 @@ it.live("adds, changes and deletes events at the service, by the same tools", ()
   ),
 );
 
+it.live("keeps an event that leaves a calendar and comes back, however often", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      yield* listed();
+      const added = yield* add({
+        title: "Choir",
+        starts: "2026-12-23T18:00",
+        repeats: "FREQ=WEEKLY;COUNT=3",
+      });
+      const id = idOf(added, "Choir");
+      const everyDate = { id, on: "2026-12-23", which: "all" } as const;
+      const atGoogle = () => google.live(ana).filter(({ summary }) => summary === "Choir");
+
+      yield* change({ id, on: "2026-12-30", which: "this", place: "Ebisu" });
+
+      for (const _ of [1, 2, 3]) {
+        yield* change({ ...everyDate, calendar: "Personal" });
+        expect(atGoogle()).toEqual([]);
+        yield* change({ ...everyDate, calendar: ana });
+        expect(atGoogle().map(({ location }) => location)).toEqual(["", "Ebisu"]);
+        yield* later;
+        const now = yield* listed({ search: ["choir"] });
+        expect(events(now)).toHaveLength(3);
+        expect(events(now)[1]).toContain(`at Ebisu, on the ${ana} calendar`);
+        expect(idOf(now, "Choir")).toBe(id);
+      }
+    }),
+  ),
+);
+
 it.live("keeps the dates that were changed or deleted when the whole series moves", () =>
   withCalendars((google) =>
     Effect.gen(function* () {
