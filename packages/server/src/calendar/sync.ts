@@ -4,6 +4,7 @@ import {
   Clock,
   Context,
   Data,
+  DateTime,
   Duration,
   Effect,
   Layer,
@@ -17,6 +18,7 @@ import {
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { addChangesByOthers } from "#arrivals/calendar.ts";
 import { hashOf } from "#login/links.ts";
 import { Member } from "#member/member.ts";
 import { Updates } from "#updates.ts";
@@ -145,6 +147,14 @@ const make = Effect.gen(function* () {
     yield* inDatabase(
       Effect.gen(function* () {
         yield* keepChanges(calendar.id, changed, all);
+
+        if (!all) {
+          const today = DateTime.formatIsoDateUtc(
+            DateTime.makeUnsafe(now - Duration.toMillis("1 day")),
+          );
+
+          yield* addChangesByOthers(calendar.id, calendar.account, now, today);
+        }
         yield* sql`
           update calendars set sync_token = ${bookmark}, synced_at = ${now}
           where id = ${calendar.id}

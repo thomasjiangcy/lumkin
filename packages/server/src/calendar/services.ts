@@ -81,6 +81,7 @@ export interface ServiceEvent extends Fields {
   readonly response: Response | null;
   readonly guests: ReadonlyArray<Guest>;
   readonly videoLink: string;
+  readonly creator: string | null;
   readonly dateOf: DateOf | null;
 }
 

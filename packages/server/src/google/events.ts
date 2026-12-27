@@ -38,6 +38,7 @@ export const GoogleEvent = Schema.Struct({
   transparency: text,
   visibility: text,
   attendees: Schema.optionalKey(Schema.Array(Attendee)),
+  creator: Schema.optionalKey(Schema.Struct({ email: text })),
   hangoutLink: text,
   conferenceData: Schema.optionalKey(
     Schema.Struct({
@@ -50,7 +51,7 @@ export const GoogleEvent = Schema.Struct({
 export type GoogleEvent = typeof GoogleEvent.Type;
 
 export const eventFields =
-  "id,status,etag,iCalUID,summary,location,description,start,end,recurrence,recurringEventId,originalStartTime,transparency,visibility,attendees(email,displayName,responseStatus,self,resource),hangoutLink,conferenceData(entryPoints(entryPointType,uri))";
+  "id,status,etag,iCalUID,summary,location,description,start,end,recurrence,recurringEventId,originalStartTime,transparency,visibility,attendees(email,displayName,responseStatus,self,resource),creator(email),hangoutLink,conferenceData(entryPoints(entryPointType,uri))";
 
 const known = (zone: string | undefined) => {
   try {
@@ -127,6 +128,7 @@ export const changedFrom = (event: GoogleEvent, usualZone: string): Changed | un
       event.conferenceData?.entryPoints?.find(({ entryPointType }) => entryPointType === "video")
         ?.uri ??
       "",
+    creator: event.creator?.email ?? null,
     dateOf,
   };
 };

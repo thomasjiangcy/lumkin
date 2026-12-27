@@ -58,6 +58,7 @@ const modelAt = (url: string) =>
         name: "test",
         effort: undefined,
         layer: emulatedModel(url),
+        small: emulatedModel(url),
       }),
     ),
     check: () => Effect.void,

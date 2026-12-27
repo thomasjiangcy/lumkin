@@ -17,8 +17,15 @@ import {
   effortFor,
   type Model,
   openAi,
+  smallClaudeModel,
+  smallModel,
 } from "./model.ts";
 import { connectedProviders, type Provider } from "./providers.ts";
+
+const smallModels: Partial<Record<Provider, string>> = {
+  claude_plan: smallClaudeModel,
+  chatgpt_plan: smallModel,
+};
 
 const make = (chatGptUrl: string) =>
   Effect.gen(function* () {
@@ -101,14 +108,16 @@ const make = (chatGptUrl: string) =>
       }
       const settings = yield* readSettings();
 
-      return Option.some({
+      const chosen = yield* asked(
         provider,
-        ...(yield* asked(
-          provider,
-          settings["model.name"],
-          settings["model.reasoning_effort"] || undefined,
-        )),
-      });
+        settings["model.name"],
+        settings["model.reasoning_effort"] || undefined,
+      );
+      const smaller = smallModels[provider];
+      const { layer: small } =
+        smaller === undefined ? chosen : yield* asked(provider, smaller, undefined);
+
+      return Option.some({ provider, ...chosen, small });
     }).pipe(Effect.provide(services), Effect.orDie);
 
     const check = (name: string, effort: Effort | undefined) =>
@@ -143,6 +152,8 @@ const make = (chatGptUrl: string) =>
     return Models.of({ current, check });
   });
 
+type AnswersFrom = Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
+
 export class Models extends Context.Service<
   Models,
   {
@@ -151,7 +162,8 @@ export class Models extends Context.Service<
         readonly provider: Provider;
         readonly name: string;
         readonly effort: Effort | undefined;
-        readonly layer: Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
+        readonly layer: AnswersFrom;
+        readonly small: AnswersFrom;
       }>
     >;
     readonly check: (name: string, effort: Effort | undefined) => Effect.Effect<void, string>;

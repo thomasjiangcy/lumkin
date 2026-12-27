@@ -4,6 +4,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { forgetArrivals } from "#arrivals/arrivals.ts";
 import { repeatsOf } from "./recurrence.ts";
 import { datesOf, timesOn } from "./series.ts";
 import type { Account, Changed, DateOf, ListedCalendar, ServiceEvent } from "./services.ts";
@@ -96,6 +97,7 @@ const valuesOf = (event: ServiceEvent) => ({
   notes: event.notes,
   guests: JSON.stringify(event.guests),
   video_link: event.videoLink,
+  creator: event.creator,
 });
 
 const keepEvent = Effect.fnUntraced(function* (calendarId: string, given: ServiceEvent) {
@@ -136,7 +138,7 @@ const keepEvent = Effect.fnUntraced(function* (calendarId: string, given: Servic
       ends = excluded.ends, time_zone = excluded.time_zone, recurrence = excluded.recurrence,
       status = excluded.status, busy = excluded.busy, private = excluded.private,
       owner_response = excluded.owner_response, place = excluded.place, notes = excluded.notes,
-      guests = excluded.guests, video_link = excluded.video_link,
+      guests = excluded.guests, video_link = excluded.video_link, creator = excluded.creator,
       series_id = null, original_start = null, deleted_at = null
   `;
 });
@@ -333,6 +335,8 @@ export const keepCalendars = Effect.fn("calendar.keepCalendars")(function* (
 
 export const forgetCalendars = Effect.fn("calendar.forgetCalendars")(function* (from: Account) {
   const ids = (yield* copiedFrom(from)).map(({ id }) => id);
+
+  yield* forgetArrivals("calendar", from.account);
 
   if (ids.length > 0) {
     yield* removeCalendars(ids);
