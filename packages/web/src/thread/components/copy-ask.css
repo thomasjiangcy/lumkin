@@ -6,6 +6,7 @@
   .command {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     gap: var(--space-12);
     width: 100%;
     padding: var(--space-12) var(--space-12);
@@ -20,6 +21,7 @@
       font-size: var(--text-note);
       line-height: var(--leading-text);
       overflow-wrap: anywhere;
+      user-select: all;
     }
 
     &:hover .copy:not(.copied) {

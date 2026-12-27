@@ -6605,6 +6605,23 @@
         }
       }
     },
+    "cards.copyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't copy. Select it and copy it yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能复制。请选中后自己复制。"
+          }
+        }
+      }
+    },
     "googleCard.another": {
       "extractionState": "manual",
       "localizations": {
@@ -8830,6 +8847,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制连接码"
+          }
+        }
+      }
+    },
+    "appCard.copyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't copy. Scan the code instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能复制。请改为扫描代码。"
           }
         }
       }

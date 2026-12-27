@@ -5,8 +5,8 @@ import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
 import { Lapses } from "./ask.ts";
+import { CopyText } from "./copying.ts";
 import {
-  CopyCommand,
   DeclineMachineAsk,
   GetJoinCode,
   MachineAskMessage,
@@ -36,8 +36,8 @@ it.live("copies the command, with the card's code in it", () =>
       .expect(copy)
       .toHaveText(commandWith(first.code))
       .click(copy)
-      .expectExact(CopyCommand.make({ command: commandWith(first.code) }))
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .expectExact(CopyText.make({ text: commandWith(first.code) }))
+      .resolve(CopyText, "copied")
       .expect(copied)
       .toHaveCount(1);
   }),
@@ -60,14 +60,14 @@ it.live("gets a new code when one runs out, and says so only if the old one was 
       .expect(copy)
       .toHaveText(commandWith(next.code))
       .click(copy)
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .resolve(CopyText, "copied")
       .mounted(Lapses)
       .resolve(GetJoinCode, MachineAskMessage.SucceededGetJoinCode(first))
       .expectMount(Lapses({ expiresAt: first.expiresAt }))
       .expect(ranOut)
       .toHaveCount(1)
       .click(copy)
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .resolve(CopyText, "copied")
       .expect(facts)
       .toHaveCount(1);
   }),

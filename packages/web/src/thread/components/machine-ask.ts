@@ -1,5 +1,5 @@
-import { Check, Copy, PcCase } from "lucide";
-import { Command, Component, Mount, UiSchema } from "@effect/ui";
+import { PcCase } from "lucide";
+import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -7,7 +7,8 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
+import { AskFlag, AskHead, declineAsk, Loading } from "./ask.ts";
+import { Copied, Copying, CopyLine, CopyText } from "./copying.ts";
 import { words } from "#words.ts";
 
 const Code = Schema.Struct({ code: Schema.String, expiresAt: Schema.Int });
@@ -18,7 +19,7 @@ export const MachineAskMessage = UiSchema.TaggedEnum({
   RequestedCode: {},
   CodeLapsed: {},
   RequestedCopy: {},
-  SucceededCopyCommand: {},
+  FinishedCopy: { copied: Copied },
   RequestedDecline: {},
   SucceededDeclineMachineAsk: {},
   FailedDeclineMachineAsk: {},
@@ -42,19 +43,6 @@ export class GetJoinCode extends Command.Service<GetJoinCode>()("thread/GetJoinC
           }),
         );
     }),
-  );
-}
-
-export class CopyCommand extends Command.Service<CopyCommand>()("thread/CopyCommand", {
-  args: { command: Schema.String },
-  success: MachineAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.succeed(({ command }) =>
-      Effect.promise(() => navigator.clipboard.writeText(command)).pipe(
-        Effect.as(MachineAskMessage.SucceededCopyCommand()),
-      ),
-    ),
   );
 }
 
@@ -87,7 +75,7 @@ export const MachineAskNoDeps = Html.component({
   model: Schema.Struct({
     current: Schema.NullOr(Code),
     getting: Schema.Boolean,
-    copied: Schema.Boolean,
+    copying: Copying,
     ranOut: Schema.Boolean,
     declining: Schema.Boolean,
     failed: Schema.Boolean,
@@ -98,7 +86,7 @@ export const MachineAskNoDeps = Html.component({
     $.set({
       current: null,
       getting: true,
-      copied: false,
+      copying: "ready",
       ranOut: false,
       declining: false,
       failed: false,
@@ -117,18 +105,18 @@ export const MachineAskNoDeps = Html.component({
       $.evolve({
         current: null,
         getting: true,
-        ranOut: $.model.ranOut || $.model.copied,
-        copied: false,
+        ranOut: $.model.ranOut || $.model.copying !== "ready",
+        copying: "ready",
       }).run(GetJoinCode.make({ thread: $.props.thread, toolCallId: $.props.toolCallId })),
     RequestedCopy: ($) =>
       $.model.current === null
         ? $.model
         : $.run(
-            CopyCommand.make({
-              command: `${scriptFrom($.props.origin)}${runWith($.model.current.code)}`,
-            }),
+            CopyText.make({
+              text: `${scriptFrom($.props.origin)}${runWith($.model.current.code)}`,
+            }).pipe(Command.map((copied) => MachineAskMessage.FinishedCopy({ copied }))),
           ),
-    SucceededCopyCommand: ($) => $.evolve({ copied: true, ranOut: false }),
+    FinishedCopy: ($, { copied }) => $.evolve({ copying: copied, ranOut: false }),
     RequestedDecline: ($) =>
       $.model.declining
         ? $.model
@@ -153,35 +141,26 @@ export const MachineAskNoDeps = Html.component({
         AskHead(
           h,
           { id: title, mark: Icon(h, PcCase), title: words.cardsMachine },
-          model.failed
-            ? AskFlag(h, words.cardsUnanswered)
+          model.failed || model.copying === "refused"
+            ? AskFlag(h, model.failed ? words.cardsUnanswered : words.cardsCopyRefused)
             : h.p
                 .class("ask-facts")
                 .children(model.ranOut ? words.cardsCodeRanOut : words.machineCardRun),
         ),
         current !== null &&
-          h.button
-            .key(current.code)
-            .class("command")
-            .attrs({
-              type: "button",
-              "aria-label": model.copied ? words.buttonsCopied : words.machineCardCopy,
-            })
-            .on("click", MachineAskMessage.RequestedCopy())
-            .onMount(
-              Lapses({ expiresAt: current.expiresAt }).pipe(
-                Mount.map(() => MachineAskMessage.CodeLapsed()),
-              ),
-            )
-            .children(
-              h.code.children(
-                scriptFrom(h.props.origin),
-                h.span.class("run").children(runWith(current.code)),
-              ),
-              h.span
-                .class("copy", model.copied && "copied")
-                .children(Icon(h, model.copied ? Check : Copy)),
-            ),
+          CopyLine(
+            h,
+            {
+              key: current.code,
+              label: words.machineCardCopy,
+              copying: model.copying,
+              copy: MachineAskMessage.RequestedCopy(),
+              expiresAt: current.expiresAt,
+              lapsed: MachineAskMessage.CodeLapsed(),
+            },
+            scriptFrom(h.props.origin),
+            h.span.class("run").children(runWith(current.code)),
+          ),
         h.div.class("ask-actions").children(
           h.button
             .class("button", "quiet")
@@ -203,5 +182,5 @@ export const MachineAskNoDeps = Html.component({
 });
 
 export const MachineAsk = MachineAskNoDeps.pipe(
-  Component.provide([GetJoinCode.layer, CopyCommand.layer, DeclineMachineAsk.layer]),
+  Component.provide([GetJoinCode.layer, CopyText.layer, DeclineMachineAsk.layer]),
 );

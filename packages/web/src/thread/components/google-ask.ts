@@ -9,6 +9,7 @@ import { GoogleStatus } from "@lumkin/api/connections/google.ts";
 import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { Copied, Copying, CopyText } from "./copying.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { words } from "#words.ts";
 
@@ -25,7 +26,7 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   FailedSaveGoogleClient: { flag: Flag },
   RequestedSetup: {},
   RequestedCopy: {},
-  SucceededCopyAddress: {},
+  FinishedCopy: { copied: Copied },
   RequestedSignIn: {},
   RequestedDecline: {},
   SucceededDeclineGoogleAsk: {},
@@ -74,19 +75,6 @@ export class SaveGoogleClient extends Command.Service<SaveGoogleClient>()(
             }),
           );
     }),
-  );
-}
-
-export class CopyAddress extends Command.Service<CopyAddress>()("thread/CopyAddress", {
-  args: { address: Schema.String },
-  success: GoogleAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.succeed(({ address }) =>
-      Effect.promise(() => navigator.clipboard.writeText(address)).pipe(
-        Effect.as(GoogleAskMessage.SucceededCopyAddress()),
-      ),
-    ),
   );
 }
 
@@ -145,7 +133,7 @@ export const GoogleAskNoDeps = Html.component({
     clientId: Schema.String,
     secret: Schema.String,
     saving: Schema.Boolean,
-    copied: Schema.Boolean,
+    copying: Copying,
     signingIn: Schema.Boolean,
     declining: Schema.Boolean,
     flag: Schema.NullOr(Flag),
@@ -161,7 +149,7 @@ export const GoogleAskNoDeps = Html.component({
       clientId: "",
       secret: "",
       saving: false,
-      copied: false,
+      copying: "ready",
       signingIn: false,
       declining: false,
       flag: null,
@@ -190,8 +178,13 @@ export const GoogleAskNoDeps = Html.component({
       $.evolve({ step: "signIn", saving: false, clientId: "", secret: "" }),
     FailedSaveGoogleClient: ($, { flag }) => $.evolve({ saving: false, flag }),
     RequestedSetup: ($) => $.evolve({ step: "setup", signingIn: false, flag: null }),
-    RequestedCopy: ($) => $.run(CopyAddress.make({ address: $.props.returnAddress })),
-    SucceededCopyAddress: ($) => $.evolve({ copied: true }),
+    RequestedCopy: ($) =>
+      $.run(
+        CopyText.make({ text: $.props.returnAddress }).pipe(
+          Command.map((copied) => GoogleAskMessage.FinishedCopy({ copied })),
+        ),
+      ),
+    FinishedCopy: ($, { copied }) => $.evolve({ copying: copied }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, flag: null }),
     RequestedDecline: ($) =>
       $.model.declining
@@ -205,6 +198,7 @@ export const GoogleAskNoDeps = Html.component({
   view: (h, model) => {
     const { account, returnAddress } = h.props;
     const { adding, clientSaved } = model;
+    const copied = model.copying === "copied";
     const title = `${h.props.id}-title`;
     const named = adding
       ? words.googleCardAnother
@@ -268,11 +262,12 @@ export const GoogleAskNoDeps = Html.component({
                   .class("button", "quiet", "copy")
                   .attrs({
                     type: "button",
-                    "aria-label": model.copied ? words.buttonsCopied : words.googleCardCopyAddress,
+                    "aria-label": copied ? words.buttonsCopied : words.googleCardCopyAddress,
                   })
                   .on("click", GoogleAskMessage.RequestedCopy())
-                  .children(Icon(h, model.copied ? Check : Copy)),
+                  .children(Icon(h, copied ? Check : Copy)),
               ),
+              AskFlag(h, model.copying === "refused" ? words.cardsCopyRefused : null),
             ),
             h.li.children(
               h.p.class("ask-note").children(words.googleCardPasteClient),
@@ -359,7 +354,7 @@ export const GoogleAsk = GoogleAskNoDeps.pipe(
   Component.provide([
     ReadGoogleStatus.layer,
     SaveGoogleClient.layer,
-    CopyAddress.layer,
+    CopyText.layer,
     DeclineGoogleAsk.layer,
   ]),
 );

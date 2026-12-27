@@ -5,7 +5,8 @@ import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
 import { Lapses } from "./ask.ts";
-import { CopyIOSLink, DeclineIOSAsk, GetIOSLink, IOSAskMessage, IOSAskNoDeps } from "./ios-ask.ts";
+import { CopyText } from "./copying.ts";
+import { DeclineIOSAsk, GetIOSLink, IOSAskMessage, IOSAskNoDeps } from "./ios-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-ios" };
 const link = {
@@ -34,8 +35,8 @@ it.live("shows the code only after a passkey, to scan or to copy", () =>
       .expect(passkey)
       .toBeAbsent()
       .click(copy)
-      .expectExact(CopyIOSLink.make({ url: link.url }))
-      .resolve(CopyIOSLink, IOSAskMessage.SucceededCopyIOSLink())
+      .expectExact(CopyText.make({ text: link.url }))
+      .resolve(CopyText, "copied")
       .expect(HtmlLocator.role("button", { name: "Copied" }))
       .toHaveCount(1);
   }),

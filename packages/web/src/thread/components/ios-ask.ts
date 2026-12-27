@@ -10,6 +10,7 @@ import { QrCode } from "#components/qr-code.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { usePasskey } from "#queries/use-passkey.ts";
 import { AskFlag, AskHead, declineAsk, Lapses } from "./ask.ts";
+import { Copied, Copying, CopyText } from "./copying.ts";
 import { words } from "#words.ts";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
@@ -22,7 +23,7 @@ export const IOSAskMessage = UiSchema.TaggedEnum({
   FailedGetIOSLink: { problem: Problem },
   LinkLapsed: {},
   RequestedCopy: {},
-  SucceededCopyIOSLink: {},
+  FinishedCopy: { copied: Copied },
   RequestedDecline: {},
   SucceededDeclineIOSAsk: {},
   FailedDeclineIOSAsk: {},
@@ -55,19 +56,6 @@ export class GetIOSLink extends Command.Service<GetIOSLink>()("thread/GetIOSLink
           Effect.catch(() => failed("failed")),
         );
     }),
-  );
-}
-
-export class CopyIOSLink extends Command.Service<CopyIOSLink>()("thread/CopyIOSLink", {
-  args: { url: Schema.String },
-  success: IOSAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.succeed(({ url }) =>
-      Effect.promise(() => navigator.clipboard.writeText(url)).pipe(
-        Effect.as(IOSAskMessage.SucceededCopyIOSLink()),
-      ),
-    ),
   );
 }
 
@@ -104,13 +92,13 @@ export const IOSAskNoDeps = Html.component({
   model: Schema.Struct({
     link: Schema.NullOr(Link),
     getting: Schema.Boolean,
-    copied: Schema.Boolean,
+    copying: Copying,
     declining: Schema.Boolean,
     problem: Schema.NullOr(Problem),
   }),
   message: IOSAskMessage,
 }).make({
-  init: () => ({ link: null, getting: false, copied: false, declining: false, problem: null }),
+  init: () => ({ link: null, getting: false, copying: "ready", declining: false, problem: null }),
   update: {
     RequestedLink: ($) =>
       $.model.getting
@@ -119,12 +107,18 @@ export const IOSAskNoDeps = Html.component({
             GetIOSLink.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
     SucceededGetIOSLink: ($, { url, expiresAt }) =>
-      $.evolve({ link: { url, expiresAt }, getting: false, copied: false }),
+      $.evolve({ link: { url, expiresAt }, getting: false, copying: "ready" }),
     FailedGetIOSLink: ($, { problem }) => $.evolve({ getting: false, problem }),
     LinkLapsed: ($) => $.evolve({ link: null, problem: "ran-out" }),
     RequestedCopy: ($) =>
-      $.model.link === null ? $.model : $.run(CopyIOSLink.make({ url: $.model.link.url })),
-    SucceededCopyIOSLink: ($) => $.evolve({ copied: true }),
+      $.model.link === null
+        ? $.model
+        : $.run(
+            CopyText.make({ text: $.model.link.url }).pipe(
+              Command.map((copied) => IOSAskMessage.FinishedCopy({ copied })),
+            ),
+          ),
+    FinishedCopy: ($, { copied }) => $.evolve({ copying: copied }),
     RequestedDecline: ($) =>
       $.model.declining
         ? $.model
@@ -134,8 +128,14 @@ export const IOSAskNoDeps = Html.component({
     SucceededDeclineIOSAsk: ($) => $.evolve({ declining: false }),
     FailedDeclineIOSAsk: ($) => $.evolve({ declining: false, problem: "failed" }),
   },
-  view: (h, { link, getting, copied, declining, problem }) => {
+  view: (h, { link, getting, copying, declining, problem }) => {
     const title = `${h.props.id}-title`;
+    const flag =
+      problem !== null
+        ? said[problem]
+        : link !== null && copying === "refused"
+          ? words.appCardCopyRefused
+          : null;
 
     return h.div
       .class("ask", "ios-ask", "paper")
@@ -144,8 +144,8 @@ export const IOSAskNoDeps = Html.component({
         AskHead(
           h,
           { id: title, mark: Icon(h, TabletSmartphone), title: words.cardsApp },
-          problem !== null
-            ? AskFlag(h, said[problem])
+          flag !== null
+            ? AskFlag(h, flag)
             : h.p
                 .class("ask-facts")
                 .attr("role", "status")
@@ -185,7 +185,7 @@ export const IOSAskNoDeps = Html.component({
             .children(
               link === null
                 ? words.appCardUsePasskey
-                : copied
+                : copying === "copied"
                   ? words.buttonsCopied
                   : words.appCardCopy,
             ),
@@ -195,5 +195,5 @@ export const IOSAskNoDeps = Html.component({
 });
 
 export const IOSAsk = IOSAskNoDeps.pipe(
-  Component.provide([GetIOSLink.layer, CopyIOSLink.layer, DeclineIOSAsk.layer]),
+  Component.provide([GetIOSLink.layer, CopyText.layer, DeclineIOSAsk.layer]),
 );
