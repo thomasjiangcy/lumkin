@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0 (2026-12-27)
+
+### Added
+
+- Look out for each group on its own, and write to the chat app first ([#381](https://github.com/thomasjiangcy/lumkin/pull/381))
+
 ## 0.23.0 (2026-12-27)
 
 ### Added
