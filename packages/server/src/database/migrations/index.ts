@@ -6,6 +6,7 @@ import { notes } from "./0004-notes.ts";
 import { readOnlyAutomations } from "./0005-read-only-automations.ts";
 import { ownAutomations } from "./0006-own-automations.ts";
 import { arrivals } from "./0007-arrivals.ts";
+import { looks } from "./0008-looks.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -15,4 +16,5 @@ export const migrations: ReadonlyArray<Migration> = [
   readOnlyAutomations,
   ownAutomations,
   arrivals,
+  looks,
 ];

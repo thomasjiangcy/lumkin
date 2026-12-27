@@ -122,6 +122,12 @@
   "steps.sendMessage.doing": "sending a message",
   "steps.sendMessage.done": "sent a message",
   "steps.sendMessage.times": "sent {count} messages",
+  "steps.holdMessage.doing": "holding a message for later",
+  "steps.holdMessage.done": "held a message for later",
+  "steps.lookAgain.doing": "setting a time to look again",
+  "steps.lookAgain.done": "set a time to look again",
+  "steps.cancelLook.doing": "cancelling a time to look again",
+  "steps.cancelLook.done": "cancelled a time to look again",
   "steps.answerInThread.doing": "answering in a thread",
   "steps.answerInThread.done": "answered in a thread",
   "steps.answerInThread.times": "answered in {count} threads",
@@ -613,7 +619,7 @@
   "thread.unreachable": "Can't reach Lumkin",
   "thread.jump": "Jump to latest",
 
-  "arrivals.name": "What's new",
+  "looks.name": "Heads-up",
 
   "hello.title": "Hi, I'm Lumkin.",
   "hello.titleTo": "Hi {name}, I'm Lumkin.",

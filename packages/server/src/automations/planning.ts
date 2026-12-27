@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { chatLines, minute } from "#prompt/json-lines.ts";
+import { chatLines, minute, weekday } from "#prompt/json-lines.ts";
 import type { Line } from "#thread/chat.ts";
 
 export const longestName = 60;
@@ -35,14 +35,12 @@ For "change", leave what stays the same null. For "cancel", leave everything but
 export const plannersMessage = ({
   now,
   zone,
-  chat,
   upcoming,
   before,
   messages,
 }: {
   readonly now: number;
   readonly zone: string;
-  readonly chat: string;
   readonly upcoming: ReadonlyArray<string>;
   readonly before: ReadonlyArray<Line>;
   readonly messages: ReadonlyArray<Line>;
@@ -54,7 +52,7 @@ ${upcoming.join("\n") || "Nothing."}
 
 # The thread
 
-${chat}
+A group chat
 
 ## Earlier messages
 
@@ -63,9 +61,6 @@ ${chatLines(before, zone)}
 ## New messages
 
 ${chatLines(messages, zone)}`;
-
-const weekday = (time: number, zone: string) =>
-  new Intl.DateTimeFormat("en", { weekday: "long", timeZone: zone }).format(time);
 
 const missing = (value: string | null) => value === null || value.trim() === "";
 

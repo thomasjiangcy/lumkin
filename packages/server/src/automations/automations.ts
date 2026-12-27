@@ -8,7 +8,7 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { latestAuthor } from "#thread/events.ts";
 import { eventCalled, type Starting, startingIn } from "#calendar/events.ts";
-import { inGroup, kindOf } from "#thread/kind.ts";
+import { inGroup, isPrivate, kindOf } from "#thread/kind.ts";
 import { problemWith, ruleFrom, timesOf, wallTime } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
@@ -25,9 +25,9 @@ const BeforeEvent = Schema.Struct({
   events: Schema.NullOr(Schema.Array(Id)),
 });
 
-const OnArrivals = Schema.Struct({ kind: Schema.Literal("arrivals") });
+const Looks = Schema.Struct({ kind: Schema.Literal("looks") });
 
-export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent, OnArrivals]);
+export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent, Looks]);
 
 const TriggerJson = Schema.fromJsonString(Trigger);
 const stored = Schema.encodeSync(TriggerJson);
@@ -46,6 +46,8 @@ const Automation = Schema.Struct({
   madeBy: Schema.Literals(["owner", "lumkin"]),
   chat: Schema.NullOr(Schema.String),
   main: Schema.BooleanFromBit,
+  private: Schema.BooleanFromBit,
+  createdAt: Schema.Int,
   audience: Schema.NullOr(Schema.Literals(["private", "shared"])),
   provider: Schema.NullOr(Schema.String),
 });
@@ -73,7 +75,8 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
         (select json_extract(payload, '$.chat.title') from external_messages
           where external_thread_id = external_threads.id and direction = 'in'
           order by external_messages.seq desc limit 1) as chat,
-        threads.main is not null as main,
+        threads.main is not null as main, ${sql.literal(isPrivate)} as private,
+        automations.created_at as createdAt,
         external_threads.audience, external_threads.provider
       from automations
       join threads on threads.id = automations.thread_id
@@ -142,7 +145,7 @@ export const dueIn = (
   zone: string,
   now: number,
 ): { readonly due?: number; readonly next?: number } => {
-  if (enabledAt === null || trigger.kind === "before-event" || trigger.kind === "arrivals") {
+  if (enabledAt === null || trigger.kind === "before-event" || trigger.kind === "looks") {
     return {};
   }
   const since = Math.max(enabledAt, lastDue ?? enabledAt);
@@ -218,16 +221,22 @@ const repeating = Effect.fnUntraced(function* (start: string, given: string) {
     : yield* new CantAutomate({ why: `Can't repeat by ${given}: ${problem}.` });
 });
 
+export const isForLooks = ({ trigger, private: isPrivate, madeBy }: Automation) =>
+  trigger.kind === "looks" || (trigger.kind === "time" && isPrivate && madeBy === "lumkin");
+
 const automationsIn = Effect.fnUntraced(function* (threadId: string) {
   const all = yield* keptAutomations();
   const kind = yield* kindOf(threadId);
+
+  if (kind === "automation") {
+    return all.filter(({ trigger }) => trigger.kind !== "looks");
+  }
 
   return kind === "main"
     ? all
     : all.filter(
         (automation) =>
-          automation.threadId === threadId ||
-          (kind === "private" && automation.trigger.kind === "arrivals"),
+          automation.threadId === threadId || (kind === "private" && isForLooks(automation)),
       );
 });
 
@@ -437,7 +446,7 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
   const before = yield* oneIn(threadId, id);
   const { trigger } = before;
 
-  if (before.message === null || trigger.kind === "arrivals") {
+  if (before.message === null || trigger.kind === "looks") {
     return yield* new CantAutomate({
       why: `${calledBy(before)} isn't a reminder, so use schedule__update_automation.`,
     });
@@ -479,10 +488,10 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
   if (trigger.kind === "before-event") {
     return yield* Effect.die(new Error("Only reminders come before events"));
   }
-  if (trigger.kind === "arrivals") {
+  if (trigger.kind === "looks") {
     if (given.at !== undefined || given.repeats !== undefined) {
       return yield* new CantAutomate({
-        why: `${calledBy(before)} happens when something new comes in, so it can't be given a time.`,
+        why: `${calledBy(before)} is you looking across everything, so it can't be given a time.`,
       });
     }
     const paused = given.paused ?? before.enabledAt === null;
@@ -556,7 +565,7 @@ export const deleteScheduled = Effect.fn("automations.delete")(function* (
   yield* onlyOwner(threadId);
   const found = yield* oneIn(threadId, id);
 
-  if (found.trigger.kind === "arrivals") {
+  if (found.trigger.kind === "looks") {
     return yield* new CantAutomate({
       why: `${calledBy(found)} can't be deleted, only paused. Pause it with schedule__update_automation instead.`,
     });
@@ -577,7 +586,7 @@ export const upcomingHere = Effect.fn("automations.upcomingHere")(function* (thr
 
     return (
       automation.threadId === threadId &&
-      automation.trigger.kind !== "arrivals" &&
+      automation.trigger.kind !== "looks" &&
       (automation.enabledAt === null ||
         automation.trigger.kind === "before-event" ||
         due !== undefined ||
@@ -628,7 +637,7 @@ export const updateOwn = Effect.fn("automations.updateOwn")(function* (
   const before = yield* ownCalled(threadId, id);
   const { trigger } = before;
 
-  if (trigger.kind === "before-event" || trigger.kind === "arrivals") {
+  if (trigger.kind === "before-event" || trigger.kind === "looks") {
     return yield* Effect.die(new Error("This one has no time"));
   }
 
@@ -650,3 +659,55 @@ export const cancelOwn = Effect.fn("automations.cancelOwn")(function* (
 ) {
   yield* remove((yield* ownCalled(threadId, id)).id);
 });
+
+const mostLookTimes = 20;
+
+const timesToLook = Effect.fnUntraced(function* () {
+  const now = yield* Clock.currentTimeMillis;
+
+  return (yield* keptAutomations()).filter(
+    (automation) =>
+      isForLooks(automation) &&
+      automation.instructions !== null &&
+      automation.enabledAt !== null &&
+      automation.trigger.kind === "time" &&
+      automation.trigger.start > now,
+  );
+});
+
+export const createTimeToLook = Effect.fn("automations.createTimeToLook")(function* (
+  threadId: string,
+  { name, instructions, at }: Work,
+) {
+  if ((yield* timesToLook()).length >= mostLookTimes) {
+    return yield* new CantAutomate({
+      why: `You've already set ${mostLookTimes} times to look again. Cancel one first.`,
+    });
+  }
+
+  return yield* save(
+    threadId,
+    { name, instructions, message: null, readOnly: true, madeBy: "lumkin" },
+    { kind: "time", start: yield* timeFrom(threadId, at) },
+  );
+});
+
+export const cancelTimeToLook = Effect.fn("automations.cancelTimeToLook")(function* (id: string) {
+  const all = yield* timesToLook();
+
+  if (!all.some((each) => each.id === id)) {
+    return yield* new CantAutomate({
+      why: `There's no such time to look again. There's ${all.map((each) => each.id).join(", ") || "nothing"}.`,
+    });
+  }
+  yield* remove(id);
+});
+
+export const holdMessage = Effect.fn("automations.holdMessage")(
+  (threadId: string, message: string, until: number) =>
+    save(
+      threadId,
+      { name: null, instructions: null, message, readOnly: true, madeBy: "lumkin" },
+      { kind: "time", start: until },
+    ),
+);

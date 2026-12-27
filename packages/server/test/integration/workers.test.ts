@@ -350,7 +350,7 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-const startRun = Effect.fnUntraced(function* (home: string, readOnly = false) {
+const startRun = Effect.fnUntraced(function* (home: string, readOnly = false, trigger = "{}") {
   const sql = yield* SqlClient.SqlClient;
   const run = yield* startAlone();
   const automation = randomUUID();
@@ -362,7 +362,7 @@ const startRun = Effect.fnUntraced(function* (home: string, readOnly = false) {
       name: "Bins reminder",
       instructions: "Remind us about the bins.",
       read_only: readOnly ? 1 : 0,
-      trigger: "{}",
+      trigger,
       enabled_at: 0,
       created_at: 0,
       changed_at: 0,
@@ -579,6 +579,75 @@ it.live("gives a read-only automation only what reads, and the message it sends"
       "workspace__read",
     ]);
     expect(JSON.stringify(own)).toContain("You can only look things up here");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("lets a look between set times interrupt, or hold what can wait", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const { url } = yield* startEmulator([
+      {
+        id: "tell",
+        match: { hasToolResult: false },
+        reply: [
+          { type: "tool_call", name: "thread__hold_message", arguments: { text: "The lease." } },
+          {
+            type: "tool_call",
+            name: "thread__send_message",
+            arguments: { text: "Two deliveries are coming.", too_late: "It will have come." },
+          },
+        ],
+      },
+      answer,
+    ]);
+
+    yield* Effect.gen(function* () {
+      const home = yield* mainThread();
+      const { run } = yield* startRun(home, true, '{"kind":"looks"}');
+
+      yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text: "It's time." }] }),
+        HttpClient.execute,
+      );
+      const events = yield* eventsIn(run).pipe(
+        Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+        eventually,
+      );
+      const sent = yield* eventsIn(home).pipe(
+        Effect.filterOrFail((events) => events.some(({ type }) => type === "sent")),
+        eventually,
+      );
+
+      expect(events.filter(({ type }) => type === "tool-finished")).toMatchObject([
+        { data: { isError: false } },
+        { data: { isError: false } },
+      ]);
+      expect(sent.find(({ type }) => type === "sent")?.data).toMatchObject({
+        content: [{ type: "text", text: "Two deliveries are coming." }],
+      });
+    }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
+
+    const [{ tools }] = yield* calls(url);
+
+    expect(tools).toEqual([
+      "current_time",
+      "outputs__read",
+      "outputs__grep",
+      "web__search",
+      "codemode",
+      "machines__list",
+      "settings__read",
+      "history__query",
+      "calendar__list_events",
+      "notes__search",
+      "workspace__read",
+      "thread__send_message",
+      "thread__hold_message",
+      "schedule__list",
+      "schedule__look_again",
+      "schedule__cancel_look",
+    ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
