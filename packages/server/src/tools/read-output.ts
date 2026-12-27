@@ -15,6 +15,7 @@ export const readOutput = makeTool({
     ...pageArguments,
   }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ call_id, offset, limit }, { threadId }) =>
     readPage(readText({ threadId, callId: call_id }), {

@@ -155,7 +155,7 @@ const requestFrom = (
 
     switch (event.type) {
       case "input": {
-        const { authorId, authorName, automationId, forwardedFrom, receivedAt, content } =
+        const { authorId, authorName, automationId, forwardedFrom, receivedAt, content, recent } =
           event.data;
 
         add(
@@ -168,6 +168,7 @@ const requestFrom = (
             automationId,
             forwardedFrom,
             content,
+            recent,
           },
           "wroteAgain",
         );

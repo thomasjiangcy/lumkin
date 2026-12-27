@@ -129,7 +129,12 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "schedule__create_event_reminder", arguments: { minutes: 10, message: `Pack ${word}.` } },
   {
     name: "schedule__create_automation",
-    arguments: { name: `About ${word}`, instructions: `Look up ${word}.`, at: later },
+    arguments: {
+      name: `About ${word}`,
+      instructions: `Look up ${word}.`,
+      read_only: false,
+      at: later,
+    },
   },
   { name: "settings__connect", arguments: { service: "google" } },
   { name: "machines__add", arguments: {} },
@@ -382,7 +387,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "schedule__create_reminder", arguments: { message: "Mine.", at: later } },
   {
     name: "schedule__create_automation",
-    arguments: { name: "Mine", instructions: "Mine.", at: later },
+    arguments: { name: "Mine", instructions: "Mine.", read_only: false, at: later },
   },
   { name: "thread__fetch_files", arguments: { from_messages: [ids.number] } },
   { name: "thread__transcribe", arguments: { from_messages: [ids.number] } },

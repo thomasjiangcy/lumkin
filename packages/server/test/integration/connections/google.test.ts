@@ -94,7 +94,7 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 const context = { threadId: main, callId: "call_0" };
 
 const run = (code: string) =>
-  codemode
+  codemode(false)
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -119,7 +119,7 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
 
       expect((yield* signInAs("ana@example.com")).account).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
-      expect(render(yield* scriptTools)).toContain(
+      expect(render(yield* scriptTools(false))).toContain(
         "ana@example.com (read email, write drafts, archive email and mark it as read).\n// Finds email threads",
       );
       expect(yield* subjects).toBe("[Returned]\nWelcome Ana");

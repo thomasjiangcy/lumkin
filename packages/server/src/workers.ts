@@ -1,6 +1,7 @@
 import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { onlyReads } from "#automations/automations.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
@@ -36,6 +37,7 @@ const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const kind = yield* kindOf(claim.threadId);
+  const readOnly = yield* onlyReads(claim.threadId);
   const environments = yield* Environments;
   const environment = yield* environments.forThread(claim.threadId);
   const search = yield* Search;
@@ -47,8 +49,12 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   }
 
   const instructions: Sections = inGroup(kind)
-    ? instructionsIn(kind)
-    : [...instructionsIn(kind), ...(yield* scriptTools), ...(yield* connectorInstructions)];
+    ? instructionsIn(kind, readOnly)
+    : [
+        ...instructionsIn(kind, readOnly),
+        ...(yield* scriptTools(readOnly)),
+        ...(yield* connectorInstructions),
+      ];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
@@ -75,7 +81,17 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     ),
     Effect.provideService(
       ToolRegistry,
-      toolsFor(kind, yield* isOperator, search, mcp, environment, sources, connectors, services),
+      toolsFor(
+        kind,
+        readOnly,
+        yield* isOperator,
+        search,
+        mcp,
+        environment,
+        sources,
+        connectors,
+        services,
+      ),
     ),
     Effect.provideService(Instructions, instructions),
     Effect.provide(model.value.layer),

@@ -112,7 +112,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
   }).pipe(Effect.scoped);
 
 const ran = (code: string) =>
-  codemode
+  codemode(false)
     .run({ code }, { threadId: main, callId: "call_0" })
     .pipe(
       Effect.map((content) =>
@@ -204,10 +204,10 @@ it.live("searches every account at once, newest first, and reads a thread by its
 it.live("lists its tools with the connected accounts, once there is one", () =>
   withMail(
     Effect.gen(function* () {
-      expect(yield* scriptTools).toEqual([]);
+      expect(yield* scriptTools(false)).toEqual([]);
       yield* signInAs(ana);
       yield* signInAs(bo, /gmail/);
-      const [section] = yield* scriptTools;
+      const [section] = yield* scriptTools(false);
       const listed = section === undefined ? "" : render([section]);
 
       expect(listed).toContain(
@@ -361,7 +361,9 @@ it.live("puts attachments in the workspace, and gives them to the model with the
           Stream.runCollect,
           Effect.map((chunks) => Buffer.concat(chunks)),
         );
-      const [said, aboutLease, leaseFile, aboutCosts, costsFile, ...rest] = yield* codemode.run(
+      const [said, aboutLease, leaseFile, aboutCosts, costsFile, ...rest] = yield* codemode(
+        false,
+      ).run(
         {
           code: `const attachments = ${attachmentsOf("ana@example.com/thread-papers")};
             return JSON.stringify(await email.fetch_attachments({ attachments }));`,

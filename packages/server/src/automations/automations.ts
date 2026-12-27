@@ -40,6 +40,7 @@ const Automation = Schema.Struct({
   enabledAt: Schema.NullOr(Schema.Int),
   lastDue: Schema.NullOr(Schema.Int),
   running: Schema.BooleanFromBit,
+  readOnly: Schema.BooleanFromBit,
   chat: Schema.NullOr(Schema.String),
   main: Schema.BooleanFromBit,
   audience: Schema.NullOr(Schema.Literals(["private", "shared"])),
@@ -57,7 +58,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
     execute: () => sql`
       select automations.id, automations.thread_id as threadId, automations.name,
         automations.instructions, automations.message, automations.trigger,
-        automations.enabled_at as enabledAt,
+        automations.enabled_at as enabledAt, automations.read_only as readOnly,
         (select max(due_at) from automation_runs
           where automation_runs.automation_id = automations.id) as lastDue,
         coalesce((select latest.thread_id is not null
@@ -80,6 +81,17 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
   });
 
   return yield* find(undefined);
+});
+
+export const onlyReads = Effect.fn("automations.onlyReads")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const [found] = yield* sql<{ readonly readOnly: number }>`
+    select automations.read_only as readOnly from automation_runs
+    join automations on automations.id = automation_runs.automation_id
+    where automation_runs.thread_id = ${threadId}
+  `;
+
+  return found?.readOnly === 1;
 });
 
 type Scheduled = Pick<Automation, "id" | "trigger" | "enabledAt" | "lastDue" | "threadId">;
@@ -238,10 +250,11 @@ const oneIn = Effect.fnUntraced(function* (threadId: string, id: string) {
 type Timing = { readonly at: string; readonly repeats?: string };
 
 type Does = Pick<Automation, "name" | "instructions" | "message">;
+type New = Does & Partial<Pick<Automation, "readOnly">>;
 
 const save = Effect.fnUntraced(function* (
   threadId: string,
-  does: Does,
+  { readOnly = false, ...does }: New,
   trigger: typeof Trigger.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -254,6 +267,7 @@ const save = Effect.fnUntraced(function* (
         id: randomUUID(),
         thread_id: threadId,
         ...does,
+        read_only: readOnly ? 1 : 0,
         trigger,
         enabled_at: now,
         created_at: now,
@@ -267,7 +281,7 @@ const save = Effect.fnUntraced(function* (
   return { id, threadId, trigger, enabledAt: now, lastDue: null };
 });
 
-const create = Effect.fnUntraced(function* (threadId: string, does: Does, { at, repeats }: Timing) {
+const create = Effect.fnUntraced(function* (threadId: string, does: New, { at, repeats }: Timing) {
   yield* onlyOwner(threadId);
   const start = yield* timeFrom(threadId, at);
 
@@ -335,9 +349,14 @@ export const createAutomation = Effect.fn("automations.create")(
     {
       name,
       instructions,
+      readOnly,
       ...timing
-    }: Timing & { readonly name: string; readonly instructions: string },
-  ) => create(threadId, { name, instructions, message: null }, timing),
+    }: Timing & {
+      readonly name: string;
+      readonly instructions: string;
+      readonly readOnly: boolean;
+    },
+  ) => create(threadId, { name, instructions, message: null, readOnly }, timing),
 );
 
 type Changes = Partial<Timing> & { readonly paused?: boolean };

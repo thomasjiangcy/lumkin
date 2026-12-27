@@ -1,5 +1,5 @@
 import type { Content } from "@lumkin/api/content.ts";
-import type { ModelResponded, Sent } from "@lumkin/api/events.ts";
+import type { ModelResponded, Said, Sent } from "@lumkin/api/events.ts";
 import type { NotesFound, PinnedNotes as Pinned } from "#notes/found.ts";
 import type { Sections } from "./sections.ts";
 import type { notRun } from "./texts.ts";
@@ -40,6 +40,7 @@ export interface Message {
   readonly automationId?: string | undefined;
   readonly forwardedFrom?: string | undefined;
   readonly content: typeof Content.Type;
+  readonly recent?: ReadonlyArray<typeof Said.Type> | undefined;
 }
 
 export interface PinnedNotes {

@@ -21,7 +21,7 @@ import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
 
 export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
-  defaultValue: () => instructionsIn("main"),
+  defaultValue: () => instructionsIn("main", false),
 });
 
 const callsInARow = 3;

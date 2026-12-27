@@ -196,12 +196,14 @@ const jsonSchema = (schema: Schema.Top) =>
 
 const define = <Input extends Arguments, Output extends Schema.Top, R>(made: {
   readonly name: string;
+  readonly readOnly?: boolean;
   readonly description: string;
   readonly input: Input;
   readonly output: Output;
   readonly run: (args: Input["Type"]) => Effect.Effect<Output["Type"], EmailFailed | CallFailed, R>;
 }) => ({
   name: made.name,
+  readOnly: made.readOnly === true,
   description: made.description,
   inputSchema: jsonSchema(made.input),
   outputSchema: jsonSchema(made.output),
@@ -228,6 +230,7 @@ const saved = (account: string, { id, link }: { id: string; link: string | undef
 
 export type EmailTool = {
   readonly name: string;
+  readonly readOnly: boolean;
   readonly description: string;
   readonly inputSchema: CodemodeJsonSchema;
   readonly outputSchema: CodemodeJsonSchema;
@@ -239,6 +242,7 @@ export type EmailTool = {
 export const emailTools: ReadonlyArray<EmailTool> = [
   define({
     name: "search",
+    readOnly: true,
     description:
       "Finds email threads that match every filter, newest first, in all accounts at once. Shows each thread's latest message. Drafts, spam and trash are left out.",
     input: Schema.Struct({
@@ -305,6 +309,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
   }),
   define({
     name: "read",
+    readOnly: true,
     description: "Reads every message in a thread, oldest first. Drafts are left out.",
     input: Schema.Struct({ thread: describe("Its id, from search") }),
     output: Schema.Struct({
@@ -349,6 +354,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
   }),
   define({
     name: "fetch_attachments",
+    readOnly: true,
     description:
       "Gets attachments: saves them in the workspace, and shows them to you with the script's result.",
     input: Schema.Struct({
@@ -375,6 +381,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
   }),
   define({
     name: "list_drafts",
+    readOnly: true,
     description: "Finds emails that were written but not sent, newest first, in all accounts.",
     input: Schema.Struct({
       text: optional(describe("Words anywhere in it")),

@@ -40,6 +40,7 @@ export type Tool<
   readonly replay: "safe" | "unsafe";
   readonly execution?: "sequential" | "parallel";
   readonly skippable?: boolean;
+  readonly readOnly?: boolean;
   readonly limitsItself?: boolean;
   run(
     args: Parameters["Type"],

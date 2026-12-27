@@ -4,8 +4,9 @@ import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ownerId } from "#people.ts";
-import { threadChanged } from "#thread/events.ts";
+import { linesIn } from "#notes/chat.ts";
+import { ownerId, ownerName } from "#people.ts";
+import { readHistory, threadChanged } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 import { Wakeup } from "#thread/wakeup.ts";
@@ -22,15 +23,35 @@ import {
 } from "./automations.ts";
 
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(UpcomingEvent));
+const mostRecent = 30;
 const wakes = new Set(["automations-changed", "calendar-changed", "settings-changed"]);
 
+const recentIn = Effect.fnUntraced(function* (threadId: string, automationId: string) {
+  const events = yield* readHistory(threadId);
+  const lastSent = events.findLast(
+    ({ type, data }) => type === "sent" && data.automationId === automationId,
+  );
+  const lines = linesIn(events, (yield* ownerName()) ?? "The owner").filter(
+    ({ text }) => text !== "",
+  );
+  const earlier = lines.slice(0, -mostRecent).filter(({ id }) => id === lastSent?.seq);
+
+  return [...earlier, ...lines.slice(-mostRecent)].map(({ at, from, forwarded_from, text }) => ({
+    at,
+    from,
+    ...(forwarded_from === undefined ? {} : { forwardedFrom: forwarded_from }),
+    text,
+  }));
+});
+
 const startRun = Effect.fnUntraced(function* (
-  { id, instructions }: Pick<Automation, "id" | "instructions">,
+  { id, threadId: home, instructions }: Pick<Automation, "id" | "threadId" | "instructions">,
   dueAt: number,
   now: number,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const threadId = yield* startThread();
+  const recent = yield* recentIn(home, id);
 
   yield* sql`insert into automation_runs ${sql.insert({
     id: randomUUID(),
@@ -50,6 +71,7 @@ const startRun = Effect.fnUntraced(function* (
           text: `It's time for automation ${id}. Its instructions:\n\n${instructions ?? ""}`,
         },
       ],
+      ...(recent.length === 0 ? {} : { recent }),
     },
   });
 

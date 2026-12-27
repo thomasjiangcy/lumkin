@@ -234,7 +234,8 @@ CREATE TABLE automations (
       enabled_at integer,
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null,
+      changed_at integer not null, read_only integer not null default 0
+      check (read_only in (0, 1)),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
     ) strict;
@@ -460,3 +461,7 @@ CREATE TABLE note_vectors (
       model text not null,
       vector blob not null
     ) strict;
+
+CREATE TRIGGER automations_stay_read_only before update of read_only on automations begin
+      select raise(abort, 'what an automation may use never changes');
+    end;

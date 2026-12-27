@@ -11,6 +11,7 @@ export const readSettings = makeTool({
     "Reads all of the owner's settings, with the value each one has right now, including the model you think with. Use it when they ask how something is set, or which model you are.",
   parameters: noArguments,
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: () =>
     Effect.gen(function* () {

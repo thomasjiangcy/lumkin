@@ -101,6 +101,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 
 export const toolsFor = (
   kind: Kind,
+  readOnly: boolean,
   operator: boolean,
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
@@ -137,8 +138,11 @@ export const toolsFor = (
     withContext(searchNotesTool, services),
   ];
 
+  const sending = withContext(sendMessage, services);
+  const allowed = (tools: ReadonlyArray<RegisteredTool>) =>
+    readOnly ? tools.filter((tool) => tool.readOnly === true || tool === sending) : tools;
   const scheduling = byThemselves
-    ? [withContext(sendMessage, services)]
+    ? [sending]
     : [
         withContext(withService(sendFiles, Environment, environment), services),
         withContext(createReminder, services),
@@ -161,7 +165,7 @@ export const toolsFor = (
   if (inGroup(kind)) {
     const [createEvent, listEvents, updateEvent, deleteEvent] = groupCalendar;
 
-    return [
+    return allowed([
       ...inEveryThread,
       searchWeb,
       withContext(createEvent, services),
@@ -173,15 +177,15 @@ export const toolsFor = (
       ...notes,
       ...scheduling,
       ...files,
-    ];
+    ]);
   }
   const [createEvent, listEvents, updateEvent, deleteEvent] = ownCalendar;
 
-  return [
+  return allowed([
     ...inEveryThread,
     searchWeb,
     withContext(
-      withService(withService(codemode, McpServers, mcp), Environment, environment),
+      withService(withService(codemode(readOnly), McpServers, mcp), Environment, environment),
       services,
     ),
     connect(connectors),
@@ -216,5 +220,5 @@ export const toolsFor = (
     ...notes,
     ...scheduling,
     ...files,
-  ];
+  ]);
 };

@@ -23,7 +23,7 @@ type Service = {
   readonly tools: Result.Result<ReadonlyArray<McpTool>, string>;
 };
 
-const services = Effect.gen(function* () {
+const servicesFor = Effect.fnUntraced(function* (readOnly: boolean) {
   const servers = yield* McpServers;
 
   return yield* Effect.forEach(
@@ -38,7 +38,11 @@ const services = Effect.gen(function* () {
         Effect.map((tools): Service => ({
           namespace: toCodemodeIdentifier(server.name),
           server,
-          tools,
+          tools: Result.map(tools, (tools) =>
+            readOnly
+              ? tools.filter(({ annotations }) => annotations?.readOnlyHint === true)
+              : tools,
+          ),
         })),
       ),
     { concurrency: "unbounded" },
@@ -76,22 +80,26 @@ const allowed = (permissions: ReadonlyArray<Permission>) =>
     ? "nothing allowed yet"
     : permissions.map((permission) => permissionWords[permission]).join(", ");
 
-const emailItems = Effect.map(emailAccounts, (accounts): ReadonlyArray<[string, string]> =>
-  accounts.length === 0
-    ? []
-    : [
-        [
-          "email",
-          `email works with these accounts, for what's in brackets: ${accounts
-            .map(({ account, permissions }) => `${account} (${allowed(permissions)})`)
-            .join("; ")}.`,
+const emailToolsFor = (readOnly: boolean) =>
+  readOnly ? emailTools.filter((tool) => tool.readOnly) : emailTools;
+
+const emailItems = (readOnly: boolean) =>
+  Effect.map(emailAccounts, (accounts): ReadonlyArray<[string, string]> =>
+    accounts.length === 0
+      ? []
+      : [
+          [
+            "email",
+            `email works with these accounts, for what's in brackets: ${accounts
+              .map(({ account, permissions }) => `${account} (${allowed(permissions)})`)
+              .join("; ")}.`,
+          ],
+          ...emailToolsFor(readOnly).map((tool): [string, string] => [
+            `email.${tool.name}`,
+            signature("email", tool),
+          ]),
         ],
-        ...emailTools.map((tool): [string, string] => [
-          `email.${tool.name}`,
-          signature("email", tool),
-        ]),
-      ],
-);
+  );
 
 const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, string]> =>
   Result.match(tools, {
@@ -104,22 +112,23 @@ const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, str
       }),
   });
 
-export const scriptTools = Effect.map(
-  Effect.all([emailItems, services]),
-  ([email, found]): Sections => {
-    const items = [...email, ...found.flatMap(serviceItems)];
+export const scriptTools = (readOnly: boolean) =>
+  Effect.map(
+    Effect.all([emailItems(readOnly), servicesFor(readOnly)]),
+    ([email, found]): Sections => {
+      const items = [...email, ...found.flatMap(serviceItems)];
 
-    return items.length === 0
-      ? []
-      : [
-          {
-            name: "Tools for scripts",
-            text: 'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
-            items: Object.fromEntries(items),
-          },
-        ];
-  },
-);
+      return items.length === 0
+        ? []
+        : [
+            {
+              name: "Tools for scripts",
+              text: 'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
+              items: Object.fromEntries(items),
+            },
+          ];
+    },
+  );
 
 type Documented = {
   readonly namespace: string;
@@ -175,14 +184,15 @@ const caller =
         )
       : Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
 
-const toolsHere = Effect.gen(function* () {
+const toolsHere = Effect.fnUntraced(function* (readOnly: boolean) {
   const servers = yield* McpServers;
-  const found = yield* services;
+  const found = yield* servicesFor(readOnly);
+  const email = emailToolsFor(readOnly);
   const context = yield* Effect.context<EmailServices | ScriptFiles | SqlClient.SqlClient>();
 
   return Object.fromEntries<ScriptTool>([
-    ["docs", docs([{ namespace: "email", tools: Result.succeed(emailTools) }, ...found])],
-    ...emailTools.map(({ name, run }): [string, ScriptTool] => [
+    ["docs", docs([{ namespace: "email", tools: Result.succeed(email) }, ...found])],
+    ...email.map(({ name, run }): [string, ScriptTool] => [
       `email.${name}`,
       (args) => Effect.provideContext(run(args), context),
     ]),
@@ -211,30 +221,34 @@ const shown = ({
       : ["[Returned]", typeof value === "string" ? value : JSON.stringify(value, null, 2)]),
   ].join("\n");
 
-export const codemode = makeTool({
-  name: "codemode",
-  description:
-    'Runs a TypeScript script that calls the tools for scripts listed in your instructions, such as those for email. Each takes one object of arguments and returns a promise, such as `await email.search({ from: "ana" })`. Do what you can in one script: use one result in the next call, and Promise.all to run several at once. Where only a summary of a tool is listed, `await docs("group.tool")` returns its full signature: read it first. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
-  parameters: Schema.Struct({
-    code: Schema.String.annotate({
-      description: "The body of an async function, so await and return work at the top level.",
+export const codemode = (readOnly: boolean) =>
+  makeTool({
+    name: "codemode",
+    description:
+      'Runs a TypeScript script that calls the tools for scripts listed in your instructions, such as those for email. Each takes one object of arguments and returns a promise, such as `await email.search({ from: "ana" })`. Do what you can in one script: use one result in the next call, and Promise.all to run several at once. Where only a summary of a tool is listed, `await docs("group.tool")` returns its full signature: read it first. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
+    parameters: Schema.Struct({
+      code: Schema.String.annotate({
+        description: "The body of an async function, so await and return work at the top level.",
+      }),
     }),
-  }),
-  replay: "unsafe",
-  run: ({ code }) =>
-    Effect.gen(function* () {
-      const files = yield* ScriptFiles;
-      const ran = yield* runScript(code, yield* toolsHere).pipe(
-        Effect.mapError(
-          ({ message, output }) =>
-            new ToolFailed({ message: [...output, `[The script failed: ${message}]`].join("\n") }),
-        ),
-      );
-      const result = shown(ran);
+    replay: "unsafe",
+    readOnly,
+    run: ({ code }) =>
+      Effect.gen(function* () {
+        const files = yield* ScriptFiles;
+        const ran = yield* runScript(code, yield* toolsHere(readOnly)).pipe(
+          Effect.mapError(
+            ({ message, output }) =>
+              new ToolFailed({
+                message: [...output, `[The script failed: ${message}]`].join("\n"),
+              }),
+          ),
+        );
+        const result = shown(ran);
 
-      return [
-        ...text(result === "" ? "[The script logged and returned nothing.]" : result),
-        ...(yield* files.parts),
-      ];
-    }).pipe(Effect.provideServiceEffect(ScriptFiles, ScriptFiles.make)),
-});
+        return [
+          ...text(result === "" ? "[The script logged and returned nothing.]" : result),
+          ...(yield* files.parts),
+        ];
+      }).pipe(Effect.provideServiceEffect(ScriptFiles, ScriptFiles.make)),
+  });

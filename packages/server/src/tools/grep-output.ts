@@ -24,6 +24,7 @@ export const grepOutput = makeTool({
     pattern: Schema.String,
   }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ call_id, pattern }, { threadId }) =>
     Effect.gen(function* () {

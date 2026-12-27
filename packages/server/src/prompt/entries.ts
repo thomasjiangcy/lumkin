@@ -29,6 +29,7 @@ import {
   notRun,
   notesNote,
   pinnedNote,
+  recentNote,
   stoppedNote,
   summaryNote,
 } from "./texts.ts";
@@ -75,8 +76,34 @@ const enclosed = (
     : [...opened, { type: "text", text: close }];
 };
 
+const recently = (timeZone: string, recent: Message["recent"] = []): ReadonlyArray<UserPart> =>
+  recent.length === 0
+    ? []
+    : [
+        {
+          type: "text",
+          text: tag(
+            "recent",
+            {},
+            untagged(
+              [
+                recentNote,
+                ...recent.map(({ at, from, forwardedFrom, text }) =>
+                  JSON.stringify({
+                    at: timeIn(timeZone, at),
+                    from,
+                    forwarded_from: forwardedFrom,
+                    text,
+                  }),
+                ),
+              ].join("\n"),
+            ),
+          ),
+        },
+      ];
+
 const message = (
-  { id, at, timeZone, guest, automationId, forwardedFrom, content }: Message,
+  { id, at, timeZone, guest, automationId, forwardedFrom, content, recent }: Message,
   files: Loaded,
   hasWorkspace: boolean,
 ) => {
@@ -99,7 +126,7 @@ const message = (
         ? parts.map((part) =>
             part.type === "text" ? { ...part, text: untagged(part.text) } : part,
           )
-        : parts,
+        : [...parts, ...recently(timeZone, recent)],
       closeTag("message"),
     ),
   );

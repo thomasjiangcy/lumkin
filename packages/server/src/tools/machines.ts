@@ -40,6 +40,7 @@ export const listMachines = makeTool({
     "Lists the computers the owner added, with each one's id, name, whether it's online, its system, and the Lumkin release it runs.",
   parameters: noArguments,
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: () =>
     Effect.gen(function* () {

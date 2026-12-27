@@ -2,7 +2,7 @@ import type { Kind } from "./kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 
 const reaches =
-  "Nobody sees your replies here. Only thread__send_message reaches the thread the automation was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, don't send anything.";
+  "Nobody sees your replies here. Only thread__send_message reaches the thread the automation was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, or it has already been said or sorted out there, don't send anything.";
 
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 
@@ -17,7 +17,11 @@ const identities: Record<Kind, string> = {
 const finishing =
   "Do the work yourself instead of handing it back. If something needs checking, check it with your tools before you reply, and never tell people to check it. If you can't find out, say so plainly and give the best answer you have.";
 
-export const instructionsIn = (kind: Kind): Sections => [
+const looking =
+  "You can only look things up here, not change anything. If the work needs a change, say so in your message.";
+
+export const instructionsIn = (kind: Kind, readOnly: boolean): Sections => [
   { name: "Identity", text: identities[kind] },
   { name: "Finishing the job", text: finishing },
+  ...(readOnly ? [{ name: "What you can do", text: looking }] : []),
 ];

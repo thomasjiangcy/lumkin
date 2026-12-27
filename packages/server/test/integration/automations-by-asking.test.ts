@@ -54,10 +54,14 @@ const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
 type Numbered<Given> = Omit<Given, "id"> & { readonly id: number };
 
 const context = (threadId: string) => ({ threadId, callId: "call" });
-const create = (threadId: string, given: Parameters<typeof createAutomation.run>[0]) =>
+type Given = Parameters<typeof createAutomation.run>[0];
+const create = (
+  threadId: string,
+  { read_only = false, ...given }: Omit<Given, "read_only"> & Partial<Pick<Given, "read_only">>,
+) =>
   Effect.andThen(
     TestClock.adjust("1 millis"),
-    shown(createAutomation.run(given, context(threadId))),
+    shown(createAutomation.run({ read_only, ...given }, context(threadId))),
   );
 const list = (threadId: string) => shown(listScheduled.run({}, context(threadId)));
 const change = (
@@ -111,6 +115,28 @@ it.live("sets something up at a time where the owner is, then lists, changes and
     expect(yield* why(remove(main, 1))).toBe(
       "There's nothing set up with the id 1 here. There's nothing.",
     );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("keeps what it may use as it was set up, and says which only read", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    const main = yield* mainThread();
+    yield* ownerSays(main);
+
+    yield* create(main, { ...bins, read_only: true });
+    yield* create(main, { ...bins, name: "Rubbish" });
+    expect(yield* list(main)).toMatch(
+      /^1: Bins reminder, for \S+, read only, in main\..*\n2: Rubbish, for \S+, in main\./,
+    );
+
+    yield* change(main, { id: 1, name: "Bins" });
+    yield* Effect.flip(sql`update automations set read_only = 0`);
+    expect(yield* sql`select name, read_only as readOnly from automations order by rowid`).toEqual([
+      { name: "Bins", readOnly: 1 },
+      { name: "Rubbish", readOnly: 0 },
+    ]);
   }).pipe(Effect.provide(Services)),
 );
 

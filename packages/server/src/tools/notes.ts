@@ -79,6 +79,7 @@ export const searchNotesTool = makeTool({
     }),
   }),
   replay: "safe",
+  readOnly: true,
   execution: "parallel",
   run: ({ query }, { threadId }) =>
     searchNotes(threadId, query, 8).pipe(
