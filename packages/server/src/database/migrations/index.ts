@@ -8,6 +8,7 @@ import { ownAutomations } from "./0006-own-automations.ts";
 import { arrivals } from "./0007-arrivals.ts";
 import { looks } from "./0008-looks.ts";
 import { eventVisibility } from "./0009-event-visibility.ts";
+import { checkedNotes } from "./0010-checked-notes.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -19,4 +20,5 @@ export const migrations: ReadonlyArray<Migration> = [
   arrivals,
   looks,
   eventVisibility,
+  checkedNotes,
 ];

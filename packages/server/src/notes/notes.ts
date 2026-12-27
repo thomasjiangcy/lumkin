@@ -30,6 +30,7 @@ export type NewNote = {
 };
 
 const mostPinned = 20;
+export const beforeMattersWhen = "\nMatters when ";
 
 const Visible = Schema.Struct({
   id: Id,
@@ -41,7 +42,10 @@ const Visible = Schema.Struct({
   vector: Schema.NullOr(Schema.Uint8Array),
 });
 
-const visibleTo = Effect.fnUntraced(function* (group: string | null, which: "all" | "pinned") {
+export const visibleTo = Effect.fnUntraced(function* (
+  group: string | null,
+  which: "all" | "pinned",
+) {
   const sql = yield* SqlClient.SqlClient;
   const zone = yield* ownersZone;
   const today = dayOf(yield* Clock.currentTimeMillis, zone);
@@ -209,7 +213,7 @@ export const relatedNotes = Effect.fn("notes.related")(function* (
   );
 });
 
-const closeEnough = 0.6;
+export const closeEnough = 0.6;
 
 export const comparedWithPrivate = Effect.fn("notes.comparedWithPrivate")(function* (
   threadId: string,
@@ -395,6 +399,70 @@ const pin = Effect.fnUntraced(function* (id: string, createdAt: number) {
   }
 });
 
+type Replaced = { readonly id: string; readonly why: "changed" | "wrong" | "joined" };
+
+export const storeNote = Effect.fnUntraced(function* (
+  note: Omit<NewNote, "messages" | "replaces">,
+  from: {
+    readonly events: ReadonlyArray<string>;
+    readonly group: string | null;
+    readonly replaces: ReadonlyArray<Replaced>;
+    readonly writer: "reply" | "background";
+  },
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const id = randomUUID();
+
+  yield* sql`insert into notes ${sql.insert({
+    id,
+    text: note.text,
+    writer: from.writer,
+    true_from: note.from ?? null,
+    true_until: note.until ?? null,
+    created_at: now,
+  })}`;
+  yield* sql`insert into note_words ${sql.insert({
+    note_id: id,
+    text: `${note.text}${beforeMattersWhen}${note.mattersWhen}`,
+  })}`;
+  yield* Effect.forEach(
+    from.events,
+    (event) => sql`insert into note_messages ${sql.insert({ note_id: id, event_id: event })}`,
+    { discard: true },
+  );
+
+  if (from.group !== null) {
+    yield* sql`insert into note_access ${sql.insert({
+      note_id: id,
+      group_id: from.group,
+      created_at: now,
+    })}`;
+  }
+  yield* Effect.forEach(
+    from.replaces,
+    (old) =>
+      sql`insert into note_replacements ${sql.insert({
+        note_id: old.id,
+        by_note_id: id,
+        why: old.why,
+      })}`,
+    { discard: true },
+  );
+  const [replacesPinned] = yield* sql`
+    select 1 from pinned_notes where ${sql.in(
+      "note_id",
+      from.replaces.map((old) => old.id),
+    )}
+  `;
+
+  if (note.pinned ?? replacesPinned !== undefined) {
+    yield* pin(id, now);
+  }
+
+  return id;
+});
+
 export const insertNote = Effect.fn("notes.insert")(function* (
   threadId: string,
   note: NewNote,
@@ -402,11 +470,9 @@ export const insertNote = Effect.fn("notes.insert")(function* (
   onlyForOwner = false,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const id = randomUUID();
 
-  yield* sql.withTransaction(
+  return yield* sql.withTransaction(
     Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis;
       const owner = yield* ownerId();
       const sources = yield* sourcesIn(threadId, note.messages);
       const group = onlyForOwner ? null : Option.getOrNull(yield* groupWorkspaceOf(threadId));
@@ -418,53 +484,15 @@ export const insertNote = Effect.fn("notes.insert")(function* (
         sources.some(({ authorId }) => authorId === owner),
         owner,
       );
-      yield* sql`insert into notes ${sql.insert({
-        id,
-        text: note.text,
+
+      return yield* storeNote(note, {
+        events: sources.map(({ id }) => id),
+        group,
+        replaces: replaced.map((id) => ({ id, why: replaces.why })),
         writer,
-        true_from: note.from ?? null,
-        true_until: note.until ?? null,
-        created_at: now,
-      })}`;
-      yield* sql`insert into note_words ${sql.insert({
-        note_id: id,
-        text: `${note.text}\nMatters when ${note.mattersWhen}`,
-      })}`;
-      yield* Effect.forEach(
-        sources,
-        (source) =>
-          sql`insert into note_messages ${sql.insert({ note_id: id, event_id: source.id })}`,
-        { discard: true },
-      );
-
-      if (group !== null) {
-        yield* sql`insert into note_access ${sql.insert({
-          note_id: id,
-          group_id: group,
-          created_at: now,
-        })}`;
-      }
-      yield* Effect.forEach(
-        replaced,
-        (old) =>
-          sql`insert into note_replacements ${sql.insert({
-            note_id: old,
-            by_note_id: id,
-            why: replaces.why,
-          })}`,
-        { discard: true },
-      );
-      const [replacesPinned] = yield* sql`
-        select 1 from pinned_notes where ${sql.in("note_id", replaced)}
-      `;
-
-      if (note.pinned ?? replacesPinned !== undefined) {
-        yield* pin(id, now);
-      }
+      });
     }),
   );
-
-  return id;
 });
 
 export const saveNote = Effect.fn("notes.save")(function* (threadId: string, note: NewNote) {
