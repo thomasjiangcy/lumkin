@@ -23,6 +23,22 @@ import { ThreadId } from "#queries/read-thread.ts";
 import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
+const Pairing = Schema.Struct({
+  username: Schema.String,
+  groupPrivacy: Schema.Boolean,
+  link: Schema.NullOr(Schema.Struct({ url: Schema.String, expiresAt: Schema.Int })),
+  opened: Schema.Boolean,
+  expired: Schema.Boolean,
+});
+
+const pairingWith = (username: string, groupPrivacy: boolean): typeof Pairing.Type => ({
+  username,
+  groupPrivacy,
+  link: null,
+  opened: false,
+  expired: false,
+});
+
 const Failure = Schema.Literals(["refused", "key-refused", "unavailable", "failed"]);
 
 export const TelegramAskMessage = UiSchema.TaggedEnum({
@@ -34,7 +50,11 @@ export const TelegramAskMessage = UiSchema.TaggedEnum({
   UpdatedAppId: { text: Schema.String },
   UpdatedAppHash: { text: Schema.String },
   RequestedConnect: {},
-  SucceededConnectTelegram: { paired: Schema.Boolean, groupPrivacy: Schema.Boolean },
+  SucceededConnectTelegram: {
+    username: Schema.String,
+    paired: Schema.Boolean,
+    groupPrivacy: Schema.Boolean,
+  },
   FailedConnectTelegram: { failure: Failure },
   SucceededPairTelegram: { username: Schema.String, link: Schema.String, expiresAt: Schema.Int },
   FailedPairTelegram: {},
@@ -161,7 +181,7 @@ export const TelegramAskNoDeps = Html.component({
     reconnecting: Schema.NullOr(Schema.String),
   }),
   model: Schema.Struct({
-    step: Schema.Literals(["loading", "unread", "retrying", "token", "pair"]),
+    step: Schema.Literals(["loading", "unread", "retrying", "token"]),
     token: Schema.String,
     largeFiles: Schema.Literals(["unknown", "on", "closed", "open"]),
     appId: Schema.String,
@@ -170,13 +190,8 @@ export const TelegramAskNoDeps = Html.component({
     connected: Schema.Boolean,
     declining: Schema.Boolean,
     failure: Schema.NullOr(Failure),
-    username: Schema.NullOr(Schema.String),
-    link: Schema.NullOr(Schema.String),
-    expiresAt: Schema.Int,
-    opened: Schema.Boolean,
-    expired: Schema.Boolean,
     replacing: Schema.NullOr(Schema.String),
-    groupPrivacy: Schema.Boolean,
+    pairing: Schema.NullOr(Pairing),
   }),
   message: TelegramAskMessage,
   events: TelegramAskEvents,
@@ -193,13 +208,8 @@ export const TelegramAskNoDeps = Html.component({
       connected: false,
       declining: false,
       failure: null,
-      username: null,
-      link: null,
-      expiresAt: 0,
-      opened: false,
-      expired: false,
       replacing: reconnecting,
-      groupPrivacy: false,
+      pairing: null,
     });
 
     return reconnecting === null ? opened.run(ReadTelegramStatus.make({})) : opened;
@@ -212,7 +222,9 @@ export const TelegramAskNoDeps = Html.component({
             replacing: bot,
             largeFiles: largeFiles ? "on" : "closed",
           })
-        : $.evolve({ step: "pair", username: bot, groupPrivacy }).run(PairTelegram.make({})),
+        : $.evolve({ step: "token", pairing: pairingWith(bot, groupPrivacy) }).run(
+            PairTelegram.make({}),
+          ),
     FailedReadTelegramStatus: ($) => $.evolve({ step: "unread" }),
     RequestedRead: ($) => $.evolve({ step: "retrying" }).run(ReadTelegramStatus.make({})),
     UpdatedToken: ($, { text }) => $.evolve({ token: text, failure: null }),
@@ -235,7 +247,7 @@ export const TelegramAskNoDeps = Html.component({
         ? $.evolve({ failure: "key-refused" })
         : $.evolve({ connecting: true, failure: null }).run(ConnectTelegram.make({ token, app }));
     },
-    SucceededConnectTelegram: ($, { paired, groupPrivacy }) =>
+    SucceededConnectTelegram: ($, { username, paired, groupPrivacy }) =>
       paired
         ? $.evolve({ token: "", appId: "", appHash: "", connecting: false, connected: true })
         : $.evolve({
@@ -243,17 +255,29 @@ export const TelegramAskNoDeps = Html.component({
             appId: "",
             appHash: "",
             connecting: false,
-            step: "pair",
-            groupPrivacy,
+            pairing: pairingWith(username, groupPrivacy),
           }).run(PairTelegram.make({})),
     FailedConnectTelegram: ($, { failure }) => $.evolve({ connecting: false, failure }),
     SucceededPairTelegram: ($, { username, link, expiresAt }) =>
-      $.evolve({ username, link, expiresAt, failure: null }),
+      $.evolve({
+        pairing: (pairing) =>
+          pairing === null ? null : { ...pairing, username, link: { url: link, expiresAt } },
+        failure: null,
+      }),
     FailedPairTelegram: ($) => $.evolve({ failure: "failed" }),
     RequestedLink: ($) => $.evolve({ failure: null }).run(PairTelegram.make({})),
-    OpenedTelegram: ($) => $.evolve({ opened: true, expired: false }),
+    OpenedTelegram: ($) =>
+      $.evolve({
+        pairing: (pairing) =>
+          pairing === null ? null : { ...pairing, opened: true, expired: false },
+      }),
     LinkLapsed: ($) =>
-      $.evolve({ link: null, expired: $.model.opened, opened: false }).run(PairTelegram.make({})),
+      $.evolve({
+        pairing: (pairing) =>
+          pairing === null
+            ? null
+            : { ...pairing, link: null, opened: false, expired: pairing.opened },
+      }).run(PairTelegram.make({})),
     RequestedDecline: ($) => {
       const { thread, toolCallId } = $.props;
 
@@ -301,14 +325,15 @@ export const TelegramAskNoDeps = Html.component({
         notNow,
       });
     }
-    if (model.step === "pair") {
-      const handle = `@${model.username ?? ""}`;
+    if (model.pairing !== null) {
+      const { username, groupPrivacy, link, opened, expired } = model.pairing;
+      const handle = `@${username}`;
       const Handle =
-        model.link === null
+        link === null
           ? h.span.class("handle").children(handle)
           : h.a
               .class("handle")
-              .attrs({ href: model.link, target: "_blank", rel: "noreferrer" })
+              .attrs({ href: link.url, target: "_blank", rel: "noreferrer" })
               .on("click", TelegramAskMessage.OpenedTelegram())
               .children(handle);
 
@@ -326,36 +351,36 @@ export const TelegramAskNoDeps = Html.component({
             h.p
               .class("ask-facts")
               .children(
-                model.opened
+                opened
                   ? around(words.telegramCardTapStart({ bot: gap }), Handle)
                   : model.replacing === null
                     ? around(words.telegramCardOpenToPair({ bot: gap }), Handle)
                     : around(words.telegramCardOpenToStart({ bot: gap }), Handle),
               ),
-            model.groupPrivacy &&
+            groupPrivacy &&
               h.p.class("ask-facts").children(words.telegramCardGroups({ bot: handle })),
             AskFlag(
               h,
-              model.expired
+              expired
                 ? words.telegramCardLinkExpired
                 : model.failure === null
                   ? null
                   : failureWords[model.failure],
             ),
           ),
-          (model.link === null
+          (link === null
             ? h.div.key("no-link").class("ask-actions")
             : h.div
-                .key(model.link)
+                .key(link.url)
                 .class("ask-actions")
                 .onMount(
-                  Lapses({ expiresAt: model.expiresAt }).pipe(
+                  Lapses({ expiresAt: link.expiresAt }).pipe(
                     Mount.map(() => TelegramAskMessage.LinkLapsed()),
                   ),
                 )
           ).children(
             notNow,
-            model.link === null
+            link === null
               ? h.button
                   .class("button", "primary")
                   .attr("type", "button")
@@ -368,10 +393,10 @@ export const TelegramAskNoDeps = Html.component({
                   )
               : h.a
                   .class("button", "primary")
-                  .attrs({ href: model.link, target: "_blank", rel: "noreferrer" })
+                  .attrs({ href: link.url, target: "_blank", rel: "noreferrer" })
                   .on("click", TelegramAskMessage.OpenedTelegram())
                   .children(
-                    model.opened
+                    opened
                       ? words.buttonsOpenAgain({ name: words.servicesTelegram })
                       : words.buttonsOpen({ name: words.servicesTelegram }),
                   ),

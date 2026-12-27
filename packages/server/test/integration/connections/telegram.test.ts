@@ -2055,7 +2055,11 @@ it.live("says how to turn off Group Privacy when Telegram won't let Lumkin", () 
 
     yield* serving(
       Effect.gen(function* () {
-        expect(yield* connect).toEqual({ paired: false, groupPrivacy: true });
+        expect(yield* connect).toEqual({
+          username: bot.username,
+          paired: false,
+          groupPrivacy: true,
+        });
         expect(yield* status).toEqual({
           bot: "lumkin_home_bot",
           paired: false,
@@ -2073,7 +2077,11 @@ it.live("says how to turn off Group Privacy when Telegram won't let Lumkin", () 
         yield* soon(
           Effect.filterOrFail(read, ({ asks }) => asks.some(({ kind }) => kind === "telegram")),
         );
-        expect(yield* connect).toEqual({ paired: true, groupPrivacy: true });
+        expect(yield* connect).toEqual({
+          username: bot.username,
+          paired: true,
+          groupPrivacy: true,
+        });
 
         const events = yield* Effect.flatMap(mainThread(), readEvents);
         expect(events.find(({ type }) => type === "answered")?.data).toMatchObject({
@@ -2106,7 +2114,11 @@ it.live("disconnects from its own button, then comes back without what it missed
     const pairUp = (id: number) =>
       Effect.gen(function* () {
         const paired = yield* post("/connections/telegram", { token: "123:fake" });
-        expect(yield* paired.json).toEqual({ paired: false, groupPrivacy: false });
+        expect(yield* paired.json).toEqual({
+          username: bot.username,
+          paired: false,
+          groupPrivacy: false,
+        });
 
         const before = texts().filter((text) => text === en.telegramChatPaired).length;
         api.receive(message(id, { text: `/start ${codeOf((yield* pairing).link)}` }));
