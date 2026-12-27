@@ -514,8 +514,9 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
 
       expect(ask).toEqual({ toolCallId: expect.any(String), kind: "model" });
 
-      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       yield* finishedTurns(1);
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* finishedTurns(2);
 
       expect(yield* asks).toEqual([]);
       expect(yield* readSettings()).toMatchObject({ "model.provider": "chatgpt_plan" });
@@ -733,8 +734,9 @@ it.live("tells a call that asked to switch models when the owner connects anothe
         TestClock.withLive,
       );
 
-      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       yield* finishedTurns(1);
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* finishedTurns(2);
 
       const told = JSON.stringify((yield* calls(planUrl))[0]);
       expect(yield* asks).toEqual([]);
