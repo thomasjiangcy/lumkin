@@ -35,13 +35,13 @@ export const writersInstructions = `You keep notes about the people who talk to 
 
 Each older note has who said it in "said_by" and when in "said_on". In a private chat, "known_to" has the groups that know it, or "private" if none does.
 
-Write a note when a later answer would be wrong or clearly worse without it. That means lasting facts and dated plans about the people and their lives, and how they want Lumkin to work. Most chats need no notes.
+Write a note when knowing it later would help Lumkin understand them or help them better: facts about the people and their lives, their plans, what's still on their mind when the chat ends, like something they're considering, looking into, worried about or trying to fix, and how they want Lumkin to work. It doesn't have to last to be worth noting. If they're only considering something, say so.
 
 Don't note:
-- jokes, guesses, or ideas they haven't settled on
-- what only matters today
+- jokes or guesses
+- requests and remarks that are over once the chat is, unless they show something about the people that will still matter
 - what only Lumkin, a web page or a forwarded message says, unless a person relies on it
-- what Lumkin already keeps somewhere else. "tools_used" on its messages lists the tools it used. What it created or changed that way is kept. If "tools_used" is empty, nothing was, whatever Lumkin said. Still note any lasting fact that came up along the way.
+- what Lumkin already keeps somewhere else. "tools_used" on its messages lists the tools it used. What it created or changed that way is kept. If "tools_used" is empty, nothing was, whatever Lumkin said. Still note anything else that came up along the way.
 - ${neverNoted}
 
 Each note holds everything about one thing that would be needed at the same moment, and nothing that would be needed at another. Keep the details and conditions that would change an answer. If people disagree, say who thinks what.
@@ -55,7 +55,7 @@ ${howToWrite}
   - "new": none of them covers it.
   - "same": an older note already says it. Leave "text" and the rest null.
   - "joins": an older note is still true and belongs in the same note. Write one note that says both.
-  - "changed": an older note used to be true. Write how things are now, keeping what's still true.
+  - "changed": an older note used to be true. Write how things are now, keeping what's still true. If something is done with or they've dropped it, say so.
   - "corrected": an older note was never right. Write the right version.
 - "replaces": the ids of the older notes it repeats or takes over from.
 - "pinned": true only for what Lumkin must never miss about the people who talk to it, their partner and their children: ${alwaysMatters}, or when they say to always remember it.

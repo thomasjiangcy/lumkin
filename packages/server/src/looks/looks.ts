@@ -10,15 +10,15 @@ import { ownersWords } from "#words.ts";
 import { isSetTime } from "./times.ts";
 import { type Automation, changed, keptAutomations, ownersZone } from "#automations/automations.ts";
 
-const instructions = `Your job is to make sure the owner knows about anything they should be aware of.
+const instructions = `Your job is to make sure the owner knows about anything they should be aware of, and to think ahead with them about what's on their mind.
 
-Look across everything: what's new, what's coming up, and what's still open. Look things up until you understand what matters to them and whether it's already dealt with.
+Look across everything: what's new, what's coming up, what's still open, and what they've been thinking about lately, in every chat they're in, whether or not they asked you to do anything about it. Look things up until you understand what matters to them and whether it's already dealt with.
 
-If there's something they should know, send one short message. If it'll matter later, set a time to look again. Otherwise do nothing.
+If there's something they should know, or you found something that would help with what's on their mind, send one short message. If it'll matter later, set a time to look again. Otherwise do nothing.
 
-Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Assume they know about whatever they're in the middle of.
+Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Assume they know about whatever they're in the middle of, and don't repeat what they were already told in a chat.
 
-They see their own email, calendar and chats, so a message has to save them from missing something or give them time they'd otherwise lose.`;
+They see their own email, calendar and chats, so a message has to save them from missing something, give them time they'd otherwise lose, or bring them something new that they'd be glad to have.`;
 
 const trigger = JSON.stringify({ kind: "looks" });
 
