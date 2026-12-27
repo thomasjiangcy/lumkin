@@ -331,7 +331,6 @@ CREATE TABLE calendar_events (
       status text not null default 'confirmed'
         check (status in ('confirmed', 'tentative', 'cancelled')),
       busy integer not null default 1 check (busy in (0, 1)),
-      private integer not null default 0 check (private in (0, 1)),
       owner_response text
         check (owner_response in ('needsAction', 'declined', 'tentative', 'accepted')),
       place text not null default '',
@@ -341,7 +340,8 @@ CREATE TABLE calendar_events (
       added_by text references people (id),
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null, creator text,
+      changed_at integer not null, creator text, visibility text not null default 'default'
+      check (visibility in ('default', 'public', 'private')),
       unique (calendar_id, external_id),
       unique (series_id, original_start),
       check ((series_id is null) = (original_start is null)),

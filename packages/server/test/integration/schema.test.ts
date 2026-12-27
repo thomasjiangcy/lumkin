@@ -10,6 +10,7 @@ import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
+import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -222,4 +223,45 @@ it.live(
       ]);
       yield* Effect.flip(sql`update automations set name = 'Mine' where deleted_at is not null`);
     }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(arrivals) + 1)))),
+);
+
+it.live("keeps private events private, and copies every calendar again for the public ones", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`insert into calendars ${sql.insert({
+      id: "calendar",
+      name: "ana@example.com",
+      provider: "google",
+      account: "ana@example.com",
+      external_id: "ana@example.com",
+      sync_token: "bookmark",
+      synced_at: 5,
+      created_at: 0,
+    })}`;
+    for (const isPrivate of [0, 1]) {
+      yield* sql`insert into calendar_events ${sql.insert({
+        id: `event ${isPrivate}`,
+        calendar_id: "calendar",
+        uid: `event ${isPrivate}`,
+        title: "Dentist",
+        starts: "2026-12-25",
+        ends: "2026-12-26",
+        private: isPrivate,
+        created_at: 0,
+        changed_at: 0,
+      })}`;
+    }
+    for (const statement of eventVisibility.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select id, visibility from calendar_events order by id`).toEqual([
+      { id: "event 0", visibility: "default" },
+      { id: "event 1", visibility: "private" },
+    ]);
+    expect(
+      yield* sql`select sync_token, synced_at from calendars where provider = 'google'`,
+    ).toEqual([{ sync_token: null, synced_at: 5 }]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(looks) + 1)))),
 );

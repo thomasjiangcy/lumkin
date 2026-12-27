@@ -21,7 +21,13 @@ import {
   mostListed,
 } from "#calendar/events.ts";
 import type { Occurrence } from "#calendar/rows.ts";
-import { type Guest, permissionWords, type Response, serviceNames } from "#calendar/services.ts";
+import {
+  type Guest,
+  permissionWords,
+  type Response,
+  serviceNames,
+  Visibility,
+} from "#calendar/services.ts";
 import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
@@ -42,6 +48,10 @@ const calendar = Schema.String.annotate({
 const busy = Schema.Boolean.annotate({
   description:
     "Whether it takes up the owner's time. A new event does unless this is false, as for a birthday or a bill.",
+});
+const visibility = Visibility.annotate({
+  description:
+    "Who can see what it is. default follows what each group can see of the calendar, public shows it even where they only see when the owner is busy, and private only shows groups that the owner is busy. It also changes what people see who the calendar is shared with in its own app. Only give it when the owner asks. A repeating event has one for all its dates.",
 });
 const id = Schema.String.annotate({ description: "Its id, from calendar__list_events." });
 
@@ -128,7 +138,7 @@ const line = (
   nameOf: NameOf,
 ) => {
   if (event.hidden) {
-    return `The owner is busy, ${timesIn(event, zone)}`;
+    return `The owner is busy${event.visibility === "private" ? " with an event marked private" : ""}, ${timesIn(event, zone)}`;
   }
   const calendar = calendars.find(({ id }) => id === event.calendarId);
 
@@ -145,6 +155,7 @@ const line = (
           `repeats ${event.rule}${event.timeZone === null || event.timeZone === zone ? "" : ` on ${event.timeZone} time`}${event.changed ? ", but this one was changed" : ""}`,
         ]),
     ...(event.busy ? [] : ["takes up no time"]),
+    ...(where === "group" || event.visibility === "default" ? [] : [`marked ${event.visibility}`]),
     ...(event.addedByName === null
       ? []
       : [`added by ${oneLine(event.addedByName) || "someone else"}`]),
@@ -235,6 +246,7 @@ const createFields = {
 const GroupCreate = Schema.Struct(createFields);
 const OwnCreate = Schema.Struct({
   ...createFields,
+  visibility: Schema.optionalKey(visibility),
   guests: Schema.optionalKey(
     emails.annotate({
       description:
@@ -316,6 +328,11 @@ const listing = (where: Whose) =>
                     ...(more ? [`There are more than these ${mostListed}.`] : []),
                   ]),
               ...late,
+              ...(events.some((event) => event.hidden && event.visibility === "private")
+                ? [
+                    "Groups never see more than that of an event marked private. Only the owner can change it, from their own chat with you or in their calendar app.",
+                  ]
+                : []),
               ...(where === "group" ? [seen(calendars)] : []),
             ].join("\n"),
           );
@@ -344,6 +361,7 @@ const updateFields = {
 const GroupUpdate = Schema.Struct(updateFields);
 const OwnUpdate = Schema.Struct({
   ...updateFields,
+  visibility: Schema.optionalKey(visibility),
   add_guests: Schema.optionalKey(
     emails.annotate({
       description: "The email addresses of more people to invite, only when the owner asks.",
@@ -526,7 +544,7 @@ export const shareCalendar = makeTool({
     group: Schema.String.annotate({ description: "The group's name." }),
     level: Schema.Literals(["none", "busy", "details", "edit"]).annotate({
       description:
-        "none takes it away. busy shows only when the owner is busy, details shows the events, and edit lets anyone there add, change and delete them. Give busy if they only want the group to know when they're free.",
+        "none takes it away. busy shows only when the owner is busy, details shows the events, and edit lets anyone there add, change and delete them. Give busy if they only want the group to know when they're free. An event marked private only ever shows as busy.",
     }),
     new_events_here: Schema.optionalKey(
       Schema.Boolean.annotate({

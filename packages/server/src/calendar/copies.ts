@@ -91,7 +91,7 @@ const valuesOf = (event: ServiceEvent) => ({
   recurrence: JSON.stringify(event.recurrence),
   status: event.status,
   busy: event.busy ? 1 : 0,
-  private: event.private ? 1 : 0,
+  visibility: event.visibility,
   owner_response: event.response,
   place: event.place,
   notes: event.notes,
@@ -136,7 +136,7 @@ const keepEvent = Effect.fnUntraced(function* (calendarId: string, given: Servic
         then excluded.changed_at else changed_at end,
       uid = excluded.uid, etag = excluded.etag, title = excluded.title, starts = excluded.starts,
       ends = excluded.ends, time_zone = excluded.time_zone, recurrence = excluded.recurrence,
-      status = excluded.status, busy = excluded.busy, private = excluded.private,
+      status = excluded.status, busy = excluded.busy, visibility = excluded.visibility,
       owner_response = excluded.owner_response, place = excluded.place, notes = excluded.notes,
       guests = excluded.guests, video_link = excluded.video_link, creator = excluded.creator,
       series_id = null, original_start = null, deleted_at = null

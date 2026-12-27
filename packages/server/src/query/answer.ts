@@ -18,6 +18,7 @@ const CalendarRow = Schema.Struct({
   repeats: Schema.NullOr(Schema.String),
   added_by: Schema.String,
   busy: Schema.Int,
+  visibility: Schema.String,
 });
 export type CalendarRow = typeof CalendarRow.Type;
 
