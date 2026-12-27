@@ -499,3 +499,8 @@ CREATE TRIGGER deleted_automations_never_change before update on automations
       when old.deleted_at is not null begin
       select raise(abort, 'a deleted automation never changes');
     end;
+
+CREATE TABLE checked_notes (
+      note_id text primary key references notes (id),
+      checked_at integer not null
+    ) strict;

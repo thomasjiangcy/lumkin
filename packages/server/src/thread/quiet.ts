@@ -106,8 +106,8 @@ const outcomeOf = (does: string, cause: Cause.Cause<unknown>) => {
   );
 };
 
-const attempt = Effect.fnUntraced(function* <R>(
-  { name, does, work }: QuietWork<R>,
+export const attempt = Effect.fnUntraced(function* <R>(
+  { name, does, work }: Pick<QuietWork<R>, "name" | "does" | "work">,
   threadId: string,
 ) {
   const { current } = yield* Models;
@@ -127,6 +127,9 @@ const attempt = Effect.fnUntraced(function* <R>(
     ),
   );
 });
+
+export const waitAfter = (failed: number) =>
+  Duration.min(Duration.minutes(2 ** (failed - 1)), longestWait);
 
 export const workNext = Effect.fnUntraced(function* <R>(quietWork: QuietWork<R>, tries: Tries) {
   const { does, progress, onlyGroups, giveUp } = quietWork;
@@ -151,7 +154,7 @@ export const workNext = Effect.fnUntraced(function* <R>(quietWork: QuietWork<R>,
 
   return {
     tries: { failed, bad },
-    wait: Duration.min(Duration.minutes(2 ** (failed - 1)), longestWait),
+    wait: waitAfter(failed),
   };
 });
 

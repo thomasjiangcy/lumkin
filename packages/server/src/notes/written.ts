@@ -27,7 +27,7 @@ export const Written = Schema.Struct({
 });
 export type Written = typeof Written.Type;
 
-const howToWrite = `- "text": ${onItsOwn} At most ${longestNote} characters.
+export const howToWrite = `- "text": ${onItsOwn} At most ${longestNote} characters.
 - "true_from" and "true_until": days like 2027-02-01, only when they give a date. Anything that will be over on a known day needs "true_until".
 - "matters_when": ${mattersWhen}`;
 
@@ -66,7 +66,7 @@ type Older = SourcedNote & { readonly pinned: boolean };
 
 type Stretch = NonNullable<ReturnType<typeof nextStretch>>;
 
-const forModel =
+export const forModel =
   (owner: string) =>
   ({ id, text, from, until, saidBy, saidOn, groups }: SourcedNote) => ({
     id: shortId(id),
@@ -107,7 +107,7 @@ ${chatLines(before, zone)}
 
 ${chatLines(messages, zone)}`;
 
-const problemInText = ({
+export const problemInText = ({
   text,
   matters_when: mattersWhen,
   true_from: from,
