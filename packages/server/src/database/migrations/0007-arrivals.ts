@@ -13,9 +13,11 @@ export const arrivals: Migration = {
       text text not null,
       arrived_at integer not null,
       sorted_as text check (sorted_as in ('noise', 'soon', 'later')),
+      run_id text references automation_runs (id),
       created_at integer not null,
       unique (source, account, external_id, arrived_at)
     ) strict`,
+    "create index arrivals_run on arrivals (run_id)",
     `create table email_checks (
       account text primary key,
       started_at integer not null,

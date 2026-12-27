@@ -547,6 +547,7 @@ export const en = {
   threadReconnecting: "Reconnecting",
   threadUnreachable: "Can't reach Lumkin",
   threadJump: "Jump to latest",
+  arrivalsName: "What's new",
   helloTitle: "Hi, I'm Lumkin.",
   helloTitleTo: ({ name }: { readonly name: string }) => `Hi ${name}, I'm Lumkin.`,
   helloOffer: "Here's what you can hand to me:",

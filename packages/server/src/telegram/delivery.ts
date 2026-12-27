@@ -87,6 +87,7 @@ type Next = {
       readonly index: number;
       readonly html: string;
       readonly plain: string;
+      readonly previews: boolean;
     }
   | {
       readonly kind: "file";
@@ -157,6 +158,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
         kind: "reply",
         eventId: unsent.eventId,
         index: unsent.sent,
+        previews: unsent.previews,
         ...part,
       });
     }
@@ -528,18 +530,18 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
       continue;
     }
-    const { eventId, index, html, plain } = next.value;
+    const { eventId, index, html, plain, previews } = next.value;
     const sent = yield* persist(
       telegram,
       bot,
       chatId,
       telegram
-        .sendMessage(bot.token, chatId, html, true)
+        .sendMessage(bot.token, chatId, html, { html: true, previews })
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone
               ? Effect.fail(refused)
-              : telegram.sendMessage(bot.token, chatId, plain),
+              : telegram.sendMessage(bot.token, chatId, plain, { previews }),
           ),
         ),
     );

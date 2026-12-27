@@ -20,6 +20,8 @@ import {
 } from "./connections/google-api.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { startMcpServer } from "./mcp-server.ts";
+import { inProcess } from "#thread/wakeup.ts";
+import { toListeners } from "#updates.ts";
 import { NewDatabase, Servers } from "./new-database.ts";
 
 const returnAddress = "http://localhost/connections/google/finish";
@@ -119,7 +121,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>) =>
           Layer.provideMerge(
             Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcp.url))),
           ),
-          Layer.provideMerge(NewDatabase),
+          Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess)),
         ),
       ),
     );

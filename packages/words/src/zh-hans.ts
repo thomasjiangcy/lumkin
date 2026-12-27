@@ -548,6 +548,7 @@ export const zhHans: Words = {
   threadReconnecting: "正在重新连接",
   threadUnreachable: "无法连接到 Lumkin",
   threadJump: "跳到最新消息",
+  arrivalsName: "新动态",
   helloTitle: "你好，我是 Lumkin。",
   helloTitleTo: ({ name }: { readonly name: string }) => `${name}，你好，我是 Lumkin。`,
   helloOffer: "这些事都可以交给我：",

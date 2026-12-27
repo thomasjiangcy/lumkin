@@ -4,15 +4,18 @@ import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { giveTo, lookAt, waitingArrivals } from "#arrivals/looks.ts";
 import { linesIn } from "#thread/chat.ts";
 import { ownerId, ownerName } from "#people.ts";
 import { readHistory, threadChanged } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
+import { readSettings } from "#settings.ts";
 import { startThread } from "#thread/threads.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { Starting } from "#calendar/events.ts";
+import { inLatestThread, introduction, lastLook, toldBefore } from "./arrivals.ts";
 import {
   type Automation,
   causeOf,
@@ -24,6 +27,7 @@ import {
 
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(UpcomingEvent));
 const mostRecent = 30;
+const whileRunning = Duration.minutes(1);
 const wakes = new Set(["automations-changed", "calendar-changed", "settings-changed"]);
 
 const recentIn = Effect.fnUntraced(function* (threadId: string, automationId: string) {
@@ -44,17 +48,28 @@ const recentIn = Effect.fnUntraced(function* (threadId: string, automationId: st
   }));
 });
 
+type Arrivals = Effect.Success<ReturnType<typeof waitingArrivals>>;
+
 const startRun = Effect.fnUntraced(function* (
   { id, threadId: home, instructions }: Pick<Automation, "id" | "threadId" | "instructions">,
   dueAt: number,
   now: number,
+  arrivals: Arrivals = [],
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const runId = randomUUID();
   const threadId = yield* startThread();
   const recent = yield* recentIn(home, id);
+  const { told, first } = arrivals.length === 0 ? { told: [], first: false } : yield* toldBefore();
+  const why = arrivals.length === 0 ? "It's time" : "Something new came in";
+  const said = [
+    `${why} for automation ${id}. Its instructions:`,
+    instructions ?? "",
+    ...(first ? [introduction] : []),
+  ];
 
   yield* sql`insert into automation_runs ${sql.insert({
-    id: randomUUID(),
+    id: runId,
     automation_id: id,
     thread_id: threadId,
     due_at: dueAt,
@@ -68,12 +83,34 @@ const startRun = Effect.fnUntraced(function* (
       content: [
         {
           type: "text",
-          text: `It's time for automation ${id}. Its instructions:\n\n${instructions ?? ""}`,
+          text: said.join("\n\n"),
         },
       ],
       ...(recent.length === 0 ? {} : { recent }),
+      ...(arrivals.length === 0
+        ? {}
+        : {
+            arrivals: {
+              told,
+              new: arrivals.map(
+                ({ externalId, source, account, sender, arrivedAt, title, text }) => ({
+                  id: externalId,
+                  source,
+                  account,
+                  from: sender,
+                  at: arrivedAt,
+                  title,
+                  text,
+                }),
+              ),
+            },
+          }),
     },
   });
+
+  if (arrivals.length > 0) {
+    yield* giveTo(runId, arrivals);
+  }
 
   return threadId;
 });
@@ -122,6 +159,25 @@ const sendReminder = Effect.fnUntraced(function* (
   return true;
 });
 
+const look = Effect.fnUntraced(function* (automation: Automation, zone: string, now: number) {
+  const { "schedule.unasked": wanted } = yield* readSettings();
+
+  if (automation.trigger.kind !== "arrivals" || automation.enabledAt === null || !wanted) {
+    return {};
+  }
+  const arrivals = yield* waitingArrivals();
+  const at = lookAt(arrivals, yield* lastLook(), zone);
+
+  if (at === undefined || at > now) {
+    return { next: at };
+  }
+  if (automation.running) {
+    return { next: now + Duration.toMillis(whileRunning) };
+  }
+
+  return { started: yield* startRun(yield* inLatestThread(automation), at, now, arrivals) };
+});
+
 export const runDue = Effect.fn("automations.runDue")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -137,6 +193,11 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
       for (const automation of yield* keptAutomations()) {
         const { due, next } = dueIn(automation, zone, now);
         const events = yield* eventsDue(automation, zone, now);
+        const looked = yield* look(automation, zone, now);
+
+        if (looked.started !== undefined) {
+          threads.push(looked.started);
+        }
 
         if (due !== undefined && !automation.running) {
           if (automation.message === null) {
@@ -149,7 +210,9 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
           sent = (yield* sendReminder(automation, starting.dueAt, now, starting)) || sent;
         }
         later.push(
-          ...[next, events.next?.dueAt].filter((time): time is number => time !== undefined),
+          ...[next, events.next?.dueAt, looked.next].filter(
+            (time): time is number => time !== undefined,
+          ),
         );
       }
 

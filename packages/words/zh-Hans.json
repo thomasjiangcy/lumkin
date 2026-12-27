@@ -588,6 +588,8 @@
   "thread.unreachable": "无法连接到 Lumkin",
   "thread.jump": "跳到最新消息",
 
+  "arrivals.name": "新动态",
+
   "hello.title": "你好，我是 Lumkin。",
   "hello.titleTo": "{name}，你好，我是 Lumkin。",
   "hello.offer": "这些事都可以交给我：",

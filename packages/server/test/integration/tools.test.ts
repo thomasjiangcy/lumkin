@@ -31,7 +31,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { toolsFor } from "#tools/registry.ts";
+import { toolsFor, withoutPages } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
@@ -435,6 +435,10 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       services,
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
+
+    expect(tools.filter((tool) => !withoutPages(tools).includes(tool))).toMatchObject([
+      { name: "web__fetch" },
+    ]);
 
     expect(tools.map(({ name }) => name)).toEqual([
       "current_time",

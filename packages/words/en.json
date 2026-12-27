@@ -613,6 +613,8 @@
   "thread.unreachable": "Can't reach Lumkin",
   "thread.jump": "Jump to latest",
 
+  "arrivals.name": "What's new",
+
   "hello.title": "Hi, I'm Lumkin.",
   "hello.titleTo": "Hi {name}, I'm Lumkin.",
   "hello.offer": "Here's what you can hand to me:",

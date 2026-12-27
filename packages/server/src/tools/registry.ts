@@ -82,6 +82,9 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   { defaultValue: () => inEveryThread },
 );
 
+export const withoutPages = (tools: ReadonlyArray<RegisteredTool>) =>
+  tools.filter((tool) => tool !== webFetch);
+
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
   tag: Context.Key<Identifier, Shape>,
