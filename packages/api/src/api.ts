@@ -476,6 +476,7 @@ export const Settings = Schema.Struct({
   "locale.time_zone": Schema.String,
   "locale.language": Language,
   "search.enabled": Schema.Boolean,
+  "schedule.unasked": Schema.Boolean,
 });
 
 const SettingsGroup = HttpApiGroup.make("settings")

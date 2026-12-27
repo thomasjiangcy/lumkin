@@ -235,7 +235,9 @@ CREATE TABLE automations (
       deleted_at integer,
       created_at integer not null,
       changed_at integer not null, read_only integer not null default 0
-      check (read_only in (0, 1)),
+      check (read_only in (0, 1)), made_by text not null default 'owner' check (
+      made_by = 'owner' or (made_by = 'lumkin' and read_only = 1)
+    ),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
     ) strict;
@@ -465,3 +467,12 @@ CREATE TABLE note_vectors (
 CREATE TRIGGER automations_stay_read_only before update of read_only on automations begin
       select raise(abort, 'what an automation may use never changes');
     end;
+
+CREATE TRIGGER automations_keep_their_maker before update of made_by on automations begin
+      select raise(abort, 'who made an automation never changes');
+    end;
+
+CREATE TABLE planned_threads (
+      thread_id text primary key references threads (id),
+      up_to integer not null
+    ) strict;

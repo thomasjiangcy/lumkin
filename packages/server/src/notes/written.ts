@@ -1,6 +1,7 @@
-import { DateTime, Schema } from "effect";
+import { Schema } from "effect";
 
-import { isPerson, type Line, type nextStretch } from "./chat.ts";
+import { chatLines, jsonLines } from "#prompt/json-lines.ts";
+import { isPerson, type nextStretch } from "#thread/chat.ts";
 import { isDay } from "./day.ts";
 import type { SourcedNote } from "./found.ts";
 import { alwaysMatters, longestNote, mattersWhen, neverNoted, onItsOwn } from "./rules.ts";
@@ -65,9 +66,6 @@ type Older = SourcedNote & { readonly pinned: boolean };
 
 type Stretch = NonNullable<ReturnType<typeof nextStretch>>;
 
-const jsonLines = (lines: ReadonlyArray<object>) =>
-  lines.length === 0 ? "none" : lines.map((line) => JSON.stringify(line)).join("\n");
-
 const forModel =
   (owner: string) =>
   ({ id, text, from, until, saidBy, saidOn, groups }: SourcedNote) => ({
@@ -79,11 +77,6 @@ const forModel =
     said_on: saidOn,
     known_to: groups?.length === 0 ? "private" : groups?.map((name) => name ?? "a group"),
   });
-
-const minute = (time: number, zone: string) =>
-  DateTime.formatIsoOffset(DateTime.setZoneNamedUnsafe(DateTime.makeUnsafe(time), zone))
-    .slice(0, 16)
-    .replace("T", " ");
 
 export const writersMessage = ({
   chat,
@@ -97,17 +90,8 @@ export const writersMessage = ({
   readonly owner: string;
   readonly zone: string;
   readonly older: ReadonlyArray<Older>;
-}) => {
-  const shown = ({ id, at, from, forwarded_from, text, tools_used }: Line) => ({
-    id,
-    at: minute(at, zone),
-    from,
-    forwarded_from,
-    text,
-    tools_used,
-  });
-
-  return `# Older notes that might be related
+}) =>
+  `# Older notes that might be related
 
 ${jsonLines(older.map(({ pinned, ...note }) => ({ ...forModel(owner)(note), pinned })))}
 
@@ -117,25 +101,11 @@ ${chat}
 
 ## Earlier messages
 
-${jsonLines(before.map(shown))}
+${chatLines(before, zone)}
 
 ## New messages
 
-${jsonLines(messages.map(shown))}`;
-};
-
-export const askedAgain = (message: string, written: Written, problems: ReadonlyArray<string>) =>
-  `${message}
-
-# Your last answer
-
-${JSON.stringify(written)}
-
-# What's wrong with it
-
-${problems.join("\n")}
-
-Fix these, and give the whole answer again.`;
+${chatLines(messages, zone)}`;
 
 const problemInText = ({
   text,

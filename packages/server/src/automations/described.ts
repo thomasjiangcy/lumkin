@@ -1,0 +1,95 @@
+import { Clock, DateTime, Effect, Option } from "effect";
+
+import { timesOf } from "#repeats.ts";
+import { readSettings } from "#settings.ts";
+import { type Automation, dueIn, eventsDue, farthest, ownersZone } from "./automations.ts";
+
+const shownTime = Effect.fnUntraced(function* (time: number) {
+  const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
+  const at = DateTime.makeUnsafe(time);
+
+  return Option.match(DateTime.setZoneNamed(at, zone), {
+    onNone: () => DateTime.formatIso(at),
+    onSome: DateTime.formatIsoZoned,
+  });
+});
+
+type Timed = Pick<Automation, "id" | "trigger" | "enabledAt" | "lastDue" | "threadId">;
+
+export const when = Effect.fnUntraced(function* (automation: Timed) {
+  const zone = yield* ownersZone;
+  const now = yield* Clock.currentTimeMillis;
+  const { trigger } = automation;
+
+  if (trigger.kind === "before-event") {
+    const { due, next } = yield* eventsDue(automation, zone, now, farthest);
+    const soonest = due[0] ?? next;
+    const before = `${trigger.minutes} minutes before`;
+
+    return soonest === undefined
+      ? trigger.events === null
+        ? `${before} every event`
+        : undefined
+      : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
+  }
+  const { due, next } = dueIn(automation, zone, now);
+  const first = due ?? next;
+
+  if (first === undefined) {
+    return undefined;
+  }
+  const second = trigger.kind === "repeat" ? timesOf(trigger, zone).after(first) : undefined;
+
+  return second === undefined
+    ? yield* shownTime(first)
+    : `${yield* shownTime(first)}, then ${yield* shownTime(second)}`;
+});
+
+const placeOf = ({ main, audience, provider, chat }: Automation) =>
+  main
+    ? "in main"
+    : audience === null
+      ? "in a thread off main"
+      : audience === "private"
+        ? `in the owner's own ${provider} chat`
+        : `in the group ${chat ?? "on " + provider}`;
+
+export const described = Effect.fnUntraced(function* (
+  automations: ReadonlyArray<Automation>,
+  withPlaces: boolean,
+) {
+  const lines = yield* Effect.forEach(automations, (automation) =>
+    Effect.gen(function* () {
+      const paused = automation.enabledAt === null;
+      const time = yield* when(automation);
+      const { trigger } = automation;
+
+      if (!paused && time === undefined) {
+        return [];
+      }
+      const about = [
+        `${automation.id}: ${automation.name ?? "reminder"}`,
+        paused ? "paused" : `for ${time}`,
+        ...(trigger.kind === "repeat"
+          ? [`repeats ${trigger.rule} from ${trigger.start}`]
+          : paused && trigger.kind === "time"
+            ? [`was for ${yield* shownTime(trigger.start)}`]
+            : []),
+        ...(automation.madeBy === "lumkin"
+          ? ["made by you"]
+          : automation.readOnly
+            ? ["read only"]
+            : []),
+        ...(withPlaces ? [placeOf(automation)] : []),
+      ];
+
+      return [
+        automation.message === null
+          ? `${about.join(", ")}. Instructions: ${automation.instructions}`
+          : `${about.join(", ")}. Message: ${JSON.stringify(automation.message)}`,
+      ];
+    }),
+  );
+
+  return lines.flat();
+});

@@ -13,6 +13,7 @@ export const recordFailure = Effect.fn("automations.recordFailure")(function* (t
     select automation_runs.id, ${createdAt} from automation_runs
     join automations on automations.id = automation_runs.automation_id
     where automation_runs.thread_id = ${threadId} and automations.deleted_at is null
+      and automations.made_by = 'owner'
     on conflict do nothing
   `;
 });

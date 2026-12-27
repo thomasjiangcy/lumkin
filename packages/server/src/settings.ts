@@ -13,6 +13,7 @@ export const namespaces = {
   model: "The model you think with.",
   locale: "Where the owner is, and the language they read.",
   search: "Searching the web.",
+  schedule: "What's set up to happen later.",
 };
 
 export const unknownZone = (inGroup: boolean) =>
@@ -105,6 +106,12 @@ export const settingsAbout: {
   "search.enabled": {
     takes: "true or false",
     description: "Whether you may search the web, in every thread and group.",
+    default: true,
+  },
+  "schedule.unasked": {
+    takes: "true or false",
+    description:
+      "Whether you may set things up by yourself, in every thread and group, to come back to something later without being asked. Turning it off keeps the ones you already made, so delete those too if they want no more of them.",
     default: true,
   },
 };

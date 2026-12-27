@@ -1,17 +1,18 @@
-import { Clock, Data, Effect, Option, type Schema } from "effect";
-import { LanguageModel, Prompt } from "effect/ai";
+import { Clock, Data, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ownersZone } from "#automations/automations.ts";
+import { ask } from "#model/ask.ts";
 import { ownerName } from "#people.ts";
+import { askedAgain } from "#prompt/asked-again.ts";
+import { linesIn, nextStretch } from "#thread/chat.ts";
 import { type Event, readHistory } from "#thread/events.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
-import { linesIn, nextStretch } from "./chat.ts";
+import { AlreadyDone, doneUpTo, setDone } from "#thread/quiet.ts";
 import { comparedWithPrivate, insertNote, type NewNote, relatedNotes } from "./notes.ts";
 import { shortId } from "./short-id.ts";
 import { embedNotes } from "./vectors.ts";
 import {
-  askedAgain,
   comparersInstructions,
   comparersMessage,
   type Draft,
@@ -22,8 +23,6 @@ import {
   writersInstructions,
   writersMessage,
 } from "./written.ts";
-
-const answersWithin = "5 minutes";
 
 class Refused extends Data.TaggedError("Refused")<{ readonly problems: ReadonlyArray<string> }> {}
 
@@ -42,26 +41,6 @@ const noteFrom = ({ how, replaces, ...draft }: Draft): NewNote | undefined =>
         replaces: how === "new" ? undefined : { notes: replaces, why: why[how] },
       };
 
-export class AlreadyNoted extends Data.TaggedError("AlreadyNoted") {}
-
-const setNoted = Effect.fnUntraced(function* (threadId: string, upTo: number) {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`
-    insert into noted_threads ${sql.insert({ thread_id: threadId, up_to: upTo })}
-    on conflict (thread_id) do update set up_to = excluded.up_to
-  `;
-});
-
-const notedUpTo = Effect.fnUntraced(function* (threadId: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const [found] = yield* sql<{ readonly upTo: number }>`
-    select up_to as upTo from noted_threads where thread_id = ${threadId}
-  `;
-
-  return found?.upTo ?? 0;
-});
-
 const givenIn = (events: ReadonlyArray<Event>) =>
   events.flatMap((event) => {
     switch (event.type) {
@@ -74,23 +53,6 @@ const givenIn = (events: ReadonlyArray<Event>) =>
     }
   });
 
-const ask = <const Answer extends Schema.Codec<object, Schema.JsonObject>>(
-  instructions: string,
-  message: string,
-  schema: Answer,
-) =>
-  LanguageModel.generateObject({
-    prompt: Prompt.make([
-      { role: "system", content: instructions },
-      { role: "user", content: message },
-    ]),
-    schema,
-    objectName: "notes",
-  }).pipe(
-    Effect.timeout(answersWithin),
-    Effect.map(({ value }) => value),
-  );
-
 const updatePrivateNotes = Effect.fn("notes.updatePrivate")(function* (
   threadId: string,
   owner: string,
@@ -102,6 +64,7 @@ const updatePrivateNotes = Effect.fn("notes.updatePrivate")(function* (
     return;
   }
   const { notes } = yield* ask(
+    "notes",
     comparersInstructions,
     comparersMessage(owner, fresh, privateNotes),
     Updates,
@@ -141,7 +104,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const sql = yield* SqlClient.SqlClient;
   const events = yield* readHistory(threadId);
   const owner = (yield* ownerName()) ?? "The owner";
-  const from = yield* notedUpTo(threadId);
+  const from = yield* doneUpTo("noted_threads", threadId);
   const stretch = nextStretch(linesIn(events, owner), threadId, from);
 
   if (stretch === undefined) {
@@ -150,7 +113,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const { before, messages, people, upTo } = stretch;
 
   if (people.length === 0) {
-    return yield* setNoted(threadId, upTo);
+    return yield* setDone("noted_threads", threadId, upTo);
   }
   const older = yield* relatedNotes(
     threadId,
@@ -167,15 +130,15 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
     messages,
   });
 
-  const answer = (text: string) => ask(writersInstructions, text, Written);
+  const answer = (text: string) => ask("notes", writersInstructions, text, Written);
 
   const save = Effect.fnUntraced(function* (written: Written, evenSo: boolean) {
     return yield* sql.withTransaction(
       Effect.gen(function* () {
         const problems: Array<string> = [];
 
-        if ((yield* notedUpTo(threadId)) !== from) {
-          return yield* new AlreadyNoted();
+        if ((yield* doneUpTo("noted_threads", threadId)) !== from) {
+          return yield* new AlreadyDone();
         }
 
         for (const [index, draft] of written.notes.entries()) {
@@ -197,7 +160,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
         if (problems.length > 0 && !evenSo) {
           return yield* new Refused({ problems });
         }
-        yield* setNoted(threadId, upTo);
+        yield* setDone("noted_threads", threadId, upTo);
 
         return problems;
       }),
@@ -245,9 +208,9 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
 
 export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
   const lines = linesIn(yield* readHistory(threadId), "");
-  const stretch = nextStretch(lines, threadId, yield* notedUpTo(threadId));
+  const stretch = nextStretch(lines, threadId, yield* doneUpTo("noted_threads", threadId));
 
   if (stretch !== undefined) {
-    yield* setNoted(threadId, stretch.upTo);
+    yield* setDone("noted_threads", threadId, stretch.upTo);
   }
 });
