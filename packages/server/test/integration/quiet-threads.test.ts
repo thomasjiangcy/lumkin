@@ -4,8 +4,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { noTries, quietThread, writeNext } from "#notes/background.ts";
+import { notesWork } from "#notes/background.ts";
 import { Models } from "#model/models.ts";
+import { noTries, quietThread, workNext } from "#thread/quiet.ts";
 import { toListeners } from "#updates.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
@@ -67,13 +68,13 @@ describe("which thread is written about next", () => {
     Effect.gen(function* () {
       yield* says(main, 4);
       yield* ends(main, 4);
-      expect(yield* quietThread()).toBeUndefined();
+      expect(yield* quietThread("noted_threads")).toBeUndefined();
 
       yield* says(side, 7);
-      expect(yield* quietThread()).toBeUndefined();
+      expect(yield* quietThread("noted_threads")).toBeUndefined();
 
       yield* ends(side, 1);
-      expect(yield* quietThread()).toBe(side);
+      expect(yield* quietThread("noted_threads")).toBe(side);
     }).pipe(Effect.provide(Services)),
   );
 
@@ -81,11 +82,11 @@ describe("which thread is written about next", () => {
     Effect.gen(function* () {
       yield* Effect.forEach(Array.from({ length: 29 }), () => says(main, 1), { discard: true });
       yield* ends(main, 0);
-      expect(yield* quietThread()).toBeUndefined();
+      expect(yield* quietThread("noted_threads")).toBeUndefined();
 
       yield* says(main, 0);
       yield* ends(main, 0);
-      expect(yield* quietThread()).toBe(main);
+      expect(yield* quietThread("noted_threads")).toBe(main);
     }).pipe(Effect.provide(Services)),
   );
 
@@ -94,7 +95,7 @@ describe("which thread is written about next", () => {
       yield* says(main, 9, { automationId: randomUUID() });
       yield* ends(main, 8);
 
-      expect(yield* quietThread()).toBeUndefined();
+      expect(yield* quietThread("noted_threads")).toBeUndefined();
     }).pipe(Effect.provide(Services)),
   );
 });
@@ -103,7 +104,7 @@ describe("writing about the next thread", () => {
   it.live("goes straight on until there's nothing left, and then looks every 30 seconds", () =>
     Effect.gen(function* () {
       const { url } = yield* startEmulator([]);
-      const next = writeNext({ failed: 2, bad: 1 }).pipe(Effect.provide(modelAt(url)));
+      const next = workNext(notesWork, { failed: 2, bad: 1 }).pipe(Effect.provide(modelAt(url)));
       yield* setRules(url, [{ id: "none", match: {}, ...answered }]);
       yield* says(main, 60);
       yield* says(main, 30);
@@ -119,7 +120,8 @@ describe("writing about the next thread", () => {
   it.live("tries three times when the answer is no use, and then goes on without it", () =>
     Effect.gen(function* () {
       const { url } = yield* startEmulator([]);
-      const next = (tries: typeof noTries) => writeNext(tries).pipe(Effect.provide(modelAt(url)));
+      const next = (tries: typeof noTries) =>
+        workNext(notesWork, tries).pipe(Effect.provide(modelAt(url)));
       yield* setRules(url, [
         { id: "bad", match: {}, reply: [{ type: "object", value: { nothing: true } }] },
       ]);
@@ -131,20 +133,20 @@ describe("writing about the next thread", () => {
       const second = yield* next(first.tries);
       expect(second).toEqual({ tries: { failed: 2, bad: 2 }, wait: Duration.minutes(2) });
       expect(yield* next(second.tries)).toEqual({ tries: noTries, wait: Duration.zero });
-      expect(yield* quietThread()).toBeUndefined();
+      expect(yield* quietThread("noted_threads")).toBeUndefined();
     }).pipe(Effect.scoped, Effect.provide(Services)),
   );
 
   it.live("keeps trying, up to an hour apart, while the model can't be reached", () =>
     Effect.gen(function* () {
       const next = (failed: number) =>
-        writeNext({ failed, bad: 0 }).pipe(Effect.provide(modelAt("http://127.0.0.1:9")));
+        workNext(notesWork, { failed, bad: 0 }).pipe(Effect.provide(modelAt("http://127.0.0.1:9")));
       yield* says(main, 60);
       yield* ends(main, 60);
 
       expect(yield* next(0)).toEqual({ tries: { failed: 1, bad: 0 }, wait: Duration.minutes(1) });
       expect(yield* next(20)).toEqual({ tries: { failed: 21, bad: 0 }, wait: Duration.hours(1) });
-      expect(yield* quietThread()).toBe(main);
+      expect(yield* quietThread("noted_threads")).toBe(main);
     }).pipe(Effect.scoped, Effect.provide(Services)),
   );
 });

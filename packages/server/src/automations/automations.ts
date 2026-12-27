@@ -41,6 +41,7 @@ const Automation = Schema.Struct({
   lastDue: Schema.NullOr(Schema.Int),
   running: Schema.BooleanFromBit,
   readOnly: Schema.BooleanFromBit,
+  madeBy: Schema.Literals(["owner", "lumkin"]),
   chat: Schema.NullOr(Schema.String),
   main: Schema.BooleanFromBit,
   audience: Schema.NullOr(Schema.Literals(["private", "shared"])),
@@ -58,7 +59,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
     execute: () => sql`
       select automations.id, automations.thread_id as threadId, automations.name,
         automations.instructions, automations.message, automations.trigger,
-        automations.enabled_at as enabledAt, automations.read_only as readOnly,
+        automations.enabled_at as enabledAt, automations.read_only as readOnly, automations.made_by as madeBy,
         (select max(due_at) from automation_runs
           where automation_runs.automation_id = automations.id) as lastDue,
         coalesce((select latest.thread_id is not null
@@ -250,11 +251,11 @@ const oneIn = Effect.fnUntraced(function* (threadId: string, id: string) {
 type Timing = { readonly at: string; readonly repeats?: string };
 
 type Does = Pick<Automation, "name" | "instructions" | "message">;
-type New = Does & Partial<Pick<Automation, "readOnly">>;
+type New = Does & Partial<Pick<Automation, "readOnly" | "madeBy">>;
 
 const save = Effect.fnUntraced(function* (
   threadId: string,
-  { readOnly = false, ...does }: New,
+  { readOnly = false, madeBy = "owner", ...does }: New,
   trigger: typeof Trigger.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -268,6 +269,7 @@ const save = Effect.fnUntraced(function* (
         thread_id: threadId,
         ...does,
         read_only: readOnly ? 1 : 0,
+        made_by: madeBy,
         trigger,
         enabled_at: now,
         created_at: now,
@@ -517,18 +519,106 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
   });
 });
 
-export const deleteScheduled = Effect.fn("automations.delete")(function* (
-  threadId: string,
-  id: string,
-) {
+const remove = Effect.fnUntraced(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
-
-  yield* onlyOwner(threadId);
-  const found = yield* oneIn(threadId, id);
   const now = yield* Clock.currentTimeMillis;
 
   yield* sql`update automations set deleted_at = ${now}, changed_at = ${now} where id = ${id}`;
   yield* changed;
+});
+
+export const deleteScheduled = Effect.fn("automations.delete")(function* (
+  threadId: string,
+  id: string,
+) {
+  yield* onlyOwner(threadId);
+  const found = yield* oneIn(threadId, id);
+
+  yield* remove(id);
 
   return calledBy(found);
+});
+
+const mostOwn = 10;
+
+export const upcomingHere = Effect.fn("automations.upcomingHere")(function* (threadId: string) {
+  const zone = yield* ownersZone;
+  const now = yield* Clock.currentTimeMillis;
+
+  return (yield* keptAutomations()).filter((automation) => {
+    const { due, next } = dueIn(automation, zone, now);
+
+    return (
+      automation.threadId === threadId &&
+      (automation.enabledAt === null ||
+        automation.trigger.kind === "before-event" ||
+        due !== undefined ||
+        next !== undefined)
+    );
+  });
+});
+
+const ownUpcoming = (threadId: string) =>
+  Effect.map(upcomingHere(threadId), (all) => all.filter(({ madeBy }) => madeBy === "lumkin"));
+
+const ownCalled = Effect.fnUntraced(function* (threadId: string, id: string) {
+  const own = yield* ownUpcoming(threadId);
+  const found = own.find((automation) => automation.id === id);
+
+  return (
+    found ??
+    (yield* new CantAutomate({
+      why: `You can only change or cancel what you made that's still to come: ${own.map(({ id }) => id).join(", ") || "nothing"}.`,
+    }))
+  );
+});
+
+type Work = { readonly name: string; readonly instructions: string; readonly at: string };
+
+export const createOwn = Effect.fn("automations.createOwn")(function* (
+  threadId: string,
+  { name, instructions, at }: Work,
+) {
+  if ((yield* ownUpcoming(threadId)).length >= mostOwn) {
+    return yield* new CantAutomate({
+      why: `You already have ${mostOwn} set up in this thread. Change or cancel one instead.`,
+    });
+  }
+
+  return yield* save(
+    threadId,
+    { name, instructions, message: null, readOnly: true, madeBy: "lumkin" },
+    { kind: "time", start: yield* timeFrom(threadId, at) },
+  );
+});
+
+export const updateOwn = Effect.fn("automations.updateOwn")(function* (
+  threadId: string,
+  id: string,
+  given: Partial<Work>,
+) {
+  const before = yield* ownCalled(threadId, id);
+  const { trigger } = before;
+
+  if (trigger.kind === "before-event") {
+    return yield* Effect.die(new Error("Only reminders come before events"));
+  }
+
+  return yield* update(
+    threadId,
+    { ...before, trigger },
+    {
+      name: given.name ?? before.name,
+      instructions: given.instructions ?? before.instructions,
+      message: null,
+    },
+    given.at === undefined ? {} : { at: given.at },
+  );
+});
+
+export const cancelOwn = Effect.fn("automations.cancelOwn")(function* (
+  threadId: string,
+  id: string,
+) {
+  yield* remove((yield* ownCalled(threadId, id)).id);
 });

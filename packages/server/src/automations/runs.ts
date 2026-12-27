@@ -4,7 +4,7 @@ import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { linesIn } from "#notes/chat.ts";
+import { linesIn } from "#thread/chat.ts";
 import { ownerId, ownerName } from "#people.ts";
 import { readHistory, threadChanged } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";

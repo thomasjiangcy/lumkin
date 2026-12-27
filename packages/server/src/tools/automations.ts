@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   type Automation,
@@ -8,18 +8,13 @@ import {
   createReminder as remind,
   deleteScheduled as remove,
   createEventReminder as remindBefore,
-  dueIn,
-  eventsDue,
-  farthest,
   listScheduled as listIn,
-  ownersZone,
   updateAutomation as update,
   updateEventReminder as updateRemindBefore,
   updateReminder as updateRemind,
 } from "#automations/automations.ts";
-import { timesOf } from "#repeats.ts";
+import { described, when } from "#automations/described.ts";
 import { kindOf } from "#thread/kind.ts";
-import { readSettings } from "#settings.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).annotate({
@@ -55,62 +50,12 @@ const newRepeats = Schema.optionalKey(
   Schema.String.annotate({ description: `${repeats} Empty to stop it repeating.` }),
 );
 
-const shownTime = Effect.fnUntraced(function* (time: number) {
-  const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
-  const at = DateTime.makeUnsafe(time);
-
-  return Option.match(DateTime.setZoneNamed(at, zone), {
-    onNone: () => DateTime.formatIso(at),
-    onSome: DateTime.formatIsoZoned,
-  });
-});
-
-type Timed = Pick<Automation, "id" | "trigger" | "enabledAt" | "lastDue" | "threadId">;
-
-const when = Effect.fnUntraced(function* (automation: Timed) {
-  const zone = yield* ownersZone;
-  const now = yield* Clock.currentTimeMillis;
-  const { trigger } = automation;
-
-  if (trigger.kind === "before-event") {
-    const { due, next } = yield* eventsDue(automation, zone, now, farthest);
-    const soonest = due[0] ?? next;
-    const before = `${trigger.minutes} minutes before`;
-
-    return soonest === undefined
-      ? trigger.events === null
-        ? `${before} every event`
-        : undefined
-      : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
-  }
-  const { due, next } = dueIn(automation, zone, now);
-  const first = due ?? next;
-
-  if (first === undefined) {
-    return undefined;
-  }
-  const second = trigger.kind === "repeat" ? timesOf(trigger, zone).after(first) : undefined;
-
-  return second === undefined
-    ? yield* shownTime(first)
-    : `${yield* shownTime(first)}, then ${yield* shownTime(second)}`;
-});
-
 const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate, R>) =>
   Effect.catch(effect, (error) =>
     error instanceof CantAutomate
       ? Effect.fail(new ToolFailed({ message: error.why }))
       : Effect.die(error),
   );
-
-const placeOf = ({ main, audience, provider, chat }: Automation) =>
-  main
-    ? "in main"
-    : audience === null
-      ? "in a thread off main"
-      : audience === "private"
-        ? `in the owner's own ${provider} chat`
-        : `in the group ${chat ?? "on " + provider}`;
 
 export const createReminder = makeTool({
   name: "schedule__create_reminder",
@@ -211,7 +156,7 @@ export const createAutomation = makeTool({
 export const listScheduled = makeTool({
   name: "schedule__list",
   description:
-    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Leaves out what's already happened.",
+    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Those made by you are ones you set up by yourself, without being asked. Leaves out what's already happened.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
@@ -220,36 +165,9 @@ export const listScheduled = makeTool({
     told(
       Effect.gen(function* () {
         const inMain = (yield* kindOf(threadId)) === "main";
-        const lines = yield* Effect.forEach(yield* listIn(threadId), (automation) =>
-          Effect.gen(function* () {
-            const paused = automation.enabledAt === null;
-            const time = yield* when(automation);
-            const { trigger } = automation;
+        const lines = yield* described(yield* listIn(threadId), inMain);
 
-            if (!paused && time === undefined) {
-              return [];
-            }
-            const about = [
-              `${automation.id}: ${automation.name ?? "reminder"}`,
-              paused ? "paused" : `for ${time}`,
-              ...(trigger.kind === "repeat"
-                ? [`repeats ${trigger.rule} from ${trigger.start}`]
-                : paused && trigger.kind === "time"
-                  ? [`was for ${yield* shownTime(trigger.start)}`]
-                  : []),
-              ...(automation.readOnly ? ["read only"] : []),
-              ...(inMain ? [placeOf(automation)] : []),
-            ];
-
-            return [
-              automation.message === null
-                ? `${about.join(", ")}. Instructions: ${automation.instructions}`
-                : `${about.join(", ")}. Message: ${JSON.stringify(automation.message)}`,
-            ];
-          }),
-        );
-
-        return text(lines.flat().join("\n") || "Nothing's set up.");
+        return text(lines.join("\n") || "Nothing's set up.");
       }),
     ),
 });
