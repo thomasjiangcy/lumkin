@@ -2,11 +2,11 @@ import { Clock, Duration, Effect, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ownersZone } from "#automations/automations.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ask } from "#model/ask.ts";
 import { ownerId, ownerName } from "#people.ts";
-import { attempt, waitAfter } from "#thread/quiet.ts";
+import { attempt, waitAfter } from "./quiet.ts";
+import { ownersZone } from "#settings.ts";
 import { dayOf } from "./day.ts";
 import { beforeMattersWhen, closeEnough, storeNote, visibleTo } from "./notes.ts";
 import { withSources } from "./sources.ts";

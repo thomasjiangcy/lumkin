@@ -1,14 +1,14 @@
 import { Clock, Data, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { ownersZone } from "#automations/automations.ts";
 import { ask } from "#model/ask.ts";
 import { ownerName } from "#people.ts";
 import { askedAgain } from "#prompt/asked-again.ts";
 import { linesIn, nextStretch } from "#thread/chat.ts";
 import { type Event, readHistory } from "#thread/events.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
-import { AlreadyDone, doneUpTo, setDone } from "#thread/quiet.ts";
+import { AlreadyDone, doneUpTo, setDone } from "./quiet.ts";
+import { ownersZone } from "#settings.ts";
 import { comparedWithPrivate, insertNote, type NewNote, relatedNotes } from "./notes.ts";
 import { shortId } from "./short-id.ts";
 import { embedNotes } from "./vectors.ts";
@@ -104,7 +104,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const sql = yield* SqlClient.SqlClient;
   const events = yield* readHistory(threadId);
   const owner = (yield* ownerName()) ?? "The owner";
-  const from = yield* doneUpTo("noted_threads", threadId);
+  const from = yield* doneUpTo(threadId);
   const stretch = nextStretch(linesIn(events, owner), threadId, from);
 
   if (stretch === undefined) {
@@ -113,7 +113,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const { before, messages, people, upTo } = stretch;
 
   if (people.length === 0) {
-    return yield* setDone("noted_threads", threadId, upTo);
+    return yield* setDone(threadId, upTo);
   }
   const older = yield* relatedNotes(
     threadId,
@@ -137,7 +137,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
       Effect.gen(function* () {
         const problems: Array<string> = [];
 
-        if ((yield* doneUpTo("noted_threads", threadId)) !== from) {
+        if ((yield* doneUpTo(threadId)) !== from) {
           return yield* new AlreadyDone();
         }
 
@@ -160,7 +160,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
         if (problems.length > 0 && !evenSo) {
           return yield* new Refused({ problems });
         }
-        yield* setDone("noted_threads", threadId, upTo);
+        yield* setDone(threadId, upTo);
 
         return problems;
       }),
@@ -208,9 +208,9 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
 
 export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
   const lines = linesIn(yield* readHistory(threadId), "");
-  const stretch = nextStretch(lines, threadId, yield* doneUpTo("noted_threads", threadId));
+  const stretch = nextStretch(lines, threadId, yield* doneUpTo(threadId));
 
   if (stretch !== undefined) {
-    yield* setDone("noted_threads", threadId, stretch.upTo);
+    yield* setDone(threadId, stretch.upTo);
   }
 });

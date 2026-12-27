@@ -1,12 +1,12 @@
 import { Clock, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { changed, ownersZone } from "#automations/automations.ts";
+import { changed } from "#automations/automations.ts";
 import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
 import { ask } from "#model/ask.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
-import { readSettings } from "#settings.ts";
+import { ownersZone, readSettings } from "#settings.ts";
 import {
   forgetEverything,
   forgetOldArrivals,

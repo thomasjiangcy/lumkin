@@ -7,7 +7,8 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { ownersWords } from "#words.ts";
 import { isSetTime } from "./times.ts";
-import { type Automation, changed, keptAutomations, ownersZone } from "#automations/automations.ts";
+import { type Automation, changed, keptAutomations } from "#automations/automations.ts";
+import { ownersZone } from "#settings.ts";
 
 const forTheOwner = `Your job is to make sure the owner knows about anything they should be aware of, and to think ahead with them about what's on their mind.
 
