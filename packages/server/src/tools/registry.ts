@@ -226,11 +226,15 @@ export const toolsFor = (
 
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
-  atSetTime: boolean,
+  { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
   services: Context.Context<SqlClient.SqlClient | Updates | Wakeup>,
 ): ReadonlyArray<RegisteredTool> => [
-  ...tools.filter((tool) => tool !== webFetch && (atSetTime || tool.name !== sendMessage.name)),
-  ...(atSetTime ? [] : [withContext(interrupt, services), withContext(holdMessage, services)]),
+  ...tools.filter(
+    (tool) => tool !== webFetch && (group || atSetTime || tool.name !== sendMessage.name),
+  ),
+  ...(group || atSetTime
+    ? []
+    : [withContext(interrupt, services), withContext(holdMessage, services)]),
   withContext(listScheduled, services),
   withContext(lookAgain, services),
   withContext(cancelLook, services),

@@ -2,7 +2,6 @@ import { Layer } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { CollectArrivals } from "#arrivals/collect.ts";
-import { PlanAhead } from "#automations/planner.ts";
 import { RunAutomations } from "#automations/runs.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
@@ -61,7 +60,6 @@ export const MemberLumkin = Layer.mergeAll(
   NoteVectors,
   WriteNotes,
   TidyNotes,
-  PlanAhead,
   CollectArrivals,
 ).pipe(
   Layer.provide(MemberConnectors),

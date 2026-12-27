@@ -95,7 +95,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
       ToolRegistry,
       Option.match(yield* lookIn(claim.threadId), {
         onNone: () => tools,
-        onSome: ({ atSetTime }) => toolsForLook(tools, atSetTime, services),
+        onSome: (look) => toolsForLook(tools, look, services),
       }),
     ),
     Effect.provideService(Instructions, instructions),

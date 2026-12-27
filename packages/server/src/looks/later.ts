@@ -2,6 +2,7 @@ import { Clock, Effect, Option } from "effect";
 
 import {
   CantAutomate,
+  cancelTimeToLook,
   createTimeToLook,
   holdMessage,
   ownersZone,
@@ -34,4 +35,13 @@ export const lookAgainAt = Effect.fn("looks.lookAgainAt")(function* (
   const { home, name } = yield* thisLook(threadId);
 
   return yield* createTimeToLook(home, { name, instructions: why, at });
+});
+
+export const cancelLookAgain = Effect.fn("looks.cancelLookAgain")(function* (
+  threadId: string,
+  id: string,
+) {
+  const { home } = yield* thisLook(threadId);
+
+  yield* cancelTimeToLook(home, id);
 });

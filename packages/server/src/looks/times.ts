@@ -33,6 +33,10 @@ export interface Reason {
   readonly why?: string;
 }
 
+export const whysOf = (reasons: ReadonlyArray<Reason>) => [
+  ...new Set(reasons.flatMap(({ why }) => (why === undefined ? [] : [why]))),
+];
+
 export const dueNow = (reasons: ReadonlyArray<Reason>, now: number, zone: string) => {
   const due = reasons.filter(({ at }) => at <= now);
 
@@ -44,9 +48,6 @@ export const dueNow = (reasons: ReadonlyArray<Reason>, now: number, zone: string
   return {
     at: atSetTime ? lastSetTime(now, zone) : Math.min(...due.map(({ at }) => at)),
     atSetTime,
-    why: [
-      ...(atSetTime ? ["It's one of the times you look each day."] : []),
-      ...new Set(due.flatMap(({ why }) => (why === undefined ? [] : [why]))),
-    ],
+    why: [...(atSetTime ? ["It's one of the times you look each day."] : []), ...whysOf(due)],
   };
 };

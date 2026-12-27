@@ -436,9 +436,9 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
 
-    const looking = (atSetTime: boolean) => {
+    const looking = (atSetTime: boolean, group = false) => {
       const readOnly = toolsFor(
-        "automation",
+        group ? "shared-automation" : "automation",
         true,
         false,
         search,
@@ -449,7 +449,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
         services,
       );
 
-      return toolsForLook(readOnly, atSetTime, services).map(({ name }) => name);
+      return toolsForLook(readOnly, { group, atSetTime }, services).map(({ name }) => name);
     };
     const added = ["schedule__list", "schedule__look_again", "schedule__cancel_look"];
 
@@ -464,6 +464,17 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     ]);
     expect(looking(false).filter((name) => name === "thread__send_message")).toHaveLength(1);
     expect(looking(false)).not.toContain("web__fetch");
+    expect(looking(false, true)).toEqual([
+      "current_time",
+      "outputs__read",
+      "outputs__grep",
+      "web__search",
+      "calendar__list_events",
+      "notes__search",
+      "thread__send_message",
+      "workspace__read",
+      ...added,
+    ]);
 
     expect(tools.map(({ name }) => name)).toEqual([
       "current_time",

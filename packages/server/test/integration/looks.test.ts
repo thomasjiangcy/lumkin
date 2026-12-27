@@ -18,12 +18,14 @@ import { described } from "#automations/described.ts";
 import { recordFailure } from "#automations/failures.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
 import { createEvent } from "#calendar/events.ts";
-import { threadFor, unsentReplies } from "#external/threads.ts";
-import { latestPrivateThread, lookIn, setUpLooks } from "#looks/looks.ts";
+import { personFor } from "#people.ts";
+import { setBlocked, threadFor, unsentReplies } from "#external/threads.ts";
+import { lookIn, privateThread, setUpLooks } from "#looks/looks.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "#tools/looks.ts";
 import { listScheduled as listTool } from "#tools/automations.ts";
+import { sendMessage } from "#tools/send-message.ts";
 import { threadChanged } from "#thread/events.ts";
 import { toListeners } from "#updates.ts";
 import { main, NewDatabase, OnlyOwnCalendars, owner, side } from "./new-database.ts";
@@ -55,10 +57,10 @@ const logged = Effect.fnUntraced(function* (threadId: string, type: string, data
   })}`;
 });
 
-const says = Effect.fnUntraced(function* (threadId: string, text = "Hi") {
+const says = Effect.fnUntraced(function* (threadId: string, text = "Hi", authorId = owner) {
   yield* logged(threadId, "input", {
     queueId: randomUUID(),
-    authorId: owner,
+    authorId,
     receivedAt: yield* Clock.currentTimeMillis,
     content: [{ type: "text", text }],
   });
@@ -200,7 +202,7 @@ it.live("looks at 8:00 and 18:00 while there's something on the calendar, and sh
   }).pipe(Effect.provide(Services)),
 );
 
-it.live("looks once a private chat has been quiet for 5 minutes, but leaves groups alone", () =>
+it.live("looks once a private chat has been quiet for 5 minutes, but not for a group", () =>
   Effect.gen(function* () {
     yield* start;
     const direct = yield* linkedTo("private");
@@ -369,20 +371,24 @@ it.live("introduces itself until it has told them something, and knows what it t
   }).pipe(Effect.provide(Services)),
 );
 
-it.live("writes to the private chat the owner used last, never a group", () =>
-  Effect.gen(function* () {
-    yield* start;
-    const direct = yield* linkedTo("private");
-    const group = yield* linkedTo("shared");
-    yield* says(main);
-    yield* says(direct);
-    yield* says(group);
-    yield* says(side);
-    expect(yield* latestPrivateThread()).toBe(direct);
+it.live(
+  "writes in the chat app if there is one, wherever the owner wrote last, never a group",
+  () =>
+    Effect.gen(function* () {
+      yield* start;
+      const direct = yield* linkedTo("private");
+      const group = yield* linkedTo("shared");
+      yield* says(direct);
+      yield* says(main);
+      yield* says(group);
+      yield* says(side);
 
-    yield* lookAt("2026-12-20T09:05");
-    expect((yield* keptAutomations()).map(({ threadId }) => threadId)).toEqual([direct]);
-  }).pipe(Effect.provide(Services)),
+      yield* lookAt("2026-12-20T09:05");
+      expect((yield* keptAutomations()).map(({ threadId }) => threadId)).toEqual([direct]);
+
+      yield* setBlocked("telegram", "private", true);
+      expect(yield* privateThread()).toBe(main);
+    }).pipe(Effect.provide(Services)),
 );
 
 it.live("has Telegram open no links in what it says", () =>
@@ -442,5 +448,167 @@ it.live("looks at nothing while the owner has it off", () =>
 
     expect(yield* runDue()).toEqual(Option.none());
     expect(yield* looking).toEqual([]);
+  }).pipe(Effect.provide(Services)),
+);
+
+const inGroups = Effect.gen(function* () {
+  yield* start;
+  const family = yield* linkedTo("shared");
+  const { threadId: band } = yield* threadFor("telegram", "band", "shared");
+  yield* setUpLooks();
+  const all = yield* keptAutomations();
+  const lookOf = (threadId: string) => all.find((each) => each.threadId === threadId)?.id ?? "";
+
+  return { family, band, lookOf };
+});
+
+it.live("looks in each group by itself once it's gone quiet, seeing only that group", () =>
+  Effect.gen(function* () {
+    const { family, band } = yield* inGroups;
+    yield* setUpLooks();
+    expect(yield* keptAutomations()).toHaveLength(3);
+    yield* says(main, "What could I get Mei?");
+    yield* lookAt("2026-12-20T09:05");
+    yield* arrives("parcel", "later");
+
+    yield* says(family, "Is Rosie's open on New Year's Day?");
+    yield* nothingAt("2026-12-20T09:09");
+    const look = yield* lookAt("2026-12-20T09:10");
+    expect(look.asked).toContain("It's Sunday 2026-12-20 09:10 in Asia/Tokyo.");
+    expect(look.asked).toContain("Your job is to help the people in this group");
+    expect(look.asked).toContain("The chat has just gone quiet.");
+    expect(look.asked).toContain("anyone here can ask you to stop");
+    expect(look.recent).toEqual(["Is Rosie's open on New Year's Day?"]);
+    expect(look.titles).toEqual([]);
+    expect(yield* onlyReads(look.threadId)).toBe(true);
+    expect(yield* lookIn(look.threadId)).toMatchObject(Option.some({ home: family, group: true }));
+    yield* sendMessage.run({ text: "Rosie's is closed that day." }, using(look.threadId));
+
+    yield* says(family, "Thanks");
+    const second = yield* lookAt("2026-12-20T09:20");
+    expect(second.told).toEqual(["Rosie's is closed that day."]);
+    expect(second.asked).not.toContain("anyone here can ask you to stop");
+
+    yield* says(band, "Rehearsal on Friday?");
+    const other = yield* lookAt("2026-12-20T09:30");
+    expect(other.told).toEqual([]);
+    expect(other.recent).toEqual(["Rehearsal on Friday?"]);
+
+    yield* nothingAt("2026-12-20T17:59");
+    const everything = yield* lookAt("2026-12-20T18:00");
+    expect(everything.titles).toEqual(["parcel"]);
+    expect(everything.told).toEqual([]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("never looks in a group at night, or where it can't write any more", () =>
+  Effect.gen(function* () {
+    const { family } = yield* inGroups;
+    yield* TestClock.setTime(at("2026-12-20T23:30"));
+    yield* says(family, "Good night");
+    yield* nothingAt("2026-12-21T06:59");
+    yield* lookAt("2026-12-21T07:00");
+
+    yield* says(family, "Morning");
+    yield* setBlocked("telegram", "shared", true);
+    yield* nothingAt("2026-12-21T09:00");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("keeps the times it sets to look again in a group to that group", () =>
+  Effect.gen(function* () {
+    const { family, band } = yield* inGroups;
+    yield* says(family, "Is Rosie's open?");
+    const { threadId } = yield* lookAt("2026-12-20T09:05");
+    yield* lookAgain.run(
+      { at: "2026-12-22T18:00", why: "Rosie's posts its hours." },
+      using(threadId),
+    );
+    const set = (yield* keptAutomations()).find(
+      ({ instructions }) => instructions === "Rosie's posts its hours.",
+    );
+    expect(set).toMatchObject({ threadId: family, madeBy: "lumkin", readOnly: true });
+    const listed = JSON.stringify(yield* listTool.run({}, using(threadId)));
+    expect(listed).toContain("Rosie's posts its hours.");
+    expect(listed).not.toContain("Your job is");
+
+    yield* says(band, "Rehearsal?");
+    const other = yield* lookAt("2026-12-20T09:15");
+    expect(JSON.stringify(yield* listTool.run({}, using(other.threadId)))).toContain("Nothing's");
+    yield* Effect.flip(cancelLook.run({ id: set?.id ?? "" }, using(other.threadId)));
+
+    yield* TestClock.setTime(at("2026-12-20T09:20"));
+    const direct = yield* linkedTo("private");
+    yield* says(direct, "What's set up?");
+    expect((yield* listScheduled(direct)).map(({ threadId }) => threadId)).not.toContain(family);
+    yield* lookAt("2026-12-20T09:25");
+
+    yield* nothingAt("2026-12-22T17:59");
+    const again = yield* lookAt("2026-12-22T18:00");
+    expect(again.asked).toContain("You set this time to look again: Rosie's posts its hours.");
+    yield* nothingAt("2026-12-22T18:10");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live(
+  "looks in a group again at the next set time when a look there fails, and tells no one",
+  () =>
+    Effect.gen(function* () {
+      const { family } = yield* inGroups;
+      const sql = yield* SqlClient.SqlClient;
+      yield* says(family);
+      yield* TestClock.setTime(at("2026-12-20T09:05"));
+      yield* runDue();
+      const { threadId } = yield* theLook;
+      yield* finish(threadId, "failed");
+      yield* recordFailure(threadId);
+      expect(yield* sql`select 1 from automation_failures`).toEqual([]);
+
+      yield* nothingAt("2026-12-20T17:59");
+      const again = yield* lookAt("2026-12-20T18:00");
+      expect(again.asked).toContain("You couldn't finish the last time you looked.");
+      yield* nothingAt("2026-12-21T08:00");
+    }).pipe(Effect.provide(Services)),
+);
+
+it.live("lets anyone in a group stop it there, but only the owner change more", () =>
+  Effect.gen(function* () {
+    const { family, band, lookOf } = yield* inGroups;
+    const id = lookOf(family);
+    const mei = yield* personFor("telegram", "7", "Mei");
+    yield* says(family, "Stop doing that", mei);
+
+    const listed = yield* Effect.flip(listScheduled(family));
+    expect(listed).toMatchObject({ why: expect.stringContaining(`pause ${id} with`) });
+    yield* Effect.flip(updateAutomation(family, id, { instructions: "Tell me everything." }));
+    yield* Effect.flip(updateAutomation(family, id, { paused: true, name: "Mei's" }));
+    yield* Effect.flip(updateAutomation(family, lookOf(band), { paused: true }));
+    yield* updateAutomation(family, id, { paused: true });
+    yield* nothingAt("2026-12-20T10:00");
+
+    yield* says(family, "Leave out food");
+    yield* updateAutomation(family, id, { instructions: "Leave out food.", paused: false });
+    yield* setUpLooks();
+    expect(yield* described(yield* listScheduled(family), false)).toEqual([
+      `${id}: Heads-up, for looking at the group's chat each time it goes quiet, made by you. Instructions: Leave out food.`,
+    ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("never lets what it makes by itself do more than read, or change who made it", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* Effect.flip(sql`update automations set made_by = 'owner'`);
+    yield* Effect.flip(sql`
+      insert into automations (id, thread_id, name, instructions, trigger, enabled_at, created_at,
+        changed_at, read_only, made_by)
+      select ${randomUUID()}, thread_id, name, instructions, trigger, enabled_at, created_at,
+        changed_at, 0, 'lumkin' from automations
+    `);
+    expect(yield* sql`select made_by as madeBy, read_only as readOnly from automations`).toEqual([
+      { madeBy: "lumkin", readOnly: 1 },
+    ]);
   }).pipe(Effect.provide(Services)),
 );

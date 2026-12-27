@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect";
 
-import { CantAutomate, cancelTimeToLook } from "#automations/automations.ts";
+import { CantAutomate } from "#automations/automations.ts";
 import { when } from "#automations/described.ts";
-import { holdUntilNext, lookAgainAt } from "#looks/later.ts";
+import { cancelLookAgain, holdUntilNext, lookAgainAt } from "#looks/later.ts";
 import { sendMessage } from "./send-message.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -47,8 +47,7 @@ export const holdMessage = makeTool({
 
 export const lookAgain = makeTool({
   name: "schedule__look_again",
-  description:
-    "Sets a time for you to look across everything again, for something that'll matter then.",
+  description: "Sets a time for you to look again, for something that'll matter then.",
   parameters: Schema.Struct({
     at: Schema.String.annotate({
       description: "When, in the owner's time zone, like 2026-12-25T09:00.",
@@ -73,5 +72,5 @@ export const cancelLook = makeTool({
     id: Schema.String.annotate({ description: "Its id, from schedule__list." }),
   }),
   replay: "unsafe",
-  run: ({ id }) => told(Effect.as(cancelTimeToLook(id), text("Cancelled."))),
+  run: ({ id }, { threadId }) => told(Effect.as(cancelLookAgain(threadId, id), text("Cancelled."))),
 });
