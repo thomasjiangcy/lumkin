@@ -531,6 +531,10 @@ export const ThreadView = Html.component({
       const id = $.props.thread;
       const showing = $.props.showing;
       const seen = visible ?? $.model.visible;
+      const reconnected =
+        AsyncResult.isSuccess(thread) &&
+        thread.value.connections.some((each) => each.kind === "telegram" && !each.refused);
+      const reconnectingTelegram = reconnected ? null : $.model.reconnectingTelegram;
 
       if (
         !seen ||
@@ -539,7 +543,7 @@ export const ThreadView = Html.component({
         id === "main" ||
         !AsyncResult.isSuccess(thread)
       ) {
-        return $.evolve({ visible: seen });
+        return $.evolve({ visible: seen, reconnectingTelegram });
       }
       const { readUpTo, events } = thread.value;
       const before = readUpTo ?? 0;
