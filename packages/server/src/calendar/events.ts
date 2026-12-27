@@ -20,7 +20,7 @@ import {
   seriesOf,
   single,
 } from "./rows.ts";
-import { type Response, serviceNames } from "./services.ts";
+import { type Response, serviceNames, type Visibility } from "./services.ts";
 import {
   dateOn,
   datesOf,
@@ -55,6 +55,7 @@ type Details = {
   readonly place?: string;
   readonly notes?: string;
   readonly busy?: boolean;
+  readonly visibility?: Visibility;
   readonly calendar?: string;
   readonly repeats?: string;
   readonly timeZone?: string;
@@ -126,7 +127,7 @@ const oneEvent = Effect.fnUntraced(function* (threadId: string, id: string) {
   const { calendars, kept } = yield* keptIn(threadId, sql`id = ${id}`);
   const found = kept.find(
     ({ event }) =>
-      !(group && event.private) &&
+      !(group && event.visibility === "private") &&
       calendars.some(({ id, level }) => id === event.calendarId && level === "edit"),
   );
 
@@ -166,6 +167,7 @@ type NewRow = Repeating & {
   readonly place: string;
   readonly notes: string;
   readonly busy: boolean;
+  readonly visibility: Visibility;
   readonly addedBy: string | null;
   readonly guests: Row["guests"];
   readonly videoLink: string;
@@ -190,6 +192,7 @@ const insertEvent = Effect.fnUntraced(function* (row: NewRow) {
         place: row.place,
         notes: row.notes,
         busy: row.busy ? 1 : 0,
+        visibility: row.visibility,
         added_by: row.addedBy,
         created_at: now,
         changed_at: now,
@@ -226,6 +229,7 @@ export const createEvent = Effect.fn("calendar.create")(function* (
         place: given.place ?? "",
         notes: given.notes ?? "",
         busy: given.busy ?? true,
+        visibility: given.visibility ?? "default",
         addedBy,
         guests: [],
         videoLink: "",
@@ -304,7 +308,11 @@ const seenIn = Effect.fnUntraced(function* (
   const seen = kept
     .flatMap((each) => occurrencesIn(each, from, to, zone))
     .map((event) =>
-      levels.get(event.calendarId) === "busy" || (group && event.private) ? onlyBusy(event) : event,
+      levels.get(event.calendarId) === "busy" && event.visibility !== "public"
+        ? onlyBusy({ ...event, visibility: "default" })
+        : group && event.visibility === "private"
+          ? onlyBusy(event)
+          : event,
     )
     .filter((event) => event.busy || !event.hidden)
     .toSorted(
@@ -447,6 +455,7 @@ export const everyDate = Effect.fn("calendar.everyDate")(function* (
         repeats: event.rule,
         added_by: event.addedByName ?? "owner",
         busy: event.busy ? 1 : 0,
+        visibility: event.visibility,
       };
     });
 });
@@ -481,9 +490,13 @@ const changeOne = Effect.fnUntraced(function* (
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 
-  if (given.calendar !== undefined || given.repeats !== undefined) {
+  if (
+    given.calendar !== undefined ||
+    given.repeats !== undefined ||
+    given.visibility !== undefined
+  ) {
     return yield* new CantSchedule({
-      why: "Only following or all can change its calendar or how it repeats.",
+      why: "Only following or all can change its calendar, its visibility or how it repeats.",
     });
   }
   const before = occurrenceOn(kept, on);
@@ -504,6 +517,7 @@ const changeOne = Effect.fnUntraced(function* (
       place: given.place ?? before.place,
       notes: given.notes ?? before.notes,
       busy: (given.busy ?? before.busy) ? 1 : 0,
+      visibility: before.visibility,
       added_by: kept.event.addedBy,
       created_at: now,
       changed_at: now,
@@ -527,7 +541,7 @@ const retimed = (before: Times, given: Details, zone: string) => {
 const saveEvent = Effect.fnUntraced(function* (
   { id, calendarId }: Row,
   threadId: string,
-  details: Pick<Row, "title" | "place" | "notes" | "busy">,
+  details: Pick<Row, "title" | "place" | "notes" | "busy" | "visibility">,
   times: Repeating,
   calendar: string | undefined,
 ) {
@@ -537,7 +551,7 @@ const saveEvent = Effect.fnUntraced(function* (
 
   yield* sql`
     update calendar_events set title = ${details.title}, place = ${details.place}, notes = ${details.notes},
-      busy = ${details.busy ? 1 : 0}, starts = ${times.starts},
+      busy = ${details.busy ? 1 : 0}, visibility = ${details.visibility}, starts = ${times.starts},
       ends = ${times.ends}, time_zone = ${times.timeZone},
       recurrence = ${recurrenceOf(times, times.repeats)}, changed_at = ${now}
     where id = ${id}
@@ -605,6 +619,7 @@ const changeSeries = Effect.fnUntraced(function* (
     place: given.place ?? event.place,
     notes: given.notes ?? event.notes,
     busy: given.busy ?? event.busy,
+    visibility: given.visibility ?? event.visibility,
   };
 
   yield* saveEvent(event, threadId, details, after, given.calendar);
@@ -635,6 +650,7 @@ const changeSeries = Effect.fnUntraced(function* (
         place = ${change.place === event.place ? details.place : change.place},
         notes = ${change.notes === event.notes ? details.notes : change.notes},
         busy = ${(change.busy === event.busy ? details.busy : change.busy) ? 1 : 0},
+        visibility = ${given.visibility ?? change.visibility},
         changed_at = ${now}
       where id = ${change.id}
     `;

@@ -197,13 +197,15 @@ export class GoogleCalendarApi {
     const lines = merged(before, changes).recurrence;
     const until = /UNTIL=(\d{8})/.exec(lines?.[0] ?? "")?.[1] ?? "99999999";
 
+    const ofTheSeries = "visibility" in changes ? { visibility: changes["visibility"] } : {};
+
     for (const { body } of this.dates(calendar, id)) {
       if ("start" in changes) {
         this.in(calendar).delete(body.id);
       } else {
         const kept = body.id.slice(id.length + 1, id.length + 9) <= until;
 
-        this.put(calendar, kept ? body : this.cancelled(body));
+        this.put(calendar, kept ? { ...body, ...ofTheSeries } : this.cancelled(body));
       }
     }
 

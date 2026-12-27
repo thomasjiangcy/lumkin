@@ -84,6 +84,9 @@ const timesOf = (
   };
 };
 
+const visibilityOf = (given = "default") =>
+  given === "default" || given === "public" ? given : "private";
+
 export const changedFrom = (event: GoogleEvent, usualZone: string): Changed | undefined => {
   const { recurringEventId: series, originalStartTime: original, attendees = [] } = event;
   const originalStart =
@@ -114,7 +117,7 @@ export const changedFrom = (event: GoogleEvent, usualZone: string): Changed | un
     recurrence: event.recurrence ?? [],
     status: event.status ?? "confirmed",
     busy: event.transparency !== "transparent" && mine !== "declined",
-    private: event.visibility === "private" || event.visibility === "confidential",
+    visibility: visibilityOf(event.visibility),
     response: mine ?? null,
     guests: attendees
       .filter(({ self, resource, email }) => !self && !resource && email !== undefined)
@@ -148,6 +151,7 @@ export const bodyOf = (fields: Partial<Fields>) => ({
   ...given(fields.place, "location", same),
   ...given(fields.notes, "description", same),
   ...given(fields.busy, "transparency", (busy) => (busy ? "opaque" : "transparent")),
+  ...given(fields.visibility, "visibility", same),
   ...given(fields.starts, "start", (starts) => when(starts, fields.timeZone ?? null)),
   ...given(fields.ends, "end", (ends) => when(ends, fields.timeZone ?? null)),
   ...given(fields.recurrence, "recurrence", (lines) =>

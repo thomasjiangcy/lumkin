@@ -579,7 +579,10 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
       const seen = yield* inGroup;
       expect(seen).toContain("Party, Thu 2026-12-24T19:00 to 23:00\n");
       expect(seen).toContain("The owner has also shared the owner's own calendar.");
-      expect(seen).toContain("The owner is busy, Sat 2026-12-26T19:00 to 20:00");
+      expect(seen).toContain(
+        "The owner is busy with an event marked private, Sat 2026-12-26T19:00 to 20:00",
+      );
+      expect(seen).toContain("Only the owner can change it, from their own chat with you");
       expect(seen).not.toMatch(/cy@example|ana@example|Surprise/);
 
       yield* share(ana, "edit");
@@ -588,6 +591,101 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
         "That event has guests, so only the owner can change it, from their own chat with you.",
       );
       expect(yield* why(share("Holidays", "edit"))).toContain("can only look at Holidays");
+    }),
+  ),
+);
+
+it.live("shows a group what a private event is once the owner says so, and hides it again", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      google.put(ana, {
+        id: "haircut",
+        summary: "Haircut",
+        visibility: "confidential",
+        start: at("2026-12-29T11:30"),
+        end: at("2026-12-29T12:30"),
+      });
+      yield* signInAs(ana);
+      const threadId = yield* group;
+      const [, groupList, groupUpdate] = groupCalendar;
+      const inGroup = Effect.map(groupList.run({}, { threadId, callId: "call" }), said);
+      const share = (level: "busy" | "edit") =>
+        shareCalendar.run({ calendar: ana, group: "Family", level }, context);
+
+      const own = yield* listed();
+      const id = idOf(own, "Haircut");
+      expect(own).toMatch(/Haircut, .*, marked private/);
+      yield* share("edit");
+      expect(yield* inGroup).not.toContain("Haircut");
+      expect(
+        yield* why(groupUpdate.run({ id, title: "Seen" }, { threadId, callId: "call" })),
+      ).toContain("There's no event");
+
+      yield* change({ id, title: "Haircut and colour" });
+      expect(google.bodies.at(-1)).toEqual({ summary: "Haircut and colour" });
+      expect(yield* change({ id, visibility: "default" })).not.toContain("marked");
+      expect(google.bodies.at(-1)).toEqual({ visibility: "default" });
+      expect(yield* inGroup).toContain("Haircut and colour, Tue 2026-12-29T11:30 to 12:30");
+      expect(yield* inGroup).not.toContain("private");
+
+      yield* share("busy");
+      expect(yield* inGroup).toContain("The owner is busy, Tue 2026-12-29");
+      expect(yield* change({ id, visibility: "public" })).toContain("marked public");
+      expect(yield* inGroup).toContain("Haircut and colour");
+
+      yield* change({ id, visibility: "private" });
+      expect(google.event(ana, "haircut")).toMatchObject({ visibility: "private" });
+      expect(yield* inGroup).toContain("The owner is busy, Tue 2026-12-29");
+      expect(yield* inGroup).not.toMatch(/Haircut|private/);
+    }),
+  ),
+);
+
+it.live("keeps one visibility for a whole series, also when it's split or moved", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      const own = yield* add({
+        title: "Diary",
+        starts: "2026-12-23T08:00",
+        visibility: "private",
+      });
+      yield* signInAs(ana);
+      yield* listed();
+      const added = yield* add({
+        title: "Therapy",
+        starts: "2026-12-23T10:00",
+        repeats: "FREQ=WEEKLY;COUNT=4",
+        visibility: "private",
+      });
+      const id = idOf(added, "Therapy");
+      const visibilities = () =>
+        google
+          .live(ana)
+          .filter(({ summary }) => summary !== "Dr Tan, cleaning")
+          .map(({ summary, visibility }) => [summary, visibility]);
+
+      expect(added).toContain("marked private");
+      expect(visibilities()).toEqual([["Therapy", "private"]]);
+
+      yield* change({ id, on: "2026-12-30", which: "this", place: "Ebisu" });
+      expect(
+        yield* why(change({ id, on: "2026-12-30", which: "this", visibility: "default" })),
+      ).toContain("Only following or all can change its calendar, its visibility");
+      yield* change({ id, on: "2027-01-06", which: "following", title: "Coaching" });
+      expect(visibilities()).toEqual(
+        expect.arrayContaining([
+          ["Therapy", "private"],
+          ["Coaching", "private"],
+        ]),
+      );
+
+      yield* change({ id, on: "2026-12-23", which: "all", visibility: "default" });
+      const dates = events(yield* listed({ search: ["therapy"] }));
+      expect(dates).toHaveLength(2);
+      expect(dates.join("\n")).not.toContain("marked");
+
+      yield* change({ id: idOf(own, "Diary"), calendar: ana });
+      expect(visibilities()).toContainEqual(["Diary", "private"]);
     }),
   ),
 );

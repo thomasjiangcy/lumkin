@@ -5,7 +5,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { calendarsIn } from "./calendars.ts";
 import { repeatsOf } from "./recurrence.ts";
 import { type Series, timesOn } from "./series.ts";
-import { Guest, Response } from "./services.ts";
+import { Guest, Response, Visibility } from "./services.ts";
 import type { Times } from "./times.ts";
 
 const Row = Schema.Struct({
@@ -31,7 +31,7 @@ const Row = Schema.Struct({
   response: Schema.NullOr(Response),
   deletedAt: Schema.NullOr(Schema.Int),
   busy: Schema.BooleanFromBit,
-  private: Schema.BooleanFromBit,
+  visibility: Visibility,
   changedAt: Schema.Int,
 });
 export type Row = typeof Row.Type;
@@ -39,7 +39,7 @@ export type Row = typeof Row.Type;
 const columns = (sql: SqlClient.SqlClient) => sql`
   id, calendar_id as calendarId, uid, series_id as seriesId,
   original_start as originalStart, title, starts, ends, time_zone as timeZone,
-  recurrence, status, place, notes, busy, private, added_by as addedBy,
+  recurrence, status, place, notes, busy, visibility, added_by as addedBy,
   changed_at as changedAt,
   (select coalesce((select name from identities where person_id = people.id
         order by identities.created_at desc, identities.id limit 1), '')
@@ -74,7 +74,7 @@ export type Occurrence = Times & {
   readonly response: Response | null;
   readonly uid: string;
   readonly busy: boolean;
-  readonly private: boolean;
+  readonly visibility: Visibility;
   readonly changedAt: number;
   readonly on: string | null;
   readonly rule: string | null;

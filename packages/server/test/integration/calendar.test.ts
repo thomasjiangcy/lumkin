@@ -681,7 +681,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
     expect(yield* why(groupIn(family).remove(2))).toContain("There's no event 2 here");
 
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`update calendar_events set private = 1 where rowid = 1`;
+    yield* sql`update calendar_events set visibility = 'private' where rowid = 1`;
     expect(yield* groupIn(family).list()).not.toMatch(/Therapy|Ebisu|Room/);
 
     yield* share({ calendar: "Personal", group: "Family", level: "edit" });
