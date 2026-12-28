@@ -18,7 +18,7 @@ it.live("asks which card to close when more than one is open, in any thread", ()
   Effect.gen(function* () {
     expect(yield* closing()).toBe("No cards are open.");
 
-    yield* openAsk(main, "call_1", { kind: "invite", name: "Ana" });
+    yield* openAsk(main, "call_1", { kind: "invite", name: "Ana", message: "For Ana." });
     yield* openAsk(side, "call_2", { kind: "google" });
 
     const [invite, google] = (yield* allOpenAsks()).map(({ ask }) => ask);
@@ -38,6 +38,7 @@ it.live("asks which card to close when more than one is open, in any thread", ()
     expect(yield* allOpenAsks()).toEqual([]);
 
     yield* openAsk(side, "call_3", { kind: "google" });
+    expect(yield* openAsk(side, "call_4", { kind: "google", message: "Again?" })).toBe(false);
     expect(yield* closing()).toMatch(/^Say which card\./);
     expect(yield* allOpenAsks()).toHaveLength(1);
   }).pipe(Effect.provide(Layer.mergeAll(NewDatabase, inProcess, toListeners))),

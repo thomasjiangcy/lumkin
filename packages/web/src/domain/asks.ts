@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem } from "@lumkin/api";
 import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
-import { disconnectQuestion, switchQuestion } from "@lumkin/words/questions.ts";
+import { disconnectQuestion, setUpTitle, switchQuestion } from "@lumkin/words/questions.ts";
 import { words } from "#words.ts";
 import { connectionNames, onPlan, services, transcriptionServices } from "./providers.ts";
 
@@ -155,32 +155,12 @@ export const problemWords = (problem: typeof PermissionProblem.Type, account: st
 
 export const titleFor = (ask: typeof Ask.Type) => {
   switch (ask.kind) {
-    case "model":
-      return words.cardsModel;
-    case "search":
-      return words.cardsSearch;
-    case "google":
-      return words.cardsConnect({ name: words.servicesGoogle });
-    case "telegram":
-      return words.cardsConnect({ name: words.servicesTelegram });
-    case "large-files":
-      return words.cardsLargeFiles;
-    case "transcription":
-      return words.cardsTranscription;
-    case "files":
-      return words.cardsFiles;
-    case "machine":
-      return words.cardsMachine;
-    case "ios":
-      return words.cardsApp;
-    case "sign-ins":
-      return words.cardsSignIns;
-    case "invite":
-      return words.cardsInvite({ name: ask.name });
     case "switch-model":
     case "disconnect":
       return wordsFor(ask).title;
     case "permission":
       return permissionCard(ask).title;
+    default:
+      return setUpTitle(words, ask);
   }
 };

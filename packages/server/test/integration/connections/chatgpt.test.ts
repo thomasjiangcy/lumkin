@@ -485,7 +485,11 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
           id: "connect",
           match: { hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "settings__connect", arguments: { service: "model" } },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "model", message: "Connect model?" },
+            },
           ],
         },
       ]);

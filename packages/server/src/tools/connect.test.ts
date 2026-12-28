@@ -23,11 +23,11 @@ it.live("shows a card, or says why something can't be connected here", () =>
   Effect.gen(function* () {
     const tool = connect([notHere, ready]);
 
-    expect(yield* Effect.flip(tool.run({ service: "search" }, context))).toEqual(
-      new AskOwner({ asking: { kind: "search" } }),
-    );
-    expect(yield* Effect.flip(tool.run({ service: "google" }, context))).toEqual(
-      new ToolFailed({ message: "Google isn't set up here yet." }),
-    );
+    expect(
+      yield* Effect.flip(tool.run({ service: "search", message: "Want more searches?" }, context)),
+    ).toEqual(new AskOwner({ asking: { kind: "search", message: "Want more searches?" } }));
+    expect(
+      yield* Effect.flip(tool.run({ service: "google", message: "Connect Google?" }, context)),
+    ).toEqual(new ToolFailed({ message: "Google isn't set up here yet." }));
   }),
 );

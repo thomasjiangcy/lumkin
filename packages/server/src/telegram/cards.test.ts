@@ -21,7 +21,9 @@ import {
 
 const origin = "https://lumkin.example";
 const asked = (ask: Asked["ask"], files: Asked["files"] = null): Asked => ({ ask, files });
-const toConnect = (kind: "google" | "search") => asked({ id: "4", toolCallId: "call", kind });
+const message = "Dinner is in Ana's <shared> calendar. Let me in?";
+const toConnect = (kind: "google" | "search") =>
+  asked({ id: "4", toolCallId: "call", kind, message });
 const toSwitch = asked({
   id: "5",
   toolCallId: "call",
@@ -29,7 +31,6 @@ const toSwitch = asked({
   to: { provider: "claude_plan", name: null },
 });
 const google = cardFor(en, toConnect("google"), 42, origin);
-const search = cardFor(en, toConnect("search"), 42, origin);
 const switching = cardFor(en, toSwitch, 42, origin);
 
 const after = (
@@ -43,10 +44,10 @@ const after = (
     closed: answer === "closed",
   });
 
-it("asks with Not now, and a link to the ask's page or a Switch button", () => {
+it("asks in Lumkin's own words, with Not now, and a link to the ask's page or a Switch button", () => {
   expect(google).toEqual({
     chat_id: 42,
-    text: "I need Google for this. You set it up on Lumkin's page.",
+    text: "Dinner is in Ana's &lt;shared&gt; calendar. Let me in?",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
@@ -77,7 +78,7 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
     cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "machine" } }, 42, origin),
   ).toEqual({
     chat_id: 42,
-    text: "You can add the machine from Lumkin's page.",
+    text: "Add a machine",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
@@ -94,7 +95,7 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
   expect(
     cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, 42, origin),
   ).toMatchObject({
-    text: "You can connect the Lumkin app from Lumkin's page.",
+    text: "Connect the Lumkin app",
     reply_markup: {
       inline_keyboard: [
         [{ text: "Not now" }, { text: "Set it up", url: "https://lumkin.example/asks/8" }],
@@ -126,9 +127,7 @@ it.each(["button", "text"] as const)(
     const card = cardFor(en, ask, 42, origin, pageLinked);
 
     expect(JSON.stringify(card)).toContain("https://lumkin.example/asks/7");
-    expect(after("accepted", ask, card)).toMatch(
-      /^You can see where you're signed in on Lumkin's page[^]*\n\nDone\.$/,
-    );
+    expect(after("accepted", ask, card)).toMatch(/^Where you're signed in[^]*\n\nDone\.$/);
   },
 );
 
@@ -137,7 +136,7 @@ it("sends the owner to Lumkin's page for an invite's link, and says when they jo
   const card = cardFor(en, ask, 42, origin);
 
   expect(card).toMatchObject({
-    text: "The link to send Ana &amp; Co is on Lumkin's page.",
+    text: "Invite Ana &amp; Co",
     reply_markup: {
       inline_keyboard: [
         [{ text: "Not now" }, { text: "Get the link", url: "https://lumkin.example/asks/9" }],
@@ -153,7 +152,7 @@ const transcribing = (
 ) =>
   cardFor(
     en,
-    { ask: { id: "4", toolCallId: "call", kind: "transcription" }, local },
+    { ask: { id: "4", toolCallId: "call", kind: "transcription", message }, local },
     42,
     origin,
     pageLinked,
@@ -166,7 +165,7 @@ const notNow = { text: "Not now", callback_data: "no:4" };
 it("recommends what transcribes on the server, and offers Cloudflare", () => {
   expect(transcribing({ _tag: "Absent" })).toEqual({
     chat_id: 42,
-    text: `I need a model to transcribe audio. I recommend ${model}, which runs free on your server, in <a href="https://docs.cohere.com/docs/transcribe">14 languages</a>.`,
+    text: `Dinner is in Ana's &lt;shared&gt; calendar. Let me in?\n\nI recommend ${model}, which runs free on your server, in <a href="https://docs.cohere.com/docs/transcribe">14 languages</a>.`,
     parse_mode: "HTML",
     link_preview_options: { is_disabled: true },
     reply_markup: {
@@ -178,7 +177,7 @@ it("recommends what transcribes on the server, and offers Cloudflare", () => {
     callback_data: "download:4",
   });
   expect(transcribing({ _tag: "DoesNotFit" })).toMatchObject({
-    text: "I can't transcribe audio yet. You can turn that on from Lumkin's page.",
+    text: "Dinner is in Ana's &lt;shared&gt; calendar. Let me in?",
     reply_markup: { inline_keyboard: [[notNow, { text: "Set it up" }]] },
   });
 });
@@ -218,30 +217,19 @@ it("writes out Cloudflare's address when Telegram won't take it as a button", ()
 });
 
 it("shows the page's address when Telegram won't take it as a button", () => {
-  expect(
-    cardFor(en, { ask: { id: "4", toolCallId: "call", kind: "google" } }, 42, origin, "text"),
-  ).toEqual({
+  expect(cardFor(en, toConnect("google"), 42, origin, "text")).toEqual({
     chat_id: 42,
-    text: "I need Google for this. You set it up on Lumkin's page.\n\n<code>https://lumkin.example/asks/4</code>",
+    text: "Dinner is in Ana's &lt;shared&gt; calendar. Let me in?\n\n<code>https://lumkin.example/asks/4</code>",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Not now", callback_data: "no:4" }]] },
   });
 });
 
-it("doesn't name the search service on the card for more searches", () => {
-  expect(search).toEqual({
-    chat_id: 42,
-    text: "I can search the web more with an account of your own. You set it up on Lumkin's page.",
-    parse_mode: "HTML",
-    reply_markup: {
-      inline_keyboard: [
-        [
-          { text: "Not now", callback_data: "no:4" },
-          { text: "Set it up", url: "https://lumkin.example/asks/4" },
-        ],
-      ],
-    },
-  });
+it("names a card asked for before Lumkin wrote its own words", () => {
+  const ask = { id: "4", toolCallId: "call", kind: "google" } as const;
+
+  expect(cardFor(en, asked(ask), 42, origin).text).toBe("Connect Google");
+  expect(cardFor(zhHans, asked(ask), 42, origin).text).toBe("连接 Google");
 });
 
 it("escapes what the card says", () => {
@@ -263,7 +251,7 @@ it("escapes what the card says", () => {
 });
 
 it("says how a card was answered, from the recorded answer", () => {
-  const said = "I need Google for this. You set it up on Lumkin's page.";
+  const said = "Dinner is in Ana's &lt;shared&gt; calendar. Let me in?";
 
   expect(after("declined", toConnect("google"))).toBe(`${said}\n\nNot now.`);
   expect(after("closed", toConnect("google"))).toBe(`${said}\n\nClosed.`);
@@ -286,7 +274,7 @@ it("draws a card again only when what it shows changed", () => {
   const payload = payloadFor(en, toConnect("google"), google);
 
   expect(isDrawn(payload, google)).toBe(true);
-  expect(isDrawn(payload, search)).toBe(false);
+  expect(isDrawn(payload, switching)).toBe(false);
   expect(isDrawn(payload, cardFor(zhHans, toConnect("google"), 42, origin))).toBe(false);
 });
 
@@ -569,7 +557,7 @@ it("sends the owner to Lumkin's page to choose a bucket, and to see a move", () 
   const page = "https://lumkin.example/asks/6";
 
   expect(keepingFiles({ _tag: "Kept", place: theServer })).toMatchObject({
-    text: "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page.",
+    text: "Where files are kept",
     reply_markup: { inline_keyboard: [[{ text: "Not now" }, { text: "Set it up", url: page }]] },
   });
   expect(keepingFiles({ ...moving, moved: 1 })).toEqual(keepingFiles({ ...moving, moved: 8 }));

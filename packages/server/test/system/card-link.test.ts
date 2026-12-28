@@ -22,7 +22,7 @@ it.live(
                 {
                   type: "tool_call",
                   name: "settings__connect",
-                  arguments: { service: "transcription" },
+                  arguments: { service: "transcription", message: "Connect transcription?" },
                 },
               ],
             },

@@ -20,7 +20,9 @@ it.live(
         {
           id: "ask",
           match: { hasToolResult: false },
-          reply: [{ type: "tool_call", name: "machines__add", arguments: {} }],
+          reply: [
+            { type: "tool_call", name: "machines__add", arguments: { message: "Here you go." } },
+          ],
         },
         { id: "wait", match: {}, reply: [{ type: "text", text: "Go ahead." }] },
       ]);

@@ -20,7 +20,11 @@ it.live("moves files to a bucket from a card, and deletes the old copies when to
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
     const connect = [
-      { type: "tool_call", name: "settings__connect", arguments: { service: "files" } },
+      {
+        type: "tool_call",
+        name: "settings__connect",
+        arguments: { service: "files", message: "Connect files?" },
+      },
     ];
     const [store, emulator, { url }] = yield* Effect.all(
       [

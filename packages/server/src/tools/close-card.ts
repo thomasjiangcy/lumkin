@@ -5,8 +5,10 @@ import { closeAsk } from "#thread/answers.ts";
 import { allOpenAsks } from "#thread/asks.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
+const unlisted = new Set(["toolCallId", "message"]);
+
 const listed = (ask: typeof Ask.Type) =>
-  JSON.stringify(ask, (key, value) => (key === "toolCallId" ? undefined : value));
+  JSON.stringify(ask, (key, value) => (unlisted.has(key) ? undefined : value));
 
 export const closeCard = makeTool({
   name: "thread__close_card",

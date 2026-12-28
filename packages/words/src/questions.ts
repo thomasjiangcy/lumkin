@@ -1,7 +1,39 @@
-import type { Disconnecting, ModelSwitch } from "@lumkin/api";
+import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
 
 import type { Words } from "./en.ts";
 import { connectionName, onPlan, servicesIn } from "./services.ts";
+
+export type SettingUp = Exclude<
+  typeof Ask.Type,
+  { kind: "switch-model" | "disconnect" | "permission" }
+>;
+
+export const setUpTitle = (words: Words, ask: SettingUp) => {
+  switch (ask.kind) {
+    case "model":
+      return words.cardsModel;
+    case "search":
+      return words.cardsSearch;
+    case "google":
+      return words.cardsConnect({ name: words.servicesGoogle });
+    case "telegram":
+      return words.cardsConnect({ name: words.servicesTelegram });
+    case "large-files":
+      return words.cardsLargeFiles;
+    case "transcription":
+      return words.cardsTranscription;
+    case "files":
+      return words.cardsFiles;
+    case "machine":
+      return words.cardsMachine;
+    case "ios":
+      return words.cardsApp;
+    case "sign-ins":
+      return words.cardsSignIns;
+    case "invite":
+      return words.cardsInvite({ name: ask.name });
+  }
+};
 
 export const switchQuestion = (words: Words, { provider, name }: typeof ModelSwitch.Type) =>
   name === null

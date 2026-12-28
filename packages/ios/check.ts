@@ -32,7 +32,13 @@ const reading = [
   {
     id: "calendar",
     match: { textContains: "Connect my calendar.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
+    reply: [
+      {
+        type: "tool_call",
+        name: "settings__connect",
+        arguments: { service: "google", message: "Connect Google?" },
+      },
+    ],
   },
   {
     id: "signed-out",

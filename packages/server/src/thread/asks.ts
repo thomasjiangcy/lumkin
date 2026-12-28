@@ -17,8 +17,8 @@ import { Connected, type PermissionAsked } from "@lumkin/api/providers.ts";
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
-  | { readonly kind: typeof ConnectionKind.Type | "sign-ins" }
-  | { readonly kind: "invite"; readonly name: string }
+  | { readonly kind: typeof ConnectionKind.Type | "sign-ins"; readonly message?: string }
+  | { readonly kind: "invite"; readonly name: string; readonly message: string }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
   | ({ readonly kind: "permission" } & typeof PermissionAsked.Type);
@@ -52,7 +52,8 @@ export const openAsk = Effect.fn("asks.open")(function* (
     where not exists (
       select 1 from asks
       where thread_id = ${threadId} and kind = ${kind} and answer is null
-        and json_remove(detail, '$.problem') is json_remove(${detail}, '$.problem')
+        and json_remove(coalesce(detail, '{}'), '$.problem', '$.message')
+          = json_remove(coalesce(${detail}, '{}'), '$.problem', '$.message')
     )
     on conflict do nothing
     returning id

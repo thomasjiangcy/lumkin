@@ -169,7 +169,13 @@ const connecting = [
   {
     id: "connect",
     match: { hasToolResult: false },
-    reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } }],
+    reply: [
+      {
+        type: "tool_call",
+        name: "settings__connect",
+        arguments: { service: "telegram", message: "Connect telegram?" },
+      },
+    ],
   },
   { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
 ];
@@ -1389,7 +1395,11 @@ it.live(
           id: "connect",
           match: { hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "google", message: "Connect google?" },
+            },
           ],
         },
         { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Okay." }] },
@@ -1586,7 +1596,13 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
         id: "connect",
         times: 1,
         match: { textContains: "Read my email." },
-        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__connect",
+            arguments: { service: "google", message: "Connect google?" },
+          },
+        ],
       },
       {
         id: "close",
@@ -1696,7 +1712,13 @@ it.live("deletes old copies of files only when the owner presses the button on T
       {
         id: "files",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "files" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__connect",
+            arguments: { service: "files", message: "Connect files?" },
+          },
+        ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Yes." }] },
     ],
@@ -1960,8 +1982,8 @@ it.live("sends every card a turn opens, each once", () =>
 
         expect(sent().map(({ body }) => body["text"])).toEqual([
           en.telegramChatPaired,
-          expect.stringMatching(/^I need Google/),
-          expect.stringMatching(/^I need a model/),
+          "Connect google?",
+          "Connect model?",
           "I need two things for that.",
         ]);
         expect(cards()).toHaveLength(2);
@@ -1971,8 +1993,16 @@ it.live("sends every card a turn opens, each once", () =>
           id: "ask",
           match: { hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
-            { type: "tool_call", name: "settings__connect", arguments: { service: "model" } },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "google", message: "Connect google?" },
+            },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "model", message: "Connect model?" },
+            },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "I need two things for that." }] },
@@ -2002,7 +2032,7 @@ it.live("says its own words on Telegram in the owner's language", () =>
 
         expect(texts()).toEqual([
           zhHans.telegramChatPaired,
-          zhHans.telegramChatNeeds({ name: "Google" }),
+          "Connect google?",
           "Once Google is connected.",
         ]);
       }),
@@ -2011,7 +2041,11 @@ it.live("says its own words on Telegram in the owner's language", () =>
           id: "ask",
           match: { hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "google", message: "Connect google?" },
+            },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "Once Google is connected." }] },
@@ -2074,7 +2108,11 @@ it.live("says how to turn off Group Privacy when Telegram won't let Lumkin", () 
           id: "replace",
           match: { textContains: "Replace my bot", hasToolResult: false },
           reply: [
-            { type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } },
+            {
+              type: "tool_call",
+              name: "settings__connect",
+              arguments: { service: "telegram", message: "Connect telegram?" },
+            },
           ],
         },
         { id: "reply", reply: [{ type: "text", text: "Ok." }] },

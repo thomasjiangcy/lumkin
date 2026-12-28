@@ -306,7 +306,11 @@ const serving = <A, E, R>(
         reply: [
           freeSearches === "left"
             ? { type: "tool_call", name: "web__search", arguments: request }
-            : { type: "tool_call", name: "settings__connect", arguments: { service: "search" } },
+            : {
+                type: "tool_call",
+                name: "settings__connect",
+                arguments: { service: "search", message: "Connect search?" },
+              },
         ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },

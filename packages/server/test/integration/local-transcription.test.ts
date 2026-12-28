@@ -325,7 +325,7 @@ it.live("downloads from Telegram, and keeps the card there up to date", () =>
             ),
           );
           chat.says(account, "Listen to audio");
-          expect((yield* says("I need a model")).buttons).toEqual([
+          expect((yield* says("Connect it?")).buttons).toEqual([
             "Download",
             "Use Cloudflare",
             "Not now",
@@ -335,7 +335,7 @@ it.live("downloads from Telegram, and keeps the card there up to date", () =>
           yield* press;
           expect((yield* says("Downloading")).buttons).toEqual(["Cancel", "Use Cloudflare"]);
           yield* press;
-          yield* says("I need a model");
+          yield* says("Connect it?");
           expect(yield* bodyOf(hers.ask(local))).toEqual({ _tag: "Absent" });
 
           models.broken = true;

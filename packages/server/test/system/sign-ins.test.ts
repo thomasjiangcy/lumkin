@@ -27,7 +27,13 @@ it.live("asks about the app, then signs it and this browser out from a card open
       {
         id: "ask",
         match: { textContains: "Where am I signed in?", hasToolResult: false },
-        reply: [{ type: "tool_call", name: "settings__show_sign_ins", arguments: {} }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__show_sign_ins",
+            arguments: { message: "Here you go." },
+          },
+        ],
       },
       { id: "otherwise", match: {}, reply: [{ type: "text", text: "All set." }] },
     ]);

@@ -12184,142 +12184,6 @@
         }
       }
     },
-    "telegramChat.needs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I need %1$(name)@ for this. You set it up on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这件事需要 %1$(name)@。你可以在 Lumkin 网页上设置。"
-          }
-        }
-      }
-    },
-    "telegramChat.needsModel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I need a model for this. You set it up on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这件事需要一个模型。你可以在 Lumkin 网页上设置。"
-          }
-        }
-      }
-    },
-    "telegramChat.moreSearches": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I can search the web more with an account of your own. You set it up on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有了你自己的账户，我可以进行更多次网页搜索。你可以在 Lumkin 网页上设置。"
-          }
-        }
-      }
-    },
-    "telegramChat.addMachine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can add the machine from Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你可以在 Lumkin 网页上添加这台电脑。"
-          }
-        }
-      }
-    },
-    "telegramChat.connectApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can connect the Lumkin app from Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你可以在 Lumkin 网页上连接 Lumkin 应用。"
-          }
-        }
-      }
-    },
-    "telegramChat.signIns": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can see where you're signed in on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你可以在 Lumkin 网页上查看已登录的设备。"
-          }
-        }
-      }
-    },
-    "telegramChat.invite": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The link to send %1$(name)@ is on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "邀请链接在 Lumkin 网页上，可以发给 %1$(name)@。"
-          }
-        }
-      }
-    },
-    "telegramChat.transcription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I can't transcribe audio yet. You can turn that on from Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我还不能转写音频。你可以在 Lumkin 网页上开启。"
-          }
-        }
-      }
-    },
     "telegramChat.largeFiles": {
       "extractionState": "manual",
       "localizations": {
@@ -12666,13 +12530,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I need a model to transcribe audio. I recommend %1$(model)@, which runs free on your server, in %2$(languages)@."
+            "value": "I recommend %1$(model)@, which runs free on your server, in %2$(languages)@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我需要一个模型来转写音频。推荐 %1$(model)@，它在你的服务器上免费运行，支持 %2$(languages)@。"
+            "value": "推荐 %1$(model)@，它在你的服务器上免费运行，支持 %2$(languages)@。"
           }
         }
       }
@@ -12683,13 +12547,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I need a model to transcribe audio. %1$(model)@ is already on your server."
+            "value": "%1$(model)@ is already on your server."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我需要一个模型来转写音频。你的服务器上已经有 %1$(model)@。"
+            "value": "你的服务器上已经有 %1$(model)@。"
           }
         }
       }
@@ -12775,40 +12639,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "存储桶 %1$(name)@"
-          }
-        }
-      }
-    },
-    "telegramChat.ownBucket": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can keep the files people send in your own S3-compatible bucket. You set it up on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你可以把大家发来的文件存放在自己的 S3 兼容存储桶中。你可以在 Lumkin 网页上设置。"
-          }
-        }
-      }
-    },
-    "telegramChat.filesKept": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The files people send are kept in %1$(place)@. You can change that on Lumkin's page."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大家发来的文件存放位置：%1$(place)@。你可以在 Lumkin 网页上更改。"
           }
         }
       }
