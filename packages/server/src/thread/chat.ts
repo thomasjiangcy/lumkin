@@ -6,7 +6,9 @@ import { type Event, wordsIn } from "./events.ts";
 export const pause = Duration.toMillis("5 minutes");
 export const mostMessages = 30;
 const mostBefore = 6;
+const mostCharacters = 8000;
 const longest = 2000;
+const longestToNote = 20_000;
 
 export type Line = {
   readonly id: number;
@@ -24,18 +26,23 @@ export const isPerson = ({ tools_used }: Line) => tools_used === undefined;
 
 type Part = typeof Text.Type | typeof File.Type;
 
-const said = (parts: ReadonlyArray<Part>) => {
+const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most)}…` : text);
+
+const said = (parts: ReadonlyArray<Part>, most = longest) => {
   const files = parts.flatMap((part) =>
     part.type === "text" || wordsIn([part]) !== ""
       ? []
       : [`[file: ${part.name ?? part.mediaType}]`],
   );
-  const text = [wordsIn(parts), ...files].filter(Boolean).join("\n");
 
-  return text.length > longest ? `${text.slice(0, longest)}…` : text;
+  return cut([wordsIn(parts), ...files].filter(Boolean).join("\n"), most);
 };
 
-export const linesIn = (events: ReadonlyArray<Event>, ownersName: string) => {
+export const linesIn = (
+  events: ReadonlyArray<Event>,
+  ownersName: string,
+  longestFromPeople = longest,
+) => {
   const lines: Array<Line> = [];
   const names = new Map<string, string>();
   let used = new Set<string>();
@@ -64,7 +71,7 @@ export const linesIn = (events: ReadonlyArray<Event>, ownersName: string) => {
             at: receivedAt,
             from: authorName ?? ownersName,
             ...(forwardedFrom === undefined ? {} : { forwarded_from: forwardedFrom }),
-            text: said(content),
+            text: said(content, longestFromPeople),
           });
         }
         break;
@@ -110,7 +117,13 @@ export const linesIn = (events: ReadonlyArray<Event>, ownersName: string) => {
   return lines;
 };
 
-export const nextStretch = (lines: ReadonlyArray<Line>, thread: string, upTo: number) => {
+export const nextStretch = (
+  events: ReadonlyArray<Event>,
+  ownersName: string,
+  thread: string,
+  upTo: number,
+) => {
+  const lines = linesIn(events, ownersName, longestToNote);
   const start = lines.findIndex(({ id, threadId }) => threadId === thread && id > upTo);
 
   if (start === -1) {
@@ -118,19 +131,23 @@ export const nextStretch = (lines: ReadonlyArray<Line>, thread: string, upTo: nu
   }
   const fresh = lines.slice(start);
   let people = 0;
+  let characters = 0;
   const end = fresh.findIndex((line, index) => {
     if (!isPerson(line)) {
       return false;
     }
     const paused = people > 0 && line.at - (fresh[index - 1]?.at ?? line.at) > pause;
     people += 1;
+    characters += line.text.length;
 
-    return paused || people > mostMessages;
+    return paused || people > mostMessages || (people > 1 && characters > mostCharacters);
   });
   const messages = end === -1 ? fresh : fresh.slice(0, end);
 
   return {
-    before: lines.slice(Math.max(0, start - mostBefore), start),
+    before: lines
+      .slice(Math.max(0, start - mostBefore), start)
+      .map((line) => ({ ...line, text: cut(line.text, longest) })),
     messages,
     people: messages.filter(isPerson),
     upTo: messages.at(-1)?.id ?? upTo,
