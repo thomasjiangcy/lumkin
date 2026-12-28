@@ -802,6 +802,11 @@ export const en = {
   permissionsCamera: "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
   permissionsMicrophone: "To record sound in videos you send.",
   permissionsSavePhotos: "To save photos and videos from Lumkin.",
+  nookPageClose: "Close",
+  nookPageUndo: "Undo",
+  nookPageBroke: "Something went wrong here.",
+  nookPageRetry: "Try again",
+  nookPageNoAnswer: "Lumkin didn't answer. Try again in a moment.",
 };
 
 export type Words = typeof en;
