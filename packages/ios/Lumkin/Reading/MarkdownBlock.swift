@@ -69,16 +69,24 @@ nonisolated enum MarkdownBlock: Equatable {
   }
 
   static func plain(_ text: String) -> String {
-    let words = blocks(in: text).flatMap { block -> [String] in
+    let words = lines(in: text, marked: false).joined(separator: " ")
+    return String(words.replacing(/\s+/, with: " ").prefix(200))
+  }
+
+  static func lines(in text: String, marked: Bool = true) -> [String] {
+    blocks(in: text).flatMap { block -> [String] in
       switch block {
       case .words(let words), .heading(let words), .quote(let words): [String(words.characters)]
-      case .list(let lines): lines.map { String($0.words.characters) }
+      case .list(let lines):
+        lines.map { line in
+          let words = String(line.words.characters)
+          return marked ? line.marker.map { "\($0) \(words)" } ?? words : words
+        }
       case .code(let code): [code]
       case .table(let rows): rows.joined().map { String($0.characters) }
       case .rule: []
       }
     }
-    return String(words.joined(separator: " ").replacing(/\s+/, with: " ").prefix(200))
   }
 
   private static func fill(
@@ -108,9 +116,6 @@ nonisolated enum MarkdownBlock: Equatable {
     words.presentationIntent = nil
 
     for run in words.runs {
-      if run.inlinePresentationIntent?.contains(.code) == true {
-        words[run.range].backgroundColor = .bg
-      }
       if let link = run.link {
         if ["http", "https", "mailto", "tel"].contains(link.scheme?.lowercased()) {
           words[run.range].underlineStyle = .single

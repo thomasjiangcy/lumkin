@@ -177,6 +177,24 @@ nonisolated struct LumkinServer {
     return signIns.filter(\.unconfirmed)
   }
 
+  func notifications(as session: Session) async throws -> NotificationsState {
+    try await get("notifications", [], as: session)
+  }
+
+  func turnOnNotifications(for device: PushDevice, as session: Session) async throws {
+    var request = request("PUT", "notifications", as: session)
+    try request.setBody(device)
+    let (_, status) = try await send(request)
+
+    try Self.check(status, is: 204)
+  }
+
+  func turnOffNotifications(as session: Session) async throws {
+    let (_, status) = try await send(request("DELETE", "notifications", as: session))
+
+    try Self.check(status, is: 204)
+  }
+
   func answer(
     _ signIn: NewSignIn, _ answer: NewSignIn.Answer, as session: Session
   ) async throws {

@@ -88,6 +88,14 @@ final class LiveThread {
     transcript.threads.first { $0.parentEventId == event }?.id
   }
 
+  func parent(of thread: String) -> String? {
+    transcript.threads.first { $0.id == thread }?.parentEventId
+  }
+
+  func hasRead(_ thread: String) -> Bool {
+    transcript.threads.first { $0.id == thread }.map { !$0.unread } ?? false
+  }
+
   func join(_ thread: String?) {
     if id == nil { id = thread }
   }
@@ -133,10 +141,10 @@ final class LiveThread {
     isLoaded = true
   }
 
+  var isRead: Bool { isLoaded && transcript.events.last?.seq ?? 0 <= readUpTo }
+
   func markRead() async {
-    guard let id, id != "main", let last = transcript.events.last?.seq, last > readUpTo else {
-      return
-    }
+    guard let id, let last = transcript.events.last?.seq, last > readUpTo else { return }
 
     do {
       try await server.markRead(id, upTo: last, as: session)

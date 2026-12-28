@@ -1,47 +1,15 @@
 import Foundation
-import Security
 
 nonisolated struct SavedSession {
-  struct Failure: Error {
-    let status: OSStatus
-  }
+  private let keychain: Keychain
 
-  let service: String
-
-  private var item: [CFString: Any] {
-    [
-      kSecClass: kSecClassGenericPassword,
-      kSecAttrService: service,
-      kSecUseDataProtectionKeychain: true,
-    ]
-  }
+  init(service: String) { keychain = Keychain(service: service) }
 
   func read() throws -> Session? {
-    var found: CFTypeRef?
-    let status = SecItemCopyMatching(
-      item.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found)
-
-    if status == errSecItemNotFound { return nil }
-    guard status == errSecSuccess, let data = found as? Data else {
-      throw Failure(status: status)
-    }
-    return try JSONDecoder().decode(Session.self, from: data)
+    try keychain.read().map { try JSONDecoder().decode(Session.self, from: $0) }
   }
 
-  func save(_ session: Session) throws {
-    try forget()
-    let added: [CFString: Any] = [
-      kSecValueData: try JSONEncoder().encode(session),
-      kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-    ]
-    let status = SecItemAdd(item.merging(added) { $1 } as CFDictionary, nil)
+  func save(_ session: Session) throws { try keychain.save(JSONEncoder().encode(session)) }
 
-    if status != errSecSuccess { throw Failure(status: status) }
-  }
-
-  func forget() throws {
-    let status = SecItemDelete(item as CFDictionary)
-
-    if status != errSecSuccess, status != errSecItemNotFound { throw Failure(status: status) }
-  }
+  func forget() throws { try keychain.forget() }
 }

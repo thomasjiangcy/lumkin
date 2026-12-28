@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A10000000000000000000058 /* Notifier.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000051 /* Notifier.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A10000000000000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -14,13 +18,39 @@
 			remoteGlobalIDString = A10000000000000000000020;
 			remoteInfo = Lumkin;
 		};
+		A10000000000000000000061 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000050;
+			remoteInfo = Notifier;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000059 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000058 /* Notifier.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* Lumkin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lumkin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000003 /* LumkinTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumkinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000004 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000000041 /* Workbench.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Workbench.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000051 /* Notifier.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Notifier.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000063 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000064 /* Notifier-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Notifier-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000065 /* Lumkin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lumkin.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000066 /* Notifier.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Notifier.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -31,6 +61,21 @@
 			);
 			target = A10000000000000000000040 /* Workbench */;
 		};
+		A10000000000000000000052 /* Exceptions for "Lumkin" folder in "Notifier" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Asks/Device.swift,
+				Keychain.swift,
+				Notifications/Notice.swift,
+				Notifications/SealingKey.swift,
+				Reading/MarkdownBlock.swift,
+				Threads/Clock.swift,
+				Threads/UpcomingEvent.swift,
+				Words/Language.swift,
+				Words/Words.xcstrings,
+			);
+			target = A10000000000000000000050 /* Notifier */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -38,6 +83,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				A10000000000000000000042 /* Exceptions for "Lumkin" folder in "Workbench" target */,
+				A10000000000000000000052 /* Exceptions for "Lumkin" folder in "Notifier" target */,
 			);
 			path = Lumkin;
 			sourceTree = "<group>";
@@ -50,6 +96,11 @@
 		A10000000000000000000043 /* Workbench */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Workbench;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000053 /* Notifier */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Notifier;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -76,6 +127,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000054 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -84,8 +142,13 @@
 			children = (
 				A10000000000000000000005 /* Lumkin */,
 				A10000000000000000000006 /* LumkinTests */,
+				A10000000000000000000053 /* Notifier */,
 				A10000000000000000000043 /* Workbench */,
+				A10000000000000000000063 /* Info.plist */,
 				A10000000000000000000004 /* Debug-Info.plist */,
+				A10000000000000000000064 /* Notifier-Info.plist */,
+				A10000000000000000000065 /* Lumkin.entitlements */,
+				A10000000000000000000066 /* Notifier.entitlements */,
 				A10000000000000000000008 /* Products */,
 			);
 			indentWidth = 2;
@@ -98,6 +161,7 @@
 				A10000000000000000000002 /* Lumkin.app */,
 				A10000000000000000000003 /* LumkinTests.xctest */,
 				A10000000000000000000041 /* Workbench.app */,
+				A10000000000000000000051 /* Notifier.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -112,10 +176,12 @@
 				A10000000000000000000022 /* Sources */,
 				A10000000000000000000021 /* Frameworks */,
 				A10000000000000000000024 /* Resources */,
+				A10000000000000000000059 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000000060 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000005 /* Lumkin */,
@@ -167,6 +233,26 @@
 			productReference = A10000000000000000000041 /* Workbench.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A10000000000000000000050 /* Notifier */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000057 /* Build configuration list for PBXNativeTarget "Notifier" */;
+			buildPhases = (
+				A10000000000000000000056 /* Sources */,
+				A10000000000000000000054 /* Frameworks */,
+				A10000000000000000000055 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000053 /* Notifier */,
+			);
+			name = Notifier;
+			productName = Notifier;
+			productReference = A10000000000000000000051 /* Notifier.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -185,6 +271,9 @@
 						TestTargetID = A10000000000000000000020;
 					};
 					A10000000000000000000040 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					A10000000000000000000050 = {
 						CreatedOnToolsVersion = 27.3;
 					};
 				};
@@ -207,6 +296,7 @@
 				A10000000000000000000020 /* Lumkin */,
 				A10000000000000000000030 /* LumkinTests */,
 				A10000000000000000000040 /* Workbench */,
+				A10000000000000000000050 /* Notifier */,
 			);
 		};
 /* End PBXProject section */
@@ -227,6 +317,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000045 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000055 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -257,6 +354,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000056 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -264,6 +368,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000020 /* Lumkin */;
 			targetProxy = A10000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000060 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000050 /* Notifier */;
+			targetProxy = A10000000000000000000061 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -324,6 +433,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Lumkin.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -346,9 +456,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Lumkin.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code that connects this app to Lumkin, and to take photos and videos you send.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record sound in videos you send.";
@@ -415,6 +527,40 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000067 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Notifier.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Notifier-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.notifier;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000000068 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Notifier.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Notifier-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.notifier;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -450,6 +596,15 @@
 			buildConfigurations = (
 				A10000000000000000000048 /* Debug */,
 				A10000000000000000000049 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000057 /* Build configuration list for PBXNativeTarget "Notifier" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000067 /* Debug */,
+				A10000000000000000000068 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

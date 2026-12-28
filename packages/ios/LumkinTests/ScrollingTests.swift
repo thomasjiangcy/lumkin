@@ -137,6 +137,19 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(place.left > place.height)
   }
 
+  @Test func goesToTheMessageThatWasTapped() async throws {
+    let reply = ThreadItem(id: "reply", kind: .lumkin(Message(text: "Seven.")), event: "event")
+    let screen = try Screen(talk(0..<20) + [reply] + talk(20..<40))
+    let end = try await screen.settled()
+
+    screen.shown.conversation.goal = Goal(id: "event")
+    let place = try await screen.settled()
+
+    #expect(place.left > place.height)
+    #expect(place.top > place.height)
+    #expect(place.top < end.top - place.height)
+  }
+
   @Test(arguments: [1, 4, 30], [20, 200])
   func followsALongReplyToItsStart(turnsBefore: Int, wait: Int) async throws {
     let screen = try Screen(talk(0..<turnsBefore))

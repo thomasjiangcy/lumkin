@@ -7,6 +7,7 @@ struct Conversation {
   var loadEarlier: () -> Void = {}
   var showEarlier: () -> Void = {}
   var sent = 0
+  var goal: Goal?
   var writing: Writing?
 }
 
@@ -23,12 +24,13 @@ struct ConversationScreen: View {
   @State private var isAway = false
   @State private var glides = 0
   @State private var selecting: ThreadItem.ID?
+  @State private var reached: Goal?
 
   private var items: [ThreadItem] { conversation.items }
 
   var body: some View {
     GeometryReader { room in conversation(filling: room.size.height) }
-      .modifier(OpensFiles())
+      .modifier(OpensFiles(goal: conversation.goal))
   }
 
   private func conversation(filling height: CGFloat) -> some View {
@@ -98,23 +100,36 @@ struct ConversationScreen: View {
       if !place.isMovedByHand { followReply() }
     }
     .onChange(of: conversation.sent) { follows = true }
+    .onChange(of: conversation.goal) { reachGoal() }
     .onChange(of: items) { before, now in
       if before.last != now.last {
         place.changedAt = .now
-        followReply()
+        if !reachGoal() { followReply() }
       }
     }
     .onAppear {
-      if let new = items.first(where: { $0.kind == .new }) {
-        Task {
-          follows = place.tops[new.id].map { $0 - .space8 >= place.end } ?? true
-          scroll(to: new.id)
-          isAway = !follows
-        }
-      }
+      if !reachGoal(), let new = items.first(where: { $0.kind == .new }) { start(at: new.id) }
     }
     .overlay(alignment: .bottom) {
       JumpButton(isShown: isAway, jump: jump).padding(.bottom, .space4)
+    }
+  }
+
+  @discardableResult private func reachGoal() -> Bool {
+    guard let goal = conversation.goal, goal != reached,
+      let item = items.first(where: { $0.event == goal.id })
+    else { return false }
+
+    reached = goal
+    start(at: item.id)
+    return true
+  }
+
+  private func start(at id: ThreadItem.ID) {
+    Task {
+      follows = place.tops[id].map { $0 - .space8 >= place.end } ?? true
+      scroll(to: id)
+      isAway = !follows
     }
   }
 

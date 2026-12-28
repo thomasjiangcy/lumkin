@@ -190,14 +190,6 @@ nonisolated struct Connected: Decodable, Equatable {
   var permission: String?
 }
 
-nonisolated struct UpcomingEvent: Decodable, Equatable {
-  let title: String
-  let place: String
-  let from: Date
-  let to: Date
-  let allDay: Bool
-}
-
 nonisolated enum ContentPart: Decodable, Equatable {
   case text(String)
   case file(SentFile)

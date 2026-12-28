@@ -40,6 +40,8 @@ import SwiftUI
 }
 
 struct OpensFiles: ViewModifier {
+  var goal: Goal?
+
   @Environment(FileShelf.self) private var shelf
   @State private var opener = FileOpener()
   @Namespace private var space
@@ -53,6 +55,12 @@ struct OpensFiles: ViewModifier {
           .navigationTransition(.zoom(sourceID: viewing.id, in: space))
       }
       .quickLookPreview($opener.document)
+      .onChange(of: goal) {
+        guard goal != nil else { return }
+
+        opener.viewing = nil
+        opener.document = nil
+      }
       .onChange(of: opener.viewing?.id) { _, viewing in
         if viewing == nil { shelf.audio.stop() } else { shelf.audio.pause() }
       }

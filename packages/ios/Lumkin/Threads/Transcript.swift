@@ -91,20 +91,21 @@ nonisolated private struct Telling {
         text: sent.content.text,
         about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },
         thread: thread(on: event), event: event.id, at: event.createdAt)
-      add("sent-\(event.id)", .lumkin(message), event.seq)
+      add("sent-\(event.id)", .lumkin(message), event.seq, event: event.id)
     case .runFailed(let failed):
       endTurn(running: false)
       onDay(event.createdAt, above: event.id)
       add(
         "failed-\(event.id)",
-        .failed(FailureWords(run: failed.name, failed.error, transcript.clock)), event.seq)
+        .failed(FailureWords(run: failed.name, failed.error, transcript.clock)), event.seq,
+        event: event.id)
     case .turnFinished(let finished):
       working = false
       if finished.reason == "failed" {
         turn.said.append(
           ThreadItem(
             id: "failed-\(event.id)", kind: .failed(FailureWords(failure, transcript.clock)),
-            seq: event.seq))
+            seq: event.seq, event: event.id))
       }
       if finished.reason == "stopped" {
         turn.said.append(ThreadItem(id: "stopped-\(event.id)", kind: .stopped, seq: event.seq))
@@ -185,7 +186,7 @@ nonisolated private struct Telling {
               Message(
                 text: text, thread: isLast ? thread(on: event) : nil,
                 event: isLast && replied ? event.id : nil, at: event.createdAt)),
-            seq: event.seq))
+            seq: event.seq, event: event.id))
       default:
         break
       }
@@ -277,13 +278,17 @@ nonisolated private struct Telling {
       }
     }
     for (index, item) in shown.enumerated() {
-      items.append(ThreadItem(id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq))
+      items.append(
+        ThreadItem(
+          id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event))
     }
     turn = Turn(id: items.last?.id ?? "start")
   }
 
-  private mutating func add(_ id: String, _ kind: ThreadItem.Kind, _ seq: Int?) {
-    items.append(ThreadItem(id: id, kind: kind, seq: seq))
+  private mutating func add(
+    _ id: String, _ kind: ThreadItem.Kind, _ seq: Int?, event: String? = nil
+  ) {
+    items.append(ThreadItem(id: id, kind: kind, seq: seq, event: event))
     turn = Turn(id: id)
   }
 

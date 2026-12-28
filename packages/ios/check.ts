@@ -128,6 +128,7 @@ const lint = xcrun([
   "--recursive",
   "Lumkin",
   "LumkinTests",
+  "Notifier",
   "Workbench",
 ]);
 
@@ -139,6 +140,7 @@ const test = Effect.gen(function* () {
     { concurrency: "unbounded" },
   );
   const page = yield* signedUpPage(directory, url, model.url);
+  yield* Effect.promise(() => page.route("**/threads/*/read", (route) => route.abort()));
   const card = yield* cardOn(page);
   const output = yield* xcrun(
     [

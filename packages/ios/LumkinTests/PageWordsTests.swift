@@ -49,7 +49,7 @@ private struct Page: Decodable {
   }
 
   struct Arrived: Decodable {
-    let device: NewSignIn.Device
+    let device: Device
     let title: String
     let mark: String
   }
