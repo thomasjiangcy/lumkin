@@ -73,3 +73,12 @@ it("plays the family's chat, and Lumkin's answer", () =>
     await page.locator(".said.shown", { hasText: "Not me, I’m at work" }).waitFor();
     await page.locator("#reply.shown", { hasText: "Gran said she’s free on Tuesdays." }).waitFor();
   }));
+
+it("opens GitHub in a new tab", () =>
+  opened(async (page, url) => {
+    await page.context().route("https://github.com/**", (route) => route.abort());
+    const [tab] = await Promise.all([page.waitForEvent("popup"), page.click("nav a")]);
+
+    expect(tab).toBeDefined();
+    expect(page.url()).toBe(url);
+  }));
