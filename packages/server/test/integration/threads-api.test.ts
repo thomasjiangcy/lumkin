@@ -621,13 +621,11 @@ it.live("leaves finished turns' steps out unless they're shown, and keeps the ru
       );
     const thread = "/threads/main/events";
 
-    expect(yield* sent(thread)).toEqual(["input", "model-responded", turnFinished, ...running]);
+    const withoutSteps = ["input", "model-responded", "model-responded", turnFinished];
+
+    expect(yield* sent(thread)).toEqual([...withoutSteps, ...running]);
     expect(yield* sent(`${thread}?after=1`)).toEqual([...all.slice(1), ...running]);
-    expect(yield* sent(`${thread}/earlier?before=6&showSteps=false`)).toEqual([
-      "input",
-      "model-responded",
-      turnFinished,
-    ]);
+    expect(yield* sent(`${thread}/earlier?before=6&showSteps=false`)).toEqual(withoutSteps);
     expect(yield* sent(`${thread}/earlier?before=6&showSteps=true`)).toEqual(all);
 
     yield* updateSetting("ui.show_steps", true);

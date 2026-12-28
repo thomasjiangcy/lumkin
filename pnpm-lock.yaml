@@ -211,6 +211,7 @@ settings:
 packageExtensionsChecksum: sha256-szM874KBbSxTYSFw7iIzEUKof84HNiD4esRjMM2jF0w=
 
 patchedDependencies:
+  '@effect/ai-openai@4.1.7': 0b2eec1421133cb81a50ae3fe07d28c91783726298eece0b89c6646d5a7bfa28
   '@moq/libav@0.22.0': 80080e9c451899ce73a397349583fc61eb0ea4a2f1e9db2c54f9f20258ba99e5
   emulate@0.15.0: 12abc374f7b6db5098508a13f53cd768c8900a5aa5e89d6ac1ccae4ef4f5cb3f
 
@@ -295,7 +296,7 @@ importers:
         version: 4.1.7(effect@4.1.7)
       '@effect/ai-openai':
         specifier: 4.1.7
-        version: 4.1.7(effect@4.1.7)
+        version: 4.1.7(patch_hash=0b2eec1421133cb81a50ae3fe07d28c91783726298eece0b89c6646d5a7bfa28)(effect@4.1.7)
       '@effect/platform-node':
         specifier: 4.1.7
         version: 4.1.7(effect@4.1.7)
@@ -3160,7 +3161,7 @@ snapshots:
     dependencies:
       effect: 4.1.7
 
-  '@effect/ai-openai@4.1.7(effect@4.1.7)':
+  '@effect/ai-openai@4.1.7(patch_hash=0b2eec1421133cb81a50ae3fe07d28c91783726298eece0b89c6646d5a7bfa28)(effect@4.1.7)':
     dependencies:
       effect: 4.1.7
 

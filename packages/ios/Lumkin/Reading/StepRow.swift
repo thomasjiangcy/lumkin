@@ -18,8 +18,6 @@ struct StepRow: View {
         if !text.isEmpty { Said(text: text, font: .lumkinSmall) }
       }
       .padding(.vertical, .space8)
-    case .said(let text):
-      Said(text: text, font: .lumkinSmall).padding(.vertical, .space8)
     case .tool(_, let state):
       if !others.isEmpty {
         Button {

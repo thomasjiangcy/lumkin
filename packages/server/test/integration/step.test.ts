@@ -33,6 +33,7 @@ import { toListeners } from "#updates.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts";
+import { startRecorder } from "./recorder.ts";
 
 const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
@@ -92,6 +93,39 @@ const answer = {
   match: { hasToolResult: true },
   reply: [{ type: "text", text: "Done." }],
 };
+
+it.live("sends OpenAI's label for what came before a call back with it", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      answer,
+      {
+        id: "call",
+        reply: [
+          { type: "text", text: "I'll look." },
+          { type: "tool_call", name: "note", arguments: { text: "a" } },
+        ],
+      },
+    ]);
+    const { url: recorder, requests } = yield* startRecorder(url, (answer) =>
+      answer.replaceAll('"role":"assistant"', '"phase":"commentary","role":"assistant"'),
+    );
+
+    yield* say("Hi.").pipe(
+      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.provide(emulatedModel(recorder)),
+      Effect.provideService(ToolRegistry, [note]),
+    );
+    expect(requests[1]?.body).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          role: "assistant",
+          phase: "commentary",
+          content: [expect.objectContaining({ text: "I'll look." })],
+        }),
+      ]),
+    });
+  }).pipe(Effect.provide(NewData)),
+);
 
 it.live("records the reply and its reasoning, and sends both back", () =>
   Effect.gen(function* () {

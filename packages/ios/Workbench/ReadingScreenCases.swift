@@ -94,7 +94,6 @@ private let otherSteps = [
           heading: "Planning the backup",
           text: "The script is in the workspace, so I'll run it and check the notes after.")),
       did("workspace__shell", #"{"command": "./backup.sh --verify --to /Volumes/Archive"}"#),
-      Step(id: "said", kind: .said("The backup went through. Now the notes.")),
       did("workspace__read", #"{"path": "notes/backups.md"}"#),
       did("workspace__shell", #"{"command": "./notify.sh"}"#, .failed),
       did("schedule__create_reminder"),

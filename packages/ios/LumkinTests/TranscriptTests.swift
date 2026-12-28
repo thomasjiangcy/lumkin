@@ -124,13 +124,12 @@ struct TranscriptTests {
 
     #expect(
       items.map(\.words) == [
-        "day Today", "you Where should I stay?",
+        "day Today", "you Where should I stay?", "lumkin Two look good.",
         "lumkin [Searched the web, read a page] Stay at Tombo-no-yu.",
       ])
     guard case .lumkin(let message) = items.last?.kind else { return }
-    #expect(message.steps.count == 4)
+    #expect(message.steps.count == 3)
     #expect(message.steps[0].kind == .thought(heading: "Searching", text: "Near the station."))
-    #expect(message.steps[2].kind == .said("Two look good."))
   }
 
   @Test func saysWhatCameOfEachStep() throws {
@@ -192,7 +191,8 @@ struct TranscriptTests {
 
     #expect(
       items.map(\.words) == [
-        "day Today", "you Where should I stay?", "lumkin Stay at Tombo-no-yu.",
+        "day Today", "you Where should I stay?", "lumkin Two look good.",
+        "lumkin Stay at Tombo-no-yu.",
       ])
   }
 
@@ -212,7 +212,7 @@ struct TranscriptTests {
       sending[0], sending[1], sending[2], sending[3], sending[4])
     let withoutSteps = try Told(showSteps: false).items(
       sending[0], sending[1], sending[2], sending[3], sending[4])
-    let you = ["day Today", "you Make me a packing list"]
+    let you = ["day Today", "you Make me a packing list", "lumkin One moment."]
     let file = "lumkin files [\"list.pdf\"]"
 
     #expect(sent.map(\.words) == you + ["lumkin [Sent files]", file, "working "])
@@ -260,12 +260,16 @@ struct TranscriptTests {
   @Test func showsWhatItIsDoingInTheReplysPlace() throws {
     let thinking = try Told().items(search[0])
     let searching = try Told().items(search[0], search[1])
+    let reading = try Told().items(search[0], search[1], search[2], search[3])
     let answered = try Told().items(
       search[0], search[1], search[2], search[3], search[4], search[5])
 
     #expect(thinking.last?.words == "working ")
     #expect(searching.last?.words == "working searching the web for \(ToolWords.gap)")
-    #expect(Set([thinking, searching, answered].map { $0.last?.id }).count == 1)
+    #expect(thinking.last?.id == searching.last?.id)
+    #expect(reading.dropLast().last?.words == "lumkin Two look good.")
+    #expect(reading.last?.words.hasPrefix("working ") == true)
+    #expect(reading.last?.id == answered.last?.id)
   }
 
   @Test func knowsWhenEachMessageWasSent() throws {

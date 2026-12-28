@@ -13,15 +13,10 @@ export const withoutFinishedSteps = (
 ): ReadonlyArray<ThreadEvent> => {
   const end = events.findLastIndex(({ type }) => type === turnFinished) + 1;
   const kept: Array<ThreadEvent> = [];
-  let stepFollows = false;
   let endsTurn = false;
 
   for (const event of events.slice(0, end).toReversed()) {
     switch (event.type) {
-      case "input":
-        stepFollows = false;
-        kept.push(event);
-        break;
       case "answered":
         if (event.data.connected !== undefined) {
           kept.push(event);
@@ -32,6 +27,7 @@ export const withoutFinishedSteps = (
           kept.push(event);
         }
         break;
+      case "input":
       case "sent":
       case "run-failed":
         kept.push(event);
@@ -41,14 +37,14 @@ export const withoutFinishedSteps = (
         kept.push(event);
         break;
       case "model-responded": {
-        const said = event.data.stopReason === "error" ? [] : event.data.content;
-        const lastStep = said.findLastIndex(isStepPart);
-        const answer = stepFollows ? [] : said.slice(lastStep + 1);
+        const said =
+          event.data.stopReason === "error"
+            ? []
+            : event.data.content.filter((part) => part.type !== "thinking" && !isStepPart(part));
 
-        if (endsTurn || answer.length > 0) {
-          kept.push({ ...event, data: { ...event.data, content: answer } });
+        if (endsTurn || said.some((part) => part.type === "text" && part.text.trim() !== "")) {
+          kept.push({ ...event, data: { ...event.data, content: said } });
         }
-        stepFollows ||= lastStep !== -1;
         endsTurn = false;
         break;
       }

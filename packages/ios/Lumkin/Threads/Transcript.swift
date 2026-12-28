@@ -44,6 +44,7 @@ nonisolated private struct Telling {
     var steps: [Step] = []
     var stepsSeq: Int?
     var said: [ThreadItem] = []
+    var saidBefore = 0
   }
 
   private enum Call {
@@ -176,16 +177,14 @@ nonisolated private struct Telling {
             "tool-\(id)", .tool(words, .asked), event.seq,
             about: Step.Subject(of: name, arguments)))
       case .text(let text) where !text.isBlank:
-        let isLast = parts[(index + 1)...].allSatisfy {
-          if case .text(let text) = $0 { text.isBlank } else { true }
-        }
+        let isLast = !parts[(index + 1)...].contains(where: \.isWords)
         turn.said.append(
           ThreadItem(
             id: "said-\(event.id)-\(parts.count - index)",
             kind: .lumkin(
               Message(
                 text: text, thread: isLast ? thread(on: event) : nil,
-                event: isLast ? event.id : nil, at: event.createdAt)),
+                event: isLast && replied ? event.id : nil, at: event.createdAt)),
             seq: event.seq))
       default:
         break
@@ -197,13 +196,7 @@ nonisolated private struct Telling {
   private mutating func step(
     _ id: String, _ kind: Step.Kind, _ seq: Int, about subject: Step.Subject? = nil
   ) -> Int {
-    for said in turn.said {
-      if case .lumkin(let message) = said.kind {
-        turn.steps.append(Step(id: said.id, kind: .said(message.text)))
-      }
-      turn.stepsSeq = turn.stepsSeq ?? said.seq
-    }
-    turn.said.removeAll(where: \.isMessage)
+    turn.saidBefore = turn.said.count
     turn.steps.append(Step(id: id, kind: kind, subject: subject))
     turn.stepsSeq = turn.stepsSeq ?? seq
     return turn.steps.count - 1
@@ -260,26 +253,27 @@ nonisolated private struct Telling {
   private mutating func endTurn(running: Bool) {
     let steps = transcript.showSteps ? turn.steps : []
     let awaits = running && !(replied && !turn.said.isEmpty)
-    let onlyWorks = awaits && !turn.said.contains { $0.isMessage }
+    let onlyWorks = awaits && !turn.said[turn.saidBefore...].contains { $0.isMessage }
+    let after = turn.saidBefore
     var shown = turn.said
 
     if onlyWorks {
-      shown.insert(ThreadItem(id: "", kind: .working(turn.steps.running)), at: 0)
+      shown.insert(ThreadItem(id: "", kind: .working(turn.steps.running)), at: after)
     } else if !steps.isEmpty {
-      if let first = shown.first, case .lumkin(var message) = first.kind {
+      if after < shown.count, case .lumkin(var message) = shown[after].kind {
         message.steps = steps
-        shown[0].kind = .lumkin(message)
+        shown[after].kind = .lumkin(message)
       } else {
-        shown.insert(ThreadItem(id: "", kind: .lumkin(Message(steps: steps))), at: 0)
+        shown.insert(ThreadItem(id: "", kind: .lumkin(Message(steps: steps))), at: after)
       }
-      shown[0].seq = turn.stepsSeq
+      shown[after].seq = turn.stepsSeq
     }
     if awaits && !onlyWorks { shown.append(ThreadItem(id: "", kind: .working(nil))) }
 
     let isShown = !onlyWorks && !steps.isEmpty
     for (id, call) in calls {
       if case .current(let step) = call {
-        calls[id] = isShown ? .shown(item: items.count, step: step) : nil
+        calls[id] = isShown ? .shown(item: items.count + after, step: step) : nil
       }
     }
     for (index, item) in shown.enumerated() {

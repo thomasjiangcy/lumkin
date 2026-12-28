@@ -631,14 +631,7 @@ export const ThreadView = Html.component({
       );
     const groups = introducing
       ? []
-      : exchanges(
-          steps.filter(
-            (item, index) =>
-              showSteps ||
-              item.kind !== "steps" ||
-              (item.running && steps[index + 1]?.kind !== "said"),
-          ),
-        );
+      : exchanges(steps.filter((item) => showSteps || item.kind !== "steps" || item.running));
     const ruled =
       loaded && newAfter !== null && ruleFor === h.props.showing
         ? firstNew(

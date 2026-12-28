@@ -13,6 +13,8 @@ export const isPrivate = `coalesce(threads.main = 1 or external_threads.audience
 
 export const inGroup = (kind: Kind) => kind === "shared" || kind === "shared-automation";
 
+export const isAutomation = (kind: Kind) => kind === "automation" || kind === "shared-automation";
+
 const read = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({

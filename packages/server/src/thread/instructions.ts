@@ -1,4 +1,4 @@
-import type { Kind } from "./kind.ts";
+import { type Kind, isAutomation } from "./kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 
 const reaches =
@@ -17,11 +17,15 @@ const identities: Record<Kind, string> = {
 const finishing =
   "Do the work yourself instead of handing it back. If something needs checking, check it with your tools before you reply, and never tell people to check it. If you can't find out, say so plainly and give the best answer you have.";
 
+const preamble =
+  "When a request needs more than a quick lookup, say in one short sentence what you're about to do before your first tool call, so people know you're on it. While you work, only say more if you find something that matters or change course. For anything quick, just answer.";
+
 const looking =
   "You can only look things up here, not change anything. If the work needs a change, say so in your message.";
 
 export const instructionsIn = (kind: Kind, readOnly: boolean): Sections => [
   { name: "Identity", text: identities[kind] },
   { name: "Finishing the job", text: finishing },
+  ...(isAutomation(kind) ? [] : [{ name: "Before you start", text: preamble }]),
   ...(readOnly ? [{ name: "What you can do", text: looking }] : []),
 ];

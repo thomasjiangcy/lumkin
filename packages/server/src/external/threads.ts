@@ -7,7 +7,7 @@ import type { Fragment } from "effect/sql/Statement";
 import { Id } from "@lumkin/api/ids.ts";
 import { ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
-import { isReply, isWorking } from "#thread/states.ts";
+import { isPreamble, isReply, isWorking } from "#thread/states.ts";
 
 export type Audience = "private" | "shared";
 
@@ -410,6 +410,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
       why: Schema.NullOr(Failure),
       about: Schema.NullOr(About),
       previews: Schema.BooleanFromBit,
+      preamble: Schema.BooleanFromBit,
       files: Schema.NullOr(Files),
       sent: Schema.Int,
     }),
@@ -420,15 +421,16 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         json_extract(events.data, '$.event') as about,
         not exists (select 1 from automations
           where automations.id = json_extract(events.data, '$.automationId')
-            and json_extract(automations.trigger, '$.kind') = 'looks') as previews, null as files,
+            and json_extract(automations.trigger, '$.kind') = 'looks') as previews,
+        ${sql.literal(isPreamble)} as preamble, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.created_at >= ${since}
-        and (events.type = 'sent' or ${sql.literal(isReply)})
+        and (events.type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
         and events.seq >= ${lastSent}
       union all
-      select events.seq, events.id, 'files', null, null, null, null, 1, events.data,
+      select events.seq, events.id, 'files', null, null, null, null, 1, 0, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -445,7 +447,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
               where input.thread_id = events.thread_id and input.type = 'input'
                 and input.seq < events.seq), 0)
           order by responded.seq desc limit 1),
-        null, 1, null,
+        null, 1, 0, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -454,7 +456,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', json_extract(events.data, '$.name'), null,
-        json_extract(events.data, '$.error'), null, 1, null,
+        json_extract(events.data, '$.error'), null, 1, 0, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -466,7 +468,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   });
 
   return (yield* find(externalThreadId)).map(
-    ({ eventId, kind, name, content, why, about, previews, files, sent }) => {
+    ({ eventId, kind, name, content, why, about, previews, preamble, files, sent }) => {
       switch (kind) {
         case "failed":
           return { kind, eventId, sent, name, why };
@@ -479,6 +481,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
             sent,
             about,
             previews,
+            preamble,
             text: (content ?? [])
               .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
               .join("\n\n"),

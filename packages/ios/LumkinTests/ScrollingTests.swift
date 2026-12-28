@@ -263,7 +263,9 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
   }
 
   @Test func keepsThePressedStepInPlaceAsItsPagesOpenAndClose() async throws {
-    let earlier = (1...30).map { Step(id: "said \($0)", kind: .said("Looking at \($0).")) }
+    let earlier = (1...30).map {
+      Step(id: "thought \($0)", kind: .thought(heading: nil, text: "Looking at \($0)."))
+    }
     let search = Step(
       id: "search", kind: .tool(ToolWords(for: "web__search", Arguments()), .done),
       subject: .search("Rooms"),

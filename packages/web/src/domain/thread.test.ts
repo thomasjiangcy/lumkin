@@ -502,7 +502,7 @@ const done = (toolCallId: string, isError = false) =>
   logged({ type: "tool-finished", data: { toolCallId, isError } });
 
 describe("folded", () => {
-  it("folds a turn's thoughts, calls and what it said between them into one line, leaving the answer", () => {
+  it("folds a turn's thoughts and calls into lines, leaving what it said between them and the answer", () => {
     const events = [
       input(1, "Where should I stay?"),
       responded(
@@ -518,14 +518,15 @@ describe("folded", () => {
     const { items, working } = project(events, [], zone);
     const lines = folded(items, working);
 
-    expect(lines.map(({ kind }) => kind)).toEqual(["day", "you", "steps", "said"]);
+    expect(lines.map(({ kind }) => kind)).toEqual(["day", "you", "steps", "said", "steps", "said"]);
     expect(lines[2]).toMatchObject({
       key: expect.stringMatching(/^steps-thought-/),
       running: false,
       pending: null,
-      steps: [{ kind: "thought" }, { kind: "tool" }, { kind: "said" }, { kind: "tool" }],
+      steps: [{ kind: "thought" }, { kind: "tool" }],
     });
-    expect(lines[3]).toMatchObject({ text: "Stay at Tombo-no-yu." });
+    expect(lines[3]).toMatchObject({ text: "Two look good. Checking one." });
+    expect(lines[5]).toMatchObject({ text: "Stay at Tombo-no-yu." });
   });
 
   it("keeps the line's key as steps come in, and takes over the wait while the turn runs", () => {
@@ -550,6 +551,29 @@ describe("folded", () => {
       running: true,
       pending: expect.stringMatching(/^pending-/),
     });
+  });
+
+  it("works on after saying what it's about to do, and no longer once it has answered", () => {
+    const events = [
+      input(1, "Where should I stay?"),
+      responded([...text("I'll look."), call("call-1", "web__search")], "toolUse"),
+    ];
+    const later = [...events, done("call-1")];
+    const lineOf = (events: ReadonlyArray<ThreadEvent>) => {
+      const { items, working } = project(events, [], zone);
+      return folded(items, working).slice(2);
+    };
+
+    expect(lineOf(events)).toMatchObject([{ kind: "said" }, { kind: "steps", running: true }]);
+    expect(lineOf(later)).toMatchObject([
+      { kind: "said" },
+      { kind: "steps", running: true, pending: expect.stringMatching(/^pending-/) },
+    ]);
+    expect(lineOf([...later, responded(text("Stay at Tombo-no-yu."))])).toMatchObject([
+      { kind: "said" },
+      { kind: "steps", running: false, pending: null },
+      { kind: "said" },
+    ]);
   });
 
   it("leaves a message with no steps as it was, and a line for each message's own steps", () => {
@@ -751,8 +775,11 @@ describe("replyKeys", () => {
       { type: "text", text: "Shall I book one?" },
     ]);
     const called = responded([{ type: "toolCall", id: "call-1", name: "search", arguments: {} }]);
+    const looking = responded([...text("I'll look."), call("call-2", "web__search")], "toolUse");
 
-    expect([...replyKeys([asked, said, called])]).toEqual([[`said-${said.id}-1`, said.id]]);
+    expect([...replyKeys([asked, looking, said, called])]).toEqual([
+      [`said-${said.id}-1`, said.id],
+    ]);
   });
 });
 
@@ -849,7 +876,8 @@ describe("withoutFinishedSteps", () => {
 
     expect(project(trimmed, [], zone).items).toEqual(hidden(events));
     expect(withoutFinishedSteps(trimmed)).toEqual(trimmed);
-    expect(JSON.stringify(trimmed)).not.toMatch(/shell|Looking|Where to look/);
+    expect(JSON.stringify(trimmed)).toMatch(/Looking/);
+    expect(JSON.stringify(trimmed)).not.toMatch(/shell|Where to look/);
   });
 
   it("keeps the files Lumkin sent, before the words that follow them", () => {

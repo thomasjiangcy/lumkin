@@ -1,0 +1,24 @@
+diff --git a/dist/OpenAiLanguageModel.js b/dist/OpenAiLanguageModel.js
+index 310f4f5b71bf15ec5d8b17a6b7b732d699c2ed31..97ff01aa8671f5c8232db0e5d9f62e5f61b6c991 100644
+--- a/dist/OpenAiLanguageModel.js
++++ b/dist/OpenAiLanguageModel.js
+@@ -379,6 +379,9 @@ const prepareMessages = /*#__PURE__*/Effect.fnUntraced(function* ({
+                     type: "message",
+                     role: "assistant",
+                     status: part.options.openai?.status ?? "completed",
++                    ...(part.options.openai?.phase == null ? undefined : {
++                      phase: part.options.openai.phase
++                    }),
+                     content: [{
+                       type: "output_text",
+                       text: part.text,
+@@ -1715,6 +1718,9 @@ const makeStreamResponse = /*#__PURE__*/Effect.fnUntraced(function* ({
+                     openai: {
+                       ...annotations,
+                       ...makeItemIdMetadata(event.item.id),
++                      ...(event.item.phase == null ? undefined : {
++                        phase: event.item.phase
++                      }),
+                       ...(refusals.length > 0 ? {
+                         refusal: refusals.map(part => part.refusal).join("\n\n")
+                       } : undefined)

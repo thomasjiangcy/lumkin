@@ -4,6 +4,11 @@ const stops = repliedStops.map((stop) => `'${stop}'`).join();
 
 export const isReply = `(events.type = 'model-responded' and events.data ->> 'stopReason' in (${stops}))`;
 
+export const isPreamble = `(events.type = 'model-responded'
+  and events.data ->> 'stopReason' = 'toolUse'
+  and exists (select 1 from json_each(events.data, '$.content') as part
+    where part.value ->> 'type' = 'text' and trim(part.value ->> 'text') <> ''))`;
+
 export const isWorking = (thread: string) => `(
   exists (select 1 from queue where queue.thread_id = ${thread})
   or coalesce(
