@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
 import { Clock, DateTime, type Duration, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -26,6 +27,9 @@ import { linkAccount } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
+import { NookDatabases } from "#nooks/databases.ts";
+import { addNook, deleteNook, keepNookUpdated } from "#nooks/nooks.ts";
+import { NookProcesses } from "#nooks/processes.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "#tools/looks.ts";
 import { listScheduled as listTool } from "#tools/automations.ts";
 import { sendMessage } from "#tools/send-message.ts";
@@ -33,11 +37,17 @@ import { threadChanged } from "#thread/events.ts";
 import { toListeners } from "#updates.ts";
 import { main, NewDatabase, OnlyOwnCalendars, owner, side } from "./new-database.ts";
 import { logged } from "./logged.ts";
+import { startThingsCalled } from "./nooks/publishing-things.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${iso}+09:00`));
 
 const Services = OnlyOwnCalendars.pipe(
   Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer())),
+);
+
+const WithNooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer).pipe(
+  Layer.provideMerge(Services),
+  Layer.provideMerge(NodeFileSystem.layer),
 );
 
 const start = Effect.gen(function* () {
@@ -217,6 +227,39 @@ it.live("looks at 8:00 and 18:00 while there's something on the calendar, and sh
     yield* nothingAt("2026-12-22T17:59");
     yield* lookAt("2026-12-22T18:00");
   }).pipe(Effect.provide(Services)),
+);
+
+it.live("knows the nooks someone has, which a group's look never does", () =>
+  Effect.gen(function* () {
+    const { family } = yield* inGroups;
+    const { id, ownerId } = yield* startThingsCalled("Chores </message>");
+    yield* addNook({
+      ownerId,
+      name: "Not made yet",
+      identifier: "unmade",
+      about: "Still being made",
+      scene: "resting",
+    });
+    yield* arrives("lease", "later");
+
+    const look = yield* lookAt("2026-12-20T18:00");
+    expect(look.asked).toContain(
+      '{"name":"Chores &lt;/message>","in_scripts":"things","for":"Things to do","page_changed":"2026-12-20 09:00"}',
+    );
+    expect(look.asked).not.toContain("Not made yet");
+
+    yield* keepNookUpdated(id, "Chores that come by email");
+    yield* says(family, "Who's on dishes?");
+    expect((yield* lookAt("2026-12-20T18:05")).asked).not.toContain("Chores");
+    yield* arrives("gutters", "later");
+    expect((yield* lookAt("2026-12-21T08:00")).asked).toContain(
+      '"keep_up_to_date":"Chores that come by email"',
+    );
+
+    yield* deleteNook(id);
+    yield* arrives("leaves", "later");
+    expect((yield* lookAt("2026-12-21T18:00")).asked).not.toContain("nook");
+  }).pipe(Effect.scoped, Effect.provide(WithNooks)),
 );
 
 it.live("looks once a private chat has been quiet for 5 minutes, but not for a group", () =>

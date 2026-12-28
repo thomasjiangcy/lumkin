@@ -3,6 +3,7 @@ import { untagged } from "#prompt/tag.ts";
 import { eventsNote } from "#prompt/texts.ts";
 import { timesIn } from "#calendar/times.ts";
 import type { Occurrence } from "#calendar/rows.ts";
+import type { Nook } from "#nooks/nooks.ts";
 
 const introduction =
   "You've never written to them by yourself. If you do now, also say in one short sentence that you look out for things they should know and speak up only when something matters, and that they can ask you to stop or tell you what to leave out.";
@@ -11,6 +12,28 @@ const introductionToAGroup =
   "You've never written here by yourself. If you do now, also say in one short sentence that you speak up here when something would help them, and that anyone here can ask you to stop.";
 
 const longestNotes = 400;
+
+const aboutNooks = `Each is a small page of theirs, with data of its own. When something new clearly belongs in one, read that nook with codemode first. If it isn't in there yet, you can offer to add it, but an offer alone never needs saying before the next set time. Don't offer what's already in there, and leave nooks alone that nothing new is about. You can't change them here, so never say you have.`;
+
+const nooksPart = (nooks: ReadonlyArray<Nook>, zone: string) => {
+  const rows = nooks.flatMap(({ name, identifier, about, changedAt, keepUpdated }) =>
+    changedAt === null
+      ? []
+      : [
+          {
+            name,
+            in_scripts: identifier,
+            for: about,
+            page_changed: minute(changedAt, zone),
+            keep_up_to_date: keepUpdated || undefined,
+          },
+        ],
+  );
+
+  return rows.length === 0
+    ? []
+    : [`# Their nooks\n\n${aboutNooks}\n\n${untagged(jsonLines(rows))}`];
+};
 
 interface Held {
   readonly heldAt: number;
@@ -54,6 +77,7 @@ export const lookRequest = ({
   next,
   held,
   events,
+  nooks,
   first,
 }: {
   readonly id: string;
@@ -65,6 +89,7 @@ export const lookRequest = ({
   readonly next: number;
   readonly held: ReadonlyArray<Held>;
   readonly events: ReadonlyArray<Occurrence>;
+  readonly nooks: ReadonlyArray<Nook>;
   readonly first: boolean;
 }) => {
   const nextTime = `${weekday(next, zone)} ${minute(next, zone)}`;
@@ -98,5 +123,6 @@ export const lookRequest = ({
         })),
       ),
     )}`,
+    ...nooksPart(nooks, zone),
   ].join("\n\n");
 };
