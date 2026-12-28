@@ -20,6 +20,7 @@ import {
   twoPeople,
   using,
 } from "./home.ts";
+import { publishingIn, startThingsCalled } from "./nooks/publishing-things.ts";
 
 interface ToolCall {
   readonly name: string;
@@ -195,6 +196,7 @@ const requestsFor = (
   signIn: string,
   chatGptState: string,
   modelUrl: string,
+  nook: { readonly id: string; readonly first: number },
 ): ReadonlyArray<Request> => {
   const { thread } = ids;
   const hello = { type: "text", text: "Hello." };
@@ -343,6 +345,25 @@ const requestsFor = (
     { to: "DELETE /connections/files/old", refused: 403 },
     { to: "POST /connections/model", body: { provider: "openai_api" } },
     { to: "POST /connections/openai", body: { url: `${modelUrl}/v1`, key: "mine" } },
+    { to: "GET /api/nooks" },
+    { to: "GET /api/nooks/:id", params: { id: nook.id }, refused: 404 },
+    {
+      to: "GET /api/nooks/:id/versions/:version/page",
+      params: { id: nook.id, version: String(nook.first) },
+      refused: 404,
+    },
+    {
+      to: "POST /api/nooks/:id/calls",
+      params: { id: nook.id },
+      body: { function: "items", input: { done: false }, version: nook.first },
+      refused: 404,
+    },
+    {
+      to: "POST /api/nooks/:id/page-failures",
+      params: { id: nook.id },
+      body: { message: "Mine." },
+      refused: 404,
+    },
   ];
 };
 
@@ -524,6 +545,10 @@ it.live(
             elsewhere,
             stateIn(JSON.parse(chatGpt.text).url),
             his.model.url,
+            yield* startThingsCalled(`${ana.word} things`).pipe(
+              Effect.provide(publishingIn(home.root)),
+              Effect.scoped,
+            ),
           );
           const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 

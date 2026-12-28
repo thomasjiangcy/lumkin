@@ -37,11 +37,11 @@ export const asOwner = (id: string, ownerId: string) => (name: string, input: Sc
     JSON.parse(json),
   );
 
-export const startThings = Effect.gen(function* () {
+export const startThingsCalled = Effect.fnUntraced(function* (name: string) {
   const ownerId = yield* operatorId;
   const id = yield* addNook({
     ownerId,
-    name: "Things",
+    name,
     identifier: "things",
     about: "Things to do",
     scene: "ticking",
@@ -56,6 +56,8 @@ export const startThings = Effect.gen(function* () {
 
   return { id, ownerId, first, call: asOwner(id, ownerId) };
 });
+
+export const startThings = startThingsCalled("Things");
 
 export const withColumn = (files: Files, column: string): Files => ({
   ...files,

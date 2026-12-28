@@ -70,7 +70,6 @@ const DefaultModel = ServerConnectors.pipe(
       Places.layer,
       withTelegramFiles(Telegram.layer),
       ServerCalendars,
-      ServerNooks,
       Servers.pipe(Layer.provideMerge(LocalGoogle)),
       BundledClaudeCode,
     ),
@@ -97,7 +96,8 @@ it.live("reports that it is unavailable when the database is closed", () =>
   Effect.gen(function* () {
     const databaseScope = yield* Scope.make();
     const database = yield* Layer.buildWithScope(
-      Layer.merge(Database, ApplePush.layer).pipe(
+      Layer.merge(ServerNooks, ApplePush.layer).pipe(
+        Layer.provideMerge(Database),
         Layer.provideMerge(Owner),
         Layer.provide(TemporaryData),
       ),
