@@ -13,7 +13,9 @@ const introductionToAGroup =
 
 const longestNotes = 400;
 
-const aboutNooks = `Each is a small page of theirs, with data of its own. When something new clearly belongs in one, read that nook with codemode first. If it isn't in there yet, you can offer to add it, but an offer alone never needs saying before the next set time. Don't offer what's already in there, and leave nooks alone that nothing new is about. You can't change them here, so never say you have.`;
+const aboutNooks = `Each is a small page of theirs, with data of its own. When something new clearly belongs in one, read that nook with codemode first. If it isn't in there yet, you can offer to add it, but an offer alone never needs saying before the next set time. Don't offer what's already in there, and leave nooks alone that nothing new is about.
+
+Where keep_up_to_date says so, they've asked you to do that without asking: add it yourself with codemode, once you've read that it isn't in there, and only what they described. If you can't tell what to put in, ask. Then tell them in one line what you added, which can wait for the next set time too. Never change anything else in a nook, and never say you have.`;
 
 const nooksPart = (nooks: ReadonlyArray<Nook>, zone: string) => {
   const rows = nooks.flatMap(({ name, identifier, about, changedAt, keepUpdated }) =>

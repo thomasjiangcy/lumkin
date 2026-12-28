@@ -13,7 +13,7 @@ import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
 import { LocalGoogle, main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
 
-const inChat = { readOnly: false, byItself: false };
+const inChat = { readOnly: false, changes: "asked-for" } as const;
 
 const context = { threadId: main, callId: "call_0" };
 
@@ -74,7 +74,7 @@ const tools = () => {
 };
 
 const run = (code: string, readOnly = false) =>
-  codemode({ readOnly, byItself: false })
+  codemode({ readOnly, changes: readOnly ? "none" : "asked-for" })
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -113,7 +113,7 @@ it.live("has only what's said to be read only when that's all it may use", () =>
   Effect.gen(function* () {
     yield* connected;
 
-    const [section] = yield* scriptTools({ readOnly: true, byItself: false });
+    const [section] = yield* scriptTools({ readOnly: true, changes: "none" });
     expect(section === undefined ? "" : render([section])).toMatch(
       /signature\.\ntest\.weather_now: Says the weather\.$/,
     );
@@ -121,7 +121,7 @@ it.live("has only what's said to be read only when that's all it may use", () =>
       "[Returned]\n21",
     );
     const refused = yield* Effect.flip(
-      codemode({ readOnly: true, byItself: false }).run(
+      codemode({ readOnly: true, changes: "none" }).run(
         { code: "return await test.add({ a: 1, b: 2 });" },
         context,
       ),

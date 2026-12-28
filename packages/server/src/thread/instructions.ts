@@ -27,9 +27,18 @@ const preamble =
 const looking =
   "You can only look things up here, not change anything. If the work needs a change, say so in your message.";
 
-export const instructionsIn = (kind: Kind, readOnly: boolean): Sections => [
+const lookingAndKeeping =
+  "You can only look things up here, not change anything, except what's in a nook they asked you to keep up to date. If the work needs any other change, say so in your message.";
+
+export const instructionsIn = (
+  kind: Kind,
+  readOnly: boolean,
+  { keepsNooks = false }: { readonly keepsNooks?: boolean } = {},
+): Sections => [
   { name: "Identity", text: identities[kind] },
   { name: "Finishing the job", text: finishing },
   ...(isAutomation(kind) || kind === "nook" ? [] : [{ name: "Before you start", text: preamble }]),
-  ...(readOnly ? [{ name: "What you can do", text: looking }] : []),
+  ...(readOnly
+    ? [{ name: "What you can do", text: keepsNooks ? lookingAndKeeping : looking }]
+    : []),
 ];

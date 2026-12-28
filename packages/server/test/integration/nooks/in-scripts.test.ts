@@ -1,10 +1,13 @@
 import { expect, it } from "@effect/vitest";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option } from "effect";
 import { NoSuchElementError } from "effect/Cause";
 import { SqlClient } from "effect/sql";
 
 import { runDue } from "#automations/runs.ts";
+import { startRun } from "#automations/start.ts";
+import { Wakeup } from "#thread/wakeup.ts";
+import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
@@ -66,6 +69,20 @@ const automation = Effect.fnUntraced(function* (id: string, readOnly: boolean) {
   `;
 
   return yield* textsIn(run?.threadId ?? "");
+});
+
+const look = Effect.gen(function* () {
+  yield* setUpLooks();
+  const { id } = Option.getOrThrow(Option.fromUndefinedOr(yield* theOwnersLook));
+  const now = yield* Clock.currentTimeMillis;
+  const { threadId } = yield* startRun(id, now, now, {
+    text: "Is there anything new?",
+    recent: [],
+    arrivals: { told: [], new: [] },
+  });
+
+  yield* (yield* Wakeup).wake;
+  return yield* textsIn(threadId);
 });
 
 it.live("lists a nook's functions for scripts, and says when they change", () =>
@@ -132,18 +149,25 @@ it.live("changes a nook from a chat, but never from a run nobody started", () =>
         "[The script failed: TypeError: things has no addItem. It has items, item.]",
       ];
       expect(yield* automation("00000000-0000-4000-8000-000000000021", false)).toEqual(refused);
+      expect(yield* look).toEqual(refused);
       const [asked] = (yield* calls(url)).slice(-1);
       expect(JSON.stringify(asked.messages)).toContain("You can only read it here.");
+      expect(JSON.stringify(asked.messages)).toContain("not change anything. If the work");
 
       yield* keepNookUpdated(id, "What's run out, from what we say here");
       expect(yield* automation("00000000-0000-4000-8000-000000000022", true)).toEqual(refused);
       expect(yield* automation("00000000-0000-4000-8000-000000000023", false)).toEqual([
         '[Returned]\n[\n  "Bread",\n  "Bread"\n]',
       ]);
-      expect(render(yield* scriptTools({ readOnly: false, byItself: true }))).toContain(
+      expect(yield* look).toEqual(['[Returned]\n[\n  "Bread",\n  "Bread",\n  "Bread"\n]']);
+      const [told] = (yield* calls(url)).slice(-1);
+      expect(JSON.stringify(told.messages)).toContain(
+        "not change anything, except what's in a nook they asked you to keep up to date.",
+      );
+      expect(render(yield* scriptTools({ readOnly: true, changes: "kept-updated" }))).toContain(
         `They asked you to keep it up to date, without asking each time: "What's run out, from what we say here". Tell them what you changed.`,
       );
-      expect(render(yield* scriptTools({ readOnly: true, byItself: true }))).toContain(
+      expect(render(yield* scriptTools({ readOnly: true, changes: "none" }))).toContain(
         "You can only read it here.",
       );
     }),
@@ -228,7 +252,7 @@ it.live("tells a script what went wrong, and gives it a function's signature", (
   ),
 );
 
-const alone = { readOnly: false, byItself: true };
+const alone = { readOnly: false, changes: "kept-updated" } as const;
 
 const inThings = Effect.fnUntraced(function* (run: ScriptRun, called: string) {
   const [things] = yield* nooksFor(run);
@@ -250,7 +274,7 @@ it.live("asks again at every call whether a run may change a nook", () =>
 
       yield* keepNookUpdated(id, "What's run out");
       const add = yield* inThings(alone, "addItem");
-      const read = yield* inThings({ readOnly: true, byItself: true }, "item");
+      const read = yield* inThings({ readOnly: true, changes: "none" }, "item");
 
       yield* add({ title: "Bread" });
       yield* publishNook(id, ownerId, {
@@ -343,7 +367,7 @@ it.live("keeps a nook's name when a service is connected under the same one", ()
       yield* textsIn(main);
 
       expect(yield* call("items", { done: false })).toMatchObject([{ title: "Bread" }]);
-      const told = render(yield* scriptTools({ readOnly: false, byItself: false }));
+      const told = render(yield* scriptTools({ readOnly: false, changes: "asked-for" }));
       expect(told).not.toContain("Adds it somewhere else");
     }),
   ),

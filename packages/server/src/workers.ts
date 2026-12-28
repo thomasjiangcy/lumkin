@@ -28,6 +28,7 @@ import { inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
 import { takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
+import { keepsNooks } from "#nooks/nooks.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
@@ -80,6 +81,12 @@ const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build
 const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const kind = yield* kindOf(threadId);
   const readOnly = yield* onlyReads(threadId);
+  const look = yield* lookIn(threadId);
+  const changesNooks = !isAutomation(kind)
+    ? "asked-for"
+    : readOnly && Option.isNone(look)
+      ? "none"
+      : "kept-updated";
   const { forThread } = yield* Environments;
   const environment = yield* forThread(threadId);
   const search = yield* Search;
@@ -89,8 +96,10 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const instructions: Sections = inGroup(kind)
     ? instructionsIn(kind, readOnly)
     : [
-        ...instructionsIn(kind, readOnly),
-        ...(yield* scriptTools({ readOnly, byItself: isAutomation(kind) })),
+        ...instructionsIn(kind, readOnly, {
+          keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
+        }),
+        ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
       ];
   const connectors = yield* Connectors;
@@ -116,7 +125,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const tools = toolsFor(
     kind,
     readOnly,
-    { operator: yield* isOperator, makesNooks: yield* MakesNooks },
+    { operator: yield* isOperator, makesNooks: yield* MakesNooks, changesNooks },
     search,
     mcp,
     environment,
@@ -126,7 +135,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   );
 
   return {
-    tools: Option.match(yield* lookIn(threadId), {
+    tools: Option.match(look, {
       onNone: () => tools,
       onSome: (look) => toolsForLook(tools, look, services),
     }),

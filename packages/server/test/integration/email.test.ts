@@ -23,7 +23,7 @@ import { startMcpServer } from "./mcp-server.ts";
 import { main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
 import { startThings } from "./nooks/publishing-things.ts";
 
-const inChat = { readOnly: false, byItself: false };
+const inChat = { readOnly: false, changes: "asked-for" } as const;
 
 const returnAddress = "http://localhost/connections/google/finish";
 const ana = "ana@example.com";
