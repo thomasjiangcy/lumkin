@@ -160,9 +160,17 @@ export const setLookedAt = Effect.fnUntraced(function* (threadId: string, page: 
 export const countTry = Effect.fnUntraced(function* (threadId: string, passed: boolean) {
   const sql = yield* SqlClient.SqlClient;
 
-  yield* sql`
-    update nook_builds set failed_tries = ${passed ? sql.literal("0") : sql.literal("failed_tries + 1")}
-    where thread_id = ${threadId}
+  if (passed) {
+    return yield* sql`update nook_builds set failed_tries = 0 where thread_id = ${threadId}`;
+  }
+  const reply = sql`(
+    select coalesce(max(seq), 0) from events
+    where thread_id = ${threadId} and type = 'model-responded'
+  )`;
+
+  return yield* sql`
+    update nook_builds set failed_tries = failed_tries + 1, failed_in = ${reply}
+    where thread_id = ${threadId} and failed_in is not ${reply}
   `;
 });
 

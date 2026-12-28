@@ -19,6 +19,9 @@ const colourWritten = (css: string) =>
     )
     .find((colour) => colour !== undefined);
 
+const fontNamed =
+  /font-family\s*:(?!\s*(?:var\(--(?:display|sans)\)|inherit)\s*(?:!important\s*)?(?:[;}]|$))|font\s*:[^;]*["'][A-Z]/;
+
 export const problemsInStyles = (css: string) => {
   const raw = colourWritten(css);
 
@@ -31,7 +34,7 @@ export const problemsInStyles = (css: string) => {
     ...(/@import|url\(\s*["']?(?:https?:)?\/\//i.test(css)
       ? ["page.css loads something from the network, which is blocked."]
       : []),
-    ...(/font-family|font\s*:[^;]*["'][A-Z]/.test(css)
+    ...(fontNamed.test(css)
       ? ["page.css sets a font by name. Use var(--display) or var(--sans)."]
       : []),
     ...(usesEmoji(css) ? ["page.css uses emoji. Draw it, or use an Icon."] : []),

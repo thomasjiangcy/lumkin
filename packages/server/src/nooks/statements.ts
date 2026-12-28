@@ -140,7 +140,7 @@ export const readStatements = (file: string, code: string, page: string): Statem
     if (!whole) {
       if (given) {
         problems.push(
-          `${at}: SQL has to be one plain string, with ? for values, never put together from pieces.`,
+          `${at}: SQL has to be one plain string, with ? for values, never put together from pieces with + or \${}. A long one can go over several lines between backticks.`,
         );
       }
       continue;

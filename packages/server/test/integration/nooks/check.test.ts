@@ -246,6 +246,17 @@ const planted: ReadonlyArray<
   ],
 ];
 
+it.live("takes the nook's own typefaces by name", () =>
+  Effect.gen(function* () {
+    const { problems } = yield* checked({
+      ...things,
+      "page.css": ".x { font-family: var(--display); }\n.y { font-family:var(--sans) }\n",
+    });
+
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(Checking)),
+);
+
 it.live("takes a nook that's right", () =>
   Effect.gen(function* () {
     const { problems, built, results } = yield* checked(things, {
