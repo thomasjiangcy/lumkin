@@ -11,7 +11,6 @@ import { GroupMembers } from "#external/group-members.ts";
 import { NookChanges, whoHas } from "#nooks/changes.ts";
 import { nooksInGroup } from "#nooks/nooks.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
-import { MakesNooks } from "#tools/registry.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
 import { chatting } from "../chatting.ts";
@@ -149,10 +148,7 @@ const inAGroup = <A, E>(
             }),
           });
         }),
-      () =>
-        lumkinWith({ telegram: Telegram.layerAt(bot.url, layer) }).pipe(
-          Layer.provide(Layer.succeed(MakesNooks, true)),
-        ),
+      () => lumkinWith({ telegram: Telegram.layerAt(bot.url, layer) }),
     );
   }).pipe(Effect.scoped);
 

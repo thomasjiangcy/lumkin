@@ -6,6 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
+import { Control } from "#control/control.ts";
 import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
 import { lumkinWith } from "#cli/serve.ts";
 import { WithoutModel } from "../embedding-model.ts";
@@ -20,7 +21,7 @@ import {
   twoPeople,
   using,
 } from "./home.ts";
-import { publishingIn, startThingsCalled } from "./nooks/publishing-things.ts";
+import { publishingIn, startThings } from "./nooks/publishing-things.ts";
 
 interface ToolCall {
   readonly name: string;
@@ -405,6 +406,11 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
       replaces: { notes: [ids.note], why: "changed" },
     },
   },
+  { name: "nook__make", arguments: { nook: "Things", brief: "Changed." } },
+  { name: "nook__keep_updated", arguments: { nook: "Things", what: "Changed" } },
+  { name: "nook__share", arguments: { nook: "Things", with: "Ben", level: "see" } },
+  { name: "nook__delete", arguments: { nook: "Things" } },
+  { name: "nook__go_back", arguments: { nook: "Things" } },
   { name: "machines__rename", arguments: { id: ids.machine, name: "Changed" } },
   { name: "thread__close_card", arguments: { card: ids.iosCard } },
   { name: "machines__remove", arguments: { id: ids.machine } },
@@ -540,15 +546,19 @@ it.live(
           const heard = yield* his.page.listen;
           const before = yield* everythingOf(ana);
           const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
+          yield* inControl(
+            home,
+            Effect.flatMap(
+              Control,
+              (control) => control`update members set name = 'Ben' where id = ${ben.id}`,
+            ),
+          );
           const requests = requestsFor(
             ids,
             elsewhere,
             stateIn(JSON.parse(chatGpt.text).url),
             his.model.url,
-            yield* startThingsCalled(`${ana.word} things`).pipe(
-              Effect.provide(publishingIn(home.root)),
-              Effect.scoped,
-            ),
+            yield* startThings.pipe(Effect.provide(publishingIn(home.root)), Effect.scoped),
           );
           const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 
@@ -569,6 +579,13 @@ it.live(
           );
           expect((yield* hers.page.ask(googleSays)).text).toContain("Google said no");
 
+          const nooks = inControl(
+            home,
+            Effect.flatMap(Control, (control) =>
+              Effect.all([control`select * from nooks`, control`select * from nook_access`]),
+            ),
+          );
+          const nooksBefore = yield* nooks;
           const triesEverything = (model: { readonly url: string }) =>
             setRules(model.url, [
               says("try", "Try everything.", [
@@ -612,8 +629,10 @@ it.live(
             names.map((name) => [name, expect.stringMatching(/^failed: /)]),
           );
           expect(JSON.stringify(yield* calls(his.model.url))).not.toContain(ana.word);
+          expect(JSON.stringify(yield* calls(his.model.url))).not.toContain("Things to do");
           expect(savedBy(ben.folder)).not.toContain(ana.word);
           expect(yield* everythingOf(ana)).toEqual(before);
+          expect(yield* nooks).toEqual(nooksBefore);
 
           const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
           const used = new Set([

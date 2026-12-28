@@ -402,7 +402,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const inGroups = toolsFor(
       "shared",
       false,
-      { operator: true, makesNooks: false, changesNooks: "none", groupWithNooks: undefined },
+      { operator: true, changesNooks: "none", groupWithNooks: undefined },
       search,
       mcp,
       environment,
@@ -419,7 +419,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const tools = toolsFor(
       "main",
       false,
-      { operator: false, makesNooks: false, changesNooks: "none", groupWithNooks: undefined },
+      { operator: false, changesNooks: "none", groupWithNooks: undefined },
       search,
       mcp,
       environment,
@@ -433,7 +433,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       const readOnly = toolsFor(
         group ? "shared-automation" : "automation",
         true,
-        { operator: false, makesNooks: false, changesNooks: "none", groupWithNooks: undefined },
+        { operator: false, changesNooks: "none", groupWithNooks: undefined },
         search,
         mcp,
         environment,

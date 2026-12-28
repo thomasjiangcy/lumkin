@@ -2,17 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { Nook } from "@lumkin/api/nooks.ts";
-import { Lumkin } from "#cli/serve.ts";
 import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import { nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
 import { lookAtNook } from "#nooks/looking.ts";
 import { addNook, keepNookUpdated, type Level } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo, publishNook, tryNook } from "#nooks/publishing.ts";
-import { MakesNooks } from "#tools/registry.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
   eventually,
@@ -87,178 +85,163 @@ const chattingAs = Effect.fnUntraced(function* (home: Home, person: Person) {
   return { page, url, does };
 });
 
-const makesNooks = () => Lumkin.pipe(Layer.provide(Layer.succeed(MakesNooks, true)));
-
 const writesIn = (home: Home, id: string) =>
   inFile(join(home.root, "nooks", id, "nook.db"), (database) =>
     database.prepare("select member_id, through, function from writes order by seq").all(),
   );
 
 it.live("lets someone do at each level what it says, by every address, and nothing after", () =>
-  twoPeople(
-    ([me, noor], home) =>
-      Effect.gen(function* () {
-        const { id, first } = yield* thingsIn(home);
-        yield* inControl(home, nameNoor);
-        yield* inDatabase(me, (database) =>
-          database.exec(
-            "insert into identities (id, person_id, provider, external_id, name, created_at) select 'a', id, 'telegram', '1', 'Sam', 0 from people where owner = 1",
-          ),
-        );
-        const mine = yield* chattingAs(home, me);
-        const theirs = yield* using(home, noor);
-        const share = (level: string) =>
-          mine.does("nook__share", { nook: "things", with: "noor", level });
-        const call = (name: string, input: Schema.Json) =>
-          theirs.ask(`/api/nooks/${id}/calls`, { function: name, input, version: first });
-        const outcomes = Effect.gen(function* () {
-          const all = yield* Effect.all([
-            theirs.ask(`/api/nooks/${id}`),
-            theirs.ask(`/api/nooks/${id}/versions/${first}/page`),
-            theirs.ask(`/api/nooks/${id}/page-failures`, { message: "Broke" }),
-            call("items", { done: false }),
-            call("addItem", { title: "Eggs" }),
-          ]);
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id, first } = yield* thingsIn(home);
+      yield* inControl(home, nameNoor);
+      yield* inDatabase(me, (database) =>
+        database.exec(
+          "insert into identities (id, person_id, provider, external_id, name, created_at) select 'a', id, 'telegram', '1', 'Sam', 0 from people where owner = 1",
+        ),
+      );
+      const mine = yield* chattingAs(home, me);
+      const theirs = yield* using(home, noor);
+      const share = (level: string) =>
+        mine.does("nook__share", { nook: "things", with: "noor", level });
+      const call = (name: string, input: Schema.Json) =>
+        theirs.ask(`/api/nooks/${id}/calls`, { function: name, input, version: first });
+      const outcomes = Effect.gen(function* () {
+        const all = yield* Effect.all([
+          theirs.ask(`/api/nooks/${id}`),
+          theirs.ask(`/api/nooks/${id}/versions/${first}/page`),
+          theirs.ask(`/api/nooks/${id}/page-failures`, { message: "Broke" }),
+          call("items", { done: false }),
+          call("addItem", { title: "Eggs" }),
+        ]);
 
-          return all.map(({ status }) => status);
-        });
-        const listed = Effect.map(theirs.ask("/api/nooks"), ({ text }) =>
-          Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Nook)))(text),
-        );
+        return all.map(({ status }) => status);
+      });
+      const listed = Effect.map(theirs.ask("/api/nooks"), ({ text }) =>
+        Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Nook)))(text),
+      );
 
-        expect(yield* listed).toEqual([]);
-        expect(yield* outcomes).toEqual([404, 404, 404, 404, 404]);
+      expect(yield* listed).toEqual([]);
+      expect(yield* outcomes).toEqual([404, 404, 404, 404, 404]);
 
-        expect(yield* share("see")).toBe(
-          "Noor can see what's in it. It's among their nooks now, and their Lumkin can use it too. They haven't been told.",
-        );
-        expect(yield* listed).toMatchObject([{ id, name: "Things", sharedBy: { name: "Sam" } }]);
-        expect(yield* outcomes).toEqual([200, 200, 204, 200, 403]);
+      expect(yield* share("see")).toBe(
+        "Noor can see what's in it. It's among their nooks now, and their Lumkin can use it too. They haven't been told.",
+      );
+      expect(yield* listed).toMatchObject([{ id, name: "Things", sharedBy: { name: "Sam" } }]);
+      expect(yield* outcomes).toEqual([200, 200, 204, 200, 403]);
 
-        yield* share("use");
-        expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
+      yield* share("use");
+      expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
 
-        yield* share("change");
-        expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
+      yield* share("change");
+      expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
 
-        expect(yield* share("")).toBe("Things isn't shared with Noor any more.");
-        expect(yield* listed).toEqual([]);
-        expect(yield* outcomes).toEqual([404, 404, 404, 404, 404]);
-        expect(yield* mine.does("nook__share", { nook: "Things", with: "Ana", level: "use" })).toBe(
-          "Nobody here is called Ana. There's Noor.",
-        );
-      }),
-    makesNooks,
+      expect(yield* share("")).toBe("Things isn't shared with Noor any more.");
+      expect(yield* listed).toEqual([]);
+      expect(yield* outcomes).toEqual([404, 404, 404, 404, 404]);
+      expect(yield* mine.does("nook__share", { nook: "Things", with: "Ana", level: "use" })).toBe(
+        "Nobody here is called Ana. There's Noor.",
+      );
+    }),
   ),
 );
 
 it.live("shows each other's changes at once, and closes when the sharing stops", () =>
-  twoPeople(
-    ([me, noor], home) =>
-      Effect.gen(function* () {
-        const { id } = yield* thingsIn(home);
-        yield* inControl(home, nameNoor);
-        const mine = yield* chattingAs(home, me);
-        const share = (level: string) =>
-          mine.does("nook__share", { nook: "Things", with: "Noor", level });
-        const browser = yield* withBrowser;
-        const [ours, theirs] = yield* Effect.all([
-          signedInTab(browser, home, me.id),
-          signedInTab(browser, home, noor.id),
-        ]);
-        const add = async (tab: typeof ours, title: string) => {
-          const page = tab.frameLocator("iframe");
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      yield* inControl(home, nameNoor);
+      const mine = yield* chattingAs(home, me);
+      const share = (level: string) =>
+        mine.does("nook__share", { nook: "Things", with: "Noor", level });
+      const browser = yield* withBrowser;
+      const [ours, theirs] = yield* Effect.all([
+        signedInTab(browser, home, me.id),
+        signedInTab(browser, home, noor.id),
+      ]);
+      const add = async (tab: typeof ours, title: string) => {
+        const page = tab.frameLocator("iframe");
 
-          await page.getByRole("button", { name: "Add" }).click();
-          await page.getByRole("textbox", { name: "Name" }).fill(title);
-          await page.getByRole("button", { name: "Save" }).click();
-        };
+        await page.getByRole("button", { name: "Add" }).click();
+        await page.getByRole("textbox", { name: "Name" }).fill(title);
+        await page.getByRole("button", { name: "Save" }).click();
+      };
 
-        yield* Effect.promise(async () => {
-          await theirs.goto(`${home.url}/nooks`);
-          await theirs.getByText("No nooks yet").waitFor();
-        });
-        yield* share("see");
-        yield* Effect.promise(async () => {
-          await theirs.getByRole("link", { name: "Things" }).click();
-          await ours.goto(`${home.url}/nooks/${id}`);
-          await theirs.frameLocator("iframe").getByText("Bread").waitFor();
-          await add(theirs, "Eggs");
-          await theirs
-            .frameLocator("iframe")
-            .getByText("You can only look at this nook.")
-            .waitFor();
-          await add(ours, "Rice");
-          await theirs.frameLocator("iframe").getByText("Rice").waitFor();
-        });
-        yield* share("use");
-        yield* Effect.promise(async () => {
-          await theirs.frameLocator("iframe").getByRole("button", { name: "Save" }).click();
-          await ours.frameLocator("iframe").getByText("Eggs").waitFor();
-        });
-        yield* share("");
-        yield* Effect.promise(async () => {
-          await theirs.getByText("This nook isn't here any more.").waitFor();
-          expect(await theirs.locator("iframe").count()).toBe(0);
-          expect(await ours.locator("iframe").count()).toBe(1);
-        });
-      }),
-    makesNooks,
+      yield* Effect.promise(async () => {
+        await theirs.goto(`${home.url}/nooks`);
+        await theirs.getByText("No nooks yet").waitFor();
+      });
+      yield* share("see");
+      yield* Effect.promise(async () => {
+        await theirs.getByRole("link", { name: "Things" }).click();
+        await ours.goto(`${home.url}/nooks/${id}`);
+        await theirs.frameLocator("iframe").getByText("Bread").waitFor();
+        await add(theirs, "Eggs");
+        await theirs.frameLocator("iframe").getByText("You can only look at this nook.").waitFor();
+        await add(ours, "Rice");
+        await theirs.frameLocator("iframe").getByText("Rice").waitFor();
+      });
+      yield* share("use");
+      yield* Effect.promise(async () => {
+        await theirs.frameLocator("iframe").getByRole("button", { name: "Save" }).click();
+        await ours.frameLocator("iframe").getByText("Eggs").waitFor();
+      });
+      yield* share("");
+      yield* Effect.promise(async () => {
+        await theirs.getByText("This nook isn't here any more.").waitFor();
+        expect(await theirs.locator("iframe").count()).toBe(0);
+        expect(await ours.locator("iframe").count()).toBe(1);
+      });
+    }),
   ),
 );
 
 it.live("leaves sharing, deleting and keeping it up to date to its owner", () =>
-  twoPeople(
-    ([, noor], home) =>
-      Effect.gen(function* () {
-        const { id } = yield* thingsIn(home);
-        const theirs = yield* chattingAs(home, noor);
-        const script = (code: string) => theirs.does("codemode", { code });
-        const tried = Effect.gen(function* () {
-          return [
-            yield* theirs.does("nook__delete", { nook: "Things" }),
-            yield* theirs.does("nook__keep_updated", { nook: "Things", what: "All" }),
-            yield* theirs.does("nook__share", { nook: "Things", with: "Ana", level: "see" }),
-          ];
-        });
-        const onlyTheirs = Array.from(
-          { length: 3 },
-          () => "Only its owner can do that with Someone's Things.",
-        );
-        const cantChange =
-          "Someone's Things can only be changed by its owner and whoever they let change it. What's in it is another matter.";
+  twoPeople(([, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const theirs = yield* chattingAs(home, noor);
+      const script = (code: string) => theirs.does("codemode", { code });
+      const tried = Effect.gen(function* () {
+        return [
+          yield* theirs.does("nook__delete", { nook: "Things" }),
+          yield* theirs.does("nook__keep_updated", { nook: "Things", what: "All" }),
+          yield* theirs.does("nook__share", { nook: "Things", with: "Ana", level: "see" }),
+        ];
+      });
+      const onlyTheirs = Array.from(
+        { length: 3 },
+        () => "Only its owner can do that with Someone's Things.",
+      );
+      const cantChange =
+        "Someone's Things can only be changed by its owner and whoever they let change it. What's in it is another matter.";
 
-        yield* inControl(home, givenTo(id, second, "see"));
-        expect(yield* tried).toEqual(onlyTheirs);
-        expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toBe(cantChange);
-        expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toBe(
-          cantChange,
-        );
-        expect(yield* script("return Object.keys(things);")).toBe(
-          '[Returned]\n[\n  "items",\n  "item"\n]',
-        );
+      yield* inControl(home, givenTo(id, second, "see"));
+      expect(yield* tried).toEqual(onlyTheirs);
+      expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toBe(cantChange);
+      expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toBe(cantChange);
+      expect(yield* script("return Object.keys(things);")).toBe(
+        '[Returned]\n[\n  "items",\n  "item"\n]',
+      );
 
-        yield* inControl(home, givenTo(id, second, "use"));
-        expect(yield* tried).toEqual(onlyTheirs);
-        expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toBe(cantChange);
-        expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toBe(
-          cantChange,
-        );
-        yield* script('await things.addItem({ title: "Jam" });');
-        const asked = JSON.stringify((yield* calls(theirs.url)).at(-1).messages);
-        expect(asked).toContain("Other people write in it too");
-        expect(asked).toContain("shares with them, Things");
+      yield* inControl(home, givenTo(id, second, "use"));
+      expect(yield* tried).toEqual(onlyTheirs);
+      expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toBe(cantChange);
+      expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toBe(cantChange);
+      yield* script('await things.addItem({ title: "Jam" });');
+      const asked = JSON.stringify((yield* calls(theirs.url)).at(-1).messages);
+      expect(asked).toContain("Other people write in it too");
+      expect(asked).toContain("shares with them, Things");
 
-        yield* inControl(home, givenTo(id, second, "change"));
-        expect(yield* tried).toEqual(onlyTheirs);
-        expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toMatch(
-          /^1: Made it \(.*, by whoever set up this Lumkin\)\. In use\.$/,
-        );
-        expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toMatch(
-          /^Things is being worked on in thread /,
-        );
-      }),
-    makesNooks,
+      yield* inControl(home, givenTo(id, second, "change"));
+      expect(yield* tried).toEqual(onlyTheirs);
+      expect(yield* theirs.does("nook__go_back", { nook: "Things" })).toMatch(
+        /^1: Made it \(.*, by whoever set up this Lumkin\)\. In use\.$/,
+      );
+      expect(yield* theirs.does("nook__make", { nook: "Things", brief: "Red." })).toMatch(
+        /^Things is being worked on in thread /,
+      );
+    }),
   ),
 );
 
@@ -274,59 +257,57 @@ const newVersion = (home: Home, ...[id, ownerId, first]: readonly [string, strin
   }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
 
 it.live("keeps drafts apart, and lets go of one when they may not change the nook any more", () =>
-  twoPeople(
-    ([me, noor], home) =>
-      Effect.gen(function* () {
-        const { id, ownerId, first } = yield* thingsIn(home);
-        yield* inControl(home, nameNoor);
-        yield* inControl(home, givenTo(id, second, "change"));
-        const mine = yield* chattingAs(home, me);
-        const theirs = yield* chattingAs(home, noor);
-        const make = Effect.gen(function* () {
-          const said = yield* theirs.does("nook__make", { nook: "Things", brief: "Red." });
-          const threadId = / in thread (\S+)\. /.exec(String(said))?.[1] ?? "";
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id, ownerId, first } = yield* thingsIn(home);
+      yield* inControl(home, nameNoor);
+      yield* inControl(home, givenTo(id, second, "change"));
+      const mine = yield* chattingAs(home, me);
+      const theirs = yield* chattingAs(home, noor);
+      const make = Effect.gen(function* () {
+        const said = yield* theirs.does("nook__make", { nook: "Things", brief: "Red." });
+        const threadId = / in thread (\S+)\. /.exec(String(said))?.[1] ?? "";
 
-          yield* inDatabase(noor, (database) =>
-            database
-              .prepare("select 1 from nook_builds where thread_id = ? and state = 'failed'")
-              .get(threadId),
-          ).pipe(
-            Effect.filterOrFail((ended) => ended !== undefined),
-            eventually,
-          );
-          return threadId;
-        });
-
-        const threadId = yield* make;
-        expect(existsSync(draftOf(noor, id))).toBe(true);
-        expect(existsSync(draftOf(me, id))).toBe(false);
-
-        yield* inControl(home, givenTo(id, second, "use"));
-        yield* newVersion(home, id, ownerId, first);
-        const asked = (yield* calls(theirs.url)).length;
-        yield* theirs.page.ask(`/threads/${threadId}/messages`, {
-          content: [{ type: "text", text: "Now blue." }],
-        });
         yield* inDatabase(noor, (database) =>
-          database.prepare("select 1 from nook_messages where state = 'failed'").all(),
+          database
+            .prepare("select 1 from nook_builds where thread_id = ? and state = 'failed'")
+            .get(threadId),
         ).pipe(
-          Effect.filterOrFail((told) => told.length === 2),
+          Effect.filterOrFail((ended) => ended !== undefined),
           eventually,
         );
-        expect(existsSync(draftOf(noor, id))).toBe(false);
-        const later = (yield* calls(theirs.url)).slice(asked);
-        expect(JSON.stringify(later)).not.toContain("Now blue.");
+        return threadId;
+      });
 
-        yield* inControl(home, givenTo(id, second, "change"));
-        yield* make;
-        yield* Effect.try(() => readFileSync(join(draftOf(noor, id), "notes.md"), "utf8")).pipe(
-          Effect.filterOrFail((notes) => notes.includes("surprise")),
-          eventually,
-        );
-        yield* mine.does("nook__share", { nook: "Things", with: "Noor", level: "see" });
-        expect(existsSync(draftOf(noor, id))).toBe(false);
-      }),
-    makesNooks,
+      const threadId = yield* make;
+      expect(existsSync(draftOf(noor, id))).toBe(true);
+      expect(existsSync(draftOf(me, id))).toBe(false);
+
+      yield* inControl(home, givenTo(id, second, "use"));
+      yield* newVersion(home, id, ownerId, first);
+      const asked = (yield* calls(theirs.url)).length;
+      yield* theirs.page.ask(`/threads/${threadId}/messages`, {
+        content: [{ type: "text", text: "Now blue." }],
+      });
+      yield* inDatabase(noor, (database) =>
+        database.prepare("select 1 from nook_messages where state = 'failed'").all(),
+      ).pipe(
+        Effect.filterOrFail((told) => told.length === 2),
+        eventually,
+      );
+      expect(existsSync(draftOf(noor, id))).toBe(false);
+      const later = (yield* calls(theirs.url)).slice(asked);
+      expect(JSON.stringify(later)).not.toContain("Now blue.");
+
+      yield* inControl(home, givenTo(id, second, "change"));
+      yield* make;
+      yield* Effect.try(() => readFileSync(join(draftOf(noor, id), "notes.md"), "utf8")).pipe(
+        Effect.filterOrFail((notes) => notes.includes("surprise")),
+        eventually,
+      );
+      yield* mine.does("nook__share", { nook: "Things", with: "Noor", level: "see" });
+      expect(existsSync(draftOf(noor, id))).toBe(false);
+    }),
   ),
 );
 
@@ -364,47 +345,45 @@ it.live("passes on what others wrote about a nook as one line of plain text", ()
 );
 
 it.live("never guesses whose nook they mean", () =>
-  twoPeople(
-    ([, noor], home) =>
-      Effect.gen(function* () {
-        const { id } = yield* thingsIn(home);
-        const third = "00000000-0000-4000-8000-0000000000c1";
-        const nookFor = (ownerId: string, identifier: string) =>
-          addNook({
-            ownerId,
-            name: "Things",
-            identifier,
-            about: "Things to do",
-            scene: "resting",
-          }).pipe(
-            Effect.tap((id) => publishNook(id, ownerId, { ...restyled(0), basedOn: undefined })),
-          );
-        const [kims, own] = yield* Effect.gen(function* () {
-          yield* Effect.flatMap(
-            Control,
-            (control) =>
-              control`insert into members (id, name, created_at) values (${third}, 'Kim', 9)`,
-          );
-          return [yield* nookFor(third, "things"), yield* nookFor(second, "things")] as const;
-        }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
-        yield* inControl(home, givenTo(id, second, "change"));
-        yield* inControl(home, givenTo(kims, second, "change"));
-        const theirs = yield* chattingAs(home, noor);
-        const list = (nook: string) => theirs.does("nook__go_back", { nook });
+  twoPeople(([, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const third = "00000000-0000-4000-8000-0000000000c1";
+      const nookFor = (ownerId: string, identifier: string) =>
+        addNook({
+          ownerId,
+          name: "Things",
+          identifier,
+          about: "Things to do",
+          scene: "resting",
+        }).pipe(
+          Effect.tap((id) => publishNook(id, ownerId, { ...restyled(0), basedOn: undefined })),
+        );
+      const [kims, own] = yield* Effect.gen(function* () {
+        yield* Effect.flatMap(
+          Control,
+          (control) =>
+            control`insert into members (id, name, created_at) values (${third}, 'Kim', 9)`,
+        );
+        return [yield* nookFor(third, "things"), yield* nookFor(second, "things")] as const;
+      }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
+      yield* inControl(home, givenTo(id, second, "change"));
+      yield* inControl(home, givenTo(kims, second, "change"));
+      const theirs = yield* chattingAs(home, noor);
+      const list = (nook: string) => theirs.does("nook__go_back", { nook });
 
-        expect(yield* list("Things")).not.toContain(", by ");
-        yield* theirs.does("nook__delete", { nook: "Things" });
-        expect(yield* list("Things")).toBe("Things is back, with its data.");
-        yield* inControl(
-          home,
-          Effect.flatMap(Control, (control) => control`delete from nooks where id = ${own}`),
-        );
-        expect(yield* list("Things")).toBe(
-          "More than one nook is called Things: Someone's Things, Kim's Things. Say whose.",
-        );
-        expect(yield* list("kim's things")).toContain(", by Kim");
-      }),
-    makesNooks,
+      expect(yield* list("Things")).not.toContain(", by ");
+      yield* theirs.does("nook__delete", { nook: "Things" });
+      expect(yield* list("Things")).toBe("Things is back, with its data.");
+      yield* inControl(
+        home,
+        Effect.flatMap(Control, (control) => control`delete from nooks where id = ${own}`),
+      );
+      expect(yield* list("Things")).toBe(
+        "More than one nook is called Things: Someone's Things, Kim's Things. Say whose.",
+      );
+      expect(yield* list("kim's things")).toContain(", by Kim");
+    }),
   ),
 );
 

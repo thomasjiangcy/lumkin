@@ -94,10 +94,6 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   { defaultValue: () => inEveryThread },
 );
 
-export const MakesNooks = Context.Reference<boolean>("lumkin/MakesNooks", {
-  defaultValue: () => false,
-});
-
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
   tag: Context.Key<Identifier, Shape>,
@@ -120,12 +116,10 @@ export const toolsFor = (
   readOnly: boolean,
   {
     operator,
-    makesNooks,
     changesNooks,
     groupWithNooks,
   }: {
     readonly operator: boolean;
-    readonly makesNooks: boolean;
     readonly changesNooks: ScriptRun["changes"];
     readonly groupWithNooks: GroupChat | undefined;
   },
@@ -255,15 +249,15 @@ export const toolsFor = (
     fetchAgain,
     listen,
     ...notes,
-    ...(makesNooks && !byThemselves
-      ? [
+    ...(byThemselves
+      ? []
+      : [
           withContext(withService(makeNook, McpServers, mcp), services),
           withContext(keepUpdated, services),
           withContext(withService(goBack, McpServers, mcp), services),
           withContext(share, services),
           withContext(deleteNook, services),
-        ]
-      : []),
+        ]),
     ...scheduling,
     ...files,
   ]);
