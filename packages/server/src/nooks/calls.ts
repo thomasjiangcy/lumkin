@@ -8,7 +8,7 @@ import { NoSuchNook, usableNook } from "./nooks.ts";
 import { NookFailed, NookProcesses } from "./processes.ts";
 import { liveVersion, recordFailure } from "./versions.ts";
 
-const todayHere = Effect.gen(function* () {
+export const todayHere = Effect.gen(function* () {
   const now = yield* DateTime.now;
   const local = DateTime.setZoneNamed(now, yield* ownersZone);
 

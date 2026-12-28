@@ -31,9 +31,9 @@ const checked = Effect.fnUntraced(function* (
 
   return yield* checkNook({
     files,
-    published,
+    published: () => Effect.succeed(published),
     offer,
-    data: from,
+    data: { from, to: join(folder, "check.db") },
     calls,
     callerId: "ana",
     today: "2026-12-28",
@@ -344,6 +344,9 @@ it.live("keeps published migrations as they were, and in order", () =>
     expect(yield* problemsWith({ "migrations/first.sql": first })).toEqual([
       "migrations/first.sql should be named like migrations/0001.sql.",
       "migrations/0001.sql is missing.",
+    ]);
+    expect(yield* problemsWith({ "migrations/0001.sql": first, "parts.tsx": "" })).toEqual([
+      "parts.tsx isn't part of a nook. Delete it, or put what it does in page.tsx.",
     ]);
   }).pipe(Effect.provide(Checking)),
 );

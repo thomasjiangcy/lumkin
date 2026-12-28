@@ -13,7 +13,7 @@ import { callNook } from "#nooks/calls.ts";
 import { nookFolder, NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
-import { addVersion } from "#nooks/versions.ts";
+import { addVersion, makeLive } from "#nooks/versions.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inNewDataDirectory, nothing, Owner } from "../new-database.ts";
 
@@ -43,7 +43,15 @@ const greeter = Effect.gen(function* () {
   const sql = yield* open(id);
   const functions = yield* Effect.promise(() => describe(program));
 
-  yield* addVersion({ files: {}, program, functions, threadId: null }).pipe(
+  yield* addVersion({
+    files: {},
+    program,
+    functions,
+    page: "",
+    summary: "Made it",
+    threadId: null,
+  }).pipe(
+    Effect.flatMap((seq) => makeLive(seq)),
     Effect.provideService(SqlClient.SqlClient, sql),
   );
 

@@ -5,6 +5,26 @@ import { Refused } from "./refused.ts";
 
 export type Migrations = ReadonlyArray<{ readonly name: string; readonly sql: string }>;
 
+const migrationName = /^migrations\/(\d{4}\.sql)$/;
+
+export const isMigration = (path: string) => migrationName.test(path);
+
+export const migrationsIn = (files: Readonly<Record<string, string>>): Migrations =>
+  Object.entries(files)
+    .flatMap(([path, sql]) => {
+      const name = migrationName.exec(path)?.[1];
+
+      return name === undefined ? [] : [{ name, sql }];
+    })
+    .toSorted((one, other) => one.name.localeCompare(other.name));
+
+export const startsWith = (migrations: Migrations, first: Migrations) =>
+  first.every(({ name, sql }, index) => {
+    const same = migrations[index];
+
+    return same?.name === name && same.sql === sql;
+  });
+
 const never = new Set<number>([
   constants.SQLITE_ATTACH,
   constants.SQLITE_DETACH,
@@ -70,12 +90,14 @@ const guard = (database: DatabaseSync) => {
 
 const uniqueIndex = /create\s+unique\s+index[^;]*?\son\s+["`[]?(\w+)/gi;
 
-const ranSoFar = (database: DatabaseSync) =>
-  Number(database.prepare("pragma user_version").get()?.["user_version"]);
+export const versionOfData = (file: string) => {
+  using database = new DatabaseSync(file, { readOnly: true });
 
-export const migrate = (file: string, migrations: Migrations) => {
+  return Number(database.prepare("pragma user_version").get()?.["user_version"]);
+};
+
+export const migrate = (file: string, migrations: Migrations, version: number) => {
   using database = new DatabaseSync(file);
-  const ran = ranSoFar(database);
   const before = new Set(
     database
       .prepare("select lower(name) as name from sqlite_schema where type = 'table'")
@@ -86,7 +108,7 @@ export const migrate = (file: string, migrations: Migrations) => {
   database.exec(`pragma max_page_count = ${mostPages}`);
   guard(database);
   database.exec("begin immediate");
-  for (const { name, sql } of migrations.slice(ran)) {
+  for (const { name, sql } of migrations) {
     for (const [, table = ""] of sql.matchAll(uniqueIndex)) {
       if (before.has(table.toLowerCase())) {
         throw new Refused(
@@ -111,8 +133,6 @@ export const migrate = (file: string, migrations: Migrations) => {
   if (!database.isTransaction) {
     throw new Refused("A migration can't end the transaction.");
   }
-  database.exec(`pragma user_version = ${migrations.length}`);
+  database.exec(`pragma user_version = ${version}`);
   database.exec("commit");
-
-  return migrations.slice(ran).map(({ name }) => name);
 };

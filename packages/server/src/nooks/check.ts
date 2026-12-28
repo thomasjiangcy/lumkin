@@ -8,7 +8,7 @@ import { runtime, unpacked } from "#unpacked.ts";
 import { NookFunction } from "./functions.ts";
 import type { Look, Offer } from "./look.ts";
 import { readLook } from "./look.ts";
-import type { Migrations } from "./migrating.ts";
+import { isMigration, migrationsIn } from "./migrating.ts";
 import { type AskNook, NookProcesses } from "./processes.ts";
 import { problemsInStyles, usesEmoji } from "./style.ts";
 import { runTool } from "./tools.ts";
@@ -35,7 +35,7 @@ export type Checked = {
 
 const longestFile = 200_000;
 const needed = ["functions.ts", "page.tsx", "page.css", "look.json"];
-const migrationName = /^migrations\/(\d{4}\.sql)$/;
+const known = new Set([...needed, "notes.md"]);
 
 const Functions = Schema.fromJsonString(Schema.Array(NookFunction));
 const Read = Schema.fromJsonString(
@@ -69,30 +69,23 @@ const typesFolder = Effect.flatMap(runtime, (directory) =>
   ),
 );
 
-const migrationsIn = (files: Files): Migrations =>
-  Object.keys(files)
-    .flatMap((path) => {
-      const name = migrationName.exec(path)?.[1];
-
-      return name === undefined ? [] : [{ name, sql: files[path] ?? "" }];
-    })
-    .toSorted((one, other) => one.name.localeCompare(other.name));
-
-const problemsInFiles = (files: Files, published: Files) => {
+const problemsInFiles = (files: Files) => {
   const missing = needed.filter((path) => files[path] === undefined);
   const migrations = migrationsIn(files);
-  const before = migrationsIn(published);
 
   return [
     ...missing.map((path) => `${path} is missing.`),
     ...Object.entries(files).flatMap(([path, text]) =>
       text.length > longestFile ? [`${path} is longer than ${longestFile / 1000} KB.`] : [],
     ),
-    ...Object.keys(files).flatMap((path) =>
-      path.startsWith("migrations/") && !migrationName.test(path)
+    ...Object.keys(files).flatMap((path) => {
+      if (known.has(path) || isMigration(path)) {
+        return [];
+      }
+      return path.startsWith("migrations/")
         ? [`${path} should be named like migrations/0001.sql.`]
-        : [],
-    ),
+        : [`${path} isn't part of a nook. Delete it, or put what it does in page.tsx.`];
+    }),
     ...(migrations.length === 0 ? ["migrations/0001.sql is missing."] : []),
     ...migrations.flatMap(({ name }, index) => {
       const expected = `${String(index + 1).padStart(4, "0")}.sql`;
@@ -101,13 +94,15 @@ const problemsInFiles = (files: Files, published: Files) => {
         ? []
         : [`migrations/${name} should be ${expected}, as they're numbered in order.`];
     }),
-    ...before.flatMap(({ name, sql }) =>
-      files[`migrations/${name}`] === sql
-        ? []
-        : [`migrations/${name} was published before, so it can't change. Add a new file.`],
-    ),
   ];
 };
+
+const problemsInPublished = (files: Files, published: Files) =>
+  migrationsIn(published).flatMap(({ name, sql }) =>
+    files[`migrations/${name}`] === sql
+      ? []
+      : [`migrations/${name} was published before, so it can't change. Add a new file.`],
+  );
 
 const notThere = (names: ReadonlyArray<string>, message: string) =>
   names.map((name) => ({ name, message }));
@@ -284,7 +279,7 @@ const stopped = (problems: ReadonlyArray<string>): Checked => ({
 
 export const checkNook = Effect.fn("nooks.check")(function* ({
   files,
-  published = {},
+  published = () => Effect.succeed({}),
   offer,
   data,
   calls = [],
@@ -292,14 +287,14 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
   today,
 }: {
   readonly files: Files;
-  readonly published?: Files;
+  readonly published?: (dataVersion: number) => Effect.Effect<Files>;
   readonly offer?: Offer | undefined;
-  readonly data: string;
+  readonly data: { readonly from: string; readonly to: string };
   readonly calls?: ReadonlyArray<SampleCall>;
   readonly callerId: string;
   readonly today: string;
 }) {
-  const wrong = problemsInFiles(files, published);
+  const wrong = problemsInFiles(files);
 
   if (wrong.length > 0) {
     return stopped(wrong);
@@ -307,11 +302,19 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
   const { using } = yield* NookProcesses;
   const { "functions.ts": functionsTs = "", "page.tsx": pageTsx = "" } = files;
 
-  return yield* using(data, (ask) =>
+  return yield* using(data.to, (ask) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const folder = yield* fs.makeTempDirectoryScoped();
-      const migrated = yield* refusal(ask({ type: "migrate", migrations: migrationsIn(files) }));
+      const version = Number(yield* ask({ type: "copy", ...data }));
+      const before = yield* published(version);
+      const changed = problemsInPublished(files, before);
+
+      if (changed.length > 0) {
+        return stopped(changed);
+      }
+      const migrations = migrationsIn(files).slice(migrationsIn(before).length);
+      const migrated = yield* refusal(ask({ type: "migrate", migrations, version }));
 
       if (Result.isFailure(migrated)) {
         return stopped([migrated.failure]);

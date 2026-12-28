@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import { dataDirectory } from "#data-directory.ts";
 import { databaseIn } from "#database/open.ts";
+import { finishRestoring } from "./copies.ts";
 import { migrations } from "./migrations/index.ts";
 import { keptNookIds } from "./nooks.ts";
 
@@ -26,7 +27,13 @@ export class NookDatabases extends Context.Service<
     Effect.gen(function* () {
       const data = yield* dataDirectory;
       const databases = yield* LayerMap.make(
-        (id: string) => Layer.fresh(databaseIn(join(data, "nooks", id), "nook.db", migrations)),
+        (id: string) => {
+          const folder = join(data, "nooks", id);
+
+          return Layer.effectDiscard(finishRestoring(folder)).pipe(
+            Layer.provideMerge(Layer.fresh(databaseIn(folder, "nook.db", migrations))),
+          );
+        },
         { idleTimeToLive: Duration.infinity },
       );
       const open = (id: string) =>
