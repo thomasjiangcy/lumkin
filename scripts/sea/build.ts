@@ -61,6 +61,7 @@ for (const file of ptyFiles) {
   assets[`node-pty/${file}`] = join(pty, file);
 }
 
+carry(join(root, "packages/server/src/skills"), "skills", /\.ts$/);
 assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
 assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
 
