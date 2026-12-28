@@ -803,4 +803,9 @@ export const zhHans: Words = {
   permissionsCamera: "用于扫描将此应用连接到 Lumkin 的二维码，以及拍摄你要发送的照片和视频。",
   permissionsMicrophone: "用于为你要发送的视频录制声音。",
   permissionsSavePhotos: "用于保存 Lumkin 中的照片和视频。",
+  nookPageClose: "关闭",
+  nookPageUndo: "撤销",
+  nookPageBroke: "这里出了点问题。",
+  nookPageRetry: "重试",
+  nookPageNoAnswer: "Lumkin 没有回应。请稍后重试。",
 };

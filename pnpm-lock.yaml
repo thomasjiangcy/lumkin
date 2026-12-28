@@ -358,6 +358,9 @@ importers:
       '@lumkin/api':
         specifier: workspace:*
         version: link:../api
+      '@lumkin/nook':
+        specifier: workspace:*
+        version: link:../nook
       '@lumkin/words':
         specifier: workspace:*
         version: link:../words
