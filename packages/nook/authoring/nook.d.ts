@@ -1,6 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 
-type Functions = typeof import("./functions");
+type Functions = typeof import("nook/functions");
 type Name = {
   [K in keyof Functions]: Functions[K] extends NookFunction<any, any> ? K : never;
 }[keyof Functions];

@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import {
   Clock,
   Context,
@@ -13,7 +11,6 @@ import {
   Semaphore,
 } from "effect";
 
-import { dataDirectory } from "#data-directory.ts";
 import { type FromProgram, startProgram, type Stopped } from "#programs.ts";
 import type { Answer, Ask, Start } from "./program.ts";
 
@@ -31,7 +28,7 @@ type Running = {
   idleSince: number | undefined;
 };
 
-type AskNook = (ask: Ask) => Effect.Effect<string, NookFailed>;
+export type AskNook = (ask: Ask) => Effect.Effect<string, NookFailed>;
 
 const tooSlow = (within: Duration.Duration) =>
   `It took longer than ${Duration.toSeconds(within)}s, so it was stopped.`;
@@ -45,7 +42,6 @@ const unexpected = ({ message }: Stopped) =>
 
 const makeProcesses = ({ idle, call }: Limits) =>
   Effect.gen(function* () {
-    const data = yield* dataDirectory;
     const scope = yield* Effect.scope;
     const slots = yield* Semaphore.make(most);
     const locks = new Map<string, Semaphore.Semaphore>();
@@ -53,31 +49,31 @@ const makeProcesses = ({ idle, call }: Limits) =>
     let starting = 0;
     const crowded = () => processes.size + starting > most;
 
-    const lockFor = (id: string) => {
-      const lock = locks.get(id) ?? Semaphore.makeUnsafe(1);
-      locks.set(id, lock);
+    const lockFor = (file: string) => {
+      const lock = locks.get(file) ?? Semaphore.makeUnsafe(1);
+      locks.set(file, lock);
 
       return lock;
     };
 
-    const stop = Effect.fnUntraced(function* (id: string, running: Running) {
-      if (processes.get(id) === running) {
-        processes.delete(id);
+    const stop = Effect.fnUntraced(function* (file: string, running: Running) {
+      if (processes.get(file) === running) {
+        processes.delete(file);
         yield* Scope.close(running.scope, Exit.void);
       }
     });
 
     const stopLongestIdle = Effect.suspend(() => {
       const [longest] = [...processes]
-        .flatMap(([id, running]) =>
-          running.idleSince === undefined ? [] : [{ id, running, since: running.idleSince }],
+        .flatMap(([file, running]) =>
+          running.idleSince === undefined ? [] : [{ file, running, since: running.idleSince }],
         )
         .sort((one, other) => one.since - other.since);
 
-      return longest === undefined ? Effect.void : stop(longest.id, longest.running);
+      return longest === undefined ? Effect.void : stop(longest.file, longest.running);
     });
 
-    const start = Effect.fnUntraced(function* (id: string) {
+    const start = Effect.fnUntraced(function* (file: string) {
       if (crowded()) {
         yield* stopLongestIdle;
       }
@@ -86,39 +82,39 @@ const makeProcesses = ({ idle, call }: Limits) =>
       const processScope = yield* Scope.make();
       yield* Scope.addFinalizer(processScope, slots.release(1));
       const { ask, stopped } = yield* startProgram<Start, Ask, Answer>("nook", {
-        file: join(data, "nooks", id, "data.db"),
+        file,
       }).pipe(
         Scope.provide(processScope),
         Effect.onError(() => Scope.close(processScope, Exit.void)),
       );
       const running: Running = { ask, scope: processScope, idleSince: undefined };
 
-      processes.set(id, running);
+      processes.set(file, running);
       yield* stopped.pipe(
-        Effect.catch(() => stop(id, running)),
+        Effect.catch(() => stop(file, running)),
         Effect.forkIn(scope),
       );
 
       return running;
     });
 
-    const rest = Effect.fnUntraced(function* (id: string, running: Running) {
+    const rest = Effect.fnUntraced(function* (file: string, running: Running) {
       if (crowded()) {
-        return yield* stop(id, running);
+        return yield* stop(file, running);
       }
       const since = yield* Clock.currentTimeMillis;
       running.idleSince = since;
 
       yield* Effect.sleep(idle).pipe(
         Effect.andThen(
-          Effect.suspend(() => (running.idleSince === since ? stop(id, running) : Effect.void)),
+          Effect.suspend(() => (running.idleSince === since ? stop(file, running) : Effect.void)),
         ),
         Effect.forkIn(scope),
       );
     });
 
     const asking =
-      (id: string, running: Running): AskNook =>
+      (file: string, running: Running): AskNook =>
       (ask) =>
         running.ask(ask).pipe(
           Effect.timeoutOrElse({
@@ -130,7 +126,7 @@ const makeProcesses = ({ idle, call }: Limits) =>
               ? new NookFailed({ message: tooBig })
               : unexpected(stopped),
           ),
-          Effect.tapError(() => stop(id, running)),
+          Effect.tapError(() => stop(file, running)),
           Effect.flatMap((answer) =>
             answer.type === "returned"
               ? Effect.succeed(answer.json)
@@ -138,15 +134,15 @@ const makeProcesses = ({ idle, call }: Limits) =>
           ),
         );
 
-    const using = <A, E, R>(id: string, use: (ask: AskNook) => Effect.Effect<A, E, R>) =>
+    const using = <A, E, R>(file: string, use: (ask: AskNook) => Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
         const running =
-          processes.get(id) ??
+          processes.get(file) ??
           (yield* Effect.acquireUseRelease(
             Effect.sync(() => {
               starting += 1;
             }),
-            () => Effect.catchTag(start(id), "Stopped", unexpected),
+            () => Effect.catchTag(start(file), "Stopped", unexpected),
             () =>
               Effect.sync(() => {
                 starting -= 1;
@@ -154,15 +150,15 @@ const makeProcesses = ({ idle, call }: Limits) =>
           ));
         running.idleSince = undefined;
 
-        return yield* use(asking(id, running)).pipe(Effect.ensuring(rest(id, running)));
+        return yield* use(asking(file, running)).pipe(Effect.ensuring(rest(file, running)));
       }).pipe(
-        (work) => lockFor(id).withPermit(work),
+        (work) => lockFor(file).withPermit(work),
         Effect.forkIn(scope),
         Effect.flatMap(Fiber.join),
       );
 
     yield* Effect.addFinalizer(() =>
-      Effect.forEach([...processes], ([id, running]) => stop(id, running), { discard: true }),
+      Effect.forEach([...processes], ([file, running]) => stop(file, running), { discard: true }),
     );
 
     return { using };

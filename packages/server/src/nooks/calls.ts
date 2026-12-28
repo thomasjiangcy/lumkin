@@ -2,7 +2,7 @@ import { DateTime, Effect, Option, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ownersZone } from "#settings.ts";
-import { NookDatabases } from "./databases.ts";
+import { nookData, NookDatabases } from "./databases.ts";
 import type { Caller } from "./functions.ts";
 import { NoSuchNook, usableNook } from "./nooks.ts";
 import { NookFailed, NookProcesses } from "./processes.ts";
@@ -32,7 +32,7 @@ export const callNook = Effect.fn("nooks.call")(function* (
 
   const sql = yield* open(id);
 
-  return yield* using(id, (ask) =>
+  return yield* using(yield* nookData(id), (ask) =>
     Effect.gen(function* () {
       const { program, functions } = yield* liveVersion().pipe(
         Effect.provideService(SqlClient.SqlClient, sql),

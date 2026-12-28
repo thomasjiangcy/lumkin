@@ -4,7 +4,7 @@ import { Duration, Effect, Layer } from "effect";
 import { NookProcesses } from "#nooks/processes.ts";
 import { asking, fiveNooks } from "./misbehaving.ts";
 
-const Processes = NookProcesses.layer.pipe(Layer.provide(fiveNooks));
+const Processes = NookProcesses.layer.pipe(Layer.provideMerge(fiveNooks));
 
 it.live("reads and writes, and tells a function who is asking and what day it is", () =>
   Effect.gen(function* () {
@@ -72,7 +72,7 @@ it.live("stops what takes too long, even in the middle of writing, and goes on a
     expect((yield* ask("items")).map(({ title }: { title: string }) => title)).toEqual(["Milk"]);
   }).pipe(
     Effect.provide(
-      NookProcesses.layerWith({ call: Duration.seconds(1) }).pipe(Layer.provide(fiveNooks)),
+      NookProcesses.layerWith({ call: Duration.seconds(1) }).pipe(Layer.provideMerge(fiveNooks)),
     ),
   ),
 );
@@ -97,7 +97,7 @@ it.live("stops what uses too much memory or computes too much, and returns too m
     );
   }).pipe(
     Effect.provide(
-      NookProcesses.layerWith({ call: Duration.seconds(50) }).pipe(Layer.provide(fiveNooks)),
+      NookProcesses.layerWith({ call: Duration.seconds(50) }).pipe(Layer.provideMerge(fiveNooks)),
     ),
   ),
 );
