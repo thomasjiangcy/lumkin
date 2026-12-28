@@ -861,5 +861,10 @@
   "nookPage.undo": "撤销",
   "nookPage.broke": "这里出了点问题。",
   "nookPage.retry": "重试",
-  "nookPage.noAnswer": "Lumkin 没有回应。请稍后重试。"
+  "nookPage.noAnswer": "Lumkin 没有回应。请稍后重试。",
+  "nookPage.home": "返回 Lumkin",
+  "nookPage.refresh": "刷新",
+  "nookPage.newer": "这个小角落有更新。请刷新后继续。",
+  "nookPage.gone": "这个小角落已经不在了。",
+  "nookPage.oldBrowser": "请更新浏览器后再打开小角落。"
 }

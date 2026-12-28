@@ -887,5 +887,10 @@
   "nookPage.undo": "Undo",
   "nookPage.broke": "Something went wrong here.",
   "nookPage.retry": "Try again",
-  "nookPage.noAnswer": "Lumkin didn't answer. Try again in a moment."
+  "nookPage.noAnswer": "Lumkin didn't answer. Try again in a moment.",
+  "nookPage.home": "Back to Lumkin",
+  "nookPage.refresh": "Refresh",
+  "nookPage.newer": "This nook has changed. Refresh to go on.",
+  "nookPage.gone": "This nook isn't here any more.",
+  "nookPage.oldBrowser": "Update your browser to open nooks."
 }
