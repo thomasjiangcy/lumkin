@@ -10,7 +10,7 @@ import {
   type FrameLocator,
   type Page,
 } from "playwright-core";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, path), "utf8");
 
@@ -114,7 +114,9 @@ it("goes back to where you were on the page", () =>
 
       await page.goBack();
       await nook.getByRole("heading", { name: "Things" }).waitFor();
-      await expect.poll(() => nook.locator("html").evaluate((html) => html.scrollTop)).toBe(left);
+      await vi.waitFor(async () =>
+        expect(await nook.locator("html").evaluate((html) => html.scrollTop)).toBe(left),
+      );
     },
     { path: "/?items=40" },
   ));
@@ -290,7 +292,7 @@ it("ticks from anywhere on the row", () =>
     async (_, nook) => {
       const row = nook.getByRole("listitem").filter({ hasText: "Item 2" });
       await row.click({ position: { x: 150, y: 20 } });
-      await expect.poll(() => row.getByRole("checkbox").isChecked()).toBe(true);
+      await vi.waitFor(async () => expect(await row.getByRole("checkbox").isChecked()).toBe(true));
       expect(await nook.getByRole("checkbox", { checked: true }).count()).toBe(1);
     },
     { path: "/?items=3" },
