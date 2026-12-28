@@ -11,6 +11,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { MemberApi, NoRoom, TooLarge } from "@lumkin/api";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
+import { ApplePushHandlers } from "#connections/apple-push-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
 import { ClaudePlanHandlers } from "#connections/claude-plan-handlers.ts";
 import { disconnect } from "#connections/disconnect.ts";
@@ -44,6 +45,7 @@ import { download } from "#files/download.ts";
 import { fillInFiles, upload } from "#files/uploads.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
+import { NotificationsHandlers } from "#notifications/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
@@ -236,12 +238,14 @@ const Routes = Layer.mergeAll(
       ParallelHandlers,
       TelegramHandlers,
       CloudflareHandlers,
+      ApplePushHandlers,
       LocalTranscriptionHandlers,
       FileStoreHandlers,
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,
       SignInsHandlers,
+      NotificationsHandlers,
     ]),
     Layer.provide(SignedInAsMember),
   ),

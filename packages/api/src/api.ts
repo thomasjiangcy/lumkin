@@ -12,6 +12,7 @@ import { Language } from "./languages.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
+import { ApplePushGroup } from "./connections/apple-push.ts";
 import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
@@ -21,6 +22,7 @@ import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Dimensions, Text } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
+import { NotificationsGroup } from "./notifications.ts";
 import {
   AuthenticationResponse,
   CreationOptions,
@@ -495,10 +497,12 @@ export const MemberApi = HttpApi.make("member")
   .add(TelegramGroup)
   .add(GoogleGroup)
   .add(CloudflareGroup)
+  .add(ApplePushGroup)
   .add(LocalTranscriptionGroup)
   .add(FileStoreGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
-  .add(SignInsGroup);
+  .add(SignInsGroup)
+  .add(NotificationsGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

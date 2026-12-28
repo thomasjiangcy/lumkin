@@ -783,6 +783,23 @@ const gardens = {
   ],
 };
 
+it.live("reads the main thread too, without a line above what's new", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, { ...props, showing: 1 });
+    const loaded = { ...gardens, parent: null };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", loaded)
+      .expectExact(MarkRead.make({ thread: "main", upTo: 12 }))
+      .resolve(MarkRead, undefined)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expect(Locator.text("New"))
+      .toHaveCount(0)
+      .loaded("thread", { ...loaded, readUpTo: 12 });
+  }),
+);
+
 it.live("reads a thread as far as it shows, and opens at what's new since it was last read", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, { ...props, thread: uuid(3), showing: 1 });

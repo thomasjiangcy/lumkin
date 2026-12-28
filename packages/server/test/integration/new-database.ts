@@ -13,6 +13,7 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
@@ -79,6 +80,7 @@ export const inNewDataDirectory = <A, E, R>(
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return Layer.provideMerge(knownIds, layer).pipe(
+      Layer.provideMerge(ApplePush.layer),
       Layer.provideMerge(Owner),
       Layer.provideMerge(
         ConfigProvider.layerAdd(
@@ -165,7 +167,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         ),
       ),
     ),
-    Layer.provideMerge(Database),
+    Layer.provideMerge(Layer.merge(Database, ApplePush.layer)),
   );
 
 export const ServerDatabase = serverDatabase();

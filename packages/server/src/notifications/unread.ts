@@ -1,0 +1,75 @@
+import { Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { UpcomingEvent } from "@lumkin/api/events.ts";
+import { Id } from "@lumkin/api/ids.ts";
+import { isInApp } from "#thread/kind.ts";
+import { isReply } from "#thread/states.ts";
+
+const Parts = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) })),
+);
+
+const Row = Schema.Struct({
+  id: Id,
+  seq: Schema.Int,
+  threadId: Id,
+  main: Schema.BooleanFromBit,
+  kind: Schema.Literals(["answer", "message", "reminder", "failed"]),
+  name: Schema.NullOr(Schema.String),
+  content: Schema.NullOr(Parts),
+  about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
+  topic: Schema.NullOr(Parts),
+  createdAt: Schema.Int,
+});
+
+const textOf = (parts: typeof Parts.Type | null) =>
+  (parts ?? [])
+    .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
+    .join("\n\n")
+    .trim();
+
+export const unreadSince = Effect.fn("notifications.unreadSince")(function* (since: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Int,
+    Result: Row,
+    execute: (since) => sql`
+      select events.id, events.seq, events.thread_id as threadId, threads.main is not null as main,
+        case
+          when events.type in ('turn-finished', 'run-failed') then 'failed'
+          when events.type <> 'sent' then 'answer'
+          when events.data ->> 'runThreadId' is null then 'reminder'
+          else 'message'
+        end as kind,
+        events.data ->> 'name' as name,
+        events.data -> 'content' as content,
+        events.data -> 'event' as about,
+        (select asked.data -> 'content' from events as asked
+          where asked.id = threads.parent_event_id) as topic,
+        events.created_at as createdAt
+      from threads cross join events on events.thread_id = threads.id
+      where events.created_at >= ${since} and ${sql.literal(isInApp)}
+        and events.seq > max(coalesce(threads.read_up_to, 0), coalesce(threads.notified_up_to, 0))
+        and (events.type in ('sent', 'run-failed') or ${sql.literal(isReply)}
+          or (events.type = 'turn-finished' and events.data ->> 'reason' = 'failed'))
+      order by events.seq
+    `,
+  });
+
+  return (yield* find(since))
+    .map(({ content, topic, ...row }) => ({ ...row, text: textOf(content), topic: textOf(topic) }))
+    .filter(({ kind, text, about }) => kind === "failed" || text !== "" || about !== null);
+});
+
+export const notifiedUpTo = Effect.fn("notifications.notifiedUpTo")(function* (
+  threadId: string,
+  seq: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update threads set notified_up_to = max(coalesce(notified_up_to, 0), ${seq})
+    where id = ${threadId}
+  `;
+});

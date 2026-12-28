@@ -12,7 +12,7 @@ CREATE TABLE threads (
       read_up_to integer,
       handed_off integer not null default 0 check (handed_off in (0, 1)),
       created_at integer not null
-    ) strict;
+    , notified_up_to integer) strict;
 
 CREATE UNIQUE INDEX one_main_thread on threads (main);
 

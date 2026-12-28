@@ -281,6 +281,22 @@ const requestsFor = (
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
     { to: "DELETE /sign-ins" },
     {
+      to: "PUT /notifications",
+      body: {
+        token: "b".repeat(64),
+        app: "io.github.lumkin.test",
+        team: "TEAM123456",
+        sandbox: false,
+        key: Buffer.alloc(32).toString("base64"),
+      },
+    },
+    { to: "DELETE /notifications" },
+    {
+      to: "POST /connections/apple-push",
+      body: { id: "ABCDE12345", key: "mine" },
+      refused: 403,
+    },
+    {
       to: "POST /connections/chatgpt/finish",
       body: { address: `http://127.0.0.1/?state=${chatGptState}&code=theirs` },
       refused: 400,

@@ -31,6 +31,7 @@ import {
   Servers,
 } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
+import { ApplePush } from "#connections/apple-push.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { ServerForOne } from "./one-person.ts";
 
@@ -94,7 +95,10 @@ it.live("reports that it is unavailable when the database is closed", () =>
   Effect.gen(function* () {
     const databaseScope = yield* Scope.make();
     const database = yield* Layer.buildWithScope(
-      Database.pipe(Layer.provideMerge(Owner), Layer.provide(TemporaryData)),
+      Layer.merge(Database, ApplePush.layer).pipe(
+        Layer.provideMerge(Owner),
+        Layer.provide(TemporaryData),
+      ),
       databaseScope,
     );
     yield* Scope.close(databaseScope, Exit.void);

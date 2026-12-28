@@ -136,8 +136,18 @@ CREATE TABLE new_sign_ins (
       telegram_chat_id text,
       telegram_message_id text,
       closed_at integer,
-      created_at integer not null,
+      created_at integer not null, notified_at integer,
       check ((telegram_chat_id is null) = (telegram_message_id is null))
     ) strict;
 
 CREATE INDEX new_sign_ins_by_member on new_sign_ins (member_id);
+
+CREATE TABLE push_devices (
+      session_id text primary key,
+      token text not null unique,
+      app text not null,
+      team text not null,
+      sandbox integer not null check (sandbox in (0, 1)),
+      key text not null,
+      created_at integer not null
+    ) strict;

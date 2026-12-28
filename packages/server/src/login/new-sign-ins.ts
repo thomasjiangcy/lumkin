@@ -59,6 +59,40 @@ export const unsentQuestions = Effect.fn("login.unsentQuestions")(function* (
   return yield* find(memberId);
 });
 
+export const unnotifiedQuestions = Effect.fn("login.unnotifiedQuestions")(function* (
+  memberId: string,
+  since: number,
+) {
+  const control = yield* Control;
+  const now = yield* Clock.currentTimeMillis;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({
+      id: Id,
+      device: Schema.fromJsonString(Device),
+      createdAt: Schema.Int,
+    }),
+    execute: (id) => control`
+      select new_sign_ins.session_id as id, new_sign_ins.device,
+        new_sign_ins.created_at as createdAt
+      from new_sign_ins join sessions on sessions.id = new_sign_ins.session_id
+      where new_sign_ins.member_id = ${id} and answer is null and notified_at is null
+        and new_sign_ins.created_at >= ${since} and expires_at > ${now}
+      order by sessions.seq
+    `,
+  });
+
+  return yield* find(memberId);
+});
+
+export const recordNotified = Effect.fn("login.recordNotified")(function* (id: string) {
+  const control = yield* Control;
+
+  yield* control`
+    update new_sign_ins set notified_at = ${yield* Clock.currentTimeMillis} where session_id = ${id}
+  `;
+});
+
 export const recordQuestion = Effect.fn("login.recordQuestion")(function* (
   id: string,
   chatId: string,

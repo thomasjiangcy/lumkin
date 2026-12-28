@@ -137,9 +137,9 @@ const threads = [
   },
 ];
 
-const layer = (url: string) =>
+export const layer = (url: string, read: (thread: string) => void = () => undefined) =>
   Layer.mergeAll(
-    MarkRead.toLayer(Effect.succeed(() => Effect.void)),
+    MarkRead.toLayer(Effect.succeed(({ thread }) => Effect.sync(() => read(thread)))),
     ReadThread.toLayer(({ thread }) =>
       Stream.make({
         ...(reads[thread] ?? reads.main),
