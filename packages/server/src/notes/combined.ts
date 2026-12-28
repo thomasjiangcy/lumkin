@@ -24,7 +24,7 @@ export const combiningInstructions = `You look after the notes that Lumkin, a pe
 
 Each note has who said it in "said_by" and when in "said_on". "known_to" has the groups that know it, or "private" if none does. "new" is true for notes you haven't seen before.
 
-Each was written from one chat, so none can say what only shows across several. Write that down: a note where notes from different days show what a person is like or what their life is like right now, and none of the notes says it. For example, what they enjoy or care about, how they decide things or like to be helped, or what's taking up their time and thoughts.
+Each was written from one chat, so none can say what only shows across several. Write that down: a note where notes from different days show what a person is like or what their life is like right now, and none of the notes says it. For example, what they enjoy or care about, how they decide things or like to be helped, what they're working towards, or what's taking up their time and thoughts.
 
 Describe the person. Leave out advice, and what follows from putting dates, times, costs or tasks side by side. Lumkin works that out when it comes up. Say only what the notes show, without guessing at feelings or reasons. Leave out what a note already says, even in other words.
 
