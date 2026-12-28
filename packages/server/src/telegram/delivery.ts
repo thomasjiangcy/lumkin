@@ -33,7 +33,6 @@ import {
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
-import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import {
   answeredQuestions,
@@ -51,6 +50,7 @@ import { fileStoreStatus } from "#files/status.ts";
 import { FileStore } from "#files/store.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
+import { ownersZone } from "#settings.ts";
 import {
   answeredSignInCard,
   cardFor,
@@ -149,8 +149,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
           ]
             .filter((said) => said !== "")
             .join("\n\n");
-    const name = about?.title ?? unsent.name;
-    const part = parts(name === null ? text : headed(name, text))[unsent.sent];
+    const part = parts(about === null ? text : headed(about.title, text))[unsent.sent];
 
     if (part !== undefined) {
       return Option.some<Next>({
@@ -342,7 +341,7 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
   origin: string,
-  group: { readonly externalThreadId: string; readonly chatId: number },
+  group: Linked,
   failed: { readonly eventId: string; readonly name: string | null; readonly why: Why | null },
 ) {
   const owner = yield* Effect.flatMap(Member, ({ id }) => accountOf(provider, id));
@@ -351,16 +350,15 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
     return;
   }
   const chatId = Number(owner.value.account);
-  const asked = yield* askedBefore(group.externalThreadId, failed.eventId);
-  const title = Option.match(asked, { onNone: () => null, onSome: ({ title }) => title });
+  const asked = yield* askedBefore(group.id, failed.eventId);
   const now = yield* Clock.currentTimeMillis;
   const words = yield* ownersWords;
   const notice = (pageLinked: "button" | "text") =>
-    groupFailureNotice(words, failed.why, chatId, origin, now, title, pageLinked, failed.name);
+    groupFailureNotice(words, failed.why, chatId, origin, now, group.name, pageLinked, failed.name);
   const question = failed.name === null ? asked : Option.none();
   const replying = Option.map(question, ({ externalId }) => ({
     ...notice("button"),
-    reply_parameters: { chat_id: group.chatId, message_id: Number(externalId) },
+    reply_parameters: { chat_id: Number(group.externalId), message_id: Number(externalId) },
   }));
 
   yield* Option.match(replying, {
@@ -441,6 +439,26 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   }
 });
 
+type Cards = readonly [Card, ...ReadonlyArray<Card>];
+
+const sendReply = (
+  telegram: typeof Telegram.Service,
+  { token }: Bot,
+  chatId: number,
+  { html, plain, previews }: Extract<Next, { kind: "reply" }>,
+  whenRefused: Card,
+) =>
+  telegram.sendMessage(token, chatId, html, { html: true, previews }).pipe(
+    Effect.catchTag("MessageRefused", (refused) =>
+      refused.chatGone
+        ? Effect.fail(refused)
+        : telegram.sendMessage(token, chatId, plain, { previews }),
+    ),
+    Effect.catchTag("MessageRefused", (refused) =>
+      refused.chatGone ? Effect.fail(refused) : telegram.sendCard(token, whenRefused),
+    ),
+  );
+
 const deliver = Effect.fn("telegram.deliver")(function* (
   telegram: typeof Telegram.Service,
   bot: PairedBot,
@@ -455,6 +473,57 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   }
   const externalThreadId = linked.value.id;
   const chatId = Number(linked.value.externalId);
+  const shared = linked.value.audience === "shared";
+
+  const failedCards = Effect.fnUntraced(function* (
+    name: string | null,
+    why: Why | null,
+  ): Effect.fn.Return<
+    Cards,
+    Effect.Error<typeof ownersWords>,
+    Effect.Services<typeof ownersWords>
+  > {
+    const now = yield* Clock.currentTimeMillis;
+    const words = yield* ownersWords;
+
+    if (shared) {
+      return [{ chat_id: chatId, text: groupFailedText(words, name), parse_mode: "HTML" }];
+    }
+    const notice = (pageLinked: "button" | "text") =>
+      name === null
+        ? failureNotice(words, why, chatId, origin, now, pageLinked)
+        : runFailureNotice(words, name, why, chatId, origin, now, pageLinked);
+
+    return [notice("button"), notice("text")];
+  });
+
+  const sending = Effect.fnUntraced(function* (next: Next) {
+    switch (next.kind) {
+      case "failed": {
+        const cards = yield* failedCards(next.name, next.why);
+
+        return Effect.map(sendFirst(telegram, bot, ...cards), ({ messageId }) => messageId);
+      }
+      case "file": {
+        const words = yield* ownersWords;
+        const linkTo = yield* Effect.cachedWithTTL(
+          shared
+            ? Effect.map(Effect.orDie(shareFile(memberId, next.file)), (token) =>
+                groupsLink(words, next.file, origin, token),
+              )
+            : Effect.succeed(ownersLink(words, next.file, origin)),
+          Duration.hours(1),
+        );
+
+        return sendFile(telegram, bot, chatId, next, linkTo);
+      }
+      case "reply": {
+        const [whenRefused] = yield* failedCards(null, null);
+
+        return sendReply(telegram, bot, chatId, next, whenRefused);
+      }
+    }
+  });
 
   if (!(yield* closeCards(telegram, bot, externalThreadId, chatId))) {
     return;
@@ -465,91 +534,22 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     if (Option.isNone(next)) {
       break;
     }
-    if (next.value.kind === "failed" && linked.value.audience === "shared") {
-      const { eventId, name, why } = next.value;
-      const sent = yield* sendLinked(telegram, bot, chatId, {
-        chat_id: chatId,
-        text: groupFailedText(yield* ownersWords, name),
-        parse_mode: "HTML",
-      });
-
-      if (Option.isNone(sent)) {
-        return;
-      }
-      yield* recordSent({
-        externalThreadId,
-        externalId: String(sent.value.messageId),
-        eventId,
-        part: 0,
-      });
-      yield* tellOwner(telegram, bot, origin, { externalThreadId, chatId }, { eventId, name, why });
-      continue;
-    }
-    if (next.value.kind === "failed") {
-      const { eventId, name, why } = next.value;
-      const now = yield* Clock.currentTimeMillis;
-      const words = yield* ownersWords;
-      const notice = (pageLinked: "button" | "text") =>
-        name === null
-          ? failureNotice(words, why, chatId, origin, now, pageLinked)
-          : runFailureNotice(words, name, why, chatId, origin, now, pageLinked);
-      const sent = yield* sendLinked(telegram, bot, chatId, notice("button"), notice("text"));
-
-      if (Option.isNone(sent)) {
-        return;
-      }
-      yield* recordSent({
-        externalThreadId,
-        externalId: String(sent.value.messageId),
-        eventId,
-        part: 0,
-      });
-      continue;
-    }
-    if (next.value.kind === "file") {
-      const { eventId, index, file } = next.value;
-      const words = yield* ownersWords;
-      const linkTo = yield* Effect.cachedWithTTL(
-        linked.value.audience === "shared"
-          ? Effect.map(Effect.orDie(shareFile(memberId, file)), (token) =>
-              groupsLink(words, file, origin, token),
-            )
-          : Effect.succeed(ownersLink(words, file, origin)),
-        Duration.hours(1),
-      );
-      const sent = yield* persist(
-        telegram,
-        bot,
-        chatId,
-        sendFile(telegram, bot, chatId, next.value, linkTo),
-      );
-
-      if (Option.isNone(sent)) {
-        return;
-      }
-      yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
-      continue;
-    }
-    const { eventId, index, html, plain, previews } = next.value;
-    const sent = yield* persist(
-      telegram,
-      bot,
-      chatId,
-      telegram
-        .sendMessage(bot.token, chatId, html, { html: true, previews })
-        .pipe(
-          Effect.catchTag("MessageRefused", (refused) =>
-            refused.chatGone
-              ? Effect.fail(refused)
-              : telegram.sendMessage(bot.token, chatId, plain, { previews }),
-          ),
-        ),
-    );
+    const sent = yield* persist(telegram, bot, chatId, yield* sending(next.value));
 
     if (Option.isNone(sent)) {
       return;
     }
-    yield* recordSent({ externalThreadId, externalId: String(sent.value), eventId, part: index });
+    const { kind, eventId } = next.value;
+
+    yield* recordSent({
+      externalThreadId,
+      externalId: String(sent.value),
+      eventId,
+      part: kind === "failed" ? 0 : next.value.index,
+    });
+    if (next.value.kind === "failed" && shared) {
+      yield* tellOwner(telegram, bot, origin, linked.value, next.value);
+    }
   }
   yield* sendCard(telegram, bot, origin, threadId, externalThreadId, chatId);
 });

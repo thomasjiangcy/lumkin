@@ -2,7 +2,11 @@ import { DateTime } from "effect";
 
 import { type ThreadOn as ThreadOnSchema, type Waiting as WaitingMessage } from "@lumkin/api";
 import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
-import { type ThreadEvent as ThreadEventSchema, type UpcomingEvent } from "@lumkin/api/events.ts";
+import {
+  isReply,
+  type ThreadEvent as ThreadEventSchema,
+  type UpcomingEvent,
+} from "@lumkin/api/events.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
 import { capital } from "@lumkin/words/capital.ts";
 import type { Why } from "@lumkin/words/failures.ts";
@@ -24,15 +28,17 @@ export type Item =
       readonly time: number | null;
       readonly waiting?: true;
     }
-  | { readonly kind: "said"; readonly key: string; readonly text: string }
+  | { readonly kind: "said"; readonly key: string; readonly seq: number; readonly text: string }
   | {
       readonly kind: "files";
       readonly key: string;
+      readonly seq: number;
       readonly files: ReadonlyArray<typeof StoredFile.Type>;
     }
   | {
       readonly kind: "sent";
       readonly key: string;
+      readonly seq: number;
       readonly automationId: string | null;
       readonly name: string | null;
       readonly text: string;
@@ -42,12 +48,14 @@ export type Item =
   | {
       readonly kind: "thought";
       readonly key: string;
+      readonly seq: number;
       readonly heading: string | null;
       readonly text: string;
     }
   | {
       readonly kind: "tool";
       readonly key: string;
+      readonly seq: number;
       readonly words: ToolWords;
       readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
       readonly outputIn: string | null;
@@ -55,17 +63,24 @@ export type Item =
     }
   | { readonly kind: "connected"; readonly key: string; readonly words: string }
   | { readonly kind: "pending"; readonly key: string }
-  | { readonly kind: "failed"; readonly key: string; readonly why: Why | null }
+  | {
+      readonly kind: "failed";
+      readonly key: string;
+      readonly seq: number;
+      readonly why: Why | null;
+    }
   | {
       readonly kind: "run-failed";
       readonly key: string;
+      readonly seq: number;
       readonly name: string;
       readonly why: Why | null;
     }
-  | { readonly kind: "stopped"; readonly key: string }
+  | { readonly kind: "stopped"; readonly key: string; readonly seq: number }
   | {
       readonly kind: "steps";
       readonly key: string;
+      readonly seq: number;
       readonly steps: ReadonlyArray<Step>;
       readonly running: boolean;
       readonly pending: string | null;
@@ -159,17 +174,24 @@ export const project = (
             items.push({
               kind: "thought",
               key: `thought-${event.id}-${index}`,
+              seq: event.seq,
               ...thoughtOf(part.thinking),
             });
           }
           if (part.type === "text" && part.text.trim() !== "") {
-            items.push({ kind: "said", key: saidKey(event, index), text: part.text });
+            items.push({
+              kind: "said",
+              key: saidKey(event, index),
+              seq: event.seq,
+              text: part.text,
+            });
           }
           if (part.type === "toolCall" && isStepPart(part)) {
             tools.set(part.id, items.length);
             items.push({
               kind: "tool",
               key: `tool-${part.id}`,
+              seq: event.seq,
               words: toolWords(part.name, part.arguments),
               state: "asked",
               outputIn: null,
@@ -194,7 +216,12 @@ export const project = (
               },
         );
         if (event.data.sent !== undefined) {
-          items.push({ kind: "files", key: `files-${event.id}`, files: event.data.sent });
+          items.push({
+            kind: "files",
+            key: `files-${event.id}`,
+            seq: event.seq,
+            files: event.data.sent,
+          });
         }
         break;
       case "answered": {
@@ -230,6 +257,7 @@ export const project = (
         items.push({
           kind: "sent",
           key: sentKey(event),
+          seq: event.seq,
           automationId: event.data.automationId ?? null,
           name: event.data.name ?? null,
           text: textOf(event.data.content),
@@ -242,6 +270,7 @@ export const project = (
         items.push({
           kind: "run-failed",
           key: `failed-${event.id}`,
+          seq: event.seq,
           name: event.data.name,
           why: event.data.error ?? null,
         });
@@ -249,10 +278,10 @@ export const project = (
       case "turn-finished":
         working = false;
         if (event.data.reason === "failed") {
-          items.push({ kind: "failed", key: `failed-${event.id}`, why });
+          items.push({ kind: "failed", key: `failed-${event.id}`, seq: event.seq, why });
         }
         if (event.data.reason === "stopped") {
-          items.push({ kind: "stopped", key: `stopped-${event.id}` });
+          items.push({ kind: "stopped", key: `stopped-${event.id}`, seq: event.seq });
         }
         break;
       case "compacted":
@@ -359,18 +388,20 @@ const isStep = (item: Item): item is Step =>
 
 const fold = (stretch: ReadonlyArray<Item>, running: boolean): ReadonlyArray<Item> => {
   const last = stretch.findLastIndex((item) => isStep(item) && item.kind !== "said");
-  if (last === -1) {
-    return stretch;
-  }
   const inside = (item: Item, index: number) => isStep(item) && index <= last;
   const steps = stretch.filter((item, index): item is Step => inside(item, index));
+  const [first] = steps;
+  if (first === undefined) {
+    return stretch;
+  }
   const pending = running ? stretch.find((item) => item.kind === "pending") : undefined;
   const after = stretch.filter((item, index) => !inside(item, index) && item !== pending);
 
   return [
     {
       kind: "steps",
-      key: `steps-${steps[0]?.key ?? ""}`,
+      key: `steps-${first.key}`,
+      seq: first.seq,
       steps,
       running,
       pending: pending?.key ?? null,
@@ -470,39 +501,10 @@ export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<strin
   );
 
 export const isAnswer = (event: ThreadEvent) =>
-  event.type === "sent" || (event.type === "model-responded" && event.data.stopReason === "stop");
+  event.type === "sent" || (event.type === "model-responded" && isReply(event.data));
 
-export const firstNew = (
-  items: ReadonlyArray<Item>,
-  events: ReadonlyArray<ThreadEvent>,
-  after: number,
-): string | null => {
-  const order = new Map(events.map(({ id, seq }) => [id, seq]));
-  const calls = new Map(
-    events.flatMap((event) =>
-      event.type === "model-responded"
-        ? event.data.content.flatMap((part) =>
-            part.type === "toolCall" ? [[part.id, event.seq] as const] : [],
-          )
-        : [],
-    ),
-  );
-  const orderOf = (key: string): number | undefined => {
-    const own = /^(?:said|sent|files|thought|failed|stopped)-([\da-f-]{36})/.exec(key);
-    const tool = /^tool-(.+)$/.exec(key);
-    const steps = /^steps-(.+)$/.exec(key);
-
-    return own !== null
-      ? order.get(own[1] ?? "")
-      : tool !== null
-        ? calls.get(tool[1] ?? "")
-        : steps !== null
-          ? orderOf(steps[1] ?? "")
-          : undefined;
-  };
-
-  return items.find((item) => (orderOf(item.key) ?? 0) > after)?.key ?? null;
-};
+export const firstNew = (items: ReadonlyArray<Item>, after: number): string | null =>
+  items.find((item) => "seq" in item && item.seq > after)?.key ?? null;
 
 export const threadLines = (
   events: ReadonlyArray<ThreadEvent>,

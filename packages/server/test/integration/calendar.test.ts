@@ -9,7 +9,7 @@ import { ownerId, personFor } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { groupCalendar, listCalendars, ownCalendar, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
@@ -68,11 +68,7 @@ const group = (chat: string, title: string) =>
     yield* TestClock.adjust("1 millis");
     const { id, threadId } = yield* threadFor("telegram", chat, "shared");
 
-    yield* recordReceived({
-      externalThreadId: id,
-      externalId: "1",
-      payload: { chat: { title } },
-    });
+    yield* nameGroup(id, title);
 
     return threadId;
   });
@@ -681,7 +677,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
     expect(yield* why(groupIn(family).remove(2))).toContain("There's no event 2 here");
 
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`update calendar_events set private = 1 where rowid = 1`;
+    yield* sql`update calendar_events set visibility = 'private' where rowid = 1`;
     expect(yield* groupIn(family).list()).not.toMatch(/Therapy|Ebisu|Room/);
 
     yield* share({ calendar: "Personal", group: "Family", level: "edit" });

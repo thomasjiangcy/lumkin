@@ -2,9 +2,9 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ownersZone } from "#automations/automations.ts";
 import { groupNames } from "#external/threads.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
+import { ownersZone } from "#settings.ts";
 import { dayOf } from "./day.ts";
 import type { Note, Sourced } from "./found.ts";
 

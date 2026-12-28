@@ -408,7 +408,6 @@ const failed = (
   provider: Provider = "openai_api",
 ) => ({
   message: "Incorrect API key provided.",
-  retryable: false,
   reason,
   provider,
   ...(resetAt === null ? {} : { resetAt }),

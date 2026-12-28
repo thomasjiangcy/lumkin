@@ -235,7 +235,6 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
       stopReason: "error",
       error: {
         message: "Internal provider error: Busy.",
-        retryable: true,
         reason: "InternalProviderError",
       },
     };
@@ -256,7 +255,6 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
       {
         stopReason: "error",
         error: {
-          retryable: true,
           reason: "RateLimitError",
           resetAt: expect.toSatisfy(
             (at: number) => at >= before + 120_000 && at < before + 130_000,

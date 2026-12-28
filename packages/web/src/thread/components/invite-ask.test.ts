@@ -3,14 +3,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
-import { Lapses } from "./ask.ts";
-import {
-  CancelInvite,
-  CopyLink,
-  GetInviteLink,
-  InviteAskMessage,
-  InviteAskNoDeps,
-} from "./invite-ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
+import { CopyText } from "./copying.ts";
+import { GetInviteLink, InviteAskMessage, InviteAskNoDeps } from "./invite-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-invite" };
 const props = { id: "ask-call-invite", ...card, name: "Ana" };
@@ -31,8 +26,8 @@ it.live("copies the link, and gets another when it runs out", () =>
       .expect(copy)
       .toHaveText(link.url)
       .click(copy)
-      .expectExact(CopyLink.make({ url: link.url }))
-      .resolve(CopyLink, InviteAskMessage.SucceededCopyLink())
+      .expectExact(CopyText.make({ text: link.url }))
+      .resolve(CopyText, "copied")
       .expect(HtmlLocator.role("button", { name: "Copied" }))
       .toHaveCount(1)
       .mounted(Lapses)
@@ -57,9 +52,9 @@ it.live("offers to try again when it can't get a link, and can be cancelled", ()
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Cancel invite" }))
-      .expectExact(CancelInvite.make(card))
+      .expectExact(DeclineAsk.make(card))
       .expect(HtmlLocator.role("button", { name: "Cancelling…" }))
       .toBeDisabled()
-      .resolve(CancelInvite, InviteAskMessage.SucceededCancelInvite());
+      .resolve(DeclineAsk, true);
   }),
 );

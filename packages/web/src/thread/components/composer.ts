@@ -9,7 +9,7 @@ import { words } from "#words.ts";
 
 export const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
   (draft.trim() !== "" || attached.length > 0) &&
-  attached.every((file) => file.hash !== null && file.failure === null);
+  attached.every(({ upload }) => upload._tag === "Uploaded");
 
 export const PastedFiles = Mount.makeStream("PastedFiles", {}, (box: HTMLElement) =>
   Stream.callback<ReadonlyArray<File>>(

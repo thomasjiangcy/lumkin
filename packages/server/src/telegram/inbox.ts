@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import type { Words } from "@lumkin/words/en.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
-import { setBlocked, threadFor } from "#external/threads.ts";
+import { nameGroup, setBlocked, threadFor } from "#external/threads.ts";
 import { confirmSignIn } from "#login/new-sign-ins.ts";
 import { endSignIn } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
@@ -127,7 +127,12 @@ const take = Effect.fn("telegram.take")(function* (username: string, update: Upd
       yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
     }
   } else if (membership !== undefined) {
-    yield* threadFor("telegram", String(membership.chat.id), "shared");
+    const { chat } = membership;
+    const { id } = yield* threadFor("telegram", String(chat.id), "shared");
+
+    if (chat.title !== undefined) {
+      yield* nameGroup(id, chat.title);
+    }
   } else if (message !== undefined && (yield* stopped(username, update))) {
     return Option.some<Action>({
       kind: "reply",

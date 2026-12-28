@@ -122,12 +122,11 @@ const reasons = [
 ];
 
 const failures = [
-  { message: "Went wrong.", retryable: false },
+  { message: "Went wrong." },
   ...ModelProvider.literals.flatMap((provider) =>
     reasons.flatMap((reason) =>
       [{}, { resetAt: 1_900_000_000_000 }].map((reset) => ({
         message: "Went wrong.",
-        retryable: false,
         reason,
         provider,
         ...reset,
@@ -231,6 +230,7 @@ const summary = (said: ReadonlyArray<ToolWords>, state: "done" | "waiting" | "sk
     said.map((words, index) => ({
       kind: "tool",
       key: String(index),
+      seq: 1,
       words,
       state,
       outputIn: null,

@@ -134,7 +134,7 @@ const uploaded = async (bytes: Buffer, contentType: string) => {
 
 export const startTelegramBot = (
   token: string,
-  username: string,
+  firstUsername: string,
   refuses: (asked: Asked) => boolean | "blocked" = () => false,
 ) =>
   Effect.acquireRelease(
@@ -142,6 +142,7 @@ export const startTelegramBot = (
       const asked: Array<Asked> = [];
       let waiting: Array<{ readonly update_id: number; readonly raw?: unknown }> = [];
       let polling: (() => void) | null = null;
+      let username = firstUsername;
       let sent = 100;
       let readsAll = false;
 
@@ -219,7 +220,9 @@ export const startTelegramBot = (
             answer(true);
             return;
           }
-          sent += 1;
+          if (/^send(?!ChatAction)/.test(method)) {
+            sent += 1;
+          }
           answer(
             method === "getMe"
               ? { username, can_read_all_group_messages: readsAll }
@@ -236,6 +239,10 @@ export const startTelegramBot = (
         url: `http://127.0.0.1:${port}`,
         asked,
         isPolled: () => polling !== null,
+        becomes: (next: string) => {
+          username = next;
+          sent = 100;
+        },
         receive: (update: { readonly update_id: number; readonly raw?: unknown }) => {
           waiting.push(update);
           polling?.();

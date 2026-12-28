@@ -4,12 +4,12 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
+import { DeclineAsk } from "./ask.ts";
 import {
   CancelClaudeDownload,
   CardLeaves,
   CheckClaude,
   ConnectKey,
-  DeclineModelAsk,
   FinishSignIn,
   ModelCardEvents,
   ModelCardMessage,
@@ -486,17 +486,17 @@ it.live("goes on without a model when asked for one and the owner says not now",
 
     scene
       .click(notNow)
-      .expectExact(DeclineModelAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineModelAsk, ModelCardMessage.FailedDeclineAsk())
+      .resolve(DeclineAsk, false)
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
-      .expectExact(DeclineModelAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-model" }))
       .expect(alert)
       .toBeAbsent()
-      .resolve(DeclineModelAsk, ModelCardMessage.SucceededDeclineAsk());
+      .resolve(DeclineAsk, true);
   }),
 );
 

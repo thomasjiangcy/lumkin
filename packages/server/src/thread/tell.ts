@@ -31,9 +31,7 @@ const toolsBeforeEvents = Effect.fnUntraced(function* (events: ReadonlyArray<Eve
   }
   const setupId = events
     .flatMap((event) =>
-      event.type === "model-responded" &&
-      event.data.stopReason !== "error" &&
-      event.data.stopReason !== "aborted"
+      event.type === "model-responded" && event.data.stopReason !== "error"
         ? [event.data.setupId]
         : [],
     )

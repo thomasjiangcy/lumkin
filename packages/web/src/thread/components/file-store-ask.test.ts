@@ -5,9 +5,9 @@ import { Effect } from "effect";
 
 import type { FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import { uuid } from "#workbench/uuid.ts";
+import { DeclineAsk } from "./ask.ts";
 import {
   ChangeFileStore,
-  DeclineFileStore,
   FileStoreAskMessage,
   FileStoreAskNoDeps,
   ReadFileStore,
@@ -127,7 +127,7 @@ it.live("keeps the old copies when the owner says so", () =>
 
     scene
       .click(button("Keep them"))
-      .expectExact(DeclineFileStore.make({ thread: uuid(3), toolCallId: "call-files" }))
-      .resolve(DeclineFileStore, FileStoreAskMessage.SucceededDeclineFileStore());
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-files" }))
+      .resolve(DeclineAsk, true);
   }),
 );

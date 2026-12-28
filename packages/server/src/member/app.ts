@@ -1,3 +1,4 @@
+import { readSettings } from "#settings.ts";
 import { Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import {
   type HttpServerError,
@@ -46,7 +47,6 @@ import { MachineHandlers } from "#machines/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
-import { readSettings } from "#settings.ts";
 
 const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
   Effect.flatMap(
@@ -196,10 +196,6 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
     ),
 );
 
-const SettingsHandlers = HttpApiBuilder.group(MemberApi, "settings", (handlers) =>
-  handlers.handle("read", () => Effect.orDie(readSettings())),
-);
-
 const ConnectionHandlers = HttpApiBuilder.group(MemberApi, "connections", (handlers) =>
   handlers
     .handle("list", () => pairedConnections)
@@ -245,7 +241,6 @@ const Routes = Layer.mergeAll(
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,
-      SettingsHandlers,
       SignInsHandlers,
     ]),
     Layer.provide(SignedInAsMember),

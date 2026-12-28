@@ -1,3 +1,5 @@
+import { join as joinPath } from "node:path";
+
 import { expect, it } from "@effect/vitest";
 import { Clock, Effect } from "effect";
 
@@ -103,8 +105,6 @@ it.live("gives whoever opens an invite a Lumkin of their own, once, and says the
       const hers = yield* page.ask("/threads/main/events", undefined, cookie);
       expect(hers.status).toBe(200);
       expect(JSON.parse(hers.text)).toMatchObject({ events: [], waiting: [], asks: [] });
-      const settings = yield* page.ask("/settings", undefined, cookie);
-      expect(JSON.parse(settings.text)["locale.time_zone"]).toBe("Asia/Tokyo");
 
       const told = yield* page.settled(2);
       expect(told.asks).toEqual([]);
@@ -120,10 +120,21 @@ it.live("gives whoever opens an invite a Lumkin of their own, once, and says the
         home,
         Effect.flatMap(
           Control,
-          (control) => control`select name from members where name is not null`,
+          (control) =>
+            control<{
+              id: string;
+              name: string;
+            }>`select id, name from members where name is not null`,
         ),
       );
-      expect(members).toEqual([{ name: "Cleo" }]);
+      expect(members).toEqual([{ id: expect.any(String), name: "Cleo" }]);
+      const id = members[0]?.id ?? "";
+      const [zone] = yield* inDatabase(
+        { id, word: "", folder: joinPath(home.root, "people", id) },
+        (database) =>
+          database.prepare("select value from settings where key = 'locale.time_zone'").all(),
+      );
+      expect(zone).toEqual({ value: '"Asia/Tokyo"' });
     }),
   ),
 );

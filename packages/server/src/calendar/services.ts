@@ -58,11 +58,15 @@ export interface ListedCalendar {
   readonly canEdit: boolean;
 }
 
+export const Visibility = Schema.Literals(["default", "public", "private"]);
+export type Visibility = typeof Visibility.Type;
+
 export interface Fields extends Times {
   readonly title: string;
   readonly place: string;
   readonly notes: string;
   readonly busy: boolean;
+  readonly visibility: Visibility;
   readonly recurrence: ReadonlyArray<string>;
 }
 
@@ -77,7 +81,6 @@ export interface ServiceEvent extends Fields {
   readonly etag: string;
   readonly uid: string;
   readonly status: "confirmed" | "tentative";
-  readonly private: boolean;
   readonly response: Response | null;
   readonly guests: ReadonlyArray<Guest>;
   readonly videoLink: string;

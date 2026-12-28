@@ -11,7 +11,7 @@ const props = {
 const ready = {
   current: { code: "K7QF-2MXP-9TRD", expiresAt: 4102444800000 },
   getting: false,
-  copied: false,
+  copying: "ready" as const,
   ranOut: false,
   declining: false,
   failed: false,
@@ -19,7 +19,8 @@ const ready = {
 
 export const MachineAskCases = Case.make(MachineAskNoDeps, {
   ready: { props, model: ready },
-  copied: { props, model: { ...ready, copied: true } },
+  copied: { props, model: { ...ready, copying: "copied" } },
+  "copy-refused": { props, model: { ...ready, copying: "refused" } },
   "ran-out": { props, model: { ...ready, ranOut: true } },
   failed: { props, model: { ...ready, current: null, failed: true } },
   "trying-again": { props, model: { ...ready, current: null, failed: true, getting: true } },

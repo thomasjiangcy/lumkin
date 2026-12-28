@@ -170,6 +170,12 @@ nonisolated extension ToolWords {
         Self(Words.stepsCheckSettingsDoing, Words.stepsCheckSettingsDone)
       case "schedule__update_event_reminder", "schedule__update_reminder":
         Self(Words.stepsChangeReminderDoing, Words.stepsChangeReminderDone)
+      case "thread__hold_message":
+        Self(Words.stepsHoldMessageDoing, Words.stepsHoldMessageDone)
+      case "schedule__look_again":
+        Self(Words.stepsLookAgainDoing, Words.stepsLookAgainDone)
+      case "schedule__cancel_look":
+        Self(Words.stepsCancelLookDoing, Words.stepsCancelLookDone)
       case "schedule__list":
         Self(Words.stepsCheckSetUpDoing, Words.stepsCheckSetUpDone)
       case "schedule__update_automation":

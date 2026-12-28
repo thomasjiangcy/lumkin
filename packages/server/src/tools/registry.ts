@@ -52,6 +52,7 @@ import { editFile } from "./edit-file.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
+import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { query } from "./query.ts";
@@ -81,9 +82,6 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   "lumkin/ToolRegistry",
   { defaultValue: () => inEveryThread },
 );
-
-export const withoutPages = (tools: ReadonlyArray<RegisteredTool>) =>
-  tools.filter((tool) => tool !== webFetch);
 
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
@@ -225,3 +223,19 @@ export const toolsFor = (
     ...files,
   ]);
 };
+
+export const toolsForLook = (
+  tools: ReadonlyArray<RegisteredTool>,
+  { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
+  services: Context.Context<SqlClient.SqlClient | Updates | Wakeup>,
+): ReadonlyArray<RegisteredTool> => [
+  ...tools.filter(
+    (tool) => tool !== webFetch && (group || atSetTime || tool.name !== sendMessage.name),
+  ),
+  ...(group || atSetTime
+    ? []
+    : [withContext(interrupt, services), withContext(holdMessage, services)]),
+  withContext(listScheduled, services),
+  withContext(lookAgain, services),
+  withContext(cancelLook, services),
+];

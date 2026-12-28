@@ -45,6 +45,7 @@ const fieldsOf = (row: Omit<Fields, never>): Fields => ({
   place: row.place,
   notes: row.notes,
   busy: row.busy,
+  visibility: row.visibility,
   starts: row.starts,
   ends: row.ends,
   timeZone: row.timeZone,
@@ -56,6 +57,7 @@ const differing = (was: Fields, now: Fields): Partial<Fields> => ({
   ...(was.place === now.place ? {} : { place: now.place }),
   ...(was.notes === now.notes ? {} : { notes: now.notes }),
   ...(was.busy === now.busy ? {} : { busy: now.busy }),
+  ...(was.visibility === now.visibility ? {} : { visibility: now.visibility }),
   ...(was.starts === now.starts && was.ends === now.ends && was.timeZone === now.timeZone
     ? {}
     : { starts: now.starts, ends: now.ends, timeZone: now.timeZone }),

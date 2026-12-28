@@ -67,7 +67,7 @@ CREATE TABLE external_threads (
       thread_id text not null unique references threads (id),
       workspace_id text,
       blocked_at integer,
-      created_at integer not null,
+      created_at integer not null, name text,
       unique (provider, external_id),
       check ((audience = 'shared') = (workspace_id is not null))
     ) strict;
@@ -244,11 +244,6 @@ CREATE TABLE automations (
 
 CREATE INDEX automations_by_thread on automations (thread_id);
 
-CREATE TRIGGER deleted_automations_never_change before update on automations
-      when old.deleted_at is not null begin
-      select raise(abort, 'a deleted automation never changes');
-    end;
-
 CREATE TRIGGER automations_never_move before update of thread_id on automations begin
       select raise(abort, 'the thread an automation belongs to never changes');
     end;
@@ -336,7 +331,6 @@ CREATE TABLE calendar_events (
       status text not null default 'confirmed'
         check (status in ('confirmed', 'tentative', 'cancelled')),
       busy integer not null default 1 check (busy in (0, 1)),
-      private integer not null default 0 check (private in (0, 1)),
       owner_response text
         check (owner_response in ('needsAction', 'declined', 'tentative', 'accepted')),
       place text not null default '',
@@ -346,7 +340,8 @@ CREATE TABLE calendar_events (
       added_by text references people (id),
       deleted_at integer,
       created_at integer not null,
-      changed_at integer not null, creator text,
+      changed_at integer not null, creator text, visibility text not null default 'default'
+      check (visibility in ('default', 'public', 'private')),
       unique (calendar_id, external_id),
       unique (series_id, original_start),
       check ((series_id is null) = (original_start is null)),
@@ -498,4 +493,14 @@ CREATE TABLE email_checks (
       account text primary key,
       started_at integer not null,
       up_to integer not null
+    ) strict;
+
+CREATE TRIGGER deleted_automations_never_change before update on automations
+      when old.deleted_at is not null begin
+      select raise(abort, 'a deleted automation never changes');
+    end;
+
+CREATE TABLE checked_notes (
+      note_id text primary key references notes (id),
+      checked_at integer not null
     ) strict;

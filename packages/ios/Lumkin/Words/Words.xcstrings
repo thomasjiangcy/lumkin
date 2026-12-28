@@ -1756,6 +1756,108 @@
         }
       }
     },
+    "steps.holdMessage.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "holding a message for later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留一条消息稍后再说"
+          }
+        }
+      }
+    },
+    "steps.holdMessage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "held a message for later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留了一条消息稍后再说"
+          }
+        }
+      }
+    },
+    "steps.lookAgain.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting a time to look again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置再次查看的时间"
+          }
+        }
+      }
+    },
+    "steps.lookAgain.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set a time to look again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置了再次查看的时间"
+          }
+        }
+      }
+    },
+    "steps.cancelLook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cancelling a time to look again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消再次查看的时间"
+          }
+        }
+      }
+    },
+    "steps.cancelLook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cancelled a time to look again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消了再次查看的时间"
+          }
+        }
+      }
+    },
     "steps.answerInThread.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -6503,6 +6605,23 @@
         }
       }
     },
+    "cards.copyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't copy. Select it and copy it yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能复制。请选中后自己复制。"
+          }
+        }
+      }
+    },
     "googleCard.another": {
       "extractionState": "manual",
       "localizations": {
@@ -8732,6 +8851,23 @@
         }
       }
     },
+    "appCard.copyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't copy. Scan the code instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能复制。请改为扫描代码。"
+          }
+        }
+      }
+    },
     "inviteCard.send": {
       "extractionState": "manual",
       "localizations": {
@@ -9447,19 +9583,19 @@
         }
       }
     },
-    "arrivals.name": {
+    "looks.name": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "What's new"
+            "value": "Heads-up"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新动态"
+            "value": "提个醒"
           }
         }
       }

@@ -31,12 +31,13 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { toolsFor, withoutPages } from "#tools/registry.ts";
+import { toolsFor, toolsForLook } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { toListeners, type Updates } from "#updates.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
+import { ownersToolsWithout } from "./owners-tools.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -436,57 +437,47 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
 
-    expect(tools.filter((tool) => !withoutPages(tools).includes(tool))).toMatchObject([
-      { name: "web__fetch" },
-    ]);
+    const looking = (atSetTime: boolean, group = false) => {
+      const readOnly = toolsFor(
+        group ? "shared-automation" : "automation",
+        true,
+        false,
+        search,
+        mcp,
+        environment,
+        sources,
+        connectors,
+        services,
+      );
 
-    expect(tools.map(({ name }) => name)).toEqual([
+      return toolsForLook(readOnly, { group, atSetTime }, services).map(({ name }) => name);
+    };
+    const added = ["schedule__list", "schedule__look_again", "schedule__cancel_look"];
+
+    expect(looking(true).slice(-3)).toEqual(added);
+    expect(looking(true).filter((name) => name.startsWith("thread__"))).toEqual([
+      "thread__send_message",
+    ]);
+    expect(looking(false).slice(-5)).toEqual([
+      "thread__send_message",
+      "thread__hold_message",
+      ...added,
+    ]);
+    expect(looking(false).filter((name) => name === "thread__send_message")).toHaveLength(1);
+    expect(looking(false)).not.toContain("web__fetch");
+    expect(looking(false, true)).toEqual([
       "current_time",
       "outputs__read",
       "outputs__grep",
-      "web__fetch",
       "web__search",
-      "codemode",
-      "settings__connect",
-      "machines__add",
-      "settings__connect_ios",
-      "settings__show_sign_ins",
-      "machines__list",
-      "machines__rename",
-      "machines__remove",
-      "settings__disconnect",
-      "settings__request_permission",
-      "thread__close_card",
-      "thread__reply",
-      "settings__read",
-      "settings__update",
-      "history__query",
-      "calendar__create_event",
       "calendar__list_events",
-      "calendar__update_event",
-      "calendar__delete_event",
-      "calendar__answer_invitation",
-      "calendar__list_calendars",
-      "calendar__share",
-      "calendar__set_main",
-      "thread__fetch_files",
-      "thread__transcribe",
-      "notes__save",
       "notes__search",
-      "thread__send_files",
-      "schedule__create_reminder",
-      "schedule__create_event_reminder",
-      "schedule__create_automation",
-      "schedule__list",
-      "schedule__update_reminder",
-      "schedule__update_event_reminder",
-      "schedule__update_automation",
-      "schedule__delete",
+      "thread__send_message",
       "workspace__read",
-      "workspace__write",
-      "workspace__edit",
-      "workspace__shell",
+      ...added,
     ]);
+
+    expect(tools.map(({ name }) => name)).toEqual(ownersToolsWithout("settings__invite_person"));
     expect(yield* run?.run({ command: "echo here" }, context) ?? Effect.void).toEqual([
       { type: "text", text: "here\n[Exit code 0.]" },
     ]);

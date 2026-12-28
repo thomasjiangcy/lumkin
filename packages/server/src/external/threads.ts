@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import type { Fragment } from "effect/sql/Statement";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ModelFailure, ToolFinished, turnFinished, UpcomingEvent } from "@lumkin/api/events.ts";
+import { ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
+import { isReply, isWorking } from "#thread/states.ts";
 
 export type Audience = "private" | "shared";
 
@@ -77,6 +79,13 @@ export const takeOverWorkspace = Effect.fn("external.takeOverWorkspace")(functio
   `;
 });
 
+export const nameGroup = Effect.fn("external.nameGroup")(function* (id: string, name: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update external_threads set name = ${name}
+    where id = ${id} and name is not ${name}`;
+});
+
 export const groupNames = Effect.fn("external.groupNames")(function* (
   workspaceIds: ReadonlyArray<string>,
 ) {
@@ -85,17 +94,26 @@ export const groupNames = Effect.fn("external.groupNames")(function* (
     Request: Schema.Array(Id),
     Result: Schema.Struct({ id: Id, name: Schema.String }),
     execute: (ids) => sql`
-      select value as id, (
-        select json_extract(payload, '$.chat.title') from external_messages
-        join external_threads on external_threads.id = external_thread_id
-        where workspace_id = value and direction = 'in'
-        order by external_messages.seq desc limit 1
-      ) as name
-      from json_each(${JSON.stringify(ids)}) where name is not null
+      select workspace_id as id, name from external_threads
+      where name is not null and workspace_id in (select value from json_each(${JSON.stringify(ids)}))
+      order by created_at
     `,
   });
 
   return new Map((yield* find([...new Set(workspaceIds)])).map(({ id, name }) => [id, name]));
+});
+
+const keepOlder = Effect.fnUntraced(function* (
+  externalThreadId: string,
+  externalId: string,
+  same: Fragment,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update external_messages set external_id = 'before:' || seq
+    where external_thread_id = ${externalThreadId} and external_id = ${externalId} and not (${same})
+  `;
 });
 
 export const recordReceived = Effect.fn("external.recordReceived")(function* (message: {
@@ -106,14 +124,20 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
 }) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
+  const payload = JSON.stringify(message.payload);
 
+  yield* keepOlder(
+    message.externalThreadId,
+    message.externalId,
+    sql`direction = 'in' and (payload = ${payload} or queue_id is null)`,
+  );
   yield* sql`
     insert into external_messages ${sql.insert({
       external_thread_id: message.externalThreadId,
       external_id: message.externalId,
       direction: "in",
       queue_id: message.queueId ?? null,
-      payload: JSON.stringify(message.payload),
+      payload,
       created_at: createdAt,
     })} on conflict (external_thread_id, external_id)
     do update set queue_id = coalesce(external_messages.queue_id, excluded.queue_id)
@@ -142,6 +166,21 @@ export const unpassed = Effect.fn("external.unpassed")(function* (
   return yield* find(externalThreadId);
 });
 
+export const wasRecorded = Effect.fn("external.wasRecorded")(function* (
+  externalThreadId: string,
+  externalId: string,
+  payload: unknown,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const found = yield* sql`
+    select 1 from external_messages
+    where external_thread_id = ${externalThreadId} and external_id = ${externalId}
+      and payload = ${JSON.stringify(payload)}
+  `;
+
+  return found.length > 0;
+});
+
 export const wasPassed = Effect.fn("external.wasPassed")(function* (
   externalThreadId: string,
   externalId: string,
@@ -166,6 +205,11 @@ export const recordSent = Effect.fn("external.recordSent")(function* (message: {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
 
+  yield* keepOlder(
+    message.externalThreadId,
+    message.externalId,
+    sql`event_id is ${message.eventId} and part is ${message.part}`,
+  );
   yield* sql`
     insert into external_messages ${sql.insert({
       external_thread_id: message.externalThreadId,
@@ -289,6 +333,7 @@ const Linked = Schema.Struct({
   id: Id,
   externalId: Schema.String,
   audience: Schema.Literals(["private", "shared"]),
+  name: Schema.NullOr(Schema.String),
   working: Schema.Int,
   asking: Schema.Int,
 });
@@ -302,10 +347,8 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
     Request: Id,
     Result: Linked,
     execute: (id) => sql`
-      select id, external_id as externalId, audience,
-        exists (select 1 from queue where queue.thread_id = ${id})
-          or coalesce((select type from events where events.thread_id = ${id}
-            order by events.seq desc limit 1) <> ${turnFinished}, 0) as working,
+      select id, external_id as externalId, audience, name,
+        ${sql.literal(isWorking("external_threads.thread_id"))} as working,
         exists (select 1 from asks where asks.thread_id = ${id} and answer is null) as asking
       from external_threads
       where provider = ${provider} and thread_id = ${id} and blocked_at is null
@@ -326,11 +369,9 @@ export const askedBefore = Effect.fn("external.askedBefore")(function* (
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Id,
-    Result: Schema.Struct({ externalId: Schema.String, title: Schema.NullOr(Schema.String) }),
+    Result: Schema.Struct({ externalId: Schema.String }),
     execute: (id) => sql`
-      select received.external_id as externalId,
-        json_extract(received.payload, '$.chat.title') as title
-      from external_threads
+      select received.external_id as externalId from external_threads
       join events on events.thread_id = external_threads.thread_id
       join external_messages received on received.external_thread_id = external_threads.id
         and received.direction = 'in'
@@ -374,18 +415,17 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     }),
     execute: (id) => sql`
       select events.seq, events.id as eventId, 'reply' as kind,
-        case when events.type = 'sent' then coalesce(json_extract(events.data, '$.name'), '') end as name,
+        null as name,
         json_extract(events.data, '$.content') as content, null as why,
         json_extract(events.data, '$.event') as about,
         not exists (select 1 from automations
           where automations.id = json_extract(events.data, '$.automationId')
-            and json_extract(automations.trigger, '$.kind') = 'arrivals') as previews, null as files,
+            and json_extract(automations.trigger, '$.kind') = 'looks') as previews, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.created_at >= ${since}
-        and (events.type = 'sent' or (events.type = 'model-responded'
-          and json_extract(events.data, '$.stopReason') = 'stop'))
+        and (events.type = 'sent' or ${sql.literal(isReply)})
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'files', null, null, null, null, 1, events.data,
@@ -437,7 +477,6 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
             kind,
             eventId,
             sent,
-            name,
             about,
             previews,
             text: (content ?? [])

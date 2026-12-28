@@ -225,6 +225,22 @@ export const readEvent = Effect.fn("events.readOne")(function* (eventId: string)
   return yield* find(eventId);
 });
 
+export const eventsSinceResponse = Effect.fn("events.sinceResponse")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Event,
+    execute: (id) => sql`
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} and seq >= coalesce(
+        (select max(seq) from events where thread_id = ${id} and type = 'model-responded'), 0
+      ) order by seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
 export const unansweredInputs = Effect.fn("events.unansweredInputs")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -269,32 +285,73 @@ export const latestAuthor = Effect.fn("events.latestAuthor")(function* (threadId
   return Option.map(yield* find(threadId), ({ authorId }) => authorId);
 });
 
+const history = `
+  parent as (
+    select events.thread_id, events.seq, threads.handed_off from threads
+    join events on events.id = threads.parent_event_id
+    where threads.id = (select id from given)
+  ),
+  cut as (
+    select case when parent.handed_off = 1 then parent.seq else (
+      select min(events.seq) from events
+      where events.thread_id = parent.thread_id and events.type = '${turnFinished}'
+      and events.seq > parent.seq
+    ) end as seq from parent
+  ),
+  history as (
+    select seq, type, 0 as own from events
+    where thread_id = (select thread_id from parent) and seq <= (select seq from cut)
+    union all
+    select seq, type, 1 as own from events where thread_id = (select id from given)
+  )`;
+
 export const readHistory = Effect.fn("events.readHistory")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Id,
     Result: Event,
     execute: (id) => sql`
-      with parent as (
-        select events.thread_id, events.seq, threads.handed_off from threads
-        join events on events.id = threads.parent_event_id
-        where threads.id = ${id}
+      with given as (select ${id} as id), ${sql.literal(history)}
+      select events.id, events.seq, thread_id as threadId, events.type, data,
+        created_at as createdAt
+      from history join events on events.seq = history.seq
+      order by own, history.seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
+export const readUnsummarised = Effect.fn("events.readUnsummarised")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Event,
+    execute: (id) => sql`
+      with given as (select ${id} as id), ${sql.literal(history)},
+      summarised as (
+        select coalesce((
+          select data ->> 'upTo' from history join events on events.seq = history.seq
+          where history.type = 'compacted' order by own desc, history.seq desc limit 1
+        ), 0) as up_to
       ),
-      cut as (
-        select case when parent.handed_off = 1 then parent.seq else (
-          select min(events.seq) from events
-          where events.thread_id = parent.thread_id and events.type = ${turnFinished}
-          and events.seq > parent.seq
-        ) end as seq from parent
+      still_needed as (
+        select min(seq) as seq from history where own = 1
+        union select seq from parent
+        union select max(seq) from history
+          where type = 'input' and seq <= (select seq from parent)
+        union select max(seq) from history
+          where type = 'instructions' and seq <= (select up_to from summarised)
+        union select max(history.seq) from history join events on events.seq = history.seq
+          where history.type = 'instructions' and data ->> 'timeZone' is not null
+            and history.seq <= (select up_to from summarised)
       )
-      select id, seq, thread_id as threadId, type, data, created_at as createdAt, 0 as own
-      from events
-      where thread_id = (select thread_id from parent) and seq <= (select seq from cut)
-      union all
-      select id, seq, thread_id as threadId, type, data, created_at as createdAt, 1 as own
-      from events
-      where thread_id = ${id}
-      order by own, seq
+      select events.id, events.seq, thread_id as threadId, events.type, data,
+        created_at as createdAt
+      from history join events on events.seq = history.seq
+      where history.seq > (select up_to from summarised)
+        or history.seq in (select seq from still_needed where seq is not null)
+      order by own, history.seq
     `,
   });
 

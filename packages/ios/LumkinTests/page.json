@@ -806,6 +806,69 @@
       "skipped": "Skipped changing a reminder"
     },
     {
+      "tool": "thread__hold_message",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "holding a message for later",
+      "done": "held a message for later",
+      "summaries": [
+        "Held a message for later",
+        "Held a message for later",
+        "Held a message for later"
+      ],
+      "waiting": "Asked about holding a message for later",
+      "skipped": "Skipped holding a message for later"
+    },
+    {
+      "tool": "schedule__look_again",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "setting a time to look again",
+      "done": "set a time to look again",
+      "summaries": [
+        "Set a time to look again",
+        "Set a time to look again",
+        "Set a time to look again"
+      ],
+      "waiting": "Asked about setting a time to look again",
+      "skipped": "Skipped setting a time to look again"
+    },
+    {
+      "tool": "schedule__cancel_look",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "cancelling a time to look again",
+      "done": "cancelled a time to look again",
+      "summaries": [
+        "Cancelled a time to look again",
+        "Cancelled a time to look again",
+        "Cancelled a time to look again"
+      ],
+      "waiting": "Asked about cancelling a time to look again",
+      "skipped": "Skipped cancelling a time to look again"
+    },
+    {
       "tool": "schedule__list",
       "arguments": {
         "command": "ls",
@@ -3563,8 +3626,7 @@
   "failures": [
     {
       "why": {
-        "message": "Went wrong.",
-        "retryable": false
+        "message": "Went wrong."
       },
       "said": "The model couldn't answer this.",
       "wait": null,
@@ -3575,7 +3637,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "claude_plan"
       },
@@ -3588,7 +3649,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3602,7 +3662,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "claude_plan"
       },
@@ -3615,7 +3674,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3629,7 +3687,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "claude_plan"
       },
@@ -3642,7 +3699,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3656,7 +3712,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "claude_plan"
       },
@@ -3669,7 +3724,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3683,7 +3737,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "claude_plan"
       },
@@ -3696,7 +3749,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3710,7 +3762,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "claude_plan"
       },
@@ -3723,7 +3774,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3737,7 +3787,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "claude_plan"
       },
@@ -3750,7 +3799,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3764,7 +3812,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "claude_plan"
       },
@@ -3777,7 +3824,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "claude_plan",
         "resetAt": 1900000000000
@@ -3791,7 +3837,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "chatgpt_plan"
       },
@@ -3804,7 +3849,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3818,7 +3862,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "chatgpt_plan"
       },
@@ -3831,7 +3874,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3845,7 +3887,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "chatgpt_plan"
       },
@@ -3858,7 +3899,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3872,7 +3912,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "chatgpt_plan"
       },
@@ -3885,7 +3924,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3899,7 +3937,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "chatgpt_plan"
       },
@@ -3912,7 +3949,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3926,7 +3962,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "chatgpt_plan"
       },
@@ -3939,7 +3974,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3953,7 +3987,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "chatgpt_plan"
       },
@@ -3966,7 +3999,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -3980,7 +4012,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "chatgpt_plan"
       },
@@ -3993,7 +4024,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "chatgpt_plan",
         "resetAt": 1900000000000
@@ -4007,7 +4037,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "anthropic_api"
       },
@@ -4020,7 +4049,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4034,7 +4062,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "anthropic_api"
       },
@@ -4047,7 +4074,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4061,7 +4087,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "anthropic_api"
       },
@@ -4074,7 +4099,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4088,7 +4112,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "anthropic_api"
       },
@@ -4101,7 +4124,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4115,7 +4137,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "anthropic_api"
       },
@@ -4128,7 +4149,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4142,7 +4162,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "anthropic_api"
       },
@@ -4155,7 +4174,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4169,7 +4187,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "anthropic_api"
       },
@@ -4182,7 +4199,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4196,7 +4212,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "anthropic_api"
       },
@@ -4209,7 +4224,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "anthropic_api",
         "resetAt": 1900000000000
@@ -4223,7 +4237,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "openai_api"
       },
@@ -4236,7 +4249,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "QuotaExhaustedError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4250,7 +4262,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "openai_api"
       },
@@ -4263,7 +4274,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "AuthenticationError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4277,7 +4287,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "openai_api"
       },
@@ -4290,7 +4299,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "RateLimitError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4304,7 +4312,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "openai_api"
       },
@@ -4317,7 +4324,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "InternalProviderError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4331,7 +4337,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "openai_api"
       },
@@ -4344,7 +4349,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "NetworkError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4358,7 +4362,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "openai_api"
       },
@@ -4371,7 +4374,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "TimeoutError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4385,7 +4387,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "openai_api"
       },
@@ -4398,7 +4399,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "ContentPolicyError",
         "provider": "openai_api",
         "resetAt": 1900000000000
@@ -4412,7 +4412,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "openai_api"
       },
@@ -4425,7 +4424,6 @@
     {
       "why": {
         "message": "Went wrong.",
-        "retryable": false,
         "reason": "SomethingNew",
         "provider": "openai_api",
         "resetAt": 1900000000000

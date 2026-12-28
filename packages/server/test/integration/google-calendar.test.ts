@@ -13,7 +13,7 @@ import { howToAllow } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { googleCalendars } from "#google/calendars.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -240,6 +240,51 @@ it.live("notes what other people add, change and remove, but not the owner or a 
   ),
 );
 
+it.live("says nothing when only the owner's own answer to one date changed", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const invited = (answer: string) => ({
+        organizer: { email: "cy@example.com" },
+        creator: { email: "cy@example.com" },
+        attendees: [{ email: ana, self: true, responseStatus: answer }],
+      });
+      const date = (day: string, answer: string, starts = "10:00", ends = "10:30") =>
+        google.change(ana, dateId("standup", `${day}T01:00:00Z`), {
+          start: at(`${day}T${starts}`),
+          end: at(`${day}T${ends}`),
+          ...invited(answer),
+        });
+      const news = Effect.gen(function* () {
+        yield* TestClock.adjust(Duration.minutes(2));
+        yield* listed();
+
+        return yield* sql`select text from arrivals`;
+      });
+      google.put(ana, {
+        id: "standup",
+        summary: "Standup",
+        start: at("2026-12-21T10:00"),
+        end: at("2026-12-21T10:30"),
+        recurrence: ["RRULE:FREQ=DAILY"],
+        ...invited("needsAction"),
+      });
+      date("2026-12-24", "needsAction", "11:00", "11:30");
+      yield* signInAs(ana);
+      expect(yield* news).toEqual([]);
+
+      date("2026-12-24", "accepted", "11:00", "11:30");
+      date("2026-12-25", "accepted");
+      expect(yield* news).toEqual([]);
+
+      date("2026-12-25", "accepted", "12:00", "12:30");
+      expect(yield* news).toEqual([
+        { text: "Changed event, 2026-12-25T12:00 to 2026-12-25T12:30 Asia/Tokyo" },
+      ]);
+    }),
+  ),
+);
+
 it.live("shows a repeating event as its service does: skipped, moved and lone dates", () =>
   withCalendars((google) =>
     Effect.gen(function* () {
@@ -345,6 +390,37 @@ it.live("adds, changes and deletes events at the service, by the same tools", ()
       yield* change({ id: plants, calendar: "Personal" });
       expect(google.live(ana).map(({ summary }) => summary)).not.toContain("Water plants");
       expect(yield* listed({ search: ["plants"] })).toContain("on Lumkin's own Personal calendar");
+    }),
+  ),
+);
+
+it.live("keeps an event that leaves a calendar and comes back, however often", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      yield* listed();
+      const added = yield* add({
+        title: "Choir",
+        starts: "2026-12-23T18:00",
+        repeats: "FREQ=WEEKLY;COUNT=3",
+      });
+      const id = idOf(added, "Choir");
+      const everyDate = { id, on: "2026-12-23", which: "all" } as const;
+      const atGoogle = () => google.live(ana).filter(({ summary }) => summary === "Choir");
+
+      yield* change({ id, on: "2026-12-30", which: "this", place: "Ebisu" });
+
+      for (const _ of [1, 2, 3]) {
+        yield* change({ ...everyDate, calendar: "Personal" });
+        expect(atGoogle()).toEqual([]);
+        yield* change({ ...everyDate, calendar: ana });
+        expect(atGoogle().map(({ location }) => location)).toEqual(["", "Ebisu"]);
+        yield* later;
+        const now = yield* listed({ search: ["choir"] });
+        expect(events(now)).toHaveLength(3);
+        expect(events(now)[1]).toContain(`at Ebisu, on the ${ana} calendar`);
+        expect(idOf(now, "Choir")).toBe(id);
+      }
     }),
   ),
 );
@@ -539,11 +615,7 @@ it.live("answers an invitation, and leaves what only the organiser can change", 
 
 const group = Effect.gen(function* () {
   const { id, threadId } = yield* threadFor("telegram", "-1", "shared");
-  yield* recordReceived({
-    externalThreadId: id,
-    externalId: "1",
-    payload: { chat: { title: "Family" } },
-  });
+  yield* nameGroup(id, "Family");
 
   return threadId;
 });
@@ -579,7 +651,10 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
       const seen = yield* inGroup;
       expect(seen).toContain("Party, Thu 2026-12-24T19:00 to 23:00\n");
       expect(seen).toContain("The owner has also shared the owner's own calendar.");
-      expect(seen).toContain("The owner is busy, Sat 2026-12-26T19:00 to 20:00");
+      expect(seen).toContain(
+        "The owner is busy with an event marked private, Sat 2026-12-26T19:00 to 20:00",
+      );
+      expect(seen).toContain("Only the owner can change it, from their own chat with you");
       expect(seen).not.toMatch(/cy@example|ana@example|Surprise/);
 
       yield* share(ana, "edit");
@@ -588,6 +663,101 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
         "That event has guests, so only the owner can change it, from their own chat with you.",
       );
       expect(yield* why(share("Holidays", "edit"))).toContain("can only look at Holidays");
+    }),
+  ),
+);
+
+it.live("shows a group what a private event is once the owner says so, and hides it again", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      google.put(ana, {
+        id: "haircut",
+        summary: "Haircut",
+        visibility: "confidential",
+        start: at("2026-12-29T11:30"),
+        end: at("2026-12-29T12:30"),
+      });
+      yield* signInAs(ana);
+      const threadId = yield* group;
+      const [, groupList, groupUpdate] = groupCalendar;
+      const inGroup = Effect.map(groupList.run({}, { threadId, callId: "call" }), said);
+      const share = (level: "busy" | "edit") =>
+        shareCalendar.run({ calendar: ana, group: "Family", level }, context);
+
+      const own = yield* listed();
+      const id = idOf(own, "Haircut");
+      expect(own).toMatch(/Haircut, .*, marked private/);
+      yield* share("edit");
+      expect(yield* inGroup).not.toContain("Haircut");
+      expect(
+        yield* why(groupUpdate.run({ id, title: "Seen" }, { threadId, callId: "call" })),
+      ).toContain("There's no event");
+
+      yield* change({ id, title: "Haircut and colour" });
+      expect(google.bodies.at(-1)).toEqual({ summary: "Haircut and colour" });
+      expect(yield* change({ id, visibility: "default" })).not.toContain("marked");
+      expect(google.bodies.at(-1)).toEqual({ visibility: "default" });
+      expect(yield* inGroup).toContain("Haircut and colour, Tue 2026-12-29T11:30 to 12:30");
+      expect(yield* inGroup).not.toContain("private");
+
+      yield* share("busy");
+      expect(yield* inGroup).toContain("The owner is busy, Tue 2026-12-29");
+      expect(yield* change({ id, visibility: "public" })).toContain("marked public");
+      expect(yield* inGroup).toContain("Haircut and colour");
+
+      yield* change({ id, visibility: "private" });
+      expect(google.event(ana, "haircut")).toMatchObject({ visibility: "private" });
+      expect(yield* inGroup).toContain("The owner is busy, Tue 2026-12-29");
+      expect(yield* inGroup).not.toMatch(/Haircut|private/);
+    }),
+  ),
+);
+
+it.live("keeps one visibility for a whole series, also when it's split or moved", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      const own = yield* add({
+        title: "Diary",
+        starts: "2026-12-23T08:00",
+        visibility: "private",
+      });
+      yield* signInAs(ana);
+      yield* listed();
+      const added = yield* add({
+        title: "Therapy",
+        starts: "2026-12-23T10:00",
+        repeats: "FREQ=WEEKLY;COUNT=4",
+        visibility: "private",
+      });
+      const id = idOf(added, "Therapy");
+      const visibilities = () =>
+        google
+          .live(ana)
+          .filter(({ summary }) => summary !== "Dr Tan, cleaning")
+          .map(({ summary, visibility }) => [summary, visibility]);
+
+      expect(added).toContain("marked private");
+      expect(visibilities()).toEqual([["Therapy", "private"]]);
+
+      yield* change({ id, on: "2026-12-30", which: "this", place: "Ebisu" });
+      expect(
+        yield* why(change({ id, on: "2026-12-30", which: "this", visibility: "default" })),
+      ).toContain("Only following or all can change its calendar, its visibility");
+      yield* change({ id, on: "2027-01-06", which: "following", title: "Coaching" });
+      expect(visibilities()).toEqual(
+        expect.arrayContaining([
+          ["Therapy", "private"],
+          ["Coaching", "private"],
+        ]),
+      );
+
+      yield* change({ id, on: "2026-12-23", which: "all", visibility: "default" });
+      const dates = events(yield* listed({ search: ["therapy"] }));
+      expect(dates).toHaveLength(2);
+      expect(dates.join("\n")).not.toContain("marked");
+
+      yield* change({ id: idOf(own, "Diary"), calendar: ana });
+      expect(visibilities()).toContainEqual(["Diary", "private"]);
     }),
   ),
 );
@@ -783,6 +953,39 @@ it.live("asks to be told of changes where it has a real address, and renews that
 
         yield* release({ service: "google", account: ana });
         expect(google.stopped).toEqual(google.channels.map(({ id }) => id));
+      }),
+    "https://lumkin.example.com",
+  ),
+);
+
+it.live("checks every few minutes again once nobody tells it of changes any more", () =>
+  withCalendars(
+    (google) =>
+      Effect.gen(function* () {
+        google.expires = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-22T06:00:00Z"));
+        yield* signInAs(ana);
+        yield* listed();
+        const sql = yield* SqlClient.SqlClient;
+        const titles = sql`select title from calendar_events order by title`;
+        const found = (count: number) =>
+          titles.pipe(
+            Effect.filterOrFail((all) => all.length === count),
+            eventually,
+            TestClock.withLive,
+          );
+
+        yield* found(2);
+        for (const [n, title] of ["Lunch", "Dinner"].entries()) {
+          google.put(ana, {
+            id: title.toLowerCase(),
+            summary: title,
+            start: at("2026-12-24T12:00"),
+            end: at("2026-12-24T13:00"),
+          });
+          yield* TestClock.withLive(Effect.sleep(Duration.millis(200)));
+          yield* TestClock.adjust(Duration.minutes(5));
+          yield* found(3 + n);
+        }
       }),
     "https://lumkin.example.com",
   ),

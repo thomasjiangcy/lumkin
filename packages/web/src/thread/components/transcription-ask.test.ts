@@ -5,11 +5,11 @@ import { Effect } from "effect";
 
 import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import { uuid } from "#workbench/uuid.ts";
+import { DeclineAsk } from "./ask.ts";
 import {
   CancelDownload,
   ChooseLocal,
   ConnectCloudflare,
-  DeclineTranscription,
   ReadLocal,
   TranscriptionAskMessage,
   TranscriptionAskNoDeps,
@@ -174,8 +174,8 @@ it.live("can be left for later", () =>
 
     scene
       .click(HtmlLocator.role("button", { name: "Not now" }))
-      .expectExact(DeclineTranscription.make({ thread: props.thread, toolCallId: "call-audio" }))
-      .resolve(DeclineTranscription, TranscriptionAskMessage.FailedDeclineTranscription())
+      .expectExact(DeclineAsk.make({ thread: props.thread, toolCallId: "call-audio" }))
+      .resolve(DeclineAsk, false)
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.");
   }),

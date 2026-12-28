@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -7,6 +8,10 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
+import { arrivals } from "#database/migrations/0007-arrivals.ts";
+import { looks } from "#database/migrations/0008-looks.ts";
+import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
+import { groupNames } from "#database/migrations/0011-group-names.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -103,6 +108,10 @@ describe.each([
       "3a109be957b43604374f32e185e21ed1901294013e86250eeac546f435a50fa8",
       "895600f8d2883e84f9062f8ee302a3b1ca1b088ccec0ee08982928cc4c8e81db",
       "cecd55aea9e454d3c26199d889d35bc8a157b4f2ddbafb9975b21d460cc13ed2",
+      "f3eced5c4041d96762d07cafd60bbd571bc004c9a67e5cd3e1b15844ff867f51",
+      "4381fb1950049c4a609904d45c5790ccf3fef8c928ca13728f4afb3d9e5f86de",
+      "0632423cfe670d0af46bb13aabc5c5761fc71482eb99ec3a080906040f8bced9",
+      "2168a4d469722f3d9ba0c871ff4ea6faad951b2faae1f184858b41fb5ad69ac1",
     ],
   },
   {
@@ -187,4 +196,117 @@ it.live("recognises each broken schema rule", () =>
       ]),
     ),
   ),
+);
+
+it.live(
+  "turns what went through new email and calendar changes into the looks, deleted or not",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      const [main] = yield* sql<{ readonly id: string }>`select id from threads where main = 1`;
+
+      for (const deleted of [null, 1]) {
+        yield* sql`insert into automations ${sql.insert({
+          id: randomUUID(),
+          thread_id: main?.id ?? "",
+          name: "What's new",
+          instructions: "Go through it.",
+          trigger: '{"kind":"arrivals"}',
+          deleted_at: deleted,
+          created_at: 0,
+          changed_at: 0,
+        })}`;
+      }
+      for (const statement of looks.statements) {
+        yield* sql.unsafe(statement);
+      }
+
+      expect(yield* sql`select distinct trigger from automations`).toEqual([
+        { trigger: '{"kind":"looks"}' },
+      ]);
+      yield* Effect.flip(sql`update automations set name = 'Mine' where deleted_at is not null`);
+    }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(arrivals) + 1)))),
+);
+
+it.live("keeps private events private, and copies every calendar again for the public ones", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`insert into calendars ${sql.insert({
+      id: "calendar",
+      name: "ana@example.com",
+      provider: "google",
+      account: "ana@example.com",
+      external_id: "ana@example.com",
+      sync_token: "bookmark",
+      synced_at: 5,
+      created_at: 0,
+    })}`;
+    for (const isPrivate of [0, 1]) {
+      yield* sql`insert into calendar_events ${sql.insert({
+        id: `event ${isPrivate}`,
+        calendar_id: "calendar",
+        uid: `event ${isPrivate}`,
+        title: "Dentist",
+        starts: "2026-12-25",
+        ends: "2026-12-26",
+        private: isPrivate,
+        created_at: 0,
+        changed_at: 0,
+      })}`;
+    }
+    for (const statement of eventVisibility.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select id, visibility from calendar_events order by id`).toEqual([
+      { id: "event 0", visibility: "default" },
+      { id: "event 1", visibility: "private" },
+    ]);
+    expect(
+      yield* sql`select sync_token, synced_at from calendars where provider = 'google'`,
+    ).toEqual([{ sync_token: null, synced_at: 5 }]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(looks) + 1)))),
+);
+
+it.live("keeps the name each group had last", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    for (const [id, audience] of [
+      ["family", "shared"],
+      ["quiet", "shared"],
+      ["own", "private"],
+    ]) {
+      yield* sql`insert into threads (id, created_at) values (${id}, 0)`;
+      yield* sql`insert into external_threads ${sql.insert({
+        id,
+        provider: "telegram",
+        external_id: id,
+        audience,
+        thread_id: id,
+        workspace_id: audience === "shared" ? id : null,
+        created_at: 0,
+      })}`;
+    }
+    for (const title of ["Old", "The Lims"]) {
+      yield* sql`insert into external_messages ${sql.insert({
+        external_thread_id: "family",
+        external_id: title,
+        direction: "in",
+        payload: JSON.stringify({ chat: { title } }),
+        created_at: 0,
+      })}`;
+    }
+    for (const statement of groupNames.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select id, name from external_threads order by id`).toEqual([
+      { id: "family", name: "The Lims" },
+      { id: "own", name: null },
+      { id: "quiet", name: null },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(groupNames))))),
 );

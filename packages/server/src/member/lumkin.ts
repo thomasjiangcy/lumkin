@@ -2,7 +2,6 @@ import { Layer } from "effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { CollectArrivals } from "#arrivals/collect.ts";
-import { PlanAhead } from "#automations/planner.ts";
 import { RunAutomations } from "#automations/runs.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
@@ -27,6 +26,7 @@ import { Delivery } from "#telegram/delivery.ts";
 import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
 import { WriteNotes } from "#notes/background.ts";
+import { TidyNotes } from "#notes/tidy.ts";
 import { NoteVectors } from "#notes/vectors.ts";
 import { ParallelSearch } from "#parallel/search.ts";
 import { Search } from "#search/search.ts";
@@ -59,7 +59,7 @@ export const MemberLumkin = Layer.mergeAll(
   WatchProblem,
   NoteVectors,
   WriteNotes,
-  PlanAhead,
+  TidyNotes,
   CollectArrivals,
 ).pipe(
   Layer.provide(MemberConnectors),

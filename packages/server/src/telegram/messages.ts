@@ -7,11 +7,13 @@ import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
 import {
   findThread,
+  nameGroup,
   recordReceived,
   takeOverWorkspace,
   threadFor,
   unpassed,
   wasPassed,
+  wasRecorded,
 } from "#external/threads.ts";
 import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
@@ -369,14 +371,16 @@ export const stopped = Effect.fn("telegram.stopped")(function* (username: string
   if (Option.isNone(external)) {
     return false;
   }
-  const wasWorking = yield* stopThread(external.value.threadId);
+  const { id: externalThreadId, threadId } = external.value;
+  const externalId = String(message.value.message_id);
+
+  if (yield* wasRecorded(externalThreadId, externalId, payload)) {
+    return true;
+  }
+  const wasWorking = yield* stopThread(threadId);
 
   if (wasWorking) {
-    yield* recordReceived({
-      externalThreadId: external.value.id,
-      externalId: String(message.value.message_id),
-      payload,
-    });
+    yield* recordReceived({ externalThreadId, externalId, payload });
   }
   return wasWorking;
 });
@@ -402,6 +406,11 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
     return;
   }
   const { id: externalThreadId, threadId } = external.value;
+
+  if (chat.title !== undefined) {
+    yield* nameGroup(externalThreadId, chat.title);
+  }
+
   const record = (queueId?: string) =>
     recordReceived({
       externalThreadId,

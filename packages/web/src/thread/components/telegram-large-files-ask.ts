@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { TelegramMark } from "#components/logos.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskHead, Connected, declineAsk } from "./ask.ts";
+import { AskHead, Connected, DeclineAsk, NotNow } from "./ask.ts";
 import { AppKey, appKeyFrom, AppKeySteps } from "./telegram-app-key.ts";
 import { words } from "#words.ts";
 
@@ -19,8 +19,7 @@ export const TelegramLargeFilesAskMessage = UiSchema.TaggedEnum({
   SucceededAllowLargeFiles: {},
   FailedAllowLargeFiles: { failure: Failure },
   RequestedDecline: {},
-  SucceededDeclineLargeFiles: {},
-  FailedDeclineLargeFiles: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export class AllowLargeFiles extends Command.Service<AllowLargeFiles>()("thread/AllowLargeFiles", {
@@ -44,28 +43,6 @@ export class AllowLargeFiles extends Command.Service<AllowLargeFiles>()("thread/
           Effect.catch(() => failed("failed")),
         );
     }),
-  );
-}
-
-export class DeclineLargeFiles extends Command.Service<DeclineLargeFiles>()(
-  "thread/DeclineLargeFiles",
-  {
-    args: { thread: ThreadId, toolCallId: Schema.String },
-    success: TelegramLargeFilesAskMessage,
-  },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => TelegramLargeFilesAskMessage.SucceededDeclineLargeFiles(),
-              onFailure: () => TelegramLargeFilesAskMessage.FailedDeclineLargeFiles(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -119,11 +96,13 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
       return $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineLargeFiles.make({ thread, toolCallId }),
+            DeclineAsk.make({ thread, toolCallId }).pipe(
+              Command.map((declined) => TelegramLargeFilesAskMessage.FinishedDecline({ declined })),
+            ),
           );
     },
-    SucceededDeclineLargeFiles: ($) => $.evolve({ declining: false }),
-    FailedDeclineLargeFiles: ($) => $.evolve({ declining: false, failure: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, model) => {
     const title = `${h.props.id}-title`;
@@ -150,12 +129,11 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
         model.connected
           ? Connected(h)
           : h.div.class("ask-actions").children(
-              h.button
-                .class("button", "quiet")
-                .attr("type", "button")
-                .disabled(busy)
-                .on("click", TelegramLargeFilesAskMessage.RequestedDecline())
-                .children(model.declining ? words.buttonsSkipping : words.buttonsNotNow),
+              NotNow(h, {
+                disabled: busy,
+                declining: model.declining,
+                click: TelegramLargeFilesAskMessage.RequestedDecline(),
+              }),
               h.button
                 .class("button", "primary")
                 .attr("type", "submit")
@@ -167,5 +145,5 @@ export const TelegramLargeFilesAskNoDeps = Html.component({
 });
 
 export const TelegramLargeFilesAsk = TelegramLargeFilesAskNoDeps.pipe(
-  Component.provide([AllowLargeFiles.layer, DeclineLargeFiles.layer]),
+  Component.provide([AllowLargeFiles.layer, DeclineAsk.layer]),
 );

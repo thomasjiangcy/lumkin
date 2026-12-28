@@ -37,11 +37,8 @@ const placeOf = Effect.fnUntraced(function* (threadId: string) {
           join automations on automations.id = automation_runs.automation_id
           where automation_runs.thread_id = ${id}), ${id}) as id
       )
-      select place.id, (select json_extract(payload, '$.chat.title') from external_messages
-        join external_threads on external_threads.id = external_messages.external_thread_id
-        where external_threads.thread_id = place.id and direction = 'in'
-        order by external_messages.seq desc limit 1) as title
-      from place
+      select place.id, external_threads.name as title from place
+      left join external_threads on external_threads.thread_id = place.id
     `,
   });
 
@@ -132,10 +129,7 @@ export const groups = Effect.fn("calendar.groups")(function* () {
     Request: Schema.Void,
     Result: Group,
     execute: () => sql`
-      select thread_id as id, coalesce((select json_extract(payload, '$.chat.title')
-          from external_messages
-          where external_thread_id = external_threads.id and direction = 'in'
-          order by external_messages.seq desc limit 1), 'Group') as name,
+      select thread_id as id, coalesce(name, 'Group') as name,
         exists (select 1 from calendar_access
           where calendar_access.thread_id = external_threads.thread_id
             and adds_here = 1) as started

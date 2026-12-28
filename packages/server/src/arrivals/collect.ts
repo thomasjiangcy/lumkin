@@ -1,13 +1,12 @@
 import { Clock, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { forArrivals, setUpForArrivals } from "#automations/arrivals.ts";
-import { changed, ownersZone } from "#automations/automations.ts";
-import { copiedCalendars } from "#calendar/copies.ts";
+import { changed } from "#automations/automations.ts";
+import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
 import { ask } from "#model/ask.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
-import { readSettings } from "#settings.ts";
+import { ownersZone, readSettings } from "#settings.ts";
 import {
   forgetEverything,
   forgetOldArrivals,
@@ -66,7 +65,10 @@ export const collectOnce = Effect.fn("arrivals.collect")(function* () {
   const { "schedule.unasked": wanted } = yield* readSettings();
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
-  if (!wanted || (yield* forArrivals)?.enabledAt === null) {
+  if (wanted && Option.isSome(model)) {
+    yield* setUpLooks();
+  }
+  if (!wanted || (yield* theOwnersLook)?.enabledAt === null) {
     return yield* forgetEverything();
   }
   yield* forgetOldArrivals();
@@ -75,11 +77,7 @@ export const collectOnce = Effect.fn("arrivals.collect")(function* () {
   if (Option.isNone(model)) {
     return;
   }
-  const accounts = yield* checkEmail();
-
-  if (accounts > 0 || (yield* copiedCalendars()).length > 0) {
-    yield* setUpForArrivals();
-  }
+  yield* checkEmail();
   let sorted = false;
 
   while (yield* sortNext()) {

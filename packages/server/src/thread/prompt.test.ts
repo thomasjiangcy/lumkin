@@ -269,7 +269,7 @@ it("tells the model a run didn't finish, but not why", () => {
         automationId: "4",
         name: "Bins",
         runThreadId: "9",
-        error: { message: "Out of credit.", retryable: false },
+        error: { message: "Out of credit." },
       },
     },
     { type: "turn-finished", data: { reason: "done" } },
@@ -344,7 +344,7 @@ it("builds the prompt from the log", () => {
     responded({
       content: [],
       stopReason: "error",
-      error: { message: "Overloaded", retryable: true },
+      error: { message: "Overloaded" },
     }),
     responded({
       content: [

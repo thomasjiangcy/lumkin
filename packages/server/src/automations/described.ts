@@ -1,8 +1,8 @@
 import { Clock, DateTime, Effect, Option } from "effect";
 
 import { timesOf } from "#repeats.ts";
-import { readSettings } from "#settings.ts";
-import { type Automation, dueIn, eventsDue, farthest, ownersZone } from "./automations.ts";
+import { ownersZone, readSettings } from "#settings.ts";
+import { type Automation, dueIn, eventsDue, farthest } from "./automations.ts";
 
 const shownTime = Effect.fnUntraced(function* (time: number) {
   const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
@@ -32,9 +32,6 @@ export const when = Effect.fnUntraced(function* (automation: Timed) {
         : undefined
       : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
   }
-  if (trigger.kind === "arrivals") {
-    return "new email and calendar changes, as they come in";
-  }
   const { due, next } = dueIn(automation, zone, now);
   const first = due ?? next;
 
@@ -47,6 +44,11 @@ export const when = Effect.fnUntraced(function* (automation: Timed) {
     ? yield* shownTime(first)
     : `${yield* shownTime(first)}, then ${yield* shownTime(second)}`;
 });
+
+const whenLooking = (look: Automation) =>
+  look.private
+    ? "looking across everything at 8:00 and 18:00, when something urgent comes in, and after a private chat"
+    : "looking at the group's chat each time it goes quiet";
 
 const placeOf = ({ main, audience, provider, chat }: Automation) =>
   main
@@ -64,8 +66,8 @@ export const described = Effect.fnUntraced(function* (
   const lines = yield* Effect.forEach(automations, (automation) =>
     Effect.gen(function* () {
       const paused = automation.enabledAt === null;
-      const time = yield* when(automation);
       const { trigger } = automation;
+      const time = trigger.kind === "looks" ? whenLooking(automation) : yield* when(automation);
 
       if (!paused && time === undefined) {
         return [];

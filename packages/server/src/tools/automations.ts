@@ -18,8 +18,7 @@ import { kindOf } from "#thread/kind.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).annotate({
-  description:
-    "A few words the owner would call it by, like Bins reminder. It heads each message it sends.",
+  description: "A few words the owner would call it by, like Bins reminder.",
 });
 const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:
@@ -190,7 +189,7 @@ export const updateReminder = makeTool({
 
 export const updateAutomation = makeTool({
   name: "schedule__update_automation",
-  description: `Changes work set up with schedule__create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. ${wording}`,
+  description: `Changes work set up with schedule__create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. Anyone in a group can have you pause what you send there by yourself. ${wording}`,
   parameters: Schema.Struct({
     id,
     name: Schema.optionalKey(name),

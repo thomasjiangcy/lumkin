@@ -5,9 +5,16 @@ import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
-import { appendEvent, ClaimLost, readEvents, readHistory } from "#thread/events.ts";
-import { inPrompt } from "#thread/prompt.ts";
-import { startThreadOn } from "#thread/threads.ts";
+import {
+  appendEvent,
+  ClaimLost,
+  type NewEvent,
+  readEvents,
+  readHistory,
+  readUnsummarised,
+} from "#thread/events.ts";
+import { buildPrompt, inPrompt } from "#thread/prompt.ts";
+import { forkOf, startThreadOn } from "#thread/threads.ts";
 import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
@@ -114,5 +121,86 @@ it.live("tells a thread on a message main's events up to the end of its turn, th
     expect(inPrompt(history).summary).toBe("The owner is going to Kyoto.");
     expect(yield* readEvents(thread)).toEqual([own]);
     expect(yield* readHistory(main)).toEqual(yield* readEvents(main));
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("asks the model the same from only what the summary leaves out, side threads too", () =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    const claims = new Map([[main, Option.getOrThrow(yield* claimThread())]]);
+    const add = Effect.fnUntraced(function* (threadId: string, event: NewEvent) {
+      return yield* appendEvent(claims.get(threadId) ?? (yield* claim(threadId)), event);
+    });
+    let said = 0;
+    const turn = Effect.fnUntraced(function* (threadId: string) {
+      const n = ++said;
+      yield* add(threadId, {
+        type: "input",
+        data: {
+          queueId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+          authorId: owner,
+          receivedAt: n * 60_000,
+          content: [{ type: "text", text: `Question ${n}` }],
+        },
+      });
+      const reply = yield* add(threadId, {
+        ...responded,
+        data: { ...responded.data, content: [{ type: "text", text: `Answer ${n}` }] },
+      });
+      yield* add(threadId, { type: turnFinished, data: { reason: "done" } });
+
+      return reply;
+    });
+    const told = (threadId: string, timeZone?: string) =>
+      add(threadId, {
+        type: "instructions",
+        data: {
+          sections: [{ name: "Lumkin", text: `Told ${++said}.` }],
+          tools: {},
+          ...(timeZone === undefined ? {} : { timeZone }),
+        },
+      });
+    const summarise = (threadId: string, upTo: number) =>
+      add(threadId, {
+        type: "compacted",
+        data: {
+          upTo,
+          summary: `Summary ${++said}`,
+          provider: "test",
+          model: "test",
+          usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+        },
+      });
+    const same = Effect.fnUntraced(function* (threadId: string, left: number) {
+      const all = yield* readHistory(threadId);
+      const some = yield* readUnsummarised(threadId);
+      const fork = yield* forkOf(threadId);
+
+      expect(buildPrompt(some, { fork })).toEqual(buildPrompt(all, { fork }));
+      expect(all.length - some.length).toBe(left);
+    });
+
+    yield* told(main, "Asia/Tokyo");
+    yield* turn(main);
+    yield* same(main, 0);
+    const first = yield* turn(main);
+    yield* told(main);
+    yield* turn(main);
+    yield* summarise(main, first.seq);
+    yield* told(main, "Europe/Paris");
+    yield* same(main, 5);
+
+    const parent = yield* turn(main);
+    const forked = yield* startThreadOn(parent.id);
+    yield* addInput({ threadId: forked, data: { authorId: owner, content: [] } });
+    claims.set(forked, Option.getOrThrow(yield* claimThread()));
+    yield* turn(forked);
+    yield* same(forked, 5);
+
+    const later = yield* turn(forked);
+    yield* turn(forked);
+    yield* summarise(forked, later.seq);
+    yield* told(forked);
+    yield* same(forked, 17);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

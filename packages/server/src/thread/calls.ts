@@ -1,6 +1,7 @@
 import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 
 import type { Content } from "@lumkin/api/content.ts";
+import { isReply } from "@lumkin/api/events.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { type ContentWithFacts, text } from "#tools/tool.ts";
@@ -21,14 +22,8 @@ type Call = Extract<
   { type: "toolCall" }
 >;
 
-export const callsPending = (event: Event | undefined) =>
-  event?.type === "model-responded" && event.data.content.some(({ type }) => type === "toolCall");
-
 export const hasReplied = (event: Event | undefined) =>
-  event?.type === "model-responded" &&
-  event.data.stopReason !== "error" &&
-  event.data.stopReason !== "aborted" &&
-  !callsPending(event);
+  event?.type === "model-responded" && isReply(event.data);
 
 const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
   tools.find((tool) => tool.name === name);
@@ -36,10 +31,7 @@ const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
 const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<RegisteredTool>) =>
   calls.every(({ name }) => toolNamed(tools, name)?.execution === "parallel");
 
-export const callsToRun = (
-  events: ReadonlyArray<Event>,
-  tools: ReadonlyArray<RegisteredTool>,
-): ReadonlyArray<Call> => {
+const latestCalls = (events: ReadonlyArray<Event>) => {
   const started = new Set<string>();
   const finished = new Set<string>();
 
@@ -51,36 +43,51 @@ export const callsToRun = (
       case "tool-finished":
         finished.add(event.data.toolCallId);
         break;
-      case "model-responded": {
-        if (event.data.stopReason === "error" || event.data.stopReason === "aborted") {
-          return [];
-        }
-
-        const calls = event.data.content.filter((part) => part.type === "toolCall");
-        const parallel = inParallel(calls, tools);
-        const toRun: Array<Call> = [];
-
-        for (const call of calls) {
-          if (finished.has(call.id)) {
-            continue;
-          }
-          if (started.has(call.id) && toolNamed(tools, call.name)?.replay !== "safe") {
-            if (parallel) {
-              continue;
-            }
-            break;
-          }
-          toRun.push(call);
-        }
-
-        return toRun;
-      }
+      case "model-responded":
+        return {
+          calls:
+            event.data.stopReason === "error"
+              ? []
+              : event.data.content.filter((part) => part.type === "toolCall"),
+          started,
+          finished,
+        };
       default:
-        return [];
+        return { calls: [], started, finished };
     }
   }
 
-  return [];
+  return { calls: [], started, finished };
+};
+
+export const callsPending = (events: ReadonlyArray<Event>) => {
+  const { calls, finished } = latestCalls(events);
+
+  return calls.some(({ id }) => !finished.has(id));
+};
+
+export const callsToRun = (
+  events: ReadonlyArray<Event>,
+  tools: ReadonlyArray<RegisteredTool>,
+): ReadonlyArray<Call> => {
+  const { calls, started, finished } = latestCalls(events);
+  const parallel = inParallel(calls, tools);
+  const toRun: Array<Call> = [];
+
+  for (const call of calls) {
+    if (finished.has(call.id)) {
+      continue;
+    }
+    if (started.has(call.id) && toolNamed(tools, call.name)?.replay !== "safe") {
+      if (parallel) {
+        continue;
+      }
+      break;
+    }
+    toRun.push(call);
+  }
+
+  return toRun;
 };
 
 export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<string> => {

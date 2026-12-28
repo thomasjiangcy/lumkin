@@ -54,7 +54,7 @@ it.live("keeps two people apart who use one Lumkin at once", () =>
       for (const [index, { me, page, file, model, asked, thread }] of both.entries()) {
         const other = both[1 - index] ?? both[0];
         const shown = yield* Effect.forEach(
-          ["/threads/main/events", "/connections", "/settings", "/files/" + file.hash],
+          ["/threads/main/events", "/connections", "/files/" + file.hash],
           (path) => page.ask(path),
         );
         const everything = {

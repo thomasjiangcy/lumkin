@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -164,11 +164,7 @@ it.live("keeps a group's to the group and the owner, and shows them all in main"
     const group = yield* threadFor("telegram", "-100", "shared");
     const own = yield* threadFor("telegram", "42", "private");
     const guest = yield* personFor("telegram", "7", "Mei");
-    yield* recordReceived({
-      externalThreadId: group.id,
-      externalId: "1",
-      payload: { chat: { title: "Family" } },
-    });
+    yield* nameGroup(group.id, "Family");
 
     yield* says(group.threadId, guest);
     expect(yield* why(create(group.threadId, bins))).toContain("Only the owner can do that");
@@ -469,6 +465,12 @@ it.live("changes and deletes reminders, and keeps them apart from work", () =>
       `There's nothing set up with the id ${nothing} here. There's 1 (“Bins, blue ones too.”), 2 (Bins reminder).`,
     );
     expect(yield* remove(main, 1)).toBe("“Bins, blue ones too.” is deleted.");
+
+    yield* TestClock.setTime(at("2026-12-25T00:00:00Z"));
+    yield* runDue();
+    expect(yield* why(changeReminder(main, { id: 9 }))).toContain("There's nothing.");
+    expect(yield* change(main, { id: 2, at: "2026-12-26T09:00" })).toContain("is set for");
+    expect(yield* why(changeReminder(main, { id: 9 }))).toContain("There's 2 (Bins reminder).");
     expect(yield* list(main)).not.toContain("blue");
   }).pipe(Effect.provide(Services)),
 );

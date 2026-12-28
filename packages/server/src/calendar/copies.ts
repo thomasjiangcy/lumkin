@@ -91,7 +91,7 @@ const valuesOf = (event: ServiceEvent) => ({
   recurrence: JSON.stringify(event.recurrence),
   status: event.status,
   busy: event.busy ? 1 : 0,
-  private: event.private ? 1 : 0,
+  visibility: event.visibility,
   owner_response: event.response,
   place: event.place,
   notes: event.notes,
@@ -99,6 +99,9 @@ const valuesOf = (event: ServiceEvent) => ({
   video_link: event.videoLink,
   creator: event.creator,
 });
+
+const whatMatters =
+  "title, starts, ends, time_zone, recurrence, status, busy, place, notes, deleted_at";
 
 const keepEvent = Effect.fnUntraced(function* (calendarId: string, given: ServiceEvent) {
   const sql = yield* SqlClient.SqlClient;
@@ -130,13 +133,13 @@ const keepEvent = Effect.fnUntraced(function* (calendarId: string, given: Servic
       changed_at: now,
     })} on conflict (calendar_id, external_id) do update set
       changed_at = case when
-        (title, starts, ends, time_zone, recurrence, status, busy, place, notes, deleted_at)
+        (${sql.literal(whatMatters)})
         is not (excluded.title, excluded.starts, excluded.ends, excluded.time_zone,
           excluded.recurrence, excluded.status, excluded.busy, excluded.place, excluded.notes, null)
         then excluded.changed_at else changed_at end,
       uid = excluded.uid, etag = excluded.etag, title = excluded.title, starts = excluded.starts,
       ends = excluded.ends, time_zone = excluded.time_zone, recurrence = excluded.recurrence,
-      status = excluded.status, busy = excluded.busy, private = excluded.private,
+      status = excluded.status, busy = excluded.busy, visibility = excluded.visibility,
       owner_response = excluded.owner_response, place = excluded.place, notes = excluded.notes,
       guests = excluded.guests, video_link = excluded.video_link, creator = excluded.creator,
       series_id = null, original_start = null, deleted_at = null
@@ -167,6 +170,13 @@ const usualStart = ({ originalStart }: DateOf, series: Times) =>
       ? shown(localTo(originalStart, "UTC")).slice(0, 10)
       : shown(localTo(originalStart, series.timeZone ?? "UTC"));
 
+const Before = Schema.Struct({
+  id: Id,
+  createdAt: Schema.Int,
+  changedAt: Schema.Int,
+  matters: Schema.String,
+});
+
 const keepDate = Effect.fnUntraced(function* (calendarId: string, change: Changed, of: DateOf) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
@@ -182,27 +192,47 @@ const keepDate = Effect.fnUntraced(function* (calendarId: string, change: Change
   const same = sql`calendar_id = ${calendarId} and (external_id = ${change.externalId}
     or (series_id = ${series.id} and original_start = ${original}))`;
 
+  const { starts, ends, timeZone } = timesOn(series, original);
+  const findBefore = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Before,
+    execute: () => sql`
+      select id, created_at as createdAt, changed_at as changedAt,
+        json_array(${sql.literal(whatMatters)}) as matters
+      from calendar_events where ${same}
+      union all
+      select ${randomUUID()}, ${now}, changed_at,
+        json_array(title, ${starts}, ${ends}, ${timeZone}, '[]', status, busy, place, notes, null)
+      from calendar_events where id = ${series.id}
+      limit 1
+    `,
+  });
+  const before = yield* findBefore(undefined);
+
   yield* sql`delete from calendar_events where ${same}`;
 
   if (change.kind === "kept") {
-    return yield* sql`insert into calendar_events ${sql.insert({
-      id: randomUUID(),
+    yield* sql`insert into calendar_events ${sql.insert({
+      id: before.id,
       calendar_id: calendarId,
       series_id: series.id,
       original_start: original,
       ...valuesOf(change),
-      created_at: now,
+      created_at: before.createdAt,
       changed_at: now,
     })}`;
+  } else {
+    yield* sql`
+      insert into calendar_events (id, calendar_id, uid, external_id, series_id, original_start,
+        title, starts, ends, time_zone, status, created_at, changed_at)
+      select ${before.id}, calendar_id, uid, ${change.externalId}, id, ${original},
+        title, ${starts}, ${ends}, ${timeZone}, 'cancelled', ${before.createdAt}, ${now}
+      from calendar_events where id = ${series.id}
+    `;
   }
-  const { starts, ends, timeZone } = timesOn(series, original);
-
-  return yield* sql`
-    insert into calendar_events (id, calendar_id, uid, external_id, series_id, original_start,
-      title, starts, ends, time_zone, status, created_at, changed_at)
-    select ${randomUUID()}, calendar_id, uid, ${change.externalId}, id, ${original},
-      title, ${starts}, ${ends}, ${timeZone}, 'cancelled', ${now}, ${now}
-    from calendar_events where id = ${series.id}
+  yield* sql`
+    update calendar_events set changed_at = ${before.changedAt}
+    where id = ${before.id} and json_array(${sql.literal(whatMatters)}) = ${before.matters}
   `;
 });
 

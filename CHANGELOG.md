@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.25.0 (2026-12-28)
+
+### Fixed
+
+- Finish what's left of a reply before passing on an answer ([#383](https://github.com/thomasjiangcy/lumkin/pull/383))
+- Keep to the times Lumkin sets itself ([#384](https://github.com/thomasjiangcy/lumkin/pull/384))
+- Notice only real calendar changes, and lapsed notices ([#385](https://github.com/thomasjiangcy/lumkin/pull/385))
+- Carry on when Telegram refuses a reply, and tell bots apart ([#387](https://github.com/thomasjiangcy/lumkin/pull/387))
+- Keep a card when the browser won't copy, and share the cards' parts ([#388](https://github.com/thomasjiangcy/lumkin/pull/388))
+
+## 0.24.0 (2026-12-27)
+
+### Added
+
+- Look out for each group on its own, and write to the chat app first ([#381](https://github.com/thomasjiangcy/lumkin/pull/381))
+
+## 0.23.0 (2026-12-27)
+
+### Added
+
+- See and change who can see an event ([#375](https://github.com/thomasjiangcy/lumkin/pull/375))
+- Think ahead about what's on people's minds ([#378](https://github.com/thomasjiangcy/lumkin/pull/378))
+- Go through the notes every night ([#379](https://github.com/thomasjiangcy/lumkin/pull/379))
+
+### Fixed
+
+- Keep an event that comes back to a calendar it left ([#376](https://github.com/thomasjiangcy/lumkin/pull/376))
+
+## 0.22.0 (2026-12-27)
+
+### Added
+
+- Look across everything at once, instead of at each new thing ([#373](https://github.com/thomasjiangcy/lumkin/pull/373))
+
 ## 0.21.0 (2026-12-27)
 
 ### Added

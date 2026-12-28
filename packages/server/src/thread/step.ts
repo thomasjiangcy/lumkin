@@ -7,9 +7,9 @@ import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
-import { callsToRun, runCalls } from "./calls.ts";
+import { callsToRun, hasReplied, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
-import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
+import { appendEvent, type Event, type NewEvent, readUnsummarised } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { findNotes, startWithPinned } from "./find-notes.ts";
 import { instructionsIn } from "./instructions.ts";
@@ -135,10 +135,13 @@ const call = Effect.fnUntraced(function* (
   }
 
   const reply = result.success;
+  const content = toContent(reply.content);
+  const stopReason = stopReasons[reply.finishReason];
+  const calls = content.some(({ type }) => type === "toolCall");
   const responded: Responded = {
-    content: toContent(reply.content),
+    content,
     usage: toUsage(reply.usage),
-    stopReason: stopReasons[reply.finishReason],
+    stopReason: calls && stopReason !== "error" ? "toolUse" : stopReason,
   };
 
   switch (reply.finishReason) {
@@ -182,12 +185,13 @@ const handedOff = (events: ReadonlyArray<Event>) => {
   );
 };
 
-const history = (claim: Claim) => readHistory(claim.threadId);
+const history = (claim: Claim) => readUnsummarised(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model, connection } = yield* Model;
   const tools = yield* ToolRegistry;
-  const waiting = callsToRun(yield* history(claim), tools);
+  const before = yield* history(claim);
+  const waiting = callsToRun(before, tools);
 
   if (waiting.length > 0) {
     yield* runCalls(claim, waiting, tools);
@@ -206,10 +210,14 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     setupId,
   };
   const told = { sections: instructions, tools, timeZone };
-  let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
+  let latest = yield* tell(claim, before, told);
+  let compacted = yield* compact(claim, latest, request);
 
+  if (compacted) {
+    latest = yield* history(claim);
+  }
   for (;;) {
-    const started = yield* startWithPinned(claim, yield* tell(claim, yield* history(claim), told));
+    const started = yield* startWithPinned(claim, yield* tell(claim, latest, told));
     const events = yield* findNotes(claim, started);
     const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
@@ -221,7 +229,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         : {
             error: {
               message: failure.message,
-              retryable: failure.kind === "retry",
               ...(failure.reason === undefined ? {} : { reason: failure.reason }),
               provider: connection,
               ...(tooLong
@@ -252,12 +259,13 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         return callsToRun(after, tools).length === 0 && handedOff(after) ? "done" : "continue";
       }
 
-      return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
+      return hasReplied(replied) ? "done" : "continue";
     }
     if (failure.kind === "overflow" && !compacted) {
       compacted = yield* compact(claim, yield* history(claim), request, true);
 
       if (compacted) {
+        latest = yield* history(claim);
         continue;
       }
     }
@@ -266,5 +274,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     }
 
     yield* Effect.sleep(wait);
+    latest = yield* history(claim);
   }
 });

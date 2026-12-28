@@ -6,7 +6,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { text } from "#tools/tool.ts";
 import { hasReplied, unfinishedCalls } from "./calls.ts";
 import { type Claim, claimThread, releaseClaim } from "./claims.ts";
-import { appendInTransaction, readEvents, threadChanged } from "./events.ts";
+import { appendInTransaction, eventsSinceResponse, threadChanged } from "./events.ts";
 import { recordInputs, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -51,7 +51,7 @@ const endStopped = Effect.fn("stops.end")(function* (claim: Claim, waiting: Read
 
   const ended = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const events = yield* readEvents(threadId);
+      const events = yield* eventsSinceResponse(threadId);
       const last = events.at(-1);
       const betweenTurns =
         last === undefined ? !(yield* wasHandedOff(threadId)) : last.type === turnFinished;

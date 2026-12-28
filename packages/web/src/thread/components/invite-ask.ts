@@ -1,5 +1,5 @@
-import { Check, Copy, UserPlus } from "lucide";
-import { Command, Component, Mount, UiSchema } from "@effect/ui";
+import { UserPlus } from "lucide";
+import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { DateTime, Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
@@ -7,7 +7,8 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, declineAsk, Lapses, Loading } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, Loading } from "./ask.ts";
+import { Copied, Copying, CopyLine, CopyText } from "./copying.ts";
 import { locale, words } from "#words.ts";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
@@ -17,10 +18,9 @@ export const InviteAskMessage = UiSchema.TaggedEnum({
   FailedGetInviteLink: {},
   RequestedLink: {},
   RequestedCopy: {},
-  SucceededCopyLink: {},
+  FinishedCopy: { copied: Copied },
   RequestedCancel: {},
-  SucceededCancelInvite: {},
-  FailedCancelInvite: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 const card = { thread: ThreadId, toolCallId: Schema.String };
@@ -44,38 +44,6 @@ export class GetInviteLink extends Command.Service<GetInviteLink>()("thread/GetI
   );
 }
 
-export class CopyLink extends Command.Service<CopyLink>()("thread/CopyLink", {
-  args: { url: Schema.String },
-  success: InviteAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.succeed(({ url }) =>
-      Effect.promise(() => navigator.clipboard.writeText(url)).pipe(
-        Effect.as(InviteAskMessage.SucceededCopyLink()),
-      ),
-    ),
-  );
-}
-
-export class CancelInvite extends Command.Service<CancelInvite>()("thread/CancelInvite", {
-  args: card,
-  success: InviteAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => InviteAskMessage.SucceededCancelInvite(),
-              onFailure: () => InviteAskMessage.FailedCancelInvite(),
-            }),
-          ),
-    ),
-  );
-}
-
 const day = (time: number) =>
   DateTime.formatLocal(DateTime.makeUnsafe(time), { locale, day: "numeric", month: "long" });
 
@@ -85,19 +53,19 @@ export const InviteAskNoDeps = Html.component({
   model: Schema.Struct({
     link: Schema.NullOr(Link),
     getting: Schema.Boolean,
-    copied: Schema.Boolean,
+    copying: Copying,
     cancelling: Schema.Boolean,
     failed: Schema.Boolean,
   }),
   message: InviteAskMessage,
 }).make({
   init: ($) =>
-    $.set({ link: null, getting: true, copied: false, cancelling: false, failed: false }).run(
+    $.set({ link: null, getting: true, copying: "ready", cancelling: false, failed: false }).run(
       GetInviteLink.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
     ),
   update: {
     SucceededGetInviteLink: ($, { url, expiresAt }) =>
-      $.evolve({ link: { url, expiresAt }, getting: false, copied: false, failed: false }),
+      $.evolve({ link: { url, expiresAt }, getting: false, copying: "ready", failed: false }),
     FailedGetInviteLink: ($) => $.evolve({ getting: false, failed: true }),
     RequestedLink: ($) =>
       $.model.getting
@@ -106,16 +74,24 @@ export const InviteAskNoDeps = Html.component({
             GetInviteLink.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
     RequestedCopy: ($) =>
-      $.model.link === null ? $.model : $.run(CopyLink.make({ url: $.model.link.url })),
-    SucceededCopyLink: ($) => $.evolve({ copied: true }),
+      $.model.link === null
+        ? $.model
+        : $.run(
+            CopyText.make({ text: $.model.link.url }).pipe(
+              Command.map((copied) => InviteAskMessage.FinishedCopy({ copied })),
+            ),
+          ),
+    FinishedCopy: ($, { copied }) => $.evolve({ copying: copied }),
     RequestedCancel: ($) =>
       $.model.cancelling
         ? $.model
         : $.evolve({ cancelling: true, failed: false }).run(
-            CancelInvite.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => InviteAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededCancelInvite: ($) => $.evolve({ cancelling: false }),
-    FailedCancelInvite: ($) => $.evolve({ cancelling: false, failed: true }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ cancelling: false }) : $.evolve({ cancelling: false, failed: true }),
   },
   view: (h, model) => {
     const title = `${h.props.id}-title`;
@@ -132,31 +108,24 @@ export const InviteAskNoDeps = Html.component({
         AskHead(
           h,
           { id: title, mark: Icon(h, UserPlus), title: words.cardsInvite({ name: h.props.name }) },
-          model.failed
-            ? AskFlag(h, words.cardsUnanswered)
+          model.failed || model.copying === "refused"
+            ? AskFlag(h, model.failed ? words.cardsUnanswered : words.cardsCopyRefused)
             : link !== null &&
                 h.p.class("ask-facts").children(words.inviteCardSend({ day: day(link.expiresAt) })),
         ),
         link !== null &&
-          h.button
-            .key(link.url)
-            .class("command")
-            .attrs({
-              type: "button",
-              "aria-label": model.copied ? words.buttonsCopied : words.inviteCardCopy,
-            })
-            .on("click", InviteAskMessage.RequestedCopy())
-            .onMount(
-              Lapses({ expiresAt: link.expiresAt }).pipe(
-                Mount.map(() => InviteAskMessage.RequestedLink()),
-              ),
-            )
-            .children(
-              h.code.children(link.url),
-              h.span
-                .class("copy", model.copied && "copied")
-                .children(Icon(h, model.copied ? Check : Copy)),
-            ),
+          CopyLine(
+            h,
+            {
+              key: link.url,
+              label: words.inviteCardCopy,
+              copying: model.copying,
+              copy: InviteAskMessage.RequestedCopy(),
+              expiresAt: link.expiresAt,
+              lapsed: InviteAskMessage.RequestedLink(),
+            },
+            link.url,
+          ),
         h.div.class("ask-actions").children(
           h.button
             .class("button", "quiet")
@@ -178,5 +147,5 @@ export const InviteAskNoDeps = Html.component({
 });
 
 export const InviteAsk = InviteAskNoDeps.pipe(
-  Component.provide([GetInviteLink.layer, CopyLink.layer, CancelInvite.layer]),
+  Component.provide([GetInviteLink.layer, CopyText.layer, DeclineAsk.layer]),
 );

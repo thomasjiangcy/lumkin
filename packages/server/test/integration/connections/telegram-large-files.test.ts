@@ -36,6 +36,7 @@ import type { RegisteredTool } from "#tools/registry.ts";
 import { toListeners } from "#updates.ts";
 import { savedBy } from "../home.ts";
 import { inNewDataDirectory, main, owner, serverDatabase } from "../new-database.ts";
+import { logged } from "../logged.ts";
 import { startTelegramApi } from "./telegram-api.ts";
 import { appKey, telegramForApps } from "./telegram-app.ts";
 
@@ -60,14 +61,7 @@ const fetched = Effect.fnUntraced(function* (
   threadId: string = main,
   callId = "call",
 ) {
-  const sql = yield* SqlClient.SqlClient;
-  const insert = (id: string, type: string, data: unknown) =>
-    sql<{ readonly seq: number }>`
-      insert into events (id, thread_id, type, data, created_at)
-      values (${crypto.randomUUID()}, ${threadId}, ${type}, ${JSON.stringify(data)}, 0)
-      returning seq
-    `.pipe(Effect.map(([row]) => row?.seq ?? 0));
-  const seq = yield* insert("input", "input", {
+  const seq = yield* logged(threadId, "input", {
     queueId: "queued",
     authorId: owner,
     receivedAt: 0,

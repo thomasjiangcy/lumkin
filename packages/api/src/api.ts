@@ -309,8 +309,6 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Id }),
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
-  Schema.Struct({ type: Schema.Literal("automations-changed") }),
-  Schema.Struct({ type: Schema.Literal("calendar-changed") }),
   Schema.Struct({ type: Schema.Literal("sign-ins-changed") }),
 ]);
 
@@ -479,10 +477,6 @@ export const Settings = Schema.Struct({
   "schedule.unasked": Schema.Boolean,
 });
 
-const SettingsGroup = HttpApiGroup.make("settings")
-  .add(HttpApiEndpoint.get("read", "/settings", { success: Settings }))
-  .middleware(SignedIn);
-
 export const ControlApi = HttpApi.make("control").add(SystemGroup).add(SetupGroup).add(SignInGroup);
 
 export const MemberApi = HttpApi.make("member")
@@ -503,7 +497,6 @@ export const MemberApi = HttpApi.make("member")
   .add(FileStoreGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
-  .add(SettingsGroup)
   .add(SignInsGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

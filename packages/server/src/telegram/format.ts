@@ -162,8 +162,7 @@ export const parts = (markdown: string): ReadonlyArray<Part> =>
 
 const escaped = (words: string) => words.replace(/[\\`*_[\]<>#~|]/g, "\\$&");
 
-export const headed = (name: string, text: string) =>
-  name === "" ? `⏰ ${text}` : `⏰ **${escaped(name)}**${text === "" ? "" : `\n\n${text}`}`;
+export const headed = (title: string, text: string) => `**${escaped(title)}**\n\n${text}`;
 
 export const eventWords = (
   language: Language,

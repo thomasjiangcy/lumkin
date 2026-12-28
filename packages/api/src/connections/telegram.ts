@@ -25,7 +25,11 @@ export const TelegramGroup = HttpApiGroup.make("telegram")
   .add(
     HttpApiEndpoint.post("connect", "/connections/telegram", {
       payload: TelegramConnection,
-      success: Schema.Struct({ paired: Schema.Boolean, groupPrivacy: Schema.Boolean }),
+      success: Schema.Struct({
+        username: Schema.String,
+        paired: Schema.Boolean,
+        groupPrivacy: Schema.Boolean,
+      }),
       error: [
         HttpApiError.BadRequestNoContent,
         HttpApiError.ForbiddenNoContent,
