@@ -74,7 +74,7 @@ const locate = Effect.fnUntraced(function* (id: string, permission: Permission) 
   return { ...found, id: id.slice(found.account.length + 1) };
 });
 
-const idIn = (account: string, id: string) => `${account}/${id}`;
+export const idIn = (account: string, id: string) => `${account}/${id}`;
 
 const Next = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 
