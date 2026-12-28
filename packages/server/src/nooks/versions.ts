@@ -61,7 +61,6 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
 const mostFailures = 100;
 
 export const recordFailure = Effect.fn("nooks.recordFailure")(function* (
-  version: number,
   called: string,
   message: string,
 ) {
@@ -69,7 +68,8 @@ export const recordFailure = Effect.fn("nooks.recordFailure")(function* (
   const now = yield* Clock.currentTimeMillis;
 
   yield* sql`
-    insert into failures ${sql.insert({ version, function: called, message, created_at: now })}
+    insert into failures (version, function, message, created_at)
+    select seq, ${called}, ${message}, ${now} from versions where live = 1
   `;
   yield* sql`
     delete from failures where seq <= (select max(seq) from failures) - ${mostFailures}

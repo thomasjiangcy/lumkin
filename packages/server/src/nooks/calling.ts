@@ -19,7 +19,7 @@ const memoryLimit = 64 * 1024 * 1024;
 const maxFuel = 8_000_000_000;
 const longestValue = 10_000_000;
 const longestResult = 1_000_000;
-const mostPages = 500_000_000 / 4096;
+const mostPages = Math.floor(500_000_000 / 4096);
 
 const register = `
   const exports = {};
@@ -77,6 +77,13 @@ const refusing = <A>(work: () => A) => {
 
 const load = async (program: string) => {
   let database: DatabaseSync | undefined;
+  let writes = false;
+
+  const checkTransaction = (opened: DatabaseSync) => {
+    if (writes && !opened.isTransaction) {
+      throw new Refused("SQL can't end the transaction, so nothing was saved. Don't use rollback.");
+    }
+  };
 
   const prepared = ([sql, ...values]: ReadonlyArray<unknown>) => {
     if (database === undefined) {
@@ -85,7 +92,13 @@ const load = async (program: string) => {
     if (typeof sql !== "string" || !areValues(values)) {
       throw new Error("SQL is text, and its values are text, numbers or null.");
     }
-    return { statement: database.prepare(sql), values };
+    checkTransaction(database);
+    const statement = database.prepare(sql);
+
+    if (sql.trim().length > statement.sourceSQL.trim().length) {
+      throw new Error("Only one statement at a time. Call db again for the next one.");
+    }
+    return { statement, values };
   };
 
   const sandbox = await Sandbox.create({
@@ -117,9 +130,11 @@ const load = async (program: string) => {
 
   return {
     sandbox,
-    use: (opened: DatabaseSync) => {
+    use: (opened: DatabaseSync, writing: boolean) => {
       database = opened;
+      writes = writing;
     },
+    checkTransaction,
   };
 };
 
@@ -196,7 +211,7 @@ export const call = async (file: string, { program, called, input, caller, today
 
   const writes = called.kind === "mutation";
   const allowed = writes ? writing : reading;
-  const { sandbox, use } = await load(program);
+  const { sandbox, use, checkTransaction } = await load(program);
 
   try {
     using database = new DatabaseSync(file, {
@@ -211,7 +226,7 @@ export const call = async (file: string, { program, called, input, caller, today
     database.setAuthorizer((action) =>
       allowed.has(action) ? constants.SQLITE_OK : constants.SQLITE_DENY,
     );
-    use(database);
+    use(database, writes);
 
     const value = refusing(() =>
       sandbox.run("return functions[name].run(input, { db: lumkin, caller, today });", {
@@ -227,6 +242,7 @@ export const call = async (file: string, { program, called, input, caller, today
       throw new Refused("It returned more than 1 MB. Return less at once.");
     }
     if (writes) {
+      checkTransaction(database);
       database.setAuthorizer(null);
       database.exec("commit");
     }

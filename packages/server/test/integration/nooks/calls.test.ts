@@ -1,3 +1,6 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
 import { Clock, Effect, Layer } from "effect";
@@ -7,7 +10,7 @@ import { operatorId } from "#control/members.ts";
 import { Database } from "#database/database.ts";
 import { describe } from "#nooks/calling.ts";
 import { callNook } from "#nooks/calls.ts";
-import { NookDatabases } from "#nooks/databases.ts";
+import { nookFolder, NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { addVersion } from "#nooks/versions.ts";
@@ -79,6 +82,17 @@ it.live("says the same for a nook that isn't yours, was deleted or never was", (
   }).pipe(Effect.provide(Nooks)),
 );
 
+it.live("fails without crashing when its data is damaged", () =>
+  Effect.gen(function* () {
+    const { id, ownerId, sql } = yield* greeter;
+
+    writeFileSync(join(yield* nookFolder(id), "data.db"), "This isn't a database.".repeat(100));
+    const failed = yield* Effect.flip(callNook(id, "who", {}, { id: ownerId, through: "page" }));
+    expect(failed).toMatchObject({ _tag: "NookFailed" });
+    expect(yield* sql`select function from failures`).toEqual([{ function: "who" }]);
+  }).pipe(Effect.provide(Nooks)),
+);
+
 it.live("keeps what failed, so Lumkin can look at it", () =>
   Effect.gen(function* () {
     const { id, ownerId, sql } = yield* greeter;
@@ -92,6 +106,11 @@ it.live("keeps what failed, so Lumkin can look at it", () =>
     });
     expect(yield* sql`select version, function, message from failures`).toEqual([
       { version: 1, function: "fail", message: "No luck." },
+      {
+        version: 1,
+        function: "gone",
+        message: "There's no function called gone. There's who, fail.",
+      },
     ]);
   }).pipe(Effect.provide(Nooks)),
 );

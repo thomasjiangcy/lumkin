@@ -37,6 +37,12 @@ const tooSlow = (within: Duration.Duration) =>
   `It took longer than ${Duration.toSeconds(within)}s, so it was stopped.`;
 const tooBig = "It used too much memory, so it was stopped.";
 
+const unexpected = ({ message }: Stopped) =>
+  Effect.andThen(
+    Effect.logError(`A nook's process stopped: ${message}`),
+    new NookFailed({ message: "Its data couldn't be read or it stopped unexpectedly." }),
+  );
+
 const makeProcesses = ({ idle, call }: Limits) =>
   Effect.gen(function* () {
     const data = yield* dataDirectory;
@@ -119,13 +125,10 @@ const makeProcesses = ({ idle, call }: Limits) =>
             duration: call,
             orElse: () => new NookFailed({ message: tooSlow(call) }),
           }),
-          Effect.catchTag("Stopped", ({ signal, message }) =>
-            signal === "SIGKILL"
+          Effect.catchTag("Stopped", (stopped) =>
+            stopped.signal === "SIGKILL"
               ? new NookFailed({ message: tooBig })
-              : Effect.andThen(
-                  Effect.logError(`A nook's process stopped: ${message}`),
-                  new NookFailed({ message: "It stopped unexpectedly." }),
-                ),
+              : unexpected(stopped),
           ),
           Effect.tapError(() => stop(id, running)),
           Effect.flatMap((answer) =>
@@ -143,7 +146,7 @@ const makeProcesses = ({ idle, call }: Limits) =>
             Effect.sync(() => {
               starting += 1;
             }),
-            () => Effect.orDie(start(id)),
+            () => Effect.catchTag(start(id), "Stopped", unexpected),
             () =>
               Effect.sync(() => {
                 starting -= 1;

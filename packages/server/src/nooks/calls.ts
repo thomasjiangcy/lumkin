@@ -30,10 +30,11 @@ export const callNook = Effect.fn("nooks.call")(function* (
   yield* usableNook(id, caller.id);
   const today = yield* todayHere;
 
+  const sql = yield* open(id);
+
   return yield* using(id, (ask) =>
     Effect.gen(function* () {
-      const sql = yield* open(id);
-      const { seq, program, functions } = yield* liveVersion().pipe(
+      const { program, functions } = yield* liveVersion().pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.orDie,
         Effect.flatMap(Effect.fromOption),
@@ -41,18 +42,22 @@ export const callNook = Effect.fn("nooks.call")(function* (
       );
       const called = functions.find((each) => each.name === name);
 
-      return yield* called === undefined
-        ? new NookFailed({
-            message: `There's no function called ${name}. There's ${functions.map((each) => each.name).join(", ")}.`,
-          })
-        : ask({ type: "call", call: { program, called, input, caller, today } }).pipe(
-            Effect.tapError(({ message }) =>
-              recordFailure(seq, name, message).pipe(
-                Effect.provideService(SqlClient.SqlClient, sql),
-                Effect.orDie,
-              ),
-            ),
-          );
-    }).pipe(Effect.scoped),
+      if (called === undefined) {
+        const names = functions.map((each) => each.name).join(", ");
+
+        return yield* new NookFailed({
+          message: `There's no function called ${name}. There's ${names}.`,
+        });
+      }
+
+      return yield* ask({ type: "call", call: { program, called, input, caller, today } });
+    }),
+  ).pipe(
+    Effect.tapErrorTag("NookFailed", ({ message }) =>
+      recordFailure(name, message).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.orDie,
+      ),
+    ),
   );
-});
+}, Effect.scoped);

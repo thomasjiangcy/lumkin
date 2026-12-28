@@ -1,7 +1,10 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+
 import { Effect } from "effect";
 
 import { answerParent } from "#programs.ts";
-import { killWhenOver } from "#query/sqlite-memory-workaround.ts";
+import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { type Call, call, recover, Refused } from "./calling.ts";
 
 export type Start = { readonly file: string };
@@ -27,8 +30,15 @@ const answering = (work: () => Promise<string>) =>
   });
 
 export const answer = answerParent<Start, Ask, Answer>(async ({ file }) => {
-  await killWhenOver(mostMemory);
+  await killWhenOverOrAlone(mostMemory);
   recover(file);
+  setFlagsFromString("--expose-gc");
+  const collectGarbage: () => void = runInNewContext("gc");
 
-  return ({ call: asked }) => answering(() => call(file, asked));
+  return ({ call: asked }) =>
+    answering(async () => {
+      collectGarbage();
+
+      return call(file, asked);
+    });
 });
