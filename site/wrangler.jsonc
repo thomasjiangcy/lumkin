@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "heylumkin",
+  "compatibility_date": "2026-12-28",
+  "assets": { "directory": "./public" },
+  "routes": [
+    { "pattern": "heylumkin.com", "custom_domain": true },
+    { "pattern": "www.heylumkin.com", "custom_domain": true },
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+}
