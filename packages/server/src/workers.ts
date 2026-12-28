@@ -28,6 +28,7 @@ import { inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
 import { takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
+import { keepsNooks } from "#nooks/nooks.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
@@ -95,7 +96,9 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const instructions: Sections = inGroup(kind)
     ? instructionsIn(kind, readOnly)
     : [
-        ...instructionsIn(kind, readOnly),
+        ...instructionsIn(kind, readOnly, {
+          keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
+        }),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
       ];

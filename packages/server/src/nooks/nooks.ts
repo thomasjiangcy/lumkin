@@ -5,6 +5,7 @@ import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import { Member } from "#member/member.ts";
 
 export const deletedFor = Duration.days(30);
 
@@ -190,6 +191,12 @@ export const bringBackNook = Effect.fn("nooks.bringBack")(function* (
       where id = ${id}
     `;
   }).pipe(control.withTransaction);
+});
+
+export const keepsNooks = Effect.gen(function* () {
+  const nooks = yield* nooksOf((yield* Member).id);
+
+  return nooks.some(({ changedAt, keepUpdated }) => changedAt !== null && keepUpdated !== "");
 });
 
 export const keptNookIds = Effect.gen(function* () {

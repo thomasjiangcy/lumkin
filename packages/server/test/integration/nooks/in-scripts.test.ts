@@ -152,6 +152,7 @@ it.live("changes a nook from a chat, but never from a run nobody started", () =>
       expect(yield* look).toEqual(refused);
       const [asked] = (yield* calls(url)).slice(-1);
       expect(JSON.stringify(asked.messages)).toContain("You can only read it here.");
+      expect(JSON.stringify(asked.messages)).toContain("not change anything. If the work");
 
       yield* keepNookUpdated(id, "What's run out, from what we say here");
       expect(yield* automation("00000000-0000-4000-8000-000000000022", true)).toEqual(refused);
@@ -159,6 +160,10 @@ it.live("changes a nook from a chat, but never from a run nobody started", () =>
         '[Returned]\n[\n  "Bread",\n  "Bread"\n]',
       ]);
       expect(yield* look).toEqual(['[Returned]\n[\n  "Bread",\n  "Bread",\n  "Bread"\n]']);
+      const [told] = (yield* calls(url)).slice(-1);
+      expect(JSON.stringify(told.messages)).toContain(
+        "not change anything, except what's in a nook they asked you to keep up to date.",
+      );
       expect(render(yield* scriptTools({ readOnly: true, changes: "kept-updated" }))).toContain(
         `They asked you to keep it up to date, without asking each time: "What's run out, from what we say here". Tell them what you changed.`,
       );
