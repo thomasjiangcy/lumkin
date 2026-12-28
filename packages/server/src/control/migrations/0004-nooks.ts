@@ -6,7 +6,7 @@ export const nooks: Migration = {
     `create table nooks (
       id text primary key,
       owner_id text not null references members (id),
-      name text not null collate nocase,
+      name text not null,
       identifier text not null,
       about text not null,
       scene text not null,

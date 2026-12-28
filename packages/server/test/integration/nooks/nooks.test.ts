@@ -14,6 +14,7 @@ import {
   addNook,
   bringBackNook,
   deletedFor,
+  deletedNooksOf,
   deleteNook,
   nookNamed,
   nooksOf,
@@ -92,34 +93,67 @@ it.live("takes any name, but only an identifier that works in a script", () =>
   }).pipe(Effect.provide(Nooks)),
 );
 
-it.live("keeps a deleted nook for 30 days, and its name is free at once", () =>
+it.live("knows a nook by its name however it's capitalised, in any alphabet", () =>
+  Effect.gen(function* () {
+    const me = yield* operatorId;
+
+    yield* addNook({ ...recipes(me), name: "Рецепты" });
+    expect(Option.isSome(yield* nookNamed(me, "рецепты"))).toBe(true);
+    expect(
+      yield* Effect.flip(addNook({ ...recipes(me), name: "рецепты", identifier: "other" })),
+    ).toMatchObject({ why: "There's already a nook called Рецепты." });
+  }).pipe(Effect.provide(Nooks)),
+);
+
+it.live("keeps a deleted nook for 30 days, and its names are free at once", () =>
   Effect.gen(function* () {
     const { open } = yield* NookDatabases;
     const me = yield* operatorId;
     const id = yield* addNook(recipes(me));
     const folder = yield* nookFolder(id);
+    const lastDeleted = Effect.flatMap(deletedNooksOf(me), ([last]) => Effect.fromNullishOr(last));
 
     yield* Effect.scoped(open(id));
     yield* deleteNook(id);
     expect(yield* nooksOf(me)).toEqual([]);
     yield* removeDeletedNooks();
     expect(existsSync(join(folder, "nook.db"))).toBe(true);
-    expect(yield* bringBackNook(me, "Recipes")).toMatchObject({ id });
+    yield* bringBackNook(yield* lastDeleted, new Set());
+    expect((yield* nooksOf(me)).map((nook) => nook.id)).toEqual([id]);
 
     yield* deleteNook(id);
+    const deleted = yield* lastDeleted;
     const another = yield* addNook(recipes(me));
-    expect(yield* Effect.flip(bringBackNook(me, "Recipes"))).toMatchObject({
+    expect(yield* Effect.flip(bringBackNook(deleted, new Set()))).toMatchObject({
       why: "There's already a nook called Recipes.",
     });
+    const renamed = { name: "Old recipes", identifier: "oldRecipes" };
+    expect(
+      yield* Effect.flip(bringBackNook(deleted, new Set(["oldRecipes"]), renamed)),
+    ).toMatchObject({ _tag: "CantNameNook" });
+    yield* bringBackNook(deleted, new Set(), renamed);
+    expect((yield* nooksOf(me)).map(({ name }) => name)).toEqual(["Old recipes", "Recipes"]);
 
+    yield* deleteNook(id);
     yield* TestClock.adjust(deletedFor);
+    expect(yield* Effect.flip(bringBackNook(deleted, new Set()))).toMatchObject({
+      why: "Recipes can't be brought back anymore.",
+    });
     yield* removeDeletedNooks();
     expect(existsSync(folder)).toBe(false);
-    expect((yield* nooksOf(me)).map(({ id }) => id)).toEqual([another]);
-    expect(yield* Effect.flip(bringBackNook(me, "Recipes"))).toMatchObject({
-      why: "No nook called Recipes was deleted lately.",
-    });
+    expect((yield* nooksOf(me)).map((nook) => nook.id)).toEqual([another]);
   }).pipe(Effect.provide([Nooks, TestClock.layer()])),
+);
+
+it.live("brings every nook up to date as Lumkin starts, even one nobody opens", () =>
+  Effect.gen(function* () {
+    const id = yield* addNook(recipes(yield* operatorId));
+    const file = join(yield* nookFolder(id), "nook.db");
+
+    expect(existsSync(file)).toBe(false);
+    yield* Effect.scoped(Layer.build(Layer.fresh(NookDatabases.layer)));
+    expect(existsSync(file)).toBe(true);
+  }).pipe(Effect.provide(Nooks)),
 );
 
 it.live("puts back what Lumkin keeps about a nook after an update, but never its data", () =>

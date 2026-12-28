@@ -60,22 +60,21 @@ export const nookWith = Effect.fn("nooks.with")(function* (id: string) {
   return yield* find(id);
 });
 
-export const nookNamed = Effect.fn("nooks.named")(function* (ownerId: string, name: string) {
-  const control = yield* Control;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: Nook,
-    execute: (name) => control`
-      select ${control.literal(columns)} from nooks
-      where owner_id = ${ownerId} and name = ${name} and deleted_at is null
-    `,
-  });
+const isCalled = (name: string) => {
+  const wanted = name.trim().toLowerCase();
 
-  return yield* find(name.trim());
+  return (nook: Nook) => nook.name.toLowerCase() === wanted;
+};
+
+export const nookNamed = Effect.fn("nooks.named")(function* (ownerId: string, name: string) {
+  return Option.fromUndefinedOr((yield* nooksOf(ownerId)).find(isCalled(name)));
 });
 
+type Names = Pick<Nook, "name" | "identifier">;
+
 const refuseNames = Effect.fnUntraced(function* (
-  { ownerId, name, identifier }: Pick<Nook, "ownerId" | "name" | "identifier">,
+  ownerId: string,
+  { name, identifier }: Names,
   taken: ReadonlySet<string>,
 ) {
   if (name.trim() === "") {
@@ -92,7 +91,7 @@ const refuseNames = Effect.fnUntraced(function* (
     });
   }
   for (const nook of yield* nooksOf(ownerId)) {
-    if (nook.name.toLowerCase() === name.trim().toLowerCase()) {
+    if (isCalled(name)(nook)) {
       return yield* new CantNameNook({ why: `There's already a nook called ${nook.name}.` });
     }
     if (nook.identifier === identifier) {
@@ -111,7 +110,7 @@ export const addNook = Effect.fn("nooks.add")(function* (
   const now = yield* Clock.currentTimeMillis;
   const id = randomUUID();
 
-  yield* refuseNames(nook, taken).pipe(
+  yield* refuseNames(nook.ownerId, nook, taken).pipe(
     Effect.andThen(
       control`insert into nooks ${control.insert({
         id,
@@ -136,31 +135,43 @@ export const deleteNook = Effect.fn("nooks.delete")(function* (id: string) {
   yield* control`update nooks set deleted_at = ${now} where id = ${id} and deleted_at is null`;
 });
 
-export const bringBackNook = Effect.fn("nooks.bringBack")(function* (
-  ownerId: string,
-  name: string,
-) {
+const oldestKept = Effect.map(
+  Clock.currentTimeMillis,
+  (now) => now - Duration.toMillis(deletedFor),
+);
+
+export const deletedNooksOf = Effect.fn("nooks.deletedOf")(function* (ownerId: string) {
   const control = yield* Control;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
+  const kept = yield* oldestKept;
+  const find = SqlSchema.findAll({
+    Request: Id,
     Result: Nook,
-    execute: (name) => control`
+    execute: (id) => control`
       select ${control.literal(columns)} from nooks
-      where owner_id = ${ownerId} and name = ${name} and deleted_at is not null
-      order by deleted_at desc limit 1
+      where owner_id = ${id} and deleted_at > ${kept} order by deleted_at desc, id
     `,
   });
 
-  return yield* Effect.gen(function* () {
-    const found = yield* find(name.trim());
+  return yield* find(ownerId);
+});
 
-    if (Option.isNone(found)) {
-      return yield* new CantNameNook({ why: `No nook called ${name} was deleted lately.` });
+export const bringBackNook = Effect.fn("nooks.bringBack")(function* (
+  { id, ownerId, name, identifier }: Nook,
+  taken: ReadonlySet<string>,
+  renamed: Partial<Names> = {},
+) {
+  const control = yield* Control;
+  const names = { name, identifier, ...renamed };
+
+  yield* Effect.gen(function* () {
+    if (!(yield* deletedNooksOf(ownerId)).some((nook) => nook.id === id)) {
+      return yield* new CantNameNook({ why: `${name} can't be brought back anymore.` });
     }
-    yield* refuseNames(found.value, new Set());
-    yield* control`update nooks set deleted_at = null where id = ${found.value.id}`;
-
-    return found.value;
+    yield* refuseNames(ownerId, names, taken);
+    yield* control`
+      update nooks set deleted_at = null, name = ${names.name.trim()}, identifier = ${names.identifier}
+      where id = ${id}
+    `;
   }).pipe(control.withTransaction);
 });
 
@@ -177,14 +188,14 @@ export const keptNookIds = Effect.gen(function* () {
 
 export const nooksToRemove = Effect.gen(function* () {
   const control = yield* Control;
-  const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(deletedFor);
+  const kept = yield* oldestKept;
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Schema.Struct({ id: Id }),
-    execute: (before) => control`select id from nooks where deleted_at <= ${before}`,
+    execute: (kept) => control`select id from nooks where deleted_at <= ${kept}`,
   });
 
-  return (yield* find(before)).map(({ id }) => id);
+  return (yield* find(kept)).map(({ id }) => id);
 });
 
 export const forgetNook = Effect.fn("nooks.forget")(function* (id: string) {
