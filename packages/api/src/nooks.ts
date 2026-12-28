@@ -4,6 +4,16 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 import { Id } from "./ids.ts";
 import { SignedIn } from "./login.ts";
 
+export const NookScene = Schema.Literals([
+  "reading",
+  "watering",
+  "keys",
+  "music",
+  "photos",
+  "stars",
+  "resting",
+]);
+
 export const Nook = Schema.Struct({
   id: Id,
   name: Schema.String,

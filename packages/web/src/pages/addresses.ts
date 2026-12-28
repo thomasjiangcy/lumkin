@@ -12,4 +12,7 @@ export const askAt = idIn(/^\/asks\/(.+)$/);
 export const nookAt = idIn(/^\/nooks\/([^/?]+)/);
 
 export const canReturnTo = (path: string) =>
-  askAt(path) !== null || nookAt(path) !== null || /^\/download\/[0-9a-f]{64}(\?|$)/.test(path);
+  path === "/nooks" ||
+  askAt(path) !== null ||
+  nookAt(path) !== null ||
+  /^\/download\/[0-9a-f]{64}(\?|$)/.test(path);

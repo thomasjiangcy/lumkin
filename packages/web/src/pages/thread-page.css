@@ -30,6 +30,45 @@
     animation: take-room var(--slide) var(--ease);
   }
 
+  .to-nooks {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    place-self: start end;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: calc(env(safe-area-inset-top) + var(--space-12))
+      calc(env(safe-area-inset-right) + var(--space-12));
+    padding: 0;
+    border-radius: 50%;
+    color: var(--ink-2);
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+
+  @media (width < 48rem) {
+    :scope:has(> .to-nooks) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    :scope:has(> .to-nooks) > .thread {
+      grid-row: 2;
+    }
+
+    .to-nooks {
+      margin-block: calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4);
+    }
+
+    :scope.has-open > .to-nooks {
+      visibility: hidden;
+    }
+  }
+
   .thread-slot {
     grid-area: 1 / 1 / -1 / -1;
     position: absolute;

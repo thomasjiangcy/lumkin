@@ -35,6 +35,22 @@ colors:
     accent-edge-dark: "#00000061"
     terminal: "#161b26"
     on-terminal: "#d8dde8"
+    nook-frame: "#f7fafb"
+    nook-ledge: "#b7cbd6"
+    nook-warm: "#f3dad1"
+    nook-warm-2: "#e6c3b6"
+    nook-sky: "#cfe2ec"
+    nook-sky-2: "#b5cfdd"
+    nook-butter: "#f6e6bd"
+    nook-butter-2: "#e8d198"
+    nook-leaf: "#d5e4d2"
+    nook-leaf-2: "#bcd2b8"
+    nook-prop: "#5f86a3"
+    nook-prop-2: "#44657f"
+    nook-sheet: "#fffdf8"
+    nook-gold: "#d9a441"
+    nook-green: "#5b8a5c"
+    nook-clay: "#b9775d"
   dark:
     bg: "#222c44"
     surface: "#2c3855"
@@ -68,6 +84,22 @@ colors:
     accent-edge-dark: "#5a3c0066"
     terminal: "#161b26"
     on-terminal: "#d8dde8"
+    nook-frame: "#3b4868"
+    nook-ledge: "#4c5a7e"
+    nook-warm: "#564e5e"
+    nook-warm-2: "#463f50"
+    nook-sky: "#33466a"
+    nook-sky-2: "#293a5a"
+    nook-butter: "#5d5747"
+    nook-butter-2: "#4c473a"
+    nook-leaf: "#3d5555"
+    nook-leaf-2: "#314646"
+    nook-prop: "#8db0cd"
+    nook-prop-2: "#6a8dad"
+    nook-sheet: "#ece9e2"
+    nook-gold: "#ecc873"
+    nook-green: "#8fbd8d"
+    nook-clay: "#c48a72"
 fonts:
   sans: '"Instrument Sans", system-ui, sans-serif'
   serif: '"Instrument Serif", georgia, serif'
@@ -173,6 +205,10 @@ Each has a job, and light and dark each have their own value.
   - Avoid: Words. It's far too light on paper.
 - **flame**, **flame-heart**, **flame-eye**: The flame, and the played part of a video.
   - Avoid: Buttons. The flame is never a control.
+
+### Nooks
+
+The `nook-` colours are only for the pictures of nooks: `nook-frame` and `nook-ledge` are the arch, `nook-warm`, `nook-sky`, `nook-butter` and `nook-leaf` the wall inside, each with a darker `-2` for its shade, and the rest what Lumkin is holding.
 
 ### Parts of other things
 
@@ -306,6 +342,12 @@ Recessed, with a line around it, and `danger-line` when it was turned down. The 
 ### Message box
 
 Paper, at the bottom of the thread. Attach on the left, and one button on the right that sends, or stops Lumkin while it works.
+
+### Nook
+
+An arch in a wall with Lumkin inside, doing something close to what the nook is for. Flat, like the flame. Its name is under it, and nothing else.
+
+- Avoid: Smaller than 40 pixels. Use the armchair icon.
 
 ### Icon
 

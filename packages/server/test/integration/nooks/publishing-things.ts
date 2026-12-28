@@ -42,12 +42,12 @@ export const asOwner = (id: string, ownerId: string) => (name: string, input: Sc
     JSON.parse(json),
   );
 
-export const startThingsCalled = Effect.fnUntraced(function* (name: string) {
+export const startThingsCalled = Effect.fnUntraced(function* (name: string, identifier = "things") {
   const ownerId = yield* operatorId;
   const id = yield* addNook({
     ownerId,
     name,
-    identifier: "things",
+    identifier,
     about: "Things to do",
     scene: "ticking",
   });

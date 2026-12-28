@@ -33,6 +33,22 @@ nonisolated extension ShapeStyle where Self == Color {
   static var accentEdgeDark: Color { Color(day: 0x00000061, night: 0x5a3c0066) }
   static var terminal: Color { Color(day: 0x161b26ff, night: 0x161b26ff) }
   static var onTerminal: Color { Color(day: 0xd8dde8ff, night: 0xd8dde8ff) }
+  static var nookFrame: Color { Color(day: 0xf7fafbff, night: 0x3b4868ff) }
+  static var nookLedge: Color { Color(day: 0xb7cbd6ff, night: 0x4c5a7eff) }
+  static var nookWarm: Color { Color(day: 0xf3dad1ff, night: 0x564e5eff) }
+  static var nookWarm2: Color { Color(day: 0xe6c3b6ff, night: 0x463f50ff) }
+  static var nookSky: Color { Color(day: 0xcfe2ecff, night: 0x33466aff) }
+  static var nookSky2: Color { Color(day: 0xb5cfddff, night: 0x293a5aff) }
+  static var nookButter: Color { Color(day: 0xf6e6bdff, night: 0x5d5747ff) }
+  static var nookButter2: Color { Color(day: 0xe8d198ff, night: 0x4c473aff) }
+  static var nookLeaf: Color { Color(day: 0xd5e4d2ff, night: 0x3d5555ff) }
+  static var nookLeaf2: Color { Color(day: 0xbcd2b8ff, night: 0x314646ff) }
+  static var nookProp: Color { Color(day: 0x5f86a3ff, night: 0x8db0cdff) }
+  static var nookProp2: Color { Color(day: 0x44657fff, night: 0x6a8dadff) }
+  static var nookSheet: Color { Color(day: 0xfffdf8ff, night: 0xece9e2ff) }
+  static var nookGold: Color { Color(day: 0xd9a441ff, night: 0xecc873ff) }
+  static var nookGreen: Color { Color(day: 0x5b8a5cff, night: 0x8fbd8dff) }
+  static var nookClay: Color { Color(day: 0xb9775dff, night: 0xc48a72ff) }
 }
 
 nonisolated extension Font {

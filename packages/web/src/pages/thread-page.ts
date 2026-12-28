@@ -1,11 +1,13 @@
-import { ChevronLeft, X } from "lucide";
+import { Armchair, ChevronLeft, X } from "lucide";
 import { Command, Route, Router, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 
 import { Id } from "@lumkin/api/ids.ts";
 
 import { Icon } from "#components/icons.ts";
+import { ReadNooks } from "#queries/read-nooks.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 import { words } from "#words.ts";
 
@@ -13,7 +15,6 @@ export const PageRoute = Route.union({
   Main: Route.make("/", {
     search: { thread: Schema.optional(Id), on: Schema.optional(Id) },
   }),
-  NotFound: Route.make("/*"),
 });
 type PageRoute = typeof PageRoute.Type;
 
@@ -21,13 +22,11 @@ const Panel = Schema.Union([Schema.Struct({ thread: Id }), Schema.Struct({ on: I
 type Panel = typeof Panel.Type;
 
 const panelIn = (route: PageRoute): Panel | null =>
-  route._tag !== "Main"
-    ? null
-    : route.search.thread !== undefined
-      ? { thread: route.search.thread }
-      : route.search.on !== undefined
-        ? { on: route.search.on }
-        : null;
+  route.search.thread !== undefined
+    ? { thread: route.search.thread }
+    : route.search.on !== undefined
+      ? { on: route.search.on }
+      : null;
 
 const searchOf = (panel: Panel | null) => ({
   thread: panel !== null && "thread" in panel ? panel.thread : undefined,
@@ -61,6 +60,7 @@ export const ThreadPage = Html.component({
     showings: Schema.Int,
   }),
   message: ThreadPageMessage,
+  queries: { nooks: { query: ReadNooks, args: () => ({}) } },
 }).make({
   init: ($) => ({
     route: $.props.route,
@@ -87,7 +87,7 @@ export const ThreadPage = Html.component({
       const route = $.model.route;
       const open = panelIn(route);
 
-      return route._tag !== "Main" || same(open, panel)
+      return same(open, panel)
         ? $.model
         : $.evolve({ pushed: (pushed) => open === null || pushed }).run(
             Router.patchSearch(PageRoute, route, searchOf(panel), {
@@ -97,9 +97,9 @@ export const ThreadPage = Html.component({
     },
     StartedThread: ($, { id }) => {
       const route = $.model.route;
-      const on = route._tag === "Main" ? route.search.on : undefined;
+      const { on } = route.search;
 
-      return route._tag !== "Main" || on === undefined
+      return on === undefined
         ? $.model
         : $.evolve({ started: { id, on } }).run(
             Router.patchSearch(PageRoute, route, searchOf({ thread: id })).pipe(Command.asNoop),
@@ -108,17 +108,16 @@ export const ThreadPage = Html.component({
     ClosedThread: ($) => {
       const route = $.model.route;
 
-      return route._tag !== "Main"
-        ? $.model
-        : $.run(
-            $.model.pushed
-              ? Router.Back.make({}).pipe(Command.asNoop)
-              : Router.patchSearch(PageRoute, route, searchOf(null)).pipe(Command.asNoop),
-          );
+      return $.run(
+        $.model.pushed
+          ? Router.Back.make({}).pipe(Command.asNoop)
+          : Router.patchSearch(PageRoute, route, searchOf(null)).pipe(Command.asNoop),
+      );
     },
   },
   view: (h, { route, last, started, showings }) => {
     const { now, timeZone, enterSends, origin } = h.props;
+    const { nooks } = h.queries;
     const open = panelIn(route);
     const drawn = open ?? last;
     const clock = { now, timeZone, enterSends, origin };
@@ -153,6 +152,13 @@ export const ThreadPage = Html.component({
             StartedThread: () => undefined,
           },
         }),
+        AsyncResult.isSuccess(nooks) &&
+          nooks.value !== null &&
+          nooks.value.length > 0 &&
+          h.a
+            .class("button", "to-nooks")
+            .attrs({ href: "/nooks", title: words.nooksTitle, "aria-label": words.nooksTitle })
+            .children(Icon(h, Armchair)),
         panel !== null &&
           h.div
             .class("thread-slot")

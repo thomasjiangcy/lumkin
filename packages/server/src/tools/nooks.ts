@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Content } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
+import { NookScene } from "@lumkin/api/nooks.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
 import { giveUpBuilding } from "#nooks/builds.ts";
@@ -20,7 +21,6 @@ import {
   nooksOf,
 } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo } from "#nooks/publishing.ts";
-import { scenes } from "#nooks/scenes.ts";
 import { versions } from "#nooks/versions.ts";
 import { ownersZone } from "#settings.ts";
 import { findSent } from "#thread/idempotency-keys.ts";
@@ -93,7 +93,7 @@ const NewNook = Schema.Struct({
     description: 'What scripts call it: a short English word in plain letters, like "recipes".',
   }),
   about: Schema.String.annotate({ description: "What it's for, in a few words." }),
-  scene: Schema.Literals(scenes).annotate({
+  scene: NookScene.annotate({
     description:
       "What Lumkin is doing in its picture: the closest to what the nook is for, or resting if none is close.",
   }),

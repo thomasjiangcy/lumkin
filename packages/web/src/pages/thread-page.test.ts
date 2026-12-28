@@ -40,6 +40,7 @@ const away = Locator.attr("inert");
 it.live("opens a thread from its line in main, and goes back to main when it's closed", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadPage, props("/"));
+    scene.loaded("nooks", []);
     const [route] = scene.subscriptions;
     const main = at("/");
 
@@ -73,6 +74,7 @@ it.live("opens a thread from its line in main, and goes back to main when it's c
 it.live("opens the thread its address names, and closes it in place", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadPage, props(`/?thread=${uuid(3)}`));
+    scene.loaded("nooks", []);
 
     scene
       .expect(panel)
@@ -91,6 +93,7 @@ it.live("opens the thread its address names, and closes it in place", () =>
 it.live("swaps one open thread for another in the same place in history", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadPage, props(`/?thread=${uuid(2)}`));
+    scene.loaded("nooks", []);
 
     scene
       .childEmit(ThreadView, "main", ThreadViewEvents.OpenedThread({ id: uuid(3) }))
@@ -110,6 +113,7 @@ it.live("swaps one open thread for another in the same place in history", () =>
 it.live("opens a reply with no thread empty, and starts it in the same place in history", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadPage, props("/"));
+    scene.loaded("nooks", []);
     const [route] = scene.subscriptions;
 
     scene
@@ -159,3 +163,9 @@ it.live(
       expect(yield* readAt(`/?thread=${uuid(4)}`)).toEqual([uuid(4)]);
     }),
 );
+
+it("shows main for a thread it can't read, and leaves other pages to the browser", () => {
+  expect(at("/?thread=nonsense")).toEqual(at("/"));
+  expect(Option.isNone(PageRoute.parse("/nooks"))).toBe(true);
+  expect(Option.isNone(PageRoute.parse(`/asks/${uuid(1)}`))).toBe(true);
+});

@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http";
 import { askAt, canReturnTo, nookAt } from "#pages/addresses.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
+import { NooksPage } from "#pages/nooks/nooks-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
@@ -17,8 +18,10 @@ import { ExpiredPage } from "#pages/shared/expired-page.ts";
 import { SignInPage, UsePasskey } from "#pages/sign-in/sign-in-page.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
+import { ReadNooks } from "#queries/read-nooks.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
+import { Updates } from "#queries/updates.ts";
 import { words } from "#words.ts";
 
 const root = document.getElementById("root");
@@ -53,6 +56,7 @@ const page = (root: HTMLElement) => {
         ReadThread.layer,
         ReadEarlier.layer,
         ReadMessage.layer,
+        ReadNooks.layer,
         ReadOutput.layer,
         ReadAgain.layer,
         SendMessage.layer,
@@ -60,6 +64,7 @@ const page = (root: HTMLElement) => {
         StopTurn.layer,
         MarkRead.layer,
       ]),
+      Layer.provide(Updates.layer),
       Layer.provide(
         BrowserRouter.layer({ routes: PageRoute, scroll: false, announce: false, focus: false }),
       ),
@@ -81,6 +86,12 @@ const page = (root: HTMLElement) => {
       },
       root,
     );
+  }
+
+  if (location.pathname === "/nooks") {
+    document.title = words.nooksTitle;
+
+    return BrowserHost.mount(NooksPage, {}, root);
   }
 
   const nook = nookAt(location.pathname);

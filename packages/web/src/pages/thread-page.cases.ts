@@ -4,8 +4,10 @@ import { Effect, Layer, Option, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import type { ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
+import type { Nook } from "@lumkin/api/nooks.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
+import { ReadNooks } from "#queries/read-nooks.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { MarkRead } from "#thread/components/thread-view.ts";
 import { uuid } from "#workbench/uuid.ts";
@@ -137,7 +139,11 @@ const threads = [
   },
 ];
 
-export const layer = (url: string, read: (thread: string) => void = () => undefined) =>
+export const layer = (
+  url: string,
+  read: (thread: string) => void = () => undefined,
+  nooks: ReadonlyArray<typeof Nook.Type> = [],
+) =>
   Layer.mergeAll(
     MarkRead.toLayer(Effect.succeed(({ thread }) => Effect.sync(() => read(thread)))),
     ReadThread.toLayer(({ thread }) =>
@@ -159,6 +165,7 @@ export const layer = (url: string, read: (thread: string) => void = () => undefi
       }),
     ),
     ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null })),
+    ReadNooks.toLayer(() => Stream.concat(Stream.make(nooks), Stream.never)),
     ReadMessage.toLayer(({ eventId }) =>
       Effect.fromNullishOr(main.find(({ id }) => id === eventId)).pipe(
         Effect.mapError(() => ({ _tag: "Missing" as const })),
@@ -185,4 +192,10 @@ export const ThreadPageCases = Case.make(ThreadPage, {
   replying: opened(`/?thread=${uuid(3)}`),
   "new-replies": opened(`/?thread=${uuid(4)}`),
   start: opened(`/?on=${uuid(6)}`),
+  "with-nooks": {
+    ...opened("/"),
+    layer: layer("/", undefined, [
+      { id: uuid(20), name: "Plants", about: "", scene: "watering", changedAt: 0 },
+    ]),
+  },
 });
