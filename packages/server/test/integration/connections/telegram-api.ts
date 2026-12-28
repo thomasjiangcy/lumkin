@@ -146,6 +146,7 @@ export const startTelegramBot = (
       let username = firstUsername;
       let sent = 100;
       let readsAll = false;
+      let keepsWaiting = false;
 
       const server = createServer((request, response) => {
         const method = new URL(request.url ?? "/", "http://telegram").pathname.replace(
@@ -222,6 +223,9 @@ export const startTelegramBot = (
             return;
           }
           if (method === "getChatMember") {
+            if (keepsWaiting) {
+              return;
+            }
             answer(
               members.get(`${String(body["chat_id"])} ${String(body["user_id"])}`) ?? {
                 status: "left",
@@ -248,6 +252,9 @@ export const startTelegramBot = (
         url: `http://127.0.0.1:${port}`,
         asked,
         isPolled: () => polling !== null,
+        saysNothingOfMembers: () => {
+          keepsWaiting = true;
+        },
         becomesIn: (chat: number, account: number, membership: object) => {
           members.set(`${chat} ${account}`, membership);
         },

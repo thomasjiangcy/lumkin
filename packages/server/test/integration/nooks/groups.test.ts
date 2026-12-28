@@ -1,13 +1,15 @@
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Redacted, type Scope } from "effect";
+import { Duration, Effect, Layer, Option, Redacted, type Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
 import { GroupMembers } from "#external/group-members.ts";
+import { NookChanges, whoHas } from "#nooks/changes.ts";
+import { nooksInGroup } from "#nooks/nooks.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
 import { MakesNooks } from "#tools/registry.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
@@ -26,7 +28,13 @@ import {
   using,
 } from "../home.ts";
 import { calling, says } from "./chatting.ts";
-import { Publishing, publishingIn, startThingsCalled, thingsIn } from "./publishing-things.ts";
+import {
+  Publishing,
+  publishingIn,
+  startThings,
+  startThingsCalled,
+  thingsIn,
+} from "./publishing-things.ts";
 
 const token = "123:fake";
 const username = "lumkin_home_bot";
@@ -258,6 +266,60 @@ it.live("opens a group's nook to whoever is in the group, also after it's upgrad
       expect(yield* outcomes).toEqual([1, 403]);
     }),
   ),
+);
+
+it.live("tells who's in the group of a change, and holds up no write to find that out", () =>
+  Effect.gen(function* () {
+    const bot = yield* startTelegramBot(token, username);
+    const { layer } = telegramForApps(Redacted.make(token));
+
+    yield* Effect.gen(function* () {
+      const control = yield* Control;
+      const { connect } = yield* Telegram;
+      const { id, ownerId, call } = yield* startThings;
+      const group = { provider: "telegram", external_id: String(family), created_at: 0 };
+
+      yield* connect({ token: Redacted.make(token), username });
+      yield* control`insert into members (id, created_at) values (${second}, 0)`;
+      yield* control`insert into linked_accounts ${control.insert({
+        ...group,
+        external_id: String(accounts.noor),
+        member_id: second,
+      })}`;
+      yield* control`insert into linked_groups ${control.insert({ ...group, member_id: ownerId })}`;
+      yield* control`insert into nook_groups ${control.insert({ ...group, nook_id: id, level: "use" })}`;
+      const inFamily = nooksInGroup({ provider: "telegram", externalId: String(family) });
+
+      expect(yield* whoHas(id)).toEqual([ownerId]);
+      yield* TestClock.adjust(Duration.minutes(1));
+      bot.becomesIn(family, accounts.noor, { status: "member" });
+      expect(yield* whoHas(id)).toEqual([ownerId, second]);
+
+      const heard = yield* (yield* NookChanges).listen;
+      yield* call("addItem", { title: "Bread" });
+      expect(yield* Stream.runHead(heard)).toEqual(
+        Option.some({ nookId: id, memberIds: [ownerId, second] }),
+      );
+      expect(yield* inFamily).toMatchObject([{ id }]);
+
+      yield* TestClock.adjust(Duration.minutes(1));
+      bot.saysNothingOfMembers();
+      yield* call("addItem", { title: "Milk" });
+      expect(yield* call("items", { done: false })).toHaveLength(2);
+
+      yield* control`update linked_groups set member_id = ${second}`;
+      expect(yield* whoHas(id)).toEqual([ownerId]);
+      expect(yield* inFamily).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        TelegramGroupMembers.pipe(
+          Layer.provideMerge(Telegram.layerAt(bot.url, layer)),
+          Layer.provideMerge(Publishing),
+          Layer.provideMerge(TestClock.layer()),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
 );
 
 it.live("asks Telegram who's in a group, and again after a minute", () =>

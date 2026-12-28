@@ -13,15 +13,32 @@ export class NookChanges extends Context.Service<
   NookChanges,
   {
     readonly tell: (change: Change) => Effect.Effect<void>;
+    readonly tellOnceKnown: <E, R>(
+      change: Effect.Effect<Change, E, R>,
+    ) => Effect.Effect<void, never, R>;
     readonly listen: Effect.Effect<Stream.Stream<Change>, never, Scope.Scope>;
   }
 >()("lumkin/NookChanges") {
   static readonly layer = Layer.effect(
     NookChanges,
-    Effect.map(PubSub.unbounded<Change>(), (changes) => ({
-      tell: (change) => Effect.asVoid(PubSub.publish(changes, change)),
-      listen: Effect.map(PubSub.subscribe(changes), Stream.fromSubscription),
-    })),
+    Effect.gen(function* () {
+      const changes = yield* PubSub.unbounded<Change>();
+      const scope = yield* Effect.scope;
+      const tell = (change: Change) => Effect.asVoid(PubSub.publish(changes, change));
+
+      return {
+        tell,
+        tellOnceKnown: (change) =>
+          Effect.flatMap(change, tell).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Couldn't tell who has a nook that it changed", cause),
+            ),
+            Effect.forkIn(scope),
+            Effect.asVoid,
+          ),
+        listen: Effect.map(PubSub.subscribe(changes), Stream.fromSubscription),
+      };
+    }),
   );
 }
 
@@ -40,9 +57,12 @@ const inItsGroups = Effect.fnUntraced(function* (nookId: string) {
     Result: Account,
     execute: (id) => control`
       select linked_accounts.member_id as memberId, linked_accounts.external_id as account,
-        provider, nook_groups.external_id as externalId
+        nook_groups.provider, nook_groups.external_id as externalId
       from nook_groups join linked_accounts using (provider)
-      where nook_id = ${id}
+      join nooks on nooks.id = nook_id
+      join linked_groups on linked_groups.provider = nook_groups.provider
+        and linked_groups.external_id = nook_groups.external_id
+      where nook_id = ${id} and linked_groups.member_id = owner_id
     `,
   });
   const inIt = yield* Effect.filter(
@@ -71,9 +91,9 @@ export const whoHas = Effect.fn("nooks.whoHas")(function* (nookId: string) {
 });
 
 export const tellNookChanged = Effect.fnUntraced(function* (nookId: string) {
-  const { tell } = yield* NookChanges;
+  const { tellOnceKnown } = yield* NookChanges;
 
-  yield* tell({ nookId, memberIds: yield* whoHas(nookId) });
+  yield* tellOnceKnown(Effect.map(whoHas(nookId), (memberIds) => ({ nookId, memberIds })));
 });
 
 export const PassOnNookChanges = Layer.effectDiscard(

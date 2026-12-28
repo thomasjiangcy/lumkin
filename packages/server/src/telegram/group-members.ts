@@ -5,7 +5,7 @@ import { GroupMembers } from "#external/group-members.ts";
 
 const provider = "telegram";
 const keptFor = Duration.minutes(1);
-const longestWait = Duration.seconds(5);
+const longestWait = Duration.seconds(2);
 
 export const TelegramGroupMembers = Layer.effect(
   GroupMembers,
