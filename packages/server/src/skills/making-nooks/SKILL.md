@@ -48,6 +48,8 @@ export const addItem = mutation(
 ```
 
 - Whatever can be added can be changed and removed again.
+- A change keeps whatever it isn't given, as you'll call it from a chat with only what was said: `input.note ?? old.note`. An empty text clears a field. The form sends all of its fields, so it works for both.
+- Read what people type the way they mean it: 1,5 is 1.5 but 1,200 is 1200, and "Kitchen box" and "kitchen box" are the same box.
 - A query only reads. A mutation can write. Each call is one transaction: if the function throws, nothing is saved.
 - The second argument has db, caller ({ id, through }) and today (the person's date, as YYYY-MM-DD). The sandbox's own clock is in another time zone, so use today for dates, on the page too: a query returns it for a form's default, as the phone's date can be another one.
 - db.all(sql, ...values) returns rows. db.run(sql, ...values) returns { changes, lastId }. It's SQLite. Values are text, numbers or null, so store true and false as 1 and 0.
@@ -154,7 +156,7 @@ Alert, confirm and prompt don't work. Never ask for passwords or draw anything t
 
 # Changing one that's in use
 
-Read notes.md and its files, and look at it, before touching anything. Change what they asked for and leave the rest as it is, its look included. nook__check and nook__look use a copy of their real data, so check that everything they had is still there and still right. Read designing-nooks if the change adds or moves something on the page.
+Read notes.md and its files, and look at it, before touching anything. Change what they asked for and leave the rest as it is, its look included. Leave the code as if it had always done this: if a new part is close to one that's there, make one piece of both, and take out what nothing uses any more, in page.css too. nook__check and nook__look use a copy of their real data, so check that everything they had is still there and still right. Read designing-nooks if the change adds or moves something on the page.
 
 # notes.md
 

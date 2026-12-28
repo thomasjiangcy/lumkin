@@ -9,6 +9,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  font-feature-settings: "lnum" !important;
 }
 html {
   background: var(--bg);
@@ -65,16 +66,12 @@ p {
 .answer {
   font: var(--head-weight) clamp(2.5rem, 13vw, 3.75rem)/1.1 var(--display);
   letter-spacing: var(--head-space);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .meta,
 .error {
   color: var(--ink-2);
   font-size: 0.875rem;
   line-height: 1.4;
-}
-.number {
-  font-variant-numeric: tabular-nums;
 }
 .error {
   color: var(--danger);
@@ -202,6 +199,10 @@ svg {
   color: var(--ink-2);
   font-size: 0.9375rem;
   text-align: right;
+}
+.answer,
+.number,
+.row-side {
   font-variant-numeric: tabular-nums;
 }
 .row > .row-main + .row-side:last-child,
