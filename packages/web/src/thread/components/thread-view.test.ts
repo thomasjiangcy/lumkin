@@ -1488,7 +1488,6 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
     const scene = yield* HtmlScene.make(ThreadView, props);
     const limit = {
       message: "",
-      retryable: false,
       reason: "QuotaExhaustedError",
       provider: "claude_plan" as const,
     };
@@ -1512,7 +1511,6 @@ it.live("says which reminder didn't finish and why, without asking for a message
     const scene = yield* HtmlScene.make(ThreadView, props);
     const error = {
       message: "",
-      retryable: false,
       reason: "QuotaExhaustedError",
       provider: "claude_plan" as const,
       resetAt: props.now + 7 * hour,
@@ -1551,7 +1549,6 @@ it.live("words a failure by how the owner pays for the model", () =>
     const scene = yield* HtmlScene.make(ThreadView, props);
     const limit = {
       message: "",
-      retryable: false,
       reason: "QuotaExhaustedError",
       provider: "chatgpt_plan" as const,
     };
@@ -1577,7 +1574,6 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
     const scene = yield* HtmlScene.make(ThreadView, props);
     const lapsed = {
       message: "Claude Code here isn't signed in to the Claude plan any more.",
-      retryable: false,
       reason: "AuthenticationError",
       provider: "claude_plan" as const,
     };
@@ -1605,7 +1601,6 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
     const scene = yield* HtmlScene.make(ThreadView, props);
     const refused = {
       message: "InvalidKey",
-      retryable: false,
       reason: "AuthenticationError",
       provider: "openai_api" as const,
     };
@@ -1638,7 +1633,6 @@ it.live("shows the provider's own words for a failure Lumkin has none for", () =
         failedWith(
           {
             message,
-            retryable: false,
             reason: "InvalidRequestError",
             provider: "openai_api",
           },

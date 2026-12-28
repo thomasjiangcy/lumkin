@@ -789,7 +789,7 @@ it.live("records why a turn on the plan failed, and when the plan's limit resets
           data: {
             api: "claude-code",
             stopReason: "error",
-            error: { retryable: false, reason: "QuotaExhaustedError", resetAt: resets * 1000 },
+            error: { reason: "QuotaExhaustedError", resetAt: resets * 1000 },
           },
         },
         { type: "turn-finished", data: { reason: "failed" } },
@@ -800,7 +800,6 @@ it.live("records why a turn on the plan failed, and when the plan's limit resets
           data: {
             error: {
               message: expect.stringContaining("isn't signed in to the Claude plan any more"),
-              retryable: false,
               reason: "AuthenticationError",
             },
           },

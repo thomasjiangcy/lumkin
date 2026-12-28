@@ -292,7 +292,6 @@ const requestsFor = (
       body: { id: 1234567, hash: "mine" },
       refused: 403,
     },
-    { to: "GET /settings" },
     { to: "GET /connections" },
     { to: "GET /connections/claude" },
     { to: "GET /connections/telegram" },

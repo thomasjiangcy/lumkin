@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer, Stream } from "effect";
 import { HttpClient } from "effect/http";
 
-import { updateSetting as setting } from "#settings.ts";
+import { readSettings as savedSettings, updateSetting as setting } from "#settings.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { readSettings } from "#tools/read-settings.ts";
 import { updateSetting } from "#tools/update-setting.ts";
@@ -14,7 +14,7 @@ import { ServedLumkin } from "./one-person.ts";
 
 const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
-const settings = HttpClient.get("/settings").pipe(Effect.flatMap((response) => response.json));
+const settings = savedSettings();
 
 const refused = (key: string, value: unknown) =>
   setting(key, value).pipe(

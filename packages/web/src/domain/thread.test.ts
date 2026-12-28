@@ -410,7 +410,6 @@ describe("project", () => {
   it("says why a turn failed, from its last failed call, and only for that turn", () => {
     const limit = {
       message: "You've hit your 5-hour limit",
-      retryable: false,
       reason: "QuotaExhaustedError",
       resetAt: morning + hour,
     };
@@ -895,7 +894,7 @@ describe("withoutFinishedSteps", () => {
           content: [said("Half an ans")],
           usage,
           stopReason: "error",
-          error: { message, retryable: true },
+          error: { message },
         },
       });
     const events = [
@@ -958,7 +957,7 @@ describe("a message from an automation", () => {
 });
 
 it("shows a run that failed on its own, under its day, even with steps left out", () => {
-  const error = { message: "", retryable: false, reason: "NetworkError" };
+  const error = { message: "", reason: "NetworkError" };
   const before = [input(1, "Hi.", midnight - hour), responded(text("Hello.")), finished("done")];
   const failure = logged({
     type: "run-failed",

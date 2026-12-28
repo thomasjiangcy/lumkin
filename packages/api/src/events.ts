@@ -52,7 +52,6 @@ export const Input = Schema.Struct({
 
 export const ModelFailure = Schema.Struct({
   message: Schema.String,
-  retryable: Schema.Boolean,
   reason: Schema.optionalKey(Schema.String),
   resetAt: Schema.optionalKey(Schema.Int),
   provider: Schema.optionalKey(ModelProvider),

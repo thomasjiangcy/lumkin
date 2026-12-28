@@ -1,4 +1,4 @@
-import { Config, Duration, Effect, Result, Schema } from "effect";
+import { Duration, Effect, Result } from "effect";
 import { LanguageModel } from "effect/ai";
 
 import { Model, toUsage, whole } from "#model/model.ts";
@@ -9,10 +9,7 @@ import { buildPrompt, type Fork, inPrompt, pinnedAtStart, toldSince, toToolkit }
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
 
-const compactAt = Config.schema(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
-  "LUMKIN_COMPACT_AT",
-).pipe(Config.withDefault(80));
+const compactAt = 80;
 
 const mustCompactAt = 95;
 
@@ -208,7 +205,7 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
 ) {
   const { contextWindow } = yield* Model;
 
-  if (!reached(events, contextWindow, yield* compactAt)) {
+  if (!reached(events, contextWindow, compactAt)) {
     return;
   }
 
@@ -239,7 +236,7 @@ export const compact = Effect.fn("thread.compact")(function* (
     return true;
   }
 
-  if (!force && !reached(events, contextWindow, Math.max(mustCompactAt, yield* compactAt))) {
+  if (!force && !reached(events, contextWindow, mustCompactAt)) {
     return false;
   }
 
