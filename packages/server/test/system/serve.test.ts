@@ -92,6 +92,13 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     ]);
     const unknown = yield* Effect.promise(() => fetch(`${url}/asks/nothing`));
     expect(unknown.status).toBe(404);
+    yield* Effect.promise(async () => {
+      await page.goto(`${url}/about`);
+      await page.getByRole("heading", { name: "Lumkin, an assistant of your own" }).waitFor();
+      await page.getByRole("link", { name: "Privacy" }).click();
+      await page.getByRole("heading", { name: "What it reads from Google" }).waitFor();
+      expect(new URL(page.url()).pathname).toBe("/privacy");
+    });
 
     const init = yield* run(["init"], { LUMKIN_DATA_DIR: directory, LUMKIN_URL: url });
     const link = init.stdout.trim();

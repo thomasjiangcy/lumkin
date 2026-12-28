@@ -17,7 +17,7 @@ const fresh = {
   clientId: "",
   secret: "",
   saving: false,
-  copying: "ready" as const,
+  copying: { home: "ready", privacy: "ready", return: "ready" } as const,
   signingIn: false,
   declining: false,
   flag: null,
@@ -40,8 +40,11 @@ export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "2-failed": { props, model: { ...pasted, flag: "failed" } },
   "3-sign-in": { props, model: signIn },
   "4-signing-in": { props, model: { ...signIn, signingIn: true } },
-  copied: { props, model: { ...fresh, copying: "copied" } },
-  "copy-refused": { props, model: { ...pasted, copying: "refused" } },
+  copied: { props, model: { ...fresh, copying: { ...fresh.copying, privacy: "copied" } } },
+  "copy-refused": {
+    props,
+    model: { ...pasted, copying: { ...fresh.copying, return: "refused" } },
+  },
   "another-account": {
     props: { ...props, id: "ask-call-add", toolCallId: "call-add" },
     model: { ...saved, adding: true },

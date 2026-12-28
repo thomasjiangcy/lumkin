@@ -136,6 +136,8 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/setup", setup),
   HttpRouter.add("GET", "/invite", page),
   HttpRouter.add("GET", "/sign-in", page),
+  HttpRouter.add("GET", "/about", page),
+  HttpRouter.add("GET", "/privacy", page),
   HttpRouter.add("GET", "/asks/:id", ask),
   HttpRouter.add("GET", "/reconnect/model", forMember),
   HttpRouter.add("GET", "/reconnect/telegram", forMember),
