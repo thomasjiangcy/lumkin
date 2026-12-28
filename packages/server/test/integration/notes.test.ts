@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 
 import { dataDirectory } from "#data-directory.ts";
 import { Embedding } from "#embedding/embedding.ts";
-import { recordReceived, takeOverWorkspace, threadFor } from "#external/threads.ts";
+import { nameGroup, takeOverWorkspace, threadFor } from "#external/threads.ts";
 import { sourceOf } from "#notes/found.ts";
 import { type NewNote, pinnedNotes, saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
@@ -171,9 +171,8 @@ it.live("says who said a note and when, and in the owner's own chats, which grou
   Effect.gen(function* () {
     const { id, threadId: family } = yield* threadFor("telegram", "-100", "shared");
     const { threadId: unnamed } = yield* threadFor("telegram", "-200", "shared");
-    const chat = (title: string) => ({ chat: { title } });
-    yield* recordReceived({ externalThreadId: id, externalId: "1", payload: chat("Old") });
-    yield* recordReceived({ externalThreadId: id, externalId: "2", payload: chat("The Lims") });
+    yield* nameGroup(id, "Old");
+    yield* nameGroup(id, "The Lims");
     const ana = yield* personFor("telegram", "9", "Ana");
     const byAna = yield* says(family, ana, {
       authorName: "Ana",

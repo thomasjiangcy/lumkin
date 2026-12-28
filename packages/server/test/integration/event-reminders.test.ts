@@ -8,7 +8,7 @@ import { RunAutomations, runDue } from "#automations/runs.ts";
 import { shareCalendar } from "#calendar/calendars.ts";
 import { createEvent, deleteEvent, updateEvent } from "#calendar/events.ts";
 import { Database } from "#database/database.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -122,7 +122,7 @@ const sentBy = (local: string, threadId: string) =>
 const group = (chat: string, title: string) =>
   Effect.gen(function* () {
     const { id, threadId } = yield* threadFor("telegram", chat, "shared");
-    yield* recordReceived({ externalThreadId: id, externalId: "1", payload: { chat: { title } } });
+    yield* nameGroup(id, title);
     yield* says(threadId, yield* ownerId());
 
     return threadId;
