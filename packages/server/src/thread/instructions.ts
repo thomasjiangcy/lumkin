@@ -2,7 +2,7 @@ import { type Kind, isAutomation } from "./kind.ts";
 import type { Sections } from "#prompt/sections.ts";
 
 const reaches =
-  "Nobody sees your replies here. Only thread__send_message reaches the thread it was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, or it has already been said or sorted out there, don't send anything.";
+  "Nobody sees your replies here. Only thread__send_message reaches the owner, or the group it was set up in. Write there as you would in a chat, without mentioning automations. If there's nothing worth saying, or it has already been said or sorted out there, don't send anything.";
 
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 

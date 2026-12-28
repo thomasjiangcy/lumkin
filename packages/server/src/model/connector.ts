@@ -1,21 +1,14 @@
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
 
 import type { Connector } from "#connections/connectors.ts";
-import { updateSetting } from "#settings.ts";
+import { type CheckNeeds, updateSetting } from "#settings.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { sendFirstMessage } from "#thread/first-message.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { currentProvider, Models, refusedProvider } from "./models.ts";
-import {
-  connectedProviders,
-  forgetProvider,
-  type ModelConnections,
-  type Provider,
-  providerNames,
-} from "./providers.ts";
+import { currentProvider, refusedProvider } from "./models.ts";
+import { connectedProviders, forgetProvider, type Provider, providerNames } from "./providers.ts";
 
 const nextWithout = Effect.fnUntraced(function* (provider: Provider) {
   const current = yield* currentProvider;
@@ -76,7 +69,7 @@ const disconnect = Effect.fn("model.connector.disconnect")(function* (account: s
 }, Effect.orDie);
 
 export const modelConnector = Effect.map(
-  Effect.context<Models | ModelConnections | SqlClient.SqlClient | Updates>(),
+  Effect.context<CheckNeeds | Updates>(),
   (context): Connector => ({
     name: "model",
     about:

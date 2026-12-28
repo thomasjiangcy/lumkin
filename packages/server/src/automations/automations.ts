@@ -256,8 +256,7 @@ const automationsIn = Effect.fnUntraced(function* (threadId: string, alsoFinishe
     ? all
     : all.filter(
         (automation) =>
-          automation.threadId === threadId ||
-          (kind === "private" && automation.private && isForLooks(automation)),
+          automation.threadId === threadId || (kind === "private" && automation.private),
       );
 });
 

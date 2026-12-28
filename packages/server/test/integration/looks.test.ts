@@ -20,7 +20,10 @@ import { RunAutomations, runDue } from "#automations/runs.ts";
 import { createEvent } from "#calendar/events.ts";
 import { personFor } from "#people.ts";
 import { setBlocked, threadFor, unsentReplies } from "#external/threads.ts";
-import { lookIn, privateThread, setUpLooks } from "#looks/looks.ts";
+import { lookIn, setUpLooks } from "#looks/looks.ts";
+import { privateThread } from "#notifications/place.ts";
+import { linkAccount } from "#control/linked.ts";
+import { Member } from "#member/member.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "#tools/looks.ts";
@@ -44,7 +47,13 @@ const start = Effect.gen(function* () {
 });
 
 const linkedTo = (audience: "private" | "shared") =>
-  Effect.map(threadFor("telegram", audience, audience), ({ threadId }) => threadId);
+  Effect.gen(function* () {
+    if (audience === "private") {
+      yield* linkAccount("telegram", audience, (yield* Member).id);
+    }
+
+    return (yield* threadFor("telegram", audience, audience)).threadId;
+  });
 
 const logsNow = (threadId: string, type: string, data: object) =>
   Effect.flatMap(Clock.currentTimeMillis, (now) => logged(threadId, type, data, now));
@@ -461,12 +470,33 @@ it.live(
       yield* says(group);
       yield* says(side);
 
-      yield* lookAt("2026-12-20T09:05");
-      expect((yield* keptAutomations()).map(({ threadId }) => threadId)).toEqual([direct]);
+      const before = yield* keptAutomations();
+      const { threadId } = yield* lookAt("2026-12-20T09:05");
+      yield* interrupt.run(
+        { text: "Your lease ends soon.", too_late: "It's gone." },
+        using(threadId),
+      );
+      const sql = yield* SqlClient.SqlClient;
+      expect(yield* sql`select thread_id as threadId from automation_messages`).toEqual([
+        { threadId: direct },
+      ]);
+      expect((yield* keptAutomations()).map(({ id }) => id)).toEqual(before.map(({ id }) => id));
 
       yield* setBlocked("telegram", "private", true);
       expect(yield* privateThread()).toBe(main);
     }).pipe(Effect.provide(Services)),
+);
+
+it.live("sees what was said where its own messages go, even if the owner never wrote there", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const direct = yield* linkedTo("private");
+
+    yield* says(main);
+    yield* logsNow(direct, "sent", { content: [{ type: "text", text: "Bins go out today." }] });
+    yield* arrives("one", "soon");
+    expect((yield* lookAt("2026-12-20T09:10")).recent).toContain("Bins go out today.");
+  }).pipe(Effect.provide(Services)),
 );
 
 it.live("has Telegram open no links in what it says", () =>

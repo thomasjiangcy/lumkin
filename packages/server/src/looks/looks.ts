@@ -8,6 +8,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { ownersWords } from "#words.ts";
 import { isSetTime } from "./times.ts";
 import { type Automation, changed, keptAutomations } from "#automations/automations.ts";
+import { privateThread } from "#notifications/place.ts";
 import { ownersZone } from "#settings.ts";
 
 const forTheOwner = `Your job is to make sure the owner knows about anything they should be aware of, and to think ahead with them about what's on their mind.
@@ -43,27 +44,6 @@ export const theOwnersLook = Effect.map(keptAutomations(), (all) =>
 );
 
 const Thread = Schema.Struct({ threadId: Id });
-
-export const privateThread = Effect.fnUntraced(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOne({
-    Request: Schema.Void,
-    Result: Thread,
-    execute: () => sql`
-      select coalesce(
-        (select external_threads.thread_id from external_threads
-          left join events on events.thread_id = external_threads.thread_id
-            and events.type = 'input' and events.data ->> 'automationId' is null
-          where external_threads.audience = 'private' and external_threads.blocked_at is null
-          group by external_threads.id
-          order by max(events.seq) desc limit 1),
-        (select id from threads where main = 1)
-      ) as threadId
-    `,
-  });
-
-  return (yield* find(undefined)).threadId;
-});
 
 const groups = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -118,27 +98,6 @@ export const setUpLooks = Effect.fn("looks.setUp")(function* () {
   if (missing.length > 0) {
     yield* changed;
   }
-});
-
-export const inPrivateThread = Effect.fnUntraced(function* (look: Automation) {
-  const sql = yield* SqlClient.SqlClient;
-  const now = yield* Clock.currentTimeMillis;
-  const threadId = yield* privateThread();
-  const id = randomUUID();
-
-  if (look.threadId === threadId) {
-    return look;
-  }
-  yield* sql`
-    insert into automations (id, thread_id, name, instructions, trigger, read_only, made_by,
-      enabled_at, created_at, changed_at)
-    select ${id}, ${threadId}, name, instructions, trigger, read_only, made_by,
-      enabled_at, created_at, changed_at
-    from automations where id = ${look.id}
-  `;
-  yield* sql`update automations set deleted_at = ${now} where id = ${look.id}`;
-
-  return { ...look, id, threadId };
 });
 
 const inAGroup = `automations.thread_id in (

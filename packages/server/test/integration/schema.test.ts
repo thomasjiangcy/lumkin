@@ -12,6 +12,7 @@ import { arrivals } from "#database/migrations/0007-arrivals.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { groupNames } from "#database/migrations/0011-group-names.ts";
+import { messagePlaces } from "#database/migrations/0014-message-places.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -309,4 +310,40 @@ it.live("keeps the name each group had last", () =>
       { id: "quiet", name: null },
     ]);
   }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(groupNames))))),
+);
+
+it.live("still sends what was waiting to be said, where it was set up", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [main] = yield* sql<{ readonly id: string }>`select id from threads where main = 1`;
+
+    yield* sql`insert into automations ${sql.insert({
+      id: "bins",
+      thread_id: main?.id ?? "",
+      message: "Bins go out today.",
+      trigger: '{"kind":"time","start":1}',
+      created_at: 0,
+      changed_at: 0,
+    })}`;
+    yield* sql`insert into automation_runs ${sql.insert({
+      id: "run",
+      automation_id: "bins",
+      due_at: 1,
+      created_at: 1,
+    })}`;
+    yield* sql`insert into automation_messages ${sql.insert({
+      run_id: "run",
+      tool_call_id: "",
+      text: "Bins go out today.",
+      created_at: 1,
+    })}`;
+    yield* sql`insert into automation_failures (run_id, created_at) values ('run', 1)`;
+    for (const statement of messagePlaces.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    for (const table of ["automation_messages", "automation_failures"]) {
+      expect(yield* sql.unsafe(`select thread_id as id from ${table}`)).toEqual([main]);
+    }
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(messagePlaces))))),
 );

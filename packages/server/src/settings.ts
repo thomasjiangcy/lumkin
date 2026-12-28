@@ -6,6 +6,7 @@ import { ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
+import { reachable } from "#notifications/reach.ts";
 import { Updates } from "#updates.ts";
 
 export const namespaces = {
@@ -14,6 +15,7 @@ export const namespaces = {
   locale: "Where the owner is, and the language they read.",
   search: "Searching the web.",
   schedule: "What's set up to happen later.",
+  notifications: "How you reach the owner when they haven't just asked you something.",
 };
 
 export const unknownZone = (inGroup: boolean) =>
@@ -23,7 +25,11 @@ export const unknownZone = (inGroup: boolean) =>
 
 export type Key = keyof typeof Settings.Type & `${keyof typeof namespaces}.${string}`;
 
-export type CheckNeeds = ModelConnections | Models | SqlClient.SqlClient;
+export type CheckNeeds =
+  | ModelConnections
+  | Models
+  | SqlClient.SqlClient
+  | Effect.Services<typeof reachable>;
 
 const checkModel = (name: string, effort: typeof ReasoningEffort.Type | "") =>
   Effect.flatMap(Models, ({ check }) => check(name, effort || undefined)).pipe(
@@ -113,6 +119,25 @@ export const settingsAbout: {
     description:
       "Whether you may look things over by yourself, without being asked: across their email, calendar and chats to tell them what they should know, and in each group to help the people there. Turning it off stops all of that, along with the times you set to look again. To stop it in only one place, use schedule__list instead.",
     default: true,
+  },
+  "notifications.place": {
+    takes: "app or telegram, or empty for whichever private chat they wrote in last",
+    description:
+      "Where the owner's own reminders, their scheduled work and anything you tell them unasked go, including what's already set up. Answers always go where they asked, and a group's reminders stay in the group.",
+    default: "",
+    check: (place) =>
+      Effect.gen(function* () {
+        if (place === "" || (yield* Effect.orDie(reachable)).some((chat) => chat.place === place)) {
+          return;
+        }
+
+        return yield* new CantChange({
+          why:
+            place === "app"
+              ? "The app can't notify them yet. They have to turn on notifications in the Lumkin app on their phone, and whoever runs this Lumkin has to set them up once."
+              : `They can't be reached on ${String(place)}: it isn't connected, or they blocked you there.`,
+        });
+      }),
   },
 };
 
