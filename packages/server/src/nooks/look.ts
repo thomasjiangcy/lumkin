@@ -1,6 +1,6 @@
 import { Effect, Random, Result, Schema, SchemaIssue } from "effect";
 
-import { apart, lchOf } from "./colours.ts";
+import { apart, hexOf, lchOf } from "./colours.ts";
 import { type Typeface, typefaces } from "./typefaces.ts";
 
 const Colour = Schema.String.check(
@@ -58,8 +58,19 @@ const hueOf = (hex: string) => {
   return chroma < greyish ? undefined : ((hue * 180) / Math.PI + 360) % 360;
 };
 
+const nearest = (hue: number) =>
+  Object.keys(hues)
+    .filter(isHue)
+    .reduce((near, name) => (apart(hues[name], hue) < apart(hues[near], hue) ? name : near));
+
+const example = (name: Hue) =>
+  `${name} (such as ${hexOf([0.52, 0.11, (hues[name] * Math.PI) / 180])})`;
+
 const inWords = SchemaIssue.makeFormatterDefault();
-const decode = Schema.decodeUnknownResult(Schema.fromJsonString(Look), { errors: "all" });
+const decode = Schema.decodeUnknownResult(Schema.fromJsonString(Look), {
+  errors: "all",
+  onExcessProperty: "error",
+});
 
 const either = (choices: ReadonlyArray<string>) =>
   [choices.slice(0, -1).join(", "), ...choices.slice(-1)].filter(Boolean).join(" or ");
@@ -72,11 +83,13 @@ export const readLook = (json: string, offer?: Offer): Result.Result<Look, strin
   }
   const look = read.success;
   const hue = hueOf(look.colour);
-  const offered = offer.colours.some((name) => hue !== undefined && apart(hues[name], hue) <= 24);
+  const looks = hue === undefined ? "too grey" : nearest(hue);
   const problems = [
-    ...(offered
+    ...(offer.colours.some((name) => name === looks)
       ? []
-      : [`colour should be ${either(offer.colours)}. Something in the subject has one of them`]),
+      : [
+          `colour ${look.colour} looks ${looks}. It should be ${either(offer.colours.map(example))}. Something in the subject has one of them`,
+        ]),
     ...(["type", "paper", "corners"] as const).flatMap((key) =>
       offer[key].some((choice) => choice === look[key])
         ? []
@@ -90,21 +103,34 @@ export const readLook = (json: string, offer?: Offer): Result.Result<Look, strin
 const some = <A>(many: number, choices: ReadonlyArray<A>) =>
   Effect.map(Random.shuffle(choices), (shuffled) => shuffled.slice(0, many));
 
+const threes = Object.keys(hues)
+  .filter(isHue)
+  .flatMap((one, index, all) =>
+    all
+      .slice(index + 1)
+      .flatMap((two, next) =>
+        all.slice(index + next + 2).map((three) => [one, two, three] as const),
+      ),
+  )
+  .filter(([one, two, three]) =>
+    [
+      apart(hues[one], hues[two]),
+      apart(hues[two], hues[three]),
+      apart(hues[one], hues[three]),
+    ].every((distance) => distance >= 60),
+  );
+
 export const offerLook = Effect.fn("nooks.offerLook")(function* (others: ReadonlyArray<string>) {
   const used = others.flatMap((colour) => hueOf(colour) ?? []);
-  const all = Object.keys(hues).filter(isHue);
-  const free = all.filter((name) => !used.some((hue) => apart(hues[name], hue) < 25));
-  const pick = (from: ReadonlyArray<Hue>) =>
-    Effect.map(Random.shuffle(from), (shuffled) =>
-      shuffled.reduce<ReadonlyArray<Hue>>(
-        (picked, name) =>
-          picked.length < 3 && picked.every((other) => apart(hues[other], hues[name]) >= 60)
-            ? [...picked, name]
-            : picked,
-        [],
-      ),
-    );
-  const unused = yield* pick(free);
+  const usedIn = (colours: ReadonlyArray<Hue>) =>
+    colours.filter((name) =>
+      used.some((hue) => apart(hues[name], hue) < 25 || nearest(hue) === name),
+    ).length;
+  const fewest = Math.min(...threes.map(usedIn));
+  const [colours = []] = yield* some(
+    1,
+    threes.filter((three) => usedIn(three) === fewest),
+  );
   const kinds: ReadonlyArray<ReadonlyArray<Typeface>> = [
     ["clean", "friendly", "precise"],
     ["bookish", "heritage"],
@@ -113,7 +139,7 @@ export const offerLook = Effect.fn("nooks.offerLook")(function* (others: Readonl
   const oneOfEach = yield* Effect.forEach(kinds, (kind) => some(1, kind));
 
   return {
-    colours: unused.length === 3 ? unused : yield* pick(all),
+    colours,
     type: yield* some(2, oneOfEach.flat()),
     paper: yield* some(2, papers),
     corners: yield* some(2, corners),

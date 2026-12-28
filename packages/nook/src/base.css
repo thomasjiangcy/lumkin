@@ -130,8 +130,12 @@ svg {
   background: var(--hero);
   color: var(--on-hero);
 }
-.hero .meta {
+.hero :is(.meta, .error, a, button:is(.quiet, .danger, .icon-only)) {
   color: inherit;
+}
+.hero button:not(.quiet, .danger, .icon-only) {
+  background: var(--on-hero);
+  color: var(--hero);
 }
 .card {
   display: grid;
@@ -424,7 +428,7 @@ select {
 }
 ::placeholder {
   color: var(--ink-2);
-  opacity: 0.85;
+  opacity: 1;
 }
 input:is([type="checkbox"], [type="radio"]) {
   flex: none;
@@ -432,7 +436,7 @@ input:is([type="checkbox"], [type="radio"]) {
   height: 1.5rem;
   min-height: 0;
   padding: 0;
-  border: 2px solid color-mix(in srgb, var(--ink-2) 65%, transparent);
+  border: 2px solid color-mix(in srgb, var(--ink-2) 80%, transparent);
   border-radius: 0.4375rem;
   background: none;
   cursor: pointer;
@@ -520,6 +524,12 @@ fieldset {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+:is(.hero, .undo) :focus-visible {
+  outline-color: currentColor;
+}
+.hero button:not(.quiet, .danger, .icon-only):focus-visible {
+  outline-color: var(--on-hero);
 }
 :is(input, select, textarea):focus-visible {
   outline-offset: -1px;

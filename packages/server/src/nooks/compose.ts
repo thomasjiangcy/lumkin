@@ -55,15 +55,19 @@ const always = ["x", "chevron-right"];
 const iconsIn = Effect.fnUntraced(function* (page: string) {
   const all = Schema.decodeUnknownSync(AllIcons)((yield* part("icons.json")).toString());
   const named = [...page.matchAll(/["'`]([a-z][a-z0-9-]*)["'`]/g)].map(([, name = ""]) => name);
+  const begun = [...page.matchAll(/`([a-z][a-z0-9-]*-)\$\{/g)].flatMap(([, start = ""]) =>
+    Object.keys(all).filter((name) => name.startsWith(start)),
+  );
 
   return Object.fromEntries(
-    [...new Set([...always, ...named])].flatMap((name) =>
+    [...new Set([...always, ...named, ...begun])].flatMap((name) =>
       Object.hasOwn(all, name) ? [[name, all[name]]] : [],
     ),
   );
 });
 
-const inScript = (code: string) => code.replaceAll(/<(?=\/script|!--|script)/gi, "\\x3C");
+const inScript = (code: string) =>
+  code.replaceAll(/<(?=\/script[\s/>]|!--|script[\s/>])/gi, "\\x3C");
 const inStyle = (css: string) => css.replaceAll(/<(?=\/style)/gi, "\\3C ");
 const inText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 

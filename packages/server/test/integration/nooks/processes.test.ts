@@ -95,7 +95,11 @@ it.live("stops what uses too much memory or computes too much, and returns too m
         }),
       { concurrency: "unbounded" },
     );
-  }).pipe(Effect.provide(Processes)),
+  }).pipe(
+    Effect.provide(
+      NookProcesses.layerWith({ call: Duration.seconds(50) }).pipe(Layer.provide(fiveNooks)),
+    ),
+  ),
 );
 
 it.live("only lets functions touch rows, and queries only read them", () =>
