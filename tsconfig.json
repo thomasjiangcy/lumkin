@@ -34,5 +34,5 @@
   },
   "include": ["*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
   // Their pages run in the browser, so they have their own.
-  "exclude": ["**/node_modules", "packages/nook", "packages/web"]
+  "exclude": ["**/node_modules", "packages/nook", "packages/site", "packages/web"]
 }

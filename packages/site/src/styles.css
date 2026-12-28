@@ -1,34 +1,10 @@
-@font-face {
-  font-family: "Instrument Sans";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
-}
+@import "@lumkin/web/src/fonts.css";
+@import "@lumkin/web/src/tokens.css";
+
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#dbe8ef, #222c44);
-  --surface: light-dark(#f7fafb, #2c3855);
-  --recessed: light-dark(#e3edf3, #28334d);
-  --ink: light-dark(#2f4157, #ece9e2);
-  --ink-2: light-dark(#4f6379, #aab1c7);
-  --flame: light-dark(#d9714d, #e58f6e);
-  --heart: light-dark(#f3c27a, #f3dba0);
-  --eye: #3b2a25;
   --paper: light-dark(#fbf4e6, #ece5d6);
   --ground: light-dark(#cbdce5, #1c2539);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
