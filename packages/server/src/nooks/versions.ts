@@ -1,4 +1,4 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { NookFunction } from "./functions.ts";
@@ -38,6 +38,20 @@ export const liveVersion = Effect.fn("nooks.liveVersion")(function* () {
   });
 
   return yield* find(undefined);
+});
+
+export const liveFunctions = Effect.fn("nooks.liveFunctions")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Schema.Struct({ functions: Version.fields.functions }),
+    execute: () => sql`select functions from versions where live = 1`,
+  });
+
+  return Option.match(yield* find(undefined), {
+    onNone: () => [],
+    onSome: ({ functions }) => functions,
+  });
 });
 
 export const versionWith = Effect.fn("nooks.versionWith")(function* (seq: number) {

@@ -79,7 +79,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
     .handle("call", ({ params: { id }, payload: { function: name, input, version } }) =>
       Effect.gen(function* () {
         const caller = { id: (yield* Member).id, through: "page" } as const;
-        const { json } = yield* callNook(id, name, input, caller, version);
+        const { json } = yield* callNook(id, name, input, caller, { version });
 
         return { value: JSON.parse(json) };
       }).pipe(

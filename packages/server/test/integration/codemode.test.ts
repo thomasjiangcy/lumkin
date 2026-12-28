@@ -11,7 +11,9 @@ import { McpServers } from "#mcp/servers.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
 import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { LocalGoogle, main, MainWorkspace, NewDatabase, Servers } from "./new-database.ts";
+import { LocalGoogle, main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
+
+const inChat = { readOnly: false, byItself: false };
 
 const context = { threadId: main, callId: "call_0" };
 
@@ -72,7 +74,7 @@ const tools = () => {
 };
 
 const run = (code: string, readOnly = false) =>
-  codemode(readOnly)
+  codemode({ readOnly, byItself: false })
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -81,11 +83,11 @@ const run = (code: string, readOnly = false) =>
     );
 
 const failure = (code: string) =>
-  Effect.map(Effect.flip(codemode(false).run({ code }, context)), (error) =>
+  Effect.map(Effect.flip(codemode(inChat).run({ code }, context)), (error) =>
     error._tag === "ToolFailed" ? error.message : error._tag,
   );
 
-const Connected = Layer.merge(Servers, MainWorkspace).pipe(
+const Connected = Layer.merge(Servers, ForScripts).pipe(
   Layer.provide(LocalGoogle),
   Layer.provideMerge(NewDatabase),
 );
@@ -99,7 +101,7 @@ const connected = Effect.gen(function* () {
 
 it.live("runs a TypeScript script and gives back what it logged and returned", () =>
   Effect.gen(function* () {
-    expect(yield* scriptTools(false)).toEqual([]);
+    expect(yield* scriptTools(inChat)).toEqual([]);
     expect(
       yield* run('const n: number = 2;\nconsole.log("adding", n);\nreturn { sum: n + n };'),
     ).toBe('adding 2\n[Returned]\n{\n  "sum": 4\n}');
@@ -111,7 +113,7 @@ it.live("has only what's said to be read only when that's all it may use", () =>
   Effect.gen(function* () {
     yield* connected;
 
-    const [section] = yield* scriptTools(true);
+    const [section] = yield* scriptTools({ readOnly: true, byItself: false });
     expect(section === undefined ? "" : render([section])).toMatch(
       /signature\.\ntest\.weather_now: Says the weather\.$/,
     );
@@ -119,7 +121,10 @@ it.live("has only what's said to be read only when that's all it may use", () =>
       "[Returned]\n21",
     );
     const refused = yield* Effect.flip(
-      codemode(true).run({ code: "return await test.add({ a: 1, b: 2 });" }, context),
+      codemode({ readOnly: true, byItself: false }).run(
+        { code: "return await test.add({ a: 1, b: 2 });" },
+        context,
+      ),
     );
     expect(refused).toMatchObject({ _tag: "ToolFailed" });
     expect(yield* run('return await docs("email");', true)).not.toMatch(
@@ -133,7 +138,7 @@ it.live("names each connected service and what its functions do", () =>
   Effect.gen(function* () {
     yield* connected;
 
-    expect(render(yield* scriptTools(false))).toBe(
+    expect(render(yield* scriptTools(inChat))).toBe(
       [
         "# Tools for scripts",
         'Call these in a script with the codemode tool. Where only a summary is given, docs("<tool>") in a script returns the full signature.',
@@ -216,6 +221,6 @@ it.live("says when a service can't be reached", () =>
   Effect.gen(function* () {
     yield* Effect.scoped(connected);
 
-    expect(render(yield* scriptTools(false))).toContain("test: couldn't list its tools: test: ");
+    expect(render(yield* scriptTools(inChat))).toContain("test: couldn't list its tools: test: ");
   }).pipe(Effect.provide(Connected)),
 );

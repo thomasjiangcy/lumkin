@@ -9,8 +9,10 @@ import { Duration, Effect, Result, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
 import { type EmailServices, type Permission, permissionWords } from "#email/services.ts";
+import type { NookFunction } from "#nooks/functions.ts";
 import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
+import { aboutNook, callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { ScriptFiles } from "./script-files.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
@@ -112,11 +114,42 @@ const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, str
       }),
   });
 
-export const scriptTools = (readOnly: boolean) =>
+const describedIn = (functions: ReadonlyArray<NookFunction>): ReadonlyArray<Described> =>
+  functions.map(({ name, description, input }) => ({
+    name,
+    description,
+    inputSchema: input,
+    outputSchema: {},
+  }));
+
+const hereFor = (run: ScriptRun) =>
+  Effect.map(Effect.all([servicesFor(run.readOnly), nooksFor(run)]), ([services, nooks]) => ({
+    nooks,
+    services: services.filter(({ namespace }) =>
+      nooks.every(({ nook }) => nook.identifier !== namespace),
+    ),
+  }));
+
+type Here = Effect.Success<ReturnType<typeof hereFor>>;
+
+const nookItems = (run: ScriptRun, nooks: Here["nooks"]) =>
+  nooks.flatMap((here): ReadonlyArray<[string, string]> => {
+    const { identifier } = here.nook;
+
+    return [
+      [identifier, aboutNook(run, here)],
+      ...describedIn(here.functions).map((each): [string, string] => [
+        `${identifier}.${each.name}`,
+        signature(identifier, each),
+      ]),
+    ];
+  });
+
+export const scriptTools = (run: ScriptRun) =>
   Effect.map(
-    Effect.all([emailItems(readOnly), servicesFor(readOnly)]),
-    ([email, found]): Sections => {
-      const items = [...email, ...found.flatMap(serviceItems)];
+    Effect.all([emailItems(run.readOnly), hereFor(run)]),
+    ([email, { services, nooks }]): Sections => {
+      const items = [...email, ...services.flatMap(serviceItems), ...nookItems(run, nooks)];
 
       return items.length === 0
         ? []
@@ -184,14 +217,32 @@ const caller =
         )
       : Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
 
-const toolsHere = Effect.fnUntraced(function* (readOnly: boolean) {
+const toolsHere = Effect.fnUntraced(function* (run: ScriptRun) {
   const servers = yield* McpServers;
-  const found = yield* servicesFor(readOnly);
-  const email = emailToolsFor(readOnly);
+  const { services: found, nooks } = yield* hereFor(run);
+  const email = emailToolsFor(run.readOnly);
   const context = yield* Effect.context<EmailServices | ScriptFiles | SqlClient.SqlClient>();
 
   return Object.fromEntries<ScriptTool>([
-    ["docs", docs([{ namespace: "email", tools: Result.succeed(email) }, ...found])],
+    [
+      "docs",
+      docs([
+        { namespace: "email", tools: Result.succeed(email) },
+        ...found,
+        ...nooks.map(({ nook, functions }) => ({
+          namespace: nook.identifier,
+          tools: Result.succeed(describedIn(functions)),
+        })),
+      ]),
+    ],
+    ...(yield* Effect.forEach(nooks, ({ nook, functions }) =>
+      Effect.forEach(functions, (each) =>
+        Effect.map(callingNook(run, nook, each), (call): [string, ScriptTool] => [
+          `${nook.identifier}.${each.name}`,
+          call,
+        ]),
+      ),
+    )).flat(),
     ...email.map(({ name, run }): [string, ScriptTool] => [
       `email.${name}`,
       (args) => Effect.provideContext(run(args), context),
@@ -221,7 +272,7 @@ const shown = ({
       : ["[Returned]", typeof value === "string" ? value : JSON.stringify(value, null, 2)]),
   ].join("\n");
 
-export const codemode = (readOnly: boolean) =>
+export const codemode = (run: ScriptRun) =>
   makeTool({
     name: "codemode",
     description:
@@ -232,11 +283,11 @@ export const codemode = (readOnly: boolean) =>
       }),
     }),
     replay: "unsafe",
-    readOnly,
+    readOnly: run.readOnly,
     run: ({ code }) =>
       Effect.gen(function* () {
         const files = yield* ScriptFiles;
-        const ran = yield* runScript(code, yield* toolsHere(readOnly)).pipe(
+        const ran = yield* runScript(code, yield* toolsHere(run)).pipe(
           Effect.mapError(
             ({ message, output }) =>
               new ToolFailed({

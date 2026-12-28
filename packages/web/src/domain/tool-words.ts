@@ -358,6 +358,13 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         ? step(words.stepsNookVersionsDoing({ name }), words.stepsNookVersionsDone({ name }))
         : step(words.stepsGoBackNookDoing({ name }), words.stepsGoBackNookDone({ name }));
     }
+    case "nook__keep_updated": {
+      const name = arg("nook");
+
+      return arg("what") === ""
+        ? step(words.stepsLeaveNookDoing({ name }), words.stepsLeaveNookDone({ name }))
+        : step(words.stepsKeepNookDoing({ name }), words.stepsKeepNookDone({ name }));
+    }
     case "nook__delete": {
       const name = arg("nook");
 

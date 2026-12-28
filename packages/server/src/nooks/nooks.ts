@@ -140,7 +140,16 @@ export const deleteNook = Effect.fn("nooks.delete")(function* (id: string) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
 
-  yield* control`update nooks set deleted_at = ${now} where id = ${id} and deleted_at is null`;
+  yield* control`
+    update nooks set deleted_at = ${now}, keep_updated = ''
+    where id = ${id} and deleted_at is null
+  `;
+});
+
+export const keepNookUpdated = Effect.fn("nooks.keepUpdated")(function* (id: string, what: string) {
+  const control = yield* Control;
+
+  yield* control`update nooks set keep_updated = ${what} where id = ${id}`;
 });
 
 const oldestKept = Effect.map(
