@@ -16,7 +16,10 @@ const calling = (id: string, words: string, name: string, input: Record<string, 
 
 const rules = [
   { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
-  calling("connect", "Connect Google", "settings__connect", { service: "google" }),
+  calling("connect", "Connect Google", "settings__connect", {
+    service: "google",
+    message: "Connect Google?",
+  }),
   calling("mine", "Whose email", "codemode", { code: "return await email.search({})" }),
   calling("hers", "Disconnect Ana", "settings__disconnect", {
     service: "google",

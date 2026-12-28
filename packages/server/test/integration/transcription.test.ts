@@ -274,7 +274,10 @@ it.live("goes back to a recorded message once the operator connects Cloudflare",
           });
 
           yield* setRules(hers.model, [
-            calls("connect", "isn't set up", "settings__connect", { service: "transcription" }),
+            calls("connect", "isn't set up", "settings__connect", {
+              service: "transcription",
+              message: "Connect it?",
+            }),
             { id: "waiting", reply: [{ type: "text", text: "I can't listen yet." }] },
           ]);
           const stored = yield* upload(home, hers.cookie, "Move dinner to seven");

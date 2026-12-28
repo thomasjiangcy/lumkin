@@ -10,7 +10,9 @@ const rules = [
   {
     id: "ask",
     match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
-    reply: [{ type: "tool_call", name: "settings__connect_ios", arguments: {} }],
+    reply: [
+      { type: "tool_call", name: "settings__connect_ios", arguments: { message: "Here you go." } },
+    ],
   },
   { id: "otherwise", reply: [{ type: "text", text: "Done." }] },
 ];

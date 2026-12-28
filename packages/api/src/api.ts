@@ -159,11 +159,13 @@ export const Disconnecting = Schema.Union([
 
 const OpenAsk = { id: Id, toolCallId: Schema.String };
 
+const Explained = { ...OpenAsk, message: Schema.optionalKey(Schema.String) };
+
 export const Ask = Schema.Union([
-  Schema.Struct({ ...OpenAsk, kind: ConnectionKind }),
-  Schema.Struct({ ...OpenAsk, kind: Schema.Literal("sign-ins") }),
+  Schema.Struct({ ...Explained, kind: ConnectionKind }),
+  Schema.Struct({ ...Explained, kind: Schema.Literal("sign-ins") }),
   Schema.Struct({
-    ...OpenAsk,
+    ...Explained,
     kind: Schema.Literal("invite"),
     name: Schema.String,
   }),

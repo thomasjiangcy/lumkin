@@ -43,7 +43,13 @@ const connects = {
   id: "connect",
   times: 1,
   match: { textContains: "Connect Telegram" },
-  reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "telegram" } }],
+  reply: [
+    {
+      type: "tool_call",
+      name: "settings__connect",
+      arguments: { service: "telegram", message: "Connect telegram?" },
+    },
+  ],
 };
 
 const changesASetting = {

@@ -322,7 +322,13 @@ it.live("asks the owner to connect Google, and goes on once they sign in", () =>
       {
         id: "connect",
         match: { hasToolResult: false },
-        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "google" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__connect",
+            arguments: { service: "google", message: "Connect google?" },
+          },
+        ],
       },
       { id: "answer", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
     ],

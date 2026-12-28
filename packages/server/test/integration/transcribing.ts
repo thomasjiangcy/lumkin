@@ -94,16 +94,19 @@ export const startCloudflare = Effect.acquireRelease(
   ({ close }) => Effect.sync(close),
 );
 
-const calling = (id: string, words: string, name: string, service: string) => ({
+const calling = (id: string, words: string, name: string, args: Record<string, string>) => ({
   id,
   match: { textContains: words, hasToolResult: false },
-  reply: [{ type: "tool_call", name, arguments: { service } }],
+  reply: [{ type: "tool_call", name, arguments: args }],
 });
 
 const rules = [
   { id: "answered", match: { textContains: "<answer" }, reply: [{ type: "text", text: "Ok." }] },
-  calling("connect", "Listen to audio", "settings__connect", "transcription"),
-  calling("disconnect", "Stop listening", "settings__disconnect", "transcription"),
+  calling("connect", "Listen to audio", "settings__connect", {
+    service: "transcription",
+    message: "Connect it?",
+  }),
+  calling("disconnect", "Stop listening", "settings__disconnect", { service: "transcription" }),
   { id: "done", reply: [{ type: "text", text: "Done." }] },
 ];
 

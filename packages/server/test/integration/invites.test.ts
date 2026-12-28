@@ -18,7 +18,7 @@ const says = (id: string, words: string, name: string, args: Record<string, unkn
 });
 
 const inviting = (name: string) => [
-  says("invite", `Invite ${name}.`, "settings__invite_person", { name }),
+  says("invite", `Invite ${name}.`, "settings__invite_person", { name, message: "Here you go." }),
   otherwise,
 ];
 
@@ -188,7 +188,13 @@ it.live("lets only whoever runs Lumkin invite", () =>
       const his = yield* connected(
         home,
         ben,
-        [says("model", "Connect a model.", "settings__connect", { service: "model" }), otherwise],
+        [
+          says("model", "Connect a model.", "settings__connect", {
+            service: "model",
+            message: "Connect one?",
+          }),
+          otherwise,
+        ],
         "Connect a model.",
       );
       const [toHer] = yield* calls(hers.model.url);

@@ -93,13 +93,25 @@ it.live("moves everyone's files to a bucket by asking, then deletes the old copi
         id: "asks-to-delete",
         times: 1,
         match: { textContains: "call connect with" },
-        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "files" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__connect",
+            arguments: { service: "files", message: "Connect files?" },
+          },
+        ],
       },
       {
         id: "connects",
         times: 1,
         match: { textContains: "Keep my files" },
-        reply: [{ type: "tool_call", name: "settings__connect", arguments: { service: "files" } }],
+        reply: [
+          {
+            type: "tool_call",
+            name: "settings__connect",
+            arguments: { service: "files", message: "Connect files?" },
+          },
+        ],
       },
       { id: "reply", reply: [{ type: "text", text: "Done." }] },
     ]);

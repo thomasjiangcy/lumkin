@@ -1,12 +1,13 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import { AskOwner, makeTool, noArguments } from "./tool.ts";
+import { cardMessage } from "./card-message.ts";
+import { AskOwner, makeTool } from "./tool.ts";
 
 export const addMachine = makeTool({
   name: "machines__add",
   description:
     "Asks the owner to add one of their own Linux computers with a card in the thread. The card has a command for them to run on that computer, and you're told its name once it has joined. Macs can't be added yet. For now a machine only stays connected: you can't run commands, read files or see how it's doing on it.",
-  parameters: noArguments,
+  parameters: Schema.Struct({ message: cardMessage }),
   replay: "safe",
-  run: () => Effect.fail(new AskOwner({ asking: { kind: "machine" } })),
+  run: ({ message }) => Effect.fail(new AskOwner({ asking: { kind: "machine", message } })),
 });

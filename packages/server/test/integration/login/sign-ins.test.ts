@@ -66,7 +66,13 @@ it.live("shows the card by asking, and tells Lumkin what's left once it's closed
         {
           id: "ask",
           match: { textContains: "Where am I signed in?", hasToolResult: false },
-          reply: [{ type: "tool_call", name: "settings__show_sign_ins", arguments: {} }],
+          reply: [
+            {
+              type: "tool_call",
+              name: "settings__show_sign_ins",
+              arguments: { message: "Here you go." },
+            },
+          ],
         },
         { id: "otherwise", reply: [{ type: "text", text: "Done." }] },
       ]);

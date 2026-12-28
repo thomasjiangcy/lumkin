@@ -11,10 +11,18 @@ const asking = [
     id: "ask",
     match: { hasToolResult: false },
     reply: [
-      { type: "tool_call", name: "settings__invite_person", arguments: { name: "Ana" } },
-      { type: "tool_call", name: "machines__add", arguments: {} },
-      { type: "tool_call", name: "settings__connect", arguments: { service: "google" } },
-      { type: "tool_call", name: "settings__connect_ios", arguments: {} },
+      {
+        type: "tool_call",
+        name: "settings__invite_person",
+        arguments: { name: "Ana", message: "Here you go." },
+      },
+      { type: "tool_call", name: "machines__add", arguments: { message: "Here you go." } },
+      {
+        type: "tool_call",
+        name: "settings__connect",
+        arguments: { service: "google", message: "Connect google?" },
+      },
+      { type: "tool_call", name: "settings__connect_ios", arguments: { message: "Here you go." } },
     ],
   },
   { id: "wait", match: {}, reply: [{ type: "text", text: "Go ahead." }] },

@@ -14,7 +14,12 @@ import { deviceName } from "@lumkin/words/devices.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { inTurn } from "@lumkin/words/in-turn.ts";
-import { disconnectQuestion, switchQuestion } from "@lumkin/words/questions.ts";
+import {
+  disconnectQuestion,
+  setUpTitle,
+  type SettingUp,
+  switchQuestion,
+} from "@lumkin/words/questions.ts";
 import { connectionName, onPlan, servicesIn } from "@lumkin/words/services.ts";
 import type { Button, Card } from "#connections/telegram.ts";
 import { failureWordsAt } from "./failures.ts";
@@ -142,15 +147,11 @@ const placeWords = (words: Words, place: typeof FilePlace.Type) =>
     ? words.telegramChatThisServer
     : words.telegramChatBucket({ name: place.name });
 
-const filesWords = (words: Words, status: typeof FileStoreStatus.Type | null) => {
-  if (status === null) {
-    return words.telegramChatOwnBucket;
-  }
+const filesWords = (
+  words: Words,
+  status: Exclude<typeof FileStoreStatus.Type, { _tag: "Kept" }>,
+) => {
   switch (status._tag) {
-    case "Kept":
-      return status.place.kind === "server"
-        ? words.telegramChatOwnBucket
-        : words.telegramChatFilesKept({ place: placeWords(words, status.place) });
     case "Moving": {
       const place = placeWords(words, status.place);
 
@@ -172,43 +173,21 @@ const filesWords = (words: Words, status: typeof FileStoreStatus.Type | null) =>
   }
 };
 
-type SetUpElsewhere = Exclude<
-  typeof Ask.Type,
-  { kind: "switch-model" | "disconnect" | "permission" }
->;
+const setUpWords = (words: Words, ask: SettingUp) =>
+  ask.kind === "large-files"
+    ? words.telegramChatLargeFiles
+    : (ask.message ?? setUpTitle(words, ask));
 
-const setUpWords = (words: Words, ask: SetUpElsewhere, files: Asked["files"] = null) => {
-  const open = words.buttonsSetUp;
-
-  switch (ask.kind) {
-    case "google":
-      return { said: words.telegramChatNeeds({ name: words.servicesGoogle }), open };
-    case "telegram":
-      return { said: words.telegramChatNeeds({ name: words.servicesTelegram }), open };
-    case "model":
-      return { said: words.telegramChatNeedsModel, open };
-    case "search":
-      return { said: words.telegramChatMoreSearches, open };
-    case "ios":
-      return { said: words.telegramChatConnectApp, open };
-    case "transcription":
-      return { said: words.telegramChatTranscription, open };
-    case "large-files":
-      return { said: words.telegramChatLargeFiles, open };
+const openWords = (words: Words, { kind }: SettingUp) => {
+  switch (kind) {
     case "machine":
-      return { said: words.telegramChatAddMachine, open: words.telegramChatAddIt };
+      return words.telegramChatAddIt;
     case "sign-ins":
-      return { said: words.telegramChatSignIns, open: words.telegramChatSeeThem };
+      return words.telegramChatSeeThem;
     case "invite":
-      return {
-        said: words.telegramChatInvite({ name: ask.name }),
-        open: words.telegramChatGetLink,
-      };
-    case "files":
-      return {
-        said: filesWords(words, files),
-        open: files === null || files._tag === "Kept" ? open : words.telegramChatSeeIt,
-      };
+      return words.telegramChatGetLink;
+    default:
+      return words.buttonsSetUp;
   }
 };
 
@@ -269,7 +248,11 @@ export const cardFor = (
     };
   }
   if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
-    const { said, choose } = localWords(words, local);
+    const { said: status, choose } = localWords(words, local);
+    const said =
+      local._tag === "Absent" || local._tag === "Ready"
+        ? `${escape(setUpWords(words, ask))}\n\n${status}`
+        : status;
     const cloudflare = `${page}#cloudflare`;
     const first: Button =
       choose === null
@@ -307,7 +290,9 @@ export const cardFor = (
       },
     };
   }
-  const { said, open } = setUpWords(words, ask, files);
+  const underway = ask.kind === "files" && files !== null && files._tag !== "Kept" ? files : null;
+  const said = underway === null ? setUpWords(words, ask) : filesWords(words, underway);
+  const open = underway === null ? openWords(words, ask) : words.telegramChatSeeIt;
 
   return pageLinked === "button"
     ? {

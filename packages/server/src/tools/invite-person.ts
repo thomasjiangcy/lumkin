@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { cardMessage } from "./card-message.ts";
 import { AskOwner, makeTool } from "./tool.ts";
 
 export const invitePerson = makeTool({
@@ -11,7 +12,9 @@ export const invitePerson = makeTool({
       description:
         'What to call them, exactly as the owner gives it: a first name, a full name, a nickname, whatever they choose. If they\'ve only said who it is, like "my wife", ask what name to use first.',
     }),
+    message: cardMessage,
   }),
   replay: "safe",
-  run: ({ name }) => Effect.fail(new AskOwner({ asking: { kind: "invite", name } })),
+  run: ({ name, message }) =>
+    Effect.fail(new AskOwner({ asking: { kind: "invite", name, message } })),
 });
