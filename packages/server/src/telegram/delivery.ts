@@ -88,6 +88,7 @@ type Next = {
       readonly html: string;
       readonly plain: string;
       readonly previews: boolean;
+      readonly silent: boolean;
     }
   | {
       readonly kind: "file";
@@ -158,6 +159,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
         eventId: unsent.eventId,
         index: unsent.sent,
         previews: unsent.previews,
+        silent: unsent.preamble,
         ...part,
       });
     }
@@ -445,14 +447,14 @@ const sendReply = (
   telegram: typeof Telegram.Service,
   { token }: Bot,
   chatId: number,
-  { html, plain, previews }: Extract<Next, { kind: "reply" }>,
+  { html, plain, previews, silent }: Extract<Next, { kind: "reply" }>,
   whenRefused: Card,
 ) =>
-  telegram.sendMessage(token, chatId, html, { html: true, previews }).pipe(
+  telegram.sendMessage(token, chatId, html, { html: true, previews, silent }).pipe(
     Effect.catchTag("MessageRefused", (refused) =>
       refused.chatGone
         ? Effect.fail(refused)
-        : telegram.sendMessage(token, chatId, plain, { previews }),
+        : telegram.sendMessage(token, chatId, plain, { previews, silent }),
     ),
     Effect.catchTag("MessageRefused", (refused) =>
       refused.chatGone ? Effect.fail(refused) : telegram.sendCard(token, whenRefused),

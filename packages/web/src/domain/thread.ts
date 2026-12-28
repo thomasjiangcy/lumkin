@@ -86,7 +86,7 @@ export type Item =
       readonly pending: string | null;
     };
 
-export type Step = Extract<Item, { kind: "thought" | "tool" | "said" }>;
+export type Step = Extract<Item, { kind: "thought" | "tool" }>;
 
 export interface Thread {
   readonly items: ReadonlyArray<Item>;
@@ -114,7 +114,7 @@ type Tool = Extract<Item, { kind: "tool" }>;
 type Responded = Extract<ThreadEvent, { type: "model-responded" }>;
 
 const saidKey = ({ id, data }: Responded, index: number) =>
-  `said-${id}-${data.content.length - index}`;
+  `said-${id}-${data.content.slice(index).filter(({ type }) => type === "text").length}`;
 
 const sentKey = ({ id }: ThreadEvent) => `sent-${id}`;
 
@@ -128,6 +128,7 @@ export const project = (
   const tools = new Map<string, number>();
   let day = from;
   let working = false;
+  let replied = false;
   let why: Why | null = null;
 
   const onDay = (time: number) => {
@@ -148,6 +149,7 @@ export const project = (
       ...(waiting ? { waiting } : {}),
     });
     working = true;
+    replied = false;
   };
 
   const updateTool = (id: string, change: (tool: Tool) => Tool) => {
@@ -166,6 +168,7 @@ export const project = (
         break;
       case "model-responded": {
         why = event.data.error ?? null;
+        replied = isReply(event.data);
         if (event.data.stopReason === "error") {
           break;
         }
@@ -294,7 +297,11 @@ export const project = (
   }
 
   const last = items.at(-1);
-  if (working && !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))) {
+  if (
+    working &&
+    !replied &&
+    !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
+  ) {
     items.push({ kind: "pending", key: `pending-${items.length}` });
   }
 
@@ -383,31 +390,35 @@ export const withSent = (
   ];
 };
 
-const isStep = (item: Item): item is Step =>
-  item.kind === "thought" || item.kind === "tool" || item.kind === "said";
+const isStep = (item: Item): item is Step => item.kind === "thought" || item.kind === "tool";
 
-const fold = (stretch: ReadonlyArray<Item>, running: boolean): ReadonlyArray<Item> => {
-  const last = stretch.findLastIndex((item) => isStep(item) && item.kind !== "said");
-  const inside = (item: Item, index: number) => isStep(item) && index <= last;
-  const steps = stretch.filter((item, index): item is Step => inside(item, index));
-  const [first] = steps;
-  if (first === undefined) {
-    return stretch;
+const fold = (stretch: ReadonlyArray<Item>, working: boolean): ReadonlyArray<Item> => {
+  const all: Array<Item> = [];
+  let steps: Array<Step> = [];
+
+  const close = (running: boolean, pending: string | null = null) => {
+    const [first] = steps;
+
+    if (first !== undefined) {
+      const { key, seq } = first;
+      all.push({ kind: "steps", key: `steps-${key}`, seq, steps, running, pending });
+    }
+    steps = [];
+  };
+
+  for (const item of stretch) {
+    if (isStep(item)) {
+      steps.push(item);
+    } else if (item.kind === "pending" && steps.length > 0) {
+      close(true, item.key);
+    } else {
+      close(false);
+      all.push(item);
+    }
   }
-  const pending = running ? stretch.find((item) => item.kind === "pending") : undefined;
-  const after = stretch.filter((item, index) => !inside(item, index) && item !== pending);
+  close(working);
 
-  return [
-    {
-      kind: "steps",
-      key: `steps-${first.key}`,
-      seq: first.seq,
-      steps,
-      running,
-      pending: pending?.key ?? null,
-    },
-    ...after,
-  ];
+  return all;
 };
 
 export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyArray<Item> => {
@@ -492,16 +503,16 @@ const lastWordsOf = (event: ThreadEvent) => {
   return last === -1 ? undefined : saidKey(event, last);
 };
 
+export const isAnswer = (event: ThreadEvent) =>
+  event.type === "sent" || (event.type === "model-responded" && isReply(event.data));
+
 export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<string, string> =>
   new Map(
-    events.flatMap((event): Array<[string, string]> => {
+    events.filter(isAnswer).flatMap((event): Array<[string, string]> => {
       const key = lastWordsOf(event);
       return key === undefined ? [] : [[key, event.id]];
     }),
   );
-
-export const isAnswer = (event: ThreadEvent) =>
-  event.type === "sent" || (event.type === "model-responded" && isReply(event.data));
 
 export const firstNew = (items: ReadonlyArray<Item>, after: number): string | null =>
   items.find((item) => "seq" in item && item.seq > after)?.key ?? null;

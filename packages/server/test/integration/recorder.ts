@@ -5,7 +5,7 @@ import { Effect } from "effect";
 
 type Recorded = { readonly headers: IncomingHttpHeaders; readonly body: unknown };
 
-export const startRecorder = (target: string) =>
+export const startRecorder = (target: string, change = (answer: string) => answer) =>
   Effect.acquireRelease(
     Effect.promise(
       () =>
@@ -26,7 +26,7 @@ export const startRecorder = (target: string) =>
             response.writeHead(answer.status, {
               "content-type": answer.headers.get("content-type") ?? "application/json",
             });
-            response.end(new Uint8Array(await answer.arrayBuffer()));
+            response.end(change(await answer.text()));
           });
           server.listen(0, "127.0.0.1", () => {
             const address = server.address();

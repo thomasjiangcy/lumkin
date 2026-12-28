@@ -418,8 +418,7 @@ it.live(
           ],
         })
         .expectMount(FollowLatest({ sent: null, unread: null }))
-        .expectMount(Counting())
-        .click(thinkingLine)
+        .click(HtmlLocator.role("button", { name: "Thought it over" }))
         .expect(words)
         .toBeAbsent()
         .expect(HtmlLocator.role("button", { name: "Picking venues" }))
@@ -660,7 +659,6 @@ it.live("folds each long message of yours by itself, and none of Lumkin's", () =
       .expectMount(PastedFiles())
       .loaded("thread", { ...thread, events: [said(1, "Pack"), said(2, "Cook"), answered] })
       .expectMount(FollowLatest({ sent: null, unread: null }))
-      .expectMount(Counting())
       .check(() =>
         expect(Scene.children(scene.view, LongWords).map(({ props }) => props)).toEqual([
           { words: long("Pack") },

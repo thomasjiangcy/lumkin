@@ -38,7 +38,6 @@ nonisolated struct Step: Identifiable, Equatable {
   enum Kind: Equatable {
     case tool(ToolWords, State)
     case thought(heading: String?, text: String)
-    case said(String)
   }
 
   enum State: Equatable {

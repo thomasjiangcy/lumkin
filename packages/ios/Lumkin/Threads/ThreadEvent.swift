@@ -143,6 +143,10 @@ nonisolated enum ModelPart: Decodable, Equatable {
     case .text, .other: false
     }
   }
+
+  var isWords: Bool {
+    if case .text(let words) = self { !words.isBlank } else { false }
+  }
 }
 
 nonisolated struct Arguments: Decodable, Equatable {

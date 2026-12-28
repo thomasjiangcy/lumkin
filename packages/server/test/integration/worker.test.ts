@@ -10,7 +10,7 @@ import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
 import { nextPart } from "#telegram/delivery.ts";
-import { threadFor } from "#external/threads.ts";
+import { recordSent, threadFor } from "#external/threads.ts";
 import { toListeners } from "#updates.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -125,30 +125,40 @@ it.live("runs the calls still waiting before it passes on what the owner answere
   }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
-it.live("sends on a reply that was cut off at its limit, but not what came before a call", () =>
-  Effect.gen(function* () {
-    const { threadId } = yield* threadFor("telegram", "7", "private");
-    yield* addInput({ threadId, data: { authorId: owner, content: [] } });
-    const says = (stopReason: "length" | "toolUse", text: string) =>
-      Effect.fnUntraced(function* (claim: Claim) {
-        yield* appendEvent(claim, {
-          ...responded,
-          data: { ...responded.data, stopReason, content: [{ type: "text", text }] },
+it.live(
+  "sends what came before a call quietly, then the reply, also when cut off at its limit",
+  () =>
+    Effect.gen(function* () {
+      const { id, threadId } = yield* threadFor("telegram", "7", "private");
+      yield* addInput({ threadId, data: { authorId: owner, content: [] } });
+      const says = (stopReason: "length" | "toolUse", text: string) =>
+        Effect.fnUntraced(function* (claim: Claim) {
+          yield* appendEvent(claim, {
+            ...responded,
+            data: { ...responded.data, stopReason, content: [{ type: "text", text }] },
+          });
+
+          return stopReason === "length" ? ("done" as const) : ("continue" as const);
         });
+      const claimed = yield* claim;
 
-        return stopReason === "length" ? ("done" as const) : ("continue" as const);
+      yield* runIteration(claimed, says("toolUse", " "));
+      expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
+
+      yield* runIteration(claimed, says("toolUse", "Let me look."));
+      const first = Option.getOrThrow(yield* nextPart(threadId));
+
+      expect(first).toMatchObject({ kind: "reply", plain: "Let me look.", silent: true });
+      yield* recordSent({ externalThreadId: id, externalId: "1", eventId: first.eventId, part: 0 });
+      expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
+
+      yield* runIteration(claimed, says("length", "It's a long story, and"));
+      expect(Option.getOrThrow(yield* nextPart(threadId))).toMatchObject({
+        kind: "reply",
+        plain: "It's a long story, and",
+        silent: false,
       });
-    const claimed = yield* claim;
-
-    yield* runIteration(claimed, says("toolUse", "Let me look."));
-    expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
-
-    yield* runIteration(claimed, says("length", "It's a long story, and"));
-    expect(Option.getOrThrow(yield* nextPart(threadId))).toMatchObject({
-      kind: "reply",
-      plain: "It's a long story, and",
-    });
-  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
+    }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 
 it.live("leaves the turn unfinished while there is more to do, or when a step fails", () =>
