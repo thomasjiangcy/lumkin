@@ -479,6 +479,7 @@ export const Settings = Schema.Struct({
   "locale.language": Language,
   "search.enabled": Schema.Boolean,
   "schedule.unasked": Schema.Boolean,
+  "notifications.place": Schema.Literals(["", "app", "telegram"]),
 });
 
 export const ControlApi = HttpApi.make("control").add(SystemGroup).add(SetupGroup).add(SignInGroup);

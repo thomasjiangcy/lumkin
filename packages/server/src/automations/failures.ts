@@ -4,19 +4,26 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import { ModelFailure } from "@lumkin/api/events.ts";
 import { giveBack } from "#looks/failed.ts";
+import { placeFor } from "#notifications/place.ts";
 
 export const recordFailure = Effect.fn("automations.recordFailure")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
 
-  yield* sql`
-    insert into automation_failures (run_id, created_at)
-    select automation_runs.id, ${createdAt} from automation_runs
+  const [run] = yield* sql<{ readonly id: string; readonly home: string }>`
+    select automation_runs.id, automations.thread_id as home from automation_runs
     join automations on automations.id = automation_runs.automation_id
     where automation_runs.thread_id = ${threadId} and automations.deleted_at is null
       and automations.made_by = 'owner'
-    on conflict do nothing
   `;
+
+  if (run !== undefined) {
+    yield* sql`insert into automation_failures ${sql.insert({
+      run_id: run.id,
+      thread_id: yield* placeFor(run.home),
+      created_at: createdAt,
+    })} on conflict do nothing`;
+  }
   yield* giveBack(threadId);
 });
 
@@ -42,7 +49,7 @@ export const waitingFailures = Effect.fn("automations.waitingFailures")(function
       from automation_failures
       join automation_runs on automation_runs.id = automation_failures.run_id
       join automations on automations.id = automation_runs.automation_id
-      where automations.thread_id = ${id} and automation_failures.event_id is null
+      where automation_failures.thread_id = ${id} and automation_failures.event_id is null
       order by automation_failures.created_at, automation_runs.id
     `,
   });

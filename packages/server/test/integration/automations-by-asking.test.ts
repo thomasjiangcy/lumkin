@@ -100,7 +100,7 @@ it.live("sets something up at a time where the owner is, then lists, changes and
       "Bins reminder is set for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
     );
     expect(yield* list(main)).toBe(
-      "1: Bins reminder, for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo], in main. Instructions: Say the bins go out today.",
+      "1: Bins reminder, for 2026-12-25T09:00:00.000+09:00[Asia/Tokyo], set up in main. Instructions: Say the bins go out today.",
     );
 
     expect(yield* change(main, { id: 1, name: "Rubbish", at: "2026-12-26T08:30" })).toBe(
@@ -128,7 +128,7 @@ it.live("keeps what it may use as it was set up, and says which only read", () =
     yield* create(main, { ...bins, read_only: true });
     yield* create(main, { ...bins, name: "Rubbish" });
     expect(yield* list(main)).toMatch(
-      /^1: Bins reminder, for \S+, read only, in main\..*\n2: Rubbish, for \S+, in main\./,
+      /^1: Bins reminder, for \S+, read only, set up in main\..*\n2: Rubbish, for \S+, set up in main\./,
     );
 
     yield* change(main, { id: 1, name: "Bins" });
@@ -287,7 +287,7 @@ it.live("repeats, and says the next two times so a misheard one shows", () =>
     expect(yield* create(main, daily)).toBe(
       "Bins reminder is set for 2026-12-23T09:00:00.000+09:00[Asia/Tokyo], then 2026-12-24T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
     );
-    expect(yield* list(main)).toContain("repeats FREQ=DAILY from 2026-12-23T09:00, in main");
+    expect(yield* list(main)).toContain("repeats FREQ=DAILY from 2026-12-23T09:00, set up in main");
     expect(yield* why(create(main, { ...daily, repeats: "every day" }))).toBe(
       "Can't repeat by every day: it isn't an RRULE.",
     );
@@ -420,7 +420,7 @@ it.live("sends a reminder's words each time without the model or a thread of its
       "The reminder is set for 2026-12-23T09:00:00.000+09:00[Asia/Tokyo], then 2026-12-24T09:00:00.000+09:00[Asia/Tokyo]. Its id is 1.",
     );
     expect(yield* list(main)).toContain(
-      'repeats FREQ=DAILY from 2026-12-23T09:00, in main. Message: "Bins go out today."',
+      'repeats FREQ=DAILY from 2026-12-23T09:00, set up in main. Message: "Bins go out today."',
     );
 
     yield* TestClock.setTime(at("2026-12-23T00:00:00Z"));

@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
+import { placeFor } from "#notifications/place.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 
 export class CantSend extends Data.TaggedError("CantSend")<{ readonly why: string }> {}
@@ -17,17 +18,12 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
   const createdAt = yield* Clock.currentTimeMillis;
   const find = SqlSchema.findOneOption({
     Request: Id,
-    Result: Schema.Struct({
-      id: Id,
-      deleted: Schema.BooleanFromBit,
-      blocked: Schema.BooleanFromBit,
-    }),
+    Result: Schema.Struct({ id: Id, home: Id, deleted: Schema.BooleanFromBit }),
     execute: (id) => sql`
-      select automation_runs.id, automations.deleted_at is not null as deleted,
-        external_threads.blocked_at is not null as blocked
+      select automation_runs.id, automations.thread_id as home,
+        automations.deleted_at is not null as deleted
       from automation_runs
       join automations on automations.id = automation_runs.automation_id
-      left join external_threads on external_threads.thread_id = automations.thread_id
       where automation_runs.thread_id = ${id}
     `,
   });
@@ -48,7 +44,12 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
       if (run.value.deleted) {
         return yield* new CantSend({ why: "This automation was deleted, so nothing was sent." });
       }
-      if (run.value.blocked) {
+      const place = yield* placeFor(run.value.home);
+      const blocked = yield* sql`
+        select 1 from external_threads where thread_id = ${place} and blocked_at is not null
+      `;
+
+      if (blocked.length > 0) {
         return yield* new CantSend({
           why: "You can't message that chat anymore: you were removed or blocked there.",
         });
@@ -58,6 +59,7 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
         run_id: run.value.id,
         tool_call_id: toolCallId,
         text,
+        thread_id: place,
         created_at: createdAt,
       })} on conflict (run_id, tool_call_id) do nothing`;
     }),
@@ -88,7 +90,7 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
       from automation_messages
       join automation_runs on automation_runs.id = automation_messages.run_id
       join automations on automations.id = automation_runs.automation_id
-      where automations.thread_id = ${id} and automation_messages.event_id is null
+      where automation_messages.thread_id = ${id} and automation_messages.event_id is null
       order by automation_messages.seq
     `,
   });

@@ -269,21 +269,15 @@ CREATE TABLE automation_messages (
       text text not null,
       about text,
       event_id text unique references events (id),
-      created_at integer not null,
+      created_at integer not null, thread_id text references threads (id),
       unique (run_id, tool_call_id)
     ) strict;
-
-CREATE INDEX automation_messages_waiting on automation_messages (run_id)
-      where event_id is null;
 
 CREATE TABLE automation_failures (
       run_id text primary key references automation_runs (id),
       event_id text unique references events (id),
       created_at integer not null
-    ) strict;
-
-CREATE INDEX automation_failures_waiting on automation_failures (run_id)
-      where event_id is null;
+    , thread_id text references threads (id)) strict;
 
 CREATE TABLE calendars (
       id text primary key,
@@ -509,3 +503,7 @@ CREATE TABLE notes_read_together (
       note_id text primary key references notes (id),
       read_at integer not null
     ) strict;
+
+CREATE INDEX automation_messages_by_thread on automation_messages (thread_id, event_id);
+
+CREATE INDEX automation_failures_by_thread on automation_failures (thread_id, event_id);

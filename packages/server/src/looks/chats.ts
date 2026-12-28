@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { placeFor } from "#notifications/place.ts";
 import { ownerName } from "#people.ts";
 import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
@@ -64,7 +65,11 @@ export const latestMessages = Effect.fnUntraced(function* (look: Automation) {
   const name = (yield* ownerName()) ?? "The owner";
   const lines: Array<Line> = [];
 
-  for (const threadId of new Set([look.threadId, ...latest.map((each) => each.threadId)])) {
+  for (const threadId of new Set([
+    look.threadId,
+    yield* placeFor(look.threadId),
+    ...latest.map((each) => each.threadId),
+  ])) {
     lines.push(...linesIn(yield* readTurns(threadId, { turns: mostRecent }), name));
   }
 

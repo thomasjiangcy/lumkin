@@ -12,7 +12,7 @@ import { idIn } from "#email/tools.ts";
 import { readSettings } from "#settings.ts";
 import { pause } from "#thread/chat.ts";
 import { chatsSinceLook, latestMessages, seenChats } from "./chats.ts";
-import { inPrivateThread, isLook, lastLook, toldBefore } from "./looks.ts";
+import { isLook, lastLook, toldBefore } from "./looks.ts";
 import { groupLookRequest, lookRequest } from "./request.ts";
 import { dueNow, inTheDay, nextSetTime, type Reason, whysOf } from "./times.ts";
 
@@ -156,15 +156,14 @@ const lookAcross = Effect.fnUntraced(function* (
     return { later: [now + whileRunning] };
   }
   const { atSetTime, why } = due;
-  const home = yield* inPrivateThread(look);
-  const { told, first } = yield* toldBefore(home);
+  const { told, first } = yield* toldBefore(look);
   const taken = own.filter(({ start, message }) => start <= now && (atSetTime || message === null));
-  const { runId, threadId } = yield* startRun(home.id, due.at, now, {
+  const { runId, threadId } = yield* startRun(look.id, due.at, now, {
     text: lookRequest({
-      id: home.id,
+      id: look.id,
       now,
       zone,
-      instructions: home.instructions ?? "",
+      instructions: look.instructions ?? "",
       why,
       atSetTime,
       next,
@@ -176,7 +175,7 @@ const lookAcross = Effect.fnUntraced(function* (
       events,
       first,
     }),
-    recent: yield* latestMessages(home),
+    recent: yield* latestMessages(look),
     arrivals: {
       told,
       new: arrivals.map(({ externalId, source, account, sender, arrivedAt, title, text }) => ({

@@ -120,6 +120,19 @@ export const accountOf = Effect.fn("linked.accountOf")(function* (
   return yield* find(memberId);
 });
 
+export const accountsOf = Effect.fn("linked.accountsOf")(function* (memberId: string) {
+  const control = yield* Control;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: External,
+    execute: (id) => control`
+      select provider, external_id as externalId from linked_accounts where member_id = ${id}
+    `,
+  });
+
+  return yield* find(memberId);
+});
+
 export const othersLinked = Effect.fn("linked.othersLinked")(function* (
   provider: string,
   memberId: string,

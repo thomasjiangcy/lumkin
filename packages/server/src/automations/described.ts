@@ -52,12 +52,12 @@ const whenLooking = (look: Automation) =>
 
 const placeOf = ({ main, audience, provider, chat }: Automation) =>
   main
-    ? "in main"
+    ? "set up in main"
     : audience === null
-      ? "in a thread off main"
+      ? "set up in a thread off main"
       : audience === "private"
-        ? `in the owner's own ${provider} chat`
-        : `in the group ${chat ?? "on " + provider}`;
+        ? `set up in the owner's own ${provider} chat`
+        : `set up in the group ${chat ?? "on " + provider}`;
 
 export const described = Effect.fnUntraced(function* (
   automations: ReadonlyArray<Automation>,

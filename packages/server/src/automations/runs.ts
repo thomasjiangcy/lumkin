@@ -8,6 +8,7 @@ import { linesIn } from "#thread/chat.ts";
 import { ownerName } from "#people.ts";
 import { readHistory, threadChanged } from "#thread/events.ts";
 import { lookIfDue } from "#looks/start.ts";
+import { placeFor } from "#notifications/place.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
@@ -28,21 +29,24 @@ const mostRecent = 30;
 const settles = Duration.seconds(5);
 const wakes = new Set(["automations-changed", "calendar-changed", "settings-changed"]);
 
-const recentIn = Effect.fnUntraced(function* (threadId: string, automationId: string) {
-  const events = yield* readHistory(threadId);
-  const lastSent = events.findLast(
-    ({ type, data }) => type === "sent" && data.automationId === automationId,
-  );
-  const lines = linesIn(events, (yield* ownerName()) ?? "The owner").filter(
-    ({ text }) => text !== "",
-  );
-  const earlier = lines.slice(0, -mostRecent).filter(({ id }) => id === lastSent?.seq);
+const recentFor = Effect.fnUntraced(function* ({
+  id,
+  threadId,
+}: Pick<Automation, "id" | "threadId">) {
+  const name = (yield* ownerName()) ?? "The owner";
+  const places = new Set([threadId, yield* placeFor(threadId)]);
+  const events = (yield* Effect.forEach(places, (place) => readHistory(place)))
+    .flat()
+    .toSorted((a, b) => a.seq - b.seq);
+  const lastSent = events.findLast(({ type, data }) => type === "sent" && data.automationId === id);
+  const lines = linesIn(events, name).filter(({ text }) => text !== "");
+  const earlier = lines.slice(0, -mostRecent).filter((line) => line.id === lastSent?.seq);
 
   return [...earlier, ...lines.slice(-mostRecent)];
 });
 
 const sendReminder = Effect.fnUntraced(function* (
-  { id, message }: Pick<Automation, "id" | "message">,
+  { id, threadId, message }: Pick<Automation, "id" | "threadId" | "message">,
   dueAt: number,
   now: number,
   starting?: Starting,
@@ -79,6 +83,7 @@ const sendReminder = Effect.fnUntraced(function* (
             to: starting.to,
             allDay: starting.event.timeZone === null,
           }),
+    thread_id: yield* placeFor(threadId),
     created_at: now,
   })}`;
 
@@ -112,7 +117,7 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
           if (automation.message === null) {
             const { threadId } = yield* startRun(automation.id, due, now, {
               text: `It's time for automation ${automation.id}. Its instructions:\n\n${automation.instructions}`,
-              recent: yield* recentIn(automation.threadId, automation.id),
+              recent: yield* recentFor(automation),
             });
 
             threads.push(threadId);

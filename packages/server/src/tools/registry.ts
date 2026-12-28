@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
+import type { ApplePush } from "#connections/apple-push.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
@@ -116,6 +117,7 @@ export const toolsFor = (
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | ApplePush
     | Embedding
     | FileStore
     | ModelConnections
@@ -227,7 +229,7 @@ export const toolsFor = (
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
   { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
-  services: Context.Context<SqlClient.SqlClient | Updates | Wakeup>,
+  services: Context.Context<ApplePush | Control | Member | SqlClient.SqlClient | Updates | Wakeup>,
 ): ReadonlyArray<RegisteredTool> => [
   ...tools.filter(
     (tool) => tool !== webFetch && (group || atSetTime || tool.name !== sendMessage.name),

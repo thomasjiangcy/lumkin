@@ -6,7 +6,7 @@ import { makeTool, text, ToolFailed } from "./tool.ts";
 export const sendMessage = makeTool({
   name: "thread__send_message",
   description:
-    "Sends a message to the thread this automation was set up in, as you. It's the only thing you write here that anyone sees.",
+    "Sends a message to the owner, or to the group this automation was set up in, as you. It's the only thing you write here that anyone sees.",
   parameters: Schema.Struct({ text: Schema.String }),
   replay: "safe",
   run: ({ text: message }, { threadId, callId }) =>

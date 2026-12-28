@@ -22,7 +22,7 @@ const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).an
 });
 const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:
-    "What to do when the time comes, as instructions to yourself. You'll see only this thread's latest messages then, so include everything else you'll need.",
+    "What to do when the time comes, as instructions to yourself. You'll see only the latest messages here, and where it's sent, so include everything else you'll need.",
 });
 const readOnly = Schema.Boolean.annotate({
   description:
@@ -30,7 +30,7 @@ const readOnly = Schema.Boolean.annotate({
 });
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000)).annotate({
   description:
-    "The words to send, just as the people in this thread should read them, like Bins go out today.",
+    "The words to send, just as the people it's for should read them, like Bins go out today.",
 });
 const at = Schema.String.annotate({
   description:
@@ -59,7 +59,7 @@ const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate, R>) =>
 export const createReminder = makeTool({
   name: "schedule__create_reminder",
   description:
-    "Sends a message in this thread at a time, once or again and again, exactly as you write it now. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use schedule__create_automation, and for before something on the calendar, schedule__create_event_reminder. Tell the owner when it'll come.",
+    "Sends a message at a time, once or again and again, exactly as you write it now. In a group it comes to the group, and anywhere else to wherever notifications.place says. It comes even when the owner's plan has run out. For anything that has to be looked up, checked or written at the time, use schedule__create_automation, and for before something on the calendar, schedule__create_event_reminder. Tell the owner when it'll come.",
   parameters: Schema.Struct({ message, at, repeats: repeating }),
   replay: "unsafe",
   run: (given, { threadId }) =>
@@ -94,7 +94,7 @@ const besides = Schema.Trim.check(Schema.isMaxLength(2000)).annotate({
 export const createEventReminder = makeTool({
   name: "schedule__create_event_reminder",
   description:
-    "Sends a message in this thread before an event on the calendar starts, or before every event. It follows the event if that moves, and covers each date of a repeating one. For only one date of a repeating event, use schedule__create_reminder. Tell the owner when it'll come.",
+    "Sends a message before an event on the calendar starts, or before every event. In a group it comes to the group, and anywhere else to wherever notifications.place says. It follows the event if that moves, and covers each date of a repeating one. For only one date of a repeating event, use schedule__create_reminder. Tell the owner when it'll come.",
   parameters: Schema.Struct({
     minutes,
     event: Schema.optionalKey(
@@ -133,7 +133,7 @@ export const updateEventReminder = makeTool({
 
 export const createAutomation = makeTool({
   name: "schedule__create_automation",
-  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say is sent in this thread, and nowhere else. For words you can write now, use schedule__create_reminder. ${wording}`,
+  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say goes to the group in a group, and anywhere else to wherever notifications.place says. For words you can write now, use schedule__create_reminder. ${wording}`,
   parameters: Schema.Struct({
     name,
     instructions,
@@ -155,7 +155,7 @@ export const createAutomation = makeTool({
 export const listScheduled = makeTool({
   name: "schedule__list",
   description:
-    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main it lists all of them, and elsewhere only this thread's. Those made by you are ones you set up by yourself, without being asked. Leaves out what's already happened.",
+    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main and the owner's own chats it lists all the private ones, main also lists the groups', and elsewhere it lists only this thread's. Those made by you are ones you set up by yourself, without being asked. Leaves out what's already happened.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,

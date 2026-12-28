@@ -24,7 +24,7 @@ const refused = (key: string, value: unknown) =>
 
 it("lists the settings to the model under their namespaces", () => {
   expect(updateSetting.description).toBe(
-    "Changes one of the owner's settings, when they ask. The settings:\nui: What the owner's pages show. Changing these changes nothing you do.\n- ui.show_steps: true or false. Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.\n\nmodel: The model you think with.\n- model.provider: claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it. Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.name: a model's name, as the provider calls it, or empty for the one it was connected with. Which of the current provider's models you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.reasoning_effort: low, medium, high, xhigh or max, or empty for the usual one for the model. How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.\n\nlocale: Where the owner is, and the language they read.\n- locale.time_zone: a time zone's IANA name, like Europe/London, or empty for unknown. The owner's time zone, which current_time gives the time in. Set it when they tell you where they are.\n- locale.language: en for English, or zh-Hans for Simplified Chinese. The language of Lumkin's own words around your messages, such as buttons, cards and notices, on its page, in its app and on Telegram. Set it when they ask for that. It doesn't change what language you answer in.\n\nsearch: Searching the web.\n- search.enabled: true or false. Whether you may search the web, in every thread and group.\n\nschedule: What's set up to happen later.\n- schedule.unasked: true or false. Whether you may look things over by yourself, without being asked: across their email, calendar and chats to tell them what they should know, and in each group to help the people there. Turning it off stops all of that, along with the times you set to look again. To stop it in only one place, use schedule__list instead.",
+    "Changes one of the owner's settings, when they ask. The settings:\nui: What the owner's pages show. Changing these changes nothing you do.\n- ui.show_steps: true or false. Whether the owner's page shows the steps you take for each answer: your thoughts, tool calls and what you said between them. When false, it shows only what you're doing while you work, then your answer.\n\nmodel: The model you think with.\n- model.provider: claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it. Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.name: a model's name, as the provider calls it, or empty for the one it was connected with. Which of the current provider's models you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.\n- model.reasoning_effort: low, medium, high, xhigh or max, or empty for the usual one for the model. How hard you think before answering, in every thread. Not every model takes every level. It's set back to empty when the model changes.\n\nlocale: Where the owner is, and the language they read.\n- locale.time_zone: a time zone's IANA name, like Europe/London, or empty for unknown. The owner's time zone, which current_time gives the time in. Set it when they tell you where they are.\n- locale.language: en for English, or zh-Hans for Simplified Chinese. The language of Lumkin's own words around your messages, such as buttons, cards and notices, on its page, in its app and on Telegram. Set it when they ask for that. It doesn't change what language you answer in.\n\nsearch: Searching the web.\n- search.enabled: true or false. Whether you may search the web, in every thread and group.\n\nschedule: What's set up to happen later.\n- schedule.unasked: true or false. Whether you may look things over by yourself, without being asked: across their email, calendar and chats to tell them what they should know, and in each group to help the people there. Turning it off stops all of that, along with the times you set to look again. To stop it in only one place, use schedule__list instead.\n\nnotifications: How you reach the owner when they haven't just asked you something.\n- notifications.place: app or telegram, or empty for whichever private chat they wrote in last. Where the owner's own reminders, their scheduled work and anything you tell them unasked go, including what's already set up. Answers always go where they asked, and a group's reminders stay in the group.",
   );
 });
 
@@ -43,6 +43,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "locale.language": "en",
       "search.enabled": true,
       "schedule.unasked": true,
+      "notifications.place": "",
     });
 
     expect(
@@ -60,6 +61,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "locale.language": "en",
       "search.enabled": true,
       "schedule.unasked": true,
+      "notifications.place": "",
     });
     expect(yield* Fiber.join(heard)).toMatchObject({ value: { type: "settings-changed" } });
 
@@ -78,6 +80,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "locale.language": "en",
       "search.enabled": true,
       "schedule.unasked": true,
+      "notifications.place": "",
     });
     expect(yield* refused("ui.show_steps", "yes")).toBe(
       'ui.show_steps takes true or false, not "yes".',
@@ -102,6 +105,7 @@ it.live("keeps the owner's settings, changed when they ask Lumkin, and tells the
       "locale.language": "en",
       "search.enabled": true,
       "schedule.unasked": true,
+      "notifications.place": "",
     });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
@@ -121,6 +125,7 @@ it.live("reads every setting to the model, with the values really in use", () =>
       "locale.language: en (default)",
       "search.enabled: true (default)",
       "schedule.unasked: true (default)",
+      "notifications.place: not set",
     ]);
 
     yield* Effect.flatMap(OpenAiApi, ({ connect }) => connect({}));
@@ -136,6 +141,7 @@ it.live("reads every setting to the model, with the values really in use", () =>
       "locale.language: en (default)",
       "search.enabled: false",
       "schedule.unasked: true (default)",
+      "notifications.place: not set",
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );

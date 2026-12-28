@@ -4,6 +4,7 @@ import type { SqlClient } from "effect/sql";
 import { onlyReads } from "#automations/automations.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
+import type { ApplePush } from "#connections/apple-push.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
@@ -59,6 +60,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
   const services = yield* Effect.context<
+    | ApplePush
     | SqlClient.SqlClient
     | Wakeup
     | Updates
