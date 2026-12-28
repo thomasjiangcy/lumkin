@@ -64,11 +64,17 @@ export const Form = ({
     );
     const [first] = found;
 
-    setProblems(Object.fromEntries(found));
     if (first !== undefined) {
+      setProblems(
+        Object.fromEntries(
+          found.map(([name, problem]) => [name in values ? name : wholeForm, problem]),
+        ),
+      );
       return focusOn(form, first[0]);
     }
+    setProblems({});
 
+    const focused = document.activeElement;
     const buttons = [...form.querySelectorAll<HTMLButtonElement>("button:not([type=button])")];
     const hold = (held: boolean) => {
       saving.current = held;
@@ -84,6 +90,9 @@ export const Form = ({
       setProblems({ [wholeForm]: messageOf(error) });
     } finally {
       hold(false);
+      if (focused instanceof HTMLElement && document.activeElement === document.body) {
+        focused.focus();
+      }
     }
   };
 
@@ -126,6 +135,7 @@ export const Field = ({
   const problem = useContext(Problems)[name];
   const box = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<string>();
+  const [several, setSeveral] = useState(false);
   const id = useId();
 
   useEffect(() => {
@@ -136,6 +146,7 @@ export const Field = ({
     }
     input.id ||= `${id}-input`;
     setLabels(input.id);
+    setSeveral((box.current?.querySelectorAll("input").length ?? 0) > 1);
 
     if (problem === undefined) {
       input.removeAttribute("aria-invalid");
@@ -147,8 +158,18 @@ export const Field = ({
   });
 
   return (
-    <div class="field" ref={box}>
-      <label for={labels}>{label}</label>
+    <div
+      class="field"
+      ref={box}
+      {...(several ? { role: "group", "aria-labelledby": `${id}-label` } : {})}
+    >
+      {several ? (
+        <span class="label" id={`${id}-label`}>
+          {label}
+        </span>
+      ) : (
+        <label for={labels}>{label}</label>
+      )}
       {children}
       {problem === undefined ? null : (
         <span class="error" id={`${id}-problem`} role="alert">

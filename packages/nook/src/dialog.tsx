@@ -1,5 +1,5 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { type ComponentChildren, Fragment } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 
 import { Icon } from "./icon.tsx";
 import { words } from "./words.ts";
@@ -25,11 +25,13 @@ export const Dialog = ({
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const typedIn = useRef(false);
-  const [filled, setFilled] = useState(open);
+  const wasOpen = useRef(false);
+  const times = useRef(0);
 
-  if (open && !filled) {
-    setFilled(true);
+  if (open && !wasOpen.current) {
+    times.current += 1;
   }
+  wasOpen.current = open;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -44,7 +46,7 @@ export const Dialog = ({
     } else {
       dialog.close();
     }
-  }, [open, filled]);
+  }, [open]);
 
   return (
     <dialog
@@ -66,11 +68,6 @@ export const Dialog = ({
           onClose();
         }
       }}
-      onTransitionEnd={(event) => {
-        if (event.target === ref.current && !open) {
-          setFilled(false);
-        }
-      }}
       onClick={(event) => {
         const dialog = event.currentTarget;
 
@@ -79,8 +76,8 @@ export const Dialog = ({
         }
       }}
     >
-      {filled ? (
-        <>
+      {times.current === 0 ? null : (
+        <Fragment key={times.current}>
           <div class="dialog-bar">
             <h2>{label}</h2>
             <button type="button" class="icon-only" aria-label={words().close} onClick={onClose}>
@@ -88,8 +85,8 @@ export const Dialog = ({
             </button>
           </div>
           {children}
-        </>
-      ) : null}
+        </Fragment>
+      )}
     </dialog>
   );
 };

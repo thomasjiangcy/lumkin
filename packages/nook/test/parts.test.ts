@@ -104,6 +104,9 @@ it("goes back to where you were on the page", () =>
   opened(
     async (page, nook) => {
       const last = nook.getByRole("listitem").filter({ hasText: "Item 40" });
+      await last.scrollIntoViewIfNeeded();
+      const left = await nook.locator("html").evaluate((html) => html.scrollTop);
+      expect(left).toBeGreaterThan(500);
       await last.getByRole("button", { name: "Open" }).click();
       await nook.getByRole("heading", { name: "Item 40" }).waitFor();
       expect(new URL(page.url()).pathname).toBe("/items/40");
@@ -111,9 +114,7 @@ it("goes back to where you were on the page", () =>
 
       await page.goBack();
       await nook.getByRole("heading", { name: "Things" }).waitFor();
-      await expect
-        .poll(() => nook.locator("html").evaluate((html) => html.scrollTop))
-        .toBeGreaterThan(500);
+      await expect.poll(() => nook.locator("html").evaluate((html) => html.scrollTop)).toBe(left);
     },
     { path: "/?items=40" },
   ));
@@ -133,7 +134,7 @@ it("keeps what you've typed when the data changes", () =>
     const dialog = await addingTo(nook);
     await dialog.getByLabel("Name").fill("Milk");
     await page.evaluate("lumkin.add('Bread'); lumkin.changed()");
-    await nook.getByText("Bread").waitFor();
+    await nook.getByText("Bread", { exact: true }).waitFor();
     expect(await dialog.getByLabel("Name").inputValue()).toBe("Milk");
   }));
 
@@ -177,11 +178,75 @@ it("keeps the form when saving fails, and says why", () =>
     await dialog.getByText("You already have that.").waitFor();
     expect(await dialog.getByLabel("Name").inputValue()).toBe("Milk");
 
+    expect(await nook.locator(":focus").textContent()).toBe("Save");
+
     await page.evaluate("lumkin.refuse = undefined");
     await dialog.getByRole("button", { name: "Save" }).click();
     await dialog.waitFor({ state: "hidden" });
-    await nook.getByText("Milk").waitFor();
+    await nook.getByText("Milk", { exact: true }).waitFor();
   }));
+
+it("forgets what you typed when it's opened for something else", () =>
+  opened(
+    async (page, nook) => {
+      const name = nook.getByLabel("New name");
+      await nook.getByRole("button", { name: "Edit Item 1" }).click();
+      await name.fill("Typed for 1");
+      await page.keyboard.press("Escape");
+      await nook.getByRole("button", { name: "Edit Item 2" }).click();
+      expect(await name.inputValue()).toBe("Item 2");
+    },
+    { path: "/?items=2" },
+  ));
+
+it("shows a problem that isn't about one field, and names a group of choices", () =>
+  opened(
+    async (_, nook) => {
+      await nook.getByRole("button", { name: "Edit Item 1" }).click();
+      await nook.getByRole("button", { name: "Change" }).click();
+      await nook.getByText("It's too much altogether").waitFor();
+      const mood = nook.getByRole("group", { name: "Mood" });
+      await mood.getByText("Bad").click();
+      expect(await mood.getByRole("radio", { name: "Bad", exact: true }).isChecked()).toBe(true);
+      expect(await mood.getByRole("radio", { name: "Good", exact: true }).isChecked()).toBe(false);
+    },
+    { path: "/?items=2" },
+  ));
+
+it("takes a tick back when it can't be saved, and says why", () =>
+  opened(
+    async (page, nook) => {
+      await page.evaluate("lumkin.refuse = 'It is locked.'");
+      await nook.getByRole("checkbox", { name: "Item 1" }).click();
+      await nook.getByText("It is locked.").waitFor();
+      expect(await nook.getByRole("checkbox", { name: "Item 1" }).isChecked()).toBe(false);
+    },
+    { path: "/?items=1" },
+  ));
+
+it("doesn't count a tap on the section you're in as going somewhere", () =>
+  opened(
+    async (page, nook) => {
+      await nook.getByRole("button", { name: "Open" }).first().click();
+      await nook.getByRole("heading", { name: "Item 1" }).waitFor();
+      await nook.getByRole("button", { name: "List", exact: true }).click();
+      await nook.getByRole("heading", { name: "Things" }).waitFor();
+      await nook.getByRole("button", { name: "List", exact: true }).click();
+      await page.goBack();
+      await nook.getByRole("heading", { name: "Item 1" }).waitFor();
+    },
+    { path: "/?items=1" },
+  ));
+
+it("lets you tap a button inside a row", () =>
+  opened(
+    async (_, nook) => {
+      await nook.getByRole("button", { name: "About" }).click();
+      await nook.getByText("About Item 1").waitFor();
+      expect(await nook.getByRole("checkbox", { checked: true }).count()).toBe(0);
+    },
+    { path: "/?items=1" },
+  ));
 
 it("points at the field that needs something", () =>
   opened(async (_, nook) => {
@@ -215,7 +280,7 @@ it("offers to undo, and does", () =>
       await nook.getByRole("button", { name: "Remove" }).click();
       await nook.getByText("Nothing yet").waitFor();
       await nook.getByRole("button", { name: "Undo" }).click();
-      await nook.getByText("Item 1").waitFor();
+      await nook.getByText("Item 1", { exact: true }).waitFor();
     },
     { path: "/?items=1" },
   ));
@@ -237,6 +302,10 @@ it("says so when it breaks, tells Lumkin why, and can try again", () =>
     await nook.getByText("Something went wrong.").waitFor();
     expect(await page.evaluate("lumkin.broke")).toEqual(["There's no broken"]);
 
+    await page.goBack();
+    await nook.getByRole("heading", { name: "Things" }).waitFor();
+    await nook.getByRole("button", { name: "Broken" }).click();
+    await nook.getByText("Something went wrong.").waitFor();
     await page.evaluate("functions.broken = () => 'Mended'");
     await nook.getByRole("button", { name: "Try again" }).click();
     await nook.getByText("Mended").waitFor();
@@ -256,8 +325,20 @@ it("is big enough to tap", () =>
             }),
           );
 
-      await nook.getByText("Item 1").waitFor();
+      await nook.getByText("Item 1", { exact: true }).waitFor();
       expect(await small()).toEqual([]);
+      expect(
+        await nook.getByRole("checkbox").evaluate((box) => {
+          const { left, top, width, height } = box.getBoundingClientRect();
+
+          return [
+            [left - 9, top + height / 2],
+            [left + width + 9, top + height / 2],
+            [left + width / 2, top - 9],
+            [left + width / 2, top + height + 9],
+          ].every(([x = 0, y = 0]) => document.elementFromPoint(x, y) === box);
+        }),
+      ).toBe(true);
       await (await addingTo(nook)).getByLabel("Name").waitFor();
       expect(await small()).toEqual([]);
     },

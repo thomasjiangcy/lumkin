@@ -43,6 +43,9 @@ export const followRoute = (run: (path: string) => void) => {
 };
 
 export const go = (path: string) => {
+  if (path === route) {
+    return;
+  }
   goingBack = false;
   tell({ type: "go", path });
 };

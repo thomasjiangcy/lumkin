@@ -224,9 +224,14 @@ svg {
   position: relative;
   pointer-events: none;
 }
-.row > :is(button, input, label, .row-does):not(.row-open),
-.row > .row-does * {
+.row :is(a, button, input, select, textarea, label):not(.row-open) {
+  position: relative;
   pointer-events: auto;
+}
+.row > input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
 }
 .row > .go {
   color: var(--ink-2);

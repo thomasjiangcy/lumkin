@@ -5,7 +5,9 @@ type Name = {
   [K in keyof Functions]: Functions[K] extends NookFunction<any, any> ? K : never;
 }[keyof Functions];
 type Input<K extends Name> = Functions[K] extends NookFunction<infer I, any> ? I : never;
-type Output<K extends Name> = Functions[K] extends NookFunction<any, infer O> ? O : never;
+type Sent<T> = T extends undefined | void ? null : T;
+type Output<K extends Name> =
+  Functions[K] extends NookFunction<any, infer O> ? Sent<Awaited<O>> : never;
 type Arguments<K extends Name> = {} extends Input<K> ? [input?: Input<K>] : [input: Input<K>];
 
 export declare function useQuery<K extends Name>(

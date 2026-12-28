@@ -28,6 +28,16 @@ class Boundary extends preact.Component<
 > {
   override state = { broken: false };
 
+  unfollow = () => {};
+
+  override componentDidMount() {
+    this.unfollow = followRoute(() => this.setState({ broken: false }));
+  }
+
+  override componentWillUnmount() {
+    this.unfollow();
+  }
+
   override componentDidCatch(error: unknown) {
     this.setState({ broken: true });
     broke(error);

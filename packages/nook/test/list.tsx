@@ -79,7 +79,12 @@ const List = () => {
               key={id}
               title={title}
               ticked={done}
-              onTick={(done) => void call("tick", { id, done })}
+              onTick={(done) => call("tick", { id, done })}
+              side={
+                <button type="button" class="quiet" onClick={() => showUndo(`About ${title}`)}>
+                  About
+                </button>
+              }
               does={
                 <button type="button" class="quiet" onClick={() => go(`/items/${id}`)}>
                   Open
@@ -89,6 +94,7 @@ const List = () => {
           ))}
         </ul>
       )}
+      <Edit items={items} />
       <Add />
     </main>
   );
@@ -112,6 +118,49 @@ const One = ({ id }: { id: number }) => {
         Remove
       </button>
     </main>
+  );
+};
+
+const Edit = ({ items }: { items: ReadonlyArray<Item> }) => {
+  const [open, setOpen] = useState(false);
+  const [id, setId] = useState<number>();
+  const item = items.find((each) => each.id === id);
+
+  return (
+    <>
+      {items.slice(0, 2).map(({ id, title }) => (
+        <button
+          type="button"
+          key={id}
+          onClick={() => {
+            setId(id);
+            setOpen(true);
+          }}
+        >
+          Edit {title}
+        </button>
+      ))}
+      <Dialog open={open} onClose={() => setOpen(false)} label="Edit it">
+        <Form check={() => ({ total: "It's too much altogether" })} save={() => {}}>
+          <Field label="New name" name="name">
+            <input name="name" defaultValue={item?.title} />
+          </Field>
+          <Field label="Mood" name="mood">
+            <div class="choices">
+              <label>
+                <input type="radio" name="mood" value="good" />
+                Good
+              </label>
+              <label>
+                <input type="radio" name="mood" value="bad" />
+                Bad
+              </label>
+            </div>
+          </Field>
+          <button class="primary">Change</button>
+        </Form>
+      </Dialog>
+    </>
   );
 };
 
