@@ -26,7 +26,7 @@ import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
 import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
-import { takeUp } from "#nooks/building.ts";
+import { isStillTheirs, takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
 import type { Sections } from "#prompt/sections.ts";
@@ -155,6 +155,10 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const { threadId } = claim;
   const build = Option.getOrUndefined(yield* buildIn(threadId));
+
+  if (build !== undefined && !(yield* isStillTheirs(build))) {
+    return "done" as const;
+  }
   const { tools, instructions, model } = yield* build === undefined
     ? readyForChat(threadId)
     : readyForNook(threadId, build);

@@ -16,7 +16,7 @@ import {
   bringBackNook,
   deleteNook,
   keepNookUpdated,
-  nookNamed,
+  nooksNamed,
   usableNook,
 } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
@@ -185,10 +185,7 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         about: "When they were watered",
         scene: "watering",
       });
-      const kept = Effect.map(
-        nookNamed(ownerId, "Things"),
-        (nook) => Option.getOrThrow(nook).keepUpdated,
-      );
+      const kept = Effect.map(nooksNamed(ownerId, "Things"), ([nook]) => nook?.keepUpdated);
       const asked = Effect.fnUntraced(function* (what: string) {
         const before = (yield* readEvents(main)).length;
 
@@ -309,7 +306,7 @@ it.live("doesn't go on changing a nook that was deleted and brought back", () =>
       const { id, ownerId } = yield* startThings;
 
       yield* keepNookUpdated(id, "What's run out");
-      const nook = Option.getOrThrow(yield* nookNamed(ownerId, "Things"));
+      const nook = yield* usableNook(id, ownerId);
       yield* deleteNook(id);
       yield* bringBackNook(nook, new Set());
 

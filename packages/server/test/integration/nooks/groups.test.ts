@@ -295,9 +295,12 @@ it.live("asks Telegram who's in a group, and again after a minute", () =>
       expect(yield* isIn(1)).toBe(false);
     }).pipe(
       Effect.provide(
-        TelegramGroupMembers.pipe(Layer.provideMerge(telegram), Layer.provideMerge(Publishing)),
+        TelegramGroupMembers.pipe(
+          Layer.provideMerge(telegram),
+          Layer.provideMerge(Publishing),
+          Layer.provideMerge(TestClock.layer()),
+        ),
       ),
-      Effect.provide(TestClock.layer()),
     );
   }).pipe(Effect.scoped),
 );

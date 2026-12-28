@@ -4,7 +4,8 @@ import { dirname, join, relative, sep } from "node:path";
 
 import { Effect, Result, Schema } from "effect";
 
-import { Member } from "#member/member.ts";
+import { dataDirectory } from "#data-directory.ts";
+import { Member, memberFolder } from "#member/member.ts";
 import type { Files } from "./check.ts";
 
 const samplesFile = "samples.json";
@@ -43,6 +44,15 @@ export const startDraft = Effect.fn("nooks.startDraft")(function* (
       await writeFile(file, text);
     }
   });
+});
+
+export const removeDraft = Effect.fn("nooks.removeDraft")(function* (
+  memberId: string,
+  nookId: string,
+) {
+  const folder = draftIn(memberFolder(yield* dataDirectory, memberId), nookId);
+
+  yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
 });
 
 const read = async (folder: string) => {

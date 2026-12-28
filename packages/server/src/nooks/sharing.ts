@@ -8,6 +8,7 @@ import { groupsHere } from "#external/threads.ts";
 import { Member } from "#member/member.ts";
 import { ownerName } from "#people.ts";
 import { NookChanges, whoHas } from "./changes.ts";
+import { removeDraft } from "./draft.ts";
 import type { Level, Nook } from "./nooks.ts";
 
 export class CantShare extends Data.TaggedError("CantShare")<{ readonly why: string }> {}
@@ -53,6 +54,9 @@ const shareWithPerson = Effect.fnUntraced(function* (
 ) {
   const control = yield* Control;
 
+  if (level !== "change") {
+    yield* removeDraft(memberId, nookId);
+  }
   if (level === null) {
     yield* control`
       delete from nook_access where nook_id = ${nookId} and member_id = ${memberId}

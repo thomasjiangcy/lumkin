@@ -21,7 +21,7 @@ import {
   letsThem,
   Level,
   type Nook,
-  nookNamed,
+  nooksNamed,
   nooksOpenTo,
   ownersNookName,
 } from "#nooks/nooks.ts";
@@ -46,12 +46,19 @@ const namesOf = (nooks: ReadonlyArray<Nook>) =>
 
 const theirNook = Effect.fnUntraced(function* (name: string) {
   const { id: memberId } = yield* Member;
-  const found = Option.getOrUndefined(yield* nookNamed(memberId, name));
+  const [found, another] = yield* nooksNamed(memberId, name);
 
-  return (
-    found ??
-    (yield* failed(`There's no nook called ${name}. ${namesOf(yield* nooksOpenTo(memberId))}`))
-  );
+  if (found === undefined) {
+    return yield* failed(
+      `There's no nook called ${name}. ${namesOf(yield* nooksOpenTo(memberId))}`,
+    );
+  }
+  if (another !== undefined) {
+    const names = (yield* nooksNamed(memberId, name)).map(ownersNookName).join(", ");
+
+    return yield* failed(`More than one nook is called ${name}: ${names}. Say whose.`);
+  }
+  return found;
 });
 
 const changeable = (nook: Nook) =>
@@ -113,7 +120,9 @@ const NewNook = Schema.Struct({
   identifier: Schema.String.annotate({
     description: 'What scripts call it: a short English word in plain letters, like "recipes".',
   }),
-  about: Schema.String.annotate({ description: "What it's for, in a few words." }),
+  about: Schema.String.check(Schema.isMaxLength(200)).annotate({
+    description: "What it's for, in a few words.",
+  }),
   scene: NookScene.annotate({
     description:
       "What Lumkin is doing in its picture: the closest to what the nook is for, or resting if none is close.",
@@ -126,7 +135,7 @@ const nookFor = Effect.fnUntraced(function* (name: string, fresh: typeof NewNook
   if (fresh === undefined) {
     return yield* changeable(yield* theirNook(name));
   }
-  const existing = Option.getOrUndefined(yield* nookNamed(ownerId, name));
+  const [existing] = yield* nooksNamed(ownerId, name);
 
   if (existing?.level === "own" && existing.changedAt === null) {
     return existing;
@@ -284,14 +293,14 @@ const bringBack = Effect.fnUntraced(function* (name: string) {
   );
 
   if (deleted === undefined) {
-    return yield* theirNook(name);
+    return false;
   }
   yield* bringBackNook(deleted, yield* namesInScripts).pipe(
     Effect.catchTag("CantNameNook", ({ why }) => failed(why)),
   );
   yield* tellNookChanged(deleted.id);
 
-  return undefined;
+  return true;
 });
 
 export const goBack = makeTool({
@@ -310,12 +319,15 @@ export const goBack = makeTool({
   run: ({ nook: name, version, with_data: withData = false }) =>
     Effect.gen(function* () {
       const { id: memberId } = yield* Member;
-      const existing = Option.getOrUndefined(yield* nookNamed(memberId, name));
-      const nook = existing ?? (yield* bringBack(name));
+      const [existing] = yield* nooksNamed(memberId, name);
 
-      if (nook === undefined) {
+      const mayBeDeleted =
+        existing === undefined || (existing.level !== "own" && version === undefined);
+
+      if (mayBeDeleted && (yield* bringBack(name))) {
         return text(`${name} is back, with its data.`);
       }
+      const nook = yield* theirNook(name);
       yield* changeable(nook);
       if (version === undefined) {
         return yield* listVersions(nook);

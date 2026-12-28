@@ -1,5 +1,10 @@
 export const untagged = (text: string) => text.replaceAll("<", "&lt;");
 
+export const onOneLine = (text: string) =>
+  untagged(text)
+    .replace(/[\s\p{C}]+/gu, " ")
+    .trim();
+
 const inAttribute = (text: string) =>
   untagged(text).replaceAll('"', "&quot;").replace(/\s+/gu, " ").replace(/\p{C}/gu, "").trim();
 

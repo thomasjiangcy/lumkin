@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { Control } from "#control/control.ts";
@@ -19,7 +19,7 @@ import {
   deletedFor,
   deletedNooksOf,
   deleteNook,
-  nookNamed,
+  nooksNamed,
   nooksOf,
 } from "#nooks/nooks.ts";
 import { removeDeletedNooks } from "#nooks/removing.ts";
@@ -65,9 +65,7 @@ it.live("lets two people each have a nook of the same name, but not one person",
 
     expect((yield* nooksOf(me)).map(({ id }) => id)).toEqual([mine]);
     expect((yield* nooksOf(mei)).map(({ id }) => id)).toEqual([hers]);
-    expect(Option.map(yield* nookNamed(me, " recipes "), ({ id }) => id)).toEqual(
-      Option.some(mine),
-    );
+    expect((yield* nooksNamed(me, " recipes ")).map(({ id }) => id)).toEqual([mine]);
     expect(yield* Effect.flip(addNook({ ...recipes(me), name: "RECIPES" }))).toMatchObject({
       why: "There's already a nook called Recipes.",
     });
@@ -101,7 +99,7 @@ it.live("knows a nook by its name however it's capitalised, in any alphabet", ()
     const me = yield* operatorId;
 
     yield* addNook({ ...recipes(me), name: "Рецепты" });
-    expect(Option.isSome(yield* nookNamed(me, "рецепты"))).toBe(true);
+    expect(yield* nooksNamed(me, "рецепты")).toHaveLength(1);
     expect(
       yield* Effect.flip(addNook({ ...recipes(me), name: "рецепты", identifier: "other" })),
     ).toMatchObject({ why: "There's already a nook called Рецепты." });

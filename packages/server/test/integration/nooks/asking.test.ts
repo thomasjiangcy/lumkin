@@ -12,7 +12,7 @@ import { ownerId } from "#people.ts";
 import { build } from "#nooks/building.ts";
 import { buildsOf } from "#nooks/builds.ts";
 import { draftFolder, readDraft } from "#nooks/draft.ts";
-import { addNook, nookNamed, nooksOf } from "#nooks/nooks.ts";
+import { addNook, nooksNamed, nooksOf } from "#nooks/nooks.ts";
 import { goBackTo } from "#nooks/publishing.ts";
 import { nextPart } from "#telegram/delivery.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
@@ -58,7 +58,9 @@ const chat = (...reply: ReadonlyArray<unknown>) => [
 ];
 
 const nook = Effect.gen(function* () {
-  return yield* Effect.fromOption(yield* nookNamed(yield* operatorId, "things"));
+  const [found] = yield* nooksNamed(yield* operatorId, "things");
+
+  return yield* Effect.fromNullishOr(found);
 });
 
 const fromNook = (threadId: string, state: string) =>

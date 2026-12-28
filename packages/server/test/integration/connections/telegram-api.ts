@@ -222,7 +222,11 @@ export const startTelegramBot = (
             return;
           }
           if (method === "getChatMember") {
-            answer(members.get(`${body["chat_id"]} ${body["user_id"]}`) ?? { status: "left" });
+            answer(
+              members.get(`${String(body["chat_id"])} ${String(body["user_id"])}`) ?? {
+                status: "left",
+              },
+            );
             return;
           }
           if (/^send(?!ChatAction)/.test(method)) {

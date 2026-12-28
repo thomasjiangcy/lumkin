@@ -14,6 +14,7 @@ import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import { aboutNook, callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
 import type { Sections } from "#prompt/sections.ts";
+import { onOneLine } from "#prompt/tag.ts";
 import { ScriptFiles } from "./script-files.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -117,8 +118,10 @@ const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, str
 const describedIn = (functions: ReadonlyArray<NookFunction>): ReadonlyArray<Described> =>
   functions.map(({ name, description, input }) => ({
     name,
-    description,
-    inputSchema: input,
+    description: onOneLine(description),
+    inputSchema: JSON.parse(JSON.stringify(input), (key, value) =>
+      key === "description" && typeof value === "string" ? onOneLine(value) : value,
+    ),
     outputSchema: {},
   }));
 

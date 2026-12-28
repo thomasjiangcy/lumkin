@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
+import { Clock, Data, Duration, Effect, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -187,15 +187,19 @@ const isCalled = (name: string) => {
 };
 
 export const ownersNookName = ({ level, owner, name }: Pick<Nook, "level" | "owner" | "name">) =>
-  level === "own" || owner === null ? name : `${owner}'s ${name}`;
+  level === "own" ? name : `${owner ?? "Someone"}'s ${name}`;
 
-export const nookNamed = Effect.fn("nooks.named")(function* (memberId: string, name: string) {
+export const nooksNamed = Effect.fn("nooks.named")(function* (memberId: string, name: string) {
   const nooks = yield* nooksOpenTo(memberId);
+  const called = nooks.filter(isCalled(name));
+  const mine = own(called);
 
-  return Option.fromUndefinedOr(
-    nooks.find(isCalled(name)) ??
-      nooks.find((nook) => isCalled(name)({ ...nook, name: ownersNookName(nook) })),
-  );
+  if (mine.length > 0) {
+    return mine;
+  }
+  return called.length > 0
+    ? called
+    : nooks.filter((nook) => isCalled(name)({ ...nook, name: ownersNookName(nook) }));
 });
 
 type Names = Pick<Nook, "name" | "identifier">;
