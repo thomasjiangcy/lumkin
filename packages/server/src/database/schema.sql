@@ -507,3 +507,29 @@ CREATE TABLE notes_read_together (
 CREATE INDEX automation_messages_by_thread on automation_messages (thread_id, event_id);
 
 CREATE INDEX automation_failures_by_thread on automation_failures (thread_id, event_id);
+
+CREATE TABLE nook_builds (
+      seq integer primary key,
+      id text not null unique,
+      nook_id text not null,
+      name text not null,
+      thread_id text not null unique references threads (id),
+      from_thread_id text not null references threads (id),
+      model text not null,
+      other_model text,
+      base_version integer,
+      offer text,
+      designs integer not null,
+      looked_at text,
+      failed_checks integer not null default 0,
+      state text not null default 'building'
+        check (state in ('building', 'asking', 'published', 'moved', 'failed')),
+      created_at integer not null
+    ) strict;
+
+CREATE UNIQUE INDEX nook_builds_unfinished on nook_builds (nook_id)
+      where state in ('building', 'asking');
+
+CREATE INDEX nook_builds_by_nook on nook_builds (nook_id, seq);
+
+CREATE INDEX nook_builds_by_origin on nook_builds (from_thread_id);

@@ -3,7 +3,14 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 
-const Kind = Schema.Literals(["main", "private", "shared", "automation", "shared-automation"]);
+const Kind = Schema.Literals([
+  "main",
+  "private",
+  "shared",
+  "automation",
+  "shared-automation",
+  "nook",
+]);
 
 export type Kind = typeof Kind.Type;
 
@@ -27,6 +34,7 @@ const read = Effect.fnUntraced(function* (threadId: string) {
         when threads.main = 1 or parent.main = 1 then 'main'
         when external_threads.audience = 'private' then 'private'
         when automation_runs.id is not null then 'automation'
+        when nook_builds.id is not null then 'nook'
         else 'shared'
       end as kind, automations.thread_id as home, external_threads.workspace_id as workspaceId
       from threads
@@ -35,6 +43,7 @@ const read = Effect.fnUntraced(function* (threadId: string) {
       left join external_threads on external_threads.thread_id = threads.id
       left join automation_runs on automation_runs.thread_id = threads.id
       left join automations on automations.id = automation_runs.automation_id
+      left join nook_builds on nook_builds.thread_id = threads.id
       where threads.id = ${id}
     `,
   });

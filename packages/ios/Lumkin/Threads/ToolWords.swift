@@ -194,6 +194,18 @@ nonisolated extension ToolWords {
         Self(Words.stepsShareCalendarDoing, Words.stepsShareCalendarDone)
       case "history__query":
         Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
+      case "skill__read":
+        Self(Words.stepsReadSkillDoing, Words.stepsReadSkillDone)
+      case "nook__check":
+        Self(
+          Words.stepsCheckNookDoing, Words.stepsCheckNookDone, several: Words.stepsCheckNookTimes)
+      case "nook__look":
+        Self(
+          Words.stepsLookAtNookDoing, Words.stepsLookAtNookDone, several: Words.stepsLookAtNookTimes)
+      case "nook__publish":
+        Self(Words.stepsPublishNookDoing, Words.stepsPublishNookDone)
+      case "nook__ask":
+        Self(Words.stepsAskAboutNookDoing, Words.stepsAskAboutNookDone)
       case "outputs__read":
         Self(Words.stepsReadOutputDoing, Words.stepsReadOutputDone)
       default:

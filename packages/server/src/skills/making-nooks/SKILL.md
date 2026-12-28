@@ -15,6 +15,7 @@ Files in the draft:
 - page.tsx: the page
 - page.css: what's special about its look
 - notes.md: what was decided, for whoever changes this next
+- samples.json: made-up data for trying it out, as a list of calls such as [{ "name": "addItem", "input": { "title": "Bread" } }]. It's never published.
 
 # Before writing anything
 
@@ -170,7 +171,7 @@ Follow it, unless they've now asked for something else. Then change the line. Le
 A first version is a sketch. Keep going round until it's ready:
 
 1. Code it, and use nook__check to check the functions, including a very long name and wrong input.
-2. Look with nook__look. It says what it can measure: text that's hard to read or cut off, things on top of each other, targets too small to tap. Fix all of those. The first time, fill it with sample data as messy as real life: two months of it, long names, gaps, a bad week, optional things left out. Look at it full and dark, and later empty, on a small phone and on a computer.
+2. Look with nook__look. It says what it can measure: text that's hard to read or cut off, things on top of each other, targets too small to tap. Fix all of those. The first time, fill samples.json with data as messy as real life: two months of it, long names, gaps, a bad week, optional things left out. Look at it full and dark, and later empty, on a small phone and on a computer.
 3. Use it with steps, the way the person will: do the most common thing from start to finish, change something, put in something wrong. Check that what's on screen afterwards is true.
 4. Judge the pictures, not the code, as someone who has never seen it. Can you tell in five seconds what it's saying, without a key? Does every mark mean what it seems to? Is anything wrong, cramped, cut off, uneven, repeated or empty? Is the drawing good, or only there? Is it beautiful, and could it only be about this subject? Say what's weakest.
 5. Fix the weakest things and go round again. If the idea itself isn't working, throw it away and draw a better one, rather than polishing it.

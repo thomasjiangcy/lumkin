@@ -23,6 +23,7 @@ export const quietThread = Effect.fnUntraced(function* () {
       and events.type = 'input'
       and events.data ->> 'automationId' is null
     where not exists (select 1 from automation_runs where thread_id = threads.id)
+    and not exists (select 1 from nook_builds where thread_id = threads.id)
     and not ${sql.literal(isWorking("threads.id"))}
     group by threads.id
     having max(events.created_at) <= ${quietSince} or count(*) >= ${mostMessages}

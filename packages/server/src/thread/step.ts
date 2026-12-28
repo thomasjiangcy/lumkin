@@ -1,11 +1,10 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, effortFor, type Failure, Model, toUsage, whole } from "#model/model.ts";
+import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
 import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
-import { replyInThread } from "#tools/reply-in-thread.ts";
-import { ToolRegistry } from "#tools/registry.ts";
+import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, hasReplied, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
@@ -169,12 +168,13 @@ const nextWait = (failure: Failure, errors: number) => {
   return failure.after ?? Duration.seconds(2 * 4 ** (errors - 1));
 };
 
-const handedOff = (events: ReadonlyArray<Event>) => {
+const turnEnded = (events: ReadonlyArray<Event>, tools: ReadonlyArray<RegisteredTool>) => {
+  const ending = new Set(tools.flatMap(({ name, endsTurn }) => (endsTurn === true ? [name] : [])));
   const reply = events.findLast((event) => event.type === "model-responded");
   const calls = new Set(
     reply?.type === "model-responded"
       ? reply.data.content.flatMap((part) =>
-          part.type === "toolCall" && part.name === replyInThread.name ? [part.id] : [],
+          part.type === "toolCall" && ending.has(part.name) ? [part.id] : [],
         )
       : [],
   );
@@ -188,20 +188,18 @@ const handedOff = (events: ReadonlyArray<Event>) => {
 const history = (claim: Claim) => readUnsummarised(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
-  const { api, provider, model, connection } = yield* Model;
+  const { api, provider, model, connection, effort = "" } = yield* Model;
   const tools = yield* ToolRegistry;
   const before = yield* history(claim);
   const waiting = callsToRun(before, tools);
 
   if (waiting.length > 0) {
     yield* runCalls(claim, waiting, tools);
-    return handedOff(yield* history(claim)) ? "done" : "continue";
+    return turnEnded(yield* history(claim), tools) ? "done" : "continue";
   }
 
   const instructions = yield* Instructions;
-  const settings = yield* readSettings();
-  const timeZone = settings["locale.time_zone"];
-  const effort = effortFor(model, settings["model.reasoning_effort"]) ?? "";
+  const { "locale.time_zone": timeZone } = yield* readSettings();
   const setupId = yield* setupOf({ instructions, tools, effort, timeZone });
   const request: Request = {
     tools,
@@ -256,7 +254,9 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
         const after = yield* history(claim);
 
-        return callsToRun(after, tools).length === 0 && handedOff(after) ? "done" : "continue";
+        return callsToRun(after, tools).length === 0 && turnEnded(after, tools)
+          ? "done"
+          : "continue";
       }
 
       return hasReplied(replied) ? "done" : "continue";

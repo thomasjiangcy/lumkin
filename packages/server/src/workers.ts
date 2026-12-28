@@ -18,13 +18,15 @@ import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import { CurrentThread } from "#model/model.ts";
-import { connected, Models } from "#model/models.ts";
+import { type AnswersFrom, connected, Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
+import { type Build, buildIn, isStuck } from "#nooks/builds.ts";
+import { nookInstructions } from "#nooks/instructions.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
@@ -32,23 +34,53 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { scriptTools } from "#tools/codemode.ts";
-import { ToolRegistry, toolsFor, toolsForLook } from "#tools/registry.ts";
+import {
+  type NookServices,
+  type RegisteredTool,
+  ToolRegistry,
+  toolsFor,
+  toolsForLook,
+  toolsForNook,
+} from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
 
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
-const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
-  const kind = yield* kindOf(claim.threadId);
-  const readOnly = yield* onlyReads(claim.threadId);
-  const environments = yield* Environments;
-  const environment = yield* environments.forThread(claim.threadId);
-  const search = yield* Search;
-  const mcp = yield* McpServers;
+type Ready = {
+  readonly tools: ReadonlyArray<RegisteredTool>;
+  readonly instructions: Sections;
+  readonly model: AnswersFrom;
+};
+
+const everydayModel = Effect.gen(function* () {
   const model = yield* Effect.flatMap(Models, ({ current }) => current);
 
   if (Option.isNone(model)) {
     return yield* Effect.die(new Error("No model is connected"));
   }
+  return model.value.layer;
+});
+
+const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build) {
+  const { chosen } = yield* Models;
+  const { forThread } = yield* Environments;
+  const services = yield* Effect.context<NookServices>();
+
+  return {
+    tools: toolsForNook(yield* forThread(threadId), services),
+    instructions: yield* nookInstructions(build),
+    model: Option.getOrUndefined(yield* chosen(build.model)) ?? (yield* everydayModel),
+  } satisfies Ready;
+});
+
+const readyForChat = Effect.fnUntraced(function* (threadId: string) {
+  const kind = yield* kindOf(threadId);
+  const readOnly = yield* onlyReads(threadId);
+  const { forThread } = yield* Environments;
+  const environment = yield* forThread(threadId);
+  const search = yield* Search;
+  const mcp = yield* McpServers;
+  const model = yield* everydayModel;
 
   const instructions: Sections = inGroup(kind)
     ? instructionsIn(kind, readOnly)
@@ -87,24 +119,39 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     connectors,
     services,
   );
+
+  return {
+    tools: Option.match(yield* lookIn(threadId), {
+      onNone: () => tools,
+      onSome: (look) => toolsForLook(tools, look, services),
+    }),
+    instructions,
+    model,
+  } satisfies Ready;
+});
+
+const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
+  const { threadId } = claim;
+  const build = Option.getOrUndefined(yield* buildIn(threadId));
+  const { tools, instructions, model } = yield* build === undefined
+    ? readyForChat(threadId)
+    : readyForNook(threadId, build);
   const { forget } = yield* LoadedFiles;
 
-  return yield* step(claim).pipe(
+  const outcome = yield* step(claim).pipe(
     Effect.onExit((exit) =>
-      Exit.isSuccess(exit) && exit.value === "continue" ? Effect.void : forget(claim.threadId),
+      Exit.isSuccess(exit) && exit.value === "continue" ? Effect.void : forget(threadId),
     ),
-    Effect.provideService(
-      ToolRegistry,
-      Option.match(yield* lookIn(claim.threadId), {
-        onNone: () => tools,
-        onSome: (look) => toolsForLook(tools, look, services),
-      }),
-    ),
+    Effect.provideService(ToolRegistry, tools),
     Effect.provideService(Instructions, instructions),
-    Effect.provide(model.value.layer),
-    Effect.provideService(CurrentThread, claim.threadId),
-    labelSpansWith(claim.threadId),
+    Effect.provide(model),
+    Effect.provideService(CurrentThread, threadId),
+    labelSpansWith(threadId),
   );
+
+  return outcome === "continue" && build !== undefined && (yield* isStuck(threadId))
+    ? "done"
+    : outcome;
 });
 
 export const Workers = Layer.effectDiscard(

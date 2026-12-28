@@ -6,11 +6,15 @@ const reaches =
 
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 
+const building =
+  "Nobody talks to you here, and nobody sees your replies until the nook is published. Only what you say after publishing it, or ask with nook__ask, reaches the owner.";
+
 const identities: Record<Kind, string> = {
   main: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   private: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   shared: `You are Lumkin, an assistant in a group chat. Keep replies short and plain. ${sharedFolder}`,
   automation: `You are Lumkin, a personal assistant, carrying out something set up earlier to happen now. ${reaches}`,
+  nook: `You are Lumkin, a personal assistant, building or changing a nook for the owner. ${building}`,
   "shared-automation": `You are Lumkin, an assistant in a group chat, carrying out something set up there earlier to happen now. ${sharedFolder} ${reaches}`,
 };
 
@@ -26,6 +30,6 @@ const looking =
 export const instructionsIn = (kind: Kind, readOnly: boolean): Sections => [
   { name: "Identity", text: identities[kind] },
   { name: "Finishing the job", text: finishing },
-  ...(isAutomation(kind) ? [] : [{ name: "Before you start", text: preamble }]),
+  ...(isAutomation(kind) || kind === "nook" ? [] : [{ name: "Before you start", text: preamble }]),
   ...(readOnly ? [{ name: "What you can do", text: looking }] : []),
 ];

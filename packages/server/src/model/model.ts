@@ -30,6 +30,7 @@ export class Model extends Context.Service<
     readonly model: string;
     readonly contextWindow: number | undefined;
     readonly connection: typeof ModelProvider.Type;
+    readonly effort: string | undefined;
   }
 >()("lumkin/Model") {}
 
@@ -53,6 +54,10 @@ export const defaultAnthropicModel = "claude-sonnet-5-6";
 export const smallModel = "gpt-6-luna";
 
 export const smallClaudeModel = "claude-haiku-5-5";
+
+export const strongestModel = "gpt-6.3-astra";
+
+export const strongestClaudeModel = "claude-opus-5-6";
 
 const defaultEfforts: Readonly<Record<string, Effort>> = {
   [defaultModel]: "low",
@@ -79,6 +84,7 @@ export const openAi = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`openai/${options.model}`],
       connection: options.connection ?? "openai_api",
+      effort: options.reasoning?.effort,
     }),
     Layer.unwrap(
       Effect.gen(function* () {
@@ -103,6 +109,7 @@ export const anthropic = (options: {
       model: options.model,
       contextWindow: options.contextWindow ?? contextWindows[`anthropic/${options.model}`],
       connection: "anthropic_api",
+      effort: options.effort,
     }),
     Layer.unwrap(
       Effect.promise(() => import("#model/anthropic.ts")).pipe(

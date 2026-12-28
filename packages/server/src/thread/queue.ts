@@ -18,6 +18,7 @@ const QueueData = Schema.Struct({
   content: Content,
   recent: Schema.optionalKey(Schema.Array(Said)),
   arrivals: Schema.optionalKey(Arrivals),
+  background: Schema.optionalKey(Schema.String),
 });
 
 const Input = Schema.Struct({

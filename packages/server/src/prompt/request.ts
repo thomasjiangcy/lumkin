@@ -42,6 +42,7 @@ export interface Message {
   readonly content: typeof Content.Type;
   readonly recent?: ReadonlyArray<typeof Said.Type> | undefined;
   readonly arrivals?: typeof Arrivals.Type | undefined;
+  readonly background?: string | undefined;
 }
 
 export interface PinnedNotes {

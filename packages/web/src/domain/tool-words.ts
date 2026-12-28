@@ -344,6 +344,20 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsShareCalendarDoing, words.stepsShareCalendarDone);
     case "history__query":
       return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
+    case "skill__read":
+      return step(words.stepsReadSkillDoing, words.stepsReadSkillDone);
+    case "nook__check":
+      return step(words.stepsCheckNookDoing, words.stepsCheckNookDone, (count) =>
+        words.stepsCheckNookTimes({ count }),
+      );
+    case "nook__look":
+      return step(words.stepsLookAtNookDoing, words.stepsLookAtNookDone, (count) =>
+        words.stepsLookAtNookTimes({ count }),
+      );
+    case "nook__publish":
+      return step(words.stepsPublishNookDoing, words.stepsPublishNookDone);
+    case "nook__ask":
+      return step(words.stepsAskAboutNookDoing, words.stepsAskAboutNookDone);
     case "outputs__read":
       return step(words.stepsReadOutputDoing, words.stepsReadOutputDone);
     default:

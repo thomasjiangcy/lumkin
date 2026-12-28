@@ -1,4 +1,4 @@
-import { Context, Effect } from "effect";
+import { Context, Effect, type FileSystem } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { CalendarServices } from "#calendar/services.ts";
@@ -16,12 +16,17 @@ import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
+import type { NookBrowser } from "#nooks/browser.ts";
+import type { NookDatabases } from "#nooks/databases.ts";
+import type { NookProcesses } from "#nooks/processes.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, type Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
+import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
+import { readSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
 import { showSignIns } from "./show-sign-ins.ts";
 import {
@@ -225,6 +230,36 @@ export const toolsFor = (
     ...files,
   ]);
 };
+
+export type NookServices =
+  | CalendarServices
+  | CalendarSync
+  | Control
+  | FileStore
+  | FileSystem.FileSystem
+  | Member
+  | NookBrowser
+  | NookDatabases
+  | NookProcesses
+  | SqlClient.SqlClient
+  | Updates;
+
+export const toolsForNook = (
+  environment: Context.Service.Shape<typeof Environment>,
+  services: Context.Context<NookServices>,
+): ReadonlyArray<RegisteredTool> => [
+  readOutput,
+  grepOutput,
+  withContext(withService(readFile, Environment, environment), services),
+  withService(writeFile, Environment, environment),
+  withService(editFile, Environment, environment),
+  readSkill,
+  withContext(query, services),
+  withContext(checkNook, services),
+  withContext(lookAt, services),
+  withContext(publish, services),
+  withContext(ask, services),
+];
 
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,

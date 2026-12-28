@@ -42,6 +42,7 @@ export type Tool<
   readonly skippable?: boolean;
   readonly readOnly?: boolean;
   readonly limitsItself?: boolean;
+  readonly endsTurn?: boolean;
   run(
     args: Parameters["Type"],
     context: ToolContext,
