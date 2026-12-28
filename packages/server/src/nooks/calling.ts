@@ -18,7 +18,7 @@ const memoryLimit = 64 * 1024 * 1024;
 const maxFuel = 8_000_000_000;
 const longestValue = 10_000_000;
 const longestResult = 1_000_000;
-const mostPages = Math.floor(500_000_000 / 4096);
+export const mostPages = Math.floor(500_000_000 / 4096);
 
 const register = `
   const exports = {};
@@ -28,14 +28,14 @@ const register = `
   const mutation = make("mutation");
 `;
 
-const reading = new Set<number>([
+export const reading = new Set<number>([
   constants.SQLITE_SELECT,
   constants.SQLITE_READ,
   constants.SQLITE_RECURSIVE,
   constants.SQLITE_FUNCTION,
 ]);
 
-const writing = new Set<number>([
+export const writing = new Set<number>([
   ...reading,
   constants.SQLITE_INSERT,
   constants.SQLITE_UPDATE,
@@ -53,7 +53,7 @@ const problems: Partial<Record<SandboxError["kind"], string>> = {
   memory: tooMuchMemory,
 };
 
-const messageOf = (error: unknown) => {
+export const messageOf = (error: unknown) => {
   const known = error instanceof SandboxError ? problems[error.kind] : undefined;
   const message = error instanceof Error ? error.message : String(error);
 

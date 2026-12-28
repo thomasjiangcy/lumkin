@@ -15,7 +15,7 @@ export type Start = { readonly file: string };
 export type Ask =
   | { readonly type: "call"; readonly call: Call }
   | { readonly type: "migrate"; readonly migrations: Migrations }
-  | { readonly type: "read-statements"; readonly code: string }
+  | { readonly type: "read-statements"; readonly code: string; readonly page: string }
   | { readonly type: "describe"; readonly program: string };
 
 export type Answer =
@@ -31,7 +31,7 @@ const answerTo = async (file: string, ask: Ask) => {
     case "migrate":
       return JSON.stringify(migrate(file, ask.migrations));
     case "read-statements":
-      return JSON.stringify(readStatements(file, ask.code));
+      return JSON.stringify(readStatements(file, ask.code, ask.page));
     case "describe":
       return JSON.stringify(await describe(ask.program));
   }

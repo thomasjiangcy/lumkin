@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
@@ -12,16 +13,27 @@ const Checking = NookProcesses.layer.pipe(Layer.provideMerge(NodeFileSystem.laye
 
 const checked = Effect.fnUntraced(function* (
   files: Files,
-  { calls = [], published = {} }: { calls?: ReadonlyArray<SampleCall>; published?: Files } = {},
+  {
+    calls = [],
+    published = {},
+    data,
+  }: { calls?: ReadonlyArray<SampleCall>; published?: Files; data?: string } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
   const folder = yield* fs.makeTempDirectoryScoped();
+
+  const from = join(folder, "data.db");
+
+  if (data !== undefined) {
+    using database = new DatabaseSync(from);
+    database.exec(data);
+  }
 
   return yield* checkNook({
     files,
     published,
     offer,
-    data: join(folder, "check.db"),
+    data: from,
     calls,
     callerId: "ana",
     today: "2026-12-28",
@@ -84,7 +96,7 @@ const planted: ReadonlyArray<
     /one plain string/,
   ],
   ["a table that isn't strict", "migrations/0001.sql", ") strict", ")", /isn't strict/],
-  ["a tag left open", "page.tsx", "</Form>", "", /page\.tsx.*TS1/],
+  ["a tag left open", "page.tsx", "</Form>", "", /page\.tsx: .*closing tag.*Form/],
   ["a list without keys", "page.tsx", "<Row key={item.id}", "<Row", /key/],
   [
     "a hook in a condition",
@@ -147,6 +159,84 @@ const planted: ReadonlyArray<
     /danger/i,
   ],
   [
+    "code that doesn't read",
+    "functions.ts",
+    "export const item =",
+    "export const = ",
+    /functions\.ts: .*near/,
+  ],
+  [
+    "a comment that switches checks off",
+    "page.tsx",
+    "function List",
+    "/* oxlint-disable */ // @ts-nocheck\nfunction List",
+    /switch checks off/,
+  ],
+  [
+    "a comment that reads another file",
+    "functions.ts",
+    "export const items =",
+    '/// <reference path="/etc/hosts" />\nexport const items =',
+    /change how the file is read/,
+  ],
+  [
+    "an import from outside",
+    "page.tsx",
+    'import { useState } from "preact/hooks";',
+    'import { useState } from "preact/hooks";\nimport found from "/etc/hosts";',
+    /Only nook, preact, preact\/hooks can be imported/,
+  ],
+  [
+    "a type from outside",
+    "functions.ts",
+    "export const items =",
+    'export type Odd = import("/etc/hosts").Odd;\nexport const items =',
+    /can't import anything/,
+  ],
+  [
+    "functions imported by the page",
+    "page.tsx",
+    'import { useState } from "preact/hooks";',
+    'import { useState } from "preact/hooks";\nimport { items } from "./functions";',
+    /can be imported/,
+  ],
+  [
+    "no page to show",
+    "page.tsx",
+    "export default function App",
+    "export function App",
+    /export its page/,
+  ],
+  [
+    "two statements in one string",
+    "functions.ts",
+    '"update items set done = ? where id = ?"',
+    '"update items set done = ? where id = ?; delete from items"',
+    /one statement at a time/,
+  ],
+  [
+    "a query that writes",
+    "functions.ts",
+    '"select id, title, note from items where id = ?"',
+    '"delete from items where id = ? returning id, title, note"',
+    /a query can only read/,
+  ],
+  [
+    "two columns with one name",
+    "functions.ts",
+    "select id, title, note from",
+    "select id, title, note, title from",
+    /two columns are called title/,
+  ],
+  ["a blob", "migrations/0001.sql", "note text,", "note text, photo blob,", /photo is a blob/],
+  [
+    "a colour by name",
+    "page.css",
+    "/* Nothing of its own */",
+    ".x { color: white; }",
+    /uses white/,
+  ],
+  [
     "two statements at once",
     "migrations/0001.sql",
     ") strict;",
@@ -155,7 +245,7 @@ const planted: ReadonlyArray<
   ],
 ];
 
-it.live("takes a nook that's right, and quickly", () =>
+it.live("takes a nook that's right", () =>
   Effect.gen(function* () {
     const { problems, built, results } = yield* checked(things, {
       calls: [
@@ -194,6 +284,25 @@ it.live("reads SQL in code that uses types", () =>
     const { problems } = yield* checked({ ...things, "functions.ts": `${typed}${written}` });
 
     expect(written).toContain("first(db.all(");
+    expect(problems).toEqual([]);
+  }).pipe(Effect.provide(Checking)),
+);
+
+it.live("takes words that only look like mistakes", () =>
+  Effect.gen(function* () {
+    const { problems } = yield* checked({
+      ...things,
+      "functions.ts": (things["functions.ts"] ?? "")
+        .replace("Ticks one off, or puts it back", "Update an item to be done")
+        .replace("One item", "Select one item from the list")
+        .replace("That item is gone", "Delete it from the list instead")
+        .replace('"select id, title, note from', '"-- One item\\nselect id, title, note from'),
+      "page.css": `/* was #fff */
+#add { color: var(--accent); }
+a:hover #fab { white-space: nowrap; background: url(#fade); }
+`,
+    });
+
     expect(problems).toEqual([]);
   }).pipe(Effect.provide(Checking)),
 );
@@ -242,11 +351,21 @@ it.live("keeps published migrations as they were, and in order", () =>
 it.live("only lets migrations add", () =>
   Effect.gen(function* () {
     const withSecond = (sql: string) =>
-      Effect.map(checked({ ...things, "migrations/0002.sql": sql }), ({ problems }) =>
-        problems.join("\n"),
+      Effect.map(
+        checked(
+          { ...things, "migrations/0002.sql": sql },
+          {
+            published: things,
+            data: `${things["migrations/0001.sql"] ?? ""}
+              insert into items (title, note, added_on)
+                values ('Milk', 'Oat', ''), ('Bread', null, '');
+              pragma user_version = 1;`,
+          },
+        ),
+        ({ problems }) => problems.join("\n"),
       );
 
-    for (const sql of [
+    const refused = [
       "drop table items;",
       "delete from items;",
       "alter table items drop column note;",
@@ -256,16 +375,28 @@ it.live("only lets migrations add", () =>
       "attach database '/tmp/other.db' as other;",
       "commit;",
       "insert into items (title, added_on) select load_extension('x'), '';",
-    ]) {
-      expect(yield* withSecond(sql), sql).toMatch(/migrations\/0002\.sql: /);
-    }
-    for (const sql of [
+      "create unique index one_each on items (title);",
+      "update items set note = 'x';",
+      "update items set title = null;",
+      "update or replace items set id = 1;",
+      "replace into items (id, title, added_on) values (1, 'x', '');",
+      "insert into items (id, title, added_on) values (1, 'x', '') on conflict do update set title = 'x';",
+      'drop trigger "keep rows 0"; delete from items;',
+      "pragma recursive_triggers = off;",
+    ];
+    const taken = [
       "alter table items add column place text;",
       "create table places (id integer primary key, name text not null unique) strict;",
       "create index items_by_day on items (added_on);",
       "update items set note = '' where note is null;",
-    ]) {
-      expect(yield* withSecond(sql), sql).toBe("");
-    }
+      "alter table items add column place text; update items set place = 'x';",
+      "insert into items (title, added_on) values ('x', '');",
+    ];
+    const problems = yield* Effect.forEach([...refused, ...taken], withSecond, { concurrency: 4 });
+
+    expect(
+      refused.filter((_, index) => !/^migrations\/0002\.sql: /.test(problems[index] ?? "")),
+    ).toEqual([]);
+    expect(problems.slice(refused.length)).toEqual(taken.map(() => ""));
   }).pipe(Effect.provide(Checking)),
 );

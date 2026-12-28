@@ -39,7 +39,11 @@ const migrationName = /^migrations\/(\d{4}\.sql)$/;
 
 const Functions = Schema.fromJsonString(Schema.Array(NookFunction));
 const Read = Schema.fromJsonString(
-  Schema.Struct({ problems: Schema.Array(Schema.String), types: Schema.String }),
+  Schema.Struct({
+    blocked: Schema.Array(Schema.String),
+    problems: Schema.Array(Schema.String),
+    types: Schema.String,
+  }),
 );
 const Linted = Schema.fromJsonString(
   Schema.Struct({
@@ -210,12 +214,12 @@ const nearby = (files: Files, path: string, line: number, column: number) => {
     : "";
 };
 
-const typeProblems = (output: string, path: string, files: Files) =>
+const typeProblems = (output: string, path: string, elsewhere: string, files: Files) =>
   output
     .split(/\n(?=\S)/)
-    .filter((problem) => problem.startsWith(`${path}(`))
+    .filter((problem) => problem.includes("error TS") && !problem.startsWith(`${elsewhere}(`))
     .map((problem) => {
-      const [, line = 0, column = 0] = /\((\d+),(\d+)\)/.exec(problem) ?? [];
+      const [, line = 0, column = 0] = /^[\w.]+\((\d+),(\d+)\)/.exec(problem) ?? [];
       const said = problem
         .trimEnd()
         .replaceAll("keyof Statements'", "keyof Statements' (SQL has to be one plain string)");
@@ -312,12 +316,18 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
       if (Result.isFailure(migrated)) {
         return stopped([migrated.failure]);
       }
-      const statements = yield* refusal(ask({ type: "read-statements", code: functionsTs }));
+      const statements = yield* refusal(
+        ask({ type: "read-statements", code: functionsTs, page: pageTsx }),
+      );
 
       if (Result.isFailure(statements)) {
-        return stopped([`functions.ts: ${statements.failure}`]);
+        return stopped([statements.failure]);
       }
       const sql = Schema.decodeUnknownSync(Read)(statements.success);
+
+      if (sql.blocked.length > 0) {
+        return stopped([...sql.blocked, ...sql.problems]);
+      }
 
       yield* write(folder, {
         "functions.ts": functionsTs,
@@ -349,8 +359,8 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
       const problems = [
         ...Result.match(look, { onFailure: (problem) => [problem], onSuccess: () => [] }),
         ...sql.problems,
-        ...typeProblems(functionTypes, "functions.ts", files),
-        ...typeProblems(pageTypes, "page.tsx", files),
+        ...typeProblems(functionTypes, "functions.ts", "page.tsx", files),
+        ...typeProblems(pageTypes, "page.tsx", "functions.ts", files),
         ...(lint ?? []),
         ...problemsInStyles(files["page.css"] ?? ""),
         ...(usesEmoji(pageTsx) ? ["page.tsx uses emoji. Use an Icon or draw it."] : []),

@@ -1,5 +1,6 @@
 import { constants, DatabaseSync } from "node:sqlite";
 
+import { mostPages } from "./calling.ts";
 import { Refused } from "./refused.ts";
 
 export type Migrations = ReadonlyArray<{ readonly name: string; readonly sql: string }>;
@@ -18,6 +19,8 @@ const never = new Set<number>([
   constants.SQLITE_CREATE_TEMP_TABLE,
   constants.SQLITE_CREATE_TEMP_TRIGGER,
   constants.SQLITE_CREATE_TEMP_VIEW,
+  constants.SQLITE_DROP_TRIGGER,
+  constants.SQLITE_DROP_TEMP_TRIGGER,
 ]);
 
 const changesWhatIsThere = new Set([
@@ -37,6 +40,34 @@ const onlyAdds = (action: number, first: string | null, second: string | null) =
   return refused ? constants.SQLITE_DENY : constants.SQLITE_OK;
 };
 
+const inName = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+const guard = (database: DatabaseSync) => {
+  const tables = database
+    .prepare(
+      `select name from pragma_table_list
+       where schema = 'main' and type = 'table' and name not like 'sqlite~_%' escape '~'`,
+    )
+    .all()
+    .map(({ name }) => String(name));
+
+  database.exec("pragma recursive_triggers = on");
+  for (const [index, table] of tables.entries()) {
+    const loses = database
+      .prepare("select name from pragma_table_info(?)")
+      .all(table)
+      .map(({ name }) => inName(String(name)))
+      .map((column) => `(old.${column} is not null and new.${column} is not old.${column})`);
+    const refuse = `begin select raise(abort, 'not authorized'); end`;
+
+    database.exec(`
+      create temp trigger "keep rows ${index}" before delete on main.${inName(table)} ${refuse};
+      create temp trigger "keep values ${index}" before update on main.${inName(table)}
+      when ${loses.join(" or ")} ${refuse};
+    `);
+  }
+};
+
 const uniqueIndex = /create\s+unique\s+index[^;]*?\son\s+["`[]?(\w+)/gi;
 
 const ranSoFar = (database: DatabaseSync) =>
@@ -52,6 +83,8 @@ export const migrate = (file: string, migrations: Migrations) => {
       .map(({ name }) => name),
   );
 
+  database.exec(`pragma max_page_count = ${mostPages}`);
+  guard(database);
   database.exec("begin immediate");
   for (const { name, sql } of migrations.slice(ran)) {
     for (const [, table = ""] of sql.matchAll(uniqueIndex)) {
@@ -67,7 +100,7 @@ export const migrate = (file: string, migrations: Migrations) => {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const why = message.includes("not authorized")
-        ? "Migrations can only add tables, columns, indexes and rows, or fill in values."
+        ? "Migrations can only add tables, columns, indexes and rows, or fill in values that are empty."
         : message;
 
       throw new Refused(`migrations/${name}: ${why}`);
