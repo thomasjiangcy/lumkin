@@ -144,9 +144,40 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
   `;
 });
 
+export const recentMessages = Effect.fn("external.recentMessages")(function* (
+  externalThreadId: string,
+  limit: number,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({
+      seq: Schema.Int,
+      received: Schema.NullOr(Schema.String),
+      said: Schema.NullOr(Schema.String),
+      at: Schema.Int,
+    }),
+    execute: (id) => sql`
+      select * from (
+        select messages.seq, messages.created_at as at,
+          case messages.direction when 'in' then messages.payload end as received,
+          (select group_concat(part.value ->> 'text', char(10) || char(10))
+            from json_each(events.data, '$.content') as part
+            where part.value ->> 'type' = 'text') as said
+        from external_messages messages left join events on events.id = messages.event_id
+        where messages.external_thread_id = ${id} and coalesce(messages.part, 0) = 0
+        order by messages.seq desc limit ${limit}
+      ) order by seq
+    `,
+  });
+
+  return yield* find(externalThreadId);
+});
+
 export const unpassed = Effect.fn("external.unpassed")(function* (
   externalThreadId: string,
   limit: number,
+  upTo = Number.MAX_SAFE_INTEGER,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -155,7 +186,7 @@ export const unpassed = Effect.fn("external.unpassed")(function* (
     execute: (id) => sql`
       select payload from (
         select seq, payload from external_messages
-        where external_thread_id = ${id} and direction = 'in'
+        where external_thread_id = ${id} and direction = 'in' and seq <= ${upTo}
           and seq > coalesce((select max(seq) from external_messages
             where external_thread_id = ${id} and queue_id is not null), 0)
         order by seq desc limit ${limit}

@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import { changed } from "#automations/automations.ts";
 import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
-import { ask } from "#model/ask.ts";
+import { ask, askSmall } from "#model/ask.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { ownersZone, readSettings } from "#settings.ts";
@@ -29,20 +29,13 @@ const sortNext = Effect.fn("arrivals.sort")(function* () {
   if (arrivals.length === 0 || Option.isNone(model)) {
     return false;
   }
-  const { small, layer } = model.value;
   const sorting = ask(
     "sorting",
     sortersInstructions,
     sortersMessage(arrivals, yield* Clock.currentTimeMillis, yield* ownersZone),
     Sorting,
   );
-  const { sorted } = yield* sorting.pipe(
-    Effect.provide(small),
-    Effect.catch((error) =>
-      Effect.logWarning(`The small model couldn't sort what's new: ${error._tag}`).pipe(
-        Effect.andThen(Effect.provide(sorting, layer)),
-      ),
-    ),
+  const { sorted } = yield* askSmall(model.value, sorting).pipe(
     Effect.provideService(CurrentThread, "arrivals"),
   );
 

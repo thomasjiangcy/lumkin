@@ -15,6 +15,7 @@ import {
   wasPassed,
   wasRecorded,
 } from "#external/threads.ts";
+import { readGroupSettings, takeOverSettings } from "#external/group-settings.ts";
 import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -35,11 +36,11 @@ const kinds: ReadonlyArray<readonly [string, string]> = [
   ["dice", "a dice roll"],
 ];
 
-const Payload = Schema.Record(Schema.String, Schema.Unknown);
+export const Payload = Schema.Record(Schema.String, Schema.Unknown);
 
 const Raw = Schema.Struct({ message: Payload });
 
-const Saved = Schema.fromJsonString(Payload);
+export const Saved = Schema.fromJsonString(Payload);
 
 const Entities = Schema.optionalKey(
   Schema.Array(Schema.Struct({ type: Schema.String, offset: Schema.Int, length: Schema.Int })),
@@ -52,6 +53,7 @@ const Written = Schema.Struct({
       id: Schema.Number,
       first_name: Schema.String,
       username: Schema.optionalKey(Schema.String),
+      is_bot: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   text: Schema.optionalKey(Schema.String),
@@ -63,9 +65,9 @@ const Written = Schema.Struct({
   reply_to_message: Schema.optionalKey(Payload),
 });
 
-type Written = typeof Written.Type;
+export type Written = typeof Written.Type;
 
-const written = Schema.decodeUnknownOption(Written);
+export const written = Schema.decodeUnknownOption(Written);
 
 const Sized = {
   file_id: Schema.String,
@@ -178,7 +180,7 @@ const shapeOf = (message: Readonly<Record<string, unknown>>) =>
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
   typeof message.caption === "string" ? message.caption : "";
 
-const said = (
+export const said = (
   message: Readonly<Record<string, unknown>>,
   kind = kinds.find(([key]) => key in message)?.[1] ?? "a message Lumkin can't read yet",
 ) => {
@@ -244,7 +246,7 @@ const Forwarded = Schema.Union([
   Schema.Struct({ chat: Schema.Struct({ title: Schema.String }) }),
 ]);
 
-const forwardedFrom = ({ forward_origin: origin }: Readonly<Record<string, unknown>>) =>
+export const forwardedFrom = ({ forward_origin: origin }: Readonly<Record<string, unknown>>) =>
   origin === undefined
     ? undefined
     : Option.match(Schema.decodeUnknownOption(Forwarded)(origin), {
@@ -314,11 +316,12 @@ const groupThread = Effect.fn("telegram.groupThread")(function* (
   const upgraded = yield* threadFor("telegram", String(chatId), "shared");
 
   yield* takeOverWorkspace(before.value.id, upgraded.id);
+  yield* takeOverSettings(before.value.id, upgraded.id);
 
   return Option.some(upgraded);
 });
 
-const isLumkin = (username: string, message: Written) =>
+export const isLumkin = (username: string, message: Written) =>
   message.from?.username?.toLowerCase() === username.toLowerCase();
 
 const tags = (username: string, message: Written) => {
@@ -337,7 +340,7 @@ const tags = (username: string, message: Written) => {
   );
 };
 
-const repliedTo = (message: Written) =>
+export const repliedTo = (message: Written) =>
   Option.filter(
     Option.flatMap(Option.fromUndefinedOr(message.reply_to_message), written),
     (reply) =>
@@ -358,12 +361,7 @@ export const stopped = Effect.fn("telegram.stopped")(function* (username: string
   const message = written(payload);
   const chat = update.message?.chat;
 
-  if (
-    chat === undefined ||
-    Option.isNone(message) ||
-    !onlyStop(username, message.value) ||
-    (chat.type !== "private" && !forLumkin(username, message.value))
-  ) {
+  if (chat === undefined || Option.isNone(message) || !onlyStop(username, message.value)) {
     return false;
   }
   const external = yield* findThread("telegram", String(chat.id));
@@ -372,6 +370,14 @@ export const stopped = Effect.fn("telegram.stopped")(function* (username: string
     return false;
   }
   const { id: externalThreadId, threadId } = external.value;
+
+  if (
+    chat.type !== "private" &&
+    !forLumkin(username, message.value) &&
+    !(yield* readGroupSettings(externalThreadId))["group.ambient_mode"]
+  ) {
+    return false;
+  }
   const externalId = String(message.value.message_id);
 
   if (yield* wasRecorded(externalThreadId, externalId, payload)) {
@@ -387,72 +393,53 @@ export const stopped = Effect.fn("telegram.stopped")(function* (username: string
 
 const passedBefore = 10;
 
-export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
+type Group = { readonly id: string; readonly threadId: string };
+
+export const passOn = Effect.fn("telegram.passOn")(function* (
   username: string,
-  update: Update,
+  group: Group,
+  chat: number,
+  payload: typeof Payload.Type,
+  arrived: { readonly update: number } | { readonly seq: number },
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
-    Effect.orDie,
-  );
-
-  if (update.message === undefined) {
-    return;
-  }
-  const { chat, message_id } = update.message;
-  const external = yield* groupThread(chat.id, payload.migrate_from_chat_id);
-
-  if (Option.isNone(external)) {
-    return;
-  }
-  const { id: externalThreadId, threadId } = external.value;
-
-  if (chat.title !== undefined) {
-    yield* nameGroup(externalThreadId, chat.title);
-  }
-
-  const record = (queueId?: string) =>
-    recordReceived({
-      externalThreadId,
-      externalId: String(message_id),
-      payload,
-      ...(queueId === undefined ? {} : { queueId }),
-    });
   const message = written(payload);
 
-  if (
-    Option.isNone(message) ||
-    message.value.from === undefined ||
-    !forLumkin(username, message.value)
-  ) {
-    return yield* record();
+  if (Option.isNone(message) || message.value.from === undefined) {
+    return;
   }
-  const at = (message: number) => ({ chat: chat.id, message });
+  const { from, message_id } = message.value;
+  const at = (message: number) => ({ chat, message });
   const content = yield* contentOf(payload, at(message_id));
-  const before = yield* Effect.forEach(yield* unpassed(externalThreadId, passedBefore), (saved) =>
-    Schema.decodeEffect(Saved)(saved.payload).pipe(Effect.orDie),
-  );
-  const reply = yield* Option.match(
-    Option.filter(
-      repliedTo(message.value),
-      (reply) =>
-        !isLumkin(username, reply) &&
-        !before.some((payload) => payload.message_id === reply.message_id),
-    ),
-    {
-      onNone: () => Effect.succeed([]),
-      onSome: (reply) =>
-        Effect.map(wasPassed(externalThreadId, String(reply.message_id)), (passed) =>
-          passed || message.value.reply_to_message === undefined
-            ? []
-            : [message.value.reply_to_message],
-        ),
-    },
-  );
-  const from = message.value.from;
 
   yield* sql.withTransaction(
     Effect.gen(function* () {
+      if ("seq" in arrived && (yield* wasPassed(group.id, String(message_id)))) {
+        return;
+      }
+      const upTo = "seq" in arrived ? arrived.seq : undefined;
+      const before = (yield* Effect.forEach(
+        yield* unpassed(group.id, passedBefore, upTo),
+        (saved) => Schema.decodeEffect(Saved)(saved.payload).pipe(Effect.orDie),
+      )).filter((earlier) => earlier.message_id !== message_id);
+      const reply = yield* Option.match(
+        Option.filter(
+          repliedTo(message.value),
+          (reply) =>
+            !isLumkin(username, reply) &&
+            !before.some((payload) => payload.message_id === reply.message_id),
+        ),
+        {
+          onNone: () => Effect.succeed([]),
+          onSome: (reply) =>
+            Effect.map(wasPassed(group.id, String(reply.message_id)), (passed) =>
+              passed || message.value.reply_to_message === undefined
+                ? []
+                : [message.value.reply_to_message],
+            ),
+        },
+      );
+
       for (const payload of [...reply, ...before]) {
         const earlier = written(payload);
 
@@ -461,30 +448,87 @@ export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
         }
         const { message_id, from } = earlier.value;
         const { id } = yield* sendMessage(
-          threadId,
+          group.threadId,
           yield* personFor("telegram", String(from.id), from.first_name),
           yield* contentOf(payload, at(message_id), false),
           arriving(payload),
         );
 
         yield* recordReceived({
-          externalThreadId,
+          externalThreadId: group.id,
           externalId: String(message_id),
           queueId: id,
           payload,
         });
       }
       const { id } = yield* sendMessage(
-        threadId,
+        group.threadId,
         yield* personFor("telegram", String(from.id), from.first_name),
         content,
         {
-          idempotencyKey: `telegram:${update.update_id}`,
+          ...("update" in arrived ? { idempotencyKey: `telegram:${arrived.update}` } : {}),
           ...arriving(payload),
         },
       );
 
-      yield* record(id);
+      yield* recordReceived({
+        externalThreadId: group.id,
+        externalId: String(message_id),
+        queueId: id,
+        payload,
+      });
     }),
   );
+});
+
+export type Overheard = {
+  readonly username: string;
+  readonly group: Group;
+  readonly chat: number;
+  readonly messageId: number;
+};
+
+const isFromPerson = ({ from }: Written) => from !== undefined && from.is_bot !== true;
+
+const isReadable = (payload: typeof Payload.Type) =>
+  "text" in payload || kinds.some(([key]) => key in payload);
+
+export const receivedInGroup = Effect.fn("telegram.receivedInGroup")(function* (
+  username: string,
+  update: Update,
+) {
+  const { message: payload } = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(
+    Effect.orDie,
+  );
+
+  if (update.message === undefined) {
+    return Option.none<Overheard>();
+  }
+  const { chat, message_id } = update.message;
+  const external = yield* groupThread(chat.id, payload.migrate_from_chat_id);
+
+  if (Option.isNone(external)) {
+    return Option.none<Overheard>();
+  }
+  const group = external.value;
+
+  if (chat.title !== undefined) {
+    yield* nameGroup(group.id, chat.title);
+  }
+  const message = written(payload);
+
+  if (Option.exists(message, (message) => forLumkin(username, message))) {
+    yield* passOn(username, group, chat.id, payload, { update: update.update_id });
+
+    return Option.none<Overheard>();
+  }
+  yield* recordReceived({
+    externalThreadId: group.id,
+    externalId: String(message_id),
+    payload,
+  });
+
+  return Option.exists(message, isFromPerson) && isReadable(payload)
+    ? Option.some<Overheard>({ username, group, chat: chat.id, messageId: message_id })
+    : Option.none<Overheard>();
 });

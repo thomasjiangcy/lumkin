@@ -228,6 +228,8 @@ it.live(
         "calendar__list_events",
         "calendar__update_event",
         "calendar__delete_event",
+        "settings__read",
+        "settings__update",
         "thread__fetch_files",
         "thread__transcribe",
         "notes__save",
