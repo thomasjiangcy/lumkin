@@ -4,7 +4,6 @@ import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { latestAuthor } from "#thread/events.ts";
 import { eventCalled, type Starting, startingIn } from "#calendar/events.ts";
@@ -12,6 +11,7 @@ import { inGroup, isPrivate, kindOf } from "#thread/kind.ts";
 import { problemWith, ruleFrom, timesOf, wallTime } from "#repeats.ts";
 import { readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
+import { isWorking } from "#thread/states.ts";
 
 const AtTimes = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("time"), start: Schema.Int }),
@@ -68,9 +68,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
         (select max(due_at) from automation_runs
           where automation_runs.automation_id = automations.id) as lastDue,
         coalesce((select latest.thread_id is not null
-            and (exists (select 1 from queue where queue.thread_id = latest.thread_id)
-              or coalesce((select type from events where events.thread_id = latest.thread_id
-                order by events.seq desc limit 1), '') <> ${turnFinished})
+            and ${sql.literal(isWorking("latest.thread_id"))}
           from automation_runs latest where latest.automation_id = automations.id
           order by latest.created_at desc limit 1), 0) as running,
         (select json_extract(payload, '$.chat.title') from external_messages

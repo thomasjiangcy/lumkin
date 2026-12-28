@@ -78,9 +78,14 @@ export const ModelResponded = Schema.Struct({
     ModelPart.mapMembers(Tuple.map(Schema.fieldsAssign({ providerData: ProviderData }))),
   ),
   usage: Usage,
-  stopReason: Schema.Literals(["stop", "length", "toolUse", "error", "aborted"]),
+  stopReason: Schema.Literals(["stop", "length", "toolUse", "error"]),
   error: Schema.optionalKey(ModelFailure),
 });
+
+export const repliedStops = ["stop", "length"] as const;
+
+export const isReply = ({ stopReason }: typeof ModelResponded.Type) =>
+  repliedStops.some((stop) => stop === stopReason);
 
 export const ToolStarted = Schema.Struct({
   toolCallId: Schema.String,

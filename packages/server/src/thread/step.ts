@@ -7,7 +7,7 @@ import { readFile } from "#tools/read-file.ts";
 import { replyInThread } from "#tools/reply-in-thread.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
-import { callsToRun, runCalls } from "./calls.ts";
+import { callsToRun, hasReplied, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
@@ -135,10 +135,13 @@ const call = Effect.fnUntraced(function* (
   }
 
   const reply = result.success;
+  const content = toContent(reply.content);
+  const stopReason = stopReasons[reply.finishReason];
+  const calls = content.some(({ type }) => type === "toolCall");
   const responded: Responded = {
-    content: toContent(reply.content),
+    content,
     usage: toUsage(reply.usage),
-    stopReason: stopReasons[reply.finishReason],
+    stopReason: calls && stopReason !== "error" ? "toolUse" : stopReason,
   };
 
   switch (reply.finishReason) {
@@ -252,7 +255,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         return callsToRun(after, tools).length === 0 && handedOff(after) ? "done" : "continue";
       }
 
-      return responded.content.some(({ type }) => type === "toolCall") ? "continue" : "done";
+      return hasReplied(replied) ? "done" : "continue";
     }
     if (failure.kind === "overflow" && !compacted) {
       compacted = yield* compact(claim, yield* history(claim), request, true);

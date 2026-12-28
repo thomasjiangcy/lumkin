@@ -4,9 +4,13 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
+import { declineAsk, openAsk } from "#thread/asks.ts";
+import { callsPending } from "#thread/calls.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
+import { nextPart } from "#telegram/delivery.ts";
+import { threadFor } from "#external/threads.ts";
 import { toListeners } from "#updates.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -32,6 +36,12 @@ const responded = {
 const claim = Effect.map(claimThread(), Option.getOrThrow);
 
 const types = Effect.map(readEvents(main), (events) => events.map(({ type }) => type));
+
+const finished = (claim: Claim, toolCallId: string) =>
+  appendEvent(claim, {
+    type: "tool-finished",
+    data: { toolCallId, content: [], isError: false },
+  });
 
 const reply = Effect.fnUntraced(function* (claim: Claim) {
   yield* appendEvent(claim, responded);
@@ -69,6 +79,75 @@ it.live("adds an input that arrives during a step to the same turn", () =>
       "model-responded",
       turnFinished,
     ]);
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
+);
+
+it.live("runs the calls still waiting before it passes on what the owner answered", () =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    const claimed = yield* claim;
+    const called = (id: string) => ({ type: "toolCall" as const, id, name: "note", arguments: {} });
+    const waiting = Effect.map(readEvents(main), callsPending);
+
+    yield* runIteration(claimed, (claim) =>
+      Effect.gen(function* () {
+        yield* appendEvent(claim, {
+          ...responded,
+          data: { ...responded.data, content: [called("a"), called("b")], stopReason: "toolUse" },
+        });
+        yield* finished(claim, "a");
+
+        return "continue" as const;
+      }),
+    );
+    yield* openAsk(main, "card", { kind: "model" });
+    yield* declineAsk(main, "card");
+
+    yield* runIteration(claimed, (claim) =>
+      Effect.gen(function* () {
+        expect(yield* waiting).toBe(true);
+        yield* finished(claim, "b");
+
+        return "continue" as const;
+      }),
+    );
+    yield* runIteration(claimed, reply);
+
+    expect(yield* types).toEqual([
+      "input",
+      "model-responded",
+      "tool-finished",
+      "tool-finished",
+      "answered",
+      "model-responded",
+      turnFinished,
+    ]);
+  }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
+);
+
+it.live("sends on a reply that was cut off at its limit, but not what came before a call", () =>
+  Effect.gen(function* () {
+    const { threadId } = yield* threadFor("telegram", "7", "private");
+    yield* addInput({ threadId, data: { authorId: owner, content: [] } });
+    const says = (stopReason: "length" | "toolUse", text: string) =>
+      Effect.fnUntraced(function* (claim: Claim) {
+        yield* appendEvent(claim, {
+          ...responded,
+          data: { ...responded.data, stopReason, content: [{ type: "text", text }] },
+        });
+
+        return stopReason === "length" ? ("done" as const) : ("continue" as const);
+      });
+    const claimed = yield* claim;
+
+    yield* runIteration(claimed, says("toolUse", "Let me look."));
+    expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
+
+    yield* runIteration(claimed, says("length", "It's a long story, and"));
+    expect(Option.getOrThrow(yield* nextPart(threadId))).toMatchObject({
+      kind: "reply",
+      plain: "It's a long story, and",
+    });
   }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );
 

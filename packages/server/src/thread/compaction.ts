@@ -76,7 +76,6 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
     (event) =>
       event.type === "model-responded" &&
       event.data.stopReason !== "error" &&
-      event.data.stopReason !== "aborted" &&
       event.seq > (latest?.seq ?? 0),
   );
   const measured = kept[last];
@@ -106,9 +105,7 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
 
     const starts =
       event.type === "input" ||
-      (event.type === "model-responded" &&
-        event.data.stopReason !== "error" &&
-        event.data.stopReason !== "aborted");
+      (event.type === "model-responded" && event.data.stopReason !== "error");
 
     if (starts) {
       latest ??= index;
