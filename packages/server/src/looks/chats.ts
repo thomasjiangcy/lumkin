@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { ownerName } from "#people.ts";
 import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
-import { readHistory } from "#thread/events.ts";
+import { readTurns } from "#thread/events.ts";
 import { isPrivate } from "#thread/kind.ts";
 import { isWorking } from "#thread/states.ts";
 
@@ -62,15 +62,13 @@ const latestPrivate = Effect.fnUntraced(function* () {
 export const latestMessages = Effect.fnUntraced(function* (look: Automation) {
   const latest = look.private ? yield* latestPrivate() : [];
   const name = (yield* ownerName()) ?? "The owner";
-  const lines = new Map<number, Line>();
+  const lines: Array<Line> = [];
 
   for (const threadId of new Set([look.threadId, ...latest.map((each) => each.threadId)])) {
-    for (const line of linesIn(yield* readHistory(threadId), name)) {
-      lines.set(line.id, line);
-    }
+    lines.push(...linesIn(yield* readTurns(threadId, { turns: mostRecent }), name));
   }
 
-  return [...lines.values()]
+  return lines
     .filter(({ text }) => text !== "")
     .toSorted((a, b) => a.id - b.id)
     .slice(-mostRecent);
