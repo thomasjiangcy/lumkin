@@ -8,12 +8,14 @@ import { createZstdDecompress } from "node:zlib";
 
 import { Effect, Fiber, Semaphore } from "effect";
 
+import { unzip } from "./unzip.ts";
+
 export type Wanted = {
   readonly url: string;
   readonly name: string;
   readonly checksum: string;
   readonly size: number;
-  readonly packed?: "zstd";
+  readonly packed?: "zstd" | "zip";
 };
 
 export type Download =
@@ -30,9 +32,9 @@ const each = (chunkOf: (chunk: Buffer) => void) =>
     },
   });
 
-const present = ({ name, size }: Wanted, folder: string) =>
+const present = ({ name, size, packed }: Wanted, folder: string) =>
   stat(join(folder, name)).then(
-    (found) => found.size === size,
+    (found) => (packed === "zip" ? found.isDirectory() : found.size === size),
     () => false,
   );
 
@@ -76,7 +78,16 @@ export const downloader = Effect.fn("downloads.make")(function* (
       await rm(partial, { force: true });
       throw new Error(`What was downloaded isn't the ${what} it should be.`);
     }
-    await rename(partial, path);
+    if (file.packed === "zip") {
+      const unpacking = `${path}.unpacking`;
+
+      await rm(unpacking, { recursive: true, force: true });
+      await unzip(partial, unpacking, signal);
+      await rm(partial);
+      await rename(unpacking, path);
+    } else {
+      await rename(partial, path);
+    }
   };
 
   const download = Effect.tryPromise({

@@ -45,16 +45,18 @@
     "onnxruntime-node": "1.31.1",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
+    "playwright-core": "1.65.1",
     "request-filtering-agent": "3.3.1",
     "rrule-temporal": "2.3.2",
     "transcribe-cpp": "0.6.0",
-    "tsrs": "7.1.0"
+    "tsrs": "7.1.0",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",
     "@stdy/cli": "0.22.2",
+    "@types/yauzl": "3.4.0",
     "emulate": "0.15.0",
-    "playwright-core": "1.65.1",
     "vitest": "5.1.1"
   }
 }

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { Clock, Data, Effect, FileSystem, Option, Schema } from "effect";
@@ -46,13 +46,19 @@ export const tryNook = Effect.fn("nooks.try")(function* (
     readonly offer?: Offer | undefined;
     readonly calls?: ReadonlyArray<SampleCall>;
   },
+  keep?: string,
 ) {
   yield* usableNook(id, callerId);
   const folder = yield* nookFolder(id);
+  yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
 
   return yield* checkNook({
     ...draft,
-    data: { from: join(folder, "data.db"), to: join(folder, "trying.db") },
+    data: {
+      from: join(folder, "data.db"),
+      to: join(folder, "trying.db"),
+      ...(keep !== undefined && { keep }),
+    },
     callerId,
     today: yield* todayHere,
   });
