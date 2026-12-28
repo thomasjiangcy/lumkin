@@ -22,6 +22,7 @@ import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
 import { RemoveDeletedNooks } from "#nooks/removing.ts";
+import { NookBrowser } from "#nooks/browser.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import * as Telemetry from "#telemetry.ts";
@@ -43,7 +44,7 @@ export const lumkinWith = ({
   Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide([NookDatabases.layer, NookProcesses.layer]),
+    Layer.provide([NookDatabases.layer, NookProcesses.layer, NookBrowser.layer]),
     Layer.provide([
       telegram,
       google,

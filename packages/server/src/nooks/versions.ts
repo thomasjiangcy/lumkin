@@ -11,6 +11,7 @@ const Version = Schema.Struct({
   program: Schema.String,
   functions: Schema.fromJsonString(Schema.Array(NookFunction)),
   page: Schema.String,
+  threadId: Schema.NullOr(Schema.String),
 });
 
 export type Version = typeof Version.Type;
@@ -29,7 +30,10 @@ export const liveVersion = Effect.fn("nooks.liveVersion")(function* () {
   const find = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Version,
-    execute: () => sql`select seq, files, program, functions, page from versions where live = 1`,
+    execute: () => sql`
+      select seq, files, program, functions, page, thread_id as threadId from versions
+      where live = 1
+    `,
   });
 
   return yield* find(undefined);
@@ -41,7 +45,8 @@ export const versionWith = Effect.fn("nooks.versionWith")(function* (seq: number
     Request: Schema.Int,
     Result: Version,
     execute: (seq) => sql`
-      select seq, files, program, functions, page from versions where seq = ${seq}
+      select seq, files, program, functions, page, thread_id as threadId from versions
+      where seq = ${seq}
     `,
   });
 

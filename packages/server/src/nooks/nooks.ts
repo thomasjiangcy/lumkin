@@ -200,7 +200,10 @@ export const nooksToRemove = Effect.gen(function* () {
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Schema.Struct({ id: Id }),
-    execute: (kept) => control`select id from nooks where deleted_at <= ${kept}`,
+    execute: (kept) => control`
+      select id from nooks
+      where deleted_at <= ${kept} or (changed_at is null and created_at <= ${kept})
+    `,
   });
 
   return (yield* find(kept)).map(({ id }) => id);

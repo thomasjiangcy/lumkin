@@ -1058,6 +1058,111 @@
       "skipped": "Skipped looking through your history"
     },
     {
+      "tool": "skill__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "reading how to do this",
+      "done": "read how to do this",
+      "summaries": [
+        "Read how to do this",
+        "Read how to do this",
+        "Read how to do this"
+      ],
+      "waiting": "Asked about reading how to do this",
+      "skipped": "Skipped reading how to do this"
+    },
+    {
+      "tool": "nook__check",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "checking it",
+      "done": "checked it",
+      "summaries": [
+        "Checked it",
+        "Checked it 2 times",
+        "Checked it 3 times"
+      ],
+      "waiting": "Asked about checking it",
+      "skipped": "Skipped checking it"
+    },
+    {
+      "tool": "nook__look",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "looking at it",
+      "done": "looked at it",
+      "summaries": [
+        "Looked at it",
+        "Looked at it 2 times",
+        "Looked at it 3 times"
+      ],
+      "waiting": "Asked about looking at it",
+      "skipped": "Skipped looking at it"
+    },
+    {
+      "tool": "nook__publish",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "publishing it",
+      "done": "published it",
+      "summaries": [
+        "Published it",
+        "Published it",
+        "Published it"
+      ],
+      "waiting": "Asked about publishing it",
+      "skipped": "Skipped publishing it"
+    },
+    {
+      "tool": "nook__ask",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist"
+      },
+      "doing": "asking you something",
+      "done": "asked you something",
+      "summaries": [
+        "Asked you something",
+        "Asked you something",
+        "Asked you something"
+      ],
+      "waiting": "Asked about asking you something",
+      "skipped": "Skipped asking you something"
+    },
+    {
       "tool": "outputs__read",
       "arguments": {
         "command": "ls",

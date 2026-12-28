@@ -3,9 +3,12 @@ import { Cache, Context, Duration, Effect, Exit, Layer, Option, Path } from "eff
 import type { SqlClient } from "effect/sql";
 
 import { Member } from "#member/member.ts";
+import { type Build, buildIn } from "#nooks/builds.ts";
+import { draftFolder } from "#nooks/draft.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
+import { writesOnlyIn } from "./writes-only-in.ts";
 
 export class Environments extends Context.Service<
   Environments,
@@ -20,6 +23,13 @@ export class Environments extends Context.Service<
   }
 >()("lumkin/Environments") {}
 
+const draftEnvironment = ({ nookId, name }: Build) =>
+  draftFolder(nookId).pipe(
+    Effect.flatMap(local),
+    Effect.flatMap((draft) => writesOnlyIn(draft, `the draft of ${name}`)),
+    Effect.orDie,
+  );
+
 export const localIn = (folder: string) =>
   Layer.effect(
     Environments,
@@ -31,15 +41,22 @@ export const localIn = (folder: string) =>
         timeToLive: (made) => (Exit.isSuccess(made) ? Duration.infinity : Duration.zero),
       });
 
+      const services =
+        yield* Effect.context<Effect.Services<ReturnType<typeof draftEnvironment>>>();
+      const inDraft = (build: Build) => Effect.provide(draftEnvironment(build), services);
+
       return {
-        forThread: (threadId) =>
-          Effect.flatMap(
-            groupWorkspaceOf(threadId),
-            Option.match({
-              onNone: () => Effect.succeed(own),
-              onSome: (id) => Effect.orDie(Cache.get(groups, id)),
-            }),
-          ),
+        forThread: Effect.fnUntraced(function* (threadId) {
+          const build = yield* buildIn(threadId);
+
+          if (Option.isSome(build)) {
+            return yield* inDraft(build.value);
+          }
+          return yield* Option.match(yield* groupWorkspaceOf(threadId), {
+            onNone: () => Effect.succeed(own),
+            onSome: (id) => Effect.orDie(Cache.get(groups, id)),
+          });
+        }),
       };
     }),
   ).pipe(Layer.provide(NodeServices.layer));

@@ -164,6 +164,7 @@ const requestFrom = (
           content,
           recent,
           arrivals,
+          background,
         } = event.data;
 
         add(
@@ -178,6 +179,7 @@ const requestFrom = (
             content,
             recent,
             arrivals,
+            background,
           },
           "wroteAgain",
         );

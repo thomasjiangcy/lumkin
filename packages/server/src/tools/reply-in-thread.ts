@@ -13,6 +13,7 @@ export const replyInThread = makeTool({
   replay: "safe",
   execution: "parallel",
   skippable: false,
+  endsTurn: true,
   run: ({ messageId }, { threadId }) =>
     handOff(threadId, messageId).pipe(
       Effect.map((thread) =>

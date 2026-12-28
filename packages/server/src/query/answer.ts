@@ -54,6 +54,7 @@ const readable = new Set([
   "external_threads",
   "automations",
   "automation_runs",
+  "nook_builds",
   "json_each",
   "json_tree",
 ]);
@@ -69,7 +70,8 @@ const views = `
   select message_text.seq as id, message_text.thread_id,
     local_time(message_text.sent_at) as at,
     case
-      when message_text.author_id is null or automation_runs.id is not null then 'lumkin'
+      when message_text.author_id is null or automation_runs.id is not null
+        or nook_builds.id is not null then 'lumkin'
       when people.owner = 1 then 'owner'
       else coalesce((select name from identities where person_id = people.id
         order by created_at desc, id limit 1), 'someone')
@@ -77,7 +79,8 @@ const views = `
     message_text.text
   from message_text
   left join people on people.id = message_text.author_id
-  left join automation_runs on automation_runs.thread_id = message_text.thread_id;
+  left join automation_runs on automation_runs.thread_id = message_text.thread_id
+  left join nook_builds on nook_builds.thread_id = message_text.thread_id;
 
   create temp view threads as
   select main.threads.id,
@@ -85,17 +88,19 @@ const views = `
       when main.threads.main = 1 then 'main'
       when main.threads.parent_event_id is not null then 'off main'
       when automation_runs.id is not null then 'automation'
+      when nook_builds.id is not null then 'nook'
       when external_threads.audience = 'private' then 'private chat'
       else 'group'
     end as kind,
-    coalesce(automations.name, external_threads.name) as title,
+    coalesce(automations.name, nook_builds.name, external_threads.name) as title,
     parent.seq as parent_message_id,
     local_time(main.threads.created_at) as started_at
   from main.threads
   left join message_text as parent on parent.event_id = main.threads.parent_event_id
   left join external_threads on external_threads.thread_id = main.threads.id
   left join automation_runs on automation_runs.thread_id = main.threads.id
-  left join automations on automations.id = automation_runs.automation_id;
+  left join automations on automations.id = automation_runs.automation_id
+  left join nook_builds on nook_builds.thread_id = main.threads.id;
 
   create temp view tool_calls as
   select id, thread_id, name, input, result, failed, local_time(started_at) as started_at,

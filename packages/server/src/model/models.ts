@@ -19,12 +19,20 @@ import {
   openAi,
   smallClaudeModel,
   smallModel,
+  strongestClaudeModel,
+  strongestModel,
 } from "./model.ts";
 import { connectedProviders, type Provider } from "./providers.ts";
 
 const smallModels: Partial<Record<Provider, string>> = {
   claude_plan: smallClaudeModel,
   chatgpt_plan: smallModel,
+};
+
+const strongestModels: Partial<Record<Provider, string>> = {
+  claude_plan: strongestClaudeModel,
+  anthropic_api: strongestClaudeModel,
+  chatgpt_plan: strongestModel,
 };
 
 const make = (chatGptUrl: string) =>
@@ -120,6 +128,21 @@ const make = (chatGptUrl: string) =>
       return Option.some({ provider, ...chosen, small });
     }).pipe(Effect.provide(services), Effect.orDie);
 
+    const strongest = Effect.map(currentProvider, (provider) => {
+      const name = provider === undefined ? undefined : strongestModels[provider];
+
+      return provider === undefined || name === undefined
+        ? Option.none()
+        : Option.some({ provider, name, effort: "medium" as const });
+    }).pipe(Effect.provide(services), Effect.orDie);
+
+    const chosen = ({ provider, name, effort }: Named) =>
+      Effect.gen(function* () {
+        return (yield* connectedProviders).includes(provider)
+          ? Option.some((yield* asked(provider, name, effort)).layer)
+          : Option.none();
+      }).pipe(Effect.provide(services), Effect.orDie);
+
     const check = (name: string, effort: Effort | undefined) =>
       Effect.gen(function* () {
         const provider = yield* Effect.orDie(currentProvider);
@@ -149,10 +172,16 @@ const make = (chatGptUrl: string) =>
         );
       }).pipe(Effect.provide(services), Effect.withSpan("models.check"));
 
-    return Models.of({ current, check });
+    return Models.of({ current, strongest, chosen, check });
   });
 
-type AnswersFrom = Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
+type Named = {
+  readonly provider: Provider;
+  readonly name: string;
+  readonly effort?: Effort | undefined;
+};
+
+export type AnswersFrom = Layer.Layer<Model | LanguageModel.LanguageModel, never, CurrentThread>;
 
 export class Models extends Context.Service<
   Models,
@@ -166,6 +195,8 @@ export class Models extends Context.Service<
         readonly small: AnswersFrom;
       }>
     >;
+    readonly strongest: Effect.Effect<Option.Option<Named>>;
+    readonly chosen: (named: Named) => Effect.Effect<Option.Option<AnswersFrom>>;
     readonly check: (name: string, effort: Effort | undefined) => Effect.Effect<void, string>;
   }
 >()("lumkin/Models") {

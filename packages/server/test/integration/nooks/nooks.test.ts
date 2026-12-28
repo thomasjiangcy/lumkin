@@ -108,6 +108,7 @@ it.live("knows a nook by its name however it's capitalised, in any alphabet", ()
 it.live("keeps a deleted nook for 30 days, and its names are free at once", () =>
   Effect.gen(function* () {
     const { open } = yield* NookDatabases;
+    const control = yield* Control;
     const me = yield* operatorId;
     const id = yield* addNook(recipes(me));
     const folder = yield* nookFolder(id);
@@ -125,6 +126,7 @@ it.live("keeps a deleted nook for 30 days, and its names are free at once", () =
     const deleted = yield* lastDeleted;
     yield* TestClock.adjust("1 millis");
     const another = yield* addNook(recipes(me));
+    yield* control`update nooks set changed_at = created_at where id = ${another}`;
     expect(yield* Effect.flip(bringBackNook(deleted, new Set()))).toMatchObject({
       why: "There's already a nook called Recipes.",
     });
@@ -180,4 +182,19 @@ it.live("puts back what Lumkin keeps about a nook after an update, but never its
       },
     ]);
   }).pipe(Effect.provide(Nooks)),
+);
+
+it.live("lets go of a nook that was never published after 30 days", () =>
+  Effect.gen(function* () {
+    const control = yield* Control;
+    const me = yield* operatorId;
+    yield* addNook(recipes(me));
+    const published = yield* addNook({ ...recipes(me), name: "Plants", identifier: "plants" });
+
+    yield* control`update nooks set changed_at = created_at where id = ${published}`;
+    yield* TestClock.adjust(deletedFor);
+    yield* removeDeletedNooks();
+
+    expect((yield* nooksOf(me)).map(({ id }) => id)).toEqual([published]);
+  }).pipe(Effect.provide(Layer.merge(Nooks, TestClock.layer()))),
 );

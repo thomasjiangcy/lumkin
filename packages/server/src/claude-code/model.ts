@@ -1076,6 +1076,7 @@ export const claudePlan = (options: {
         model: options.model,
         contextWindow: contextWindow(options.model),
         connection: "claude_plan" as const,
+        effort: options.effort,
       })),
     ),
     Layer.effect(

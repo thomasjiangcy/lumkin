@@ -1,0 +1,71 @@
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
+
+import { Effect, Result, Schema } from "effect";
+
+import type { Files } from "./check.ts";
+import { nookFolder } from "./databases.ts";
+
+const samplesFile = "samples.json";
+const notPart = new Set([samplesFile, ".DS_Store"]);
+
+const Samples = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ name: Schema.String, input: Schema.Json })),
+);
+
+export const draftFolder = (nookId: string) =>
+  Effect.map(nookFolder(nookId), (folder) => join(folder, "draft"));
+
+export const startDraft = Effect.fn("nooks.startDraft")(function* (nookId: string, files: Files) {
+  const folder = yield* draftFolder(nookId);
+
+  yield* Effect.promise(async () => {
+    await rm(folder, { recursive: true, force: true });
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    for (const [path, text] of Object.entries(files)) {
+      const file = join(folder, path);
+
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, text);
+    }
+  });
+});
+
+const read = async (folder: string) => {
+  const found = await readdir(folder, { recursive: true, withFileTypes: true });
+  const paths = found.flatMap((entry) =>
+    entry.isFile() ? [relative(folder, join(entry.parentPath, entry.name))] : [],
+  );
+  const texts = await Promise.all(
+    paths.map(
+      async (path) =>
+        [path.split(sep).join("/"), await readFile(join(folder, path), "utf8")] as const,
+    ),
+  );
+
+  return new Map(texts);
+};
+
+export const readDraft = Effect.fn("nooks.readDraft")(function* (nookId: string) {
+  const folder = yield* draftFolder(nookId);
+  const all = yield* Effect.promise(() => read(folder));
+  const files: Files = Object.fromEntries(
+    [...all].filter(([path]) => !notPart.has(path) && !path.startsWith("attachments/")),
+  );
+  const samples = Schema.decodeUnknownResult(Samples)(all.get(samplesFile) ?? "[]");
+
+  return {
+    files,
+    samples: Result.mapError(
+      samples,
+      () =>
+        `${samplesFile} should be a list of calls, like [{ "name": "addItem", "input": { "title": "Bread" } }].`,
+    ),
+  };
+});
+
+export const pageOf = (files: Files) =>
+  createHash("sha256")
+    .update(JSON.stringify(["page.tsx", "page.css", "look.json"].map((path) => files[path] ?? "")))
+    .digest("hex");

@@ -48,6 +48,7 @@ export const Input = Schema.Struct({
   content: Content,
   recent: Schema.optionalKey(Schema.Array(Said)),
   arrivals: Schema.optionalKey(Arrivals),
+  background: Schema.optionalKey(Schema.String),
 });
 
 export const ModelFailure = Schema.Struct({
@@ -166,7 +167,7 @@ export const logged = Tuple.map(
 );
 
 export const ThreadEvent = Schema.Union([
-  plainKind("input", Input.mapFields(Struct.omit(["recent", "arrivals"]))),
+  plainKind("input", Input.mapFields(Struct.omit(["recent", "arrivals", "background"]))),
   plainKind(
     "model-responded",
     ModelResponded.mapFields(

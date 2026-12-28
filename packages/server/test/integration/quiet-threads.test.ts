@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Layer, Option } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { notesWork } from "#notes/background.ts";
 import { Models } from "#model/models.ts";
@@ -51,6 +52,8 @@ const modelAt = (url: string) =>
         small: emulatedModel(url),
       }),
     ),
+    strongest: Effect.succeedNone,
+    chosen: () => Effect.succeedNone,
     check: () => Effect.void,
   });
 
@@ -90,6 +93,28 @@ describe("which thread is written about next", () => {
     }).pipe(Effect.provide(Services)),
   );
 });
+
+it.live("never writes notes about a thread that builds a nook", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* says(side, 9);
+    yield* ends(side, 8);
+    expect(yield* quietThread()).toBe(side);
+
+    yield* sql`insert into nook_builds ${sql.insert({
+      id: randomUUID(),
+      nook_id: randomUUID(),
+      name: "Recipes",
+      thread_id: side,
+      from_thread_id: main,
+      model: "{}",
+      designs: 1,
+      created_at: 0,
+    })}`;
+    expect(yield* quietThread()).toBeUndefined();
+  }).pipe(Effect.provide(Services)),
+);
 
 describe("writing about the next thread", () => {
   it.live("goes straight on until there's nothing left, and then looks every 30 seconds", () =>

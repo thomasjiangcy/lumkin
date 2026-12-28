@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
 import { messageSent, waitingMessages } from "#automations/messages.ts";
+import { endBuildTurn } from "#nooks/builds.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
 import { callsPending } from "./calls.ts";
@@ -41,6 +42,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
       if (reason === "failed") {
         yield* recordFailure(claim.threadId);
       }
+      yield* endBuildTurn(claim.threadId);
 
       return true;
     }),

@@ -71,6 +71,8 @@ const modelsAt = (small: string, main: string) =>
         small: emulatedModel(small),
       }),
     ),
+    strongest: Effect.succeedNone,
+    chosen: () => Effect.succeedNone,
     check: () => Effect.void,
   });
 

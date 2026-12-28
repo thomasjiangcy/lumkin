@@ -8,7 +8,7 @@ const description = `Runs one SQLite SELECT over everything you keep: every thre
 
 Tables:
 - messages (id, thread_id, at, who, text): who is owner, lumkin, or someone else's name.
-- threads (id, kind, title, parent_message_id, started_at): kind is main, off main, private chat, group or automation.
+- threads (id, kind, title, parent_message_id, started_at): kind is main, off main, private chat, group, automation or nook, which is where you built or changed the nook it's called.
 - tool_calls (id, thread_id, name, input, result, failed, started_at, finished_at): input is JSON. Tools change over time, so older calls can have names you don't have now: list the names first, and never call one you don't have.
 - calendar (id, on_date, title, starts, ends, all_day, calendar, service, place, notes, repeats, added_by, busy, visibility): a row for each date of a repeating event, from two years ago to two years ahead. All-day events end at midnight after their last day. service is where that calendar is from, or null for Lumkin's own. busy is 0 for what takes up no time, like a birthday. visibility is default, public or private.
 

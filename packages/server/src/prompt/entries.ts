@@ -121,7 +121,18 @@ const arrived = (timeZone: string, arrivals: Message["arrivals"] = { told: [], n
 };
 
 const message = (
-  { id, at, timeZone, guest, automationId, forwardedFrom, content, recent, arrivals }: Message,
+  {
+    id,
+    at,
+    timeZone,
+    guest,
+    automationId,
+    forwardedFrom,
+    content,
+    recent,
+    arrivals,
+    background,
+  }: Message,
   files: Loaded,
   hasWorkspace: boolean,
 ) => {
@@ -144,7 +155,12 @@ const message = (
         ? parts.map((part) =>
             part.type === "text" ? { ...part, text: untagged(part.text) } : part,
           )
-        : [...parts, ...recently(timeZone, recent), ...arrived(timeZone, arrivals)],
+        : [
+            ...parts,
+            ...recently(timeZone, recent),
+            ...arrived(timeZone, arrivals),
+            ...(background === undefined ? [] : [{ type: "text", text: background } as const]),
+          ],
       closeTag("message"),
     ),
   );
