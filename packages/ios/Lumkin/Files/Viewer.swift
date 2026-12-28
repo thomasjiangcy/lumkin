@@ -8,6 +8,7 @@ struct PictureViewer: View {
   @Environment(\.dismiss) private var dismiss
   @State private var shown: Int
   @State private var place: ScrollPosition
+  @State private var onPhone: [Int: URL] = [:]
 
   init(files: [SentFile], first: Int) {
     self.files = files
@@ -25,10 +26,14 @@ struct PictureViewer: View {
               ForEach(files.indices, id: \.self) { index in
                 Group {
                   if files[index].isVideo {
-                    VideoPage(file: files[index], isShown: index == shown)
-                      .padding(room.safeAreaInsets)
+                    VideoPage(file: files[index], isShown: index == shown) {
+                      onPhone[index] = $0
+                    }
+                    .padding(room.safeAreaInsets)
                   } else {
-                    PicturePage(file: files[index], isNear: abs(index - shown) < 2)
+                    PicturePage(file: files[index], isNear: abs(index - shown) < 2) {
+                      onPhone[index] = $0
+                    }
                   }
                 }
                 .frame(width: room.size.width, height: room.size.height)
@@ -70,16 +75,23 @@ struct PictureViewer: View {
           }
         }
         ToolbarItem(placement: .primaryAction) {
-          let shared = SharedPicture(file: file, source: shelf.source)
-          if let small = shelf.smallPicture(of: file) {
-            ShareLink(item: shared, preview: SharePreview(name, image: Image(uiImage: small)))
+          if let place = onPhone[shown] {
+            share(place)
           } else {
-            ShareLink(item: shared, preview: SharePreview(name))
+            share(SharedPicture(file: file, source: shelf.source))
           }
         }
       }
     }
     .preferredColorScheme(.dark)
+  }
+
+  @ViewBuilder private func share(_ shared: some Transferable) -> some View {
+    if let small = shelf.smallPicture(of: file) {
+      ShareLink(item: shared, preview: SharePreview(name, image: Image(uiImage: small)))
+    } else {
+      ShareLink(item: shared, preview: SharePreview(name))
+    }
   }
 
   private var file: SentFile { files[shown] }
@@ -108,6 +120,7 @@ private nonisolated struct SharedPicture: Transferable {
 private struct PicturePage: View {
   let file: SentFile
   let isNear: Bool
+  let isOnPhone: (URL) -> Void
 
   @Environment(FileShelf.self) private var shelf
   @State private var whole: UIImage?
@@ -131,7 +144,9 @@ private struct PicturePage: View {
       guard isNear else { return whole = nil }
 
       do {
-        whole = try await shelf.source.picture(of: file, atLeast: 3000)
+        let place = try await shelf.source.fetch(file)
+        isOnPhone(place)
+        whole = try await FileShelf.read(place, atLeast: 3000)
       } catch {
         hasFailed = !Task.isCancelled
       }
@@ -142,6 +157,7 @@ private struct PicturePage: View {
 private struct VideoPage: View {
   let file: SentFile
   let isShown: Bool
+  let isOnPhone: (URL) -> Void
 
   @Environment(FileShelf.self) private var shelf
   @State private var player: AVPlayer?
@@ -160,7 +176,9 @@ private struct VideoPage: View {
     .onChange(of: isShown, initial: true) {
       if isShown {
         if player == nil {
-          player = shelf.source.asset(file).map { AVPlayer(playerItem: AVPlayerItem(asset: $0)) }
+          let asset = shelf.source.asset(file)
+          player = asset.map { AVPlayer(playerItem: AVPlayerItem(asset: $0)) }
+          if let asset, asset.url.isFileURL { isOnPhone(asset.url) }
         }
         player?.play()
       } else {
