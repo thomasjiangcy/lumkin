@@ -3,7 +3,7 @@ const longest = 2000;
 export const addressOf = (id: string, path: string) => {
   const home = `/nooks/${id}`;
   const base = new URL("https://nook.invalid");
-  const url = URL.parse(`${home}${path}`, base);
+  const url = URL.parse(`${home}${path.replaceAll(/%(?![0-9a-f]{2})/gi, "%25")}`, base);
 
   return url !== null &&
     path.startsWith("/") &&

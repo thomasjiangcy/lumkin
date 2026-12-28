@@ -49,8 +49,8 @@ export const RunNook = Mount.make(
             const address = addressOf(id, message.path);
 
             if (address !== undefined) {
-              history.pushState(null, "", address);
-              showRoute();
+              yield* Effect.ignore(Effect.try(() => history.pushState(null, "", address)));
+              tell({ type: "route", path: pathIn(id, address) });
             }
             return;
           }
@@ -93,7 +93,9 @@ export const RunNook = Mount.make(
       );
       yield* Stream.fromEventListener<MessageEvent>(window, "message").pipe(
         Stream.filter(({ source }) => source === frame.contentWindow),
-        Stream.mapEffect(({ data }) => answer(data), { concurrency: "unbounded" }),
+        Stream.mapEffect(({ data }) => Effect.ignoreCause(answer(data)), {
+          concurrency: "unbounded",
+        }),
         Stream.runDrain,
       );
 

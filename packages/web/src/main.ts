@@ -3,8 +3,7 @@ import { BrowserHost, BrowserRouter } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { Id } from "@lumkin/api/ids.ts";
-
+import { askAt, canReturnTo, nookAt } from "#pages/addresses.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
@@ -28,18 +27,6 @@ const { hash } = location;
 if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
-
-const askAt = (path: string) => {
-  const id = /^\/asks\/(.+)$/.exec(path)?.[1];
-
-  return Schema.is(Id)(id) ? id : null;
-};
-
-const nookAt = (path: string) => {
-  const id = /^\/nooks\/([^/?]+)/.exec(path)?.[1];
-
-  return Schema.is(Id)(id) ? id : null;
-};
 
 const reconnectingAt = (path: string) => {
   const kind = /^\/reconnect\/(.+)$/.exec(path)?.[1];
@@ -131,11 +118,7 @@ const page = (root: HTMLElement) => {
     return BrowserHost.mount(SignInPage, {}, root).pipe(
       Layer.provide([
         UsePasskey.layer,
-        askAt(next) !== null ||
-        nookAt(next) !== null ||
-        /^\/download\/[0-9a-f]{64}(\?|$)/.test(next)
-          ? OpenThread.layerTo(next)
-          : OpenThread.layer,
+        canReturnTo(next) ? OpenThread.layerTo(next) : OpenThread.layer,
       ]),
     );
   }

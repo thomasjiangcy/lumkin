@@ -87,6 +87,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
         return HttpServerResponse.text(html, { contentType: "text/html; charset=utf-8" }).pipe(
           HttpServerResponse.setHeaders({
             "content-security-policy": sealed,
+            "connection-allowlist": "()",
             "cache-control": "no-store",
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",

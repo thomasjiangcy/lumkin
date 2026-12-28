@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Stream } from "effect";
+import { Context, Effect, Layer, PubSub, Stream } from "effect";
 import type { Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
@@ -28,6 +28,7 @@ export class NookServer extends Context.Service<
     NookServer,
     Effect.gen(function* () {
       const { nooks, updates } = yield* HttpApiClient.make(LumkinApi);
+      const older = yield* PubSub.unbounded<void>();
 
       const live = (id: string) =>
         nooks.live({ params: { id } }).pipe(
@@ -49,6 +50,7 @@ export class NookServer extends Context.Service<
                 update.type === "listening" ||
                 (update.type === "nook-changed" && update.nookId === id),
             ),
+            Stream.merge(Stream.fromPubSub(older)),
             Stream.mapEffect(() => live(id)),
             Stream.catchTag("Unauthorized", () => Stream.fromEffect(signIn)),
             Stream.catchCause(() => Stream.empty),
@@ -59,7 +61,9 @@ export class NookServer extends Context.Service<
             Effect.map(({ value }) => ({ value })),
             Effect.catchTags({
               NookRefused: ({ message }) => Effect.succeed({ refused: message }),
-              Conflict: () => Effect.succeed({ refused: words.nookPageNewer }),
+              NotFound: () => Effect.succeed({ refused: words.nookPageGone }),
+              Conflict: () =>
+                Effect.as(PubSub.publish(older, undefined), { refused: words.nookPageNewer }),
               Unauthorized: () => signIn,
             }),
             Effect.catchCause(() => Effect.succeed({ refused: words.nookPageNoAnswer })),

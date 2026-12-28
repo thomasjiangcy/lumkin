@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import type { Page } from "playwright-core";
 
 import { type Home, second, twoPeople } from "../home.ts";
-import { signedInTab, withBrowser } from "./browsing.ts";
+import { inWholeBrowser, signedInTab, withBrowser } from "./browsing.ts";
 import { publishingIn, startThings, withColumn } from "./publishing-things.ts";
 import { offer, things } from "./sample-nook.ts";
 import { publishNook } from "#nooks/publishing.ts";
@@ -103,6 +103,13 @@ it.live("asks for a refresh when the page is older than the nook", () =>
         await inside(tab).getByRole("textbox", { name: "Name" }).fill("Eggs");
         await inside(tab).getByRole("button", { name: "Save" }).click();
         await inside(tab).getByText("This nook has changed. Refresh to go on.").waitFor();
+        await tab.getByRole("button", { name: "Refresh" }).click();
+        await inside(tab).getByText("Bread").waitFor();
+        expect(await tab.locator("iframe").getAttribute("src")).toContain(
+          `/versions/${first + 1}/`,
+        );
+        await tab.goBack();
+        expect(tab.url()).toBe("about:blank");
       });
     }),
   ),
@@ -186,6 +193,13 @@ const refusals: Readonly<Record<string, string>> = {
   "adding a page as text": "document.body.innerHTML = '<iframe></iframe>'",
   "writing a page": "document.write('<p>')",
   "calling someone": "new RTCPeerConnection()",
+  "opening another kind of connection": "new WebTransport('https://example.com')",
+  "loading a style sheet that loads things": "new XSLTProcessor()",
+  "putting links back": "Object.defineProperty(Document.prototype, 'createElement', { value: 1 })",
+  "making a link of its own": "class extends HTMLLinkElement {}",
+  "taking a link from another document":
+    "document.implementation.createDocument('http://www.w3.org/1999/xhtml', 'link')",
+  "adding a link as text": "document.body.setHTML('<link>', { sanitizer: { elements: ['link'] } })",
 };
 
 const leaks: Readonly<Record<string, string>> = {
@@ -242,6 +256,139 @@ it.live("keeps a nook's page from everything but its own functions", () =>
         await tab.goto(url);
         expect(reached).toContain("GET /");
       });
+    }),
+  ),
+);
+
+it.live("sends the headers that seal a nook's page, and only lets that page hold one", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id, first } = yield* thingsIn(home);
+      const browser = yield* withBrowser;
+      const tab = yield* signedInTab(browser, home, me.id);
+      const policyOf = async (path: string) =>
+        (await tab.goto(`${home.url}${path}`))?.headers()["content-security-policy"]?.split("; ");
+
+      yield* Effect.promise(async () => {
+        const answer = await tab.goto(`${home.url}/api/nooks/${id}/versions/${first}/page`);
+
+        expect(answer?.headers()).toMatchObject({
+          "content-security-policy": [
+            "sandbox allow-scripts allow-forms",
+            "default-src 'none'",
+            "script-src 'unsafe-inline'",
+            "style-src 'unsafe-inline'",
+            "img-src data: blob:",
+            "font-src data:",
+            "form-action 'none'",
+            "base-uri 'none'",
+            "frame-ancestors 'self'",
+            "require-trusted-types-for 'script'",
+            "trusted-types 'none'",
+          ].join("; "),
+          "connection-allowlist": "()",
+          "referrer-policy": "no-referrer",
+        });
+        expect(await policyOf(`/nooks/${id}`)).toContain("frame-src 'self'");
+        expect((await policyOf("/"))?.filter((rule) => rule.startsWith("frame-"))).toEqual([
+          "frame-ancestors 'none'",
+        ]);
+        await tab.goto(`${home.url}/nooks/${id}`);
+        expect(await tab.locator("iframe").getAttribute("sandbox")).toBe(
+          "allow-scripts allow-forms",
+        );
+      });
+    }),
+  ),
+);
+
+it.live("listens only to the nook, and only so much", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const browser = yield* withBrowser;
+      const tab = yield* signedInTab(browser, home, me.id);
+      const at = `${home.url}/nooks/${id}`;
+      let told = 0;
+
+      yield* Effect.promise(async () => {
+        tab.on("request", (request) => {
+          told += request.url().endsWith("/page-failures") ? 1 : 0;
+        });
+        await tab.goto(at);
+        const frame = await nookFrame(tab);
+
+        await tab.evaluate("postMessage({ type: 'go', path: '/elsewhere' })");
+        await frame.evaluate(
+          "for (let n = 0; n < 9; n++) parent.postMessage({ type: 'broke', message: 'x' }, '*')",
+        );
+        await tab.evaluate("history.pushState = () => { throw new Error('Too often') }");
+        await inside(tab).getByRole("button", { name: "Milk" }).click();
+        await inside(tab).getByRole("heading", { name: "Milk" }).waitFor();
+        expect(tab.url()).toBe(at);
+        expect(told).toBe(5);
+      });
+    }),
+  ),
+);
+
+it.live("asks them to sign in again, or to update a browser that can't seal a nook", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const browser = yield* withBrowser;
+      const tab = yield* signedInTab(browser, home, me.id);
+      const old = yield* signedInTab(browser, home, me.id);
+      const at = `/nooks/${id}`;
+
+      yield* Effect.promise(async () => {
+        await old.addInitScript("delete window.trustedTypes");
+        await old.goto(home.url + at);
+        await old.getByText("Update your browser to open nooks.").waitFor();
+        expect(await old.locator("iframe").count()).toBe(0);
+
+        await tab.goto(home.url + at);
+        await inside(tab).getByText("Bread").waitFor();
+        await tab.context().clearCookies();
+        await inside(tab).getByRole("button", { name: "Milk" }).click();
+        await tab.waitForURL(`${home.url}/sign-in?next=**`);
+        expect(new URL(tab.url()).searchParams.get("next")).toBe(`${at}/items/2`);
+      });
+    }),
+  ),
+);
+
+const lookups: ReadonlyArray<string> = [
+  "location.href = OUT",
+  "document.body.appendChild(Object.assign(document.createElement('a'), { href: OUT })).click()",
+  "document.body.appendChild(Object.assign(document.createElement('form'), { action: OUT })).submit()",
+  "document.head.append(Object.assign(document.createElement('meta'), { httpEquiv: 'refresh', content: '0;url=' + OUT }))",
+  "document.body.appendChild(Object.assign(document.createElement('iframe'), { src: OUT }))",
+  "document.body.appendChild(Object.assign(document.createElement('iframe'), { src: OUT, sandbox: '', hidden: true }))",
+];
+
+it.live("never even looks up an address for a nook", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const { url } = yield* outside;
+      const looked = yield* inWholeBrowser(home, me.id, async (tab) => {
+        for (const [index, code] of lookups.entries()) {
+          await tab.goto(`${home.url}/nooks/${id}`);
+          await (
+            await nookFrame(tab)
+          )
+            .evaluate(code.replaceAll("OUT", JSON.stringify(`https://nook-${index}.lumkin.test/`)))
+            .catch(() => {});
+          await tab.waitForTimeout(150);
+        }
+        await tab.goto(url);
+        await tab.evaluate("location.href = 'https://plain.lumkin.test/'").catch(() => {});
+        await tab.waitForTimeout(300);
+      });
+
+      expect(looked).toContain("plain.lumkin.test");
+      expect(looked.match(/nook-\d\.lumkin\.test/g)).toBeNull();
     }),
   ),
 );

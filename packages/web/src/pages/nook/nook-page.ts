@@ -12,6 +12,7 @@ import { RunNook } from "./run-nook.ts";
 import { NookServer } from "./server.ts";
 
 const Found = Schema.NullOr(LiveNook);
+const mostReloads = 3;
 
 export const NookPageMessage = UiSchema.TaggedEnum({
   FoundNook: { nook: Found },
@@ -40,10 +41,13 @@ export const NookPageNoDeps = Html.component({
     shown: Schema.NullOr(Schema.Int),
     times: Schema.Int,
     loaded: Schema.Boolean,
+    drawn: Schema.Int,
+    settled: Schema.Boolean,
+    reloads: Schema.Int,
   }),
   message: NookPageMessage,
 }).make({
-  init: () => ({ shown: null, times: 0, loaded: false }),
+  init: () => ({ shown: null, times: 0, loaded: false, drawn: 0, settled: false, reloads: 0 }),
   subscriptions: ({ model, props }) => [
     model.nook === undefined && following("find", props.id),
     model.loaded && following("changes", props.id),
@@ -56,10 +60,25 @@ export const NookPageNoDeps = Html.component({
         shown: (shown) => shown ?? nook?.version ?? null,
         times: (times) => times + 1,
       }),
-    LoadedNook: ($) => $.evolve({ loaded: true }),
-    ClickedRefresh: ($) => $.evolve({ shown: $.model.nook?.version ?? null }),
+    LoadedNook: ($) =>
+      !$.model.settled
+        ? $.evolve({ loaded: true, settled: true })
+        : $.model.reloads === mostReloads
+          ? $.model
+          : $.evolve({
+              drawn: (drawn) => drawn + 1,
+              settled: false,
+              reloads: (reloads) => reloads + 1,
+            }),
+    ClickedRefresh: ($) =>
+      $.evolve({
+        shown: $.model.nook?.version ?? null,
+        drawn: (drawn) => drawn + 1,
+        settled: false,
+        reloads: 0,
+      }),
   },
-  view: (h, { nook, shown, times }) => {
+  view: (h, { nook, shown, times, drawn }) => {
     const { id, sealed } = h.props;
 
     return h.main.class("nook-page").children(
@@ -81,6 +100,7 @@ export const NookPageNoDeps = Html.component({
             ? Instead(h, words.nookPageOldBrowser)
             : shown !== null &&
               h.iframe
+                .key(`nook-${drawn}`)
                 .attrs({
                   title: nook.name,
                   src: `/api/nooks/${id}/versions/${shown}/page`,

@@ -10,6 +10,7 @@ it("gives each of a nook's screens an address, and finds it again", () => {
     ["/items/3", `/nooks/${id}/items/3`],
     ["/done?by=day&n=2", `/nooks/${id}/done?by=day&n=2`],
     ["/a b", `/nooks/${id}/a%20b`],
+    ["/search/100%", `/nooks/${id}/search/100%25`],
   ] as const) {
     expect(addressOf(id, path)).toBe(address);
     expect(addressOf(id, pathIn(id, address))).toBe(address);

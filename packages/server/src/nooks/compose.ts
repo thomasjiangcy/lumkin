@@ -71,7 +71,11 @@ const inScript = (code: string) =>
 const inStyle = (css: string) => css.replaceAll(/<(?=\/style)/gi, "\\3C ");
 const inText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-const seal = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "XSLTProcessor"]) delete globalThis[name];
+const seal = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "XSLTProcessor", "HTMLLinkElement"]) delete globalThis[name];
+delete DOMImplementation.prototype.createDocument;
+delete Element.prototype.setHTML;
+delete ShadowRoot.prototype.setHTML;
+delete Document.parseHTML;
 {
   const { apply } = Reflect;
   const { toLowerCase, endsWith } = String.prototype;

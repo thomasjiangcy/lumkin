@@ -37,6 +37,19 @@ it.live("keeps the version that's open until they refresh", () =>
   }),
 );
 
+it.live("opens the nook again when its page reloads itself, but not for ever", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true });
+    const running = RunNook({ id, version: 1, times: 1 });
+
+    scene.subscription(scene.subscriptions[0]!, found(1)).expectMount(running).fire(frame, "load");
+    for (const _ of [1, 2, 3]) {
+      scene.fire(frame, "load").expectMount(running).fire(frame, "load");
+    }
+    scene.fire(frame, "load").fire(frame, "load");
+  }),
+);
+
 it.live("says when there's no nook, or no safe way to show it", () =>
   Effect.gen(function* () {
     const gone = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true });

@@ -20,7 +20,15 @@ const having = (found: typeof LiveNook.Type | null) =>
 export const NookPageCases = Case.make(NookPageNoDeps, {
   newer: {
     props,
-    model: { nook: { ...nook, version: 2 }, shown: 1, times: 2, loaded: true },
+    model: {
+      nook: { ...nook, version: 2 },
+      shown: 1,
+      times: 2,
+      loaded: true,
+      drawn: 0,
+      settled: true,
+      reloads: 0,
+    },
     layer: having(nook),
   },
   "long-name": {

@@ -183,7 +183,7 @@ pnpm --filter @lumkin/ios pictures
 The system tests run Lumkin as a real process, from source by default, and use Chromium for its pages. Install it once, and again when `playwright-core` is upgraded:
 
 ```bash
-pnpm --filter @lumkin/server exec playwright-core install --only-shell chromium
+pnpm --filter @lumkin/server exec playwright-core install chromium
 ```
 
 To run the system tests against a built executable instead:
