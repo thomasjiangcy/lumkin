@@ -323,10 +323,12 @@
 		A10000000000000000000025 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Debug-Info.plist";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code that connects this app to Lumkin, and to take photos and videos you send.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record sound in videos you send.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save photos and videos from Lumkin.";
@@ -343,9 +345,11 @@
 		A10000000000000000000026 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code that connects this app to Lumkin, and to take photos and videos you send.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record sound in videos you send.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save photos and videos from Lumkin.";

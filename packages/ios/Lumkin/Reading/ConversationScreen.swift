@@ -280,7 +280,7 @@ struct ConversationScreen: View {
 }
 
 private final class Place {
-  static let conversation = "conversation"
+  nonisolated static let conversation = "conversation"
 
   var earlierShown = 0
   var isNearEarliest = false

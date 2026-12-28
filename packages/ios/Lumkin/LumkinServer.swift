@@ -15,7 +15,7 @@ nonisolated private struct Update: Decodable {
   }
 }
 
-nonisolated private class NoRedirects: NSObject, URLSessionTaskDelegate {
+nonisolated private class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,

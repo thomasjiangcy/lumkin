@@ -178,6 +178,21 @@ const eyesIn = (drawing = "") =>
     return `CGRect(x: ${x}, y: ${round(y - down)}, width: ${2 * across}, height: ${2 * down})`;
   });
 
+const iconSize = 1024;
+
+const onIcon = (d = "") => {
+  const scale = 30;
+  const inset = (iconSize - flame.size * scale) / 2;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${iconSize}" height="${iconSize}" viewBox="0 0 ${iconSize} ${iconSize}"><path transform="translate(${inset} ${inset}) scale(${scale})" d="${d}"/></svg>\n`;
+};
+
+const iconFill = (color = "") => ({
+  solid: `srgb:${[1, 3, 5]
+    .map((at) => (Number.parseInt(color.slice(at, at + 2), 16) / 255).toFixed(5))
+    .join(",")},1.00000`,
+});
+
 const extension = (type: string, lines: ReadonlyArray<string>) =>
   `nonisolated extension ${type} {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
 
@@ -190,7 +205,46 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${flame.size}" height="${flame.size}" viewBox="0 0 ${flame.size} ${flame.size}">${filled("flame", flame.outer)}${filled("flame-heart", flame.heart)}${filled("flame-eye", flame.eyes)}</svg>\n`;
   };
 
+  const iconColour = (name: string) => {
+    const color = design.colors.find((one) => one.name === name);
+
+    return { day: iconFill(color?.day), night: iconFill(color?.night) };
+  };
+  const sky = iconColour("bg");
+  const layers = [
+    { name: "eyes", colour: iconColour("flame-eye"), tinted: "#000000", d: flame.eyes },
+    { name: "heart", colour: iconColour("flame-heart"), tinted: "#ffffff", d: flame.heart },
+    { name: "outer", colour: iconColour("flame"), tinted: "#a0a0a0", d: flame.outer },
+  ];
+
   return {
+    "AppIcon.icon/icon.json": `${JSON.stringify(
+      {
+        "fill-specializations": [{ value: sky.day }, { appearance: "dark", value: sky.night }],
+        groups: [
+          {
+            layers: layers.map(({ name, colour, tinted }) => ({
+              name,
+              "image-name": `${name}.svg`,
+              glass: false,
+              "fill-specializations": [
+                { value: colour.day },
+                { appearance: "dark", value: colour.night },
+                { appearance: "tinted", value: iconFill(tinted) },
+              ],
+            })),
+            shadow: { kind: "none", opacity: 0 },
+            translucency: { enabled: false, value: 0 },
+          },
+        ],
+        "supported-platforms": { squares: "shared" },
+      },
+      null,
+      2,
+    )}\n`,
+    ...Object.fromEntries(
+      layers.map(({ name, d }) => [`AppIcon.icon/Assets/${name}.svg`, onIcon(d)]),
+    ),
     "Values.swift": [
       "import SwiftUI\n",
       extension(
