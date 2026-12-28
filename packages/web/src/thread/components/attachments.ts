@@ -12,16 +12,18 @@ import { aboutWords } from "./file-notes.ts";
 import { VideoPlayer } from "./video-player.ts";
 import { words } from "#words.ts";
 
+const Upload = Schema.TaggedUnion({
+  Uploading: { progress: Schema.Finite, preview: Schema.NullOr(Schema.String) },
+  Uploaded: { hash: Schema.String, dimensions: Schema.optionalKey(Dimensions) },
+  Failed: { failure: Schema.String },
+});
+
 export const Attached = Schema.Struct({
   key: Schema.String,
   name: Schema.String,
   mediaType: Schema.String,
   size: Schema.Int,
-  preview: Schema.NullOr(Schema.String),
-  progress: Schema.NullOr(Schema.Finite),
-  hash: Schema.NullOr(Schema.String),
-  failure: Schema.NullOr(Schema.String),
-  dimensions: Schema.optionalKey(Dimensions),
+  upload: Upload,
 });
 export type Attached = typeof Attached.Type;
 
@@ -102,29 +104,43 @@ export const SentFile = <M>(
     : DownloadCard(h, { hash: file.hash, name, below }).key(key);
 };
 
+const pictureOf = ({ mediaType, upload }: Attached) => {
+  switch (upload._tag) {
+    case "Uploading":
+      return upload.preview;
+    case "Uploaded":
+      return pictures.has(mediaType) ? `/files/${upload.hash}` : null;
+    case "Failed":
+      return null;
+  }
+};
+
 export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: string) => M) => {
-  const uploading = file.progress !== null;
-  const failed = file.failure !== null;
-  const shownAsPicture = file.preview !== null && !failed;
+  const { upload } = file;
+  const uploading = upload._tag === "Uploading";
+  const failed = upload._tag === "Failed";
+  const picture = pictureOf(file);
 
   return h.div
     .key(file.key)
     .class(
       "attached",
-      shownAsPicture ? "picture" : "file",
+      picture === null ? "file" : "picture",
       uploading && "uploading",
       failed && "unattached",
     )
     .attr("title", file.name)
     .children(
-      shownAsPicture
-        ? h.img.attrs({ src: file.preview ?? "", alt: file.name })
+      picture !== null
+        ? h.img.attrs({ src: picture, alt: file.name })
         : [
             h.span.class("file-mark").children(Icon(h, File)),
             FileWords(
               h,
               file.name,
-              file.failure ?? `${kindOf(file.mediaType, file.name)} · ${sizeOf(file.size)}`,
+              failed
+                ? upload.failure
+                : `${kindOf(file.mediaType, file.name)} · ${sizeOf(file.size)}`,
               failed,
             ),
           ],
@@ -135,7 +151,7 @@ export const AttachedFile = <M>(h: Html.H<M>, file: Attached, removed: (key: str
             role: "progressbar",
             "aria-label": words.filesUploadingNamed({ name: file.name }),
           })
-          .style({ "--progress": String(file.progress) }),
+          .style({ "--progress": String(upload.progress) }),
       h.button
         .class("remove", "reach")
         .attrs({ type: "button", "aria-label": words.filesRemove({ name: file.name }) })

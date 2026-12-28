@@ -37,6 +37,10 @@ it.live("keeps a card as it is when the browser won't copy, with its text there 
 
         return page.evaluate<string>("getSelection().toString()");
       };
+      const openNext = async (next: string) => {
+        await button(next).click();
+        await refused.waitFor({ state: "detached" });
+      };
       await page.context().grantPermissions([]);
       await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Set it all up.");
       await button("Send").click();
@@ -48,12 +52,12 @@ it.live("keeps a card as it is when the browser won't copy, with its text there 
       expect(await refused.innerText()).toBe("Couldn't copy. Select it and copy it yourself.");
       expect(await selecting(`${url}/invite#`)).toMatch(new RegExp(`^${url}/invite#[\\w-]{43}$`));
 
-      await button("Add a machine").click();
+      await openNext("Add a machine");
       await button("Copy the command").click();
       await refused.waitFor();
       expect(await selecting(`curl -fsSL ${url}/join`)).toMatch(/\| sh -s [\w-]+$/);
 
-      await button("Connect the Lumkin app").click();
+      await openNext("Connect the Lumkin app");
       await button("Use passkey").click();
       await button("Copy code").click();
       await refused.waitFor();
@@ -63,7 +67,7 @@ it.live("keeps a card as it is when the browser won't copy, with its text there 
       await button("Connect Google").click();
       await page.getByRole("textbox", { name: "Client ID" }).fill("made-up");
       await button("Copy the return address").click();
-      await refused.waitFor();
+      await page.getByRole("dialog").getByRole("alert").waitFor();
       expect(await page.getByRole("textbox", { name: "Client ID" }).inputValue()).toBe("made-up");
       expect(await selecting(`${url}/connections/google/finish`)).toBe(
         `${url}/connections/google/finish`,

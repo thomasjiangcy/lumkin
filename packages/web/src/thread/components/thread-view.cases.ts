@@ -1070,17 +1070,13 @@ type Attached = Model["attached"][number];
 const attaching = (
   key: string,
   from: ReturnType<typeof file>,
-  changes: Partial<Attached> = {},
+  upload: Attached["upload"] = { _tag: "Uploaded", hash: from.hash },
 ): Attached => ({
   key,
   name: from.name,
   mediaType: from.mediaType,
   size: from.size,
-  preview: from.mediaType.startsWith("image/") ? `/files/${from.hash}` : null,
-  progress: null,
-  hash: from.hash,
-  failure: null,
-  ...changes,
+  upload,
 });
 const film = file("video", "onsen-walk.mov", "video/quicktime", 1_400_000_000);
 
@@ -1661,8 +1657,12 @@ export const ThreadViewCases = Case.make(ThreadView, {
       draft: "Which of these has the better view from the room?",
       attached: [
         attaching("file-1", dusk),
-        attaching("file-2", larches, { progress: 0.35, hash: null }),
-        attaching("file-3", quote, { progress: 0.8, hash: null }),
+        attaching("file-2", larches, {
+          _tag: "Uploading",
+          progress: 0.35,
+          preview: `/files/${larches.hash}`,
+        }),
+        attaching("file-3", quote, { _tag: "Uploading", progress: 0.8, preview: null }),
       ],
     }),
     layer: showing(history),
@@ -1691,7 +1691,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
       draft: "Here's the walk to the onsen",
       attached: [
         attaching("file-1", dusk),
-        attaching("file-2", film, { hash: null, failure: "Too large: at most 1 GB" }),
+        attaching("file-2", film, { _tag: "Failed", failure: "Too large: at most 1 GB" }),
       ],
     }),
     layer: showing(history),

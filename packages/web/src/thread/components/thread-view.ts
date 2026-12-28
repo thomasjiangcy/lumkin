@@ -123,6 +123,11 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
   );
 }
 
+const changeUpload =
+  (key: string, change: (upload: Attached["upload"]) => Attached["upload"]) =>
+  (attached: ReadonlyArray<Attached>) =>
+    attached.map((file) => (file.key === key ? { ...file, upload: change(file.upload) } : file));
+
 export class UploadFile extends Command.Service<UploadFile>()("thread/UploadFile", {
   args: { key: Schema.String, file: Schema.instanceOf(File) },
   success: ThreadViewMessage,
@@ -385,10 +390,10 @@ export const ThreadView = Html.component({
             name: file.name,
             mediaType: file.type || "application/octet-stream",
             size: file.size,
-            preview: null,
-            progress: file.size <= maxUploadBytes ? 0 : null,
-            hash: null,
-            failure: file.size <= maxUploadBytes ? null : tooLarge,
+            upload:
+              file.size <= maxUploadBytes
+                ? { _tag: "Uploading" as const, progress: 0, preview: null }
+                : { _tag: "Failed" as const, failure: tooLarge },
           })),
         ],
       }).run(...fits.map(({ key, file }) => UploadFile.make({ key, file })));
@@ -397,53 +402,39 @@ export const ThreadView = Html.component({
     DraggedFilesOut: ($) => $.evolve({ dropping: false }),
     ShowedPreview: ($, { key, url }) =>
       $.evolve({
-        attached: (attached) =>
-          attached.map((file) => (file.key === key ? { ...file, preview: url } : file)),
+        attached: changeUpload(key, (upload) =>
+          upload._tag === "Uploading" ? { ...upload, preview: url } : upload,
+        ),
       }),
     UploadProgressed: ($, { key, progress }) =>
       $.evolve({
-        attached: (attached) =>
-          attached.map((file) => (file.key === key ? { ...file, progress } : file)),
+        attached: changeUpload(key, (upload) =>
+          upload._tag === "Uploading" ? { ...upload, progress } : upload,
+        ),
       }),
     Uploaded: ($, { key, hash, dimensions }) =>
       $.evolve({
-        attached: (attached) =>
-          attached.map((file) =>
-            file.key === key
-              ? {
-                  ...file,
-                  hash,
-                  ...(dimensions === undefined ? {} : { dimensions }),
-                  progress: null,
-                  preview: pictures.has(file.mediaType) ? `/files/${hash}` : null,
-                }
-              : file,
-          ),
+        attached: changeUpload(key, () => ({
+          _tag: "Uploaded",
+          hash,
+          ...(dimensions === undefined ? {} : { dimensions }),
+        })),
       }),
     FailedUpload: ($, { key, failure }) =>
       $.evolve({
-        attached: (attached) =>
-          attached.map((file) =>
-            file.key === key ? { ...file, progress: null, failure, preview: null } : file,
-          ),
+        attached: changeUpload(key, () => ({ _tag: "Failed", failure })),
       }),
     RequestedSend: ($) => {
       const text = $.model.draft.trim();
       const key = `sent-${$.model.count + 1}`;
-      const files = $.model.attached.flatMap(({ hash, name, mediaType, size, dimensions }) =>
-        hash === null
-          ? []
-          : [
-              {
-                type: "file" as const,
-                hash,
-                name,
-                mediaType,
-                size,
-                ...(dimensions === undefined ? {} : { dimensions }),
-              },
-            ],
-      );
+      const files = $.model.attached.flatMap(({ name, mediaType, size, upload }) => {
+        if (upload._tag !== "Uploaded") {
+          return [];
+        }
+        const { _tag, ...stored } = upload;
+
+        return [{ type: "file" as const, name, mediaType, size, ...stored }];
+      });
 
       return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
         ? $.model
@@ -479,11 +470,11 @@ export const ThreadView = Html.component({
             name: file.name ?? words.filesUntitled,
             mediaType: file.mediaType,
             size: file.size,
-            preview: pictures.has(file.mediaType) ? `/files/${file.hash}` : null,
-            progress: null,
-            hash: file.hash,
-            failure: null,
-            ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
+            upload: {
+              _tag: "Uploaded" as const,
+              hash: file.hash,
+              ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
+            },
           })),
           ...attached,
         ],
