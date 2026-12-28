@@ -34,46 +34,56 @@ nonisolated private let reply = """
   The Prince is closer.
   """
 
-@Observable private final class Setting {
-  var redraws = 0
-  var isDone = false
-}
+@Observable private final class Setting { var redraws = 0 }
 
 private struct Selectable: View {
   let text: String
-  let setting: Setting
+  var setting = Setting()
   var was: CGSize?
 
   var body: some View {
-    let redraws = setting.redraws
-    SelectableText(words: .said(text), color: .ink, was: was) {
-      setting.isDone = redraws >= 0
+    let _ = setting.redraws
+    SelectableText(words: .said(text), color: .ink, was: was)
+  }
+}
+
+@Observable private final class Lifting {
+  var isLifted = false
+  var isRaised = false
+  var isDone = false
+  var opened = 0
+}
+
+private struct Lift: View {
+  let message: Message
+  let mine: Bool
+  let lifting: Lifting
+  var opens = true
+
+  private let place = CGRect(x: 60, y: 300, width: 280, height: 60)
+
+  var body: some View {
+    LiftedMessage(
+      held: Held(
+        id: "1", message: message, mine: mine, last: true,
+        lifted: Lifted(
+          place: place, words: nil, showsSteps: false),
+        open: opens ? { lifting.opened += 1 } : nil),
+      place: place,
+      isLifted: Bindable(lifting).isLifted
+    ) { act in
+      lifting.isDone = true
+      act?()
     }
   }
 }
 
-@Observable private final class Selected {
-  var isSelecting = false
-  var opened = 0
-  var toggled = 0
-}
-
-private struct Talk: View {
-  let text: String
-  let mine: Bool
-  let selected: Selected
+private struct Raising: View {
+  let lifting: Lifting
+  let lift: Lift
 
   var body: some View {
-    Bubble(
-      message: Message(text: text), mine: mine, last: true, selected: false,
-      open: { selected.opened += 1 }, isSelecting: selected.isSelecting,
-      select: { selected.isSelecting = $0 },
-      toggle: { _, change in
-        selected.toggled += 1
-        change()
-      }
-    )
-    .frame(width: 280)
+    Rectangle().background { Above(content: lifting.isRaised ? lift : nil) }
   }
 }
 
@@ -85,18 +95,18 @@ extension UIView {
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct SelectingTests {
   private func selecting(_ window: UIWindow) async throws -> SelectingView {
-    try await until("Something is selected") { (window.selecting?.selectedRange.length ?? 0) > 0 }
+    try await until("The text can be selected") { window.selecting?.isSelectable ?? false }
     return try #require(window.selecting as? SelectingView)
   }
 
   @Test func showsWhatWasSaidWithoutItsMarks() async throws {
-    let window = try shown(Selectable(text: reply, setting: Setting()))
+    let window = try shown(Selectable(text: reply))
     let view = try await selecting(window)
     #expect(
       view.text
         == "In short\n\nBoth fit four.\n\n1. Book\n• a cot\n\nA\tB\n1\t2\n\n./backup.sh\n\nThe Prince is closer."
     )
-    #expect(view.selectedRange.length == view.text.utf16.count)
+    #expect(view.selectedRange.length == 0)
   }
 
   @Test(arguments: [
@@ -109,7 +119,7 @@ extension UIView {
     let room = CGSize(width: 264, height: CGFloat.greatestFiniteMagnitude)
     let said = UIHostingController(rootView: Said(text: text)).sizeThatFits(in: room)
     let selectable = UIHostingController(
-      rootView: SelectableText(words: .said(text), color: .ink, was: said) {}
+      rootView: SelectableText(words: .said(text), color: .ink, was: said)
     ).sizeThatFits(in: room)
 
     #expect(abs(said.height - selectable.height) < 2, "\(said.height) and \(selectable.height)")
@@ -119,7 +129,7 @@ extension UIView {
     let room = CGSize(width: 264, height: CGFloat.greatestFiniteMagnitude)
     let said = UIHostingController(rootView: Said(text: text)).sizeThatFits(in: room)
     let window = try shown(
-      Selectable(text: text, setting: Setting(), was: said).frame(width: said.width))
+      Selectable(text: text, was: said).frame(width: said.width))
     let view = try await selecting(window)
     var last = CGRect.zero
 
@@ -137,73 +147,92 @@ extension UIView {
 
   @Test func copiesAWideTableWithTabs() async throws {
     let window = try shown(
-      Selectable(text: wide, setting: Setting(), was: CGSize(width: 264, height: 0)))
+      Selectable(text: wide, was: CGSize(width: 264, height: 0)))
     let view = try await selecting(window)
+    view.selectAll(nil)
     let copied = try #require(view.wordsToCopy)
     #expect(copied.contains("From the station\t5 minutes on foot\t10 minutes by bus"))
   }
 
-  @Test func startsAtTheWordThatWasPressed() async throws {
-    let window = try shown(Selectable(text: reply, setting: Setting()))
-    let view = try await selecting(window)
-
-    func selected(at word: String, after: Bool = false) throws -> String? {
-      let place = (view.text as NSString).range(of: word)
-      let offset = after ? NSMaxRange(place) : place.location + 1
-      let position = try #require(view.position(from: view.beginningOfDocument, offset: offset))
-      let spot = view.convert(view.caretRect(for: position), to: nil)
-      view.press = CGPoint(x: spot.midX + (after ? 60 : 0), y: spot.midY)
-      return view.pressedWord.flatMap(view.text(in:))
-    }
-
-    #expect(try selected(at: "four") == "four")
-    #expect(try selected(at: "Prince") == "Prince")
-    #expect(try selected(at: "closer.", after: true) == "closer")
-  }
-
-  @Test func keepsWhatIsSelectedAndEndsWhenNothingIs() async throws {
+  @Test func keepsWhatIsSelectedWhileTheThreadChanges() async throws {
     let setting = Setting()
     let window = try shown(Selectable(text: "两双靴子 and a cot", setting: setting))
     let view = try await selecting(window)
     let first = NSRange(location: 0, length: 4)
     view.selectedRange = first
     setting.redraws += 1
-    try await Task.sleep(for: .milliseconds(600))
+    try await Task.sleep(for: .milliseconds(300))
     #expect(view.selectedRange == first)
-    #expect(!setting.isDone)
-
-    view.selectedRange = NSRange(location: 0, length: 0)
-    try await until("It's done") { setting.isDone }
   }
 
-  @Test(arguments: [true, false]) func selectsInTheMessageItself(mine: Bool) async throws {
-    let selected = Selected()
-    let window = try shown(Talk(text: "Boots and a cot", mine: mine, selected: selected))
-    try await until("The message shows") { window.says("Boots and a cot") }
-    #expect(window.selecting == nil)
-    selected.isSelecting = true
+  @Test(arguments: [true, false]) func liftsWithItsOptionsAndTextToSelect(mine: Bool) async throws {
+    let lifting = Lifting()
+    let window = try shown(
+      Lift(message: Message(text: "Boots and a cot"), mine: mine, lifting: lifting))
     let view = try await selecting(window)
+    try await until("It's lifted") { lifting.isLifted }
     #expect(view.text == "Boots and a cot")
-    #expect(selected.toggled == 0)
+    #expect(!view.isEditable)
+    #expect(window.button("Reply in thread") != nil)
+    #expect(window.button("Copy") != nil)
 
-    #expect(view.accessibilityPerformEscape())
-    try await until("It's a message again") { window.selecting == nil }
-    #expect(!selected.isSelecting)
-    #expect(selected.opened == 0)
+    try window.press("Close")
+    try await until("It's put back") { lifting.isDone }
+    #expect(lifting.opened == 0)
   }
 
-  @Test func unfoldsALongMessageAndStopsWhenItIsFolded() async throws {
-    let selected = Selected()
-    let text = (1...30).map { "Line \($0)" }.joined(separator: "\n")
-    let window = try shown(Talk(text: text, mine: true, selected: selected))
-    try await until("It's folded") { window.button("Show all") != nil }
-    selected.isSelecting = true
-    _ = try await selecting(window)
-    try await until("It's unfolded") { window.button("Show less") != nil }
-    #expect(selected.toggled == 1)
-    try window.press("Show less")
-    try await until("It's folded") { window.button("Show all") != nil }
-    #expect(!selected.isSelecting)
-    #expect(window.selecting == nil)
+  @Test func repliesOnceItIsPutBack() async throws {
+    let lifting = Lifting()
+    let window = try shown(Lift(message: Message(text: "Boots"), mine: false, lifting: lifting))
+    try await until("It's lifted") { lifting.isLifted }
+    try window.press("Reply in thread")
+    try await until("The thread opens") { lifting.opened == 1 }
+    #expect(lifting.isDone)
+  }
+
+  @Test func offersOnlyWhatTheMessageAllows() async throws {
+    let lifting = Lifting()
+    let window = try shown(
+      Lift(message: Message(text: "Boots"), mine: false, lifting: lifting, opens: false))
+    try await until("It's lifted") { lifting.isLifted }
+    #expect(window.button("Copy") != nil)
+    #expect(window.button("Reply in thread") == nil)
+  }
+
+  @Test func scrollsAMessageTallerThanTheScreen() async throws {
+    let lifting = Lifting()
+    let text = (1...80).map { "Line \($0)" }.joined(separator: "\n")
+    let window = try shown(Lift(message: Message(text: text), mine: true, lifting: lifting))
+    let view = try await selecting(window)
+    try await until("It's lifted") { lifting.isLifted }
+    let scroll = try #require(
+      sequence(first: view as UIView, next: \.superview).dropFirst()
+        .compactMap { $0 as? UIScrollView }.first)
+    try await until("It has its size") { scroll.contentSize.height > scroll.bounds.height }
+    #expect(scroll.bounds.height < window.bounds.height)
+    #expect(view.bounds.height > window.bounds.height)
+    #expect(window.button("Show all") == nil)
+  }
+
+  @Test func comesUpInPlaceWithoutSliding() async throws {
+    let lifting = Lifting()
+    let window = try shown(
+      Raising(
+        lifting: lifting, lift: Lift(message: Message(text: "Boots"), mine: true, lifting: lifting))
+    )
+    try await until("The thread shows") {
+      window.rootViewController?.children.first?.viewIfLoaded?.window != nil
+    }
+    lifting.isRaised = true
+    try await until("It's above the thread") {
+      window.rootViewController?.presentedViewController != nil
+    }
+    let above = try #require(window.rootViewController?.presentedViewController)
+    #expect(!above.isBeingPresented)
+    #expect(above.transitionCoordinator == nil)
+    #expect(above.view.convert(above.view.bounds, to: window) == window.bounds)
+
+    lifting.isRaised = false
+    try await until("It's gone") { window.rootViewController?.presentedViewController == nil }
   }
 }
