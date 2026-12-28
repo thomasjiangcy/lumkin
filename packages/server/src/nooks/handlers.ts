@@ -12,21 +12,8 @@ import { composePage } from "./compose.ts";
 import { NookDatabases } from "./databases.ts";
 import { readLook } from "./look.ts";
 import { nooksOf, usableNook } from "./nooks.ts";
+import { sealed } from "./sealed.ts";
 import { liveVersion, recordFailure, versionWith } from "./versions.ts";
-
-const sealed = [
-  "sandbox allow-scripts allow-forms",
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  "img-src data: blob:",
-  "font-src data:",
-  "form-action 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'self'",
-  "require-trusted-types-for 'script'",
-  "trusted-types 'none'",
-].join("; ");
 
 const notFound = () => Effect.fail(new HttpApiError.NotFound());
 
@@ -85,14 +72,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
         });
 
         return HttpServerResponse.text(html, { contentType: "text/html; charset=utf-8" }).pipe(
-          HttpServerResponse.setHeaders({
-            "content-security-policy": sealed,
-            "connection-allowlist": "()",
-            "cache-control": "no-store",
-            "referrer-policy": "no-referrer",
-            "x-content-type-options": "nosniff",
-            "x-dns-prefetch-control": "off",
-          }),
+          HttpServerResponse.setHeaders(sealed),
         );
       }),
     )

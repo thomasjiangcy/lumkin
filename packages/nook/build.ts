@@ -48,6 +48,15 @@ await build({
   logLevel: "warning",
 });
 await build({
+  entryPoints: [join(here, "src/preview.ts"), join(here, "src/measure.ts")],
+  bundle: true,
+  minify: true,
+  format: "iife",
+  target: "chrome159",
+  outdir: dist,
+  logLevel: "warning",
+});
+await build({
   entryPoints: [join(here, "src/base.css")],
   minify: true,
   target: ["safari17.5", "chrome123"],

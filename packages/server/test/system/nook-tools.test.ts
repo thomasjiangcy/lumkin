@@ -25,7 +25,8 @@ it.live("brings the tools it checks a nook's code with", () =>
     if (target === "executable") {
       const [version = ""] = readdirSync(join(directory, "nook-tools"));
       const folder = join(directory, "nook-tools", version);
-      const compiler = `node_modules/@tsrs/${process.platform}-${process.arch}/tsrs`;
+      const abi = process.platform === "linux" ? "-gnu" : "";
+      const compiler = `node_modules/@tsrs/${process.platform}-${process.arch}${abi}/tsrs`;
 
       expect(execFileSync(join(folder, compiler), ["--version"], { encoding: "utf8" })).toMatch(
         /7\./,

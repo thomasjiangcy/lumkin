@@ -1,0 +1,71 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem } from "effect";
+
+import { downloader } from "#downloads.ts";
+
+const zip = Buffer.from(
+  "UEsDBAoAAAAAAOKznF0AAAAAAAAAAAAAAAAIAAAAYnJvd3Nlci9QSwMECgAAAAAA4rOcXQAAAAAAAAAAAAAAAA0AAABicm93c2VyL2RlZXAvUEsDBAoAAAAAAOKznF2GtKjWBgAAAAYAAAAWAAAAYnJvd3Nlci9kZWVwL3dvcmRzLnR4dHdvcmRzClBLAwQKAAAAAADis5xdfDRV3BYAAAAWAAAADAAAAGJyb3dzZXIvb3BlbiMhL2Jpbi9zaAplY2hvIG9wZW5lZApQSwECHgMKAAAAAADis5xdAAAAAAAAAAAAAAAACAAAAAAAAAAAABAA7UEAAAAAYnJvd3Nlci9QSwECHgMKAAAAAADis5xdAAAAAAAAAAAAAAAADQAAAAAAAAAAABAA7UEmAAAAYnJvd3Nlci9kZWVwL1BLAQIeAwoAAAAAAOKznF2GtKjWBgAAAAYAAAAWAAAAAAAAAAEAAACkgVEAAABicm93c2VyL2RlZXAvd29yZHMudHh0UEsBAh4DCgAAAAAA4rOcXXw0VdwWAAAAFgAAAAwAAAAAAAAAAQAAAO2BiwAAAGJyb3dzZXIvb3BlblBLBQYAAAAABAAEAO8AAADLAAAAAAA=",
+  "base64",
+);
+
+const zipServer = Effect.map(
+  Effect.acquireRelease(
+    Effect.callback<ReturnType<typeof createServer>>((resume) => {
+      const server = createServer((_, response) => response.end(zip));
+
+      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
+    }),
+    (server) => Effect.sync(() => server.close()),
+  ),
+  (server) => {
+    const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
+
+    return `http://127.0.0.1:${port}/browser.zip`;
+  },
+);
+
+const downloading = Effect.fnUntraced(function* (checksum: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const directory = yield* fs.makeTempDirectoryScoped();
+  const file = {
+    url: yield* zipServer,
+    name: "unpacked",
+    checksum,
+    size: zip.length,
+    packed: "zip" as const,
+  };
+
+  return yield* downloader("browser", "one", [file], directory);
+});
+
+it.live("unpacks a zip once it's what it should be", () =>
+  Effect.gen(function* () {
+    const download = yield* downloading(createHash("sha256").update(zip).digest("hex"));
+
+    expect(yield* download.finished("me")).toEqual({ _tag: "Ready" });
+    const folder = join(download.folder, "unpacked/browser");
+
+    expect(readFileSync(join(folder, "deep/words.txt"), "utf8")).toBe("words\n");
+    expect(statSync(join(folder, "deep/words.txt")).mode & 0o111).toBe(0);
+    expect(execFileSync(join(folder, "open"), { encoding: "utf8" })).toBe("opened\n");
+    expect(readdirSync(download.folder)).toEqual(["unpacked"]);
+    expect(yield* download.state).toEqual({ _tag: "Ready" });
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("doesn't unpack a zip that isn't", () =>
+  Effect.gen(function* () {
+    const download = yield* downloading("0".repeat(64));
+
+    expect(yield* download.finished("me")).toMatchObject({ _tag: "Failed" });
+    expect(existsSync(join(download.folder, "unpacked"))).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);

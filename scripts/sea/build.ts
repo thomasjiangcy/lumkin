@@ -80,12 +80,17 @@ const nookTools = {
     installed("oxfmt"),
     `@oxfmt/binding-${platform}${abi}`,
   ),
-  [`@tsrs/${platform}`]: besides(installed("tsrs"), `@tsrs/${platform}`),
+  [`@tsrs/${platform}${abi}`]: besides(installed("tsrs"), `@tsrs/${platform}${abi}`),
 };
 for (const [name, folder] of Object.entries(nookTools)) {
   carry(folder, `nook-tools/node_modules/${name}`);
 }
 assets["nook-tools/bridge.cjs"] = join(root, "packages/server/src/nooks/bridge.cjs");
+carry(
+  installed("playwright-core"),
+  "playwright/node_modules/playwright-core",
+  /^(types|lib\/vite)\//,
+);
 const transcribe = realpathSync(join(root, "packages/server/node_modules/transcribe-cpp"));
 const koffi = besides(transcribe, "koffi");
 const engine = `@transcribe-cpp/${platform}-${process.platform === "darwin" ? "metal" : "cpu-vulkan"}`;
@@ -148,7 +153,7 @@ await build({
     "import.meta.url": "__lumkinFileUrl",
   },
   banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
-  external: ["node-pty", "onnxruntime-node", "transcribe-cpp"],
+  external: ["node-pty", "onnxruntime-node", "playwright-core", "transcribe-cpp"],
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });
