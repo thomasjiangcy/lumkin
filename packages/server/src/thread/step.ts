@@ -9,7 +9,7 @@ import { ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, hasReplied, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
-import { appendEvent, type Event, type NewEvent, readHistory } from "./events.ts";
+import { appendEvent, type Event, type NewEvent, readUnsummarised } from "./events.ts";
 import { compact, prepareSummary, type Request } from "./compaction.ts";
 import { findNotes, startWithPinned } from "./find-notes.ts";
 import { instructionsIn } from "./instructions.ts";
@@ -185,12 +185,13 @@ const handedOff = (events: ReadonlyArray<Event>) => {
   );
 };
 
-const history = (claim: Claim) => readHistory(claim.threadId);
+const history = (claim: Claim) => readUnsummarised(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model, connection } = yield* Model;
   const tools = yield* ToolRegistry;
-  const waiting = callsToRun(yield* history(claim), tools);
+  const before = yield* history(claim);
+  const waiting = callsToRun(before, tools);
 
   if (waiting.length > 0) {
     yield* runCalls(claim, waiting, tools);
@@ -209,10 +210,14 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     setupId,
   };
   const told = { sections: instructions, tools, timeZone };
-  let compacted = yield* compact(claim, yield* tell(claim, yield* history(claim), told), request);
+  let latest = yield* tell(claim, before, told);
+  let compacted = yield* compact(claim, latest, request);
 
+  if (compacted) {
+    latest = yield* history(claim);
+  }
   for (;;) {
-    const started = yield* startWithPinned(claim, yield* tell(claim, yield* history(claim), told));
+    const started = yield* startWithPinned(claim, yield* tell(claim, latest, told));
     const events = yield* findNotes(claim, started);
     const { responded, failure } = yield* call(claim.threadId, events, request);
     const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
@@ -261,6 +266,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       compacted = yield* compact(claim, yield* history(claim), request, true);
 
       if (compacted) {
+        latest = yield* history(claim);
         continue;
       }
     }
@@ -269,5 +275,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     }
 
     yield* Effect.sleep(wait);
+    latest = yield* history(claim);
   }
 });
