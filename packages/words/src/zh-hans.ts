@@ -835,6 +835,8 @@ export const zhHans: Words = {
   nookPageBroke: "这里出了点问题。",
   nookPageRetry: "重试",
   nookPageNoAnswer: "Lumkin 没有回应。请稍后重试。",
+  nookPageBack: "返回",
+  nookPageCheckThis: "请检查这一项。",
   nookPageHome: "返回 Lumkin",
   nookPageRefresh: "刷新",
   nookPageNewer: "这个小角落有更新。请刷新后继续。",

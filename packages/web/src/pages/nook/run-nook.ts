@@ -3,8 +3,10 @@ import { Effect, Option, Schema, Semaphore, Stream } from "effect";
 
 import { Id } from "@lumkin/api/ids.ts";
 import type { ToNook } from "@lumkin/nook/messages.ts";
+import { travel } from "@lumkin/nook/travel.ts";
 
 import { addressOf, pathIn } from "./address.ts";
+import { moved } from "./moving.ts";
 import { NookServer } from "./server.ts";
 
 const longestFailure = 2000;
@@ -19,6 +21,7 @@ const FromNook = Schema.Union([
     input: Schema.Json,
   }),
   Schema.Struct({ type: Schema.Literal("go"), path: Schema.String }),
+  Schema.Struct({ type: Schema.Literals(["hold", "release"]) }),
   Schema.Struct({ type: Schema.Literal("broke"), message: Schema.String }),
 ]);
 
@@ -35,6 +38,8 @@ export const RunNook = Mount.make(
       let shown = first;
       let failures = 0;
 
+      const travelling = travel();
+
       const tell = (message: ToNook) => frame.contentWindow?.postMessage(message, "*");
       const showRoute = () =>
         tell({ type: "route", path: pathIn(id, location.pathname + location.search) });
@@ -44,16 +49,21 @@ export const RunNook = Mount.make(
 
         switch (message?.type) {
           case "ready":
+            travelling.release();
             return showRoute();
           case "go": {
             const address = addressOf(id, message.path);
 
             if (address !== undefined) {
-              yield* Effect.ignore(Effect.try(() => history.pushState(null, "", address)));
+              yield* Effect.ignore(Effect.try(() => travelling.go(address)));
               tell({ type: "route", path: pathIn(id, address) });
+              moved();
             }
             return;
           }
+          case "hold":
+          case "release":
+            return yield* Effect.ignore(Effect.try(travelling[message.type]));
           case "call": {
             const answered = yield* calling.withPermit(
               server.call(id, {
@@ -66,7 +76,12 @@ export const RunNook = Mount.make(
             return tell(
               "value" in answered
                 ? { type: "returned", id: message.id, value: answered.value }
-                : { type: "refused", id: message.id, message: answered.refused },
+                : {
+                    type: "refused",
+                    id: message.id,
+                    message: answered.refused,
+                    field: answered.field,
+                  },
             );
           }
           case "broke":

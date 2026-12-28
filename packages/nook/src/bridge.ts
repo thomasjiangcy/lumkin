@@ -11,6 +11,7 @@ type Waiting = {
 const waiting = new Map<number, Waiting>();
 const onChange = new Set<() => void>();
 const onRoute = new Set<(path: string) => void>();
+const open: Array<() => void> = [];
 const scrolledTo = new Map<string, number>();
 
 let calls = 0;
@@ -22,7 +23,18 @@ const tell = (message: FromNook) => parent.postMessage(message, "*");
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-export const broke = (error: unknown) => tell({ type: "broke", message: messageOf(error) });
+export const fieldOf = (error: unknown) =>
+  error instanceof Error && "field" in error && typeof error.field === "string"
+    ? error.field
+    : undefined;
+
+export const broke = (error: unknown) =>
+  tell({
+    type: "broke",
+    message: messageOf(
+      fieldOf(error) !== undefined && error instanceof Error ? error.cause : error,
+    ),
+  });
 
 export const currentRoute = () => route ?? "/";
 
@@ -69,9 +81,19 @@ export const call = (name: string, input: unknown = {}) =>
     tell({ type: "call", id, name, input });
   });
 
+export const holdBack = (close: () => void) => {
+  open.push(close);
+  tell({ type: "hold" });
+
+  return () => {
+    open.splice(open.indexOf(close), 1);
+    tell({ type: open.length === 0 ? "release" : "hold" });
+  };
+};
+
 const moveTo = (path: string) => {
   if (path === route) {
-    return;
+    return open.at(-1)?.();
   }
   if (route !== undefined) {
     scrolledTo.set(route, scrollY);
@@ -84,6 +106,11 @@ const moveTo = (path: string) => {
   requestAnimationFrame(() => scrollTo(0, top));
 };
 
+const refusal = ({ message, field }: { message: string; field?: string | undefined }) =>
+  Object.assign(new Error(field === undefined ? message : words().checkThis, { cause: message }), {
+    field,
+  });
+
 const receive = (message: ToNook) => {
   switch (message.type) {
     case "route":
@@ -91,7 +118,7 @@ const receive = (message: ToNook) => {
     case "returned":
       return waiting.get(message.id)?.resolve(message.value);
     case "refused":
-      return waiting.get(message.id)?.reject(new Error(message.message));
+      return waiting.get(message.id)?.reject(refusal(message));
     case "changed":
       return onChange.forEach((run) => run());
   }

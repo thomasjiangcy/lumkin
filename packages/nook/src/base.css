@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --foot: max(1.25rem, env(safe-area-inset-bottom));
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --shadow: 0 1px 2px light-dark(#0000000d, #0003), 0 4px 14px -6px light-dark(#0000001a, #0006);
 }
@@ -66,7 +67,8 @@ p {
   letter-spacing: var(--head-space);
   font-variant-numeric: lining-nums tabular-nums;
 }
-.meta {
+.meta,
+.error {
   color: var(--ink-2);
   font-size: 0.875rem;
   line-height: 1.4;
@@ -76,8 +78,7 @@ p {
 }
 .error {
   color: var(--danger);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  scroll-margin: 1rem;
 }
 ul,
 ol {
@@ -306,7 +307,7 @@ button.icon-only.primary {
 button.add {
   position: fixed;
   right: max(1.25rem, calc(50% - 18.75rem));
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  bottom: var(--foot);
   z-index: 1;
   min-height: 3.5rem;
   padding-inline: 1.25rem 1.5rem;
@@ -540,7 +541,9 @@ dialog {
   max-height: 88dvh;
   padding: 0 1.25rem 1.25rem;
   border: 0;
-  border-radius: calc(var(--corner) + 0.25rem);
+  --round: calc(var(--corner) + 0.25rem);
+  border-radius: var(--round);
+  clip-path: inset(0 round var(--round));
   background: var(--surface);
   color: inherit;
   box-shadow: 0 1.5rem 4rem #0004;
@@ -585,11 +588,14 @@ dialog form > button.primary:last-of-type {
 }
 .undo {
   position: fixed;
-  inset: auto 1rem max(1.25rem, env(safe-area-inset-bottom));
+  inset: auto 1rem var(--foot);
   z-index: 2;
   display: flex;
   justify-content: center;
   pointer-events: none;
+}
+body:has(button.add) .undo {
+  bottom: calc(var(--foot) + 4.25rem);
 }
 .undo > div {
   display: flex;
@@ -618,7 +624,7 @@ dialog form > button.primary:last-of-type {
     width: 100%;
     max-width: 100%;
     margin: auto 0 0;
-    border-radius: calc(var(--corner) + 0.375rem) calc(var(--corner) + 0.375rem) 0 0;
+    --round: calc(var(--corner) + 0.375rem) calc(var(--corner) + 0.375rem) 0 0;
     padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
     opacity: 1;
     transform: translateY(100%);
@@ -666,14 +672,6 @@ dialog:focus {
   outline: none;
 }
 
-dialog {
-  clip-path: inset(0 round calc(var(--corner) + 0.25rem));
-}
-@media (max-width: 600px) {
-  dialog {
-    clip-path: inset(0 round calc(var(--corner) + 0.375rem) calc(var(--corner) + 0.375rem) 0 0);
-  }
-}
 button,
 .choices label,
 h1,

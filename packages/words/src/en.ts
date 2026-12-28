@@ -834,6 +834,8 @@ export const en = {
   nookPageBroke: "Something went wrong here.",
   nookPageRetry: "Try again",
   nookPageNoAnswer: "Lumkin didn't answer. Try again in a moment.",
+  nookPageBack: "Back",
+  nookPageCheckThis: "Check this.",
   nookPageHome: "Back to Lumkin",
   nookPageRefresh: "Refresh",
   nookPageNewer: "This nook has changed. Refresh to go on.",

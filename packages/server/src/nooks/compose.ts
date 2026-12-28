@@ -41,7 +41,7 @@ export const themeOf = Effect.fn("nooks.theme")(function* (look: Look) {
   return `${fonts.join("")}:root{${[
     ...colours,
     `--sans:"${body}",system-ui,sans-serif`,
-    `--display:"${head}","${body}",system-ui,sans-serif`,
+    `--display:"${head}",var(--sans)`,
     `--head-weight:${weight}`,
     `--head-space:${spacing}`,
     `--corner:${corner}`,
@@ -71,25 +71,6 @@ const inScript = (code: string) =>
 const inStyle = (css: string) => css.replaceAll(/<(?=\/style)/gi, "\\3C ");
 const inText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-const seal = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "XSLTProcessor", "HTMLLinkElement"]) delete globalThis[name];
-delete DOMImplementation.prototype.createDocument;
-delete Element.prototype.setHTML;
-delete ShadowRoot.prototype.setHTML;
-delete Document.parseHTML;
-{
-  const { apply } = Reflect;
-  const { toLowerCase, endsWith } = String.prototype;
-  for (const [method, at] of [["createElement", 0], ["createElementNS", 1]]) {
-    const make = Document.prototype[method];
-    const value = function (...given) {
-      const name = given[at] = "" + given[at];
-      if (apply(endsWith, ":" + apply(toLowerCase, name, []), [":link"])) throw new Error("A nook can't use link elements.");
-      return apply(make, this, given);
-    };
-    Object.defineProperty(Document.prototype, method, { value, writable: false, configurable: false });
-  }
-}`;
-
 export const composePage = Effect.fn("nooks.composePage")(function* ({
   name,
   page,
@@ -103,16 +84,24 @@ export const composePage = Effect.fn("nooks.composePage")(function* ({
   readonly look: Look;
   readonly language: Language;
 }) {
-  const { nookPageClose, nookPageUndo, nookPageBroke, nookPageRetry, nookPageNoAnswer } =
-    wordsIn[language];
+  const {
+    nookPageClose,
+    nookPageUndo,
+    nookPageBroke,
+    nookPageRetry,
+    nookPageNoAnswer,
+    nookPageCheckThis,
+  } = wordsIn[language];
   const words = {
     close: nookPageClose,
     undo: nookPageUndo,
     broke: nookPageBroke,
     retry: nookPageRetry,
     noAnswer: nookPageNoAnswer,
+    checkThis: nookPageCheckThis,
   } satisfies Words;
-  const [base, parts, theme, icons] = yield* Effect.all([
+  const [seal, base, parts, theme, icons] = yield* Effect.all([
+    part("seal.js"),
     part("base.css"),
     part("parts.js"),
     themeOf(look),
@@ -131,7 +120,7 @@ exports.default = module.exports.default;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${inText(name)}</title>
-<script>${seal}</script>
+<script>${seal.toString()}</script>
 <style>${theme}</style>
 <style>${inStyle(base.toString())}</style>
 <style>${inStyle(css)}</style>

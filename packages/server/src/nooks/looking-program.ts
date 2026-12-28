@@ -195,7 +195,7 @@ const looking = (start: Start, call: CallNook) => {
         const refused = firstLine(error);
         failed(`${name} refused: ${refused}`);
 
-        return { refused };
+        return { refused, field: error instanceof Refused ? error.field : undefined };
       } finally {
         waiting.splice(waiting.indexOf(name), 1);
       }

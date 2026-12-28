@@ -20,6 +20,11 @@ const { code } = transformSync(read("list.tsx").replace("../src/nook.ts", "nook"
   jsx: "automatic",
   jsxImportSource: "preact",
 });
+const { code: travelling } = transformSync(read("../src/travel.ts"), {
+  loader: "ts",
+  format: "iife",
+  globalName: "Travel",
+});
 const { plus, x, "chevron-right": chevron } = JSON.parse(read("../dist/icons.json"));
 const icons = JSON.stringify({ plus, x, "chevron-right": chevron });
 
@@ -31,16 +36,18 @@ const frame = `<!doctype html><html lang="en"><meta charset="utf-8">
 <style>${read("../dist/base.css")}</style><body>
 <script>${read("../dist/parts.js")}</script>
 <script>Nook.open({ icons: ${icons},
-  words: { close: "Close", undo: "Undo", broke: "Something went wrong.", retry: "Try again", noAnswer: "No answer." },
+  words: { close: "Close", undo: "Undo", broke: "Something went wrong.", retry: "Try again", noAnswer: "No answer.", checkThis: "Check this." },
   page: (require, exports) => { const module = { exports }; ${code}; exports.default = module.exports.default; } });</script>`;
 
 const host = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}iframe{display:block;width:100vw;height:100vh;border:0}</style>
 <iframe sandbox="allow-scripts allow-forms" src="/frame"></iframe>
+<script>${travelling}</script>
 <script>
+  const travelling = Travel.travel();
   let next = 1;
   const nook = document.querySelector("iframe");
-  const lumkin = { items: [], calls: [], broke: [], refuse: undefined, wait: 0,
+  const lumkin = { items: [], calls: [], broke: [], refuse: undefined, field: undefined, wait: 0,
     add(title) { this.items = [...this.items, { id: next++, title, done: false }]; } };
   for (let count = Number(new URLSearchParams(location.search).get("items")); count > 0; count--) lumkin.add("Item " + next);
   const functions = {
@@ -56,13 +63,14 @@ const host = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
   addEventListener("message", async ({ data }) => {
     if (data.type === "ready") route();
     if (data.type === "broke") lumkin.broke.push(data.message);
-    if (data.type === "go") { history.pushState(null, "", data.path); route(); }
+    if (data.type === "go") { travelling.go(data.path); route(); }
+    if (data.type === "hold" || data.type === "release") travelling[data.type]();
     if (data.type === "call") {
       lumkin.calls.push(data.name);
       if (data.name !== "items") await new Promise((done) => setTimeout(done, lumkin.wait));
       const run = functions[data.name];
       const message = run === undefined ? "There's no " + data.name : data.name === "items" ? undefined : lumkin.refuse;
-      if (message !== undefined) return say({ type: "refused", id: data.id, message });
+      if (message !== undefined) return say({ type: "refused", id: data.id, message, field: lumkin.field });
       const value = run(data.input);
       say({ type: "returned", id: data.id, value });
       if (data.name !== "items") lumkin.changed();
@@ -295,6 +303,70 @@ it("offers to undo, and does", () =>
       await nook.getByText("Nothing yet").waitFor();
       await nook.getByRole("button", { name: "Undo" }).click();
       await nook.getByText("Item 1", { exact: true }).waitFor();
+    },
+    { path: "/?items=1" },
+  ));
+
+it("keeps the undo clear of the button that adds", () =>
+  opened(
+    async (_, nook) => {
+      await nook.getByRole("button", { name: "About" }).click();
+      const said = await nook.getByRole("status").locator("div").boundingBox();
+      const add = await nook.getByRole("button", { name: "Add", exact: true }).boundingBox();
+      expect((said?.y ?? 780) + (said?.height ?? 0)).toBeLessThan(add?.y ?? 0);
+    },
+    { path: "/?items=1" },
+  ));
+
+it("shows which field doesn't fit in plain words", () =>
+  opened(async (page, nook) => {
+    await page.evaluate("lumkin.refuse = 'It doesn\\'t fit at size'; lumkin.field = 'size'");
+    const dialog = await addingTo(nook);
+    await dialog.getByLabel("Name").fill("Milk");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const size = dialog.getByRole("combobox", { name: "Size", description: "Check this." });
+    await size.waitFor();
+    expect(await size.evaluate((input) => input === document.activeElement)).toBe(true);
+    expect(await nook.getByText("at size").count()).toBe(0);
+  }));
+
+it("shows why a form can't be saved even when it's longer than the screen", () =>
+  opened(
+    async (page, nook) => {
+      await page.evaluate("lumkin.refuse = 'You already have that.'");
+      const dialog = await addingTo(nook);
+      await dialog.getByLabel("Name").fill("Milk");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      const said = dialog.getByText("You already have that.");
+      await expect
+        .poll(() =>
+          said.evaluate((each) => {
+            const { bottom } = each.getBoundingClientRect();
+            return bottom <= innerHeight;
+          }),
+        )
+        .toBe(true);
+    },
+    { viewport: { width: 320, height: 260 } },
+  ));
+
+it("closes a dialog when they go back, and stays where they were", () =>
+  opened(
+    async (page, nook) => {
+      await nook.getByRole("button", { name: "Open" }).click();
+      await nook.getByRole("button", { name: "List", exact: true }).click();
+      await nook.getByRole("heading", { name: "Things" }).waitFor();
+      const dialog = await addingTo(nook);
+      await page.goBack();
+      await dialog.waitFor({ state: "hidden" });
+      expect(new URL(page.url()).pathname).toBe("/");
+
+      await addingTo(nook);
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForFunction("history.state !== 'held'");
+      await page.goBack();
+      await nook.getByRole("heading", { name: "Item 1" }).waitFor();
     },
     { path: "/?items=1" },
   ));

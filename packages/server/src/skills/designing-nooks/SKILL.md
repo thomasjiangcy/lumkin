@@ -49,7 +49,7 @@ Lumkin shows the nook's name in a bar above the page, so don't repeat it. People
 
 - The first screen on a phone has at most about 40 words with a full list, numbers included. Say the answer once, in a few words.
 - Show instead of telling: length, position, size, fill and colour carry amounts, ratings, streaks and time. A chart or drawing gets the few labels it needs to be understood, no sentence describing it, and an aria-label that does.
-- Drawings tell the truth: a full bar means all of it, so give amounts a scale from nothing to the most possible. If people need a key to read it, choose a simpler drawing.
+- Drawings tell the truth: a full bar means all of it, so give amounts a scale from nothing to the most possible. If people need a key to read it, choose a simpler drawing. When two things are level, say both.
 - A row is a name and one fact, and rows can be told apart. If the name is optional, show the date or whatever differs. Everything else is there when it's opened.
 - No introductions, explanations, tips, disclaimers or "logged so far" counts. If something could truly mislead without a caution, it's a few words where it matters.
 - No text smaller than 13 pixels.
@@ -67,7 +67,9 @@ Lumkin shows the nook's name in a bar above the page, so don't repeat it. People
 - Adding is quick: sensible defaults, the right keyboard (inputmode, type), Enter saves. What was added appears where they're looking.
 - Let people undo instead of asking if they're sure. Never lose anything without a way back.
 - Nothing jumps. A message that comes and goes has its space kept or sits over the page, a button keeps its width when its label changes, and update only what changed: keep the scroll position, and never redraw something being typed in or a dialog that's open.
-- Buttons say what they do: "Add", not "Submit" or "OK".
+- Buttons say what they do: "Add", not "Submit" or "OK", and can't be taken for how things are now: "Mark returned", not "Returned".
+- If the answer needs something to be written down, ask for it where they already are, not on another screen they could miss. One form never loses what was put in because they tapped something else in it.
+- Search finds everything people can see, tags included.
 - Check a form when it's saved, not while someone types. Say each problem beside its field in words they'd use, keep what they typed, and clear it once it's fixed. Never show a raw error. Turn the button off while it saves, so two taps save once.
 - Everything works by touch and keyboard: nothing appears only on hover.
 - Things done many times a day don't animate. When something does move, it's to show where it came from or went: transform and opacity only, 150 to 250ms, var(--ease).

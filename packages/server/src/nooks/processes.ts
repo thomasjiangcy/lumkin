@@ -14,7 +14,10 @@ import {
 import { type FromProgram, startProgram, type Stopped } from "#programs.ts";
 import type { Answer, Ask, Start } from "./program.ts";
 
-export class NookFailed extends Data.TaggedError("NookFailed")<{ readonly message: string }> {}
+export class NookFailed extends Data.TaggedError("NookFailed")<{
+  readonly message: string;
+  readonly field?: string | undefined;
+}> {}
 
 const most = 4;
 
@@ -134,7 +137,7 @@ const makeProcesses = ({ idle, call }: Limits) =>
           Effect.flatMap((answer) =>
             answer.type === "returned"
               ? Effect.succeed(answer.json)
-              : new NookFailed({ message: "message" in answer ? answer.message : tooBig }),
+              : new NookFailed("message" in answer ? answer : { message: tooBig }),
           ),
         );
       };

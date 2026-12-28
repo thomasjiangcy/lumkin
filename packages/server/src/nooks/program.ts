@@ -25,7 +25,7 @@ export type Ask =
 
 export type Answer =
   | { readonly type: "returned"; readonly json: string }
-  | { readonly type: "refused"; readonly message: string };
+  | { readonly type: "refused"; readonly message: string; readonly field: string | undefined };
 
 const mostMemory = 384_000_000;
 
@@ -54,7 +54,7 @@ const answering = (work: () => Promise<string>) =>
       return { type: "returned", json: await work() };
     } catch (error) {
       if (error instanceof Refused) {
-        return { type: "refused", message: error.message };
+        return { type: "refused", message: error.message, field: error.field };
       }
       throw error;
     }

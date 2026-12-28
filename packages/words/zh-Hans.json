@@ -890,6 +890,8 @@
   "nookPage.broke": "这里出了点问题。",
   "nookPage.retry": "重试",
   "nookPage.noAnswer": "Lumkin 没有回应。请稍后重试。",
+  "nookPage.back": "返回",
+  "nookPage.checkThis": "请检查这一项。",
   "nookPage.home": "返回 Lumkin",
   "nookPage.refresh": "刷新",
   "nookPage.newer": "这个小角落有更新。请刷新后继续。",

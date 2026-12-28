@@ -47,8 +47,9 @@ export const addItem = mutation(
 );
 ```
 
+- Whatever can be added can be changed and removed again.
 - A query only reads. A mutation can write. Each call is one transaction: if the function throws, nothing is saved.
-- The second argument has db, caller ({ id, through }) and today (the person's date, as YYYY-MM-DD). The sandbox's own clock is in another time zone, so use today for dates.
+- The second argument has db, caller ({ id, through }) and today (the person's date, as YYYY-MM-DD). The sandbox's own clock is in another time zone, so use today for dates, on the page too: a query returns it for a form's default, as the phone's date can be another one.
 - db.all(sql, ...values) returns rows. db.run(sql, ...values) returns { changes, lastId }. It's SQLite. Values are text, numbers or null, so store true and false as 1 and 0.
 - Types come by themselves: inputs from the JSON Schema, rows from the SQL and your tables. Each statement is one plain string with a ? for every value, never put together from pieces with + or ${}. Write a long one over several lines between backticks. For a list of values, pass JSON.stringify(list) and use json_each(?). Counts, sums and joins are typed too, with null where there may be none. A case expression or a comparison may be text, a number or null, so check it before using it.
 - Functions are plain synchronous TypeScript in one file: no import, network or Intl, and only functions made with query or mutation are exported. Return plain JSON.
@@ -140,13 +141,13 @@ function Items() {
 - useQuery(name, input) returns what the function returned, or undefined until it's there. It stays up to date when anything in the nook changes, from here or elsewhere, so never copy it into state.
 - call(name, input) calls a function once, such as a mutation. It throws an Error with its message.
 - useRoute() is the path, such as "/" or "/items/3". go(path) moves to another, and Back works. A screen people come back to or open from a list gets a path. Adding and small edits are dialogs.
-- Dialog shows its label as the heading, with a close button, so it needs no Cancel. It slides up on phones and starts fresh each time.
+- Dialog shows its label as the heading, with a close button, so it needs no Cancel. It slides up on phones, starts fresh each time, and Back closes it.
 - Form gathers its named fields as text, trimmed, "" when empty. check returns a problem for each field that has one, and Field shows it beside the field. Every field sits in a Field. save runs once however often it's tapped, and an Error from it is shown in the form with everything typed still there. Fields keep what's typed by themselves: use defaultValue and defaultChecked, not state.
 - Row is a line in <ul class="rows">: title, note under it, side on the right, before (a small drawing or Icon), does (one icon-only button), and onOpen or onTick with ticked. The whole line is the target.
 - Tabs moves between two to four screens. A screen opened from a list doesn't show them: Back is always there, above the page.
 - Icon has every Lucide icon by name, such as plus, pencil, trash-2, ellipsis. Never type a symbol such as × or › in its place.
 - Empty is for a screen with nothing in it: a drawing or Icon, one line, and the button if there is one.
-- showUndo("Removed", () => call("restoreItem", { id })) says what happened at the bottom of the page and offers to undo it.
+- showUndo("Removed the drill", () => call("restoreItem", { id })) says what happened at the bottom of the page and offers to undo it.
 - Text fields use onInput, as onChange waits until the field is left.
 
 Alert, confirm and prompt don't work. Never ask for passwords or draw anything that looks like signing in or giving permission.
@@ -172,7 +173,7 @@ A first version is a sketch. Keep going round until it's ready:
 
 1. Code it, and use nook__check to check the functions, including a very long name and wrong input.
 2. Look with nook__look. It says what it can measure: text that's hard to read or cut off, things on top of each other, targets too small to tap. Fix all of those. The first time, fill samples.json with data as messy as real life: two months of it, long names, gaps, a bad week, optional things left out. Look at it full and dark, and later empty, on a small phone and on a computer.
-3. Use it with steps, the way the person will: do the most common thing from start to finish, change something, put in something wrong. Check that what's on screen afterwards is true.
+3. Use it with steps, the way the person will: do the most common thing from start to finish, change something, put in something wrong. Open each form for something that's there and save it untouched: nothing may have changed. Check that what's on screen afterwards is true.
 4. Judge the pictures, not the code, as someone who has never seen it. Can you tell in five seconds what it's saying, without a key? Does every mark mean what it seems to? Is anything wrong, cramped, cut off, uneven, repeated or empty? Is the drawing good, or only there? Is it beautiful, and could it only be about this subject? Say what's weakest.
 5. Fix the weakest things and go round again. If the idea itself isn't working, throw it away and draw a better one, rather than polishing it.
 

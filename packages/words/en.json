@@ -916,6 +916,8 @@
   "nookPage.broke": "Something went wrong here.",
   "nookPage.retry": "Try again",
   "nookPage.noAnswer": "Lumkin didn't answer. Try again in a moment.",
+  "nookPage.back": "Back",
+  "nookPage.checkThis": "Check this.",
   "nookPage.home": "Back to Lumkin",
   "nookPage.refresh": "Refresh",
   "nookPage.newer": "This nook has changed. Refresh to go on.",

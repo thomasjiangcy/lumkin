@@ -34,7 +34,7 @@ export const NookAnswer = Schema.Struct({ value: Schema.Json });
 
 export class NookRefused extends Schema.TaggedError<NookRefused>()(
   "NookRefused",
-  { message: Schema.String },
+  { message: Schema.String, field: Schema.NullOr(Schema.String) },
   { httpApiStatus: 422 },
 ) {}
 

@@ -95,7 +95,6 @@ const List = () => {
         </ul>
       )}
       <Edit items={items} />
-      <Add />
     </main>
   );
 };
@@ -184,6 +183,7 @@ export default function App() {
         ]}
       />
       {path === "/broken" ? <Broken /> : one === null ? <List /> : <One id={Number(one[1])} />}
+      <Add />
     </>
   );
 }
