@@ -522,6 +522,7 @@ CREATE TABLE nook_builds (
       designs integer not null,
       looked_at text,
       failed_tries integer not null default 0,
+      failed_in integer,
       state text not null default 'building'
         check (state in ('building', 'asking', 'published', 'moved', 'failed')),
       told integer not null default 0,

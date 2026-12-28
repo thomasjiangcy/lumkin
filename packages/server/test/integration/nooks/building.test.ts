@@ -389,7 +389,10 @@ describe("building a nook", { concurrent: false }, () => {
         {
           id: "publishes",
           match: { textContains: "publish" },
-          reply: [calling("nook__publish", { summary: "Made it" })],
+          reply: [
+            calling("nook__publish", { summary: "Made it" }),
+            calling("nook__publish", { summary: "Made it again" }),
+          ],
         },
         { id: "reads", match: {}, reply: [calling("workspace__read", { path: "page.tsx" })] },
       ],
@@ -400,7 +403,7 @@ describe("building a nook", { concurrent: false }, () => {
           const refused = yield* build(one.nookId, "Only publish.");
           const reading = yield* build(two.nookId, "Only read.");
 
-          expect(yield* results(refused)).toHaveLength(5);
+          expect(yield* results(refused)).toHaveLength(10);
           expect(yield* results(reading)).toHaveLength(59);
           expect([yield* stateOf(refused), yield* stateOf(reading)]).toEqual(["failed", "failed"]);
           expect(yield* calls(url)).toHaveLength(65);
