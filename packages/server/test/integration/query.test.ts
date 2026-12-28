@@ -3,7 +3,7 @@ import { Duration, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { createEvent, updateEvent } from "#calendar/events.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { ownerId, personFor } from "#people.ts";
 import { answer } from "#query/answer.ts";
 import { runQuery } from "#query/run.ts";
@@ -73,11 +73,7 @@ it.live(
       const main = yield* mainThread();
       const { id, threadId } = yield* threadFor("telegram", "-100", "shared");
       const ana = yield* personFor("telegram", "9", "Ana");
-      yield* recordReceived({
-        externalThreadId: id,
-        externalId: "1",
-        payload: { chat: { title: "Family" } },
-      });
+      yield* nameGroup(id, "Family");
       yield* talk(main, yield* ownerId(), "Book the dentist", "Done.");
       yield* talk(threadId, ana, "Dinner at eight?", "Noted.");
 

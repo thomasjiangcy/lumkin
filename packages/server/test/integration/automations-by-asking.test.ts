@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -164,11 +164,7 @@ it.live("keeps a group's to the group and the owner, and shows them all in main"
     const group = yield* threadFor("telegram", "-100", "shared");
     const own = yield* threadFor("telegram", "42", "private");
     const guest = yield* personFor("telegram", "7", "Mei");
-    yield* recordReceived({
-      externalThreadId: group.id,
-      externalId: "1",
-      payload: { chat: { title: "Family" } },
-    });
+    yield* nameGroup(group.id, "Family");
 
     yield* says(group.threadId, guest);
     expect(yield* why(create(group.threadId, bins))).toContain("Only the owner can do that");

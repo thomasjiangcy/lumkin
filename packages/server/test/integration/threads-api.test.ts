@@ -591,6 +591,7 @@ it.live("opens a group's files from the group's own workspace", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`insert into external_threads
+      (id, provider, external_id, audience, thread_id, workspace_id, blocked_at, created_at)
       values (${randomUUID()}, 'telegram', '-100', 'shared', ${side}, ${randomUUID()}, null, 0)`;
     const { forThread } = yield* Environments;
     for (const [thread, text] of [

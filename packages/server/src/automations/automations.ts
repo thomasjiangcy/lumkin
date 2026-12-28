@@ -78,9 +78,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* (alsoFini
             and ${sql.literal(isWorking("latest.thread_id"))}
           from automation_runs latest where latest.automation_id = automations.id
           order by latest.created_at desc limit 1), 0) as running,
-        (select json_extract(payload, '$.chat.title') from external_messages
-          where external_thread_id = external_threads.id and direction = 'in'
-          order by external_messages.seq desc limit 1) as chat,
+        external_threads.name as chat,
         threads.main is not null as main, ${sql.literal(isPrivate)} as private,
         external_threads.blocked_at is not null as blocked,
         automations.created_at as createdAt,

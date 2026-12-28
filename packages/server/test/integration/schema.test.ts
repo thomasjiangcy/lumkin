@@ -11,6 +11,7 @@ import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
+import { groupNames } from "#database/migrations/0011-group-names.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 
@@ -266,4 +267,45 @@ it.live("keeps private events private, and copies every calendar again for the p
       yield* sql`select sync_token, synced_at from calendars where provider = 'google'`,
     ).toEqual([{ sync_token: null, synced_at: 5 }]);
   }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(looks) + 1)))),
+);
+
+it.live("keeps the name each group had last", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    for (const [id, audience] of [
+      ["family", "shared"],
+      ["quiet", "shared"],
+      ["own", "private"],
+    ]) {
+      yield* sql`insert into threads (id, created_at) values (${id}, 0)`;
+      yield* sql`insert into external_threads ${sql.insert({
+        id,
+        provider: "telegram",
+        external_id: id,
+        audience,
+        thread_id: id,
+        workspace_id: audience === "shared" ? id : null,
+        created_at: 0,
+      })}`;
+    }
+    for (const title of ["Old", "The Lims"]) {
+      yield* sql`insert into external_messages ${sql.insert({
+        external_thread_id: "family",
+        external_id: title,
+        direction: "in",
+        payload: JSON.stringify({ chat: { title } }),
+        created_at: 0,
+      })}`;
+    }
+    for (const statement of groupNames.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select id, name from external_threads order by id`).toEqual([
+      { id: "family", name: "The Lims" },
+      { id: "own", name: null },
+      { id: "quiet", name: null },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(groupNames))))),
 );

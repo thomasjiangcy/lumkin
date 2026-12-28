@@ -122,12 +122,18 @@ const Me = Schema.Struct({
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
 
+const Chat = Schema.Struct({
+  id: Schema.Number,
+  type: Schema.String,
+  title: Schema.optionalKey(Schema.String),
+});
+
 const Decoded = Schema.Struct({
   update_id: Schema.Int,
   message: Schema.optionalKey(
     Schema.Struct({
       message_id: Schema.Int,
-      chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
+      chat: Chat,
       from: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
       text: Schema.optionalKey(Schema.String),
       migrate_from_chat_id: Schema.optionalKey(Schema.Number),
@@ -142,7 +148,7 @@ const Decoded = Schema.Struct({
   ),
   my_chat_member: Schema.optionalKey(
     Schema.Struct({
-      chat: Schema.Struct({ id: Schema.Number, type: Schema.String }),
+      chat: Chat,
       from: Schema.Struct({ id: Schema.Number }),
       old_chat_member: Schema.Struct({ status: Schema.String }),
       new_chat_member: Schema.Struct({ status: Schema.String }),

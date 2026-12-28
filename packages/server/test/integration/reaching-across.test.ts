@@ -66,7 +66,7 @@ const addMachineAndGroup = (person: Person) =>
     database.prepare("insert into threads (id, created_at) values (?, 0)").run(group);
     database
       .prepare(
-        "insert into external_threads values (?, 'telegram', '-100', 'shared', ?, ?, null, 0)",
+        "insert into external_threads (id, provider, external_id, audience, thread_id, workspace_id, blocked_at, created_at) values (?, 'telegram', '-100', 'shared', ?, ?, null, 0)",
       )
       .run(randomUUID(), group, randomUUID());
   });

@@ -13,7 +13,7 @@ import { howToAllow } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { googleCalendars } from "#google/calendars.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -615,11 +615,7 @@ it.live("answers an invitation, and leaves what only the organiser can change", 
 
 const group = Effect.gen(function* () {
   const { id, threadId } = yield* threadFor("telegram", "-1", "shared");
-  yield* recordReceived({
-    externalThreadId: id,
-    externalId: "1",
-    payload: { chat: { title: "Family" } },
-  });
+  yield* nameGroup(id, "Family");
 
   return threadId;
 });

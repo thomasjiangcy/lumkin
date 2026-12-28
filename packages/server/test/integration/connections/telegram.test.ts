@@ -94,12 +94,17 @@ const update = (fields: Omit<Update, "raw">): Update => ({ ...fields, raw: field
 const message = (
   id: number,
   fields: Record<string, unknown>,
-  { from = 7, chat = 7, type = "private" }: { from?: number; chat?: number; type?: string } = {},
+  {
+    from = 7,
+    chat = 7,
+    type = "private",
+    title,
+  }: { from?: number; chat?: number; type?: string; title?: string } = {},
 ): Update => ({
   update_id: 1000 + id,
   message: {
     message_id: id,
-    chat: { id: chat, type },
+    chat: { id: chat, type, ...(title === undefined ? {} : { title }) },
     from: { id: from, first_name: "Thomas" },
     ...(typeof fields.text === "string" ? { text: fields.text } : {}),
     ...(typeof fields.migrate_from_chat_id === "number"
@@ -111,7 +116,7 @@ const message = (
     message: {
       message_id: id,
       date: 1797500000,
-      chat: { id: chat, type },
+      chat: { id: chat, type, ...(title === undefined ? {} : { title }) },
       from: { id: from, is_bot: false, first_name: "Thomas" },
       ...fields,
     },
@@ -2196,4 +2201,139 @@ it.live("disconnects from its own button, then comes back without what it missed
       ServedWithTelegram,
     );
   }).pipe(Effect.scoped),
+);
+
+const chatting = Effect.fnUntraced(function* (
+  api: Effect.Success<ReturnType<typeof startTelegramBot>>,
+  until: (done: () => boolean) => Effect.Effect<void, unknown>,
+) {
+  const sent = () =>
+    api.asked.filter(({ method }) => method === "sendMessage").map(({ body }) => body["text"]);
+  yield* post("/connections/telegram", { token: "123:fake" });
+  const before = sent().length;
+  const { link } = yield* pairing;
+  api.receive(message(1, { text: `/start ${codeOf(link)}` }));
+  yield* until(() => sent().length > before);
+  return sent;
+});
+
+const untilDone = (done: () => boolean) =>
+  soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
+
+const twoReplies = [
+  {
+    id: "odd",
+    match: { textContains: "First" },
+    times: 1,
+    reply: [{ type: "text", text: "Odd." }],
+  },
+  { id: "even", match: {}, reply: [{ type: "text", text: "Even." }] },
+];
+
+it.live("goes on with the next reply when Telegram refuses one", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(
+      "123:fake",
+      bot.username,
+      ({ method, body }) => method === "sendMessage" && String(body["text"]).includes("Odd"),
+    );
+
+    yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, untilDone);
+        api.receive(message(2, { text: "First" }));
+        yield* untilDone(() => sent().includes("Odd."));
+        yield* untilDone(() => sent().some((text) => String(text).startsWith("⚠️")));
+        api.receive(message(3, { text: "Second" }));
+        yield* untilDone(() => sent().includes("Even."));
+        yield* Effect.sleep(Duration.millis(300));
+        expect(sent().filter((text) => text === "Even.")).toHaveLength(1);
+      }),
+      twoReplies,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("sends each reply once from another bot, whose numbers start again", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot("123:fake", bot.username);
+
+    yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, untilDone);
+        api.receive(message(2, { text: "First" }));
+        yield* untilDone(() => sent().includes("Odd."));
+
+        api.becomes("lumkin_new_bot");
+        yield* chatting(api, untilDone);
+        api.receive(message(9, { text: "Second" }));
+        yield* untilDone(() => sent().includes("Even."));
+        yield* Effect.sleep(Duration.millis(300));
+        expect(sent().filter((text) => text === "Even.")).toHaveLength(1);
+      }),
+      twoReplies,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("knows a group's name from when it's added, and its new one once it's renamed", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const name = Effect.map(
+        sql<{
+          readonly name: string;
+        }>`select name from external_threads where external_id = '-100'`,
+        ([group]) => group?.name,
+      );
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+
+      yield* answer(
+        bot.username,
+        update({
+          update_id: 2,
+          my_chat_member: {
+            chat: { id: -100, type: "group", title: "Dinner club" },
+            from: { id: 7 },
+            old_chat_member: { status: "left" },
+            new_chat_member: { status: "member" },
+          },
+        }),
+      );
+      expect(yield* name).toBe("Dinner club");
+
+      yield* answer(
+        bot.username,
+        message(4, { text: "Hi" }, { chat: -100, type: "group", title: "Lunch club" }),
+      );
+      expect(yield* name).toBe("Lunch club");
+    }),
+    [],
+  ),
+);
+
+it.live("takes a stop once, also when Telegram sends it again", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* answer(bot.username, message(10, { text: "Plan a trip" }));
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+
+        const stop = message(11, { text: "Stop." });
+        yield* answer(bot.username, stop);
+        yield* answer(bot.username, stop);
+
+        expect(yield* inputsOf(yield* threadOf("7"))).toEqual([
+          [{ type: "text", text: "Plan a trip" }],
+        ]);
+      }),
+    slowly,
+  ),
 );

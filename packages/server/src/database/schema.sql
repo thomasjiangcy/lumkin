@@ -67,7 +67,7 @@ CREATE TABLE external_threads (
       thread_id text not null unique references threads (id),
       workspace_id text,
       blocked_at integer,
-      created_at integer not null,
+      created_at integer not null, name text,
       unique (provider, external_id),
       check ((audience = 'shared') = (workspace_id is not null))
     ) strict;

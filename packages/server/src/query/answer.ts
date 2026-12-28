@@ -52,7 +52,6 @@ const readable = new Set([
   "people",
   "identities",
   "external_threads",
-  "external_messages",
   "automations",
   "automation_runs",
   "json_each",
@@ -89,10 +88,7 @@ const views = `
       when external_threads.audience = 'private' then 'private chat'
       else 'group'
     end as kind,
-    coalesce(automations.name, (select json_extract(payload, '$.chat.title')
-      from external_messages
-      where external_thread_id = external_threads.id and direction = 'in'
-      order by external_messages.seq desc limit 1)) as title,
+    coalesce(automations.name, external_threads.name) as title,
     parent.seq as parent_message_id,
     local_time(main.threads.created_at) as started_at
   from main.threads

@@ -9,7 +9,7 @@ import { ownerId, personFor } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
-import { recordReceived, threadFor } from "#external/threads.ts";
+import { nameGroup, threadFor } from "#external/threads.ts";
 import { groupCalendar, listCalendars, ownCalendar, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
@@ -68,11 +68,7 @@ const group = (chat: string, title: string) =>
     yield* TestClock.adjust("1 millis");
     const { id, threadId } = yield* threadFor("telegram", chat, "shared");
 
-    yield* recordReceived({
-      externalThreadId: id,
-      externalId: "1",
-      payload: { chat: { title } },
-    });
+    yield* nameGroup(id, title);
 
     return threadId;
   });
