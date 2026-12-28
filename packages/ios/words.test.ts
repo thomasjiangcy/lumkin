@@ -231,6 +231,7 @@ const summary = (said: ReadonlyArray<ToolWords>, state: "done" | "waiting" | "sk
     said.map((words, index) => ({
       kind: "tool",
       key: String(index),
+      seq: 1,
       words,
       state,
       outputIn: null,

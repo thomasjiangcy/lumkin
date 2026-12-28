@@ -652,7 +652,6 @@ export const ThreadView = Html.component({
       loaded && newAfter !== null && ruleFor === h.props.showing
         ? firstNew(
             groups.flatMap((group) => group.items),
-            events,
             newAfter,
           )
         : null;

@@ -96,10 +96,17 @@ describe("project", () => {
           files: [],
           time: morning,
         },
-        { kind: "thought", key: `thought-${uuid(2)}-0`, heading: null, text: "Let me look." },
+        {
+          kind: "thought",
+          key: `thought-${uuid(2)}-0`,
+          seq: 2,
+          heading: null,
+          text: "Let me look.",
+        },
         {
           kind: "tool",
           key: "tool-call-1",
+          seq: 2,
           words: {
             doing: `running ${gap}`,
             done: `ran ${gap}`,
@@ -111,7 +118,7 @@ describe("project", () => {
           outputIn: uuid(4),
           failed: false,
         },
-        { kind: "said", key: expect.stringMatching(/^said-/), text: "Just `trip.md`." },
+        { kind: "said", key: expect.stringMatching(/^said-/), seq: 5, text: "Just `trip.md`." },
       ],
       working: false,
     });
@@ -365,12 +372,14 @@ describe("project", () => {
       {
         kind: "thought",
         key: expect.stringMatching(/-0$/),
+        seq: events[1]?.seq,
         heading: "Searching for concert listings",
         text: "I'll look up this week.",
       },
       {
         kind: "thought",
         key: expect.stringMatching(/-1$/),
+        seq: events[1]?.seq,
         heading: "Picking venues",
         text: "Only nearby ones.",
       },
@@ -448,6 +457,7 @@ describe("project", () => {
       {
         kind: "tool",
         key: "tool-call-1",
+        seq: events[1]?.seq,
         words: {
           doing: `running ${gap}`,
           done: `ran ${gap}`,
@@ -459,7 +469,7 @@ describe("project", () => {
         outputIn: null,
         failed: false,
       },
-      { kind: "stopped", key: expect.stringMatching(/^stopped-/) },
+      { kind: "stopped", key: expect.stringMatching(/^stopped-/), seq: events.at(-1)?.seq },
     ]);
     expect(working).toBe(false);
   });
@@ -602,6 +612,7 @@ describe("folded", () => {
 const tool = (name: string, args: object = {}, changes: object = {}): Step => ({
   kind: "tool",
   key: `tool-${name}`,
+  seq: 1,
   words: toolWords(name, args),
   state: "done",
   outputIn: null,
@@ -637,7 +648,7 @@ describe("summaryOf", () => {
   });
 
   it("says a turn only thought it over, and what was skipped", () => {
-    expect(summaryOf([{ kind: "thought", key: "t", heading: null, text: "Hm." }])).toBe(
+    expect(summaryOf([{ kind: "thought", key: "t", seq: 1, heading: null, text: "Hm." }])).toBe(
       "Thought it over",
     );
     expect(summaryOf([tool("settings__connect", {}, { state: "skipped" })])).toBe(
@@ -727,11 +738,9 @@ describe("firstNew", () => {
     const events = [asked, called, ran, said];
     const items = folded(project(events, [], zone).items, false);
 
-    expect(firstNew(items, events, asked.seq)).toBe(
-      items.find(({ kind }) => kind === "steps")?.key,
-    );
-    expect(firstNew(items, events, ran.seq)).toBe(`said-${said.id}-1`);
-    expect(firstNew(items, events, said.seq)).toBeNull();
+    expect(firstNew(items, asked.seq)).toBe(items.find(({ kind }) => kind === "steps")?.key);
+    expect(firstNew(items, ran.seq)).toBe(`said-${said.id}-1`);
+    expect(firstNew(items, said.seq)).toBeNull();
   });
 });
 
@@ -758,7 +767,7 @@ describe("parentOf", () => {
 
     expect(parentOf(asked, zone).map(({ kind }) => kind)).toEqual(["you"]);
     expect(parentOf(said, zone)).toEqual([
-      { kind: "said", key: `said-${said.id}-1`, text: "Two fit." },
+      { kind: "said", key: `said-${said.id}-1`, seq: said.seq, text: "Two fit." },
     ]);
   });
 });
@@ -872,7 +881,7 @@ describe("withoutFinishedSteps", () => {
       { kind: "said", text: "Here you go." },
     ]);
     expect(project(trimmed, [], zone).items).toEqual(hidden(events));
-    expect(firstNew(hidden(events), events, sending.seq - 1)).toBe(`files-${sending.id}`);
+    expect(firstNew(hidden(events), sending.seq - 1)).toBe(`files-${sending.id}`);
   });
 
   it("keeps why a turn failed, and only that", () => {
@@ -928,6 +937,7 @@ describe("a message from an automation", () => {
       {
         kind: "sent",
         key: `sent-${message.id}`,
+        seq: message.seq,
         automationId: uuid(1),
         name: "Calls",
         text: "Call Mum.",
@@ -937,7 +947,7 @@ describe("a message from an automation", () => {
     ]);
     expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
     expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });
-    expect(firstNew(items, events, message.seq - 1)).toBe(`sent-${message.id}`);
+    expect(firstNew(items, message.seq - 1)).toBe(`sent-${message.id}`);
   });
 
   it("stays when finished steps are left out", () => {
@@ -960,8 +970,14 @@ it("shows a run that failed on its own, under its day, even with steps left out"
   expect(working).toBe(false);
   expect(folded(items, working).slice(-2)).toEqual([
     { kind: "day", key: `day-${midnight}`, day: midnight },
-    { kind: "run-failed", key: `failed-${failure.id}`, name: "Calls", why: error },
+    {
+      kind: "run-failed",
+      key: `failed-${failure.id}`,
+      seq: failure.seq,
+      name: "Calls",
+      why: error,
+    },
   ]);
   expect(withoutFinishedSteps(events)).toContain(failure);
-  expect(firstNew(items, events, failure.seq - 1)).toBe(`failed-${failure.id}`);
+  expect(firstNew(items, failure.seq - 1)).toBe(`failed-${failure.id}`);
 });
