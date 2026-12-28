@@ -1,0 +1,15 @@
+import { Schema } from "effect";
+
+import { Id } from "@lumkin/api/ids.ts";
+
+const idIn = (address: RegExp) => (path: string) => {
+  const id = address.exec(path)?.[1];
+
+  return Schema.is(Id)(id) ? id : null;
+};
+
+export const askAt = idIn(/^\/asks\/(.+)$/);
+export const nookAt = idIn(/^\/nooks\/([^/?]+)/);
+
+export const canReturnTo = (path: string) =>
+  askAt(path) !== null || nookAt(path) !== null || /^\/download\/[0-9a-f]{64}(\?|$)/.test(path);

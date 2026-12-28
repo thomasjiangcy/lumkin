@@ -1,0 +1,63 @@
+import { Schema } from "effect";
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
+
+import { Id } from "./ids.ts";
+import { SignedIn } from "./login.ts";
+
+export const Nook = Schema.Struct({
+  id: Id,
+  name: Schema.String,
+  about: Schema.String,
+  scene: Schema.String,
+  changedAt: Schema.Int,
+});
+
+export const LiveNook = Schema.Struct({ id: Id, name: Schema.String, version: Schema.Int });
+
+export const NookCall = Schema.Struct({
+  function: Schema.String,
+  input: Schema.Json,
+  version: Schema.Int,
+});
+
+export const NookAnswer = Schema.Struct({ value: Schema.Json });
+
+export class NookRefused extends Schema.TaggedError<NookRefused>()(
+  "NookRefused",
+  { message: Schema.String },
+  { httpApiStatus: 422 },
+) {}
+
+const nook = { id: Id };
+
+export const NooksGroup = HttpApiGroup.make("nooks")
+  .add(HttpApiEndpoint.get("list", "/api/nooks", { success: Schema.Array(Nook) }))
+  .add(
+    HttpApiEndpoint.get("live", "/api/nooks/:id", {
+      params: nook,
+      success: LiveNook,
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("page", "/api/nooks/:id/versions/:version/page", {
+      params: { ...nook, version: Schema.NumberFromString.check(Schema.isInt()) },
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("call", "/api/nooks/:id/calls", {
+      params: nook,
+      payload: NookCall,
+      success: NookAnswer,
+      error: [HttpApiError.NotFoundNoContent, HttpApiError.ConflictNoContent, NookRefused],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("broke", "/api/nooks/:id/page-failures", {
+      params: nook,
+      payload: Schema.Struct({ message: Schema.String.check(Schema.isMaxLength(2000)) }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(SignedIn);

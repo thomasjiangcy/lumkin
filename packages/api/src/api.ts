@@ -22,6 +22,7 @@ import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
 import { Content, Dimensions, Text } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
+import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
 import {
   AuthenticationResponse,
@@ -315,6 +316,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
   Schema.Struct({ type: Schema.Literal("sign-ins-changed") }),
+  Schema.Struct({ type: Schema.Literal("nook-changed"), nookId: Id }),
 ]);
 
 const UpdatesGroup = HttpApiGroup.make("updates")
@@ -505,6 +507,7 @@ export const MemberApi = HttpApi.make("member")
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SignInsGroup)
-  .add(NotificationsGroup);
+  .add(NotificationsGroup)
+  .add(NooksGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

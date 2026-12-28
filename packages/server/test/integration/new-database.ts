@@ -33,6 +33,8 @@ import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
+import { NookDatabases } from "#nooks/databases.ts";
+import { NookProcesses } from "#nooks/processes.ts";
 import { ParallelSearch } from "#parallel/search.ts";
 import { Search } from "#search/search.ts";
 import { toListeners } from "#updates.ts";
@@ -144,6 +146,8 @@ export const ServerConnectors = MemberConnectors.pipe(
   Layer.provide([toListeners, MemberTranscribers]),
 );
 
+export const ServerNooks = Layer.merge(NookDatabases.layer, NookProcesses.layer);
+
 export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
   ServerConnectors.pipe(
     Layer.provideMerge(Models.layer),
@@ -162,6 +166,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         BundledClaudeCode,
         Online.layerMemory,
         ServerCalendars,
+        ServerNooks,
         withTelegramFiles(
           telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl, mtproto),
         ),

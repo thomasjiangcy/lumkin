@@ -37,6 +37,8 @@ const policy = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+const policyWithNook = `${policy}; frame-src 'self'`;
+
 const visitorsLanguage = Effect.gen(function* () {
   const member = yield* signedIn;
 
@@ -48,26 +50,31 @@ const visitorsLanguage = Effect.gen(function* () {
   return yield* Effect.provideContext(ownersLanguage, yield* open(member.value));
 }).pipe(Effect.scoped);
 
-export const page = Effect.all([read("index.html"), visitorsLanguage]).pipe(
-  Effect.flatMap(([html, language]) =>
-    Option.match(html, {
-      onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),
-      onSome: (html) =>
-        Effect.succeed(
-          HttpServerResponse.text(
-            new TextDecoder().decode(html).replace('<html lang="en">', `<html lang="${language}">`),
-            { contentType: "text/html; charset=utf-8" },
-          ).pipe(
-            HttpServerResponse.setHeaders({
-              "content-security-policy": policy,
-              "cache-control": "no-store",
-              "referrer-policy": "no-referrer",
-            }),
+const pageWith = (policy: string) =>
+  Effect.all([read("index.html"), visitorsLanguage]).pipe(
+    Effect.flatMap(([html, language]) =>
+      Option.match(html, {
+        onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),
+        onSome: (html) =>
+          Effect.succeed(
+            HttpServerResponse.text(
+              new TextDecoder()
+                .decode(html)
+                .replace('<html lang="en">', `<html lang="${language}">`),
+              { contentType: "text/html; charset=utf-8" },
+            ).pipe(
+              HttpServerResponse.setHeaders({
+                "content-security-policy": policy,
+                "cache-control": "no-store",
+                "referrer-policy": "no-referrer",
+              }),
+            ),
           ),
-        ),
-    }),
-  ),
-);
+      }),
+    ),
+  );
+
+export const page = pageWith(policy);
 
 const contentTypes: Record<string, string> = {
   js: "text/javascript; charset=utf-8",
@@ -115,6 +122,19 @@ const ask = Effect.gen(function* () {
     : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(`/asks/${id}`)}`);
 });
 
+const nook = Effect.gen(function* () {
+  const { id = "" } = yield* HttpRouter.params;
+
+  if (!Schema.is(Id)(id)) {
+    return HttpServerResponse.empty({ status: 404 });
+  }
+  const { url } = yield* HttpServerRequest.HttpServerRequest;
+
+  return Option.isSome(yield* signedIn)
+    ? yield* pageWith(policyWithNook)
+    : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(url)}`);
+});
+
 const download = Effect.gen(function* () {
   const { hash = "" } = yield* HttpRouter.params;
 
@@ -139,6 +159,8 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/about", page),
   HttpRouter.add("GET", "/privacy", page),
   HttpRouter.add("GET", "/asks/:id", ask),
+  HttpRouter.add("GET", "/nooks/:id", nook),
+  HttpRouter.add("GET", "/nooks/:id/*", nook),
   HttpRouter.add("GET", "/reconnect/model", forMember),
   HttpRouter.add("GET", "/reconnect/notifications", forMember),
   HttpRouter.add("GET", "/reconnect/telegram", forMember),

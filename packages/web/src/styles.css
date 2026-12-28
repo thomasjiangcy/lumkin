@@ -32,4 +32,5 @@
 @import "./pages/asks/ask-page.css" layer(pages);
 @import "./pages/shared/expired-page.css" layer(pages);
 @import "./pages/info/info-page.css" layer(pages);
+@import "./pages/nook/nook-page.css" layer(pages);
 @import "./pages/asks/in-app.css" layer(pages);

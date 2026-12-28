@@ -15,10 +15,11 @@ import { addNook, deleteNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { addVersion, makeLive } from "#nooks/versions.ts";
 import { guessTimeZone } from "#settings.ts";
+import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, nothing, Owner } from "../new-database.ts";
 
 const Nooks = inNewDataDirectory(
-  Layer.mergeAll(NookDatabases.layer, NookProcesses.layer).pipe(
+  Layer.mergeAll(NookDatabases.layer, NookProcesses.layer, toListeners).pipe(
     Layer.provideMerge(Database),
     Layer.provideMerge(Owner),
   ),
@@ -68,7 +69,7 @@ it.live("tells a function who asks and the day where they live", () =>
       const sql = yield* SqlClient.SqlClient;
       yield* sql`delete from settings`;
       yield* guessTimeZone(zone);
-      expect(JSON.parse(yield* callNook(id, "who", {}, caller))).toEqual({
+      expect(JSON.parse((yield* callNook(id, "who", {}, caller)).json)).toEqual({
         caller,
         today: new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(now),
       });
