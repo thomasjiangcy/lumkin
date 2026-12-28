@@ -14,6 +14,7 @@ import { notesReadTogether } from "./0012-notes-read-together.ts";
 import { notified } from "./0013-notified.ts";
 import { messagePlaces } from "./0014-message-places.ts";
 import { nookBuilds } from "./0015-nook-builds.ts";
+import { groupSettings } from "./0016-group-settings.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -31,4 +32,5 @@ export const migrations: ReadonlyArray<Migration> = [
   notified,
   messagePlaces,
   nookBuilds,
+  groupSettings,
 ];

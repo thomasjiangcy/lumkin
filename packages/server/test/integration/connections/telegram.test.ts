@@ -27,6 +27,7 @@ import {
   sentFor,
   threadFor,
 } from "#external/threads.ts";
+import { updateGroupSetting } from "#external/group-settings.ts";
 import { cardFor, closedText, groupFailedText, payloadFor } from "#telegram/cards.ts";
 import { connectedResult, disconnectedResult } from "#telegram/connector.ts";
 import { closedResult } from "#thread/answers.ts";
@@ -2480,6 +2481,237 @@ it.live("takes a stop once, also when Telegram sends it again", () =>
         expect(yield* inputsOf(yield* threadOf("7"))).toEqual([
           [{ type: "text", text: "Plan a trip" }],
         ]);
+      }),
+    slowly,
+  ),
+);
+
+const inGroup = { chat: -100, type: "group" };
+const mei = { from: { id: 8, is_bot: false, first_name: "Mei" } };
+const tagging = (id: number, text: string, fields: Record<string, unknown> = {}) =>
+  message(
+    id,
+    {
+      ...fields,
+      text: `@${bot.username} ${text}`,
+      entities: [{ type: "mention", offset: 0, length: bot.username.length + 1 }],
+    },
+    inGroup,
+  );
+const newest = "# The newest messages\n\n";
+const deciding = (id: string, text: string, answer: "yes" | "no", ttftMs = 0) => ({
+  id,
+  match: { textContains: `${newest}${text}` },
+  reply: [{ type: "object", value: { answer } }],
+  timing: { ttftMs },
+});
+const decisionsIn = (url: string) =>
+  Effect.map(calls(url), (all) =>
+    all.flatMap(({ messages }) => {
+      const text: unknown = messages.at(-1)?.parts?.[0]?.text;
+
+      return typeof text === "string" && text.includes(newest) ? [text] : [];
+    }),
+  );
+const textsOf = (threadId: string) =>
+  Effect.map(inputsOf(threadId), (inputs) => inputs.map(([part]) => part?.text));
+
+const inFamily = Effect.gen(function* () {
+  yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+  yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+  yield* answer(bot.username, added(7));
+  const { id, threadId } = yield* Effect.flatMap(findThread("telegram", "-100"), Effect.fromOption);
+
+  return { id, threadId };
+});
+
+it.live(
+  "answers what's meant for it without a tag once someone in the group turns ambient mode on",
+  () =>
+    serving(
+      (url) =>
+        Effect.gen(function* () {
+          const { threadId } = yield* inFamily;
+          const say = (update: Update) => answer(bot.username, update);
+          const answered = (count: number) =>
+            soon(
+              Effect.filterOrFail(
+                readEvents(threadId),
+                (events) => events.filter(({ type }) => type === "turn-finished").length === count,
+              ),
+            );
+
+          yield* say(message(20, { text: "What's on Friday?" }, inGroup));
+          yield* say(tagging(21, "answer without a tag from now on", mei));
+          const events = yield* answered(1);
+          expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
+            content: [{ type: "text", text: "group.ambient_mode is now true in this group." }],
+          });
+          expect(yield* decisionsIn(url)).toEqual([]);
+
+          yield* say(message(22, { text: "And Sunday?" }, inGroup));
+          yield* answered(2);
+          expect(yield* decisionsIn(url)).toEqual([
+            `# The latest messages, oldest first
+
+{"from":"Thomas","text":"What's on Friday?"}
+{"from":"Mei","text":"@${bot.username} answer without a tag from now on"}
+
+${newest}{"from":"Thomas","text":"And Sunday?"}`,
+          ]);
+
+          yield* say(
+            message(
+              23,
+              {
+                ...mei,
+                text: "Did you feed the cat?",
+                reply_to_message: {
+                  message_id: 22,
+                  from: { id: 7, is_bot: false, first_name: "Thomas" },
+                  text: "And Sunday?",
+                },
+              },
+              inGroup,
+            ),
+          );
+          yield* soon(Effect.filterOrFail(decisionsIn(url), (decisions) => decisions.length === 2));
+          yield* say(message(24, { ...mei, new_chat_title: "Home" }, inGroup));
+          yield* say(tagging(25, "remind us at 6"));
+          yield* answered(3);
+
+          expect(yield* textsOf(threadId)).toEqual([
+            "What's on Friday?",
+            `@${bot.username} answer without a tag from now on`,
+            "And Sunday?",
+            "Did you feed the cat?",
+            "[sent a message Lumkin can't read yet]",
+            `@${bot.username} remind us at 6`,
+          ]);
+          expect(yield* decisionsIn(url)).toHaveLength(2);
+        }),
+      [
+        {
+          id: "turn on",
+          match: { textContains: "answer without a tag", hasToolResult: false },
+          times: 1,
+          reply: [
+            {
+              type: "tool_call",
+              name: "settings__update",
+              arguments: { key: "group.ambient_mode", value: true },
+            },
+          ],
+        },
+        deciding("sunday", '{"from":"Thomas","text":"And Sunday?"}', "yes"),
+        deciding(
+          "cat",
+          '{"from":"Mei","replying_to":"Thomas","text":"Did you feed the cat?"}',
+          "no",
+        ),
+        { id: "answer", reply: [{ type: "text", text: "Done." }] },
+      ],
+    ),
+);
+
+it.live("decides on messages sent in a row together, and passes each on once", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const { id, threadId } = yield* inFamily;
+        const say = (update: Update) => answer(bot.username, update);
+        yield* updateGroupSetting(id, "group.ambient_mode", true);
+
+        yield* say(message(20, { text: "hey" }, inGroup));
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+        yield* say(message(21, { text: "what's on" }, inGroup));
+        yield* say(message(22, { text: "this Friday" }, inGroup));
+        yield* say(message(23, { ...mei, text: "ooh" }, inGroup));
+        yield* soon(
+          Effect.filterOrFail(textsOf(threadId), (said) => said.at(-1) === "this Friday"),
+        );
+        yield* soon(Effect.filterOrFail(decisionsIn(url), (all) => all.length === 3));
+
+        yield* say(message(24, { text: "slow one" }, inGroup));
+        yield* soon(Effect.filterOrFail(decisionsIn(url), (all) => all.length === 4));
+        yield* say(tagging(25, "and Saturday"));
+        yield* Effect.sleep(Duration.millis(700));
+
+        expect(yield* textsOf(threadId)).toEqual([
+          "hey",
+          "what's on",
+          "this Friday",
+          "ooh",
+          "slow one",
+          `@${bot.username} and Saturday`,
+        ]);
+        expect((yield* decisionsIn(url)).map((text) => text.split(newest)[1])).toEqual([
+          '{"from":"Thomas","text":"hey"}',
+          '{"from":"Thomas","text":"hey"}\n{"from":"Thomas","text":"what\'s on"}\n{"from":"Thomas","text":"this Friday"}',
+          '{"from":"Mei","text":"ooh"}',
+          '{"from":"Thomas","text":"slow one"}',
+        ]);
+      }),
+    [
+      deciding("row", '{"from":"Thomas","text":"hey"}\n', "yes"),
+      deciding("hey", '{"from":"Thomas","text":"hey"}', "no", 300),
+      deciding("ooh", '{"from":"Mei","text":"ooh"}', "no"),
+      deciding("slow", '{"from":"Thomas","text":"slow one"}', "yes", 400),
+      { id: "answer", reply: [{ type: "text", text: "Dinner." }] },
+    ],
+  ),
+);
+
+it.live("stays quiet when it can't tell, and still answers a tag", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const { id, threadId } = yield* inFamily;
+        yield* updateGroupSetting(id, "group.ambient_mode", true);
+
+        yield* answer(bot.username, message(20, { text: "What's on?" }, inGroup));
+        yield* soon(Effect.filterOrFail(decisionsIn(url), (all) => all.length >= 2));
+        yield* answer(bot.username, tagging(21, "hello"));
+        yield* lastTurn(threadId);
+
+        expect(yield* textsOf(threadId)).toEqual(["What's on?", `@${bot.username} hello`]);
+      }),
+    [
+      { id: "unclear", match: { textContains: newest }, reply: [{ type: "text", text: "Maybe" }] },
+      { id: "answer", reply: [{ type: "text", text: "Hi." }] },
+    ],
+  ),
+);
+
+it.live("takes stop without a tag in ambient mode, which an upgraded group keeps", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const upgraded = { chat: -1001, type: "supergroup" };
+        const { id } = yield* inFamily;
+        yield* updateGroupSetting(id, "group.ambient_mode", true);
+        yield* answer(bot.username, message(1, { migrate_from_chat_id: -100 }, upgraded));
+
+        yield* answer(
+          bot.username,
+          message(
+            2,
+            {
+              text: "Plan a trip",
+              reply_to_message: {
+                message_id: 1,
+                from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+                text: "Hi.",
+              },
+            },
+            upgraded,
+          ),
+        );
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+
+        expect(yield* answer(bot.username, message(3, { ...mei, text: "stop" }, upgraded))).toEqual(
+          Option.some({ kind: "reply", chatId: -1001, text: en.threadStopped }),
+        );
       }),
     slowly,
   ),

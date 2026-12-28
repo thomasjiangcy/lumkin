@@ -50,6 +50,7 @@ import {
 } from "./calendar.ts";
 import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
+import { readThisGroup, updateThisGroup } from "./group-settings.ts";
 import { closeCard } from "./close-card.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -186,6 +187,9 @@ export const toolsFor = (
       withContext(listEvents, services),
       withContext(updateEvent, services),
       withContext(deleteEvent, services),
+      ...(byThemselves
+        ? []
+        : [withContext(readThisGroup, services), withContext(updateThisGroup, services)]),
       fetchAgain,
       listen,
       ...notes,

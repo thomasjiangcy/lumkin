@@ -22,6 +22,7 @@ import { ownersWords } from "#words.ts";
 import { connectedResult } from "./connector.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
+import { answersUntagged } from "./overheard.ts";
 
 export type Action =
   | { readonly kind: "reply"; readonly chatId: number; readonly text: string }
@@ -106,7 +107,11 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
   }
 });
 
-const take = Effect.fn("telegram.take")(function* (username: string, update: Update) {
+const take = Effect.fn("telegram.take")(function* (
+  username: string,
+  update: Update,
+  overheard: Effect.Success<typeof answersUntagged>,
+) {
   const { callback_query: query, my_chat_member: membership, message } = update;
 
   if (query !== undefined) {
@@ -142,7 +147,11 @@ const take = Effect.fn("telegram.take")(function* (username: string, update: Upd
   } else if (message?.chat.type === "private") {
     yield* received(update);
   } else {
-    yield* receivedInGroup(username, update);
+    const heard = yield* receivedInGroup(username, update);
+
+    if (Option.isSome(heard)) {
+      yield* overheard(heard.value);
+    }
   }
   return Option.none<Action>();
 });
@@ -183,6 +192,7 @@ export class Inbox extends Context.Service<
       const context = yield* Effect.context<Needs>();
       const { changes } = yield* Telegram;
       const { send } = yield* Updates;
+      const overheard = yield* answersUntagged;
 
       yield* changes.pipe(
         Stream.drop(1),
@@ -192,7 +202,7 @@ export class Inbox extends Context.Service<
 
       return {
         take: (username, update) =>
-          take(username, update).pipe(Effect.orDie, Effect.provide(context)),
+          take(username, update, overheard).pipe(Effect.orDie, Effect.provide(context)),
         knowOwner: (account, name) =>
           knowOwner(account, name).pipe(Effect.orDie, Effect.provide(context)),
         connected: (username) =>

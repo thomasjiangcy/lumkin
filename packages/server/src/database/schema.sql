@@ -551,3 +551,11 @@ CREATE TABLE nook_messages (
 CREATE INDEX nook_messages_build on nook_messages (build_thread_id);
 
 CREATE INDEX nook_messages_waiting on nook_messages (thread_id) where event_id is null;
+
+CREATE TABLE group_settings (
+      external_thread_id text not null references external_threads (id),
+      key text not null,
+      value text not null,
+      changed_at integer not null,
+      primary key (external_thread_id, key)
+    ) strict;

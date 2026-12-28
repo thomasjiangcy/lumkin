@@ -25,7 +25,7 @@ const listed = Object.entries(namespaces)
 
 export const updateSetting = makeTool({
   name: "settings__update",
-  description: `Changes one of the owner's settings, when they ask. The settings:\n${listed}`,
+  description: `Changes one of the owner's settings, when they ask. A group has settings of its own, such as ambient mode, which are changed by asking you in that group. The settings:\n${listed}`,
   parameters: Schema.Struct({
     key: Schema.Literals(keys),
     value: Schema.Union([Schema.Boolean, Schema.Number, Schema.String]),
