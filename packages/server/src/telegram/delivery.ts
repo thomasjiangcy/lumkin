@@ -149,8 +149,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
           ]
             .filter((said) => said !== "")
             .join("\n\n");
-    const name = about?.title ?? unsent.name;
-    const part = parts(name === null ? text : headed(name, text))[unsent.sent];
+    const part = parts(about === null ? text : headed(about.title, text))[unsent.sent];
 
     if (part !== undefined) {
       return Option.some<Next>({

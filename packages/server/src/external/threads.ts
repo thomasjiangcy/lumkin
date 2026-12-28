@@ -415,7 +415,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     }),
     execute: (id) => sql`
       select events.seq, events.id as eventId, 'reply' as kind,
-        case when events.type = 'sent' then coalesce(json_extract(events.data, '$.name'), '') end as name,
+        null as name,
         json_extract(events.data, '$.content') as content, null as why,
         json_extract(events.data, '$.event') as about,
         not exists (select 1 from automations
@@ -477,7 +477,6 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
             kind,
             eventId,
             sent,
-            name,
             about,
             previews,
             text: (content ?? [])
