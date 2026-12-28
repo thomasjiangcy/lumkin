@@ -3,9 +3,8 @@ import SwiftUI
 struct StepsLine: View {
   let steps: [Step]
   let answers: Bool
+  @Binding var open: Bool
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
-
-  @State private var open = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {

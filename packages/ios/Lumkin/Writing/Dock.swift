@@ -89,6 +89,11 @@ struct Dock: View {
     .background {
       Rectangle().fill(ground).ignoresSafeArea().padding(.top, hasNote ? 0 : .space32)
     }
+    .gesture(
+      DragGesture().onChanged { drag in
+        if drag.translation.height > max(.space24, abs(drag.translation.width)) { isTyping = false }
+      }, isEnabled: isTyping
+    )
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
@@ -145,6 +150,7 @@ private struct MessageBox: View {
 
   @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: .body) private var line = 36
+  @ScaledMetric(relativeTo: .body) private var betweenLines = 4.5
   @State private var finishedWord = false
 
   var body: some View {
@@ -221,7 +227,7 @@ private struct MessageBox: View {
       }
     }
     .font(.lumkinBody)
-    .lineHeight(.multiple(factor: .leadingMessage))
+    .lineSpacing(betweenLines)
     .padding(.vertical, .space6)
     .frame(minHeight: line)
   }

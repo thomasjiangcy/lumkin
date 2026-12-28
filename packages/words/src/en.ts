@@ -720,7 +720,6 @@ export const en = {
   buttonsSend: "Send",
   buttonsStop: "Stop",
   buttonsCopy: "Copy",
-  buttonsSelectText: "Select text",
   buttonsShowAll: "Show all",
   buttonsShowLess: "Show less",
   telegramChatLargeFiles: "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page.",

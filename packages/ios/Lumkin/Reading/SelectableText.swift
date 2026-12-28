@@ -9,8 +9,6 @@ struct SelectableText: UIViewRepresentable {
   let words: Words
   let color: Color
   var was: CGSize?
-  var press: CGPoint?
-  let done: () -> Void
 
   @ScaledMetric(relativeTo: .body) private var indent = 20
 
@@ -18,8 +16,6 @@ struct SelectableText: UIViewRepresentable {
 
   func makeUIView(context: Context) -> SelectingView {
     let view = SelectingView()
-    view.press = press
-    view.was = was
     view.isEditable = false
     view.isScrollEnabled = false
     view.backgroundColor = nil
@@ -28,14 +24,12 @@ struct SelectableText: UIViewRepresentable {
     view.linkTextAttributes = [
       .foregroundColor: UIColor(color), .underlineStyle: NSUnderlineStyle.single.rawValue,
     ]
-    view.delegate = context.coordinator
     return view
   }
 
   func updateUIView(_ view: SelectingView, context: Context) {
     let shown = context.coordinator
     let size = context.environment.dynamicTypeSize
-    view.done = done
     guard shown.words != words || shown.size != size else { return }
 
     let fonts = context.environment.fontResolutionContext
@@ -64,70 +58,14 @@ struct SelectableText: UIViewRepresentable {
     return CGSize(width: was == nil ? min(size.width, width) : width, height: size.height)
   }
 
-  final class Shown: NSObject, UITextViewDelegate {
+  final class Shown {
     var words: Words?
     var size: DynamicTypeSize?
-
-    func textViewDidChangeSelection(_ view: UITextView) {
-      guard view.isFirstResponder, view.selectedRange.length == 0 else { return }
-
-      Task {
-        try? await Task.sleep(for: .seconds(.wait))
-        if view.selectedRange.length == 0 { view.resignFirstResponder() }
-      }
-    }
   }
 }
 
 final class SelectingView: UITextView {
-  var done: () -> Void = {}
   static let wideGap = "\u{2003}"
-
-  var press: CGPoint?
-  var was: CGSize?
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    guard window != nil else { return }
-
-    Task {
-      becomeFirstResponder()
-      if let word = pressedWord { selectedTextRange = word } else { selectAll(nil) }
-      showMenu()
-    }
-  }
-
-  var pressedWord: UITextRange? {
-    guard let press, was.map({ abs($0.height - bounds.height) < 2 }) ?? true,
-      let place = closestPosition(to: convert(press, from: nil))
-    else { return nil }
-
-    let ways = [UITextDirection.storage(.forward), .storage(.backward)]
-    let near = [.storage(.backward), .storage(.forward)].compactMap {
-      tokenizer.position(from: place, toBoundary: .word, inDirection: $0)
-    }
-    return ([place] + near).lazy.flatMap { spot in
-      ways.lazy.compactMap {
-        self.tokenizer.rangeEnclosingPosition(spot, with: .word, inDirection: $0)
-      }
-    }.first
-  }
-
-  private func showMenu() {
-    guard let window, let selectedTextRange else { return }
-
-    let selected = selectionRects(for: selectedTextRange).map(\.rect)
-      .filter { !$0.isEmpty }.reduce(CGRect.null) { $0.union($1) }
-    let seen = convert(window.safeAreaLayoutGuide.layoutFrame, from: window).intersection(selected)
-    guard !seen.isNull else { return }
-
-    let menu = UIEditMenuInteraction(delegate: nil)
-    addInteraction(menu)
-    let place = UIEditMenuConfiguration(
-      identifier: nil, sourcePoint: CGPoint(x: seen.midX, y: seen.minY - .space8))
-    place.preferredArrowDirection = .down
-    menu.presentEditMenu(with: place)
-  }
 
   var wordsToCopy: String? {
     selectedTextRange.flatMap(text(in:))?.replacing(Self.wideGap, with: "\t")
@@ -135,14 +73,6 @@ final class SelectingView: UITextView {
 
   override func copy(_ sender: Any?) {
     UIPasteboard.general.string = wordsToCopy
-  }
-
-  override func accessibilityPerformEscape() -> Bool { resignFirstResponder() }
-
-  override func resignFirstResponder() -> Bool {
-    let isResigned = super.resignFirstResponder()
-    if isResigned { done() }
-    return isResigned
   }
 }
 

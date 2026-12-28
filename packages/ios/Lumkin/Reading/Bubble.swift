@@ -6,17 +6,19 @@ struct Bubble: View {
   let last: Bool
   let selected: Bool
   let open: (() -> Void)?
-  let isSelecting: Bool
-  let select: (Bool) -> Void
+  var lifted: Lifted?
+  var lift: (Lifted) -> Void = { _ in }
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
   @State private var place = Place()
+  @State private var showsSteps = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let from = message.from { NameStrip(name: from) }
       if !pictures.isEmpty {
         PictureGrid(files: pictures)
+          .allowsHitTesting(lifted == nil)
           .padding([.horizontal, .top], .space6)
           .padding(.bottom, hasWords ? 0 : .space6)
       }
@@ -31,40 +33,41 @@ struct Bubble: View {
     .clipShape(shape)
     .background { paper }
     .contentShape(.rect)
-    .onTapGesture { if isSelecting { select(false) } else { open?() } }
-    .contentShape(.contextMenuPreview, shape)
-    .gesture(PressPlace { place.press = UIAccessibility.isVoiceOverRunning ? nil : $0 })
-    .contextMenu { if !isSelecting, open != nil || !message.text.isEmpty { menu } }
+    .onTapGesture { if lifted == nil { open?() } }
+    .onGeometryChange(for: CGSize.self, of: \.size) { place.size = $0 }
+    .gesture(
+      Hold(isEnabled: lifted == nil && (open != nil || !message.text.isEmpty)) { lift(from: $0) }
+    )
     .accessibilityElement(children: .contain)
     .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
+    .accessibilityActions {
+      if lifted == nil {
+        if let open { Button(.Words.threadReply, action: open) }
+        if !message.text.isEmpty { Button(.Words.buttonsCopy, action: message.copy) }
+      }
+    }
   }
 
-  private var menu: some View {
-    Section {
-      if let open {
-        Button(.Words.threadReply, image: .reply, action: open)
-      }
-      if !message.text.isEmpty {
-        Button(.Words.buttonsCopy, systemImage: "document.on.document") {
-          UIPasteboard.general.string = message.text
-        }
-        Button(.Words.buttonsSelectText, systemImage: "character.cursor.ibeam") {
-          select(true)
-        }
-      }
-    } header: {
-      if let at = message.at { Text(Clock().time(at)) }
-    }
+  private func lift(from corner: CGPoint) {
+    lift(
+      Lifted(
+        place: CGRect(origin: corner, size: place.size), words: place.words,
+        showsSteps: showsSteps))
   }
 
   private var words: some View {
     VStack(alignment: .leading, spacing: .space8) {
       if !message.steps.isEmpty {
-        StepsLine(steps: message.steps, answers: hasAnswer, toggle: toggle)
+        StepsLine(
+          steps: message.steps, answers: hasAnswer, open: $showsSteps, toggle: toggle
+        )
+        .allowsHitTesting(lifted == nil)
+        .onAppear { if let lifted { showsSteps = lifted.showsSteps } }
       }
       ForEach(videos.indices, id: \.self) {
         SpokenWords(file: videos[$0], isWaiting: isWaiting, toggle: toggle)
       }
+      .allowsHitTesting(lifted == nil)
       ForEach(files.indices, id: \.self) { index in
         if files[index].isAudio {
           VStack(alignment: .leading, spacing: .space4) {
@@ -75,21 +78,17 @@ struct Bubble: View {
           FileRow(file: files[index])
         }
       }
+      .allowsHitTesting(lifted == nil)
       if !message.text.isEmpty {
-        if mine {
-          LongWords(
-            text: message.text, isSelecting: isSelecting, press: place.press,
-            selected: { select(false) },
-            toggle: toggle)
-        } else if isSelecting {
+        if let lifted {
           SelectableText(
-            words: .said(message.text), color: .ink, was: place.size, press: place.press
-          ) {
-            select(false)
-          }
+            words: mine ? .plain(message.text) : .said(message.text),
+            color: mine ? .onAccent : .ink, was: mine ? nil : lifted.words)
+        } else if mine {
+          LongWords(text: message.text, toggle: toggle)
         } else {
           Said(text: message.text)
-            .onGeometryChange(for: CGSize.self, of: \.size) { place.size = $0 }
+            .onGeometryChange(for: CGSize.self, of: \.size) { place.words = $0 }
         }
       }
       if let about = message.about {
@@ -142,9 +141,19 @@ struct Bubble: View {
   }
 }
 
+extension Message {
+  func copy() { UIPasteboard.general.string = text }
+}
+
+struct Lifted: Equatable {
+  let place: CGRect
+  let words: CGSize?
+  let showsSteps: Bool
+}
+
 private final class Place {
-  var size: CGSize?
-  var press: CGPoint?
+  var size = CGSize.zero
+  var words: CGSize?
 }
 
 private struct NameStrip: View {

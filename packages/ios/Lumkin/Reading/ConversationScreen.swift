@@ -23,13 +23,24 @@ struct ConversationScreen: View {
   @State private var place = Place()
   @State private var isAway = false
   @State private var glides = 0
-  @State private var selecting: ThreadItem.ID?
+  @State private var held: Held?
+  @State private var heldPlace = CGRect.zero
+  @State private var isLifted = false
   @State private var reached: Goal?
 
   private var items: [ThreadItem] { conversation.items }
 
   var body: some View {
     GeometryReader { room in conversation(filling: room.size.height) }
+      .background {
+        Above(
+          content: held.map { held in
+            LiftedMessage(held: held, place: heldPlace, isLifted: $isLifted) {
+              put(back: held, then: $0)
+            }
+          })
+      }
+      .sensoryFeedback(.impact, trigger: held?.id) { $1 != nil }
       .modifier(OpensFiles(goal: conversation.goal))
   }
 
@@ -40,10 +51,6 @@ struct ConversationScreen: View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
           row(items[index], last: isLast(index))
             .geometryGroup()
-            .highPriorityGesture(
-              TapGesture().onEnded { selecting = nil },
-              isEnabled: selecting != nil && selecting != items[index].id
-            )
             .padding(.top, gap(above: index))
             .transition(.rise(still: still))
             .onGeometryChange(for: CGFloat.self) {
@@ -59,10 +66,6 @@ struct ConversationScreen: View {
       .padding(.horizontal, .space20)
       .padding(.bottom, .space24)
       .frame(minHeight: height, alignment: .bottom)
-      .background {
-        Rectangle().fill(.opacity(0)).contentShape(.rect).onTapGesture { selecting = nil }
-          .allowsHitTesting(selecting != nil).accessibilityHidden(true)
-      }
       .coordinateSpace(.named(Place.conversation))
     }
     .transaction(value: items) { $0.animation = nil }
@@ -110,6 +113,7 @@ struct ConversationScreen: View {
     .onAppear {
       if !reachGoal(), let new = items.first(where: { $0.kind == .new }) { start(at: new.id) }
     }
+    .modifier(ClosesKeyboard())
     .overlay(alignment: .bottom) {
       JumpButton(isShown: isAway, jump: jump).padding(.bottom, .space4)
     }
@@ -169,6 +173,8 @@ struct ConversationScreen: View {
     } else if showsEarlier {
       place.earlierShown = conversation.earlierShown
       position.scrollTo(y: place.top + now.content - before.content)
+    } else if place.isMovedByHand {
+      return
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
       if place.isHeldAtEnd {
         scrollToEnd()
@@ -262,15 +268,36 @@ struct ConversationScreen: View {
   private func bubble(
     _ message: Message, of id: ThreadItem.ID, mine: Bool, last: Bool
   ) -> some View {
-    Bubble(
+    let open = message.event.flatMap { event in openThread.map { open in { open(event) } } }
+
+    return Bubble(
       message: message, mine: mine, last: last,
       selected: opened != nil && message.event == opened,
-      open: message.event.flatMap { event in openThread.map { open in { open(event) } } },
-      isSelecting: selecting == id,
-      select: { starts in
-        if starts { selecting = id } else if selecting == id { selecting = nil }
+      open: open,
+      lift: { lifted in
+        UIApplication.shared.closeKeyboard()
+        heldPlace = lifted.place
+        held = Held(id: id, message: message, mine: mine, last: last, lifted: lifted, open: open)
       },
-      toggle: { toStart, change in toggle(id, toStart: toStart, change) })
+      toggle: { toStart, change in toggle(id, toStart: toStart, change) }
+    )
+    .disabled(held?.id == id)
+    .opacity(isLifted && held?.id == id ? 0 : 1)
+    .background {
+      if held?.id == id {
+        Rectangle().hidden().onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .global)
+        } action: {
+          heldPlace = $0
+        }
+      }
+    }
+  }
+
+  private func put(back held: Held, then act: (() -> Void)?) {
+    isLifted = false
+    self.held = nil
+    act?()
   }
 
   private func isLast(_ index: Int) -> Bool {

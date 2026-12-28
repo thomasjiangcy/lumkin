@@ -96,6 +96,7 @@ struct ReadingScreen: View {
             words: main.writing?.isClosed == true
               ? .Words.helloConnect : .Words.helloAsk), problem: nil
         ) {}
+        .modifier(ClosesKeyboard())
       } else {
         ConversationScreen(
           conversation: main, opened: isWide ? opened : nil,
